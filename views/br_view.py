@@ -116,11 +116,12 @@ def _num(i: int) -> str:
 
 
 def clean_user_name(user) -> str:
-    from utils.cosmetics import clean_nickname
+    from utils.cosmetics import clean_tournament_nickname
+    uid = getattr(user, "id", 0) or 0
     return (
-        clean_nickname(user.display_name)
-        or clean_nickname(user.name)
-        or f"Игрок-{user.id % 10000:04d}"
+        clean_tournament_nickname(getattr(user, "display_name", ""))
+        or clean_tournament_nickname(getattr(user, "name", ""))
+        or (f"Игрок-{uid % 10000:04d}" if uid else "Игрок")
     )
 
 
@@ -144,18 +145,18 @@ def _public_name(name: str) -> str:
     срез <@id>/<@!id>/<@&id>/<#id> и @everyone/@here. Discord ID
     не показываем; пустой результат — нейтральное «Игрок».
     """
-    from utils.cosmetics import clean_nickname
+    from utils.cosmetics import clean_tournament_nickname
     raw = str(name or "")
     # legacy-fallback «User_<id>» — не имя, в публичных карточках
     # показываем нейтральное «Игрок».
     if re.fullmatch(r"(?i)user[_\s-]?\d+", raw.strip()):
         return "Игрок"
-    # кастомные эмодзи — до clean_nickname (он срезает '>' раньше,
-    # чем его собственный паттерн успевает сработать)
+    # кастомные эмодзи — до clean_tournament_nickname (он срезает
+    # '>' раньше, чем его собственный паттерн успевает сработать)
     raw = re.sub(r"<a?:[^>\s]+>", "", raw)
     text = _MENTION_RE.sub("", raw)
     text = _EVERYONE_RE.sub("", text)
-    text = clean_nickname(text).strip()
+    text = clean_tournament_nickname(text)
     return text or "Игрок"
 
 
