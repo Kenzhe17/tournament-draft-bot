@@ -44,8 +44,18 @@ def get_tournament(guild_id: int, channel_id: int) -> "BRTournament | None":
     return br_store.get_any(guild_id, channel_id)
 
 
-def is_org(user_id: int) -> bool:
-    return user_id == BOT_OWNER_ID or user_id in ADMIN_USER_IDS
+def is_org(user) -> bool:
+    """Организатор BR: владелец бота, ADMIN_USER_IDS или
+    администратор сервера (``guild_permissions.administrator``).
+
+    Принимает ``discord.Member``/``User`` (с guild_permissions)
+    или голый id — для тестов и legacy-вызовов."""
+    uid = getattr(user, "id", user)
+    if uid == BOT_OWNER_ID or uid in ADMIN_USER_IDS:
+        return True
+    perms = getattr(user, "guild_permissions", None)
+    return bool(perms is not None
+                and getattr(perms, "administrator", False))
 
 
 def player_allowed(interaction: discord.Interaction, t: "BRTournament") -> bool:
@@ -55,7 +65,7 @@ def player_allowed(interaction: discord.Interaction, t: "BRTournament") -> bool:
     принимать приглашения, переименовывать составы и видеть данные
     комнаты тестового турнира — тест не затрагивает реальных users.
     """
-    return not getattr(t, "is_test", False) or is_org(interaction.user.id)
+    return not getattr(t, "is_test", False) or is_org(interaction.user)
 
 
 def _cid(prefix: str, guild_id: int, channel_id: int, tid: str, *extra) -> str:
@@ -1039,7 +1049,7 @@ class MapButton(Button):
             await _respond(interaction,
                 "Это тестовый турнир — данные только для ведущих.", ephemeral=True)
             return
-        can_view = (is_org(interaction.user.id)
+        can_view = (is_org(interaction.user)
                     or t.can_view_room(interaction.user.id))
         view = BRMapPanelView(self.guild_id, self.channel_id, self.tid,
                               self.map_index, can_view_room=can_view)
@@ -1121,7 +1131,7 @@ class MapRoomButton(Button):
             await _respond(interaction,
                 "Это тестовый турнир — данные только для ведущих.", ephemeral=True)
             return
-        if not (is_org(interaction.user.id)
+        if not (is_org(interaction.user)
                 or t.can_view_room(interaction.user.id)):
             await _respond(interaction,
                 "Данные комнаты видны только участникам турнира.", ephemeral=True)
@@ -1152,7 +1162,7 @@ class MapEntryButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         # без defer: edit_message должен идти через response напрямую
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1187,7 +1197,7 @@ class MapBatchButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         # без defer: send_modal должен быть первым ответом на interaction
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1212,7 +1222,7 @@ class MapRoomEditButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         # без defer: send_modal должен быть первым ответом
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1290,7 +1300,7 @@ class AdminMapButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -1325,7 +1335,7 @@ class AdminMapRefreshButton(Button):
         self.map_index = map_index
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -1359,7 +1369,7 @@ class AdminMapBackButton(Button):
         self.map_index = map_index
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -1504,7 +1514,7 @@ class OrgMenuButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                 "У вас нет доступа к управлению турниром", ephemeral=True)
             return
@@ -1567,7 +1577,7 @@ class DrawButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1606,7 +1616,7 @@ class BeginGamesButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1630,7 +1640,7 @@ class KickSlotButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1680,7 +1690,7 @@ class KickSlotSelect(Select):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1722,7 +1732,7 @@ class KickPageButton(Button):
         self.page = page
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -1740,7 +1750,7 @@ class CancelTournamentButton(Button):
         self.tid = tid
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         await interaction.response.send_modal(CancelReasonModal(self.guild_id, self.channel_id, self.tid))
@@ -1757,7 +1767,7 @@ class CancelReasonModal(Modal):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -1796,7 +1806,7 @@ class CancelConfirmButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         async with get_br_lock_key(self.guild_id, self.channel_id, self.tid):
@@ -1879,7 +1889,7 @@ class RoomPickButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1909,7 +1919,7 @@ class RoomMapSelect(Select):
         self.tid = tid
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1945,7 +1955,7 @@ class RoomSetModal(Modal):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -2036,7 +2046,7 @@ class EntryMapButton(Button):
         self.delta = delta
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -2065,7 +2075,7 @@ class EntryBackButton(Button):
         self.map_index = map_index
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -2098,7 +2108,7 @@ class EntryRefreshButton(Button):
         self.map_index = map_index
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -2119,7 +2129,7 @@ class EntryPageButton(Button):
         self.page = page
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,
                            "У вас нет доступа к управлению турниром",
                            ephemeral=True)
@@ -2138,7 +2148,7 @@ class EntrySlotSelect(Select):
         self.map_index = map_index
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -2172,7 +2182,7 @@ class EntryResultModal(Modal):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -2232,7 +2242,7 @@ class EntryBatchButton(Button):
         self.map_index = map_index
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -2258,7 +2268,7 @@ class BatchEntryModal(Modal):
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -2338,7 +2348,7 @@ class PreviewResultsButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -2389,7 +2399,7 @@ class PublishResultsButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        if not is_org(interaction.user.id):
+        if not is_org(interaction.user):
             await _respond(interaction,"Только владелец/админ.", ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)

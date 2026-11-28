@@ -688,7 +688,7 @@ async def test_squad_team_captain_only_sees_room(patched_store, monkeypatch):
     guild = FakeGuild({2: FakeChannel()})
     import views.br_view as bv
     monkeypatch.setattr(bv, "player_allowed", lambda i, tt: True)
-    monkeypatch.setattr(bv, "is_org", lambda uid: uid == 999)
+    monkeypatch.setattr(bv, "is_org", lambda u: getattr(u, "id", u) == 999)
 
     async def panel_text(uid):
         inter = _interaction(guild, user_id=uid)
@@ -1349,3 +1349,30 @@ def test_squad_team_max_cv2_payload_playing():
     layout2 = compose(embed2, BRCardView(t2.guild_id, t2.channel_id, t2))
     n2 = sum(1 for _ in components(layout2))
     assert n2 <= 40, f"CV2 components overflow (registration): {n2}"
+
+
+def test_is_org_allows_guild_administrator():
+    """BR управляют все админы сервера: guild_permissions.
+    administrator=True → доступ; обычный участник и
+    пользователь без флага → нет. Владелец/ADMIN_USER_IDS —
+    по-прежнему."""
+    from views.br_view import is_org
+    from config import BOT_OWNER_ID, ADMIN_USER_IDS
+
+    uid = 999999999999999999  # вне ADMIN_USER_IDS
+    admin = SimpleNamespace(
+        id=uid,
+        guild_permissions=SimpleNamespace(administrator=True))
+    assert is_org(admin)
+    plain = SimpleNamespace(
+        id=uid,
+        guild_permissions=SimpleNamespace(administrator=False))
+    assert not is_org(plain)
+    no_perms = SimpleNamespace(id=uid)
+    assert not is_org(no_perms)
+    # голый int (legacy-вызовы) — только по id-спискам
+    assert not is_org(uid)
+    if BOT_OWNER_ID:
+        assert is_org(SimpleNamespace(id=BOT_OWNER_ID))
+    for aid in ADMIN_USER_IDS:
+        assert is_org(SimpleNamespace(id=aid))

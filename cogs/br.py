@@ -9,12 +9,12 @@ from utils.design import compose
 from discord import app_commands
 from discord.ext import commands
 
-from config import BOT_OWNER_ID, BR_ROLE_ID, BR_ROOM_CHANNEL_ID
+from config import BR_ROLE_ID, BR_ROOM_CHANNEL_ID
 from models.br_tournament import (BRFormat, BRTournamentFormation,
                                   BRTournamentPhase, br_format_rules)
 from storage.br_store import br_store
 from utils.embeds import replace_emojis
-from views.br_view import BRCardView, public_embed, get_br_lock
+from views.br_view import BRCardView, public_embed, get_br_lock, is_org
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -77,10 +77,10 @@ class BRCog(commands.Cog):
         test: bool = False,
     ) -> None:
         """Создать BR турнир."""
-        # Проверка на владельца бота
-        if interaction.user.id != BOT_OWNER_ID:
+        # Управление BR — владельцу, ADMIN_USER_IDS и админам сервера
+        if not is_org(interaction.user):
             await interaction.response.send_message(
-                "Эта команда доступна только владельцу бота.",
+                "Эта команда доступна только администраторам.",
                 ephemeral=True
             )
             return
@@ -155,9 +155,9 @@ class BRCog(commands.Cog):
     async def br_delete(self, interaction: discord.Interaction,
                         reason: str = "Отменено владельцем") -> None:
         """Отменить BR турнир: подтверждение + причина, турнир уходит в историю."""
-        if interaction.user.id != BOT_OWNER_ID:
+        if not is_org(interaction.user):
             await interaction.response.send_message(
-                "Эта команда доступна только владельцу бота.", ephemeral=True)
+                "Эта команда доступна только администраторам.", ephemeral=True)
             return
 
         tournament = br_store.get(interaction.guild_id, interaction.channel_id)
@@ -197,9 +197,9 @@ class BRCog(commands.Cog):
     @br_group.command(name="test_fill", description="Заполнить BR ботами (только тестовый BR)")
     async def br_test(self, interaction: discord.Interaction) -> None:
         """Заполнить BR турнир ботами для тестирования."""
-        if interaction.user.id != BOT_OWNER_ID:
+        if not is_org(interaction.user):
             await interaction.response.send_message(
-                "Эта команда доступна только владельцу бота.", ephemeral=True)
+                "Эта команда доступна только администраторам.", ephemeral=True)
             return
 
         tournament = br_store.get(interaction.guild_id, interaction.channel_id)
@@ -238,9 +238,9 @@ class BRCog(commands.Cog):
     @br_group.command(name="test_teams", description="Заполнить BR ботами-составами (только тестовый BR)")
     async def br_test_team(self, interaction: discord.Interaction) -> None:
         """Заполнить BR турнир ботами-командами для тестирования."""
-        if interaction.user.id != BOT_OWNER_ID:
+        if not is_org(interaction.user):
             await interaction.response.send_message(
-                "Эта команда доступна только владельцу бота.", ephemeral=True)
+                "Эта команда доступна только администраторам.", ephemeral=True)
             return
 
         tournament = br_store.get(interaction.guild_id, interaction.channel_id)
@@ -294,9 +294,9 @@ class BRCog(commands.Cog):
     @br_group.command(name="test_stats", description="Заполнить случайную статистику BR (тестовый)")
     async def br_stats_test(self, interaction: discord.Interaction) -> None:
         """Заполнить случайную статистику для всех слотов BR турнира."""
-        if interaction.user.id != BOT_OWNER_ID:
+        if not is_org(interaction.user):
             await interaction.response.send_message(
-                "Эта команда доступна только владельцу бота.", ephemeral=True)
+                "Эта команда доступна только администраторам.", ephemeral=True)
             return
 
         tournament = br_store.get(interaction.guild_id, interaction.channel_id)

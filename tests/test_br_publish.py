@@ -467,7 +467,7 @@ async def test_test_tournament_join_blocked_for_non_org(patched_store,
     monkeypatch.setattr(vac_service, "check_vac",
                         lambda *a, **k: _noop())
     # is_org: только uid=999 — «владелец»
-    monkeypatch.setattr(br_view, "is_org", lambda uid: uid == 999)
+    monkeypatch.setattr(br_view, "is_org", lambda u: getattr(u, "id", u) == 999)
 
     t = _registration_tournament(is_test=True)
     patched_store["t"] = t
