@@ -1,0 +1,4856 @@
+{
+  "schema_version": 1,
+  "content_version": "1.0.0",
+  "game": "history_kz",
+  "locale": "kk",
+  "source_note": "Original chat-format practice questions aligned with 2025–2026 UNT curriculum; not a verified bank of actual exam items. References indicate curriculum/background, not proof of each answer.",
+  "entries": [
+    {
+      "id": "hist_e7f72a9edac28619",
+      "question": "Ежелгі тас дәуірі қалай аталады?",
+      "answer": "палеолит",
+      "accepted": [
+        "палеолит"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4f1f49a42220061d",
+      "question": "Орта тас дәуірінің ғылыми атауы қандай?",
+      "answer": "мезолит",
+      "accepted": [
+        "мезолит"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0f6ef88748288eab",
+      "question": "Жаңа тас дәуірі қалай аталады?",
+      "answer": "неолит",
+      "accepted": [
+        "неолит"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_bdf2dde44ec4fec9",
+      "question": "Мыс-тас дәуірінің атауы қандай?",
+      "answer": "энеолит",
+      "accepted": [
+        "энеолит"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_20f715299783e6f0",
+      "question": "Қола алу үшін мысты қандай металмен қорытады?",
+      "answer": "қалайы",
+      "accepted": [
+        "қалайы"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_5ce8332ba3c9e017",
+      "question": "Солтүстік Қазақстандағы жылқыны қолға үйретумен байланысты энеолиттік мәдениет қалай аталады?",
+      "answer": "Ботай мәдениеті",
+      "accepted": [
+        "Ботай мәдениеті",
+        "Ботай"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_49431579b11c1753",
+      "question": "Орталық Қазақстандағы кейінгі қола дәуірінің мәдениет қалай аталады?",
+      "answer": "Беғазы-Дәндібай мәдениеті",
+      "accepted": [
+        "Беғазы-Дәндібай мәдениеті",
+        "Беғазы-Дәндібай"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_993f4027e5feca58",
+      "question": "Қола дәуіріндегі Қазақстан мен Сібірге тараған, Ачинск маңындағы ауыл атымен аталған мәдениет?",
+      "answer": "Андрон мәдениеті",
+      "accepted": [
+        "Андрон мәдениеті",
+        "Андрон",
+        "Андронов мәдениеті"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a89c649071ec146c",
+      "question": "Б.з.б. 530 жылы массагеттермен соғысқан парсы патшасы кім?",
+      "answer": "Кир",
+      "accepted": [
+        "Кир",
+        "Кир II",
+        "Екінші Кир"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ea00026063742469",
+      "question": "Кирге қарсы массагеттерді басқарған патшайым кім?",
+      "answer": "Томирис",
+      "accepted": [
+        "Томирис",
+        "Тұмар",
+        "Тұмар патшайым"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0e22d240504b3f4a",
+      "question": "Парсы әскерін шөлге адастырған сақ жауынгері туралы аңыздағы кейіпкер кім?",
+      "answer": "Шырақ",
+      "accepted": [
+        "Шырақ"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4cec1aefcdc6c566",
+      "question": "Алматы облысында Алтын адам алғаш табылған қорған қалай аталады?",
+      "answer": "Есік қорғаны",
+      "accepted": [
+        "Есік қорғаны",
+        "Есік"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d7c2e6c5e93e41ea",
+      "question": "Есік қорғанын зерттеген археолог Кемелдің тегі қандай?",
+      "answer": "Ақышев",
+      "accepted": [
+        "Ақышев",
+        "Кемел Ақышев",
+        "К. Ақышев"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1108543ed66063c8",
+      "question": "Сақтардың жануар бейнелеріне негізделген көркемдік стилі қалай аталады?",
+      "answer": "аң стилі",
+      "accepted": [
+        "аң стилі",
+        "аңдық стиль"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1a57774d31f026a0",
+      "question": "Парсы жазбаларында шошақ бөрік киетін сақтар қалай аталған?",
+      "answer": "тиграхауда",
+      "accepted": [
+        "тиграхауда",
+        "сақ-тиграхауда"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0999e7f38149df78",
+      "question": "Хаома сусынын дайындайтын сақтардың парсы деректеріндегі атауы қандай?",
+      "answer": "хаумаварга",
+      "accepted": [
+        "хаумаварга",
+        "сақ-хаумаварга"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_067c5d305b1273c2",
+      "question": "Теңіздің арғы жағындағы сақтардың парсы жазбаларындағы атауы қандай?",
+      "answer": "парадарайа",
+      "accepted": [
+        "парадарайа",
+        "сақ-парадарайа"
+      ],
+      "category": "ancient",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0d981e1262b5390c",
+      "question": "Үйсін билеушісінің дәстүрлі атағы қандай?",
+      "answer": "күнби",
+      "accepted": [
+        "күнби",
+        "күнбегі",
+        "гуньмо"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a732340cbe98f051",
+      "question": "Үйсіндердің негізгі қоныстанған тарихи аймағы қалай аталады?",
+      "answer": "Жетісу",
+      "accepted": [
+        "Жетісу"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f38e9a7836be0a0e",
+      "question": "Қаңлылар мекендеген негізгі өзен аңғары қай өзенге тиесілі?",
+      "answer": "Сырдария",
+      "accepted": [
+        "Сырдария",
+        "Сырдария өзені"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_04624b813805c150",
+      "question": "Ғұн мемлекетінде б.з.б. 209 жылы билікке келген шаньюй кім?",
+      "answer": "Мөде",
+      "accepted": [
+        "Мөде",
+        "Мөде шаньюй",
+        "Модэ"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0eab70a8a9fb9700",
+      "question": "Еуропадағы ғұндардың V ғасырдағы атақты билеушісі кім?",
+      "answer": "Аттила",
+      "accepted": [
+        "Аттила",
+        "Еділ"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1e99cc7d5a3d0716",
+      "question": "Сарматтардың Қазақстандағы негізгі мекендеген өңірі қайсы?",
+      "answer": "Батыс Қазақстан",
+      "accepted": [
+        "Батыс Қазақстан",
+        "Қазақстанның батысы"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_38ba3c1047342b2a",
+      "question": "Түрік қағанаты қай жылы құрылды?",
+      "answer": "552",
+      "accepted": [
+        "552",
+        "552 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f7ea1364f7dbca10",
+      "question": "Түрік қағанатының алғашқы қағаны кім?",
+      "answer": "Бумын",
+      "accepted": [
+        "Бумын",
+        "Бумын қаған"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2190e1874642a180",
+      "question": "Түрік қағанаты Батыс және Шығыс болып қай жылы бөлінді?",
+      "answer": "603",
+      "accepted": [
+        "603",
+        "603 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_91c77f9fbb403020",
+      "question": "Батыс Түрік қағанатының негізгі астанасы қай қала болды?",
+      "answer": "Суяб",
+      "accepted": [
+        "Суяб"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_033d4be15308e97d",
+      "question": "Батыс Түрік қағанатына кіретін тайпалардың саны қанша?",
+      "answer": "10",
+      "accepted": [
+        "10",
+        "он"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_03e18e0ab7c50ab8",
+      "question": "704 жылы құрылған қағанат қалай аталады?",
+      "answer": "Түргеш қағанаты",
+      "accepted": [
+        "Түргеш қағанаты",
+        "Түргеш"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3efcdd17b554d3b7",
+      "question": "Түргеш қағанатының негізін қалаған қаған кім?",
+      "answer": "Үшлік",
+      "accepted": [
+        "Үшлік",
+        "Үшелік",
+        "Үшлік қаған"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a187cbed9a62f10a",
+      "question": "Арабтар «Сүзеген» деп атаған түргеш қағаны кім?",
+      "answer": "Сұлу",
+      "accepted": [
+        "Сұлу",
+        "Сұлу қаған"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a53e238bdb134f8d",
+      "question": "Талас өзені бойындағы Атлах шайқасы қай жылы өтті?",
+      "answer": "751",
+      "accepted": [
+        "751",
+        "751 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a7db862b603f22c3",
+      "question": "756 жылы Жетісуда түргештерден кейін билікке келген тайпалар?",
+      "answer": "қарлұқтар",
+      "accepted": [
+        "қарлұқтар",
+        "қарлұқ"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a6a81c90d2bbffa7",
+      "question": "Оғыз мемлекетінің астанасы қай қала болды?",
+      "answer": "Янгикент",
+      "accepted": [
+        "Янгикент",
+        "Жаңакент"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_23010913fc4120a0",
+      "question": "Оғыз билеушісі қандай атақ иеленді?",
+      "answer": "жабғу",
+      "accepted": [
+        "жабғу",
+        "ябғу"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2231eccaa0324da5",
+      "question": "Қимақ мемлекетінің астанасы ретінде белгілі қала?",
+      "answer": "Имақия",
+      "accepted": [
+        "Имақия",
+        "Имакия",
+        "Қимақия"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_412eab7220f67876",
+      "question": "Қарахан мемлекетінде ислам мемлекеттік дін болған жыл?",
+      "answer": "960",
+      "accepted": [
+        "960",
+        "960 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_bbe87a0d8fc371db",
+      "question": "Қарахан мемлекетінің негізін қалаушы ретінде танылған билеуші кім?",
+      "answer": "Сатұқ Боғра хан",
+      "accepted": [
+        "Сатұқ Боғра хан",
+        "Сатұқ Боғра",
+        "Сатұқ Бұғра хан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_bf913783d46e3eba",
+      "question": "Қыпшақтар үстемдік еткен Еуразия даласы тарихи деректерде қалай аталады?",
+      "answer": "Дешті Қыпшақ",
+      "accepted": [
+        "Дешті Қыпшақ",
+        "Дешті-Қыпшақ",
+        "Қыпшақ даласы"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_9224a41bae85dfbc",
+      "question": "Шыңғыс хан бүкіл моңғолдардың ханы болып қай жылы жарияланды?",
+      "answer": "1206",
+      "accepted": [
+        "1206",
+        "1206 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7fd96ceb09a3bb5e",
+      "question": "Шыңғыс ханның үлкен ұлы кім?",
+      "answer": "Жошы",
+      "accepted": [
+        "Жошы",
+        "Жошы хан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_80e9b23c0441ee66",
+      "question": "Отырар қорғанысын басқарған билеуші кім?",
+      "answer": "Қайыр хан",
+      "accepted": [
+        "Қайыр хан",
+        "Қайырхан",
+        "Иналшық"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_610505b1a96a94c0",
+      "question": "Отырарды қоршау басталған жыл?",
+      "answer": "1219",
+      "accepted": [
+        "1219",
+        "1219 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2d46f42a033ef8ba",
+      "question": "Алтын Орданың негізін қалаған Жошы ұлы кім?",
+      "answer": "Бату",
+      "accepted": [
+        "Бату",
+        "Батый",
+        "Батый хан",
+        "Бату хан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_beb981f1e870a753",
+      "question": "Алтын Ордада исламды мемлекеттік дін еткен хан кім?",
+      "answer": "Өзбек хан",
+      "accepted": [
+        "Өзбек хан",
+        "Өзбек"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_76eac6603ccbe8f2",
+      "question": "1382 жылы Мәскеуге жорық жасаған Алтын Орда ханы кім?",
+      "answer": "Тоқтамыс",
+      "accepted": [
+        "Тоқтамыс",
+        "Тоқтамыс хан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_800a289e3215abf7",
+      "question": "Ақ Орданың астанасы болған Сыр бойындағы қала?",
+      "answer": "Сығанақ",
+      "accepted": [
+        "Сығанақ"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_35b941ec17ad7a56",
+      "question": "Моғолстанның алғашқы ханы кім?",
+      "answer": "Тоғылық Темір",
+      "accepted": [
+        "Тоғылық Темір",
+        "Тұғылық Темір",
+        "Тоғылық Темір хан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_8a4f45397ff611de",
+      "question": "Ноғай Ордасының саяси орталығы болған Жайық бойындағы қала?",
+      "answer": "Сарайшық",
+      "accepted": [
+        "Сарайшық"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_cd106258c07bd9f4",
+      "question": "1428 жылы көшпелі өзбектер мемлекетінің ханы болған билеуші кім?",
+      "answer": "Әбілқайыр",
+      "accepted": [
+        "Әбілқайыр",
+        "Әбілқайыр хан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2a19b79e717d93b9",
+      "question": "Әбілқайыр хан қай жылы қайтыс болды?",
+      "answer": "1468",
+      "accepted": [
+        "1468",
+        "1468 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_78c5cb77ada82121",
+      "question": "Ұлы Жібек жолы бойында Фараб атымен белгілі болған қала?",
+      "answer": "Отырар",
+      "accepted": [
+        "Отырар"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7f5c9ee00d7cfab0",
+      "question": "Күлтегін мен Білге қаған ескерткіштері табылған өзен аңғары?",
+      "answer": "Орхон",
+      "accepted": [
+        "Орхон",
+        "Орхон өзені"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_46f9fe983a18b1bc",
+      "question": "Орта ғасырда түркі тайпаларының сөздігін құрастырған ғалым кім?",
+      "answer": "Махмұд Қашқари",
+      "accepted": [
+        "Махмұд Қашқари",
+        "Махмұт Қашқари",
+        "Махмұд Қашғари",
+        "Қашқари"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_bb99f276899b9ed7",
+      "question": "«Құтты білік» дастанын жазған ақын кім?",
+      "answer": "Жүсіп Баласағұни",
+      "accepted": [
+        "Жүсіп Баласағұни",
+        "Баласағұни",
+        "Жүсіп Баласағұн"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_737060bd8fbd697a",
+      "question": "«Диуани хикмет» еңбегінің авторы кім?",
+      "answer": "Қожа Ахмет Ясауи",
+      "accepted": [
+        "Қожа Ахмет Ясауи",
+        "Ахмет Ясауи",
+        "Қожа Ахмет Йасауи",
+        "Ясауи"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b0f96b12a041d332",
+      "question": "«Екінші ұстаз» атанған ортағасырлық ойшыл кім?",
+      "answer": "Әл-Фараби",
+      "accepted": [
+        "Әл-Фараби",
+        "Әбу Насыр әл-Фараби",
+        "Әбу Насыр әл Фараби"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ffbb61d92c3b43ee",
+      "question": "Әл-Фарабидің туған жылы ретінде оқулықтарда көрсетілетін жыл?",
+      "answer": "870",
+      "accepted": [
+        "870",
+        "870 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_33622faf25912fd2",
+      "question": "Қожа Ахмет Ясауи кесенесін салдыруға бұйрық берген билеуші кім?",
+      "answer": "Әмір Темір",
+      "accepted": [
+        "Әмір Темір",
+        "Ақсақ Темір",
+        "Темір"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_13083c756c096291",
+      "question": "Қожа Ахмет Ясауи кесенесі қай қалада орналасқан?",
+      "answer": "Түркістан",
+      "accepted": [
+        "Түркістан"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_92a7fb4a2884c20f",
+      "question": "Қазақ хандығының алғашқы ханы кім?",
+      "answer": "Керей",
+      "accepted": [
+        "Керей",
+        "Керей хан"
+      ],
+      "category": "khanate",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_46079f9286f643ec",
+      "question": "Қазақ хандығын Кереймен бірге құрған сұлтан кім?",
+      "answer": "Жәнібек",
+      "accepted": [
+        "Жәнібек",
+        "Жәнібек хан"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_5be7f770e529bb82",
+      "question": "Керей мен Жәнібекке Моғолстаннан жер берген хан кім?",
+      "answer": "Есенбұға",
+      "accepted": [
+        "Есенбұға",
+        "Есен-Бұға",
+        "Есенбұға хан"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_5114afefca0dcd0d",
+      "question": "Қазақ хандығының құрылуын баяндайтын «Тарих-и Рашиди» еңбегінің авторы кім?",
+      "answer": "Мұхаммед Хайдар Дулати",
+      "accepted": [
+        "Мұхаммед Хайдар Дулати",
+        "Мұхаммед Хайдар Дұғлат",
+        "Дулати",
+        "Мұхаммед Хайдар Дулат"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_5bd4efbd83146477",
+      "question": "Қазақ хандығының құрылған мерзімін (оқулықтардағы дәстүрлі екі жылдық аралықты) ата.",
+      "answer": "1465–1466",
+      "accepted": [
+        "1465–1466",
+        "1465-1466 жылдар",
+        "1465-1466 жж."
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_dd553027c21c0efd",
+      "question": "Қазақ хандығының XVI ғасырдың басында күшеюі қай ханның есімімен байланысты?",
+      "answer": "Қасым хан",
+      "accepted": [
+        "Қасым хан",
+        "Қасым"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ade59849b75b30ef",
+      "question": "Қасым хан тұсындағы заңдар жинағы қалай аталады?",
+      "answer": "Қасым ханның қасқа жолы",
+      "accepted": [
+        "Қасым ханның қасқа жолы",
+        "қасқа жол"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_52fa395768b7a716",
+      "question": "1538–1580 жылдары Қазақ хандығын билеген хан кім?",
+      "answer": "Хақназар хан",
+      "accepted": [
+        "Хақназар хан",
+        "Хақназар"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3cae6bf1a0f5b531",
+      "question": "Есім ханмен байланысты әдет-ғұрып заңдары қалай аталады?",
+      "answer": "Есім ханның ескі жолы",
+      "accepted": [
+        "Есім ханның ескі жолы",
+        "ескі жол"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_6739d4b4dc626d60",
+      "question": "1643 жылғы Орбұлақ шайқасында қазақ жасағын басқарған хан кім?",
+      "answer": "Жәңгір хан",
+      "accepted": [
+        "Жәңгір хан",
+        "Салқам Жәңгір",
+        "Жәңгір"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_166eec59392ca77d",
+      "question": "Орбұлақ шайқасы қай жылы өтті?",
+      "answer": "1643",
+      "accepted": [
+        "1643",
+        "1643 жыл"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_26ad54e1476635d2",
+      "question": "«Жеті жарғы» заңдар жүйесі қай ханның тұсында жасалды?",
+      "answer": "Тәуке хан",
+      "accepted": [
+        "Тәуке хан",
+        "Тәуке"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_064d3ebc38957a81",
+      "question": "Ұлы жүздің атақты биі кім?",
+      "answer": "Төле би",
+      "accepted": [
+        "Төле би",
+        "Төле",
+        "Төле Әлібекұлы"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1e3350e7a28fc9e4",
+      "question": "Орта жүздің атақты биі кім?",
+      "answer": "Қазыбек би",
+      "accepted": [
+        "Қазыбек би",
+        "Қазыбек",
+        "Қаз дауысты Қазыбек"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_dd26e1cca586dc6e",
+      "question": "Кіші жүздің атақты биі кім?",
+      "answer": "Әйтеке би",
+      "accepted": [
+        "Әйтеке би",
+        "Әйтеке",
+        "Әйтеке Байбекұлы"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f34af572e32952af",
+      "question": "«Ақтабан шұбырынды, Алқакөл сұлама» басталған жыл?",
+      "answer": "1723",
+      "accepted": [
+        "1723",
+        "1723 жыл"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_214933eb7324f3d7",
+      "question": "1726 жылы жалпы қазақ құрылтайы өткен жер?",
+      "answer": "Ордабасы",
+      "accepted": [
+        "Ордабасы"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_c2eceb9bdd5f2053",
+      "question": "1731 жылы Ресей бодандығын қабылдаған Кіші жүз ханы кім?",
+      "answer": "Әбілқайыр хан",
+      "accepted": [
+        "Әбілқайыр хан",
+        "Әбілқайыр"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d10f83ef77a16159",
+      "question": "Абылай ханның хан сайланған жылы?",
+      "answer": "1771",
+      "accepted": [
+        "1771",
+        "1771 жыл"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d79a34310acd9a64",
+      "question": "Абылай ханның шын есімі кім?",
+      "answer": "Әбілмансұр",
+      "accepted": [
+        "Әбілмансұр"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b24829c22f7feacc",
+      "question": "Абылай ханның кеңесшісі ретінде танылған жырау кім?",
+      "answer": "Бұқар жырау",
+      "accepted": [
+        "Бұқар жырау",
+        "Бұқар",
+        "Бұқар Қалқаманұлы"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_30c0da8e19790ea9",
+      "question": "Қазақ қоғамында Шыңғыс хан ұрпақтары жататын әлеуметтік топ?",
+      "answer": "төре",
+      "accepted": [
+        "төре",
+        "төрелер"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d1922e678be619c3",
+      "question": "Қазақ қоғамында дауларды шешіп, төрелік айтқан тұлғаның атауы?",
+      "answer": "би",
+      "accepted": [
+        "би",
+        "билер"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_232e55b2df455db3",
+      "question": "Көшпелі шаруашылықтағы қыс мезгіліндегі қоныс қалай аталады?",
+      "answer": "қыстау",
+      "accepted": [
+        "қыстау"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_41cd7fa8fa508037",
+      "question": "Жаз мезгіліндегі мал жайылатын қоныс қалай аталады?",
+      "answer": "жайлау",
+      "accepted": [
+        "жайлау"
+      ],
+      "category": "khanate",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d8fe2068e9050f8a",
+      "question": "1783 жылы басталған Кіші жүз көтерілісінің жетекшісі кім?",
+      "answer": "Сырым Датұлы",
+      "accepted": [
+        "Сырым Датұлы",
+        "Сырым батыр",
+        "Сырым"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_569f9c41269d0bc6",
+      "question": "Сырым Датұлы көтерілісі аяқталған жыл?",
+      "answer": "1797",
+      "accepted": [
+        "1797",
+        "1797 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_73b010cc184e1e95",
+      "question": "1801 жылы Еділ мен Жайық арасында құрылған хандық қалай аталады?",
+      "answer": "Бөкей Ордасы",
+      "accepted": [
+        "Бөкей Ордасы",
+        "Ішкі Орда",
+        "Бөкей хандығы"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4f3bdce1ef96a197",
+      "question": "Бөкей Ордасында 1823 жылы хан болып бекітілген билеуші кім?",
+      "answer": "Жәңгір хан",
+      "accepted": [
+        "Жәңгір хан",
+        "Жәңгір Бөкейұлы",
+        "Жәңгір"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_06687155ea43b3e5",
+      "question": "Орта жүздегі хандық билікті жоюға негіз болған «Сібір қырғыздары туралы жарғы» қай жылы қабылданды?",
+      "answer": "1822",
+      "accepted": [
+        "1822",
+        "1822 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ccad57308df73299",
+      "question": "1822 жылғы Сібір қазақтары туралы жарғыны әзірлеген мемлекет қайраткері кім?",
+      "answer": "Михаил Сперанский",
+      "accepted": [
+        "Михаил Сперанский",
+        "Сперанский",
+        "М. Сперанский"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3ccb02471e942ede",
+      "question": "Кіші жүздегі хандық билікті жоюға әкелген Орынбор жарғысы қай жылы қабылданды?",
+      "answer": "1824",
+      "accepted": [
+        "1824",
+        "1824 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_10c97538ecc946b5",
+      "question": "1836–1838 жылдары Бөкей Ордасында болған көтерілістің әскери жетекшісі кім?",
+      "answer": "Исатай Тайманұлы",
+      "accepted": [
+        "Исатай Тайманұлы",
+        "Исатай"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b9afdeb67c08cce8",
+      "question": "Исатаймен бірге көтеріліске қатысқан ақын кім?",
+      "answer": "Махамбет Өтемісұлы",
+      "accepted": [
+        "Махамбет Өтемісұлы",
+        "Махамбет"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_233fa666330ba484",
+      "question": "Кенесары Қасымұлы бастаған көтеріліс қай жылы басталды?",
+      "answer": "1837",
+      "accepted": [
+        "1837",
+        "1837 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e0baa7d2244522a1",
+      "question": "Кенесары Қасымұлы бастаған көтеріліс қай жылы аяқталды?",
+      "answer": "1847",
+      "accepted": [
+        "1847",
+        "1847 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a039f06771d2b040",
+      "question": "Кенесары Қасымұлы хан болып сайланған жыл?",
+      "answer": "1841",
+      "accepted": [
+        "1841",
+        "1841 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e2ebf2ffc5159210",
+      "question": "Қазақтың соңғы ханы ретінде танылған билеуші кім?",
+      "answer": "Кенесары Қасымұлы",
+      "accepted": [
+        "Кенесары Қасымұлы",
+        "Кенесары",
+        "Кенесары хан"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3548fba47da43fbd",
+      "question": "XIX ғасырдың ортасында Сырдарияның төменгі ағысында отаршылдыққа қарсы күрескен батыр кім?",
+      "answer": "Жанқожа Нұрмұхамедұлы",
+      "accepted": [
+        "Жанқожа Нұрмұхамедұлы",
+        "Жанқожа",
+        "Жанқожа батыр"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_db30971b03c721f5",
+      "question": "XIX ғасырдың ортасында Батыс Қазақстанда отарлық саясатқа қарсы күрескен, Көтібар батырдың ұлы кім?",
+      "answer": "Есет Көтібарұлы",
+      "accepted": [
+        "Есет Көтібарұлы",
+        "Есет",
+        "Есет батыр"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_99f2e2cd00b000b1",
+      "question": "1867–1868 жылдардағы реформалар кезінде әкімшілік басқарудың ауылдан жоғары тұрған бірлігі қалай аталды?",
+      "answer": "болыс",
+      "accepted": [
+        "болыс"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0b7377909bc9daab",
+      "question": "Түркістан өлкесін басқару жөніндегі патшалық ереже қай жылы бекітілді?",
+      "answer": "1886",
+      "accepted": [
+        "1886",
+        "1886 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_45cb3f4587d61800",
+      "question": "Дала облыстарын басқару ережесі қай жылы қабылданды?",
+      "answer": "1891",
+      "accepted": [
+        "1891",
+        "1891 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_905c66ddd7c77dc5",
+      "question": "Ресей империясындағы алғашқы жалпы халық санағы қай жылы өтті?",
+      "answer": "1897",
+      "accepted": [
+        "1897",
+        "1897 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ab0e0860491d2843",
+      "question": "1905 жылы патша үкіметіне жолданған әйгілі қазақ петициясы қай өңірдің атымен аталады?",
+      "answer": "Қарқаралы",
+      "accepted": [
+        "Қарқаралы",
+        "Қарқаралы петициясы"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_414df8c36da1d7ff",
+      "question": "1916 жылғы көтеріліске түрткі болған маусым жарлығының басты талабы қандай жұмысқа адам алу еді?",
+      "answer": "тыл жұмысы",
+      "accepted": [
+        "тыл жұмысы",
+        "тыл жұмысына алу",
+        "тыл жұмыстарына алу"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7ffe017ae53bec47",
+      "question": "1916 жылғы Торғай көтерілісінің әскери басшысы кім?",
+      "answer": "Амангелді Иманов",
+      "accepted": [
+        "Амангелді Иманов",
+        "Амангелді"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_003742329d1dce63",
+      "question": "1916 жылғы Торғай көтерілісінде хан болып сайланған тұлға кім?",
+      "answer": "Әбдіғапар Жанбосынұлы",
+      "accepted": [
+        "Әбдіғапар Жанбосынұлы",
+        "Әбдіғапар Жанбосынов",
+        "Әбдіғапар"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2d46ccf4d8edbaf1",
+      "question": "«Қара сөздердің» авторы кім?",
+      "answer": "Абай Құнанбайұлы",
+      "accepted": [
+        "Абай Құнанбайұлы",
+        "Абай",
+        "Абай Құнанбаев"
+      ],
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a2071331936d19ba",
+      "question": "Абай Құнанбайұлы дүниеге келген жыл?",
+      "answer": "1845",
+      "accepted": [
+        "1845",
+        "1845 жыл"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_49b552ce71c16ad9",
+      "question": "Абай Құнанбайұлының шын есімі кім?",
+      "answer": "Ибраһим",
+      "accepted": [
+        "Ибраһим",
+        "Ибрагим"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7e3dc80eb57ac88b",
+      "question": "Қазақтың ағартушысы Ыбырай Алтынсарин Торғайда алғашқы мектебін қай жылы ашты?",
+      "answer": "1864",
+      "accepted": [
+        "1864",
+        "1864 жыл"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0f6d2e8f194c975c",
+      "question": "«Қазақ хрестоматиясын» жазған ағартушы кім?",
+      "answer": "Ыбырай Алтынсарин",
+      "accepted": [
+        "Ыбырай Алтынсарин",
+        "Алтынсарин",
+        "Ыбырай"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_5a3dff761234b39d",
+      "question": "1879 жылы жарық көрген Ыбырай Алтынсариннің оқу кітабы қалай аталады?",
+      "answer": "Қазақ хрестоматиясы",
+      "accepted": [
+        "Қазақ хрестоматиясы",
+        "Қырғыз хрестоматиясы"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f7427fe88eb204e9",
+      "question": "Қашғарияға ғылыми сапарымен танылған қазақ ғалымы кім?",
+      "answer": "Шоқан Уәлиханов",
+      "accepted": [
+        "Шоқан Уәлиханов",
+        "Шоқан",
+        "Уәлиханов",
+        "Шоқан Уалиханов"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_165442084806df5f",
+      "question": "Шоқан Уәлихановтың шын есімі кім?",
+      "answer": "Мұхаммедханафия",
+      "accepted": [
+        "Мұхаммедханафия",
+        "Мұхаммед Ханафия",
+        "Мұхаммед-Ханафия"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0dbb6ab4d056be1c",
+      "question": "«Үш анық» философиялық еңбегінің авторы кім?",
+      "answer": "Шәкәрім Құдайбердіұлы",
+      "accepted": [
+        "Шәкәрім Құдайбердіұлы",
+        "Шәкәрім",
+        "Шәкәрім Құдайбердиев"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f09dde7a0c5b50f4",
+      "question": "«Сарыарқа» күйінің авторы кім?",
+      "answer": "Құрманғазы Сағырбайұлы",
+      "accepted": [
+        "Құрманғазы Сағырбайұлы",
+        "Құрманғазы"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e5f651f03a3b450d",
+      "question": "«Саржайлау» күйінің авторы кім?",
+      "answer": "Тәттімбет Қазанғапұлы",
+      "accepted": [
+        "Тәттімбет Қазанғапұлы",
+        "Тәттімбет"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_364e29ef45f707c1",
+      "question": "«Бұлбұл» күйінің авторы кім?",
+      "answer": "Дина Нұрпейісова",
+      "accepted": [
+        "Дина Нұрпейісова",
+        "Дина"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_023ca1afb0e167e9",
+      "question": "1913 жылдан Орынборда шыққан жалпыұлттық газет қалай аталды?",
+      "answer": "Қазақ",
+      "accepted": [
+        "Қазақ",
+        "Қазақ газеті"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_09c082f92424bd3b",
+      "question": "«Қазақ» газетінің бас редакторы кім болды?",
+      "answer": "Ахмет Байтұрсынұлы",
+      "accepted": [
+        "Ахмет Байтұрсынұлы",
+        "Ахмет Байтұрсынов",
+        "Байтұрсынұлы"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_18f07c04b12a1f41",
+      "question": "«Оян, қазақ!» кітабының авторы кім?",
+      "answer": "Міржақып Дулатұлы",
+      "accepted": [
+        "Міржақып Дулатұлы",
+        "Міржақып Дулатов",
+        "Дулатұлы"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1ba73aea4df4fd31",
+      "question": "«Айқап» журналының редакторы кім болды?",
+      "answer": "Мұхамеджан Сералин",
+      "accepted": [
+        "Мұхамеджан Сералин",
+        "Мұхамметжан Сералин",
+        "Сералин"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_43462527ba609544",
+      "question": "«Абай жолы» роман-эпопеясының авторы кім?",
+      "answer": "Мұхтар Әуезов",
+      "accepted": [
+        "Мұхтар Әуезов",
+        "Әуезов"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_fc63e8701a843714",
+      "question": "1925 жылы Парижде қазақ әндерін орындаған әнші кім?",
+      "answer": "Әміре Қашаубаев",
+      "accepted": [
+        "Әміре Қашаубаев",
+        "Әміре",
+        "Қашаубаев"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1f0f650b4fa5271c",
+      "question": "Қазақ КСР Ғылым академиясының алғашқы президенті кім?",
+      "answer": "Қаныш Сәтбаев",
+      "accepted": [
+        "Қаныш Сәтбаев",
+        "Сәтбаев"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_c3288dd5d949f35f",
+      "question": "«Көшпенділер» трилогиясын жазған қаламгер кім?",
+      "answer": "Ілияс Есенберлин",
+      "accepted": [
+        "Ілияс Есенберлин",
+        "Есенберлин"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3737f66e9eec8323",
+      "question": "«Менің атым Қожа» повесінің авторы кім?",
+      "answer": "Бердібек Соқпақбаев",
+      "accepted": [
+        "Бердібек Соқпақбаев",
+        "Соқпақбаев"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_21c605ebb6bab234",
+      "question": "«Қыз Жібек» көркем фильмінің режиссері кім?",
+      "answer": "Сұлтан Қожықов",
+      "accepted": [
+        "Сұлтан Қожықов",
+        "Қожықов"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_34a1d01951011918",
+      "question": "Алаш партиясы құрылған жыл?",
+      "answer": "1917",
+      "accepted": [
+        "1917",
+        "1917 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a589224886d1f8aa",
+      "question": "Алашорда үкіметінің төрағасы кім болды?",
+      "answer": "Әлихан Бөкейхан",
+      "accepted": [
+        "Әлихан Бөкейхан",
+        "Әлихан Бөкейханов",
+        "Бөкейхан",
+        "Бөкейханов"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e1f1c0a61a9dbb64",
+      "question": "1917 жылғы екінші жалпықазақ съезі қай қалада өтті?",
+      "answer": "Орынбор",
+      "accepted": [
+        "Орынбор"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_df98c1c9a73c733e",
+      "question": "1919 жылы қазақ өлкесін басқару үшін құрылған революциялық комитеттің қысқаша атауы қандай?",
+      "answer": "Қазревком",
+      "accepted": [
+        "Қазревком",
+        "Қазревком комитеті"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_71232edd8e2fbc94",
+      "question": "Қырғыз (Қазақ) АКСР-ін құру туралы декрет қай жылы шықты?",
+      "answer": "1920",
+      "accepted": [
+        "1920",
+        "1920 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4651cc30f6ef577f",
+      "question": "1920 жылы құрылған Қазақ автономиясының алғашқы астанасы қай қала?",
+      "answer": "Орынбор",
+      "accepted": [
+        "Орынбор"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_89dd8f5652a3073c",
+      "question": "Қазақ халқының тарихи атауы Кеңестердің V съезінде қай жылы қалпына келтірілді?",
+      "answer": "1925",
+      "accepted": [
+        "1925",
+        "1925 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4c03341ea2d4162a",
+      "question": "1925 жылы Қазақ АКСР-інің астанасы болған қала?",
+      "answer": "Қызылорда",
+      "accepted": [
+        "Қызылорда"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_94cae899b2787168",
+      "question": "1929 жылы Қазақ АКСР астанасы көшірілген қала?",
+      "answer": "Алматы",
+      "accepted": [
+        "Алматы",
+        "Алма-Ата"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_dc751cccc1cb33af",
+      "question": "1926 жылы алғашқы кәсіби қазақ театры ашылған қала?",
+      "answer": "Қызылорда",
+      "accepted": [
+        "Қызылорда"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_391ae3b4278812d3",
+      "question": "Қазақ АКСР-і одақтық республика мәртебесін қай жылы алды?",
+      "answer": "1936",
+      "accepted": [
+        "1936",
+        "1936 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e8d11cf4c16f9429",
+      "question": "1925–1933 жылдары Қазақ өлкелік партия комитетін басқарған тұлға кім?",
+      "answer": "Филипп Голощекин",
+      "accepted": [
+        "Филипп Голощекин",
+        "Голощекин",
+        "Ф. Голощекин"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b677880c5b2d1782",
+      "question": "Голощекиннің Қазақстандағы саяси бағыты қалай аталды?",
+      "answer": "Кіші Қазан",
+      "accepted": [
+        "Кіші Қазан",
+        "Кіші Октябрь"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2e7d2b0c8e93ac67",
+      "question": "1930 жылдардағы ауыл шаруашылығын күштеп ортақ меншікке біріктіру саясаты қалай аталады?",
+      "answer": "ұжымдастыру",
+      "accepted": [
+        "ұжымдастыру",
+        "коллективтендіру"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_5bb2917113ce7ce5",
+      "question": "Түркістан–Сібір темір жолының қысқаша атауы қандай?",
+      "answer": "Түрксіб",
+      "accepted": [
+        "Түрксіб",
+        "Түрксиб"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_626e696bc32dee31",
+      "question": "Қарағанды маңында кеңестік кезеңде құрылған ірі еңбекпен түзеу лагерінің атауы?",
+      "answer": "Карлаг",
+      "accepted": [
+        "Карлаг",
+        "Қарлаг"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3d1b4d734ef10fe5",
+      "question": "Қазақстанда саяси қуғын-сүргінге ұшырағандардың әйелдеріне арналған лагерьдің қысқаша атауы?",
+      "answer": "АЛЖИР",
+      "accepted": [
+        "АЛЖИР"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4474a8d130826879",
+      "question": "Ұлы Отан соғысы басталған жыл?",
+      "answer": "1941",
+      "accepted": [
+        "1941",
+        "1941 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_bf9132aaa55571b8",
+      "question": "Ұлы Отан соғысы аяқталған жыл?",
+      "answer": "1945",
+      "accepted": [
+        "1945",
+        "1945 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_29f9e72137dfa5f6",
+      "question": "Мәскеуді қорғауға қатысқан 316-атқыштар дивизиясының командирі кім?",
+      "answer": "Иван Панфилов",
+      "accepted": [
+        "Иван Панфилов",
+        "Панфилов",
+        "И. Панфилов"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3cbd7dc66af0e754",
+      "question": "Екінші дүниежүзілік соғыста пулеметші ретінде ерлік көрсеткен қазақ қызы кім?",
+      "answer": "Мәншүк Мәметова",
+      "accepted": [
+        "Мәншүк Мәметова",
+        "Мәншүк",
+        "Мәметова"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_3cbbaf6e662a751b",
+      "question": "Екінші дүниежүзілік соғыста мерген ретінде ерлік көрсеткен қазақ қызы кім?",
+      "answer": "Әлия Молдағұлова",
+      "accepted": [
+        "Әлия Молдағұлова",
+        "Әлия",
+        "Молдағұлова"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7a2ece701fa3c350",
+      "question": "Екінші дүниежүзілік соғыста екі мәрте Кеңес Одағының Батыры атанған қазақстандық ұшқыш Талғаттың тегі кім?",
+      "answer": "Бигелдинов",
+      "accepted": [
+        "Бигелдинов",
+        "Талғат Бигелдинов"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b8b0cbb8339bd942",
+      "question": "Мәскеу түбіндегі шайқастарға қатысқан, «Ұшқан ұя» кітабының авторы кім?",
+      "answer": "Бауыржан Момышұлы",
+      "accepted": [
+        "Бауыржан Момышұлы",
+        "Момышұлы"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_357e9a1143466cbc",
+      "question": "Қазақ КСР Ғылым академиясы құрылған жыл?",
+      "answer": "1946",
+      "accepted": [
+        "1946",
+        "1946 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ac6c10d77fae3338",
+      "question": "Семей ядролық полигонында алғашқы атом сынағы өткен жыл?",
+      "answer": "1949",
+      "accepted": [
+        "1949",
+        "1949 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_81bd9e38f1151344",
+      "question": "КСРО-да тың және тыңайған жерлерді игеру басталған жыл?",
+      "answer": "1954",
+      "accepted": [
+        "1954",
+        "1954 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_abfa94c592b57197",
+      "question": "Байқоңырдан ғарышқа алғаш ұшқан адам кім?",
+      "answer": "Юрий Гагарин",
+      "accepted": [
+        "Юрий Гагарин",
+        "Гагарин",
+        "Ю. Гагарин"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_930d078b8986ded7",
+      "question": "Юрий Гагарин ғарышқа ұшқан жыл?",
+      "answer": "1961",
+      "accepted": [
+        "1961",
+        "1961 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_10d2f7ca577cad34",
+      "question": "1979 жылы неміс автономиясын құру жоспарына қарсы наразылық болған қаланың сол кездегі атауы?",
+      "answer": "Целиноград",
+      "accepted": [
+        "Целиноград"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_dd39979e3391773b",
+      "question": "Алматыдағы Желтоқсан оқиғасы қай жылы болды?",
+      "answer": "1986",
+      "accepted": [
+        "1986",
+        "1986 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0ec4c1e55755214d",
+      "question": "1986 жылы желтоқсанда Қазақстан Компартиясының бірінші хатшысы қызметінен алынған тұлға кім?",
+      "answer": "Дінмұхамед Қонаев",
+      "accepted": [
+        "Дінмұхамед Қонаев",
+        "Қонаев",
+        "Дінмұхамед Ахметұлы Қонаев",
+        "Дінмұхамед Кунаев"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_73c96a7e434876df",
+      "question": "«Невада–Семей» қозғалысының жетекшісі кім?",
+      "answer": "Олжас Сүлейменов",
+      "accepted": [
+        "Олжас Сүлейменов",
+        "Сүлейменов",
+        "Олжас"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e5e5123b347d793e",
+      "question": "Қазақстан тәуелсіздігін жариялаған жыл?",
+      "answer": "1991",
+      "accepted": [
+        "1991",
+        "1991 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_c0c560ecf69a7424",
+      "question": "Қазақстан Республикасының Тәуелсіздік күні желтоқсанның нешесі?",
+      "answer": "16",
+      "accepted": [
+        "16",
+        "16 желтоқсан",
+        "он алты"
+      ],
+      "category": "independence",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_56aa11e0fbd7b8f2",
+      "question": "Қазақ КСР-інің мемлекеттік егемендігі туралы декларация қабылданған жыл?",
+      "answer": "1990",
+      "accepted": [
+        "1990",
+        "1990 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4cb84d712dbe1bb9",
+      "question": "Республика күні қазанның нешесінде атап өтіледі?",
+      "answer": "25",
+      "accepted": [
+        "25",
+        "25 қазан",
+        "жиырма бес"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ab692d8e643a26f5",
+      "question": "Семей ядролық сынақ полигоны жабылған жыл?",
+      "answer": "1991",
+      "accepted": [
+        "1991",
+        "1991 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_0947edd20fe0fd26",
+      "question": "Қазақстан Біріккен Ұлттар Ұйымына кірген жыл?",
+      "answer": "1992",
+      "accepted": [
+        "1992",
+        "1992 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_029e254b8dad7d56",
+      "question": "Қазақстанның БҰҰ-ға мүше болған күні наурыздың нешесі?",
+      "answer": "2",
+      "accepted": [
+        "2",
+        "2 наурыз",
+        "екі"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a67c8b936823c08f",
+      "question": "Тәуелсіз Қазақстанның алғашқы Конституциясы қабылданған жыл?",
+      "answer": "1993",
+      "accepted": [
+        "1993",
+        "1993 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b73f4304757f49f7",
+      "question": "Қазақстанда 30 тамызда республикалық референдум арқылы Конституция қабылданған жыл?",
+      "answer": "1995",
+      "accepted": [
+        "1995",
+        "1995 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_abb8f75af7f299a2",
+      "question": "Конституция күні тамыздың нешесінде атап өтіледі?",
+      "answer": "30",
+      "accepted": [
+        "30",
+        "30 тамыз",
+        "отыз"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_af8461b1db9b5402",
+      "question": "Ұлттық валюта теңге айналымға енгізілген жыл?",
+      "answer": "1993",
+      "accepted": [
+        "1993",
+        "1993 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_38306d54f2840592",
+      "question": "Ұлттық валюта күні қарашаның нешесінде атап өтіледі?",
+      "answer": "15",
+      "accepted": [
+        "15",
+        "15 қараша",
+        "он бес"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_49228936a2806dba",
+      "question": "Қазақстанның мемлекеттік Туының авторы кім?",
+      "answer": "Шәкен Ниязбеков",
+      "accepted": [
+        "Шәкен Ниязбеков",
+        "Ниязбеков"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_668214afb27e86e1",
+      "question": "Қазақстанның Мемлекеттік Елтаңбасының Жандарбек Мәлібековпен бірге авторы кім?",
+      "answer": "Шот-Аман Уәлиханов",
+      "accepted": [
+        "Шот-Аман Уәлиханов",
+        "Шотаман Уәлиханов",
+        "Шот-Аман Уалиханов"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_00034f4737d395af",
+      "question": "Қазіргі мемлекеттік Әнұранның музыкасын жазған композитор кім?",
+      "answer": "Шәмші Қалдаяқов",
+      "accepted": [
+        "Шәмші Қалдаяқов",
+        "Шәмші",
+        "Қалдаяқов"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_473b0039926dfe77",
+      "question": "«Менің Қазақстаным» әні мемлекеттік Әнұран болып бекітілген жыл?",
+      "answer": "2006",
+      "accepted": [
+        "2006",
+        "2006 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4fa4db84330c66c6",
+      "question": "Қазақстанның астанасы Алматыдан Ақмолаға ресми көшірілген жыл?",
+      "answer": "1997",
+      "accepted": [
+        "1997",
+        "1997 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b31401b88e9e50cb",
+      "question": "Ақмола қаласына Астана атауы алғаш берілген жыл?",
+      "answer": "1998",
+      "accepted": [
+        "1998",
+        "1998 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_315f5ae76ef852cb",
+      "question": "Қазақстаннан шыққан тұңғыш ғарышкер кім?",
+      "answer": "Тоқтар Әубәкіров",
+      "accepted": [
+        "Тоқтар Әубәкіров",
+        "Әубәкіров",
+        "Тоқтар"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_70dc048c75bce0c5",
+      "question": "1992 жылы алғашқы Дүниежүзі қазақтарының құрылтайы қай қалада өтті?",
+      "answer": "Алматы",
+      "accepted": [
+        "Алматы"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_8dcc57af01c50a9d",
+      "question": "Қазақстан халқы Ассамблеясы құрылған жыл?",
+      "answer": "1995",
+      "accepted": [
+        "1995",
+        "1995 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_fffe7078494dd3fa",
+      "question": "Қазақстан ЕҚЫҰ-ға төрағалық еткен жыл?",
+      "answer": "2010",
+      "accepted": [
+        "2010",
+        "2010 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2a952fca50f398e5",
+      "question": "EXPO халықаралық көрмесі Астанада қай жылы өтті?",
+      "answer": "2017",
+      "accepted": [
+        "2017",
+        "2017 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e27686ae1e10c154",
+      "question": "EXPO-2017 көрмесінің негізгі тақырыбы қалай аталды?",
+      "answer": "Болашақ энергиясы",
+      "accepted": [
+        "Болашақ энергиясы",
+        "Болашақтың энергиясы"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_c18a407850ef8968",
+      "question": "Тасқа қашап салынған көне суреттердің ғылыми атауы қандай?",
+      "answer": "петроглифтер",
+      "accepted": [
+        "петроглифтер",
+        "петроглиф"
+      ],
+      "category": "ancient",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_59a46bcbf9b625d3",
+      "question": "Алматы облысындағы ЮНЕСКО тізіміне 2004 жылы енген жартас суреттері кешені?",
+      "answer": "Таңбалы",
+      "accepted": [
+        "Таңбалы",
+        "Тамғалы",
+        "Таңбалы петроглифтері"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_03b5527cfea58def",
+      "question": "Шығыс Қазақстандағы сақтардың әйгілі мұзда сақталған жылқылары табылған қорым?",
+      "answer": "Берел",
+      "accepted": [
+        "Берел",
+        "Берел қорымы"
+      ],
+      "category": "ancient",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_91e4174d164efc22",
+      "question": "Ерте орта ғасырларда түркі билеушісінің атынан аймақты басқаратын, қаған әулетінен тағайындалатын лауазым?",
+      "answer": "шад",
+      "accepted": [
+        "шад"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d78a3d8c94708b3b",
+      "question": "Қарахан дәуіріндегі Айша бибі кесенесі қай қаланың маңында орналасқан?",
+      "answer": "Тараз",
+      "accepted": [
+        "Тараз",
+        "Тараз қаласы"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e40eab75e7d41757",
+      "question": "Моңғол империясында Шыңғыс ханның ұлдарына бөлінген иеліктер қалай аталды?",
+      "answer": "ұлыс",
+      "accepted": [
+        "ұлыс",
+        "ұлыстар"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d22d4f406f5dbce7",
+      "question": "Моғолстанның негізі қаланған жыл?",
+      "answer": "1348",
+      "accepted": [
+        "1348",
+        "1348 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_4ff6b8674363eddd",
+      "question": "Оғыздардың құрамындағы тайпалардың бір бөлігі Батыс Азияға көшіп құрған әулет қалай аталады?",
+      "answer": "селжұқтар",
+      "accepted": [
+        "селжұқтар",
+        "селжұқ",
+        "салжұқтар"
+      ],
+      "category": "medieval",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_e814413aa54a3c38",
+      "question": "Қазақ хандығы қалыптасқан Батыс Жетісудағы Шу мен Талас арасындағы өңірдің тарихи атауы?",
+      "answer": "Қозыбасы",
+      "accepted": [
+        "Қозыбасы"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_83dffe2f92642cba",
+      "question": "Қазақ хандығында ел билеген жоғарғы билеушінің атағы?",
+      "answer": "хан",
+      "accepted": [
+        "хан"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_051f937a55719f03",
+      "question": "Жоңғарларға қарсы күресте Абылай ханмен бірге танылған, шын есімі Ерасыл болған батыр кім?",
+      "answer": "Қабанбай",
+      "accepted": [
+        "Қабанбай",
+        "Қабанбай батыр"
+      ],
+      "category": "khanate",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2858f4c7cfdb3463",
+      "question": "1837 жылы Исатай мен Махамбет жасағы хан әскерімен шайқасқан жер?",
+      "answer": "Тастөбе",
+      "accepted": [
+        "Тастөбе",
+        "Тастөбе шайқасы"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_053a8f18905722c7",
+      "question": "1841 жылы Бөкей Ордасында мектеп ашқан хан кім?",
+      "answer": "Жәңгір",
+      "accepted": [
+        "Жәңгір",
+        "Жәңгір хан"
+      ],
+      "category": "colonial",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_238b1b0c29dbd1a3",
+      "question": "Қазақтың дәстүрлі екі ішекті шертпелі музыкалық аспабы?",
+      "answer": "домбыра",
+      "accepted": [
+        "домбыра"
+      ],
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_8569b7fbfdc9f10d",
+      "question": "Қорқыт ата дәстүрімен байланыстырылатын ысқышты аспап?",
+      "answer": "қобыз",
+      "accepted": [
+        "қобыз"
+      ],
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_bc6e834ec9fdeaf7",
+      "question": "«Бақытсыз Жамал» романын жазған қаламгер кім?",
+      "answer": "Міржақып Дулатұлы",
+      "accepted": [
+        "Міржақып Дулатұлы",
+        "Міржақып Дулатов",
+        "Дулатұлы"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_861bb2513e6f66a0",
+      "question": "«Көксерек» әңгімесінің авторы кім?",
+      "answer": "Мұхтар Әуезов",
+      "accepted": [
+        "Мұхтар Әуезов",
+        "Әуезов"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a8be24bed2af0bc6",
+      "question": "«Тіл-құрал» оқулығын жазған ғалым кім?",
+      "answer": "Ахмет Байтұрсынұлы",
+      "accepted": [
+        "Ахмет Байтұрсынұлы",
+        "Ахмет Байтұрсынов",
+        "Байтұрсынұлы"
+      ],
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_970f3f28dfb2883b",
+      "question": "Қазақ КСР-і құрамында болған одақтың қысқаша атауы?",
+      "answer": "КСРО",
+      "accepted": [
+        "КСРО",
+        "СССР",
+        "Кеңес Одағы"
+      ],
+      "category": "soviet",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_217bef74eefcea39",
+      "question": "1928 жылы Қазақстанда алғашқы жоғары оқу орны ретінде ашылған педагогикалық институт қай қалада орналасқан?",
+      "answer": "Алматы",
+      "accepted": [
+        "Алматы",
+        "Алма-Ата"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2385a404b2df4d3f",
+      "question": "1949 жылы Семей полигонында алғаш сыналған қарудың түрі?",
+      "answer": "ядролық қару",
+      "accepted": [
+        "ядролық қару",
+        "атом қаруы",
+        "атом бомбасы",
+        "ядролық бомба"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_eba97141a60cdd90",
+      "question": "1989 жылы құрылған антиядролық қозғалыстың атауы?",
+      "answer": "Невада–Семей",
+      "accepted": [
+        "Невада–Семей",
+        "Невада Семей",
+        "Невада-Семипалатинск"
+      ],
+      "category": "soviet",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d5036a4b68b22318",
+      "question": "Қазақстанның ұлттық валютасы қалай аталады?",
+      "answer": "теңге",
+      "accepted": [
+        "теңге"
+      ],
+      "category": "independence",
+      "difficulty": "easy",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_6daa9584731d4f1c",
+      "question": "Қазақстанның мемлекеттік рәміздері алғаш бекітілген жыл?",
+      "answer": "1992",
+      "accepted": [
+        "1992",
+        "1992 жыл"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_83e49c4fa60299f9",
+      "question": "Қазақстанның мемлекеттік рәміздері күні маусымның нешесінде аталып өтеді?",
+      "answer": "4",
+      "accepted": [
+        "4",
+        "4 маусым",
+        "төрт"
+      ],
+      "category": "independence",
+      "difficulty": "medium",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_2c5e6238f15cda52",
+      "question": "Сақтар туралы «Тарих» еңбегінде жазған ежелгі грек тарихшысы кім?",
+      "answer": "Геродот",
+      "accepted": [
+        "Геродот"
+      ],
+      "category": "ancient",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_24d8ee029432ba26",
+      "question": "Солтүстік Қазақстандағы Ботай қонысын зерттеумен танылған археолог кім?",
+      "answer": "Виктор Зайберт",
+      "accepted": [
+        "Виктор Зайберт",
+        "Зайберт",
+        "В. Зайберт"
+      ],
+      "category": "ancient",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_ead88a048f0eefc3",
+      "question": "Алтын Орда ханы Өзбек қай жылы таққа отырды?",
+      "answer": "1312",
+      "accepted": [
+        "1312",
+        "1312 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_038f258fae4b4856",
+      "question": "Алтын Орда ханы Жәнібектің билігі басталған жыл?",
+      "answer": "1342",
+      "accepted": [
+        "1342",
+        "1342 жыл"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_82cb6d91da48c8bb",
+      "question": "Ерте түркі мемлекеттеріндегі билеушінің ресми жоғарғы титулы қандай?",
+      "answer": "қаған",
+      "accepted": [
+        "қаған",
+        "қаган"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_87e16eb1a9a73cc4",
+      "question": "«Дала халқы» туралы «Кодекс Куманикус» ескерткішінің атауындағы «куман» қай халықтың еуропалық атауы?",
+      "answer": "қыпшақтар",
+      "accepted": [
+        "қыпшақтар",
+        "қыпшақ"
+      ],
+      "category": "medieval",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_328e0bef842384ce",
+      "question": "XV ғасырда Керей мен Жәнібек қай мемлекеттің аумағынан көшіп шықты?",
+      "answer": "Әбілқайыр хандығы",
+      "accepted": [
+        "Әбілқайыр хандығы",
+        "Көшпелі өзбектер мемлекеті",
+        "Әбілқайыр мемлекеті"
+      ],
+      "category": "khanate",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_57f91668c458533e",
+      "question": "Абылай хан қай жылы қайтыс болды?",
+      "answer": "1781",
+      "accepted": [
+        "1781",
+        "1781 жыл"
+      ],
+      "category": "khanate",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_805c7fcdd2e9da8c",
+      "question": "Сырым Датұлы көтерілісі басталған жыл?",
+      "answer": "1783",
+      "accepted": [
+        "1783",
+        "1783 жыл"
+      ],
+      "category": "colonial",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_8b25a11dfbccc20b",
+      "question": "1822 жылғы жарғы бойынша Орта жүзде округті басқарған лауазым қалай аталды?",
+      "answer": "аға сұлтан",
+      "accepted": [
+        "аға сұлтан",
+        "ағасұлтан"
+      ],
+      "category": "colonial",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7dad18f083b61230",
+      "question": "Шоқан Уәлиханов Омбыда білім алған әскери оқу орнының түрі?",
+      "answer": "кадет корпусы",
+      "accepted": [
+        "кадет корпусы",
+        "Сібір кадет корпусы",
+        "Омбы кадет корпусы"
+      ],
+      "category": "colonial",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_1121b993db9f5c52",
+      "question": "1916 жылғы патша жарлығы маусымның нешесінде шықты?",
+      "answer": "25",
+      "accepted": [
+        "25",
+        "25 маусым",
+        "жиырма бес"
+      ],
+      "category": "colonial",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_a74716e35b0418da",
+      "question": "Қазақ тіл біліміндегі төте жазу реформасын жасаған қайраткер кім?",
+      "answer": "Ахмет Байтұрсынұлы",
+      "accepted": [
+        "Ахмет Байтұрсынұлы",
+        "Байтұрсынұлы",
+        "Ахмет Байтұрсынов"
+      ],
+      "category": "culture",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f14d9408bb652abe",
+      "question": "«Қазақ» газетінің жарық көре бастаған жылы?",
+      "answer": "1913",
+      "accepted": [
+        "1913",
+        "1913 жыл"
+      ],
+      "category": "culture",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7f31847c01d50ece",
+      "question": "Шоқан Уәлиханов қай жылы дүниеге келді?",
+      "answer": "1835",
+      "accepted": [
+        "1835",
+        "1835 жыл"
+      ],
+      "category": "culture",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_337822306472b608",
+      "question": "Қазақтың ағартушысы Ыбырай Алтынсарин қай жылы дүниеге келді?",
+      "answer": "1841",
+      "accepted": [
+        "1841",
+        "1841 жыл"
+      ],
+      "category": "culture",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_7e10deff27b98469",
+      "question": "Қазақ КСР-інің алғашқы Конституциясы қай жылы қабылданды?",
+      "answer": "1937",
+      "accepted": [
+        "1937",
+        "1937 жыл"
+      ],
+      "category": "soviet",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_b7e5b609cccf0156",
+      "question": "Қазревкомды құру туралы декрет шілденің нешесінде қабылданды? (1919 жыл)",
+      "answer": "10",
+      "accepted": [
+        "10",
+        "10 шілде",
+        "он"
+      ],
+      "category": "soviet",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_cc347602ce0bb0d1",
+      "question": "1961 жылғы адамның алғашқы ғарышқа ұшуы сәуірдің нешесінде болды?",
+      "answer": "12",
+      "accepted": [
+        "12",
+        "12 сәуір",
+        "он екі"
+      ],
+      "category": "soviet",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_34446b62114f3644",
+      "question": "1926 жылы алғашқы кәсіби қазақ театры қаңтардың нешесінде ашылды?",
+      "answer": "13",
+      "accepted": [
+        "13",
+        "13 қаңтар",
+        "он үш"
+      ],
+      "category": "soviet",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_d97b0ee4a274bfa4",
+      "question": "Семей ядролық полигонының жабылған күні тамыздың нешесі? (1991 жыл)",
+      "answer": "29",
+      "accepted": [
+        "29",
+        "29 тамыз",
+        "жиырма тоғыз"
+      ],
+      "category": "independence",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "hist_f1cfbf406622b94f",
+      "question": "1993 жылғы алғашқы Конституция қаңтардың нешесінде қабылданды?",
+      "answer": "28",
+      "accepted": [
+        "28",
+        "28 қаңтар",
+        "жиырма сегіз"
+      ],
+      "category": "independence",
+      "difficulty": "hard",
+      "enabled": true,
+      "source_refs": [
+        "ntc_spec_2026",
+        "gov_2025",
+        "gov_2026",
+        "ehistory_chronology",
+        "prep_dates_2026"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    }
+  ]
+}

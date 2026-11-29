@@ -47,6 +47,10 @@ _JSON_KEYS = {
         "events.content_krokodil_difficulty_weights",
     "content_krokodil_disabled_categories":
         "events.content_krokodil_disabled_categories",
+    "content_history_kz_difficulty_weights":
+        "events.content_history_kz_difficulty_weights",
+    "content_history_kz_disabled_categories":
+        "events.content_history_kz_disabled_categories",
 }
 
 

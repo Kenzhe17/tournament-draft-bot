@@ -1,8 +1,8 @@
 """Спонтанные события 2.0 — Coin Drop cog.
 
-Двенадцать... ровно 11 игровых типов (services/event_games.py):
+Двенадцать игровых типов (services/event_games.py):
 speed, raffle, chests, quick_math, minority, dice, growing,
-word, last_click, guess_number, krokodil.
+word, last_click, guess_number, krokodil, history_kz.
 
 Ключевые гарантии:
 - Активити-гейт: sliding 5-мин окно (services/activity_tracker.py),
@@ -44,7 +44,8 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import BOT_OWNER_ID, NOTIFICATION_CHANNEL_ID, DATA_DIR
-from services import event_card_ui, event_config, event_games, event_rewards
+from services import (event_card_ui, event_config, event_content,
+                      event_games, event_rewards)
 from services.activity_tracker import ActivityGate
 from storage.drop_reward_store import drop_reward_store
 from storage.drop_pending_store import DropPendingStore, drop_pending_store
@@ -325,7 +326,8 @@ _MODAL_TITLES = {
 # типов (без config.answer_mode='chat') продолжают работать
 # через модалки — совместимость сохранена.
 _CHAT_ANSWER_GAMES = frozenset(
-    {"quick_math", "word", "guess_number", "krokodil"})
+    {"quick_math", "word", "guess_number", "krokodil",
+     "history_kz"})
 _EVENT_SLOWMODE_SECONDS = 5
 _INT_RE = re.compile(r"^[+-]?\d+$")
 
@@ -375,10 +377,14 @@ def _result_marker(event_id: str) -> str:
 # - word: один буквенный токен (строгий ответ — одно слово);
 # - krokodil: текст только из букв/пробелов/дефисов
 #   (ответы каталога — слова и короткие фразы; сообщения
-#   с цифрами/пунктуацией/эмодзи остаются обычным чатом).
+#   с цифрами/пунктуацией/эмодзи остаются обычным чатом);
+# - history_kz: короткая казахская/цифровая фраза (ответы —
+#   слова, годы, имена; эмодзи/произвольная пунктуация — чат).
 _WORD_ATTEMPT_RE = re.compile(r"^[A-Za-zА-Яа-яЁё]+$")
 _KROK_ATTEMPT_RE = re.compile(
     r"^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё \-]*$")
+_HIST_ATTEMPT_RE = re.compile(
+    r"^[^\W_]+(?:[ .\-–—]+[^\W_]+)*$")
 
 
 def _chat_attempt_shaped(game: str, text: str) -> bool:
@@ -398,6 +404,8 @@ def _chat_attempt_shaped(game: str, text: str) -> bool:
         return bool(_WORD_ATTEMPT_RE.match(t))
     if game == "krokodil":
         return bool(_KROK_ATTEMPT_RE.match(t))
+    if game == "history_kz":
+        return len(t) <= 100 and bool(_HIST_ATTEMPT_RE.match(t))
     return False
 
 
@@ -405,7 +413,7 @@ def _reveal_answer(session: "_EventSession") -> str | None:
     """Ответ для финальной карточки — показывается ТОЛЬКО после
     завершения события (в публичной карточке до финиша его нет)."""
     if session.game not in ("word", "krokodil", "guess_number",
-                            "quick_math"):
+                            "quick_math", "history_kz"):
         return None
     cfg = session.config or {}
     ans = cfg.get("word") or cfg.get("number") \
@@ -572,7 +580,7 @@ class CoinDropCog(commands.Cog):
     async def _ensure_content_ready(self) -> None:
         """Схема + первичный сид из bundled-каталогов.
         Идемпотентно; ошибка не роняет cog — pick вернёт
-        None и типы word/krokodil просто не выберутся."""
+        None и типы с каталогами просто не выберутся."""
         if self._content_ready:
             return
         try:
@@ -592,7 +600,7 @@ class CoinDropCog(commands.Cog):
     async def _pick_content(self, game: str, guild_id: int,
                             settings: dict, event_id: str
                             ) -> dict[str, Any] | None:
-        """Выбор записи каталога для word/krokodil.
+        """Выбор записи каталога для игр с контентом.
         None → тип недоступен (пустой каталог/все записи
         выключены/зарезервированы)."""
         try:
@@ -758,7 +766,7 @@ class CoinDropCog(commands.Cog):
             event_id = uuid.uuid4().hex[:8]
             # До len(games) попыток: тип без возможности оплаты
             # (item без каталога и т.п.) пропускается до публикации.
-            # word/krokodil дополнительно требуют запись каталога —
+            # Каталожные типы дополнительно требуют запись —
             # пустой/невалидный каталог делает тип недоступным
             # без падения бота.
             for _ in range(len(games)):
@@ -773,7 +781,7 @@ class CoinDropCog(commands.Cog):
                     games = [g for g in games if g != game]
                     continue
                 content = None
-                if game in ("word", "krokodil"):
+                if game in event_content.GAMES:
                     content = await self._pick_content(
                         game, gid, settings, event_id)
                     if content is None:
@@ -1298,6 +1306,8 @@ class CoinDropCog(commands.Cog):
                 try:
                     await channel.edit(
                         slowmode_delay=_EVENT_SLOWMODE_SECONDS)
+                    session.slowmode_applied = \
+                        _EVENT_SLOWMODE_SECONDS
                 except Exception:
                     # В БД applied=5, фактически не применено —
                     # restore увидит current != applied и
@@ -1538,6 +1548,10 @@ class CoinDropCog(commands.Cog):
                 text, cfg.get("accepted") or [])
         if game == "krokodil":
             return event_games.answer_matches(
+                text, cfg.get("accepted") or [])
+        if game == "history_kz":
+            from services import history_kz
+            return history_kz.answer_matches(
                 text, cfg.get("accepted") or [])
         return False
 

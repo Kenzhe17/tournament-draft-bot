@@ -38,6 +38,7 @@ _ACCENT_RAFFLE = 0x8B5CF6  # розыгрыш и меньшинство
 _ACCENT_DICE = 0x14B8A6    # кубик
 _ACCENT_GROW = 0xF59E0B    # куш
 _ACCENT_CLICK = 0xF97316   # последний клик
+_ACCENT_HISTORY = 0x00AFCA  # Қазақстан тарихы
 _ACCENT_WIN = 0x23A559     # победа
 _ACCENT_RESULT = 0xF1C40F  # карточка объявления победителя
 _ACCENT_LOSE = 0x747F8D    # без победителя
@@ -131,6 +132,11 @@ _GAME_UI: dict[str, dict[str, Any]] = {
         "accent": _ACCENT_TEXT, "chat_game": True,
         "rule": "Угадай слово по подсказке.",
     },
+    "history_kz": {
+        "icon": "🇰🇿", "title": "Қазақстан тарихы",
+        "accent": _ACCENT_HISTORY, "chat_game": True,
+        "rule": "",
+    },
 }
 
 _BTN_STYLES = {
@@ -191,11 +197,25 @@ def _counter_text(game: str, actions: dict[str, Any]) -> str | None:
     return f"**{n}** {word}"
 
 
+def _kk_prize_label(prize: dict[str, Any]) -> str:
+    """Казахская подпись награды для history_kz."""
+    prize = prize or {}
+    rtype = prize.get("type")
+    if rtype == "item":
+        return str(prize.get("item_name") or "зат")
+    amount = int(prize.get("amount") or 0)
+    suffix = {"coins": "монета", "xp": "XP", "rep": "REP"}.get(
+        str(rtype), "")
+    return f"{amount:,} {suffix}".rstrip()
+
+
 def _prize_text(prize: dict[str, Any], game: str = "",
                 now: float | None = None,
                 session: "_EventSession | None" = None) -> str:
     """Компактная строка приза: ``🎁 350 монет``."""
     rtype = (prize or {}).get("type")
+    if game == "history_kz":
+        return f"🎁 {_kk_prize_label(prize)}"
     if game == "growing" and session is not None:
         dur = float(event_games.GAME_DEFS[game]["duration"])
         t = time.time() if now is None else now
@@ -234,6 +254,8 @@ def _chat_hint(game: str, chat: bool,
     несуществующее ограничение."""
     if not (chat and _ui(game).get("chat_game")):
         return None
+    if game == "history_kz":
+        return None  # казахская инструкция/meta — в active_view
     big = {
         "quick_math": "Реши пример и напиши ответ в чат.",
         "word": "Собери слово и напиши его в чат.",
@@ -267,6 +289,8 @@ def _puzzle_text(session: "_EventSession") -> str | None:
     if game == "krokodil":
         clue = _clip(str(cfg.get("clue") or ""))
         return f"## {clue}" if clue else None
+    if game == "history_kz":
+        return str(cfg.get("question") or "")
     return None
 
 
@@ -352,9 +376,19 @@ def active_view(session: "_EventSession",
     if counter:
         children.append(discord.ui.TextDisplay(content=counter))
 
-    hint = _chat_hint(game, chat_mode, session)
-    if hint:
-        children.append(discord.ui.TextDisplay(content=f"-# {hint}"))
+    if game == "history_kz" and chat_mode:
+        children.append(discord.ui.TextDisplay(
+            content="Жауабыңды чатқа жаз!"))
+        hint_meta = "Жауап саны шектеусіз"
+        if getattr(session, "slowmode_applied", None):
+            hint_meta += " · Баяу режим: 5 сек."
+        children.append(discord.ui.TextDisplay(
+            content=f"-# {hint_meta}"))
+    else:
+        hint = _chat_hint(game, chat_mode, session)
+        if hint:
+            children.append(discord.ui.TextDisplay(
+                content=f"-# {hint}"))
 
     children.append(_marker(f"se2:{eid}"))
 
@@ -389,7 +423,7 @@ def active_view(session: "_EventSession",
 
 def _reveal_answer(session: "_EventSession") -> str | None:
     if session.game not in ("word", "krokodil", "guess_number",
-                            "quick_math"):
+                            "quick_math", "history_kz"):
         return None
     cfg = session.config or {}
     ans = cfg.get("word") or cfg.get("number") or cfg.get("answer")
@@ -437,6 +471,38 @@ def _prize_status_text(prize: dict[str, Any], grant_status: str,
     return text
 
 
+def _kk_prize_status_text(prize: dict[str, Any], grant_status: str,
+                          rewards: dict[str, Any] | None,
+                          winners: list[int]) -> str:
+    """Kazakh reward line for history_kz (actual grant status)."""
+    prize = prize or {}
+    rtype = prize.get("type")
+    if grant_status == "failed":
+        return "Сыйлықты есептеу сәтсіз аяқталды"
+    if rtype == "item":
+        item_name = str(prize.get("item_name") or "зат")
+        mode = wstatus = None
+        for u in winners:
+            info = (rewards or {}).get(str(u)) or {}
+            if info.get("mode") or info.get("status"):
+                mode, wstatus = info.get("mode"), info.get("status")
+                break
+        if grant_status == "queued" or wstatus in (
+                None, "queued", "pending", "processing"):
+            return "Сыйлық есептелуде"
+        if mode and str(mode).startswith("comp:"):
+            return (f"{item_name} — өтемақы: "
+                    f"**{str(mode).split(':', 1)[1]} монета**")
+        if mode == "owned":
+            return f"{item_name} — сізде бар"
+        return f"{item_name} — инвентарға қосылды"
+    label = _kk_prize_label(prize)
+    text = f"**+{label}**" if label else ""
+    if grant_status == "queued":
+        text += "\n*Сыйлық есептелуде — қайта есептеу жоқ.*"
+    return text
+
+
 def _winner_elapsed(session: "_EventSession",
                     actions: dict[str, Any]) -> str | None:
     wt = (actions or {}).get("winner_ts")
@@ -467,7 +533,12 @@ def result_view(session: "_EventSession",
     uid = winners[0]
     prize = session.prize or {}
 
-    prize_txt = _prize_status_text(prize, grant_status, rewards, winners)
+    kk = session.game == "history_kz"
+    prize_txt = (_kk_prize_status_text(prize, grant_status,
+                                       rewards, winners)
+                 if kk else
+                 _prize_status_text(prize, grant_status,
+                                    rewards, winners))
 
     elapsed = _winner_elapsed(session, session.actions or {})
     meta_line = f"{_title(session.game)}"
@@ -476,7 +547,8 @@ def result_view(session: "_EventSession",
 
     children: list[discord.ui.Item] = []
     heading_text = discord.ui.TextDisplay(
-        content="## 🏆 Победитель найден")
+        content=("## 🏆 Жеңімпаз анықталды" if kk
+                 else "## 🏆 Победитель найден"))
     if avatar_url:
         children.append(discord.ui.Section(
             heading_text,
@@ -490,8 +562,9 @@ def result_view(session: "_EventSession",
     ans = _reveal_answer(session)
     lines = []
     if ans:
-        lines.append(f"Ответ: **{ans}**")
-    lines.append(f"Награда: {prize_txt}")
+        lines.append((f"Дұрыс жауап: **{ans}**" if kk
+                      else f"Ответ: **{ans}**"))
+    lines.append(prize_txt if kk else f"Награда: {prize_txt}")
     children.append(discord.ui.TextDisplay(content="\n".join(lines)))
     children.append(_marker(f"se2res:{session.event_id}"))
 
@@ -541,6 +614,30 @@ def final_view(session: "_EventSession",
     prize = session.prize or {}
     winners = [int(w) for w in outcome.get("winners") or []]
     reason = str(outcome.get("reason") or "")
+
+    if game == "history_kz":
+        children = [
+            discord.ui.TextDisplay(content=f"## {_title(game)}"),
+            discord.ui.TextDisplay(
+                content=("✓ Аяқталды" if winners else "Уақыт аяқталды")),
+        ]
+        accent = _ACCENT_WIN if winners else _ACCENT_LOSE
+        if winners:
+            mentions = " ".join(f"<@{u}>" for u in winners)
+            children.append(discord.ui.TextDisplay(
+                content=(f"{mentions} · "
+                         f"{_kk_prize_status_text(prize, grant_status, rewards, winners)}")))
+        ans = _reveal_answer(session)
+        if ans:
+            children.append(discord.ui.TextDisplay(
+                content=f"Дұрыс жауап: **{ans}**"))
+        if not winners:
+            children.append(discord.ui.TextDisplay(
+                content="Жеңімпаз жоқ"))
+        children.append(_marker(f"se2:{session.event_id}"))
+        container = discord.ui.Container(
+            *children, accent_color=accent)
+        return _layout(container)
 
     if winners:
         status = "✓ Завершено"

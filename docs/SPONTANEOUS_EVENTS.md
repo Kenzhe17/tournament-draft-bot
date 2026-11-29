@@ -268,11 +268,12 @@ result` через `patch_result` (jsonb ||, только finished) —
 
 ## Чат-ивенты (Chat-Based Answers)
 
-`quick_math`, `word`, `guess_number`, `krokodil` запускаются в
-чат-режиме (`config.answer_mode='chat'`): кнопки модалок нет,
-ответы — обычные сообщения в канале события (и Discord replies),
-попытки неограниченны. Старые активные события тех же типов без
-флага остаются модальными — совместимость сохранена.
+`quick_math`, `word`, `guess_number`, `krokodil`, `history_kz`
+запускаются в чат-режиме (`config.answer_mode='chat'`): кнопки
+модалок нет, ответы — обычные сообщения в канале события
+(и Discord replies), попытки неограниченны. Старые активные
+события тех же типов без флага остаются модальными —
+совместимость сохранена.
 
 - `on_message`: до гейта активности и независимо от
   notification-канала; только канал активного ивента; боты/
@@ -433,14 +434,15 @@ Center; дубликат предмета → компенсация с сумм
 
 ## Каталоги контента (Events Content Expansion)
 
-Игры `word` (Перепутанное слово) и `krokodil` (Крокодил)
-берут задания из PostgreSQL-каталогов вместо встроенных
-списков. Bundled-файлы `content/events/{words,krokodil}_ru.json`
-(по 1000 записей, content_version 1.0.1) — базовая версия,
-копируются в Docker-образ и валидируются при загрузке;
-рабочая копия живёт в `event_content_entries` (PG) и
-редактируется через Control Center → «Event Content»
-(только BOT_OWNER_ID).
+Игры `word` (Перепутанное слово), `krokodil` (Крокодил) и
+`history_kz` (Қазақстан тарихы) берут задания из
+PostgreSQL-каталогов вместо встроенных списков. Bundled-файлы
+`content/events/{words,krokodil}_ru.json` (по 1000 записей,
+content_version 1.0.1, locale ru) и `content/events/history_kz.json`
+(234 записи, locale kk) — базовые версии, копируются в
+Docker-образ и валидируются при загрузке; рабочая копия живёт
+в `event_content_entries` (PG) и редактируется через
+Control Center → «Event Content» (только BOT_OWNER_ID).
 
 ### Схема (аддитивная)
 
@@ -499,9 +501,11 @@ BOT_OWNER_ID (как shop catalog); записи журнала — в
 ### Категории и веса без redeploy
 
 - `events.content_word_difficulty_weights`,
-  `events.content_krokodil_difficulty_weights` (json);
+  `events.content_krokodil_difficulty_weights`,
+  `events.content_history_kz_difficulty_weights` (json);
 - `events.content_word_disabled_categories`,
-  `events.content_krokodil_disabled_categories` (json-массив).
+  `events.content_krokodil_disabled_categories`,
+  `events.content_history_kz_disabled_categories` (json-массив).
 
 Оба scope=both (guild override → global), применяются на
 следующий выбор без рестарта.

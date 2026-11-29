@@ -112,7 +112,7 @@ async def test_owner_can_list_games(client, app):
     r = await client.get("/api/event-content/games")
     assert r.status_code == 200
     games = {g["game"] for g in r.json()["games"]}
-    assert games == {"word", "krokodil"}
+    assert games == {"word", "krokodil", "history_kz"}
 
 
 @pytest.mark.asyncio
