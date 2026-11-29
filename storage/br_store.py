@@ -221,18 +221,32 @@ class BRStore:
 
         При сбое записи на диск память откатывается: турнир остаётся
         активным в памяти, как и на диске — повторная попытка возможна.
+
+        Активный турнир снимается с ключа (guild, channel) только если
+        это ТОТ ЖЕ турнир: навигация по архивной карточке не должна
+        удалять новый активный BR, созданный в том же канале. Запись
+        в истории обновляется на месте — порядок архива и опубликованный
+        results_snapshot сохраняются.
         """
         key = (br_tournament.guild_id, br_tournament.channel_id)
-        prev_active = self._tournaments.pop(key, None)
+        prev_active = self._tournaments.get(key)
         prev_history = list(self._history)
-        # не дублировать в истории
-        self._history = [h for h in self._history if h.id != br_tournament.id]
-        self._history.append(br_tournament)
+        for i, h in enumerate(self._history):
+            if h.id == br_tournament.id:
+                self._history[i] = br_tournament
+                break
+        else:
+            self._history.append(br_tournament)
+        active_removed = False
+        if (prev_active is not None
+                and str(prev_active.id) == str(br_tournament.id)):
+            del self._tournaments[key]
+            active_removed = True
         try:
             self.save()
         except Exception:
             self._history = prev_history
-            if prev_active is not None:
+            if active_removed:
                 self._tournaments[key] = prev_active
             raise
 
