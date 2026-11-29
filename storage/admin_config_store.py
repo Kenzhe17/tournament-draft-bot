@@ -134,6 +134,28 @@ def _j(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _loads(value: Any) -> Any:
+    """Декодировать jsonb-колонку, прочитанную через asyncpg.
+
+    asyncpg возвращает json/jsonb как str (глобальный codec не
+    регистрируем — он затронул бы все jsonb-читатели пула).
+    Декодируем ровно один раз на границе чтения этого стора:
+    уже распарсенные значения и не-JSON строки проходят как есть,
+    двойного декодирования нет.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            value = bytes(value).decode("utf-8")
+        except UnicodeDecodeError:
+            return value
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except (ValueError, TypeError):
+            return value
+    return value
+
+
 async def init_schema() -> None:
     """Создать таблицы Control Center (идемпотентно)."""
     pool = await get_pool()
@@ -150,7 +172,12 @@ async def get_all_values() -> list[dict[str, Any]]:
             "SELECT guild_id, key, value, version, updated_by, updated_at"
             " FROM admin_config_values"
         )
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["value"] = _loads(d["value"])
+        out.append(d)
+    return out
 
 
 async def get_value(guild_id: int, key: str) -> dict[str, Any] | None:
@@ -161,7 +188,11 @@ async def get_value(guild_id: int, key: str) -> dict[str, Any] | None:
             " FROM admin_config_values WHERE guild_id = $1 AND key = $2",
             guild_id, key,
         )
-    return dict(row) if row else None
+    if not row:
+        return None
+    d = dict(row)
+    d["value"] = _loads(d["value"])
+    return d
 
 
 class VersionConflictError(Exception):
@@ -205,7 +236,10 @@ async def set_value(
                 raise VersionConflictError(current_version)
 
             new_version = (current_version or 0) + 1
-            old_value = row["value"] if row else None
+            # row["value"] — jsonb→str от asyncpg: декодируем до
+            # повторной записи в history/audit, иначе _j()
+            # кодировал бы JSON-строку второй раз.
+            old_value = _loads(row["value"]) if row else None
 
             upserted = await conn.fetchrow(
                 """
@@ -261,7 +295,9 @@ async def set_value(
                     "version": new_version,
                 }),
             )
-    return dict(upserted)
+    out = dict(upserted)
+    out["value"] = _loads(out["value"])
+    return out
 
 
 async def get_history(
@@ -297,7 +333,13 @@ async def get_history(
                 """,
                 guild_id, key, before_version, limit,
             )
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["old_value"] = _loads(d["old_value"])
+        d["new_value"] = _loads(d["new_value"])
+        out.append(d)
+    return out
 
 
 async def rollback_to_version(
@@ -328,7 +370,7 @@ async def rollback_to_version(
             f"history version {target_version} not found for {guild_id}:{key}"
         )
     return await set_value(
-        guild_id, key, row["new_value"],
+        guild_id, key, _loads(row["new_value"]),
         actor_id=actor_id, correlation_id=correlation_id,
     )
 
@@ -400,7 +442,13 @@ async def list_audit(
             """,
             *args,
         )
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["old_value"] = _loads(d["old_value"])
+        d["new_value"] = _loads(d["new_value"])
+        out.append(d)
+    return out
 
 
 # ---------- Admin action requests ----------
@@ -431,7 +479,11 @@ async def create_action_request(
             action_id, guild_id, action, _j(parameters or {}),
             idempotency_key, actor_id, max_attempts,
         )
-    return dict(row) if row else None
+    if not row:
+        return None
+    d = dict(row)
+    d["parameters"] = _loads(d["parameters"])
+    return d
 
 
 async def get_action_request(action_id: str) -> dict[str, Any] | None:
@@ -441,7 +493,12 @@ async def get_action_request(action_id: str) -> dict[str, Any] | None:
             "SELECT * FROM admin_action_requests WHERE id = $1::uuid",
             action_id,
         )
-    return dict(row) if row else None
+    if not row:
+        return None
+    d = dict(row)
+    d["parameters"] = _loads(d["parameters"])
+    d["result"] = _loads(d["result"])
+    return d
 
 
 async def update_action_request(
@@ -489,7 +546,13 @@ async def list_pending_actions(limit: int = 50) -> list[dict[str, Any]]:
             """,
             limit,
         )
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["parameters"] = _loads(d["parameters"])
+        d["result"] = _loads(d["result"])
+        out.append(d)
+    return out
 
 
 # ---------- RBAC ----------
@@ -562,7 +625,13 @@ async def list_service_status() -> list[dict[str, Any]]:
             "SELECT service, version_info, extra, last_seen"
             " FROM admin_service_status ORDER BY service"
         )
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["version_info"] = _loads(d["version_info"])
+        d["extra"] = _loads(d["extra"])
+        out.append(d)
+    return out
 
 
 async def user_permissions(guild_id: int, user_id: int) -> set[str]:
@@ -585,7 +654,11 @@ async def get_template(guild_id: int, key: str) -> dict[str, Any] | None:
             "SELECT guild_id, key, payload, version, updated_by, updated_at"
             " FROM admin_templates WHERE guild_id = $1 AND key = $2",
             guild_id, key)
-    return dict(row) if row else None
+    if not row:
+        return None
+    d = dict(row)
+    d["payload"] = _loads(d["payload"])
+    return d
 
 
 async def list_templates(guild_id: int | None = None) -> list[dict[str, Any]]:
@@ -600,7 +673,12 @@ async def list_templates(guild_id: int | None = None) -> list[dict[str, Any]]:
                 "SELECT guild_id, key, payload, version, updated_by,"
                 " updated_at FROM admin_templates WHERE guild_id = $1"
                 " ORDER BY key", guild_id)
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["payload"] = _loads(d["payload"])
+        out.append(d)
+    return out
 
 
 async def set_template(
@@ -629,4 +707,6 @@ async def set_template(
             VALUES ($1, $2, 'template.set', 'template', $3, $4::jsonb)
             """,
             guild_id, actor_id, key, _j({"version": row["version"]}))
-    return dict(row)
+    d = dict(row)
+    d["payload"] = _loads(d["payload"])
+    return d
