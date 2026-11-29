@@ -243,7 +243,7 @@ def test_other_games_unchanged():
     assert event_games.GAME_ORDER == (
         "speed", "raffle", "chests", "quick_math", "minority",
         "dice", "growing", "word", "last_click",
-        "guess_number", "krokodil")
+        "guess_number", "krokodil", "history_kz")
 
 
 # ------------------------------------------------------- cog wiring

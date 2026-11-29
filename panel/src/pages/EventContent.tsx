@@ -7,6 +7,7 @@ import {
 const GAMES = [
   { id: "word", label: "Перепутанное слово" },
   { id: "krokodil", label: "Крокодил" },
+  { id: "history_kz", label: "Қазақстан тарихы" },
 ];
 const DIFFS = ["easy", "medium", "hard"];
 const PAGE = 50;
@@ -71,6 +72,14 @@ export default function EventContent() {
     if (game === "word") {
       body.word = editing.word;
       if (editing.accepted?.length) body.accepted = editing.accepted;
+    } else if (game === "history_kz") {
+      body.question = editing.question;
+      body.answer = editing.answer;
+      body.accepted = editing.accepted?.length
+        ? editing.accepted : [editing.answer];
+      body.source_refs = editing.source_refs?.length
+        ? editing.source_refs : ["control_center"];
+      if (editing.explanation) body.explanation = editing.explanation;
     } else {
       body.answer = editing.answer;
       body.clue = editing.clue;
@@ -213,21 +222,23 @@ export default function EventContent() {
       <div className="card">
         <table>
           <thead><tr>
-            <th>ID</th><th>{game === "word" ? "Слово" : "Ответ"}</th>
-            <th>{game === "word" ? "—" : "Подсказка"}</th>
+            <th>ID</th><th>{game === "word" ? "Слово" : game === "history_kz" ? "Вопрос" : "Ответ"}</th>
+            <th>{game === "krokodil" ? "Подсказка" : game === "history_kz" ? "Ответ" : "—"}</th>
             <th>Категория</th><th>Сложность</th><th>Статус</th><th></th>
           </tr></thead>
           <tbody>
             {items.map(it => (
               <tr key={it.id}>
                 <td className="mono" style={{ fontSize: 11 }}>{it.id}</td>
-                <td>{game === "word" ? it.word : it.answer}
-                  {game === "krokodil" && it.accepted && it.accepted.length > 1 &&
+                <td>{game === "word" ? it.word
+                  : game === "history_kz" ? it.question : it.answer}
+                  {(game === "krokodil" || game === "history_kz") && it.accepted && it.accepted.length > 1 &&
                     <div className="muted" style={{ fontSize: 11 }}>
                       алиасы: {it.accepted.slice(1).join(", ")}</div>}</td>
                 <td className="muted" style={{ fontSize: 11,
                   maxWidth: 320 }}>
-                  {game === "krokodil" ? it.clue?.slice(0, 90) : ""}</td>
+                  {game === "krokodil" ? it.clue?.slice(0, 90)
+                    : game === "history_kz" ? it.answer : ""}</td>
                 <td>{it.category}</td>
                 <td>{it.difficulty}</td>
                 <td>{it.enabled
@@ -276,6 +287,34 @@ export default function EventContent() {
                 value={editing.word ?? ""}
                 onChange={e => setEditing({ ...editing,
                   word: e.target.value })} /></label>
+            ) : game === "history_kz" ? (
+              <>
+                <label>Вопрос<br /><input style={{ width: "100%" }}
+                  value={editing.question ?? ""}
+                  onChange={e => setEditing({ ...editing,
+                    question: e.target.value })} /></label>
+                <label>Ответ<br /><input style={{ width: "100%" }}
+                  value={editing.answer ?? ""}
+                  onChange={e => setEditing({ ...editing,
+                    answer: e.target.value })} /></label>
+                <label>Алиасы (через запятую)<br />
+                  <input style={{ width: "100%" }}
+                    value={(editing.accepted ?? []).join(", ")}
+                    onChange={e => setEditing({ ...editing,
+                      accepted: e.target.value.split(",")
+                        .map(s => s.trim()).filter(Boolean) })} /></label>
+                <label>Объяснение (после ответа, необязательно)<br />
+                  <input style={{ width: "100%" }}
+                    value={editing.explanation ?? ""}
+                    onChange={e => setEditing({ ...editing,
+                      explanation: e.target.value })} /></label>
+                <label>Источники (через запятую)<br />
+                  <input style={{ width: "100%" }}
+                    value={(editing.source_refs ?? []).join(", ")}
+                    onChange={e => setEditing({ ...editing,
+                      source_refs: e.target.value.split(",")
+                        .map(s => s.trim()).filter(Boolean) })} /></label>
+              </>
             ) : (
               <>
                 <label>Ответ<br /><input style={{ width: "100%" }}

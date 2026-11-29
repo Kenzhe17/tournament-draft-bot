@@ -1,6 +1,6 @@
 """Snapshot/регрессионные тесты компактного UI событий (V2).
 
-Покрытие: все 11 активных карточек (тексты, кнопки, custom_id,
+Покрытие: все 12 активных карточек (тексты, кнопки, custom_id,
 маркеры se2:{eid}, акцентные цвета), карточка победителя
 (se2res:{eid}), финальные карточки win/no-winner, статусы
 выплат (queued/comp/owned/failed) и сериализация LayoutView.
@@ -34,6 +34,7 @@ _EXPECTED_ACCENT = {
     "last_click": ACCENT["click"],
     "quick_math": ACCENT["text"], "word": ACCENT["text"],
     "guess_number": ACCENT["text"], "krokodil": ACCENT["text"],
+    "history_kz": 0x00AFCA,
 }
 
 
@@ -87,6 +88,9 @@ def _game_config(game):
                              "далёкими звёздами.",
                      "word": "телескоп",
                      "accepted": ["телескоп"]},
+        "history_kz": {"question": "Абылай ханның хан сайланған жылы?",
+                       "answer": "1771", "accepted": ["1771", "1771 жыл"],
+                       "answer_mode": "chat"},
         "chests": {"win_chest": 2},
         "dice": {},
     }.get(game, {})
@@ -153,13 +157,18 @@ def test_active_card_buttons(game):
 
 
 def test_chat_games_no_buttons_in_chat_mode():
-    for game in ("quick_math", "word", "guess_number", "krokodil"):
+    for game in ("quick_math", "word", "guess_number", "krokodil",
+                 "history_kz"):
         s = _session(game, config={
             **_game_config(game), "answer_mode": "chat"})
         view = event_card_ui.active_view(s)
         assert not _buttons(view), game
         text = _text(view)
-        assert "Без лимита попыток" in text
+        if game == "history_kz":
+            assert "Жауабыңды чатқа жаз!" in text
+            assert "Жауап саны шектеусіз" in text
+        else:
+            assert "Без лимита попыток" in text
         assert "se2:" in text
 
 

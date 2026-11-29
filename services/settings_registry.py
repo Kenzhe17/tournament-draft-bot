@@ -383,6 +383,15 @@ _reg(key="events.content_krokodil_disabled_categories", type="json",
      permission="settings.manage",
      description="Отключённые категории загадок Крокодила "
                  "(JSON-массив)")
+_reg(key="events.content_history_kz_difficulty_weights", type="json",
+     default={"easy": 40, "medium": 45, "hard": 15},
+     module="events", scope="both", permission="settings.manage",
+     description="Веса сложности каталога «Қазақстан тарихы»")
+_reg(key="events.content_history_kz_disabled_categories", type="json",
+     default=[], module="events", scope="both",
+     permission="settings.manage",
+     description="Отключённые категории каталога "
+                 "«Қазақстан тарихы» (JSON-массив)")
 
 # ------------------------------------------------------------------
 # Валидация значений по реестру.

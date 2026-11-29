@@ -36,7 +36,7 @@ from storage.event_content_store import event_content_store
 
 router = APIRouter(prefix="/api/event-content", tags=["event-content"])
 
-GAMES = ("word", "krokodil")
+GAMES = event_content.GAMES
 
 
 async def _require_owner(user: PanelUser = Depends(current_user)
@@ -98,6 +98,10 @@ class EntryBody(BaseModel):
     answer: str | None = Field(default=None, max_length=200)
     clue: str | None = Field(default=None, max_length=1000)
     accepted: list[str] | None = None
+    # history_kz
+    question: str | None = Field(default=None, max_length=500)
+    explanation: str | None = Field(default=None, max_length=400)
+    source_refs: list[str] | None = None
     # общие
     category: str = Field(default="", max_length=100)
     difficulty: str = "easy"
@@ -177,7 +181,7 @@ async def upsert_entry(
     game = _game(game)
     entry = _entry_from_body(body, game)
     pseudo = {"schema_version": 1, "content_version": "panel",
-              "locale": "ru", "game": game, "entries": [entry]}
+              "locale": event_content.catalog_locale(game), "game": game, "entries": [entry]}
     errors = event_content.validate_catalog(pseudo, game)
     if errors:
         raise HTTPException(422, detail="; ".join(errors[:10]))
@@ -206,14 +210,20 @@ async def patch_entry(
     current = await event_content_store.get_entry(game, entry_id)
     if current is None:
         raise HTTPException(404, "entry not found")
-    allowed = {"enabled", "difficulty", "category", "clue",
-               "word", "answer", "accepted"}
+    allowed = {"enabled", "difficulty", "category"}
+    if game == "word":
+        allowed.add("word")
+    elif game == "krokodil":
+        allowed.update({"clue", "word", "answer", "accepted"})
+    else:
+        allowed.update({"question", "answer", "accepted",
+                        "explanation", "source_refs"})
     patch = {k: v for k, v in body.items() if k in allowed}
     if not patch:
         raise HTTPException(422, "nothing to update")
     merged = {**current, **patch, "id": entry_id}
     pseudo = {"schema_version": 1, "content_version": "panel",
-              "locale": "ru", "game": game, "entries": [merged]}
+              "locale": event_content.catalog_locale(game), "game": game, "entries": [merged]}
     errors = event_content.validate_catalog(pseudo, game)
     if errors:
         raise HTTPException(422, detail="; ".join(errors[:10]))
@@ -285,7 +295,7 @@ async def export_catalog(
     return {
         "schema_version": 1,
         "content_version": stats.get("content_version") or "export",
-        "locale": "ru",
+        "locale": event_content.catalog_locale(game),
         "game": game,
         "entries": entries,
     }
@@ -302,7 +312,7 @@ async def import_catalog(
     game = _game(game)
     pseudo = {"schema_version": 1,
               "content_version": body.version or "import",
-              "locale": "ru", "game": game,
+              "locale": event_content.catalog_locale(game), "game": game,
               "entries": body.entries}
     errors = event_content.validate_catalog(pseudo, game)
     if body.dry_run:
@@ -352,13 +362,26 @@ def _entry_from_body(body: EntryBody, game: str) -> dict[str, Any]:
         entry["word"] = body.word.strip().lower()
         # accepted для word ЗАПРЕЩЁН — ответ только исходное
         # слово (валидатор отклонит иначе).
-    else:
+    elif game == "krokodil":
         if not body.answer or not body.clue:
             raise HTTPException(422,
                                 "answer and clue are required")
         entry["answer"] = body.answer.strip()
         entry["clue"] = body.clue.strip()
         entry["accepted"] = body.accepted or [body.answer.strip()]
+    else:
+        if not body.question or not body.answer:
+            raise HTTPException(
+                422, "question and answer are required")
+        entry["question"] = body.question.strip()
+        entry["answer"] = body.answer.strip()
+        entry["accepted"] = body.accepted or [body.answer.strip()]
+        if body.explanation:
+            entry["explanation"] = body.explanation.strip()
+        entry["source_refs"] = body.source_refs or ["control_center"]
+        if not entry["id"]:
+            from services import history_kz
+            entry["id"] = history_kz.stable_id(entry["question"])
     return entry
 
 

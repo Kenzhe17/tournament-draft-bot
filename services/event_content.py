@@ -1,16 +1,17 @@
-"""Каталоги заданий событийных игр «Перепутанное слово» и
-«Крокодил» (Events Content Expansion).
+"""Каталоги заданий событийных игр (Events Content Expansion).
 
 Bundled-ресурсы ``content/events/{words,krokodil}_ru.json``
-внутри пакета — доступны в Docker-образе независимо от
-рабочего каталога. Загружаются через importlib.resources,
-валидируются по схеме; при ошибке — безопасный fallback на
-последнюю валидную bundled-версию (каталог не может «уронить»
+(ru) и ``content/events/history_kz.json`` (kk) внутри пакета —
+доступны в Docker-образе независимо от рабочего каталога.
+Загружаются через importlib.resources/filesystem fallback,
+валидируются по схеме игры; при ошибке — безопасный fallback
+на последнюю валидную bundled-версию (каталог не может «уронить»
 бота: пустой/невалидный источник → игра недоступна для выбора).
 
 Рабочая (редактируемая через Control Center) копия живёт в
 PostgreSQL — ``storage/event_content_store``. Этот модуль —
-только bundled-загрузка и чистая нормализация ответов.
+только bundled-загрузка, диспетчер валидаторов и чистая
+нормализация ответов ru-игр.
 """
 
 from __future__ import annotations
@@ -28,7 +29,8 @@ GAME_FILES = {
     "word": "words_ru.json",
     "krokodil": "krokodil_ru.json",
 }
-GAMES = tuple(GAME_FILES)
+HISTORY_GAME = "history_kz"
+GAMES = ("word", "krokodil", HISTORY_GAME)
 DIFFICULTIES = ("easy", "medium", "hard")
 CATEGORIES_WORD = (
     "Быт и предметы", "Еда и напитки", "Животные",
@@ -57,9 +59,17 @@ def _import_file(filename: str):
         return p.open("r", encoding="utf-8")
 
 
+def catalog_locale(game: str) -> str:
+    """Locale bundled/рабочего каталога игры (kk для истории)."""
+    return "kk" if game == HISTORY_GAME else "ru"
+
+
 def validate_catalog(data: Any, game: str) -> list[str]:
     """Структурная валидация каталога. Возвращает список ошибок
     (пустой = валиден)."""
+    if game == HISTORY_GAME:
+        from services import history_kz
+        return history_kz.validate_catalog(data)
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["catalog is not an object"]
@@ -188,6 +198,20 @@ def _load_json_file(filename: str) -> dict[str, Any] | None:
 def bundled_catalog(game: str) -> dict[str, Any] | None:
     """Bundled-каталог игры или None при ошибке/невалидности.
     Кэшируется — файл статичен внутри образа."""
+    if game == HISTORY_GAME:
+        from services import history_kz
+        try:
+            data = history_kz.load_catalog()
+        except Exception:
+            logger.exception("bundled catalog %s load failed",
+                             HISTORY_GAME)
+            return None
+        errors = history_kz.validate_catalog(data)
+        if errors:
+            logger.error("bundled catalog %s invalid: %s",
+                         HISTORY_GAME, errors[:10])
+            return None
+        return data
     if game not in GAME_FILES:
         return None
     data = _load_json_file(GAME_FILES[game])

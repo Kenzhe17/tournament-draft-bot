@@ -184,7 +184,8 @@ class EventContentStore:
                              replace: bool = False) -> dict[str, int]:
         """Запись каталога (upsert по id; replace=True чистит
         записи без активных резерваций)."""
-        if game not in ("word", "krokodil"):
+        from services import event_content
+        if game not in event_content.GAMES:
             raise ValueError(f"unknown game {game!r}")
         now = datetime.now(UTC)
         inserted = updated = 0
@@ -311,11 +312,11 @@ class EventContentStore:
         """Валидация ИТОГОВОГО полного каталога — вызывается
         внутри write-транзакции до commit. ValueError →
         откат всех изменений."""
-        from services.event_content import validate_catalog
+        from services import event_content
         pseudo = {"schema_version": 1, "content_version": "final",
-                  "locale": "ru", "game": game,
-                  "entries": entries}
-        errors = validate_catalog(pseudo, game)
+                  "locale": event_content.catalog_locale(game),
+                  "game": game, "entries": entries}
+        errors = event_content.validate_catalog(pseudo, game)
         if errors:
             raise CatalogValidationError(errors)
 
@@ -371,6 +372,7 @@ class EventContentStore:
         if q:
             where.append(
                 f"(payload->>'word' ILIKE ${idx} OR "
+                f" payload->>'question' ILIKE ${idx} OR "
                 f" payload->>'answer' ILIKE ${idx} OR "
                 f" payload->>'clue' ILIKE ${idx})")
             args.append(f"%{q}%")
@@ -436,7 +438,8 @@ class EventContentStore:
         полного каталога и запись — атомарно в одной
         транзакции (CRUD не обходит проверку дубликатов/
         анаграмм/формата). Возвращает (id, op)."""
-        if game not in ("word", "krokodil"):
+        from services import event_content
+        if game not in event_content.GAMES:
             raise ValueError(f"unknown game {game!r}")
         eid = entry.get("id")
         if not eid:
@@ -514,11 +517,11 @@ class EventContentStore:
                              ) -> dict[str, int]:
         """Валидация + запись; при ошибках — ValueError,
         рабочий каталог не меняется."""
-        from services.event_content import validate_catalog
+        from services import event_content
         pseudo = {"schema_version": 1, "content_version": version,
-                  "locale": "ru", "game": game,
-                  "entries": entries}
-        errors = validate_catalog(pseudo, game)
+                  "locale": event_content.catalog_locale(game),
+                  "game": game, "entries": entries}
+        errors = event_content.validate_catalog(pseudo, game)
         if errors:
             raise CatalogValidationError(errors)
         return await self.import_catalog(game, entries,
