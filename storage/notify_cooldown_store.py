@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import threading
 import time
 from typing import Literal
@@ -74,24 +75,31 @@ class NotifyCooldownStore:
                 "NotifyCooldownStore: failed to load %s", DATA_FILE)
         return {}
 
-    def _save(self) -> bool:
-        """Атомарная запись; False при ошибке — caller решает."""
-        try:
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            now = time.time()
-            # Чистим давно истёкшие записи, чтобы файл не рос вечно.
-            live = {k: v for k, v in self._data.items()
-                    if v > now - _PRUNE_AFTER}
-            if len(live) != len(self._data):
-                self._data = live
-            payload = {k: {"until": v} for k, v in self._data.items()}
-            atomic_write_json(DATA_FILE, payload, indent=None)
-            return True
-        except Exception as exc:  # noqa: BLE001
-            logger.error(
-                "NotifyCooldownStore: failed to save %s: %s",
-                DATA_FILE, exc)
-            return False
+    def _save(self, *, retries: int = 1) -> bool:
+        """Атомарная запись; False при ошибке — caller решает.
+
+        Одна повторная попытка с короткой паузой: transient-сбой
+        ФС не должен стоить кулдауну (finish-путь)."""
+        for attempt in range(retries + 1):
+            try:
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                now = time.time()
+                # Чистим давно истёкшие записи, чтобы файл не рос.
+                live = {k: v for k, v in self._data.items()
+                        if v > now - _PRUNE_AFTER}
+                if len(live) != len(self._data):
+                    self._data = live
+                payload = {k: {"until": v}
+                           for k, v in self._data.items()}
+                atomic_write_json(DATA_FILE, payload, indent=None)
+                return True
+            except Exception as exc:  # noqa: BLE001
+                if attempt >= retries:
+                    logger.error(
+                        "NotifyCooldownStore: failed to save %s: %s",
+                        DATA_FILE, exc)
+                    return False
+                time.sleep(0.05)
 
     @staticmethod
     def _key(guild_id: int, tournament_id: str) -> str:
@@ -160,13 +168,22 @@ class NotifyCooldownStore:
                 self._data.pop(key, None)
                 until = 0.0
             elif outcome == "rate_limited":
-                until = now + max(float(COOLDOWN_SECONDS),
-                                  float(retry_after or 0.0))
+                # Только конечный положительный Retry-After —
+                # NaN/inf/мусор не должны ломать until.
+                try:
+                    ra = float(retry_after)
+                except (TypeError, ValueError):
+                    ra = 0.0
+                if not math.isfinite(ra) or ra <= 0:
+                    ra = 0.0
+                until = now + max(float(COOLDOWN_SECONDS), ra)
                 self._data[key] = until
             else:  # sent / uncertain
                 until = now + COOLDOWN_SECONDS
                 self._data[key] = until
-            if not self._save():
+            # Финальная запись — с retry: ошибка ФС не должна
+            # стоить кулдауну после рестарта.
+            if not self._save(retries=1):
                 logger.error(
                     "NotifyCooldownStore: finish %s outcome=%s "
                     "не сохранён на диск", key, outcome)

@@ -2507,21 +2507,34 @@ class OrgMenuView(discord.ui.View):
 
 
 def _notify_retry_after(exc: discord.HTTPException) -> float | None:
-    """Извлечь Retry-After (сек) из HTTPException 429, если есть."""
+    """Извлечь Retry-After (сек) из HTTPException 429.
+
+    Возвращает только конечное положительное значение —
+    NaN/inf/мусор в заголовках не должен ломать cooldown."""
+    import math
+
+    def _ok(v) -> float | None:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) and f > 0 else None
+
     try:
-        ra = getattr(exc, "retry_after", None)
-        if ra:
-            return float(ra)
-    except (TypeError, ValueError):
+        ra = _ok(getattr(exc, "retry_after", None))
+        if ra is not None:
+            return ra
+    except Exception:  # noqa: BLE001
         pass
     try:
         headers = getattr(getattr(exc, "response", None), "headers", None)
         if headers:
             for name in ("Retry-After", "retry-after", "x-ratelimit-reset-after"):
                 v = headers.get(name) if hasattr(headers, "get") else None
-                if v:
-                    return float(v)
-    except (TypeError, ValueError, AttributeError):
+                ra = _ok(v)
+                if ra is not None:
+                    return ra
+    except Exception:  # noqa: BLE001
         pass
     return None
 
@@ -2622,9 +2635,29 @@ class NotifyButton(discord.ui.Button):
         # права отправки (общий для всех организаторов/админов,
         # независим от экземпляра View, переживает рестарт).
         # Синхронная запись JSON — в поток, event loop не блокируем.
-        status, next_ts = await asyncio.to_thread(
+        # shield: при cancellation вызывающей задачи поток доводит
+        # try_reserve до конца — иначе in-flight завис бы навсегда.
+        reserve_task = asyncio.ensure_future(asyncio.to_thread(
             notify_cooldown_store.try_reserve,
-            self.guild_id, self.tournament_id)
+            self.guild_id, self.tournament_id))
+        try:
+            status, next_ts = await asyncio.shield(reserve_task)
+        except asyncio.CancelledError:
+            # Дожидаемся завершения резерва в потоке и освобождаем
+            # его: send ещё не начинался — подтверждённый релиз.
+            try:
+                r_status, _ = await reserve_task
+            except Exception:  # noqa: BLE001
+                r_status = "error"
+            if r_status == "ok":
+                try:
+                    await asyncio.to_thread(
+                        notify_cooldown_store.finish,
+                        self.guild_id, self.tournament_id,
+                        outcome="confirmed")
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
         if status == "sending":
             await _notify_ephemeral(
                 interaction, "Уведомление уже отправляется.")

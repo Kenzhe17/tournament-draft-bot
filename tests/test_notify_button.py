@@ -609,6 +609,35 @@ async def test_json_write_failure_no_send(env, monkeypatch):
     assert not env["store"]._inflight
 
 
+@pytest.mark.asyncio
+async def test_cancel_during_reserve_cleans_up(env, monkeypatch):
+    """Cancellation пока to_thread(try_reserve) в полёте: поток
+    завершает резерв, callback его освобождает — inflight не висит."""
+    real_reserve = env["store"].try_reserve
+
+    def _slow_reserve(gid, tid):
+        time.sleep(0.15)
+        return real_reserve(gid, tid)
+
+    monkeypatch.setattr(env["store"], "try_reserve", _slow_reserve)
+    inter = FakeInteraction(env["guild"], _member(111))
+    task = asyncio.ensure_future(
+        _button(env["tournament"]).callback(inter))
+    await asyncio.sleep(0.05)   # резерв в потоке
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    # in-flight снят, провизорный резерв освобождён (send не был)
+    assert not env["store"]._inflight
+    key = env["store"]._key(GUILD_ID, env["tournament"].id)
+    assert key not in env["store"]._data
+    # Повторная отправка возможна сразу.
+    env["notify_channel"].send_calls = 0
+    inter2 = FakeInteraction(env["guild"], _member(111), iid=2)
+    await _button(env["tournament"]).callback(inter2)
+    assert env["notify_channel"].send_calls == 1
+
+
 # ---------------------------------------------------------------------------
 # Store-уровень
 # ---------------------------------------------------------------------------
@@ -692,3 +721,55 @@ def test_store_save_failure_fail_closed(tmp_path, monkeypatch):
     st, _ = s.try_reserve(GUILD_ID, "t1")
     assert st == "error"
     assert not s._inflight and not s._data
+
+
+def test_store_finish_retries_save_once(tmp_path, monkeypatch):
+    """Transient-сбой финальной записи → retry спасает кулдаун,
+    рестарт видит until."""
+    monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
+    s1 = ncs_mod.NotifyCooldownStore()
+    base = time.time()
+    s1.try_reserve(GUILD_ID, "t1", now=base)
+
+    real_write = ncs_mod.atomic_write_json
+    calls = {"n": 0}
+
+    def _flaky(*a, **kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError("transient")
+        return real_write(*a, **kw)
+
+    monkeypatch.setattr(ncs_mod, "atomic_write_json", _flaky)
+    until = s1.finish(GUILD_ID, "t1", outcome="sent", now=base)
+    assert until == base + 60
+    assert calls["n"] >= 2  # был retry
+
+    # «Рестарт»: новый store — кулдаун на месте.
+    s2 = ncs_mod.NotifyCooldownStore()
+    st, _ = s2.try_reserve(GUILD_ID, "t1", now=base + 30)
+    assert st == "cooldown"
+
+
+def test_store_invalid_retry_after_falls_back(tmp_path, monkeypatch):
+    """NaN/inf/отрицательный Retry-After → обычные 60с."""
+    monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
+    s = ncs_mod.NotifyCooldownStore()
+    base = time.time()
+    for bad in (float("nan"), float("inf"), -5.0, "junk"):
+        s.try_reserve(GUILD_ID, "t1", now=base)
+        until = s.finish(GUILD_ID, "t1", outcome="rate_limited",
+                         retry_after=bad, now=base)
+        assert until == base + 60, bad
+        s.finish(GUILD_ID, "t1", outcome="confirmed")
+
+
+def test_store_retry_after_huge_is_finite(tmp_path, monkeypatch):
+    """Конечный большой Retry-After сохраняется полностью."""
+    monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
+    s = ncs_mod.NotifyCooldownStore()
+    base = time.time()
+    s.try_reserve(GUILD_ID, "t1", now=base)
+    until = s.finish(GUILD_ID, "t1", outcome="rate_limited",
+                     retry_after=86400.0, now=base)
+    assert until == base + 86400
