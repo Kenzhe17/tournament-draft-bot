@@ -208,13 +208,128 @@ async def list_deferred_retries() -> list[dict[str, Any]]:
         await ensure_table(conn)
         rows = await conn.fetch(
             """
-            SELECT tournament_id, next_attempt_at
+            SELECT tournament_id, next_attempt_at, retry_count
             FROM tournament_journal
             WHERE kind = 'tournament'
               AND sync_status = 'retry_wait'
               AND retry_count < 10
               AND next_attempt_at IS NOT NULL
               AND next_attempt_at > now()
+            """,
+        )
+        return [_row_to_dict(r) for r in rows]
+
+
+async def list_exhausted_retries() -> list[dict[str, Any]]:
+    """retry_wait-записи основных карточек с исчерпанным лимитом.
+
+    ``list_pending`` и ``list_deferred_retries`` отфильтровывают
+    ``retry_count >= 10`` — без этого метода такие записи
+    остались бы в retry_wait навсегда. Возвращаем их, чтобы
+    сервис перевёл в 'error' либо выполнил контролируемое
+    восстановление (см. reset_retry).
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        rows = await conn.fetch(
+            """
+            SELECT id, tournament_id, retry_count, last_error
+            FROM tournament_journal
+            WHERE kind = 'tournament'
+              AND sync_status = 'retry_wait'
+              AND retry_count >= 10
+            ORDER BY id
+            """,
+        )
+        return [_row_to_dict(r) for r in rows]
+
+
+async def reset_retry(entry_id: int, *,
+                      delay_seconds: float = 0.0) -> None:
+    """Контролируемое восстановление записи: сбросить счётчик
+    попыток и вернуть в retry_wait с новой попыткой.
+
+    Точечная операция (по id) — массовый сброс запрещён
+    на уровне сервиса: вызывается только для записей,
+    исчерпавших лимит из-за известного дефекта rate-limit.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        await conn.execute(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'retry_wait',
+                next_attempt_at = now() + make_interval(
+                    secs => $2::double precision),
+                retry_count = 0,
+                updated_at = now()
+            WHERE id = $1
+            """,
+            entry_id, float(delay_seconds),
+        )
+
+
+async def exhaust_over_limit() -> int:
+    """Перевести retry_wait с исчерпанным лимитом попыток
+    в 'error' — записи не удаляются, причина сохраняется
+    в last_error. Возвращает число переведённых записей.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        result = await conn.execute(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'error',
+                last_error = 'retry exhausted after '
+                    || retry_count || ' attempts: '
+                    || COALESCE(last_error, ''),
+                next_attempt_at = NULL,
+                updated_at = now()
+            WHERE kind = 'tournament'
+              AND sync_status = 'retry_wait'
+              AND retry_count >= 10
+            """,
+        )
+        try:
+            return int(str(result).rsplit(" ", 1)[-1])
+        except (TypeError, ValueError):
+            return 0
+
+
+async def recover_rate_limited_exhausted() -> list[dict[str, Any]]:
+    """Сбросить retry_count только для записей, исчерпавших
+    попытки из-за дефекта обработки Discord rate-limit.
+
+    Сигнатура — last_error содержит 'too many requests' /
+    'discord 429' / 'retry after'. Записи с другими причинами
+    (permanent, 'main card publish failed' и т.п.) не трогаем.
+    Возвращает восстановленные записи для постановки в очередь.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        rows = await conn.fetch(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'retry_wait',
+                next_attempt_at = now(),
+                retry_count = 0,
+                updated_at = now()
+            WHERE kind = 'tournament'
+              AND sync_status = 'retry_wait'
+              AND retry_count >= 10
+              AND (last_error ILIKE '%too many requests%'
+                   OR last_error ILIKE '%discord 429%'
+                   OR last_error ILIKE '%rate limit%'
+                   OR last_error ILIKE '%retry limit:%too many%')
+            RETURNING id, tournament_id
             """,
         )
         return [_row_to_dict(r) for r in rows]

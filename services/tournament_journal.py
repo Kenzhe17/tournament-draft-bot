@@ -28,6 +28,7 @@ import asyncio
 import hashlib
 import heapq
 import logging
+import math
 import random
 import time
 from contextlib import asynccontextmanager
@@ -147,7 +148,12 @@ def _retryable(exc: BaseException, prefix: str = "") -> _RetryableJournalError:
                 retry_after = None
     if retry_after:
         try:
-            err.retry_after = float(retry_after)  # type: ignore[attr-defined]
+            ra = float(retry_after)
+            # Только конечное положительное значение —
+            # NaN/inf/отрицательные отсекаем (fallback —
+            # обычный backoff в _retry_delay).
+            if math.isfinite(ra) and ra > 0:
+                err.retry_after = ra  # type: ignore[attr-defined]
         except (TypeError, ValueError):
             pass
     return err
@@ -278,9 +284,15 @@ def _note_rate_limit(exc: BaseException) -> None:
             retry = float(resp.headers.get("Retry-After", "") or 0)
         except (TypeError, ValueError):
             retry = 0.0
-    if not retry:
-        retry = 5.0
-    pause = min(float(retry) + 0.25, _BG_MAX_PAUSE)
+    try:
+        retry_f = float(retry)
+    except (TypeError, ValueError):
+        retry_f = 0.0
+    # Корректное конечное положительное значение соблюдаем
+    # полностью; NaN/inf/<=0/мусор — безопасный fallback 5с.
+    if not math.isfinite(retry_f) or retry_f <= 0:
+        retry_f = 5.0
+    pause = min(retry_f + 0.25, _BG_MAX_PAUSE)
     until = time.monotonic() + pause
     if until > _BG_PAUSE_UNTIL:
         _BG_PAUSE_UNTIL = until
@@ -1676,7 +1688,12 @@ def _retry_delay(attempts: int, retry_after: float | None = None
                _RETRY_MAX_SEC)
     delay = base * (1 + random.uniform(-_RETRY_JITTER, _RETRY_JITTER))
     if retry_after:
-        delay = max(delay, float(retry_after) + 1.0)
+        try:
+            ra = float(retry_after)
+        except (TypeError, ValueError):
+            ra = 0.0
+        if math.isfinite(ra) and ra > 0:
+            delay = max(delay, ra + 1.0)
     return delay
 
 
@@ -1687,14 +1704,32 @@ async def _schedule_retry(tournament_id: str, exc: Exception) -> str:
     _RETRY_MAX_ATTEMPTS запись становится 'error'.
     """
     tid = str(tournament_id)
-    attempts = _RETRY_ATTEMPTS.get(tid, 0) + 1
-    _RETRY_ATTEMPTS[tid] = attempts
     retry_after = getattr(exc, "retry_after", None)
-    delay = _retry_delay(attempts, retry_after)
+    main = None
     try:
         main = await journal_store.get_main(tid)
-        if main is not None:
-            if attempts >= 10:
+    except Exception as store_exc:  # noqa: BLE001
+        # PG недоступен — состояние не сохранить, но in-memory
+        # retry всё равно планируем: при следующей попытке PG
+        # может уже отвечать.
+        logger.warning("journal: get_main for retry failed %s: %s",
+                       tid, store_exc)
+    if main is not None:
+        # PG retry_count — источник истины: set_retry уже
+        # инкрементировал его при прошлых сбоях, поэтому
+        # счётчик попыток = pg_retry_count + 1. In-memory
+        # значение учитываем только если оно больше (PG-запись
+        # могла отстать при прошлых сбоях стора).
+        try:
+            pg_rc = int(main.get("retry_count") or 0)
+        except (TypeError, ValueError):
+            pg_rc = 0
+        attempts = max(
+            _RETRY_ATTEMPTS.get(tid, 0), pg_rc) + 1
+        _RETRY_ATTEMPTS[tid] = attempts
+        delay = _retry_delay(attempts, retry_after)
+        try:
+            if attempts >= _RETRY_MAX_ATTEMPTS:
                 await journal_store.set_sync(
                     int(main["id"]), "error",
                     f"retry limit: {str(exc)[:300]}")
@@ -1702,12 +1737,18 @@ async def _schedule_retry(tournament_id: str, exc: Exception) -> str:
                 return "error"
             await journal_store.set_retry(
                 int(main["id"]), delay, str(exc)[:400])
-    except Exception as store_exc:  # noqa: BLE001
-        # PG недоступен — состояние не сохранить, но in-memory
-        # retry всё равно планируем: при следующей попытке PG
-        # может уже отвечать.
-        logger.warning("journal: set_retry failed %s: %s",
-                       tid, store_exc)
+        except Exception as store_exc:  # noqa: BLE001
+            # PG отвалился между get_main и записью — in-memory
+            # retry всё равно планируем ниже.
+            logger.warning("journal: set_retry failed %s: %s",
+                           tid, store_exc)
+    else:
+        attempts = _RETRY_ATTEMPTS.get(tid, 0) + 1
+        _RETRY_ATTEMPTS[tid] = attempts
+        delay = _retry_delay(attempts, retry_after)
+        if attempts >= _RETRY_MAX_ATTEMPTS:
+            _RETRY_ATTEMPTS.pop(tid, None)
+            return "error"
     schedule_recovery(tid, delay=delay)
     logger.info("journal: %s → retry_wait in %.0fs (attempt %d): %s",
                 tid, delay, attempts, exc)
@@ -1792,6 +1833,26 @@ def _ensure_recovery_worker() -> None:
             _RECOVERY_WORKER = None  # нет loop — pending в PG
 
 
+def _seed_attempts(row: dict) -> None:
+    """Восстановить in-memory счётчик попыток из PG-строки.
+
+    PG retry_count — источник истины: любой путь, получивший
+    запись журнала (deferred poll, pending poll, recover),
+    обязан синхронизировать _RETRY_ATTEMPTS, иначе рестарт
+    обнуляет лимит попыток.
+    """
+    tid = str((row or {}).get("tournament_id") or "")
+    if not tid:
+        return
+    try:
+        rc = int((row or {}).get("retry_count") or 0)
+    except (TypeError, ValueError):
+        return
+    if rc > 0:
+        _RETRY_ATTEMPTS[tid] = max(
+            _RETRY_ATTEMPTS.get(tid, 0), rc)
+
+
 async def _poll_deferred_retries() -> int:
     """Подхватить из PG retry_wait-записи с next_attempt_at
     в будущем и поставить их в кучу с сохранённой задержкой.
@@ -1820,13 +1881,10 @@ async def _poll_deferred_retries() -> int:
             if getattr(na, "tzinfo", None) is None:
                 na = na.replace(tzinfo=timezone.utc)
             delay = max(0.0, (na - now).total_seconds())
-        # retry_count персистентен в PG — восстанавливаем
-        # счётчик попыток, иначе рестарт обнуляет лимит и
-        # «вечные» retry_wait получают новый цикл из 10 попыток.
-        rc = row.get("retry_count")
-        if rc:
-            _RETRY_ATTEMPTS[tid] = max(
-                _RETRY_ATTEMPTS.get(tid, 0), int(rc))
+        # retry_count персистентен в PG — PostgreSQL источник
+        # истины для счётчика попыток; рестарт не обнуляет
+        # лимит и не дарит новый цикл «вечных» retry_wait.
+        _seed_attempts(row)
         schedule_recovery(tid, delay=delay)
         scheduled += 1
     return scheduled
@@ -1857,9 +1915,62 @@ async def _poll_pending_recovery() -> int:
         if now - last < _PENDING_RESCAN_SEC:
             continue
         _PENDING_LAST_SCHEDULE[tid] = now
+        _seed_attempts(row)
         schedule_recovery(tid)
         scheduled += 1
     return scheduled
+
+
+async def _sweep_exhausted() -> int:
+    """Перевести retry_wait с исчерпанным лимитом попыток
+    в 'error'.
+
+    list_pending/list_deferred_retries фильтруют
+    retry_count >= _RETRY_MAX_ATTEMPTS — без sweep такие
+    записи остались бы в retry_wait навсегда. Записи не
+    удаляются: статус 'error' + причина в last_error,
+    контролируемое восстановление — через reset_retry.
+    """
+    try:
+        n = await journal_store.exhaust_over_limit()
+    except Exception as exc:  # noqa: BLE001
+        logger.info("journal: exhausted sweep failed: %s", exc)
+        return 0
+    if n:
+        logger.warning(
+            "journal: %d retry_wait records exhausted → error", n)
+    return n
+
+
+async def _recover_rate_limited_exhausted() -> int:
+    """Контролируемый сброс записей, исчерпавших попытки
+    из-за дефекта обработки Discord rate-limit.
+
+    Дефект (Retry-After терялся/занижался до 60с) сжигал
+    retry-попытки на уже ограниченном bucket — такие записи
+    получили retry_count >= лимита не по своей вине.
+    Сброс точечный: только last_error с сигнатурой
+    rate-limit, счётчик в PG обнуляется один раз, дальше
+    запись живёт по обычным правилам. In-memory счётчики
+    очищаются — PG остаётся источником истины.
+    """
+    try:
+        rows = await journal_store.recover_rate_limited_exhausted()
+    except Exception as exc:  # noqa: BLE001
+        logger.info("journal: rate-limit recovery failed: %s", exc)
+        return 0
+    for row in rows:
+        tid = str(row.get("tournament_id") or "")
+        if not tid:
+            continue
+        _RETRY_ATTEMPTS.pop(tid, None)
+        _PENDING_LAST_SCHEDULE.pop(tid, None)
+        schedule_recovery(tid)
+    if rows:
+        logger.warning(
+            "journal: recovered %d rate-limit-exhausted "
+            "records → retry_wait", len(rows))
+    return len(rows)
 
 
 async def _recovery_worker() -> None:
@@ -1880,6 +1991,7 @@ async def _recovery_worker() -> None:
                     _PG_POLL_LAST = now
                     await _poll_deferred_retries()
                     await _poll_pending_recovery()
+                    await _sweep_exhausted()
                 await asyncio.sleep(0.5)
                 continue
             run_at, tid = _RECOVERY_HEAP[0]
@@ -2097,6 +2209,7 @@ async def recover(bot: discord.Client | None = None) -> dict[str, int]:
     for entry in pending:
         tid = str(entry.get("tournament_id") or "")
         if tid:
+            _seed_attempts(entry)
             tids.add(tid)
     stats["checked"] = len(pending)
 
@@ -2118,6 +2231,19 @@ async def recover(bot: discord.Client | None = None) -> dict[str, int]:
         _PENDING_LAST_SCHEDULE[tid] = time.monotonic()
         schedule_recovery(tid)
         stats["scheduled"] += 1
+
+    # Контролируемое восстановление записей, исчерпавших
+    # попытки из-за дефекта rate-limit (до фикса Retry-After
+    # терялся → попытки сгорали на ограниченном bucket).
+    # Точечно по сигнатуре last_error; остальные exhausted
+    # записям ниже даст 'error' sweep worker'а.
+    try:
+        stats["rate_limit_recovered"] = \
+            await _recover_rate_limited_exhausted()
+    except Exception as exc:  # noqa: BLE001
+        logger.info("journal recover: rate-limit recovery "
+                    "failed: %s", exc)
+        stats["rate_limit_recovered"] = 0
 
     # Отложенные retry_wait (next_attempt_at в будущем) —
     # list_pending их не возвращает, поэтому ставим в кучу

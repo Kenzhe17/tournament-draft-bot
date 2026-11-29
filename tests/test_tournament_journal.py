@@ -476,11 +476,31 @@ class _FakeJournalStore:
                     and isinstance(na, (int, float))
                     and na > now):
                 out.append({"tournament_id": e["tournament_id"],
-                            "next_attempt_at": na})
+                            "next_attempt_at": na,
+                            "retry_count": e.get("retry_count", 0)})
         return out
 
     async def list_pending(self, limit=100):
         return []
+
+    async def list_exhausted_retries(self):
+        return []
+
+    async def exhaust_over_limit(self):
+        return 0
+
+    async def recover_rate_limited_exhausted(self):
+        return []
+
+    async def reset_retry(self, entry_id, *, delay_seconds=0.0):
+        for e in list(self.mains.values()) + list(
+                self.matches.values()):
+            if e["id"] == entry_id:
+                e["sync_status"] = "retry_wait"
+                e["retry_count"] = 0
+                e["next_attempt_at"] = time.time() + float(
+                    delay_seconds)
+                return
 
 
 @pytest.fixture
