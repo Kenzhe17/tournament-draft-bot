@@ -177,8 +177,16 @@ def vac_blocked_text(until_ts: int, reason: str | None = None,
 
 
 async def list_active_vacs(guild_id: int) -> list[dict]:
+    """Активные VAC гильдии. При сбое хранилища — VacCheckUnavailable.
+
+    Fail-closed: пустой список при ошибке БД нельзя показывать
+    администратору как «активных VAC нет» — это скрыло бы
+    действующие блокировки.
+    """
     try:
         return await vac_store.list_active(guild_id)
-    except Exception:
+    except Exception as exc:
         logger.exception("vac list_active_vacs failed")
-        return []
+        raise VacCheckUnavailable(
+            f"VAC list failed for {guild_id}"
+        ) from exc
