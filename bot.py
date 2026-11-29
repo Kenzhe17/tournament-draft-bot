@@ -61,6 +61,23 @@ _EDIT_CACHE: dict[str, dict] = {}
 _EDIT_CACHE_MAX = 200
 
 
+def _clear_stale_message_id(tournament: "Tournament") -> None:
+    """Снять устаревший message_id после Discord 404 и сохранить.
+
+    Без очистки каждый следующий update снова делает
+    fetch_message → повторные 404 по уже удалённому сообщению.
+    """
+    try:
+        if getattr(tournament, "message_id", 0):
+            tournament.message_id = 0
+            store.set(tournament)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "Не удалось сохранить message_id=0 для турнира %s: %s",
+            getattr(tournament, "id", "?"), exc,
+        )
+
+
 def _edit_lock(key: str) -> asyncio.Lock:
     lock = _EDIT_LOCKS.get(key)
     if lock is None:
@@ -831,6 +848,7 @@ class TournamentBot(commands.Bot):
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
+                        _clear_stale_message_id(tournament)
                         message = None
                     except discord.HTTPException as exc:
                         logger.warning("Не удалось получить сообщение: %s", exc)
@@ -857,6 +875,7 @@ class TournamentBot(commands.Bot):
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
+                        _clear_stale_message_id(tournament)
                         message = None
                         return False
                     except discord.Forbidden as exc:
