@@ -1987,3 +1987,66 @@ async def test_cleanup_preserves_pending_on_obligation_save_fail(
     kept = (t.room_pub or {}).get("pending_publication") or {}
     assert kept.get("publication_id") == pend["publication_id"]
     assert kept.get("room_id") == pend["room_id"]
+
+
+@pytest.mark.asyncio
+async def test_supersede_keeps_obligations_on_pending_store_fail(
+        patched_store, monkeypatch):
+    """51+ superseded publications при ошибке записи в
+    br_room_pending: вытесненные из orphan_pubs[-50] обязательства
+    НЕ теряются — failed-записи принудительно остаются в
+    orphan_pubs поверх лимита."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    def _boom(*a, **k):
+        raise RuntimeError("disk full")
+    monkeypatch.setattr(patched_store["pending"],
+                        "add_publication", _boom)
+
+    pubs = []
+    for i in range(51):
+        pend = {
+            "publication_id": f"{i:016x}",
+            "room_id": "1", "password": "2", "start_time": "3",
+            "created_at": now_iso, "state": "pending",
+        }
+        br_rooms._supersede_pending(t, pend)
+        pubs.append(pend["publication_id"])
+    orphans = t.room_pub.get("orphan_pubs") or []
+    orphan_ids = {o.get("publication_id") for o in orphans}
+    # все 51 обязательств сохранены, хотя лимит рабочего списка 50
+    assert len(orphans) == 51
+    assert orphan_ids == set(pubs)
+
+
+def test_old_record_loads_into_new_model(patched_store):
+    """Активный турнир, записанный версией ДО Room System 2.0
+    (без room_pub/notify_role_grants/role_pending), загружается
+    новой моделью без потери регистрации: игроки, команды,
+    приглашения, настройки и фаза REGISTRATION сохраняются."""
+    t = _tournament(fmt="squad", phase="registration", n_players=8)
+    d = t.to_dict()
+    # «старая» запись: новые поля отсутствуют вовсе
+    for key in ("room_pub", "notify_role_grants", "role_pending"):
+        d.pop(key, None)
+    t2 = BRTournament.from_dict(d)
+    assert t2.phase == BRTournamentPhase.REGISTRATION
+    assert t2.id == t.id and t2.guild_id == t.guild_id \
+        and t2.channel_id == t.channel_id
+    assert t2.format == t.format and t2.formation == t.formation
+    assert t2.map_count == t.map_count and t2.max_slots == t.max_slots
+    assert t2.message_id == t.message_id
+    # регистрация полностью сохранена
+    assert t2.players == t.players
+    assert t2.teams == t.teams
+    assert t2.registered_teams == t.registered_teams
+    assert br_rooms.participant_ids(t2) == set()  # REGISTRATION — нет слотов
+    # новые поля — безопасные значения по умолчанию
+    assert not (t2.room_pub or {})
+    assert t2.notify_role_grants == []
+    assert t2.role_pending == {}
+    # round-trip обратно в dict не падает
+    d2 = t2.to_dict()
+    assert d2["phase"] == "registration"

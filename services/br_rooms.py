@@ -454,6 +454,7 @@ def _supersede_pending(t: BRTournament, pending: dict) -> None:
     except (TypeError, ValueError):
         mid_int = 0
     orphan_ops: list[dict] = []
+    has_orphan_list = False
     if mid_int:
         pub["pending_delete"] = [
             int(x) for x in (pub.get("pending_delete") or [])
@@ -473,10 +474,14 @@ def _supersede_pending(t: BRTournament, pending: dict) -> None:
         })
         pub["orphan_pubs"] = orphan[-50:]
         orphan_ops = orphan
+        has_orphan_list = True
     # Долговременные обязательства по КАЖДОМУ superseded pub —
     # в т.ч. вытесненным из рабочено списка orphan_pubs:
     # pending-store доведёт удаление после подтверждённого
-    # NOT_FOUND и переживает рестарт/purge.
+    # NOT_FOUND и переживает рестарт/purge. При сбое записи
+    # обязательства его запись НЕ теряется: она принудительно
+    # сохраняется в orphan_pubs поверх лимита 50.
+    failed_orphans: list[dict] = []
     for op in orphan_ops:
         pid = op.get("publication_id")
         if not pid:
@@ -488,9 +493,15 @@ def _supersede_pending(t: BRTournament, pending: dict) -> None:
                 t.guild_id, t.channel_id, str(t.id), str(pid),
                 created_at=ts)
         except Exception as exc:  # noqa: BLE001
-            # orphan_pubs в room_pub остаётся резервной копией
+            failed_orphans.append(op)
             logger.error("BR room supersede obligation save failed "
                          "tid=%s pub=%s: %s", t.id, pid, exc)
+    if failed_orphans and has_orphan_list:
+        kept_ids = {o.get("publication_id")
+                    for o in (pub.get("orphan_pubs") or [])}
+        pub["orphan_pubs"] = list(pub.get("orphan_pubs") or []) + [
+            o for o in failed_orphans
+            if o.get("publication_id") not in kept_ids]
     pub.pop("pending_publication", None)
     sf = [str(x) for x in (pub.get("submit_failed") or [])]
     if pending.get("submit_id") \
