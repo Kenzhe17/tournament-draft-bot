@@ -93,3 +93,15 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - docker-build/docker-smoke: локально недоступно (нет docker) — проверит CI PR #62
 - Staging E2E: не выполнялся — нет изолированного Discord/PG/Redis окружения; ручные проверки перечислены в финальном отчёте
 - Production НЕ изменён. Merge/deploy — только после разрешения владельца.
+
+## Раунд 2 — Final Release Hardening (2026-11-29)
+
+- Догнаны новые коммиты: merge `523898f` + fix `b5efd83` (events-compact-ui, PR #61), voice `6aa21d0` (PR #59). HEAD: `b587857`.
+- Подтверждено: все 8 slowmode/chat-hint тестов присутствуют и проходят; `test_chat_hint_slowmode_only_when_applied` в test_event_card_ui.py.
+- Локальный suite на b587857: **2302 passed, 7 skipped, 0 failed**.
+- CI на b587857: все 4 job SUCCESS.
+- Staging: Railway `hopeful-purpose` / `tournament-draft-bot-bot`, deployment `02c130f0-9ec5-4f3e-a81e-baea90e91afd` SUCCESS, фактический SHA в контейнере `b587857033` (лог `Startup: commit=b587857033`). Slash-команды: 43, `/тест` зарегистрирован (CASHCUP_TEST_ENABLED=1). Crash loop отсутствует.
+- Изоляция подтверждена: отдельные DISCORD_TOKEN/GUILD_ID(1568311292329074798)/DATABASE_URL/DATA_DIR/volume; все channel ID отличаются от prod; ECONOMY_BRIDGE_WRITES_ENABLED=0; CASHCUP_TEST_ENABLED=1 только на staging.
+- Redis: не требуется (REDIS_URL ни одним модулем не используется).
+- `staging/sprint-e2e` запушена (= b587857) для переиспользования.
+- Interactive E2E в Discord — NOT_RUN (нет пользовательского клиента); покрытие логики — unit/PG тестами.
