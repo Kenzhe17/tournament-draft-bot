@@ -629,10 +629,9 @@ async def join_team_action(interaction: discord.Interaction,
         return
     # Пост-коммит сайд-эффекты (карточки/хаб)
     if guild is not None:
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(interaction.client, guild,
-                                    team_id)
-        from views.team_panel_view import send_team_panel
+        from views.team_panel_view import (
+            _post_sync, send_team_panel)
+        await _post_sync(interaction, guild, team_id)
         await send_team_panel(interaction, fresh.team_id,
                               f"Вы вступили в команду "
                               f"**{fresh.team_name}**.")
