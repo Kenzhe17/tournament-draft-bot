@@ -105,3 +105,11 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - Redis: не требуется (REDIS_URL ни одним модулем не используется).
 - `staging/sprint-e2e` запушена (= b587857) для переиспользования.
 - Interactive E2E в Discord — NOT_RUN (нет пользовательского клиента); покрытие логики — unit/PG тестами.
+
+## Раунд 3 — Final Release Candidate (2026-11-29)
+
+- Синхронизация: origin/feat/classic-riz3-cv2 @ 921cc25 (PR #58/#59/#61 в базе) влит чисто; events/voice файлы байт-в-байт идентичны базе. HEAD: f7587cd.
+- VAC security review: подтверждён fail-open дефект → исправлено fail-closed (VacCheckUnavailable + 15 call-site'ов). Тесты обновлены под новый контракт.
+- Staging smoke (bot token, test guild): bot identity r!z3 TEST#0731, guild+9 каналов, send/edit/delete, Components V2 send+edit, thread create (id==msg.id), slowmode 0→5→0 restore, cashcup каналы perms — все PASS.
+- Production read-only: АКТИВНЫЙ турнир 1196165488565289012_1795950552512 (юзеры join/exit в логах), journal 429 retry. Деплой только в безопасное окно.
+- Rollback SHA: 2bdfb9f (prod, deployment 3fe076d9) — включает #58/#59.
