@@ -34,6 +34,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Версия layout публичной карточки итогов BR: архивные карточки
+# перерисовываются на on_ready только если их версия устарела.
+BR_RESULTS_CARD_VERSION = 1
+
 
 # ---------------------------------------------------------------------------
 # Дедупликация обновлений главного сообщения турнира.
@@ -1240,18 +1244,32 @@ class TournamentBot(commands.Bot):
                     continue
                 await resume_pending_publish(fresh, self)
                 await sync_public_card(fresh, self)
-            # Архивные карточки итогов: обновить до актуального вида
-            # (кнопка «Итоги» и прочие правки навигации), message_id
-            # и опубликованные результаты не трогаем — только edit.
+            # Архивные карточки итогов: обновляем только устаревшие
+            # (results_card_version ниже текущей) и не чаще раза в час
+            # на турнир — message_id и опубликованные результаты не
+            # трогаем, только edit того же сообщения.
             from models.br_tournament import BRTournamentPhase
+            now = time.time()
+            ts = getattr(self, "_br_archive_sync_ts", None)
+            if ts is None:
+                ts = self._br_archive_sync_ts = {}
             for h in br_store.history():
-                if (h.phase in (BRTournamentPhase.RESULTS,
-                                BRTournamentPhase.COMPLETE)
-                        and h.message_id):
-                    try:
-                        await sync_public_card(h, self)
-                    except Exception as exc:
-                        logger.warning("BR archive card sync failed: %s", exc)
+                if (h.phase not in (BRTournamentPhase.RESULTS,
+                                     BRTournamentPhase.COMPLETE)
+                        or not h.message_id):
+                    continue
+                if getattr(h, "results_card_version", 0) \
+                        >= BR_RESULTS_CARD_VERSION:
+                    continue
+                if now - ts.get(h.id, 0.0) < 3600:
+                    continue
+                ts[h.id] = now
+                try:
+                    if await sync_public_card(h, self):
+                        h.results_card_version = BR_RESULTS_CARD_VERSION
+                        br_store.set(h)
+                except Exception as exc:
+                    logger.warning("BR archive card sync failed: %s", exc)
         except Exception as e:
             logger.error(f"BR card restore failed: {e}")
 

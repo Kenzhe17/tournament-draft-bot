@@ -426,7 +426,7 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
         "",
     ]
     for r in results[1:4]:
-        lines.append(f"{r['rank']}. {r['name']} — {r['total_points']} очков")
+        lines.append(f"`{r['rank']}.` {r['name']} — {r['total_points']} очков")
     lines.append("")
     lines.append(" **Таблица:**")
     for r in results:
@@ -460,8 +460,10 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
             rest.append(f"{absent_label(tournament)} "
                         f"{slot_label(slot, i)} (0:{ne['kills']})")
         else:
+            # inline-code: «1.» в начале строки иначе становится
+            # Markdown-списком и Discord смещает нумерацию мест
             placed.append((ne["place"],
-                           f"{ne['place']}. {slot_label(slot, i)} — {ne['kills']} киллов"))
+                           f"`{ne['place']:>2}.` {slot_label(slot, i)} — {ne['kills']} киллов"))
     placed.sort(key=lambda x: x[0])
     body = "\n".join([r[1] for r in placed] + rest)
     if len(body) > 3800:
@@ -511,9 +513,12 @@ async def refresh_main_card(interaction: discord.Interaction, t: "BRTournament")
     await edit_main_card(t, channel=interaction.channel)
 
 
-async def sync_public_card(tournament: "BRTournament", client=None) -> None:
-    """Перерисовать публичную карточку турнира (после рестарта и т.п.)."""
-    await edit_main_card(tournament, client=client)
+async def sync_public_card(tournament: "BRTournament", client=None) -> bool:
+    """Перерисовать публичную карточку турнира (после рестарта и т.п.).
+
+    True — карточка обновлена.
+    """
+    return await edit_main_card(tournament, client=client)
 
 
 async def strip_tournament_roles(guild, tournament: "BRTournament") -> None:
@@ -1535,13 +1540,15 @@ class ResultsPageButton(Button):
                            "Это тестовый турнир — данные только для ведущих.",
                            ephemeral=True)
             return
-        page = getattr(t, "view_page", -1)
-        # -1 = сводка; 0..N-1 = карты; стрелки ходят только по картам
-        if self.delta > 0:
-            page = 0 if page >= t.map_count - 1 else max(page + 1, 0)
-        else:
-            page = t.map_count - 1 if page <= 0 else page - 1
-        await _render_results_page(interaction, t, page)
+        # lock по tid: параллельные нажатия не должны гонять view_page
+        async with get_br_lock_key(t.guild_id, t.channel_id, t.id):
+            page = getattr(t, "view_page", -1)
+            # -1 = сводка; 0..N-1 = карты; стрелки ходят только по картам
+            if self.delta > 0:
+                page = 0 if page >= t.map_count - 1 else max(page + 1, 0)
+            else:
+                page = t.map_count - 1 if page <= 0 else page - 1
+            await _render_results_page(interaction, t, page)
 
 
 class ResultsHomeButton(Button):
@@ -1564,7 +1571,8 @@ class ResultsHomeButton(Button):
                            "Это тестовый турнир — данные только для ведущих.",
                            ephemeral=True)
             return
-        await _render_results_page(interaction, t, -1)
+        async with get_br_lock_key(t.guild_id, t.channel_id, t.id):
+            await _render_results_page(interaction, t, -1)
 
 
 # ---------- орг-меню ----------
