@@ -564,7 +564,9 @@ async def build_team_card_view(guild: discord.Guild, team,
             async def _pw(i, _t=team):
                 await open_password_modal(i, _t.team_id)
             row.add_item(_btn("Ввести пароль", "secondary", "squad:td:pw", _pw))
-        if team.join_mode == JOIN_CLOSED or not team.recruiting or team.is_full():
+        if (team.is_full() or team.join_mode == JOIN_CLOSED
+                or (not team.recruiting
+                    and team.join_mode != JOIN_PASSWORD)):
             b = btn("Вступление недоступно", style="secondary",
                     custom_id="squad:td:none", disabled=True)
             row.add_item(b)

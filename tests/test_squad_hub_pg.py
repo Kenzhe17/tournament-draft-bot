@@ -1235,3 +1235,80 @@ async def test_disband_many_backup_failure_aborts(pg_pool,
         await team_store.disband_many(G, snaps, 4999)
     assert ei.value.code == "backup_failed"
     assert team_store.get(t.team_id) is not None
+
+
+# ----------------------------------------------------------------------
+# Squad Hub 2.1 — безопасная привязка публичной карточки
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_set_recruit_card_dedicated_update(pg_pool):
+    """set_recruit_card меняет ТОЛЬКО поля привязки — настройки,
+    пароль и состав не затираются."""
+    t = await team_store.create(
+        _team("CardA", 5600, join_mode=JOIN_PASSWORD))
+    t.set_password("s3cret")
+    await team_store.update_team(t)
+    # меняем название через свежий объект
+    fresh = await team_store.refresh_from_db(t.team_id)
+    fresh.team_name = "CardA2"
+    await team_store.update_team(fresh)
+
+    ok = await team_store.set_recruit_card(t.team_id, 111, 222)
+    assert ok is True
+    row = await team_store.refresh_from_db(t.team_id)
+    assert row.team_name == "CardA2"
+    assert row.recruitment_channel_id == 111
+    assert row.recruitment_message_id == 222
+    assert row.check_password("s3cret")
+    # привязку можно снять
+    ok = await team_store.set_recruit_card(t.team_id, None, None)
+    assert ok is True
+    row = await team_store.refresh_from_db(t.team_id)
+    assert row.recruitment_channel_id is None
+    assert row.recruitment_message_id is None
+    assert row.team_name == "CardA2"
+
+
+@pytest.mark.asyncio
+async def test_update_team_preserves_card_binding(pg_pool):
+    """update_team устаревшим объектом не затирает привязку
+    карточки (параллельные изменения настроек)."""
+    t = await team_store.create(
+        _team("CardB", 5700, join_mode=JOIN_OPEN))
+    await team_store.set_recruit_card(t.team_id, 333, 444)
+    # «старый» объект без привязки меняет настройки
+    stale = await team_store.refresh_from_db(t.team_id)
+    stale.description = "new desc"
+    stale.recruitment_channel_id = None
+    stale.recruitment_message_id = None
+    await team_store.update_team(stale)
+    row = await team_store.refresh_from_db(t.team_id)
+    assert row.description == "new desc"
+    assert row.recruitment_channel_id == 333
+    assert row.recruitment_message_id == 444
+
+
+@pytest.mark.asyncio
+async def test_set_recruit_card_concurrent(pg_pool):
+    """Конкурентные публикации карточки: обе записи успешны,
+    финальная привязка — одна из них, без ошибок."""
+    t = await team_store.create(
+        _team("CardC", 5800, join_mode=JOIN_OPEN))
+    results = await asyncio.gather(
+        team_store.set_recruit_card(t.team_id, 1, 101),
+        team_store.set_recruit_card(t.team_id, 2, 202),
+        team_store.set_recruit_card(t.team_id, 3, 303),
+    )
+    assert all(results)
+    row = await team_store.refresh_from_db(t.team_id)
+    assert (row.recruitment_channel_id,
+            row.recruitment_message_id) in (
+        (1, 101), (2, 202), (3, 303))
+
+
+@pytest.mark.asyncio
+async def test_set_recruit_card_missing_team(pg_pool):
+    ok = await team_store.set_recruit_card("no_such_team", 1, 1)
+    assert ok is False

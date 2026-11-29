@@ -163,6 +163,10 @@ async def send_team_panel(interaction: discord.Interaction,
 async def render_team_panel(guild: discord.Guild, team,
                             user_id: int, *,
                             notice: str = "") -> discord.ui.LayoutView:
+    """Приватная панель управления командой (Squad Hub 2.1).
+
+    Компактная сводка + одно выпадающее меню действий; доступные
+    пункты зависят от роли (капитан / участник / посторонний)."""
     members = team.members
     avg = await svc.team_avg_sr(guild.id, members, guild)
     is_captain = team.is_captain(user_id)
@@ -172,129 +176,219 @@ async def render_team_panel(guild: discord.Guild, team,
                                                 user_id)
 
     lines = [
-        f"## {team.team_name}",
-        "",
-        f"**Статус:** {'Набор открыт' if team.recruiting else 'Набор закрыт'}  ",
-        f"**Состав:** {len(members)}/{TEAM_MAX_MEMBERS}  ",
+        f"**Состав:** {len(members)}/{TEAM_MAX_MEMBERS} · "
         f"**Средний SR:** {svc.fmt_sr(avg)}  ",
-        f"**Вступление:** {team.join_mode_label}  ",
-        f"**Цель:** {team.purpose_label}",
+        f"**Вступление:** {team.join_mode_label}",
+        "",
+        "**Состав**",
     ]
-    role = ("Капитан" if is_captain else
-            "Участник" if is_member else "Наблюдатель")
-    lines.append(f"**Вы:** {role}")
-    if team.description:
-        lines += ["", team.description[:300]]
-    lines += ["", "**Состав команды**"]
     for idx in range(TEAM_MAX_MEMBERS):
         if idx < len(members):
-            lines.append(await svc.member_line(guild, team, idx))
+            uid_m = members[idx]
+            m = guild.get_member(uid_m)
+            name = (discord.utils.escape_markdown(m.display_name)
+                    if m else f"<@{uid_m}>")
+            try:
+                brief = await svc.player_brief(guild.id, uid_m, guild)
+                sr = svc.fmt_sr(brief.get("sr"))
+            except Exception:
+                sr = "—"
+            cap = " · капитан" if uid_m == team.captain_id else ""
+            lines.append(f"{idx + 1:02d}. {name}{cap} · SR {sr}")
         else:
-            lines.append(f"{idx + 1:02d}. Свободное место")
-    apps = await squad_store.list_pending_applications_for_team(
-        team.team_id) if is_captain else []
-    if is_captain and apps:
-        lines.append(f"\n**Заявок:** {len(apps)}")
+            lines.append(f"{idx + 1:02d}. — свободное место")
     if notice:
         lines += ["", f"-# {notice}"]
 
-    view = DesignView(title=team.team_name[:80], accent=colors.BRAND)
+    view = DesignView(
+        title=discord.utils.escape_markdown(team.team_name)[:80],
+        accent=colors.BRAND)
     view.text("\n".join(lines)[:3900])
 
     tid = team.team_id
-    uid = user_id
+
+    if is_captain or is_member:
+        await _add_manage_select(view, guild, team, user_id,
+                                 pending_transfer)
+    else:
+        await _add_outsider_buttons(view, guild, team)
+    return view
+
+
+async def _add_manage_select(view: discord.ui.LayoutView,
+                             guild: discord.Guild, team,
+                             user_id: int,
+                             pending_transfer) -> None:
+    """Единое меню управления — опции фильтруются по роли."""
+    tid = team.team_id
+    is_captain = team.is_captain(user_id)
+
+    if is_captain:
+        menu_options = [
+            ("invite", "Пригласить игрока"),
+            ("apps", "Заявки и приглашения"),
+            ("members", "Управление составом"),
+            ("players", "Поиск игроков"),
+            ("recruit", "Набор в команду"),
+            ("settings", "Настройки команды"),
+        ]
+    else:
+        menu_options = [
+            ("invites", "Заявки и приглашения"),
+            ("roster", "Состав команды"),
+            ("share", "Поделиться командой"),
+            ("leave", "Покинуть команду"),
+        ]
+        if pending_transfer:
+            menu_options.insert(0, ("capyes", "Принять капитанство"))
+            menu_options.insert(1, ("capno", "Отклонить передачу"))
+
+    async def _menu_cb(i: discord.Interaction) -> None:
+        val = (i.data.get("values") or [""])[0]
+        # Повторная проверка роли на момент выбора
+        fresh = await team_store.refresh_from_db(tid)
+        if fresh is None or fresh.guild_id != guild.id:
+            await i.response.send_message(
+                "Команда больше не существует.", ephemeral=True)
+            return
+        if val in ("invite", "apps", "members", "players",
+                   "recruit", "settings") and \
+                not fresh.is_captain(i.user.id):
+            await i.response.send_message(
+                "Это действие доступно только капитану.",
+                ephemeral=True)
+            return
+        if val in ("invites", "roster", "share", "leave",
+                   "capyes", "capno") and \
+                not fresh.is_member(i.user.id):
+            await i.response.send_message(
+                "Вы не состоите в этой команде.", ephemeral=True)
+            return
+        if val == "invite":
+            await _render_invite_select(i, tid)
+        elif val == "apps":
+            await _render_applications(i, tid)
+        elif val == "invites":
+            from views.squad_panels import open_invites_panel
+            await open_invites_panel(i)
+        elif val == "members":
+            await _render_members(i, tid)
+        elif val == "roster":
+            await _render_roster_view(i, tid)
+        elif val == "players":
+            from views.squad_panels import open_player_search
+            await open_player_search(i, tid)
+        elif val == "recruit":
+            await _render_recruit_menu(i, tid)
+        elif val == "settings":
+            await _render_manage(i, tid)
+        elif val == "share":
+            await _render_share(i, tid)
+        elif val == "leave":
+            await _render_leave_confirm(i, tid)
+        elif val == "capyes":
+            await _do_confirm_captain(i, tid)
+        elif val == "capno":
+            svc.cancel_transfer_request(guild.id, tid)
+            await i.response.edit_message(
+                view=await render_team_panel(guild, fresh, i.user.id,
+                                             notice="Передача отклонена."))
+
+    view.row(_s(
+        [option(label=lbl, value=val) for val, lbl in menu_options],
+        "tm:menu", "Управление командой", _menu_cb))
+
+
+async def _render_roster_view(interaction: discord.Interaction,
+                              team_id: str) -> None:
+    """Read-only состав для участника (без управления)."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_member(interaction.user.id):
+        await interaction.response.send_message(
+            "Нет доступа.", ephemeral=True)
+        return
+    view = DesignView(title="Состав команды", accent=colors.BRAND)
+    lines = []
+    for idx, uid_m in enumerate(team.members):
+        brief = await svc.player_brief(guild.id, uid_m, guild)
+        role = "Капитан" if uid_m == team.captain_id else "Участник"
+        lines.append(f"**{brief['name']}** — {role} · "
+                     f"SR {svc.fmt_sr(brief['sr'])}")
+    view.text("\n".join(lines) or "Нет участников")
+    view.row(_b("Назад", "secondary", "tm:roster:back",
+                lambda i: open_team_panel(i, team_id)))
+    await interaction.response.edit_message(view=view)
+
+
+async def _render_recruit_menu(interaction: discord.Interaction,
+                               team_id: str) -> None:
+    """Подменю «Набор в команду»: публикация карточки + переключатель."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Только капитан управляет набором.", ephemeral=True)
+        return
+    view = DesignView(title="Набор в команду", accent=colors.BRAND)
+    has_card = bool(team.recruitment_channel_id
+                    and team.recruitment_message_id)
+    view.text(
+        f"**Набор:** {'открыт' if team.recruiting else 'закрыт'}\n"
+        f"**Карточка:** {'опубликована' if has_card else 'не опубликована'}\n"
+        "-# Карточка обновляется автоматически при изменении состава.")
+
+    async def _publish(i):
+        await _do_publish(i, team_id)
+
+    async def _toggle(i):
+        await _do_toggle_recruiting(i, team_id)
+
+    async def _back(i):
+        await open_team_panel(i, team_id)
+
+    view.row(
+        _b("Опубликовать / обновить карточку", "primary",
+           "tm:rec:publish", _publish),
+        _b("Открыть набор" if not team.recruiting else "Закрыть набор",
+           "secondary", "tm:rec:toggle", _toggle),
+    )
+    view.row(_b("Назад", "secondary", "tm:rec:back", _back))
+    await interaction.response.edit_message(view=view)
+
+
+async def _add_outsider_buttons(view: discord.ui.LayoutView,
+                                guild: discord.Guild, team) -> None:
+    """Кнопки вступления для постороннего (просмотр чужой команды)."""
+    tid = team.team_id
 
     async def _refresh(i):
         await open_team_panel(i, tid)
-
-    async def _invite(i):
-        await _render_invite_select(i, tid)
-
-    async def _apps(i):
-        await _render_applications(i, tid)
-
-    async def _find_players(i):
-        from views.squad_panels import open_player_search
-        await open_player_search(i, tid)
-
-    async def _publish(i):
-        await _do_publish(i, tid)
-
-    async def _manage(i):
-        await _render_manage(i, tid)
-
-    async def _my_invites(i):
-        from views.squad_panels import open_invites_panel
-        await open_invites_panel(i)
-
-    async def _share(i):
-        await _render_share(i, tid)
-
-    async def _leave(i):
-        await _render_leave_confirm(i, tid)
-
-    async def _accept_captain(i):
-        await _do_confirm_captain(i, tid)
-
-    async def _decline_captain(i):
-        svc.cancel_transfer_request(guild.id, tid)
-        await i.response.send_message(
-            "Передача капитанства отклонена.", ephemeral=True)
 
     async def _join_action(i):
         await _panel_join_action(i, team)
 
     row_items = []
-    if is_captain:
-        row_items += [
-            _b("Пригласить", "primary", "tm:invite", _invite),
-            _b("Заявки", "primary", "tm:apps", _apps),
-            _b("Поиск игроков", "secondary", "tm:players", _find_players),
-            _b("Опубликовать набор", "secondary", "tm:publish", _publish),
-            _b("Управление", "secondary", "tm:manage", _manage),
-        ]
-    elif is_member:
-        row_items += [
-            _b("Приглашения", "secondary", "tm:invites", _my_invites),
-            _b("Поделиться", "secondary", "tm:share", _share),
-            _b("Обновить", "secondary", "tm:refresh", _refresh),
-        ]
-        if pending_transfer:
-            row_items.insert(0, _b(
-                "Принять капитанство", "success", "tm:capyes", _accept_captain))
-            row_items.insert(1, _b(
-                "Отклонить", "secondary", "tm:capno", _decline_captain))
-        else:
-            row_items.append(_b("Покинуть команду", "danger",
-                                "tm:leave", _leave))
-            row_items.append(_b("Обновить", "secondary", "tm:refresh2",
-                                _refresh))
-    else:
-        # Посторонний — просмотр чужой команды
-        if svc.can_join_open(team):
-            row_items.append(_b("Вступить", "success", "tm:join",
-                                _join_action))
-        if svc.can_apply(team):
-            from views.squad_panels import open_apply_modal
+    if svc.can_join_open(team):
+        row_items.append(_b("Вступить", "success", "tm:join",
+                            _join_action))
+    if svc.can_apply(team):
+        from views.squad_panels import open_apply_modal
 
-            async def _apply(i, _t=team):
-                await open_apply_modal(i, _t.team_id)
-            row_items.append(_b("Подать заявку", "primary", "tm:apply",
-                                _apply))
-        if svc.needs_password(team):
-            from views.squad_panels import open_password_modal
+        async def _apply(i, _t=team):
+            await open_apply_modal(i, _t.team_id)
+        row_items.append(_b("Подать заявку", "primary", "tm:apply",
+                            _apply))
+    if svc.needs_password(team):
+        from views.squad_panels import open_password_modal
 
-            async def _pw(i, _t=team):
-                await open_password_modal(i, _t.team_id)
-            row_items.append(_b("Ввести пароль", "secondary", "tm:pw",
-                                _pw))
-        row_items.append(_b("Обновить", "secondary", "tm:refresh3",
-                            _refresh))
-
-    # раскладываем по 5 кнопок в ряд
-    for i in range(0, len(row_items), 5):
-        view.row(*row_items[i:i + 5])
-    return view
+        async def _pw(i, _t=team):
+            await open_password_modal(i, _t.team_id)
+        row_items.append(_b("Ввести пароль", "secondary", "tm:pw",
+                            _pw))
+    row_items.append(_b("Обновить", "secondary", "tm:refresh3",
+                        _refresh))
+    view.row(*row_items)
 
 
 async def _panel_join_action(interaction: discord.Interaction,
@@ -1426,13 +1520,16 @@ async def _do_publish(interaction: discord.Interaction,
             f"Повторная публикация доступна через {wait} сек.",
             ephemeral=True)
         return
-    if not svc.recruitment_channel_id(guild.id):
+    has_card = bool(team.recruitment_channel_id
+                    and team.recruitment_message_id)
+    if not svc.recruitment_channel_id(guild.id) and not has_card:
         await interaction.response.send_message(
-            "Канал рекрутинга не настроен — обратитесь к "
-            "администратору.", ephemeral=True)
+            "Канал рекрутинга не настроен и карточка ещё не "
+            "опубликована — используйте /team status.", ephemeral=True)
         return
     try:
-        msg = await svc.publish_recruitment_card(bot, guild, team)
+        msg = await svc.publish_recruitment_card(
+            bot, guild, team, fallback_channel=interaction.channel)
     except Exception as exc:
         logger.warning("publish recruitment failed: %s", exc)
         await interaction.response.send_message(

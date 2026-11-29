@@ -62,42 +62,54 @@ class TeamCog(commands.Cog):
         from views.team_panel_view import open_disband_command
         await open_disband_command(interaction, team.team_id)
 
-    @team.command(name="status", description="Панель команды / Squad Hub")
+    @team.command(name="status",
+                  description="Публичная карточка команды / Squad Hub")
     @app_commands.describe(team_name="Название команды (опционально)")
     async def status(self, interaction: discord.Interaction,
                      team_name: str = None):
-        """Открыть приватную панель команды."""
+        """Опубликовать компактную публичную карточку команды."""
         guild = interaction.guild
         if guild is None:
             await interaction.response.send_message(
                 replace_emojis("Команды работают только на сервере."),
                 ephemeral=True)
             return
-        await interaction.response.defer(ephemeral=True)
 
         if team_name:
             team = team_store.get_by_name(guild.id, team_name)
             if team is None:
-                await interaction.followup.send(
-                    replace_emojis("Команда с таким названием не найдена!"),
+                await interaction.response.send_message(
+                    replace_emojis(
+                        "Команда с таким названием не найдена!"),
                     ephemeral=True)
                 return
-            from views.team_panel_view import open_team_panel
-            await open_team_panel(interaction, team.team_id)
-            return
+        else:
+            team = team_store.get_by_member_in_guild(
+                guild.id, interaction.user.id)
+            if team is None:
+                # Нет команды — открыть Squad Hub меню
+                from views.squad_hub_view import hub_menu_view
+                await interaction.response.send_message(
+                    view=hub_menu_view(), ephemeral=True,
+                    allowed_mentions=_NO_MENTIONS)
+                return
 
-        team = team_store.get_by_member_in_guild(guild.id,
-                                                 interaction.user.id)
-        if team is not None:
-            from views.team_panel_view import open_team_panel
-            await open_team_panel(interaction, team.team_id)
+        await interaction.response.defer(ephemeral=True)
+        from services import squad_service as svc
+        try:
+            msg = await svc.post_public_card(
+                guild, team, interaction.channel)
+        except Exception as exc:
+            logger.warning("team status publish failed: %s", exc)
+            msg = None
+        if msg is None:
+            await interaction.followup.send(
+                "Не удалось опубликовать карточку команды.",
+                ephemeral=True)
             return
-
-        # Нет команды — открыть Squad Hub меню
-        from views.squad_hub_view import hub_menu_view
         await interaction.followup.send(
-            view=hub_menu_view(), ephemeral=True,
-            allowed_mentions=_NO_MENTIONS)
+            f"Карточка команды **{team.team_name}** обновлена.",
+            ephemeral=True, allowed_mentions=_NO_MENTIONS)
 
     @team.command(name="admin", description="Администрирование команд")
     async def admin(self, interaction: discord.Interaction):

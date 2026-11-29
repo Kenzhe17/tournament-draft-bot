@@ -216,6 +216,13 @@ class CreateTeamModal(discord.ui.Modal):
                                           "join_mode": team.join_mode})
         svc.schedule_hub_refresh(guild)
 
+        # Публичная карточка команды — в текущий канал
+        try:
+            await svc.post_public_card(
+                guild, team, interaction.channel)
+        except Exception as exc:
+            logger.info("public card publish after create: %s", exc)
+
         from views.team_panel_view import send_team_panel
         await send_team_panel(
             interaction, team.team_id,
