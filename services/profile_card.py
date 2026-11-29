@@ -7,10 +7,10 @@ import logging
 import discord
 
 from models.player_stats import PlayerStats
-from storage.player_stats_store import player_stats_store
-from storage.user_balance_store import user_balance_store
-from storage.shop_store import inventory_store
 from storage.match_history_store import match_history_store
+from storage.player_stats_store import player_stats_store
+from storage.shop_store import inventory_store
+from storage.user_balance_store import user_balance_store
 from utils.ranks import rank_for_level
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,13 @@ async def collect_profile_data(guild: discord.Guild,
                                user: discord.User) -> dict:
     """Собрать все значения для карточки из существующих сервисов."""
     stats = await player_stats_store.get(guild.id, user.id)
-    if stats is not None and stats.name != user.display_name:
+    # Синхронизация ника — только для участника сервера: у
+    # глобального discord.User (fallback при просмотре профиля
+    # покинувшего) display_name не является серверным ником,
+    # и перезаписывать stats.name по нему нельзя.
+    is_member = getattr(user, "guild", None) is not None
+    if (stats is not None and is_member
+            and stats.name != user.display_name):
         # Ник в профиле = ник в Discord — сбрасываем старые кастомные ники
         stats.name = user.display_name
         try:
