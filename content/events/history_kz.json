@@ -22,7 +22,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Палеолит: тас дәуірінің ең көне кезеңі, тас құралдарымен ерекшеленеді."
     },
     {
       "id": "hist_4f1f49a42220061d",
@@ -41,7 +42,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Мезолит: орта тас дәуірі, палеолиттен неолитке өтпелі кезең."
     },
     {
       "id": "hist_0f6ef88748288eab",
@@ -60,7 +62,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Неолит: жаңа тас дәуірі, керамика мен егіншілік дамыған."
     },
     {
       "id": "hist_bdf2dde44ec4fec9",
@@ -79,7 +82,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Энеолит: мыс тас дәуірі, тас дәуірі мен қола дәуірінің аралығы."
     },
     {
       "id": "hist_20f715299783e6f0",
@@ -98,7 +102,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қалайы: мысқа қосылатын қоспа, қола алуға."
     },
     {
       "id": "hist_5ce8332ba3c9e017",
@@ -118,7 +123,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Ботай: Солтүстік Қазақстандағы энеолиттік қоныс."
     },
     {
       "id": "hist_49431579b11c1753",
@@ -138,7 +144,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Беғазы Дәндібай: Орталық Қазақстандағы қола дәуірінің ірі зираттары."
     },
     {
       "id": "hist_993f4027e5feca58",
@@ -159,7 +166,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Андрон: Сібір мен Қазақстанда тараған қола дәуірі."
     },
     {
       "id": "hist_a89c649071ec146c",
@@ -181,7 +189,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Б.з.б. 530 жылы массагеттермен соғысқан парсы патшасы Кир."
     },
     {
       "id": "hist_ea00026063742469",
@@ -202,7 +211,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Томирис: массагет патшайымы."
     },
     {
       "id": "hist_0e22d240504b3f4a",
@@ -221,7 +231,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Шырақ: аңыздағы сақ жауынгері."
     },
     {
       "id": "hist_4cec1aefcdc6c566",
@@ -241,7 +252,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Есік: Алматы облысындағы ежелгі қорған."
     },
     {
       "id": "hist_d7c2e6c5e93e41ea",
@@ -262,7 +274,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Ақышев: Есікті зерттеген археолог."
     },
     {
       "id": "hist_1108543ed66063c8",
@@ -282,7 +295,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Аң стилі: сақтардың жануарлы көркемдігі."
     },
     {
       "id": "hist_1a57774d31f026a0",
@@ -302,7 +316,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Тиграхауда: парси жазбаларындағы сақтар атауы."
     },
     {
       "id": "hist_0999e7f38149df78",
@@ -322,7 +337,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Хаумаварга: хаома сусынын дайындайтын сақтар."
     },
     {
       "id": "hist_067c5d305b1273c2",
@@ -342,7 +358,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Парадарайа: теңіздің арғы жағындағы сақтар."
     },
     {
       "id": "hist_0d981e1262b5390c",
@@ -363,7 +380,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Күнби: үйсін билеушісінің атағы."
     },
     {
       "id": "hist_a732340cbe98f051",
@@ -382,7 +400,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жетісу: үйсіндердің негізгі мекені."
     },
     {
       "id": "hist_f38e9a7836be0a0e",
@@ -402,7 +421,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сырдария: қаңлылардың негізгі өзені."
     },
     {
       "id": "hist_04624b813805c150",
@@ -424,7 +444,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Мөде: ғұндардың бірінші шаньюйы."
     },
     {
       "id": "hist_0eab70a8a9fb9700",
@@ -444,7 +465,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Аттила: еуропалық ғұндардың атақты билеушісі."
     },
     {
       "id": "hist_1e99cc7d5a3d0716",
@@ -464,7 +486,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сарматтар: Батыс Қазақстанды мекендеген тайпа."
     },
     {
       "id": "hist_38ba3c1047342b2a",
@@ -485,7 +508,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "552: Түрік қағанатының құрылу жылы деп есептеледі."
     },
     {
       "id": "hist_f7ea1364f7dbca10",
@@ -505,7 +529,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Бумын: Түрік қағанатының алғашқы қағаны."
     },
     {
       "id": "hist_2190e1874642a180",
@@ -526,7 +551,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "603: түрік қағанатының бөліну жылы."
     },
     {
       "id": "hist_91c77f9fbb403020",
@@ -545,7 +571,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Суяб: Батыс Түрік қағанатының астанасы."
     },
     {
       "id": "hist_033d4be15308e97d",
@@ -566,7 +593,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Он оқ: батыс түркілердің он тайпалық бірлестігі."
     },
     {
       "id": "hist_03e18e0ab7c50ab8",
@@ -587,7 +615,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Түргеш: 704 жылы Жетісуда құрылған қағанат."
     },
     {
       "id": "hist_3efcdd17b554d3b7",
@@ -608,7 +637,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Үшлік: түргеш қағанатының негізін салған қаған."
     },
     {
       "id": "hist_a187cbed9a62f10a",
@@ -628,7 +658,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сұлу: арабтардың «сүзілген» депаталған түргеш қағаны."
     },
     {
       "id": "hist_a53e238bdb134f8d",
@@ -649,7 +680,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "751: Талас шайқасының жылы."
     },
     {
       "id": "hist_a7db862b603f22c3",
@@ -670,7 +702,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қарлұқтар: 756 жылы орнаған Жетісу тайпалары."
     },
     {
       "id": "hist_a6a81c90d2bbffa7",
@@ -690,7 +723,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Янгикент: оғыздардың астанасы."
     },
     {
       "id": "hist_23010913fc4120a0",
@@ -710,7 +744,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жабғу: оғыз билеушісінің атағы."
     },
     {
       "id": "hist_2231eccaa0324da5",
@@ -731,7 +766,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Имақия: қимақтардың астанасы."
     },
     {
       "id": "hist_412eab7220f67876",
@@ -752,7 +788,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "960: қарахандарда ислам мемлекеттік дін болды."
     },
     {
       "id": "hist_bbe87a0d8fc371db",
@@ -773,7 +810,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сатұқ Боғра хан Қарахан."
     },
     {
       "id": "hist_bf913783d46e3eba",
@@ -794,7 +832,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Дешті Қыпшақ қыпшақ."
     },
     {
       "id": "hist_9224a41bae85dfbc",
@@ -815,7 +854,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Шыңғыс хан бүкіл моңғолдардың ханы болып 1206 жылы жарияланды."
     },
     {
       "id": "hist_7fd96ceb09a3bb5e",
@@ -835,7 +875,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жошы Шыңғыс ұлы."
     },
     {
       "id": "hist_80e9b23c0441ee66",
@@ -856,7 +897,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қайыр хан Отырар."
     },
     {
       "id": "hist_610505b1a96a94c0",
@@ -877,7 +919,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Отырар қоршауы 1219."
     },
     {
       "id": "hist_2d46f42a033ef8ba",
@@ -899,7 +942,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Бату хан Алтын Орда."
     },
     {
       "id": "hist_beb981f1e870a753",
@@ -919,7 +963,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Өзбек хан 1312."
     },
     {
       "id": "hist_76eac6603ccbe8f2",
@@ -940,7 +985,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Тоқтамыс 1382."
     },
     {
       "id": "hist_800a289e3215abf7",
@@ -959,7 +1005,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сығанақ қаласы."
     },
     {
       "id": "hist_35b941ec17ad7a56",
@@ -980,7 +1027,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Тоғылық Темір Моғолстан."
     },
     {
       "id": "hist_8a4f45397ff611de",
@@ -999,7 +1047,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сарайшық қаласы."
     },
     {
       "id": "hist_cd106258c07bd9f4",
@@ -1020,7 +1069,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Әбілқайыр хан 1428."
     },
     {
       "id": "hist_2a19b79e717d93b9",
@@ -1041,7 +1091,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Әбілқайыр 1468."
     },
     {
       "id": "hist_78c5cb77ada82121",
@@ -1060,7 +1111,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Отырар Фараб."
     },
     {
       "id": "hist_7f5c9ee00d7cfab0",
@@ -1080,7 +1132,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Орхон өзені."
     },
     {
       "id": "hist_46f9fe983a18b1bc",
@@ -1102,7 +1155,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Махмұд Қашқари."
     },
     {
       "id": "hist_bb99f276899b9ed7",
@@ -1123,7 +1177,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жүсіп Баласағұни."
     },
     {
       "id": "hist_737060bd8fbd697a",
@@ -1145,7 +1200,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қожа Ахмет Ясауи."
     },
     {
       "id": "hist_b0f96b12a041d332",
@@ -1166,7 +1222,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Әл Фараби."
     },
     {
       "id": "hist_ffbb61d92c3b43ee",
@@ -1187,7 +1244,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Әл Фараби 870."
     },
     {
       "id": "hist_33622faf25912fd2",
@@ -1208,7 +1266,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Әмір Темір."
     },
     {
       "id": "hist_13083c756c096291",
@@ -1227,7 +1286,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Түркістан қаласы."
     },
     {
       "id": "hist_92a7fb4a2884c20f",
@@ -1247,7 +1307,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Керей хан."
     },
     {
       "id": "hist_46079f9286f643ec",
@@ -1267,7 +1328,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жәнібек хан."
     },
     {
       "id": "hist_5be7f770e529bb82",
@@ -1288,7 +1350,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Есенбұға Моғолстан."
     },
     {
       "id": "hist_5114afefca0dcd0d",
@@ -1310,7 +1373,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Мұхаммед Хайдар Дулати."
     },
     {
       "id": "hist_5bd4efbd83146477",
@@ -1331,7 +1395,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1465 1466 жылдар."
     },
     {
       "id": "hist_dd553027c21c0efd",
@@ -1351,7 +1416,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақ хандығы: Қасым хан."
     },
     {
       "id": "hist_ade59849b75b30ef",
@@ -1371,7 +1437,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қасым хан қасқа жол."
     },
     {
       "id": "hist_52fa395768b7a716",
@@ -1392,7 +1459,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Хақназар хан 1538."
     },
     {
       "id": "hist_3cae6bf1a0f5b531",
@@ -1412,7 +1480,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Есім хан ескі жол."
     },
     {
       "id": "hist_6739d4b4dc626d60",
@@ -1434,7 +1503,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жәңгір хан Орбұлақ."
     },
     {
       "id": "hist_166eec59392ca77d",
@@ -1455,7 +1525,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Орбұлақ шайқасы 1643."
     },
     {
       "id": "hist_26ad54e1476635d2",
@@ -1475,7 +1546,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Тәуке хан Жеті жарғы."
     },
     {
       "id": "hist_064d3ebc38957a81",
@@ -1496,7 +1568,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Төле би Ұлы жүз."
     },
     {
       "id": "hist_1e3350e7a28fc9e4",
@@ -1517,7 +1590,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазыбек би Орта жүз."
     },
     {
       "id": "hist_dd26e1cca586dc6e",
@@ -1538,7 +1612,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Әйтеке би Кіші жүз."
     },
     {
       "id": "hist_f34af572e32952af",
@@ -1559,7 +1634,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1723: «Ақтабан шұбырынды, Алқакөл сұлама» басталған жыл."
     },
     {
       "id": "hist_214933eb7324f3d7",
@@ -1579,7 +1655,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Ордабасы: 1726 жылы жалпы қазақ құрылтайы өткен жер."
     },
     {
       "id": "hist_c2eceb9bdd5f2053",
@@ -1600,7 +1677,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1731 жылы Ресей бодандығын қабылдаған Кіші жүз ханы Әбілқайыр хан."
     },
     {
       "id": "hist_d10f83ef77a16159",
@@ -1621,7 +1699,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1771: Абылай ханның хан сайланған жылы."
     },
     {
       "id": "hist_d79a34310acd9a64",
@@ -1640,7 +1719,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Абылай ханның шын есімі Әбілмансұр."
     },
     {
       "id": "hist_b24829c22f7feacc",
@@ -1661,7 +1741,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Абылай ханның кеңесшісі ретінде танылған жырау Бұқар жырау."
     },
     {
       "id": "hist_30c0da8e19790ea9",
@@ -1681,7 +1762,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "төре: Қазақ қоғамында Шыңғыс хан ұрпақтары жататын әлеуметтік топ."
     },
     {
       "id": "hist_d1922e678be619c3",
@@ -1701,7 +1783,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "би: Қазақ қоғамында дауларды шешіп, төрелік айтқан тұлғаның атауы."
     },
     {
       "id": "hist_232e55b2df455db3",
@@ -1720,7 +1803,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Көшпелі шаруашылықтағы қыс мезгіліндегі қоныс қыстау деп аталады."
     },
     {
       "id": "hist_41cd7fa8fa508037",
@@ -1739,7 +1823,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жаз мезгіліндегі мал жайылатын қоныс жайлау деп аталады."
     },
     {
       "id": "hist_d8fe2068e9050f8a",
@@ -1761,7 +1846,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1783 жылы басталған Кіші жүз көтерілісінің жетекшісі Сырым Датұлы."
     },
     {
       "id": "hist_569f9c41269d0bc6",
@@ -1782,7 +1868,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1797: Сырым Датұлы көтерілісі аяқталған жыл."
     },
     {
       "id": "hist_73b010cc184e1e95",
@@ -1804,7 +1891,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1801 жылы Еділ мен Жайық арасында құрылған хандық Бөкей Ордасы деп аталады."
     },
     {
       "id": "hist_4f3bdce1ef96a197",
@@ -1826,7 +1914,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Бөкей Ордасында 1823 жылы хан болып бекітілген билеуші Жәңгір хан."
     },
     {
       "id": "hist_06687155ea43b3e5",
@@ -1847,7 +1936,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Орта жүздегі хандық билікті жоюға негіз болған «Сібір қырғыздары туралы жарғы» 1822 жылы қабылданды."
     },
     {
       "id": "hist_ccad57308df73299",
@@ -1869,7 +1959,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1822 жылғы Сібір қазақтары туралы жарғыны әзірлеген мемлекет қайраткері Михаил Сперанский."
     },
     {
       "id": "hist_3ccb02471e942ede",
@@ -1890,7 +1981,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Кіші жүздегі хандық билікті жоюға әкелген Орынбор жарғысы 1824 жылы қабылданды."
     },
     {
       "id": "hist_10c97538ecc946b5",
@@ -1911,7 +2003,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1836 1838 жылдары Бөкей Ордасында болған көтерілістің әскери жетекшісі Исатай Тайманұлы."
     },
     {
       "id": "hist_b9afdeb67c08cce8",
@@ -1931,7 +2024,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Исатаймен бірге көтеріліске қатысқан ақын Махамбет Өтемісұлы."
     },
     {
       "id": "hist_233fa666330ba484",
@@ -1952,7 +2046,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Кенесары Қасымұлы бастаған көтеріліс 1837 жылы басталды."
     },
     {
       "id": "hist_e0baa7d2244522a1",
@@ -1973,7 +2068,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Кенесары Қасымұлы бастаған көтеріліс 1847 жылы аяқталды."
     },
     {
       "id": "hist_a039f06771d2b040",
@@ -1994,7 +2090,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1841: Кенесары Қасымұлы хан болып сайланған жыл."
     },
     {
       "id": "hist_e2ebf2ffc5159210",
@@ -2015,7 +2112,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақтың соңғы ханы ретінде танылған билеуші Кенесары Қасымұлы."
     },
     {
       "id": "hist_3548fba47da43fbd",
@@ -2036,7 +2134,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "ХІХ ғасырдың ортасында Сырдарияның төменгі ағысында отаршылдыққа қарсы күрескен батыр Жанқожа Нұрмұхамедұлы."
     },
     {
       "id": "hist_db30971b03c721f5",
@@ -2057,7 +2156,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "ХІХ ғасырдың ортасында Батыс Қазақстанда отарлық саясатқа қарсы күрескен, Көтібар батырдың ұлы Есет Көтібарұлы."
     },
     {
       "id": "hist_99f2e2cd00b000b1",
@@ -2077,7 +2177,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1867 1868 жылдардағы реформалар кезінде әкімшілік басқарудың ауылдан жоғары тұрған бірлігі болыс деп аталады."
     },
     {
       "id": "hist_0b7377909bc9daab",
@@ -2098,7 +2199,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Түркістан өлкесін басқару жөніндегі патшалық ереже 1886 жылы бекітілді."
     },
     {
       "id": "hist_45cb3f4587d61800",
@@ -2119,7 +2221,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Дала облыстарын басқару ережесі 1891 жылы қабылданды."
     },
     {
       "id": "hist_905c66ddd7c77dc5",
@@ -2140,7 +2243,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Ресей империясындағы алғашқы жалпы халық санағы 1897 жылы өтті."
     },
     {
       "id": "hist_ab0e0860491d2843",
@@ -2161,7 +2265,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қарқаралы: 1905 жылы патша үкіметіне жолданған әйгілі қазақ петициясы қай өңірдің атымен аталады."
     },
     {
       "id": "hist_414df8c36da1d7ff",
@@ -2183,7 +2288,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "тыл жұмысы: 1916 жылғы көтеріліске түрткі болған маусым жарлығының басты талабы қандай жұмысқа адам алу еді."
     },
     {
       "id": "hist_7ffe017ae53bec47",
@@ -2204,7 +2310,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1916 жылғы Торғай көтерілісінің әскери басшысы Амангелді Иманов."
     },
     {
       "id": "hist_003742329d1dce63",
@@ -2226,7 +2333,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1916 жылғы Торғай көтерілісінде хан болып сайланған тұлға Әбдіғапар Жанбосынұлы."
     },
     {
       "id": "hist_2d46ccf4d8edbaf1",
@@ -2247,7 +2355,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Қара сөздердің» авторы Абай Құнанбайұлы."
     },
     {
       "id": "hist_a2071331936d19ba",
@@ -2268,7 +2377,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1845: Абай Құнанбайұлы дүниеге келген жыл."
     },
     {
       "id": "hist_49b552ce71c16ad9",
@@ -2288,7 +2398,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Абай Құнанбайұлының шын есімі Ибраһим."
     },
     {
       "id": "hist_7e3dc80eb57ac88b",
@@ -2309,7 +2420,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақтың ағартушысы Ыбырай Алтынсарин Торғайда алғашқы мектебін 1864 жылы ашты."
     },
     {
       "id": "hist_0f6d2e8f194c975c",
@@ -2330,7 +2442,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Қазақ хрестоматиясын» жазған ағартушы Ыбырай Алтынсарин."
     },
     {
       "id": "hist_5a3dff761234b39d",
@@ -2351,7 +2464,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1879 жылы жарық көрген Ыбырай Алтынсариннің оқу кітабы Қазақ хрестоматиясы деп аталады."
     },
     {
       "id": "hist_f7427fe88eb204e9",
@@ -2373,7 +2487,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қашғарияға ғылыми сапарымен танылған қазақ ғалымы Шоқан Уәлиханов."
     },
     {
       "id": "hist_165442084806df5f",
@@ -2394,7 +2509,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Шоқан Уәлихановтың шын есімі Мұхаммедханафия."
     },
     {
       "id": "hist_0dbb6ab4d056be1c",
@@ -2415,7 +2531,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Үш анық» философиялық еңбегінің авторы Шәкәрім Құдайбердіұлы."
     },
     {
       "id": "hist_f09dde7a0c5b50f4",
@@ -2435,7 +2552,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Сарыарқа» күйінің авторы Құрманғазы Сағырбайұлы."
     },
     {
       "id": "hist_e5f651f03a3b450d",
@@ -2455,7 +2573,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Саржайлау» күйінің авторы Тәттімбет Қазанғапұлы."
     },
     {
       "id": "hist_364e29ef45f707c1",
@@ -2475,7 +2594,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Бұлбұл» күйінің авторы Дина Нұрпейісова."
     },
     {
       "id": "hist_023ca1afb0e167e9",
@@ -2496,7 +2616,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1913 жылдан Орынборда шыққан жалпыұлттық газет Қазақ деп аталады."
     },
     {
       "id": "hist_09c082f92424bd3b",
@@ -2517,7 +2638,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Қазақ» газетінің бас редакторы Ахмет Байтұрсынұлы."
     },
     {
       "id": "hist_18f07c04b12a1f41",
@@ -2538,7 +2660,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Оян, қазақ!» кітабының авторы Міржақып Дулатұлы."
     },
     {
       "id": "hist_1ba73aea4df4fd31",
@@ -2559,7 +2682,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Айқап» журналының редакторы Мұхамеджан Сералин."
     },
     {
       "id": "hist_43462527ba609544",
@@ -2579,7 +2703,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Абай жолы» роман эпопеясының авторы Мұхтар Әуезов."
     },
     {
       "id": "hist_fc63e8701a843714",
@@ -2601,7 +2726,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1925 жылы Парижде қазақ әндерін орындаған әнші Әміре Қашаубаев."
     },
     {
       "id": "hist_1f0f650b4fa5271c",
@@ -2621,7 +2747,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақ КСР Ғылым академиясының алғашқы президенті Қаныш Сәтбаев."
     },
     {
       "id": "hist_c3288dd5d949f35f",
@@ -2641,7 +2768,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Көшпенділер» трилогиясын жазған қаламгер Ілияс Есенберлин."
     },
     {
       "id": "hist_3737f66e9eec8323",
@@ -2661,7 +2789,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Менің атым Қожа» повесінің авторы Бердібек Соқпақбаев."
     },
     {
       "id": "hist_21c605ebb6bab234",
@@ -2681,7 +2810,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Қыз Жібек» көркем фильмінің режиссері Сұлтан Қожықов."
     },
     {
       "id": "hist_34a1d01951011918",
@@ -2702,7 +2832,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1917: Алаш партиясы құрылған жыл."
     },
     {
       "id": "hist_a589224886d1f8aa",
@@ -2724,7 +2855,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Алашорда үкіметінің төрағасы Әлихан Бөкейхан."
     },
     {
       "id": "hist_e1f1c0a61a9dbb64",
@@ -2744,7 +2876,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1917 жылғы екінші жалпықазақ съезі Орынборда өтті."
     },
     {
       "id": "hist_df98c1c9a73c733e",
@@ -2765,7 +2898,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазревком: 1919 жылы қазақ өлкесін басқару үшін құрылған революциялық комитеттің қысқаша атауы қандай."
     },
     {
       "id": "hist_71232edd8e2fbc94",
@@ -2786,7 +2920,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қырғыз (Қазақ) АКСРін құру туралы декрет 1920 жылы шықты."
     },
     {
       "id": "hist_4651cc30f6ef577f",
@@ -2806,7 +2941,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Орынбор: 1920 жылы құрылған Қазақ автономиясының алғашқы астанасы қай қала."
     },
     {
       "id": "hist_89dd8f5652a3073c",
@@ -2827,7 +2963,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Кеңес кезеңі: 1925."
     },
     {
       "id": "hist_4c03341ea2d4162a",
@@ -2847,7 +2984,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қызылорда: 1925 жылы Қазақ АКСРінің астанасы болған қала."
     },
     {
       "id": "hist_94cae899b2787168",
@@ -2868,7 +3006,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Алматы: 1929 жылы Қазақ АКСР астанасы көшірілген қала."
     },
     {
       "id": "hist_dc751cccc1cb33af",
@@ -2888,7 +3027,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қызылорда: 1926 жылы алғашқы кәсіби қазақ театры ашылған қала."
     },
     {
       "id": "hist_391ae3b4278812d3",
@@ -2909,7 +3049,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақ АКСРі одақтық республика мәртебесін 1936 жылы алды."
     },
     {
       "id": "hist_e8d11cf4c16f9429",
@@ -2931,7 +3072,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1925 1933 жылдары Қазақ өлкелік партия комитетін басқарған тұлға Филипп Голощекин."
     },
     {
       "id": "hist_b677880c5b2d1782",
@@ -2951,7 +3093,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Голощекиннің Қазақстандағы саяси бағыты Кіші Қазан деп аталады."
     },
     {
       "id": "hist_2e7d2b0c8e93ac67",
@@ -2972,7 +3115,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1930 жылдардағы ауыл шаруашылығын күштеп ортақ меншікке біріктіру саясаты ұжымдастыру деп аталады."
     },
     {
       "id": "hist_5bb2917113ce7ce5",
@@ -2992,7 +3136,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Түрксіб: Түркістан Сібір темір жолының қысқаша атауы қандай."
     },
     {
       "id": "hist_626e696bc32dee31",
@@ -3012,7 +3157,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Карлаг: Қарағанды маңында кеңестік кезеңде құрылған ірі еңбекпен түзеу лагерінің атауы."
     },
     {
       "id": "hist_3d1b4d734ef10fe5",
@@ -3031,7 +3177,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "АЛЖИР: Қазақстанда саяси қуғын сүргінге ұшырағандардың әйелдеріне арналған лагерьдің қысқаша атауы."
     },
     {
       "id": "hist_4474a8d130826879",
@@ -3052,7 +3199,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1941: Ұлы Отан соғысы басталған жыл."
     },
     {
       "id": "hist_bf9132aaa55571b8",
@@ -3073,7 +3221,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1945: Ұлы Отан соғысы аяқталған жыл."
     },
     {
       "id": "hist_29f9e72137dfa5f6",
@@ -3095,7 +3244,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Мәскеуді қорғауға қатысқан 316 атқыштар дивизиясының командирі Иван Панфилов."
     },
     {
       "id": "hist_3cbd7dc66af0e754",
@@ -3116,7 +3266,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Екінші дүниежүзілік соғыста пулеметші ретінде ерлік көрсеткен қазақ қызы Мәншүк Мәметова."
     },
     {
       "id": "hist_3cbbaf6e662a751b",
@@ -3137,7 +3288,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Екінші дүниежүзілік соғыста мерген ретінде ерлік көрсеткен қазақ қызы Әлия Молдағұлова."
     },
     {
       "id": "hist_7a2ece701fa3c350",
@@ -3157,7 +3309,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Екінші дүниежүзілік соғыста екі мәрте Кеңес Одағының Батыры атанған қазақстандық ұшқыш Талғаттың тегі Бигелдинов."
     },
     {
       "id": "hist_b8b0cbb8339bd942",
@@ -3177,7 +3330,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Мәскеу түбіндегі шайқастарға қатысқан, «Ұшқан ұя» кітабының авторы Бауыржан Момышұлы."
     },
     {
       "id": "hist_357e9a1143466cbc",
@@ -3198,7 +3352,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1946: Қазақ КСР Ғылым академиясы құрылған жыл."
     },
     {
       "id": "hist_ac6c10d77fae3338",
@@ -3219,7 +3374,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1949: Семей ядролық полигонында алғашқы атом сынағы өткен жыл."
     },
     {
       "id": "hist_81bd9e38f1151344",
@@ -3240,7 +3396,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1954: КСРОда тың және тыңайған жерлерді игеру басталған жыл."
     },
     {
       "id": "hist_abfa94c592b57197",
@@ -3261,7 +3418,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Байқоңырдан ғарышқа алғаш ұшқан адам Юрий Гагарин."
     },
     {
       "id": "hist_930d078b8986ded7",
@@ -3282,7 +3440,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1961: Юрий Гагарин ғарышқа ұшқан жыл."
     },
     {
       "id": "hist_10d2f7ca577cad34",
@@ -3302,7 +3461,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Целиноград: 1979 жылы неміс автономиясын құру жоспарына қарсы наразылық болған қаланың сол кездегі атауы."
     },
     {
       "id": "hist_dd39979e3391773b",
@@ -3323,7 +3483,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Алматыдағы Желтоқсан оқиғасы 1986 жылы болды."
     },
     {
       "id": "hist_0ec4c1e55755214d",
@@ -3346,7 +3507,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1986 жылы желтоқсанда Қазақстан Компартиясының бірінші хатшысы қызметінен алынған тұлға Дінмұхамед Қонаев."
     },
     {
       "id": "hist_73c96a7e434876df",
@@ -3367,7 +3529,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Невада Семей» қозғалысының жетекшісі Олжас Сүлейменов."
     },
     {
       "id": "hist_e5e5123b347d793e",
@@ -3388,7 +3551,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1991: Қазақстан тәуелсіздігін жариялаған жыл."
     },
     {
       "id": "hist_c0c560ecf69a7424",
@@ -3410,7 +3574,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстан Республикасының Тәуелсіздік күні 16 желтоқсан."
     },
     {
       "id": "hist_56aa11e0fbd7b8f2",
@@ -3431,7 +3596,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1990: Қазақ КСРінің мемлекеттік егемендігі туралы декларация қабылданған жыл."
     },
     {
       "id": "hist_4cb84d712dbe1bb9",
@@ -3453,7 +3619,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Республика күні 25 қазан."
     },
     {
       "id": "hist_ab692d8e643a26f5",
@@ -3474,7 +3641,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1991: Семей ядролық сынақ полигоны жабылған жыл."
     },
     {
       "id": "hist_0947edd20fe0fd26",
@@ -3495,7 +3663,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1992: Қазақстан Біріккен Ұлттар Ұйымына кірген жыл."
     },
     {
       "id": "hist_029e254b8dad7d56",
@@ -3517,7 +3686,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстанның БҰҰға мүше болған күні 2 наурыз."
     },
     {
       "id": "hist_a67c8b936823c08f",
@@ -3538,7 +3708,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1993: Тәуелсіз Қазақстанның алғашқы Конституциясы қабылданған жыл."
     },
     {
       "id": "hist_b73f4304757f49f7",
@@ -3559,7 +3730,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1995: Қазақстанда 30 тамызда республикалық референдум арқылы Конституция қабылданған жыл."
     },
     {
       "id": "hist_abb8f75af7f299a2",
@@ -3581,7 +3753,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Конституция күні 30 тамыз."
     },
     {
       "id": "hist_af8461b1db9b5402",
@@ -3602,7 +3775,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1993: Ұлттық валюта теңге айналымға енгізілген жыл."
     },
     {
       "id": "hist_38306d54f2840592",
@@ -3624,7 +3798,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Ұлттық валюта күні 15 қараша."
     },
     {
       "id": "hist_49228936a2806dba",
@@ -3644,7 +3819,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстанның мемлекеттік Туының авторы Шәкен Ниязбеков."
     },
     {
       "id": "hist_668214afb27e86e1",
@@ -3665,7 +3841,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстанның Мемлекеттік Елтаңбасының Жандарбек Мәлібековпен бірге авторы Шот Аман Уәлиханов."
     },
     {
       "id": "hist_00034f4737d395af",
@@ -3686,7 +3863,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазіргі мемлекеттік Әнұранның музыкасын жазған композитор Шәмші Қалдаяқов."
     },
     {
       "id": "hist_473b0039926dfe77",
@@ -3707,7 +3885,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "2006: «Менің Қазақстаным» әні мемлекеттік Әнұран болып бекітілген жыл."
     },
     {
       "id": "hist_4fa4db84330c66c6",
@@ -3728,7 +3907,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1997: Қазақстанның астанасы Алматыдан Ақмолаға ресми көшірілген жыл."
     },
     {
       "id": "hist_b31401b88e9e50cb",
@@ -3749,7 +3929,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1998: Ақмола қаласына Астана атауы алғаш берілген жыл."
     },
     {
       "id": "hist_315f5ae76ef852cb",
@@ -3770,7 +3951,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстаннан шыққан тұңғыш ғарышкер Тоқтар Әубәкіров."
     },
     {
       "id": "hist_70dc048c75bce0c5",
@@ -3790,7 +3972,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1992 жылы алғашқы Дүниежүзі қазақтарының құрылтайы Алматыда өтті."
     },
     {
       "id": "hist_8dcc57af01c50a9d",
@@ -3811,7 +3994,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1995: Қазақстан халқы Ассамблеясы құрылған жыл."
     },
     {
       "id": "hist_fffe7078494dd3fa",
@@ -3832,7 +4016,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "2010: Қазақстан ЕҚЫҰға төрағалық еткен жыл."
     },
     {
       "id": "hist_2a952fca50f398e5",
@@ -3853,7 +4038,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Экспо халықаралық көрмесі Астанада 2017 жылы өтті."
     },
     {
       "id": "hist_e27686ae1e10c154",
@@ -3874,7 +4060,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Экспо 2017 көрмесінің негізгі тақырыбы Болашақ энергиясы деп аталады."
     },
     {
       "id": "hist_c18a407850ef8968",
@@ -3894,7 +4081,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "петроглифтер: Тасқа қашап салынған көне суреттердің ғылыми атауы қандай."
     },
     {
       "id": "hist_59a46bcbf9b625d3",
@@ -3916,7 +4104,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Таңбалы: Алматы облысындағы ЮНЕСКО тізіміне 2004 жылы енген жартас суреттері кешені."
     },
     {
       "id": "hist_03b5527cfea58def",
@@ -3936,7 +4125,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Берел: Шығыс Қазақстандағы сақтардың әйгілі мұзда сақталған жылқылары табылған қорым."
     },
     {
       "id": "hist_91e4174d164efc22",
@@ -3955,7 +4145,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "шад: Ерте орта ғасырларда түркі билеушісінің атынан аймақты басқаратын, қаған әулетінен тағайындалатын лауазым."
     },
     {
       "id": "hist_d78a3d8c94708b3b",
@@ -3975,7 +4166,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Тараз: Қарахан дәуіріндегі Айша бибі кесенесі қай қаланың маңында орналасқан."
     },
     {
       "id": "hist_e40eab75e7d41757",
@@ -3995,7 +4187,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Моңғол империясында Шыңғыс ханның ұлдарына бөлінген иеліктер ұлыс деп аталады."
     },
     {
       "id": "hist_d22d4f406f5dbce7",
@@ -4016,7 +4209,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1348: Моғолстанның негізі қаланған жыл."
     },
     {
       "id": "hist_4ff6b8674363eddd",
@@ -4037,7 +4231,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Оғыздардың құрамындағы тайпалардың бір бөлігі Батыс Азияға көшіп құрған әулет селжұқтар деп аталады."
     },
     {
       "id": "hist_e814413aa54a3c38",
@@ -4056,7 +4251,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қозыбасы: Қазақ хандығы қалыптасқан Батыс Жетісудағы Шу мен Талас арасындағы өңірдің тарихи атауы."
     },
     {
       "id": "hist_83dffe2f92642cba",
@@ -4075,7 +4271,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "хан: Қазақ хандығында ел билеген жоғарғы билеушінің атағы."
     },
     {
       "id": "hist_051f937a55719f03",
@@ -4095,7 +4292,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Жоңғарларға қарсы күресте Абылай ханмен бірге танылған, шын есімі Ерасыл болған батыр Қабанбай."
     },
     {
       "id": "hist_2858f4c7cfdb3463",
@@ -4116,7 +4314,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Тастөбе: 1837 жылы Исатай мен Махамбет жасағы хан әскерімен шайқасқан жер."
     },
     {
       "id": "hist_053a8f18905722c7",
@@ -4137,7 +4336,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1841 жылы Бөкей Ордасында мектеп ашқан хан Жәңгір."
     },
     {
       "id": "hist_238b1b0c29dbd1a3",
@@ -4156,7 +4356,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "домбыра: Қазақтың дәстүрлі екі ішекті шертпелі музыкалық аспабы."
     },
     {
       "id": "hist_8569b7fbfdc9f10d",
@@ -4175,7 +4376,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "қобыз: Қорқыт ата дәстүрімен байланыстырылатын ысқышты аспап."
     },
     {
       "id": "hist_bc6e834ec9fdeaf7",
@@ -4196,7 +4398,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Бақытсыз Жамал» романын жазған қаламгер Міржақып Дулатұлы."
     },
     {
       "id": "hist_861bb2513e6f66a0",
@@ -4216,7 +4419,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Көксерек» әңгімесінің авторы Мұхтар Әуезов."
     },
     {
       "id": "hist_a8be24bed2af0bc6",
@@ -4237,7 +4441,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "«Тіл құрал» оқулығын жазған ғалым Ахмет Байтұрсынұлы."
     },
     {
       "id": "hist_970f3f28dfb2883b",
@@ -4258,7 +4463,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "КСРО: Қазақ КСРі құрамында болған одақтың қысқаша атауы."
     },
     {
       "id": "hist_217bef74eefcea39",
@@ -4279,7 +4485,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1928 жылы Қазақстанда алғашқы жоғары оқу орны ретінде ашылған педагогикалық институт Алматыда орналасқан."
     },
     {
       "id": "hist_2385a404b2df4d3f",
@@ -4302,7 +4509,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "ядролық қару: 1949 жылы Семей полигонында алғаш сыналған қарудың түрі."
     },
     {
       "id": "hist_eba97141a60cdd90",
@@ -4324,7 +4532,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Невада Семей: 1989 жылы құрылған антиядролық қозғалыстың атауы."
     },
     {
       "id": "hist_d5036a4b68b22318",
@@ -4343,7 +4552,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстанның ұлттық валютасы теңге деп аталады."
     },
     {
       "id": "hist_6daa9584731d4f1c",
@@ -4364,7 +4574,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1992: Қазақстанның мемлекеттік рәміздері алғаш бекітілген жыл."
     },
     {
       "id": "hist_83e49c4fa60299f9",
@@ -4386,7 +4597,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақстанның мемлекеттік рәміздері күні 4 маусым."
     },
     {
       "id": "hist_2c5e6238f15cda52",
@@ -4405,7 +4617,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Сақтар туралы «Тарих» еңбегінде жазған ежелгі грек тарихшысы Геродот."
     },
     {
       "id": "hist_24d8ee029432ba26",
@@ -4426,7 +4639,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Солтүстік Қазақстандағы Ботай қонысын зерттеумен танылған археолог Виктор Зайберт."
     },
     {
       "id": "hist_ead88a048f0eefc3",
@@ -4447,7 +4661,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Алтын Орда ханы Өзбек 1312 жылы таққа отырды."
     },
     {
       "id": "hist_038f258fae4b4856",
@@ -4468,7 +4683,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1342: Алтын Орда ханы Жәнібектің билігі басталған жыл."
     },
     {
       "id": "hist_82cb6d91da48c8bb",
@@ -4488,7 +4704,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "қаған: Ерте түркі мемлекеттеріндегі билеушінің ресми жоғарғы титулы қандай."
     },
     {
       "id": "hist_87e16eb1a9a73cc4",
@@ -4508,7 +4725,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "қыпшақтар: «Дала халқы» туралы «Кодекс Куманикус» ескерткішінің атауындағы «куман» қай халықтың еуропалық атауы."
     },
     {
       "id": "hist_328e0bef842384ce",
@@ -4529,7 +4747,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақ хандығы: Әбілқайыр хандығы."
     },
     {
       "id": "hist_57f91668c458533e",
@@ -4550,7 +4769,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Абылай хан 1781 жылы қайтыс болды."
     },
     {
       "id": "hist_805c7fcdd2e9da8c",
@@ -4571,7 +4791,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1783: Сырым Датұлы көтерілісі басталған жыл."
     },
     {
       "id": "hist_8b25a11dfbccc20b",
@@ -4592,7 +4813,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1822 жылғы жарғы бойынша Орта жүзде округті басқарған лауазым аға сұлтан деп аталады."
     },
     {
       "id": "hist_7dad18f083b61230",
@@ -4613,7 +4835,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "кадет корпусы: Шоқан Уәлиханов Омбыда білім алған әскери оқу орнының түрі."
     },
     {
       "id": "hist_1121b993db9f5c52",
@@ -4635,7 +4858,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1916 жылғы патша жарлығы 25 маусым."
     },
     {
       "id": "hist_a74716e35b0418da",
@@ -4656,7 +4880,8 @@
         "ehistory_chronology"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақ тіл біліміндегі төте жазу реформасын жасаған қайраткер Ахмет Байтұрсынұлы."
     },
     {
       "id": "hist_f14d9408bb652abe",
@@ -4677,7 +4902,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1913: «Қазақ» газетінің жарық көре бастаған жылы."
     },
     {
       "id": "hist_7f31847c01d50ece",
@@ -4698,7 +4924,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Шоқан Уәлиханов 1835 жылы дүниеге келді."
     },
     {
       "id": "hist_337822306472b608",
@@ -4719,7 +4946,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақтың ағартушысы Ыбырай Алтынсарин 1841 жылы дүниеге келді."
     },
     {
       "id": "hist_7e10deff27b98469",
@@ -4740,7 +4968,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазақ КСРінің алғашқы Конституциясы 1937 жылы қабылданды."
     },
     {
       "id": "hist_b7e5b609cccf0156",
@@ -4762,7 +4991,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Қазревкомды құру туралы декрет 10 шілде."
     },
     {
       "id": "hist_cc347602ce0bb0d1",
@@ -4784,7 +5014,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1961 жылғы адамның алғашқы ғарышқа ұшуы 12 сәуір."
     },
     {
       "id": "hist_34446b62114f3644",
@@ -4806,7 +5037,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1926 жылы алғашқы кәсіби қазақ театры 13 қаңтар."
     },
     {
       "id": "hist_d97b0ee4a274bfa4",
@@ -4828,7 +5060,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "Семей ядролық полигонының жабылған күні 29 тамыз."
     },
     {
       "id": "hist_f1cfbf406622b94f",
@@ -4850,7 +5083,8 @@
         "prep_dates_2026"
       ],
       "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
+      "review_status": "editorial_reviewed",
+      "explanation": "1993 жылғы алғашқы Конституция 28 қаңтар."
     }
   ]
 }
