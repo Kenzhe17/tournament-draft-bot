@@ -124,3 +124,12 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - Production audit (read-only, railway ssh): 1 активный турнир phase=final (channel 1569430369122525204, size 8); BR/Ultimatum/BJ/MM/CashCup — неактивны; rewards pending=0; journal sync 2104 synced/7 partial/2 error; spontaneous_events все finished; vac_bans 80.
 - Prod Cash Cup каналы 1573744942088593569/1573745175338025111 → HTTP 404 для ОБОИХ ботов — проверить существование/права до включения CASHCUP_ENABLED.
 - Rollback: prod 921cc25 (deployment d8968f3c).
+
+## Раунд 5 — Sync с PR #63 (2026-11-29)
+
+- Синхронизация: origin/feat/classic-riz3-cv2 @ eb9f9ab (PR #63 history_kz) влит чисто → merge 7632f8d. Конфликтов нет; VAC-файлы не затронуты (diff пуст).
+- 12 ивентов подтверждены: history_kz в GAME_DEFS, content/events/history_kz.json (234 entries, schema_version+explanation+accepted), services/history_kz.py (normalize/answer_matches), тесты test_history_kz*.py.
+- pytest: 2333 passed, 7 skipped (было 2302 — +31 новых теста PR #63).
+- CI на 7632f8d: все 4 job success.
+- Staging: commit=7632f8dbd1, 43 команды, 0 ошибок, PG pool OK.
+- Rollback prod: eb9f9ab / deployment c5f67105-7ce3-4498-a081-bd3fd33bf3b3.
