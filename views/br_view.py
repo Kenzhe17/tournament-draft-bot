@@ -596,8 +596,14 @@ async def pre_start_problems(guild, tournament: "BRTournament") -> list[str]:
     try:
         from services import vac_service
         vac_ids = await vac_service.vac_active_ids(guild.id, member_ids)
+    except vac_service.VacCheckUnavailable:
+        # Fail-closed: без проверки VAC старт/операция блокируется.
+        problems.append("проверка VAC временно недоступна — повторите позже")
+        return problems
     except Exception as exc:
         logger.warning("BR pre-start VAC check failed: %s", exc)
+        problems.append("проверка VAC временно недоступна — повторите позже")
+        return problems
     for uid in member_ids:
         if not uid or uid < 0:
             continue
@@ -698,7 +704,13 @@ class JoinLeaveButton(Button):
 
 async def _do_join(interaction: discord.Interaction, t: "BRTournament") -> None:
     from services import vac_service
-    vac = await vac_service.check_vac(t.guild_id, interaction.user.id)
+    try:
+        vac = await vac_service.check_vac(t.guild_id, interaction.user.id)
+    except vac_service.VacCheckUnavailable:
+        await _respond(interaction,
+            "Проверка VAC временно недоступна — повторите через минуту.",
+            ephemeral=True)
+        return
     if vac is not None:
         ts = int(vac["expires_at"].timestamp())
         await _respond(interaction,
@@ -892,6 +904,9 @@ class InviteRespondButton(Button):
                 continue
             try:
                 vac = await vac_service.check_vac(t.guild_id, uid)
+            except vac_service.VacCheckUnavailable:
+                bad.append("<проверка VAC недоступна>")
+                continue
             except Exception:
                 continue
             if vac is not None:
@@ -942,10 +957,20 @@ class SquadRegisterButton(Button):
         # VAC — ни один участник
         from services import vac_service
         vac_bad = []
+        vac_unavailable = False
         for uid in team.members:
-            vac = await vac_service.check_vac(t.guild_id, uid)
+            try:
+                vac = await vac_service.check_vac(t.guild_id, uid)
+            except vac_service.VacCheckUnavailable:
+                vac_unavailable = True
+                continue
             if vac is not None:
                 vac_bad.append(uid)
+        if vac_unavailable and not vac_bad:
+            await _respond(interaction,
+                "Проверка VAC временно недоступна — повторите через минуту.",
+                ephemeral=True)
+            return
         if vac_bad:
             names = []
             for u in vac_bad:

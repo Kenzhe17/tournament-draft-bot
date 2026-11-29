@@ -279,7 +279,12 @@ class UltService:
         # VAC-проверки обоих игроков дуэта до подтверждения команды
         from services import vac_service
         for member in (captain, partner):
-            vac = await vac_service.check_vac(tournament.guild_id, member.id)
+            try:
+                vac = await vac_service.check_vac(
+                    tournament.guild_id, member.id)
+            except vac_service.VacCheckUnavailable:
+                return None, ("⚠️ Проверка VAC временно недоступна — "
+                              "повторите через минуту.")
             if vac is not None:
                 ts = int(vac["expires_at"].timestamp())
                 return None, (

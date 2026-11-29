@@ -583,7 +583,13 @@ async def _member_check(bot: commands.Bot, guild: discord.Guild, user_id: int) -
         raise CashCupError(f"<@{user_id}> не найден на сервере / нет доступа Discord") from exc
     if not member or not _has_server_tag(user):
         raise CashCupError(f"<@{user_id}> должен установить тег сервера r!z3")
-    if await vac_service.check_vac(guild.id, user_id):
+    try:
+        vac = await vac_service.check_vac(guild.id, user_id)
+    except vac_service.VacCheckUnavailable as exc:
+        raise CashCupError(
+            "Проверка VAC временно недоступна — повторите через минуту"
+        ) from exc
+    if vac:
         raise CashCupError(f"<@{user_id}> имеет действующий VAC")
     return member.joined_at.isoformat() if member.joined_at else ""
 
