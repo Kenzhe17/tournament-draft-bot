@@ -230,6 +230,10 @@ async def handle_recruit_join(interaction: discord.Interaction) -> None:
         await interaction.response.send_message(
             "Команда больше не существует.", ephemeral=True)
         return
+    # Запомнить публичную карточку — после вступления она
+    # синхронизируется (состав изменился).
+    from views.team_panel_view import _remember_panel_origin
+    _remember_panel_origin(interaction, team.team_id)
     from views.squad_panels import (
         join_team_action, open_apply_modal,
         open_password_modal,

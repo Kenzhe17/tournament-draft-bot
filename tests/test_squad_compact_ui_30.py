@@ -219,7 +219,9 @@ async def test_leave_member_confirm_then_atomic_leave(
     team_lookup["team"] = team
 
     leave = AsyncMock()
+    post_sync = AsyncMock()
     monkeypatch.setattr(team_store, "leave_team", leave)
+    monkeypatch.setattr(tpv, "_post_leave_sync", post_sync)
     monkeypatch.setattr(squad_store, "audit", AsyncMock())
     monkeypatch.setattr(svc, "schedule_hub_refresh", lambda g: None)
     monkeypatch.setattr(svc, "sync_recruit_card", AsyncMock())
@@ -232,15 +234,18 @@ async def test_leave_member_confirm_then_atomic_leave(
     assert sent.get("ephemeral") is True
     confirm_view = sent.get("view")
     assert confirm_view is not None
+    nonce = _only_nonce(tpv)
 
     # Подтверждение «Выйти» — как нажал бы пользователь.
     confirm = _interaction(5)
     confirm.guild = SimpleNamespace(id=G)
+    confirm.data = {"custom_id": f"tm:exit:yes:{nonce}"}
     await tpv._confirm_exit(confirm)
     assert leave.await_count == 1
     # Повторное нажатие — pending израсходован.
     again = _interaction(5)
     again.guild = SimpleNamespace(id=G)
+    again.data = {"custom_id": f"tm:exit:yes:{nonce}"}
     await tpv._confirm_exit(again)
     assert leave.await_count == 1
     assert "устарело" in str(
@@ -273,6 +278,8 @@ async def test_leave_confirm_role_change_cancels(
 
     confirm = _interaction(5)
     confirm.guild = SimpleNamespace(id=G)
+    confirm.data = {"custom_id":
+                    f"tm:exit:yes:{_only_nonce(tpv)}"}
     await tpv._confirm_exit(confirm)
     assert disband.await_count == 0
     # Устаревшее подтверждение показало пользователю отмену.
@@ -323,17 +330,25 @@ async def test_leave_captain_confirm_disbands(
     assert "расформирована" in flat
 
     disband = AsyncMock(return_value=("T30", None))
-    sync = AsyncMock()
+    post_sync = AsyncMock()
     monkeypatch.setattr(tpv, "_disband_team", disband)
-    monkeypatch.setattr(tpv, "_sync_public_card_after_disband", sync)
+    monkeypatch.setattr(tpv, "_post_disband_sync", post_sync)
     monkeypatch.setattr(svc, "active_tournament_reason",
                         AsyncMock(return_value=None))
 
     confirm = _interaction(1)
     confirm.guild = SimpleNamespace(id=G)
+    confirm.data = {"custom_id":
+                    f"tm:exit:yes:{_only_nonce(tpv)}"}
     await tpv._confirm_exit(confirm)
     assert disband.await_count == 1
     assert disband.await_args.args[2] == 1  # actor = капитан
+
+
+def _only_nonce(tpv) -> str:
+    """Единственный живой pending nonce в тесте."""
+    assert len(tpv._PENDING_EXITS) == 1, tpv._PENDING_EXITS
+    return next(iter(tpv._PENDING_EXITS))
 
 
 # ----------------------------------------------------------------------
@@ -376,3 +391,291 @@ async def test_public_card_exactly_three_buttons():
     assert len(buttons) == 3
     labels = {b.label for b in buttons}
     assert labels == {"Вступить", "Управление", "Выйти"}
+
+
+# ----------------------------------------------------------------------
+# P0 — Confirmation Integrity: nonce-изоляция pending-операций
+# ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def team_map(monkeypatch):
+    """refresh_from_db по team_id — для сценариев с двумя командами."""
+    box = {"teams": {}}
+
+    async def _refresh(tid):
+        return box["teams"].get(tid)
+
+    monkeypatch.setattr(team_store, "refresh_from_db", _refresh)
+    return box
+
+
+@pytest.fixture
+def confirm_env(monkeypatch, team_map):
+    """Общий мок-стек для _confirm_exit."""
+    from services import squad_service as svc
+    from storage import squad_store
+    calls = {"leave": [], "disband": [], "order": []}
+
+    async def _leave(tid, uid):
+        calls["order"].append(("leave", tid, uid))
+        calls["leave"].append((tid, uid))
+
+    async def _disband(tid, actor):
+        calls["order"].append(("disband", tid, actor))
+        calls["disband"].append((tid, actor))
+        return "Name"
+
+    monkeypatch.setattr(team_store, "leave_team", _leave)
+    monkeypatch.setattr(team_store, "disband", _disband)
+    monkeypatch.setattr(squad_store, "audit", AsyncMock())
+    monkeypatch.setattr(squad_store, "cancel_applications_for_user",
+                        AsyncMock())
+    monkeypatch.setattr(squad_store, "cancel_invites_for_user",
+                        AsyncMock())
+    monkeypatch.setattr(squad_store, "deactivate_lfg_for_user",
+                        AsyncMock())
+    monkeypatch.setattr(svc, "schedule_hub_refresh", lambda g: None)
+    monkeypatch.setattr(svc, "sync_recruit_card", AsyncMock())
+    monkeypatch.setattr(svc, "active_tournament_reason",
+                        AsyncMock(return_value=None))
+    return calls
+
+
+def _confirm_inter(uid: int, nonce: str):
+    i = _interaction(uid)
+    i.guild = SimpleNamespace(id=G)
+    i.data = {"custom_id": f"tm:exit:yes:{nonce}"}
+    return i
+
+
+@pytest.mark.asyncio
+async def test_two_pending_confirmations_isolated(
+        team_map, confirm_env):
+    """Два одновременно открытых подтверждения (команды A и B)
+    строго изолированы: nonce каждой кнопки работает только со
+    своей операцией."""
+    from views import team_panel_view as tpv
+
+    team_a = _team(name="TeamA", members=[5])
+    team_b = _team(name="TeamB", captain=5, members=[5, 9])
+    team_map["teams"] = {team_a.team_id: team_a,
+                         team_b.team_id: team_b}
+
+    await tpv.build_exit_confirm(_interaction(5), team_a)
+    await tpv.build_exit_confirm(_interaction(5), team_b)
+    assert len(tpv._PENDING_EXITS) == 2
+    nonce_a = next(n for n, p in tpv._PENDING_EXITS.items()
+                   if p["team_id"] == team_a.team_id)
+    nonce_b = next(n for n, p in tpv._PENDING_EXITS.items()
+                   if p["team_id"] == team_b.team_id)
+    assert nonce_a != nonce_b
+
+    # Подтверждаем команду A — затронута только она.
+    await tpv._confirm_exit(_confirm_inter(5, nonce_a))
+    assert confirm_env["leave"] == [(team_a.team_id, 5)]
+    assert confirm_env["disband"] == []
+    # Pending B жив — его кнопка всё ещё работает.
+    assert nonce_b in tpv._PENDING_EXITS
+    await tpv._confirm_exit(_confirm_inter(5, nonce_b))
+    assert confirm_env["disband"] == [(team_b.team_id, 5)]
+
+
+@pytest.mark.asyncio
+async def test_stale_confirm_after_team_switch(
+        team_map, confirm_env):
+    """Подтверждение команды A после выхода пользователя из неё:
+    leave/disband не выполняются."""
+    from views import team_panel_view as tpv
+
+    team_a = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team_a.team_id: team_a}
+    await tpv.build_exit_confirm(_interaction(5), team_a)
+    nonce = _only_nonce(tpv)
+
+    # Пользователь больше не член команды A (состав в PG изменился).
+    team_map["teams"][team_a.team_id] = _team(name="TeamA",
+                                              members=[])
+    inter = _confirm_inter(5, nonce)
+    await tpv._confirm_exit(inter)
+    assert confirm_env["leave"] == []
+    assert confirm_env["disband"] == []
+    assert inter.response.edited  # показано «не состоите»
+
+
+@pytest.mark.asyncio
+async def test_reopen_invalidates_previous_confirm(
+        team_map, confirm_env):
+    """Повторное открытие подтверждения инвалидирует предыдущее:
+    старая кнопка → «устарело», новая работает."""
+    from views import team_panel_view as tpv
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    await tpv.build_exit_confirm(_interaction(5), team)
+    nonce1 = _only_nonce(tpv)
+    await tpv.build_exit_confirm(_interaction(5), team)
+    nonce2 = _only_nonce(tpv)
+    assert nonce1 != nonce2
+    assert nonce1 not in tpv._PENDING_EXITS
+
+    stale = _confirm_inter(5, nonce1)
+    await tpv._confirm_exit(stale)
+    assert confirm_env["leave"] == []
+    assert "устарело" in str(stale.response.sent[0].get("content", ""))
+
+    await tpv._confirm_exit(_confirm_inter(5, nonce2))
+    assert confirm_env["leave"] == [(team.team_id, 5)]
+
+
+@pytest.mark.asyncio
+async def test_cancel_old_confirm_keeps_new(team_map, confirm_env):
+    """«Отмена» старого (инвалидированного) подтверждения не трогает
+    новое pending."""
+    from views import team_panel_view as tpv
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    await tpv.build_exit_confirm(_interaction(5), team)
+    nonce1 = _only_nonce(tpv)
+    await tpv.build_exit_confirm(_interaction(5), team)
+    nonce2 = _only_nonce(tpv)
+
+    # «Отмена» на старой кнопке — pop(nonce1), запись уже удалена
+    # инвалидацией; nonce2 обязан остаться.
+    tpv._PENDING_EXITS.pop(nonce1, None)
+    assert nonce2 in tpv._PENDING_EXITS
+
+    await tpv._confirm_exit(_confirm_inter(5, nonce2))
+    assert confirm_env["leave"] == [(team.team_id, 5)]
+
+
+@pytest.mark.asyncio
+async def test_pending_ttl_expiry(team_map, confirm_env):
+    """Истёкшее подтверждение (TTL) отклоняется."""
+    import time as _time
+    from views import team_panel_view as tpv
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    await tpv.build_exit_confirm(_interaction(5), team)
+    nonce = _only_nonce(tpv)
+    tpv._PENDING_EXITS[nonce]["ts"] = _time.time() - 400
+
+    inter = _confirm_inter(5, nonce)
+    await tpv._confirm_exit(inter)
+    assert confirm_env["leave"] == []
+    assert nonce not in tpv._PENDING_EXITS
+
+
+@pytest.mark.asyncio
+async def test_confirm_wrong_user_nonce_denied(
+        team_map, confirm_env):
+    """Nonce чужого подтверждения не выполняет операцию и не
+    сжигает чужую pending-запись."""
+    from views import team_panel_view as tpv
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    await tpv.build_exit_confirm(_interaction(5), team)
+    nonce = _only_nonce(tpv)
+
+    inter = _confirm_inter(999, nonce)  # другой пользователь
+    await tpv._confirm_exit(inter)
+    assert confirm_env["leave"] == []
+    assert nonce in tpv._PENDING_EXITS  # запись владельца жива
+
+
+# ----------------------------------------------------------------------
+# P0 — Disband Transaction Integrity
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_disband_rejected_keeps_everything(monkeypatch):
+    """Отклонённая PG-транзакция: ни обязательства, ни аудит
+    не выполняются — Discord-карточки не трогаются вообще."""
+    from views import team_panel_view as tpv
+    from storage.team_store import TeamStoreError
+    from storage import squad_store
+
+    team = _team()
+    order = []
+
+    async def _disband_fail(tid, actor):
+        order.append("disband")
+        raise TeamStoreError("not_captain", "denied")
+
+    async def _cancel_app(*a, **kw):
+        order.append("cancel_app")
+
+    async def _cancel_inv(*a, **kw):
+        order.append("cancel_inv")
+
+    async def _lfg(*a, **kw):
+        order.append("lfg")
+
+    async def _audit(*a, **kw):
+        order.append("audit")
+
+    monkeypatch.setattr(team_store, "disband", _disband_fail)
+    monkeypatch.setattr(squad_store, "cancel_applications_for_user",
+                        _cancel_app)
+    monkeypatch.setattr(squad_store, "cancel_invites_for_user",
+                        _cancel_inv)
+    monkeypatch.setattr(squad_store, "deactivate_lfg_for_user", _lfg)
+    monkeypatch.setattr(squad_store, "audit", _audit)
+
+    guild = SimpleNamespace(id=G, get_channel=lambda c: None)
+    name, err = await tpv._disband_team(guild, team, actor_id=1)
+    assert name is None and err
+    assert order == ["disband"]  # только попытка транзакции
+
+
+@pytest.mark.asyncio
+async def test_disband_order_commit_then_side_effects(monkeypatch):
+    """Успешный commit → потом закрытие обязательств/аудит/хаб.
+    Discord-карточки здесь не трогаются вообще."""
+    from views import team_panel_view as tpv
+    from storage import squad_store
+    from services import squad_service as svc
+
+    team = _team(members=[2, 3])
+    order = []
+
+    async def _disband_ok(tid, actor):
+        order.append("pg_disband")
+        return "1337"
+
+    async def _cancel_app(gid, uid, reason):
+        order.append(("cancel_app", uid))
+
+    async def _cancel_inv(gid, uid, reason):
+        order.append(("cancel_inv", uid))
+
+    async def _lfg(gid, uid):
+        order.append(("lfg", uid))
+
+    async def _audit(*a, **kw):
+        order.append("audit")
+
+    monkeypatch.setattr(team_store, "disband", _disband_ok)
+    monkeypatch.setattr(squad_store, "cancel_applications_for_user",
+                        _cancel_app)
+    monkeypatch.setattr(squad_store, "cancel_invites_for_user",
+                        _cancel_inv)
+    monkeypatch.setattr(squad_store, "deactivate_lfg_for_user", _lfg)
+    monkeypatch.setattr(squad_store, "audit", _audit)
+    monkeypatch.setattr(svc, "schedule_hub_refresh",
+                        lambda g: order.append("hub"))
+
+    guild = SimpleNamespace(id=G, get_channel=lambda c: None)
+    name, err = await tpv._disband_team(guild, team, actor_id=1)
+    assert err is None and name == "1337"
+    assert order[0] == "pg_disband"
+    assert order[-1] == "hub"
+    assert order.count("audit") == 1
+    # Для каждого бывшего члена — закрытие обязательств.
+    assert ("cancel_app", 2) in order and ("cancel_app", 3) in order
+    assert ("lfg", 2) in order and ("lfg", 3) in order
+

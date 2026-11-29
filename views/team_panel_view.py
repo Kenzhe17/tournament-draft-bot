@@ -14,7 +14,9 @@ edit_message: панель → управление → подменю → на�
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import secrets
 import time
 from typing import Any
 
@@ -41,12 +43,32 @@ _PUBLISH_CD: dict[str, float] = {}
 _PUBLISH_CD_SECONDS = 300
 
 # Подтверждения выхода/расформирования:
-# (guild_id, team_id, user_id) -> {role, coords, ts}
-# role — роль, показанная в подтверждении ('member'|'captain');
-# coords — (channel_id, message_id) публичной карточки, с которой
-#          открыто действие (None для ephemeral-панелей).
-_PENDING_EXITS: dict[tuple[int, str, int], dict[str, Any]] = {}
+# nonce -> {guild_id, team_id, user_id, role, coords, ts}
+# nonce — уникальный идентификатор конкретного подтверждения;
+# кнопки «Выйти»/«Отмена» несут его в custom_id и работают только
+# со своей операцией. role — роль, показанная в подтверждении
+# ('member'|'captain'); coords — (channel_id, message_id)
+# публичной карточки, с которой открыто действие.
+_PENDING_EXITS: dict[str, dict[str, Any]] = {}
 _EXIT_TTL = 300.0
+
+# Координаты исходной публичной карточки, откуда пользователь
+# перешёл в приватное управление: (guild_id, team_id, user_id) ->
+# {coords, ts}. После изменений состава/настроек эта карточка
+# тоже синхронизируется (если она не является привязанной
+# рекрутинговой — ту обновляет svc.sync_recruit_card).
+_PANEL_ORIGIN: dict[tuple[int, str, int], dict[str, Any]] = {}
+_ORIGIN_TTL = 900.0
+
+# Фоновые post-commit задачи синхронизации интерфейса.
+_BG_TASKS: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> None:
+    """Запустить фоновую задачу, удерживая ссылку до завершения."""
+    task = asyncio.create_task(coro)
+    _BG_TASKS.add(task)
+    task.add_done_callback(_BG_TASKS.discard)
 
 
 def _err(exc: Exception) -> str:
@@ -147,6 +169,105 @@ async def _fresh_team_or_denied(interaction: discord.Interaction,
     return team
 
 
+# ----------------------------------------------------------------------
+# Исходная публичная карточка и post-mutation синхронизация
+# ----------------------------------------------------------------------
+
+
+def _public_coords(interaction: discord.Interaction
+                   ) -> tuple[int, int] | None:
+    """(channel_id, message_id) публичного сообщения, с которого
+    пришёл компонент. None для ephemeral/ modal-взаимодействий."""
+    msg = getattr(interaction, "message", None)
+    msg_flags = getattr(msg, "flags", None)
+    if msg is None or bool(getattr(msg_flags, "ephemeral", False)):
+        return None
+    ch_id = getattr(interaction, "channel_id", None) \
+        or getattr(getattr(msg, "channel", None), "id", None)
+    msg_id = getattr(msg, "id", None)
+    if not ch_id or not msg_id:
+        return None
+    return int(ch_id), int(msg_id)
+
+
+def _remember_panel_origin(interaction: discord.Interaction,
+                           team_id: str) -> None:
+    """Запомнить публичную карточку, из которой открыли панель —
+    она будет синхронизироваться после изменений команды."""
+    guild = interaction.guild
+    if guild is None:
+        return
+    coords = _public_coords(interaction)
+    if coords is None:
+        return
+    _PANEL_ORIGIN[(int(guild.id), team_id,
+                   int(interaction.user.id))] = {
+        "coords": coords, "ts": time.time()}
+
+
+def _origin_coords(guild_id: int, team_id: str,
+                   user_id: int) -> tuple[int, int] | None:
+    item = _PANEL_ORIGIN.get((int(guild_id), team_id, int(user_id)))
+    if item is None:
+        return None
+    if time.time() - item.get("ts", 0) > _ORIGIN_TTL:
+        _PANEL_ORIGIN.pop((int(guild_id), team_id, int(user_id)),
+                          None)
+        return None
+    return item.get("coords")
+
+
+async def _edit_card_at(guild: discord.Guild,
+                        coords: tuple[int, int], team) -> bool:
+    """Отредактировать конкретное публичное сообщение карточкой
+    команды. True — правка выполнена."""
+    ch = guild.get_channel(coords[0])
+    if ch is None:
+        return False
+    try:
+        msg = await ch.fetch_message(coords[1])
+        stats = await svc._recruit_stats(guild, team)
+        from views.team_recruit_view import render_recruit_card
+        await msg.edit(
+            view=await render_recruit_card(guild, team, stats),
+            allowed_mentions=_NO_MENTIONS)
+        return True
+    except (discord.NotFound, discord.Forbidden,
+            discord.HTTPException) as exc:
+        logger.info("public card edit at %s failed: %s", coords, exc)
+        return False
+
+
+async def _sync_origin_card(guild: discord.Guild, team_id: str,
+                            user_id: int) -> None:
+    """Синхронизировать исходную публичную карточку, если она не
+    является привязанной рекрутинговой (ту обновляет
+    svc.sync_recruit_card). Ошибки Discord — только лог: операция
+    с составом уже выполнена и не повторяется."""
+    coords = _origin_coords(guild.id, team_id, user_id)
+    if coords is None:
+        return
+    team = await team_store.refresh_from_db(team_id)
+    if team is None:
+        return
+    if (team.recruitment_channel_id,
+            team.recruitment_message_id) == coords:
+        return  # привязанная карточка — синхронизируется отдельно
+    try:
+        await _edit_card_at(guild, coords, team)
+    except Exception as exc:
+        logger.info("origin card sync failed: %s", exc)
+
+
+async def _post_sync(interaction: discord.Interaction,
+                     guild: discord.Guild, team_id: str) -> None:
+    """Стандартная пост-мутационная синхронизация: привязанная
+    рекрутинговая карточка + исходная публичная карточка + хаб."""
+    svc.schedule_hub_refresh(guild)
+    await svc.sync_recruit_card(interaction.client, guild, team_id)
+    await _sync_origin_card(guild, team_id, interaction.user.id)
+
+
 async def open_team_panel(interaction: discord.Interaction,
                           team_id: str, notice: str = "") -> None:
     """Открыть/перерисовать панель команды (из кнопки или команды)."""
@@ -155,6 +276,7 @@ async def open_team_panel(interaction: discord.Interaction,
         await interaction.response.send_message(
             "Команды работают только на сервере.", ephemeral=True)
         return
+    _remember_panel_origin(interaction, team_id)
     team = await _fresh_team_or_denied(interaction, team_id)
     if team is None:
         return
@@ -565,8 +687,7 @@ async def _render_kick_confirm(interaction: discord.Interaction,
             return
         await squad_store.audit(guild.id, team_id, i.user.id,
                                 "member_kick", target_id=target_id)
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(i.client, guild, team_id)
+        await _post_sync(i, guild, team_id)
         await i.response.edit_message(view=DesignView(
             title="Исключение", accent=colors.BRAND,
         ).text(f"{brief['name']} исключён из команды."))
@@ -663,9 +784,7 @@ async def _do_confirm_captain(interaction: discord.Interaction,
                             "captain_transfer", target_id=uid)
     guild = interaction.guild or interaction.client.get_guild(gid)
     if guild is not None:
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(interaction.client, guild,
-                                    team_id)
+        await _post_sync(interaction, guild, team_id)
     fresh = await team_store.refresh_from_db(team_id)
     notice = "Вы стали капитаном команды!"
     if via_dm or interaction.guild is None:
@@ -865,9 +984,7 @@ async def _panel_toggle_recruiting(interaction: discord.Interaction,
         await interaction.response.send_message(
             _err(exc), ephemeral=True)
         return
-    svc.schedule_hub_refresh(interaction.guild)
-    await svc.sync_recruit_card(interaction.client, interaction.guild,
-                                team_id)
+    await _post_sync(interaction, interaction.guild, team_id)
     await _render_recruit_panel(
         interaction, team_id,
         notice="Набор открыт." if team.recruiting else "Набор закрыт.")
@@ -1113,8 +1230,7 @@ async def _do_accept_application(interaction: discord.Interaction,
     if team.is_full():
         await squad_store.cancel_applications_for_team(
             team_id, status="team_full")
-    svc.schedule_hub_refresh(guild)
-    await svc.sync_recruit_card(interaction.client, guild, team_id)
+    await _post_sync(interaction, guild, team_id)
     await squad_store.audit(guild.id, team_id, interaction.user.id,
                             "application_accept", target_id=app.user_id,
                             metadata={"application_id": app_id})
@@ -1225,8 +1341,7 @@ def _build_settings_view(guild: discord.Guild, team, *,
         await squad_store.audit(guild.id, tid, i.user.id,
                                 "purpose_change",
                                 metadata={"purpose": val})
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(i.client, guild, tid)
+        await _post_sync(i, guild, tid)
         await _render_settings(i, tid, notice="Цель обновлена.")
 
     view.row(_s(
@@ -1294,9 +1409,8 @@ class TeamEditModal(discord.ui.Modal, title="Редактирование ком
                                 interaction.user.id, "settings_edit",
                                 metadata={"name": team.team_name})
         if interaction.guild is not None:
-            svc.schedule_hub_refresh(interaction.guild)
-            await svc.sync_recruit_card(interaction.client,
-                                        interaction.guild, team.team_id)
+            await _post_sync(interaction, interaction.guild,
+                             team.team_id)
         await _open_settings(interaction, team.team_id,
                              notice="Настройки сохранены.")
 
@@ -1328,8 +1442,7 @@ async def _render_joinmode_select(interaction: discord.Interaction,
         except TeamStoreError as exc:
             await i.response.send_message(_err(exc), ephemeral=True)
             return
-        svc.schedule_hub_refresh(i.guild)
-        await svc.sync_recruit_card(i.client, i.guild, team_id)
+        await _post_sync(i, i.guild, team_id)
         await _render_settings(i, team_id,
                                notice="Настройки вступления обновлены.")
 
@@ -1367,9 +1480,8 @@ class TeamPasswordModal(discord.ui.Modal, title="Пароль команды"):
                 _err(exc), ephemeral=True)
             return
         if interaction.guild is not None:
-            svc.schedule_hub_refresh(interaction.guild)
-            await svc.sync_recruit_card(interaction.client,
-                                        interaction.guild, team.team_id)
+            await _post_sync(interaction, interaction.guild,
+                             team.team_id)
         await _open_settings(interaction, self.team_id,
                              notice="Включён вход по паролю.")
 
@@ -1411,8 +1523,7 @@ async def _render_requirements(interaction: discord.Interaction,
         except TeamStoreError as exc:
             await i.response.send_message(_err(exc), ephemeral=True)
             return
-        svc.schedule_hub_refresh(i.guild)
-        await svc.sync_recruit_card(i.client, i.guild, team_id)
+        await _post_sync(i, i.guild, team_id)
         await _render_requirements(i, team_id)
 
     async def _minsr(i):
@@ -1452,17 +1563,15 @@ async def _render_requirements(interaction: discord.Interaction,
 # ----------------------------------------------------------------------
 
 
-def _exit_key(guild_id: int, team_id: str, user_id: int):
-    return (int(guild_id), team_id, int(user_id))
-
-
-def _pending_exit(guild_id: int, team_id: str,
-                  user_id: int) -> dict | None:
-    item = _PENDING_EXITS.get(_exit_key(guild_id, team_id, user_id))
+def _get_pending(nonce: str | None) -> dict | None:
+    """Свежая pending-запись по nonce (с проверкой TTL)."""
+    if not nonce:
+        return None
+    item = _PENDING_EXITS.get(nonce)
     if item is None:
         return None
     if time.time() - item.get("ts", 0) > _EXIT_TTL:
-        _PENDING_EXITS.pop(_exit_key(guild_id, team_id, user_id), None)
+        _PENDING_EXITS.pop(nonce, None)
         return None
     return item
 
@@ -1471,28 +1580,34 @@ async def build_exit_confirm(interaction: discord.Interaction,
                              team) -> discord.ui.LayoutView | None:
     """Карточка подтверждения выхода/расформирования.
 
-    Роль фиксируется в pending-записи — при подтверждении она
-    перепроверяется по актуальному состоянию PostgreSQL: смена
-    капитанства между открытием и нажатием отменяет операцию."""
-    uid = interaction.user.id
+    Каждое подтверждение получает уникальный nonce, привязанный к
+    guild_id/team_id/user_id/expected_role. Кнопки работают только
+    со своей операцией; повторное открытие инвалидирует предыдущее
+    подтверждение той же команды. Роль перепроверяется по
+    актуальному состоянию PostgreSQL при подтверждении."""
+    uid = int(interaction.user.id)
     if not team.is_member(uid):
         return None
     is_cap = team.is_captain(uid)
     role = "captain" if is_cap else "member"
+    gid = int(team.guild_id)
 
-    # Координаты публичной карточки — только для не-ephemeral
-    # сообщения (компонент публичной карточки команды).
-    coords = None
-    msg = getattr(interaction, "message", None)
-    msg_flags = getattr(msg, "flags", None)
-    on_ephemeral = bool(getattr(msg_flags, "ephemeral", False))
-    if msg is not None and not on_ephemeral:
-        ch_id = getattr(interaction, "channel_id", None) \
-            or getattr(getattr(msg, "channel", None), "id", None)
-        if ch_id and getattr(msg, "id", None):
-            coords = (int(ch_id), int(msg.id))
+    # Координаты публичной карточки: сначала сообщение, с которого
+    # пришёл компонент, иначе — запомненная исходная карточка
+    # приватной панели.
+    coords = _public_coords(interaction)
+    if coords is None:
+        coords = _origin_coords(gid, team.team_id, uid)
 
-    _PENDING_EXITS[_exit_key(team.guild_id, team.team_id, uid)] = {
+    # Инвалидировать предыдущие подтверждения этой же операции.
+    for k, it in list(_PENDING_EXITS.items()):
+        if (it.get("guild_id"), it.get("team_id"),
+                it.get("user_id")) == (gid, team.team_id, uid):
+            _PENDING_EXITS.pop(k, None)
+
+    nonce = secrets.token_hex(6)
+    _PENDING_EXITS[nonce] = {
+        "guild_id": gid, "team_id": team.team_id, "user_id": uid,
         "role": role, "coords": coords, "ts": time.time()}
 
     if is_cap:
@@ -1509,18 +1624,17 @@ async def build_exit_confirm(interaction: discord.Interaction,
             f"**{team.team_name}**?")
 
     async def _yes(i):
-        await _confirm_exit(i)
+        await _confirm_exit(i, nonce)
 
     async def _no(i):
-        _PENDING_EXITS.pop(_exit_key(team.guild_id, team.team_id,
-                                     i.user.id), None)
+        _PENDING_EXITS.pop(nonce, None)
         # Вернуться в панель команды — состав не меняется.
         await open_team_panel(i, team.team_id,
                               notice="Действие отменено.")
 
     view.row(
-        _b("Выйти", "danger", "tm:exit:yes", _yes),
-        _b("Отмена", "secondary", "tm:exit:no", _no))
+        _b("Выйти", "danger", f"tm:exit:yes:{nonce}", _yes),
+        _b("Отмена", "secondary", f"tm:exit:no:{nonce}", _no))
     return view
 
 
@@ -1542,36 +1656,45 @@ async def _render_exit_confirm_edit(interaction: discord.Interaction,
     await interaction.response.edit_message(view=view)
 
 
-async def _confirm_exit(interaction: discord.Interaction) -> None:
-    """Финальное подтверждение: повторная проверка роли по PG,
-    затем атомарный выход/расформирование + синхронизация карт."""
-    gid = interaction.guild.id if interaction.guild else 0
-    # team_id берём из custom_id нет — pending ключ содержит team_id;
-    # ищем запись по user+всем командам через refresh ниже.
-    # Проще: pending хранит team_id — достаём из любой записи юзера.
-    pend = None
-    tid = None
-    for (g, t, u), item in list(_PENDING_EXITS.items()):
-        if u == interaction.user.id and g == gid:
-            if _pending_exit(g, t, u) is not None:
-                pend, tid = item, t
-                break
-    if pend is None or tid is None:
+async def _confirm_exit(interaction: discord.Interaction,
+                        nonce: str | None = None) -> None:
+    """Финальное подтверждение: nonce → guild/team/user/role,
+    повторная проверка роли по PG, затем атомарный выход/
+    расформирование. Discord-синхронизация карт выполняется
+    post-commit в фоне — она не может ни повторить операцию,
+    ни удержать interaction до Unknown Interaction."""
+    if nonce is None:
+        cid = str(interaction.data.get("custom_id", ""))
+        nonce = cid.rsplit(":", 1)[-1] if ":" in cid else None
+    pend = _get_pending(nonce)
+    gid_i = interaction.guild.id if interaction.guild else 0
+    # Запись должна принадлежать именно этому пользователю и
+    # серверу — чужой/устаревший nonce ничего не делает.
+    if (pend is None
+            or pend.get("guild_id") != gid_i
+            or pend.get("user_id") != int(interaction.user.id)):
         await interaction.response.send_message(
             "Подтверждение устарело — откройте действие заново.",
             ephemeral=True)
         return
-    # Атомарно забираем pending — двойное нажатие не пройдёт.
-    pend = _PENDING_EXITS.pop(_exit_key(gid, tid,
-                                        interaction.user.id), pend)
+    # Атомарное одноразовое потребление: параллельное нажатие
+    # получит None и завершится.
+    taken = _PENDING_EXITS.pop(nonce, None)
+    if taken is not pend:
+        await interaction.response.send_message(
+            "Подтверждение устарело — откройте действие заново.",
+            ephemeral=True)
+        return
 
+    tid = pend["team_id"]
+    gid = pend["guild_id"]
+    uid = pend["user_id"]
     team = await team_store.refresh_from_db(tid)
     if team is None or team.guild_id != gid:
         await interaction.response.edit_message(view=DesignView(
             title="Команда", accent=colors.BRAND,
         ).text("Команда больше не существует."))
         return
-    uid = interaction.user.id
     if not team.is_member(uid):
         await interaction.response.edit_message(view=DesignView(
             title="Покинуть команду", accent=colors.BRAND,
@@ -1610,25 +1733,95 @@ async def _confirm_exit(interaction: discord.Interaction) -> None:
                 ephemeral=True)
             return
         await squad_store.audit(gid, tid, uid, "member_leave")
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(interaction.client, guild, tid)
-        await _sync_public_card_after_leave(guild, pend, team)
         done = DesignView(title="Покинуть команду",
                           accent=colors.BRAND)
         done.text(f"Вы покинули команду **{team.team_name}**.")
         await interaction.response.edit_message(view=done)
+        # Post-commit синхронизация интерфейса — в фоне.
+        _spawn(_post_leave_sync(
+            interaction.client, guild, team, pend))
         return
 
-    # captain → расформирование
+    # captain → расформирование (PG-транзакция внутри)
     name, err = await _disband_team(guild, team, uid)
     if err:
         await interaction.response.send_message(err, ephemeral=True)
         return
-    await _sync_public_card_after_disband(guild, pend, name)
     done = DesignView(title="Расформирование команды",
                       accent=colors.BRAND)
     done.text(f"Команда **{name}** расформирована.")
     await interaction.response.edit_message(view=done)
+    # Post-commit архивация карточек — в фоне, с одним retry.
+    _spawn(_post_disband_sync(guild, team, name, pend))
+
+
+async def _post_leave_sync(client, guild, team, pend) -> None:
+    """Discord-синхронизация после выхода участника. Все ошибки —
+    только лог: операция уже зафиксирована в PostgreSQL."""
+    try:
+        svc.schedule_hub_refresh(guild)
+        await svc.sync_recruit_card(client, guild, team.team_id)
+        await _sync_public_card_after_leave(guild, pend, team)
+        # Исходная публичная карточка приватной панели — если она
+        # отличается от coords подтверждения и привязанной карты.
+        oc = _origin_coords(guild.id, team.team_id,
+                            pend.get("user_id"))
+        if oc and oc != pend.get("coords"):
+            fresh = await team_store.refresh_from_db(team.team_id)
+            if fresh is not None:
+                await _edit_card_at(guild, oc, fresh)
+    except Exception as exc:
+        logger.info("post-leave sync failed: %s", exc)
+
+
+async def _post_disband_sync(guild, team, team_name: str,
+                             pend) -> None:
+    """Архивация публичных карточек после commit расформирования.
+
+    Рекрутинговая карточка и исходная карточка подтверждения
+    получают статус «расформирована», кнопки снимаются. Один
+    повтор при временном сбое Discord; ошибки не повторяют
+    операцию."""
+    coords_set: set[tuple[int, int]] = set()
+    if pend.get("coords"):
+        coords_set.add(tuple(pend["coords"]))
+    if team.recruitment_channel_id and team.recruitment_message_id:
+        coords_set.add((int(team.recruitment_channel_id),
+                        int(team.recruitment_message_id)))
+    okey = (int(guild.id), team.team_id, pend.get("user_id"))
+    oc = _PANEL_ORIGIN.pop(okey, None)
+    if oc and oc.get("coords"):
+        coords_set.add(tuple(oc["coords"]))
+    for coords in coords_set:
+        await _archive_card(guild, coords, team_name)
+    try:
+        svc.schedule_hub_refresh(guild)
+    except Exception:
+        pass
+
+
+async def _archive_card(guild: discord.Guild,
+                        coords: tuple[int, int],
+                        team_name: str) -> None:
+    """Перевести публичную карточку в статус «расформирована».
+    Один retry при временном сбое Discord."""
+    from views.team_recruit_view import render_disbanded_card
+    for attempt in range(2):
+        try:
+            ch = guild.get_channel(coords[0])
+            if ch is None:
+                return
+            msg = await ch.fetch_message(coords[1])
+            await msg.edit(view=render_disbanded_card(team_name),
+                           allowed_mentions=_NO_MENTIONS)
+            return
+        except (discord.NotFound, discord.Forbidden):
+            return
+        except Exception as exc:
+            logger.info("disband card archive attempt %s failed: %s",
+                        attempt, exc)
+            if attempt == 0:
+                await asyncio.sleep(2)
 
 
 async def _sync_public_card_after_leave(guild, pend,
@@ -1640,60 +1833,24 @@ async def _sync_public_card_after_leave(guild, pend,
     if not coords:
         return
     try:
-        ch = guild.get_channel(coords[0])
-        if ch is None:
-            return
-        msg = await ch.fetch_message(coords[1])
         fresh = await team_store.refresh_from_db(team.team_id)
         if fresh is None:
             return
-        stats = await svc._recruit_stats(guild, fresh)
-        from views.team_recruit_view import render_recruit_card
-        await msg.edit(
-            view=await render_recruit_card(guild, fresh, stats),
-            allowed_mentions=_NO_MENTIONS)
+        await _edit_card_at(guild, tuple(coords), fresh)
     except Exception as exc:
         logger.info("public card sync after leave failed: %s", exc)
 
 
-async def _sync_public_card_after_disband(guild, pend,
-                                          team_name: str) -> None:
-    """Публичная карточка → статус «расформирована», кнопки сняты."""
-    coords = pend.get("coords")
-    if not coords:
-        return
-    try:
-        ch = guild.get_channel(coords[0])
-        if ch is None:
-            return
-        msg = await ch.fetch_message(coords[1])
-        from views.team_recruit_view import render_disbanded_card
-        await msg.edit(view=render_disbanded_card(team_name),
-                       allowed_mentions=_NO_MENTIONS)
-    except Exception as exc:
-        logger.info("public card disband sync failed: %s", exc)
-
-
 async def _disband_team(guild: discord.Guild, team,
                         actor_id: int) -> tuple[str | None, str | None]:
-    """Атомарное расформирование + архивация рекрутинговой карточки,
-    закрытие заявок/приглашений/LFG участников, аудит, обновление
-    Squad Hub. Возвращает (имя, ошибка)."""
-    # Архивируем рекрутинговую карточку визуально до удаления
-    if team.recruitment_message_id and team.recruitment_channel_id:
-        try:
-            ch = guild.get_channel(team.recruitment_channel_id)
-            if ch is not None:
-                msg = await ch.fetch_message(
-                    team.recruitment_message_id)
-                from views.team_recruit_view import (
-                    render_disbanded_card)
-                await msg.edit(
-                    view=render_disbanded_card(team.team_name),
-                    allowed_mentions=_NO_MENTIONS)
-        except (discord.NotFound, discord.Forbidden,
-                discord.HTTPException):
-            pass
+    """Атомарное расформирование команды.
+
+    Порядок: сначала team_store.disband — одна PG-транзакция с
+    проверкой актуального капитана и турнирных ограничений. Только
+    после commit закрываются заявки/приглашения/LFG, пишется аудит
+    и обновляется Squad Hub. Отклонённая транзакция не трогает
+    публичные карточки; сбой Discord после commit не повторяет
+    удаление (синхронизация карт — отдельная фоновая задача)."""
     try:
         name = await team_store.disband(team.team_id, actor_id)
     except TeamStoreError as exc:
@@ -1701,16 +1858,29 @@ async def _disband_team(guild: discord.Guild, team,
     except Exception as exc:
         logger.warning("disband failed: %s", exc)
         return None, "Ошибка базы данных. Попробуйте позже."
-    # Закрыть заявки/приглашения/LFG участников
-    for uid in team.members:
-        await squad_store.cancel_applications_for_user(
-            guild.id, uid, "team_disbanded")
-        await squad_store.cancel_invites_for_user(
-            guild.id, uid, "team_disbanded")
-        await squad_store.deactivate_lfg_for_user(guild.id, uid)
-    await squad_store.audit(guild.id, None, actor_id,
-                            "team_disband", target_id=team.captain_id,
-                            metadata={"team_name": name})
+    # Post-commit: закрыть заявки/приглашения/LFG участников.
+    for uid in list(team.members):
+        try:
+            await squad_store.cancel_applications_for_user(
+                guild.id, uid, "team_disbanded")
+        except Exception as exc:
+            logger.info("cancel applications failed: %s", exc)
+        try:
+            await squad_store.cancel_invites_for_user(
+                guild.id, uid, "team_disbanded")
+        except Exception as exc:
+            logger.info("cancel invites failed: %s", exc)
+        try:
+            await squad_store.deactivate_lfg_for_user(guild.id, uid)
+        except Exception as exc:
+            logger.info("deactivate lfg failed: %s", exc)
+    try:
+        await squad_store.audit(guild.id, None, actor_id,
+                                "team_disband",
+                                target_id=team.captain_id,
+                                metadata={"team_name": name})
+    except Exception as exc:
+        logger.info("disband audit failed: %s", exc)
     svc.schedule_hub_refresh(guild)
     return name, None
 
@@ -1757,9 +1927,7 @@ async def _do_toggle_recruiting(interaction: discord.Interaction,
         await interaction.response.send_message(
             _err(exc), ephemeral=True)
         return
-    svc.schedule_hub_refresh(interaction.guild)
-    await svc.sync_recruit_card(interaction.client, interaction.guild,
-                                team_id)
+    await _post_sync(interaction, interaction.guild, team_id)
     await open_team_panel(interaction, team_id,
                           notice=("Набор открыт." if team.recruiting
                                   else "Набор закрыт."))
