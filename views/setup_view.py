@@ -2379,7 +2379,8 @@ class OrgNotifyPanel(_OrgSubPanel):
     def __init__(self, tournament: Tournament):
         super().__init__(
             tournament, NotifyButton(
-                tournament.guild_id, tournament.channel_id))
+                tournament.guild_id, tournament.channel_id,
+                tournament.id))
 
 
 class OrgActionSelect(discord.ui.Select):
@@ -2505,150 +2506,330 @@ class OrgMenuView(discord.ui.View):
                 tournament.registration == RegistrationState.OPEN))
 
 
-class NotifyButton(discord.ui.Button):
-    """Кнопка для отправки уведомления о турнире."""
+def _notify_retry_after(exc: discord.HTTPException) -> float | None:
+    """Извлечь Retry-After (сек) из HTTPException 429.
 
-    def __init__(self, guild_id: int, channel_id: int):
+    Возвращает только конечное положительное значение —
+    NaN/inf/мусор в заголовках не должен ломать cooldown."""
+    import math
+
+    def _ok(v) -> float | None:
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) and f > 0 else None
+
+    try:
+        ra = _ok(getattr(exc, "retry_after", None))
+        if ra is not None:
+            return ra
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        headers = getattr(getattr(exc, "response", None), "headers", None)
+        if headers:
+            for name in ("Retry-After", "retry-after", "x-ratelimit-reset-after"):
+                v = headers.get(name) if hasattr(headers, "get") else None
+                ra = _ok(v)
+                if ra is not None:
+                    return ra
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+async def _notify_ephemeral(interaction: discord.Interaction,
+                            text: str) -> None:
+    """Приватный ответ на клик «Уведомить» (до или после defer)."""
+    try:
+        if interaction.response.is_done():
+            await interaction.edit_original_response(content=text)
+        else:
+            await interaction.response.send_message(text, ephemeral=True)
+    except discord.NotFound:
+        pass
+    except discord.HTTPException:
+        try:
+            await interaction.followup.send(text, ephemeral=True)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+class NotifyButton(discord.ui.Button):
+    """Кнопка для отправки уведомления о турнире.
+
+    custom_id привязан к tournament_id: панель, открытая для
+    предыдущего турнира канала, не может отправить уведомление
+    о новом. Кулдаун — единый на турнир (guild_id + tournament_id),
+    60 секунд, хранится в notify_cooldown_store (DATA_DIR) и
+    переживает перезапуск бота.
+    """
+
+    def __init__(self, guild_id: int, channel_id: int,
+                 tournament_id: str):
         super().__init__(
             style=discord.ButtonStyle.success,
             label="Уведомить",
-            custom_id=f"notify:{guild_id}:{channel_id}",
+            custom_id=(
+                f"notify:{guild_id}:{channel_id}:{tournament_id}"),
         )
         self.guild_id = guild_id
         self.channel_id = channel_id
-        self.cooldowns = {}  # {user_id: last_use_timestamp}
+        self.tournament_id = str(tournament_id)
 
     async def callback(self, interaction: discord.Interaction) -> None:
         from utils.permissions import can_manage_channel_tournament
-        from config import NOTIFICATION_ROLE_ID, NOTIFICATION_CHANNEL_ID
+        from services.discord_cfg import channel_id as _dcfg_id
+        from storage.notify_cooldown_store import notify_cooldown_store
+        from config import NOTIFICATION_CHANNEL_ID, NOTIFICATION_ROLE_ID
         from datetime import datetime, timedelta
 
+        # Guild binding: кнопка создана для конкретного сервера.
+        guild = interaction.guild
+        if guild is None or guild.id != self.guild_id:
+            await _notify_ephemeral(
+                interaction, "Кнопка недоступна на этом сервере.")
+            return
+
+        # Ранний ACK ДО любых потенциально блокирующих операций
+        # (диск JSON-store, сеть) — иначе Discord показывает
+        # «Приложение не отвечает» при API/диске >3с.
+        try:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+        except Exception:  # noqa: BLE001
+            return
+
         # Проверка прав на турнир этого канала (включает владельца бота)
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            try:
-                await interaction.response.send_message(
-                    "Только владелец бота или организатор могут отправлять уведомления.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+        if not can_manage_channel_tournament(interaction.user, guild, self.channel_id):
+            await _notify_ephemeral(
+                interaction,
+                "Только владелец бота или организатор могут отправлять уведомления.")
             return
 
-        # Reload tournament from store
+        # Актуальный tournament_id: store отдаёт ТЕКУЩИЙ турнир
+        # канала — старая панель не должна уведомлять о новом.
         tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament:
-            try:
-                await interaction.response.send_message(
-                    "Турнир не найден.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+        if not tournament or str(getattr(tournament, "id", "")) != self.tournament_id:
+            await _notify_ephemeral(
+                interaction,
+                "Панель устарела — откройте орг-меню заново.")
             return
 
-        # Check cooldown (1 minute from tournament creation)
+        if tournament.phase == TournamentPhase.COMPLETE:
+            await _notify_ephemeral(
+                interaction, "Турнир уже завершён.")
+            return
+
+        # Первое уведомление — не раньше 60 секунд после создания.
         now = datetime.now()
         created_at = datetime.fromisoformat(tournament.created_at) if tournament.created_at else now
-        time_since_creation = now - created_at
-
-        if time_since_creation < timedelta(minutes=1):
+        if now - created_at < timedelta(minutes=1):
             next_allowed = int((created_at + timedelta(minutes=1)).timestamp())
-            try:
-                await interaction.response.send_message(
-                    f"Подождите <t:{next_allowed}:R> после создания турнира перед отправкой уведомления.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+            await _notify_ephemeral(
+                interaction,
+                f"Подождите <t:{next_allowed}:R> после создания турнира перед отправкой уведомления.")
             return
 
-        # Check user-specific cooldown (1 minute between notifications)
-        last_use = self.cooldowns.get(interaction.user.id)
-        if last_use and (now - last_use) < timedelta(minutes=1):
-            next_allowed = int((last_use + timedelta(minutes=1)).timestamp())
-            try:
-                await interaction.response.send_message(
-                    f"Подождите <t:{next_allowed}:R> перед повторным уведомлением.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        # Build notification message based on tournament state
-        channel = interaction.guild.get_channel(NOTIFICATION_CHANNEL_ID)
-        if not channel:
-            try:
-                await interaction.response.send_message(
-                    "Канал для уведомлений не найден.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
-            return
-
-        role = interaction.guild.get_role(NOTIFICATION_ROLE_ID)
-        role_mention = role.mention if role else ""
-
-        # Calculate missing players
-        total_players = len(tournament.players_pool)
-        total_needed = int(tournament.size.value)
-
-        # For ELO/SKILL modes, count players in circles instead of pool
-        if tournament.formation_mode in [FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT]:
-            total_players = 0
-            for circle_num in range(1, 5):
-                circle_data = getattr(tournament, f"circle{circle_num}", [])
-                total_players += len(circle_data)
-
-        missing = total_needed - total_players
-
-        description = f"**Тип:** {tournament.size.value} игроков / {tournament.formation_mode.value.upper()}\n"
-        description += f"**Регистрация** <#{tournament.channel_id}>\n"
-        description += f"**Зарегистрировано:** {total_players}/{total_needed}\n"
-
-        if missing > 0:
-            description += f"**Не хватает:** {missing} игроков\n"
-
-        # Add circle-specific info for ELO/SKILL modes
-        if tournament.formation_mode in [FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT]:
-            size_value = int(tournament.size.value)
-            circle_limits_map = {
-                8: {1: 2, 2: 2, 3: 2, 4: 2},
-                16: {1: 4, 2: 4, 3: 4, 4: 4},
-                32: {1: 8, 2: 8, 3: 8, 4: 8},
-            }
-            circle_limits = circle_limits_map.get(size_value, {1: 2, 2: 2, 3: 2, 4: 2})
-
-            circles_info = []
-            for circle_num in range(1, 5):
-                circle_data = getattr(tournament, f"circle{circle_num}", [])
-                circle_count = len(circle_data)
-                circle_limit = circle_limits.get(circle_num, 0)
-                circle_missing = circle_limit - circle_count
-                if circle_missing > 0:
-                    circles_info.append(f"Круг {circle_num}: {circle_count}/{circle_limit} (нужно {circle_missing})")
-
-            if circles_info:
-                description += "\n**Игроки:**\n" + "\n".join(circles_info)
-
-        embed = discord.Embed(
-            title="Турнир",
-            description=description,
-            color=discord.Color.gold()
-        )
-
+        # Единый кулдаун на турнир + атомарное резервирование
+        # права отправки (общий для всех организаторов/админов,
+        # независим от экземпляра View, переживает рестарт).
+        # Синхронная запись JSON — в поток, event loop не блокируем.
+        # shield: при cancellation вызывающей задачи поток доводит
+        # try_reserve до конца — иначе in-flight завис бы навсегда.
+        reserve_task = asyncio.ensure_future(asyncio.to_thread(
+            notify_cooldown_store.try_reserve,
+            self.guild_id, self.tournament_id))
         try:
-            await channel.send( view=compose(embed, text=role_mention), allowed_mentions=discord.AllowedMentions(roles=True))
-            await interaction.response.send_message(
-                "Уведомление отправлено.",
-                ephemeral=True
-            )
-        except discord.NotFound:
-            pass
+            status, next_ts = await asyncio.shield(reserve_task)
+        except asyncio.CancelledError:
+            # Дожидаемся завершения резерва в потоке и освобождаем
+            # его: send ещё не начинался — подтверждённый релиз.
+            try:
+                r_status, _ = await reserve_task
+            except Exception:  # noqa: BLE001
+                r_status = "error"
+            if r_status == "ok":
+                try:
+                    await asyncio.to_thread(
+                        notify_cooldown_store.finish,
+                        self.guild_id, self.tournament_id,
+                        outcome="confirmed")
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
+        if status == "sending":
+            await _notify_ephemeral(
+                interaction, "Уведомление уже отправляется.")
+            return
+        if status == "cooldown":
+            await _notify_ephemeral(
+                interaction,
+                f"Следующее уведомление доступно <t:{int(next_ts)}:R>.")
+            return
+        if status == "error":
+            # Fail-closed: резерв не сохранён — публичную отправку
+            # не выполняем, cooldown integrity важнее доставки.
+            logger.error(
+                "NotifyButton: не удалось сохранить резерв "
+                "gid=%s tid=%s — отправка отменена",
+                self.guild_id, self.tournament_id)
+            await _notify_ephemeral(
+                interaction,
+                "Не удалось подготовить отправку уведомления. "
+                "Попробуйте позже.")
+            return
 
-        # Update cooldown
-        self.cooldowns[interaction.user.id] = now
+        # Классификация исхода для finish():
+        #   sent       — успех: cooldown = now + 60с;
+        #   confirmed  — подтверждённый отказ API (4xx): релиз;
+        #   rate_limited — Discord 429: cooldown = now + Retry-After;
+        #   uncertain  — 5xx/timeout/network/прочее: cooldown 60с,
+        #                автоповтора нет (возможный дубль).
+        outcome = "uncertain"
+        retry_after = 0.0
+        reply_override = ""
+        channel = role = None
+        try:
+            # Актуальная конфигурация Control Center (discord.*).
+            notify_channel_id = _dcfg_id(
+                self.guild_id, "discord.notification_channel_id",
+                NOTIFICATION_CHANNEL_ID)
+            notify_role_id = _dcfg_id(
+                self.guild_id, "discord.notification_role_id",
+                NOTIFICATION_ROLE_ID or 0)
+            channel = guild.get_channel(notify_channel_id)
+
+            role = guild.get_role(notify_role_id) if notify_role_id else None
+            role_mention = role.mention if role else ""
+            # Пинг — только настроенная роль уведомлений;
+            # @everyone, @here и произвольные роли запрещены.
+            allowed_mentions = discord.AllowedMentions(
+                everyone=False, users=False, replied_user=False,
+                roles=[role] if role is not None else [])
+
+            if channel is None:
+                # Канал уведомлений не настроен/не найден —
+                # подтверждённая локальная ошибка, релиз резерва.
+                outcome = "confirmed"
+                reply_override = "Канал для уведомлений не найден."
+            else:
+                # Calculate missing players
+                total_players = len(tournament.players_pool)
+                total_needed = int(tournament.size.value)
+
+                # For ELO/SKILL modes, count players in circles
+                # instead of pool
+                if tournament.formation_mode in [FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT]:
+                    total_players = 0
+                    for circle_num in range(1, 5):
+                        circle_data = getattr(tournament, f"circle{circle_num}", [])
+                        total_players += len(circle_data)
+
+                missing = total_needed - total_players
+
+                description = f"**Тип:** {tournament.size.value} игроков / {tournament.formation_mode.value.upper()}\n"
+                description += f"**Регистрация** <#{tournament.channel_id}>\n"
+                description += f"**Зарегистрировано:** {total_players}/{total_needed}\n"
+
+                if missing > 0:
+                    description += f"**Не хватает:** {missing} игроков\n"
+
+                # Add circle-specific info for ELO/SKILL modes
+                if tournament.formation_mode in [FormationMode.ELO, FormationMode.SKILL, FormationMode.DRAFT]:
+                    size_value = int(tournament.size.value)
+                    circle_limits_map = {
+                        8: {1: 2, 2: 2, 3: 2, 4: 2},
+                        16: {1: 4, 2: 4, 3: 4, 4: 4},
+                        32: {1: 8, 2: 8, 3: 8, 4: 8},
+                    }
+                    circle_limits = circle_limits_map.get(size_value, {1: 2, 2: 2, 3: 2, 4: 2})
+
+                    circles_info = []
+                    for circle_num in range(1, 5):
+                        circle_data = getattr(tournament, f"circle{circle_num}", [])
+                        circle_count = len(circle_data)
+                        circle_limit = circle_limits.get(circle_num, 0)
+                        circle_missing = circle_limit - circle_count
+                        if circle_missing > 0:
+                            circles_info.append(f"Круг {circle_num}: {circle_count}/{circle_limit} (нужно {circle_missing})")
+
+                    if circles_info:
+                        description += "\n**Игроки:**\n" + "\n".join(circles_info)
+
+                embed = discord.Embed(
+                    title="Турнир",
+                    description=description,
+                    color=discord.Color.gold()
+                )
+
+                try:
+                    await channel.send(
+                        view=compose(embed, text=role_mention),
+                        allowed_mentions=allowed_mentions)
+                    outcome = "sent"
+                except discord.RateLimited as exc:
+                    # RateLimited не наследует HTTPException —
+                    # retry_after дан напрямую.
+                    outcome = "rate_limited"
+                    retry_after = float(
+                        getattr(exc, "retry_after", 0.0) or 0.0)
+                except discord.HTTPException as exc:
+                    status = int(getattr(exc, "status", 0) or 0)
+                    if status == 429:
+                        outcome = "rate_limited"
+                        retry_after = _notify_retry_after(exc) or 60.0
+                    elif 500 <= status < 600:
+                        # 5xx — результат неоднозначен: сообщение
+                        # могло быть создано, кулдаун сохраняем.
+                        outcome = "uncertain"
+                        logger.warning(
+                            "NotifyButton: Discord 5xx tid=%s: %s",
+                            self.tournament_id, exc)
+                    else:
+                        # Подтверждённый отказ API (4xx и пр.) —
+                        # сообщение НЕ создано, резерв освобождаем.
+                        outcome = "confirmed"
+                        logger.info(
+                            "NotifyButton: send rejected tid=%s: %s",
+                            self.tournament_id, exc)
+                except (asyncio.TimeoutError, TimeoutError,
+                        ConnectionError, OSError) as exc:
+                    outcome = "uncertain"
+                    logger.warning(
+                        "NotifyButton: network error tid=%s: %s",
+                        self.tournament_id, exc)
+                except Exception as exc:  # noqa: BLE001
+                    outcome = "uncertain"
+                    logger.exception(
+                        "NotifyButton: unexpected send error tid=%s",
+                        self.tournament_id)
+        finally:
+            # In-flight снимается при ЛЮБОМ исходе после
+            # резервирования (успех, ошибка, cancellation).
+            until = await asyncio.to_thread(
+                notify_cooldown_store.finish,
+                self.guild_id, self.tournament_id,
+                outcome=outcome, retry_after=retry_after)
+
+        if reply_override:
+            await _notify_ephemeral(interaction, reply_override)
+        elif outcome == "rate_limited":
+            await _notify_ephemeral(
+                interaction,
+                "Discord ограничил частоту — следующее уведомление "
+                f"доступно <t:{int(until)}:R>.")
+        elif outcome == "sent":
+            await _notify_ephemeral(interaction, "Уведомление отправлено.")
+        elif outcome == "confirmed":
+            await _notify_ephemeral(
+                interaction,
+                "Не удалось отправить уведомление. Попробуйте позже.")
+        else:
+            await _notify_ephemeral(
+                interaction,
+                "Не удалось подтвердить отправку уведомления — "
+                "повторная отправка заблокирована на 60 секунд.")
 
 
 class LimitButton(discord.ui.Button):
