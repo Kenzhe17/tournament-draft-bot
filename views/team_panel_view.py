@@ -1656,13 +1656,41 @@ async def _render_exit_confirm_edit(interaction: discord.Interaction,
     await interaction.response.edit_message(view=view)
 
 
+async def _finish_confirm(interaction: discord.Interaction,
+                          view: discord.ui.LayoutView) -> None:
+    """Завершить отложенное подтверждение: обновить ephemeral-
+    сообщение с результатом. При любом сбое Discord — followup;
+    исключения не пробрасываются (операция уже в PostgreSQL)."""
+    try:
+        await interaction.edit_original_response(view=view)
+        return
+    except Exception as exc:
+        logger.info("confirm edit_original failed: %s", exc)
+    try:
+        if not interaction.response.is_done():
+            await interaction.response.edit_message(view=view)
+            return
+    except Exception as exc:
+        logger.info("confirm edit_message failed: %s", exc)
+    try:
+        await interaction.followup.send(
+            view=view, ephemeral=True,
+            allowed_mentions=_NO_MENTIONS)
+    except Exception as exc:
+        logger.info("confirm followup failed: %s", exc)
+
+
+def _status_view(title: str, text: str) -> discord.ui.LayoutView:
+    return DesignView(title=title, accent=colors.BRAND).text(text)
+
+
 async def _confirm_exit(interaction: discord.Interaction,
                         nonce: str | None = None) -> None:
     """Финальное подтверждение: nonce → guild/team/user/role,
-    повторная проверка роли по PG, затем атомарный выход/
-    расформирование. Discord-синхронизация карт выполняется
-    post-commit в фоне — она не может ни повторить операцию,
-    ни удержать interaction до Unknown Interaction."""
+    ACK interaction до длительных PG-операций, повторная проверка
+    роли по PG, атомарный выход/расформирование. Post-commit
+    синхронизация карт запускается НЕЗАВИСИМО от успеха ответа
+    пользователю и никогда не повторяет операцию."""
     if nonce is None:
         cid = str(interaction.data.get("custom_id", ""))
         nonce = cid.rsplit(":", 1)[-1] if ":" in cid else None
@@ -1686,73 +1714,90 @@ async def _confirm_exit(interaction: discord.Interaction,
             ephemeral=True)
         return
 
+    # ACK до длительных операций PostgreSQL — interaction не
+    # должен висеть до Unknown Interaction. Для component это
+    # deferred_message_update: результат вернётся правкой того
+    # же ephemeral-сообщения через edit_original_response.
+    try:
+        await interaction.response.defer()
+    except Exception as exc:
+        logger.info("confirm defer failed: %s", exc)
+
     tid = pend["team_id"]
     gid = pend["guild_id"]
     uid = pend["user_id"]
     team = await team_store.refresh_from_db(tid)
     if team is None or team.guild_id != gid:
-        await interaction.response.edit_message(view=DesignView(
-            title="Команда", accent=colors.BRAND,
-        ).text("Команда больше не существует."))
+        await _finish_confirm(
+            interaction, _status_view("Команда",
+                                      "Команда больше не существует."))
         return
     if not team.is_member(uid):
-        await interaction.response.edit_message(view=DesignView(
-            title="Покинуть команду", accent=colors.BRAND,
-        ).text("Вы не состоите в этой команде."))
+        await _finish_confirm(
+            interaction, _status_view("Покинуть команду",
+                                      "Вы не состоите в этой команде."))
         return
     # Повторная проверка роли, показанной в подтверждении.
     cur_role = "captain" if team.is_captain(uid) else "member"
     if cur_role != pend.get("role"):
-        await interaction.response.edit_message(view=DesignView(
-            title="Подтверждение устарело", accent=colors.BRAND,
-        ).text(
-            "Ваши права в команде изменились после открытия "
-            "подтверждения — действие отменено. Откройте «Выйти» "
-            "заново."))
+        await _finish_confirm(
+            interaction, _status_view(
+                "Подтверждение устарело",
+                "Ваши права в команде изменились после открытия "
+                "подтверждения — действие отменено. Откройте «Выйти» "
+                "заново."))
         return
 
     guild = interaction.guild
     reason = await svc.active_tournament_reason(gid, tid)
     if reason:
-        await interaction.response.edit_message(view=DesignView(
-            title="Действие недоступно", accent=colors.BRAND,
-        ).text(reason))
+        await _finish_confirm(
+            interaction, _status_view("Действие недоступно", reason))
         return
 
     if cur_role == "member":
         try:
             await team_store.leave_team(tid, uid)
         except TeamStoreError as exc:
-            await interaction.response.send_message(
-                _err(exc), ephemeral=True)
+            await _finish_confirm(
+                interaction, _status_view("Ошибка", _err(exc)))
             return
         except Exception as exc:
             logger.warning("leave_team failed: %s", exc)
-            await interaction.response.send_message(
-                "Ошибка базы данных. Попробуйте позже.",
-                ephemeral=True)
+            await _finish_confirm(
+                interaction, _status_view(
+                    "Ошибка", "Ошибка базы данных. Попробуйте позже."))
             return
-        await squad_store.audit(gid, tid, uid, "member_leave")
+        # Аудит post-commit: его сбой не превращает успешный
+        # выход в ошибку операции.
+        try:
+            await squad_store.audit(gid, tid, uid, "member_leave")
+        except Exception as exc:
+            logger.info("member_leave audit failed: %s", exc)
         done = DesignView(title="Покинуть команду",
                           accent=colors.BRAND)
         done.text(f"Вы покинули команду **{team.team_name}**.")
-        await interaction.response.edit_message(view=done)
-        # Post-commit синхронизация интерфейса — в фоне.
+        # Post-commit синхронизация запускается ДО ответа
+        # пользователю — ошибка edit_message/followup не должна
+        # препятствовать обновлению публичной карточки.
         _spawn(_post_leave_sync(
             interaction.client, guild, team, pend))
+        await _finish_confirm(interaction, done)
         return
 
     # captain → расформирование (PG-транзакция внутри)
     name, err = await _disband_team(guild, team, uid)
     if err:
-        await interaction.response.send_message(err, ephemeral=True)
+        await _finish_confirm(
+            interaction, _status_view("Ошибка", err))
         return
     done = DesignView(title="Расформирование команды",
                       accent=colors.BRAND)
     done.text(f"Команда **{name}** расформирована.")
-    await interaction.response.edit_message(view=done)
-    # Post-commit архивация карточек — в фоне, с одним retry.
+    # Post-commit архивация карточек — в фоне, с одним retry,
+    # независимо от результата ответа пользователю.
     _spawn(_post_disband_sync(guild, team, name, pend))
+    await _finish_confirm(interaction, done)
 
 
 async def _post_leave_sync(client, guild, team, pend) -> None:

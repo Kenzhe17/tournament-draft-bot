@@ -43,6 +43,8 @@ class _FakeResponse:
     def __init__(self):
         self.sent = []
         self.edited = []
+        self.followups = []
+        self.deferred = False
 
     async def send_message(self, *a, **kw):
         if a:
@@ -53,24 +55,45 @@ class _FakeResponse:
         self.edited.append(kw)
 
     async def defer(self, **kw):
-        pass
+        self.deferred = True
 
     def is_done(self):
-        return False
+        return self.deferred
+
+    class _FU:
+        def __init__(self, outer):
+            self._outer = outer
+
+        async def send(self, *a, **kw):
+            if a:
+                kw = {**kw, "content": a[0]}
+            self._outer.followups.append(kw)
+
+    @property
+    def followup(self):
+        return self._FU(self)
 
 
 def _interaction(uid: int, custom_id: str = "", *,
                  ephemeral_msg: bool = True):
-    return SimpleNamespace(
+    resp = _FakeResponse()
+
+    async def _edit_orig(**kw):
+        resp.edited.append(kw)
+
+    inter = SimpleNamespace(
         guild=SimpleNamespace(id=G),
         user=SimpleNamespace(id=uid),
         type=discord.InteractionType.component,
         message=_FakeMessage(ephemeral_msg),
         channel_id=None,
-        response=_FakeResponse(),
+        response=resp,
         data={"custom_id": custom_id},
         client=SimpleNamespace(),
     )
+    inter.edit_original_response = _edit_orig
+    inter.followup = resp.followup
+    return inter
 
 
 def _join_id(team: Team) -> str:
@@ -435,6 +458,9 @@ def confirm_env(monkeypatch, team_map):
                         AsyncMock())
     monkeypatch.setattr(squad_store, "deactivate_lfg_for_user",
                         AsyncMock())
+    from views import team_panel_view as _tpv
+    monkeypatch.setattr(_tpv, "_post_leave_sync", AsyncMock())
+    monkeypatch.setattr(_tpv, "_post_disband_sync", AsyncMock())
     monkeypatch.setattr(svc, "schedule_hub_refresh", lambda g: None)
     monkeypatch.setattr(svc, "sync_recruit_card", AsyncMock())
     monkeypatch.setattr(svc, "active_tournament_reason",
@@ -678,4 +704,167 @@ async def test_disband_order_commit_then_side_effects(monkeypatch):
     # Для каждого бывшего члена — закрытие обязательств.
     assert ("cancel_app", 2) in order and ("cancel_app", 3) in order
     assert ("lfg", 2) in order and ("lfg", 3) in order
+
+
+# ----------------------------------------------------------------------
+# P0 — Interaction Lifecycle
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_slow_postgres_still_acknowledged(
+        team_map, confirm_env, monkeypatch):
+    """Медленный PG-запрос: interaction defer-ится до leave_team —
+    Unknown Interaction исключён."""
+    import asyncio as _aio
+    from views import team_panel_view as tpv
+    from views import team_recruit_view as trv
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    order = []
+
+    async def _slow_leave(tid, uid):
+        order.append("leave")
+        confirm_env["leave"].append((tid, uid))
+        await _aio.sleep(0.2)
+
+    monkeypatch.setattr(team_store, "leave_team", _slow_leave)
+    # refresh_from_db тоже «медленный»
+    async def _slow_refresh(tid):
+        order.append("refresh")
+        await _aio.sleep(0.1)
+        return team_map["teams"].get(tid)
+    monkeypatch.setattr(team_store, "refresh_from_db", _slow_refresh)
+
+    inter = _interaction(5, _leave_id(team))
+    await trv.handle_recruit_leave(inter)
+    nonce = _only_nonce(tpv)
+
+    confirm = _confirm_inter(5, nonce)
+    await tpv._confirm_exit(confirm)
+    assert confirm.response.deferred is True
+    assert order[0] == "refresh"
+    assert confirm_env["leave"] == [(team.team_id, 5)]
+
+
+@pytest.mark.asyncio
+async def test_commit_plus_interaction_error_still_syncs(
+        team_map, monkeypatch):
+    """Успешный commit + полная недоступность ответа пользователю:
+    post-commit синхронизация публичных карт всё равно запущена,
+    операция не повторяется и не превращается в ошибку."""
+    import asyncio as _aio
+    from views import team_panel_view as tpv
+    from views import team_recruit_view as trv
+    from services import squad_service as svc
+    from storage import squad_store
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    leave = AsyncMock()
+    post_sync = AsyncMock()
+    monkeypatch.setattr(team_store, "leave_team", leave)
+    monkeypatch.setattr(tpv, "_post_leave_sync", post_sync)
+    monkeypatch.setattr(squad_store, "audit", AsyncMock())
+    monkeypatch.setattr(svc, "schedule_hub_refresh", lambda g: None)
+    monkeypatch.setattr(svc, "sync_recruit_card", AsyncMock())
+    monkeypatch.setattr(svc, "active_tournament_reason",
+                        AsyncMock(return_value=None))
+
+    inter = _interaction(5, _leave_id(team))
+    await trv.handle_recruit_leave(inter)
+    nonce = _only_nonce(tpv)
+
+    confirm = _confirm_inter(5, nonce)
+
+    async def _boom(**kw):
+        raise RuntimeError("discord down")
+
+    async def _fu_boom(*a, **kw):
+        raise RuntimeError("discord down")
+
+    confirm.edit_original_response = _boom
+    confirm.followup = SimpleNamespace(send=_fu_boom)
+
+    await tpv._confirm_exit(confirm)   # не должно бросить
+    assert leave.await_count == 1
+    await _aio.sleep(0.05)             # фоновая задача отработала
+    assert post_sync.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_commit_plus_audit_error_still_succeeds(
+        team_map, monkeypatch):
+    """Сбой аудита после commit не превращает успешный выход
+    в ошибку операции."""
+    from views import team_panel_view as tpv
+    from views import team_recruit_view as trv
+    from services import squad_service as svc
+    from storage import squad_store
+
+    team = _team(name="TeamA", members=[5])
+    team_map["teams"] = {team.team_id: team}
+    leave = AsyncMock()
+    post_sync = AsyncMock()
+    monkeypatch.setattr(team_store, "leave_team", leave)
+    monkeypatch.setattr(tpv, "_post_leave_sync", post_sync)
+    monkeypatch.setattr(squad_store, "audit",
+                        AsyncMock(side_effect=RuntimeError("audit pg down")))
+    monkeypatch.setattr(svc, "schedule_hub_refresh", lambda g: None)
+    monkeypatch.setattr(svc, "sync_recruit_card", AsyncMock())
+    monkeypatch.setattr(svc, "active_tournament_reason",
+                        AsyncMock(return_value=None))
+
+    inter = _interaction(5, _leave_id(team))
+    await trv.handle_recruit_leave(inter)
+    nonce = _only_nonce(tpv)
+    confirm = _confirm_inter(5, nonce)
+    await tpv._confirm_exit(confirm)
+    assert leave.await_count == 1
+    # Пользователю показан успех, а не ошибка аудита.
+    flat = ""
+
+    def _walk(item):
+        nonlocal flat
+        c = getattr(item, "content", None)
+        if isinstance(c, str):
+            flat += c
+        for ch in getattr(item, "children", []) or []:
+            _walk(ch)
+    for e in confirm.response.edited + confirm.response.followups:
+        v = e.get("view")
+        if v is not None:
+            for ch in getattr(v, "children", []) or []:
+                _walk(ch)
+    assert "покинули" in flat
+
+
+@pytest.mark.asyncio
+async def test_disband_sync_survives_discord_outage(monkeypatch):
+    """Post-commit архивация при недоступном Discord: ошибки
+    глотаются, удаление команды не повторяется."""
+    from views import team_panel_view as tpv
+    from services import squad_service as svc
+
+    team = _team()
+    team.recruitment_channel_id = 555
+    team.recruitment_message_id = 666
+    monkeypatch.setattr(svc, "schedule_hub_refresh", lambda g: None)
+
+    class _Chan:
+        async def fetch_message(self, mid):
+            raise RuntimeError("discord 500")
+
+    guild = SimpleNamespace(id=G, get_channel=lambda c: _Chan())
+    # _archive_card делает 2 попытки с sleep(2) — глушим sleep.
+    real_sleep = tpv.asyncio.sleep
+
+    async def _fast_sleep(_):
+        return None
+    monkeypatch.setattr(tpv.asyncio, "sleep", _fast_sleep)
+
+    pend = {"coords": (10, 20), "user_id": 1}
+    await tpv._post_disband_sync(guild, team, "1337", pend)  # не бросает
+    monkeypatch.setattr(tpv.asyncio, "sleep", real_sleep)
 
