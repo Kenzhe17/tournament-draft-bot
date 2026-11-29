@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS tournament_journal (
     next_attempt_at TIMESTAMPTZ,
     retry_count INTEGER NOT NULL DEFAULT 0,
     pending_components TEXT NOT NULL DEFAULT '',
+    defect_recovered_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )
@@ -59,6 +60,11 @@ _MIGRATIONS = (
     "ALTER TABLE tournament_journal "
     "ADD COLUMN IF NOT EXISTS pending_components "
     "TEXT NOT NULL DEFAULT ''",
+    # Одноразовый маркер контролируемого восстановления
+    # defect-exhausted записей: бюджет попыток выдаётся
+    # ровно один раз на запись, рестарты его не продлевают.
+    "ALTER TABLE tournament_journal "
+    "ADD COLUMN IF NOT EXISTS defect_recovered_at TIMESTAMPTZ",
 )
 
 _INDEXES = (
@@ -328,10 +334,12 @@ async def recover_defect_exhausted() -> list[dict[str, Any]]:
                 sync_status = 'retry_wait',
                 next_attempt_at = now(),
                 retry_count = 0,
+                defect_recovered_at = now(),
                 updated_at = now()
             WHERE kind = 'tournament'
               AND sync_status = 'retry_wait'
               AND retry_count >= 10
+              AND defect_recovered_at IS NULL
               AND (last_error ILIKE '%too many requests%'
                    OR last_error ILIKE '%discord 429%'
                    OR last_error ILIKE '%rate limit%'
@@ -505,10 +513,19 @@ async def set_sync(entry_id: int, sync_status: str,
 
 
 async def set_retry(entry_id: int, delay_seconds: float,
-                    last_error: str | None = None) -> None:
+                    last_error: str | None = None,
+                    attempts_floor: int | None = None) -> None:
     """Временная ошибка: статус retry_wait + время следующей
-    попытки. retry_count инкрементируется — после лимита
-    запись переходит в error (см. list_pending)."""
+    попытки.
+
+    retry_count — источник истины для бюджета попыток.
+    ``attempts_floor`` — известный сервису максимум попыток
+    ДО текущего инкремента (in-memory счётчик может быть
+    больше PG после PG-outage). Атомарно:
+    ``retry_count = GREATEST(текущее_в_БД, floor) + 1`` —
+    устаревший снимок get_main не может занизить счётчик,
+    а параллельная запись с бóльшим значением не затирается.
+    """
     from storage.db import get_pool
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -520,11 +537,44 @@ async def set_retry(entry_id: int, delay_seconds: float,
                 last_error = $2,
                 next_attempt_at = now() + make_interval(
                     secs => $3::double precision),
-                retry_count = retry_count + 1,
+                retry_count = CASE WHEN $4::int IS NULL
+                    THEN retry_count + 1
+                    ELSE GREATEST(retry_count, $4) + 1 END,
                 updated_at = now()
             WHERE id = $1
             """,
             entry_id, last_error, float(delay_seconds),
+            attempts_floor,
+        )
+
+
+async def set_error(entry_id: int, last_error: str,
+                    attempts: int | None = None) -> None:
+    """Переход в 'error' с сохранением финального счётчика
+    попыток: ``retry_count = GREATEST(текущее, attempts)``.
+
+    Без этого запись, исчерпавшая бюджет по in-memory
+    счётчику (PG отставал), в БД сохранила бы заниженный
+    retry_count — и после рестарта получила бы лишние
+    попытки.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        await conn.execute(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'error',
+                last_error = $2,
+                next_attempt_at = NULL,
+                retry_count = CASE WHEN $3::int IS NULL
+                    THEN retry_count
+                    ELSE GREATEST(retry_count, $3) END,
+                updated_at = now()
+            WHERE id = $1
+            """,
+            entry_id, (last_error or "")[:400], attempts,
         )
 
 

@@ -318,3 +318,74 @@ async def test_cooldown_does_not_consume_attempts(pg_pool):
     row = await store.get_main(tid)
     assert row["retry_count"] == 7
     assert row["sync_status"] == "retry_wait"
+
+
+# ---------------------------------------------------------------------------
+# 6. Атомарный retry_count: PG-outage не теряет in-memory бюджет
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_atomic_retry_count_survives_pg_outage(pg_pool):
+    """Сценарий из ревью: PG retry_count=4, in-memory attempts=8
+    (4 попытки сгорели пока PG был недоступен и set_retry
+    падал). Следующая попытка атомарно сохраняет 9, после
+    «рестарта» восстанавливается 9, следующая ошибка
+    исчерпывает бюджет → error с финальным счётчиком 10."""
+    tid = "g1_t_atomic"
+    await _main(tid, rc=4)
+    # Имитируем: 4 записи попыток в PG + 4 потерянных в outage.
+    jn._RETRY_ATTEMPTS[tid] = 8
+
+    exc = jn._RetryableJournalError("discord 429")
+    exc.retry_after = 1.0  # type: ignore[attr-defined]
+    result = await jn._schedule_retry(tid, exc)
+    assert result == "retry_wait"
+
+    row = await store.get_main(tid)
+    # GREATEST(4, 8) + 1 = 9 — не 5 (наивный +1) и не 8.
+    assert row["retry_count"] == 9
+    assert jn._RETRY_ATTEMPTS[tid] == 9
+
+    # «Рестарт»: in-memory очищен, deferred poll берёт PG.
+    jn._RETRY_ATTEMPTS.clear()
+    await jn._poll_deferred_retries()
+    assert jn._RETRY_ATTEMPTS.get(tid) == 9
+
+    # Следующая ошибка: attempts = 9 + 1 = 10 = лимит → error.
+    result = await jn._schedule_retry(tid, exc)
+    assert result == "error"
+    row = await store.get_main(tid)
+    assert row["sync_status"] == "error"
+    assert row["retry_count"] == 10  # финальный счётчик сохранён
+    assert "retry limit" in (row["last_error"] or "")
+
+
+@pytest.mark.asyncio
+async def test_defect_recovery_budget_once_ever(pg_pool):
+    """recover_defect_exhausted выдаёт новый бюджет ровно
+    один раз на запись — метка defect_recovered_at
+    персистентна, рестарты её не сбрасывают."""
+    tid = "g1_t_once"
+    await _main(tid, rc=12,
+                last_error="Too many requests. Retry in 1.0s.")
+
+    rows = await store.recover_defect_exhausted()
+    assert [str(r["tournament_id"]) for r in rows] == [tid]
+    row = await store.get_main(tid)
+    assert row["retry_count"] == 0
+    assert row["defect_recovered_at"] is not None
+
+    # Бюджет снова исчерпан (имитация 10 новых сбоев).
+    async with (await dbmod.get_pool()).acquire() as conn:
+        await conn.execute(
+            "UPDATE tournament_journal SET retry_count = 12 "
+            "WHERE tournament_id = $1", tid)
+
+    # «Рестарт» + повторный recover — записи НЕТ в выдаче:
+    # метка сохранилась, второго бюджета не будет.
+    rows2 = await store.recover_defect_exhausted()
+    assert rows2 == []
+    row = await store.get_main(tid)
+    assert row["retry_count"] == 12  # счётчик не тронут
+    assert row["sync_status"] == "retry_wait"

@@ -426,3 +426,56 @@ async def test_permit_releases_semaphore_on_error(monkeypatch):
     # 0.2с cooldown — обе задачи в итоге выполнились.
     assert len(calls_list) == 2
     assert sum(1 for r in results if isinstance(r, str)) == 1
+
+
+# ---------------------------------------------------------------------------
+# 6. Retry-After: невалидные значения → безопасный fallback, ошибка не
+#    маскируется
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad", [None, "", "abc", "nan", "inf",
+                                 "-inf", "-5", "0", "  "])
+def test_note_rate_limit_invalid_retry_after_fallback(monkeypatch, bad):
+    """Любой некорректный Retry-After → fallback 5с паузы;
+    _note_rate_limit никогда не бросает и не маскирует
+    исходное исключение Discord."""
+    clock = _MockClock(monkeypatch)
+    headers = {}
+    if bad is not None:
+        headers["Retry-After"] = bad
+    resp = NS(status=429, reason="Too Many Requests",
+              headers=headers)
+    exc = discord.HTTPException(resp, "rate limited")
+
+    jn._note_rate_limit(exc)  # не должен бросить
+
+    # fallback = 5с + 0.25 буфер
+    assert 5.0 < jn._BG_PAUSE_UNTIL - clock.now <= 5.3
+
+
+def test_note_rate_limit_valid_retry_after(monkeypatch):
+    """Корректный Retry-After соблюдается полностью."""
+    clock = _MockClock(monkeypatch)
+    resp = NS(status=429, reason="Too Many Requests",
+              headers={"Retry-After": "300"})
+    jn._note_rate_limit(discord.HTTPException(resp, "rl"))
+    assert jn._BG_PAUSE_UNTIL - clock.now >= 300.0
+
+
+@pytest.mark.asyncio
+async def test_permit_reraises_original_exception(monkeypatch):
+    """Исключение внутри _bg_permit пробрасывается как есть:
+    тип и объект сохраняются, cooldown при этом выставлен."""
+    clock = _MockClock(monkeypatch)
+    resp = NS(status=429, reason="Too Many Requests",
+              headers={"Retry-After": "not-a-number"})
+    orig = discord.HTTPException(resp, "masked?")
+
+    async def _discord(i):
+        raise orig
+
+    calls, results = await _concurrent_permits(clock, _discord, n=1)
+    assert len(results) == 1
+    assert results[0] is orig  # исходная ошибка не замаскирована
+    assert jn._BG_PAUSE_UNTIL > clock.now  # cooldown всё же встал

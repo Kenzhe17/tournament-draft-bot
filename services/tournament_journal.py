@@ -298,7 +298,7 @@ def _note_rate_limit(exc: BaseException) -> None:
         _BG_PAUSE_UNTIL = until
         logger.warning(
             "journal: Discord 429 — фоновые операции журнала "
-            "на паузе %.1fs (retry_after=%.1f)", pause, float(retry))
+            "на паузе %.1fs (retry_after=%.1f)", pause, retry_f)
 
 
 _PHASE_LABELS = {
@@ -1728,15 +1728,22 @@ async def _schedule_retry(tournament_id: str, exc: Exception) -> str:
             _RETRY_ATTEMPTS.get(tid, 0), pg_rc) + 1
         _RETRY_ATTEMPTS[tid] = attempts
         delay = _retry_delay(attempts, retry_after)
+        # floor = максимум попыток ДО текущего инкремента:
+        # set_retry атомарно сохранит GREATEST(db, floor)+1 —
+        # in-memory счётчик, накопленный за время PG-outage,
+        # не теряется и не «сгорает» при записи.
+        floor = attempts - 1
         try:
             if attempts >= _RETRY_MAX_ATTEMPTS:
-                await journal_store.set_sync(
-                    int(main["id"]), "error",
-                    f"retry limit: {str(exc)[:300]}")
+                await journal_store.set_error(
+                    int(main["id"]),
+                    f"retry limit: {str(exc)[:300]}",
+                    attempts=attempts)
                 _RETRY_ATTEMPTS.pop(tid, None)
                 return "error"
             await journal_store.set_retry(
-                int(main["id"]), delay, str(exc)[:400])
+                int(main["id"]), delay, str(exc)[:400],
+                attempts_floor=floor)
         except Exception as store_exc:  # noqa: BLE001
             # PG отвалился между get_main и записью — in-memory
             # retry всё равно планируем ниже.
