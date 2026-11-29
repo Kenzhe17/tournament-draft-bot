@@ -84,3 +84,12 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - `staging/e2e-all`, `audit/release-integration`, `release/rc1-stabilization` — содержат только уже интегрированные коммиты + cherry-pick 71e05a2 (json_store mtime fail-closed, перенесён)
 - `staging/railway-test*`, `perf/ocr-speed` — OCR/PNG staging, out of scope
 - `wip/events-history-kz-preserved` — WIP викторины истории КЗ, НЕ включать в релиз
+
+## Итог
+
+- Integration HEAD: см. `git rev-parse HEAD`
+- Release PR: https://github.com/Kenzhe17/tournament-draft-bot/pull/62 (base: feat/classic-riz3-cv2)
+- Локальный suite: 2281 passed, 7 skipped (pytest tests/), panel-build OK
+- docker-build/docker-smoke: локально недоступно (нет docker) — проверит CI PR #62
+- Staging E2E: не выполнялся — нет изолированного Discord/PG/Redis окружения; ручные проверки перечислены в финальном отчёте
+- Production НЕ изменён. Merge/deploy — только после разрешения владельца.
