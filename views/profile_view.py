@@ -294,7 +294,7 @@ async def handle_profile_stats(
     # Ранний ACK: у Discord 3с на первый ответ, а fetch_member /
     # fetch_user / collect_profile_data — сетевые запросы.
     if not interaction.response.is_done():
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
     member = guild.get_member(user_id)
     if member is None:
         try:
