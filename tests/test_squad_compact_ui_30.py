@@ -416,6 +416,48 @@ async def test_public_card_exactly_three_buttons():
     assert labels == {"Вступить", "Управление", "Выйти"}
 
 
+def _iter_json(node):
+    """Все dict-узлы сериализованного layout."""
+    if isinstance(node, dict):
+        yield node
+        for v in node.values():
+            yield from _iter_json(v)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_json(item)
+
+
+@pytest.mark.asyncio
+async def test_public_card_native_separators_no_text_dividers():
+    """Публичная карточка: текстовые линии «────» заменены
+    нативными Separator (type 14), контент разбит на отдельные
+    TextDisplay. То же для карточки без кнопок (посторонним)."""
+    from views.team_recruit_view import (
+        render_recruit_card, render_team_info_view)
+
+    team = _team(join_mode=JOIN_OPEN, recruiting=True, members=[2],
+                 description="desc")
+    for render in (render_recruit_card, render_team_info_view):
+        view = await render(None, team, {"avg_sr": 7.4})
+        nodes = list(_iter_json(view.to_components()))
+
+        texts = [n.get("content", "") for n in nodes
+                 if n.get("type") == 10]
+        joined = "\n".join(texts)
+        assert "─" not in joined
+
+        seps = [n for n in nodes if n.get("type") == 14]
+        # линия под заголовком + 2 между блоками тела
+        assert len(seps) == 3
+        assert all(s.get("divider") is True for s in seps)
+
+        # шапка (состав/SR/набор) и ростер — разные TextDisplay
+        assert any("**Состав:**" in t for t in texts)
+        assert any("Свободное место" in t for t in texts)
+        assert not any("**Состав:**" in t and "Свободное место" in t
+                       for t in texts)
+
+
 # ----------------------------------------------------------------------
 # P0 — Confirmation Integrity: nonce-изоляция pending-операций
 # ----------------------------------------------------------------------
