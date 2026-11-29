@@ -1266,17 +1266,23 @@ class CoinDropCog(commands.Cog):
         return lock
 
     async def _refresh_channel(self, channel):
-        """Свежий слепок канала через Discord API — кешированный
-        ``channel.slowmode_delay`` может быть устаревшим
-        (ручное изменение админом / другой процесс)."""
+        """Свежий слепок канала через Discord API для решений
+        slowmode. Кеш НЕ используется и не подставляется при
+        сбое: устаревший ``slowmode_delay`` привёл бы к
+        неверному ``slowmode_original`` или ложному
+        «админ изменил» при restore. None — актуальное
+        состояние получить не удалось (обязательство
+        остаётся pending, решение откладывается на retry)."""
         guild = getattr(channel, "guild", None)
         fetch = getattr(guild, "fetch_channel", None)
         if fetch is None:
-            return channel
+            return None
         try:
             return await fetch(channel.id)
         except Exception:
-            return channel
+            logger.warning("channel refresh failed id=%s",
+                           getattr(channel, "id", "?"))
+            return None
 
     async def _notify_admin(self, text: str) -> None:
         """Уведомить владельца бота о длительном сбое
@@ -1339,7 +1345,15 @@ class CoinDropCog(commands.Cog):
         async with self._channel_lock(gid, cid):
             try:
                 # Актуальный слепок канала (кеш может врать).
+                # Без него нельзя сохранять original и нельзя
+                # доверять решению о восстановлении.
                 channel = await self._refresh_channel(channel)
+                if channel is None:
+                    logger.warning(
+                        "slowmode apply skipped id=%s — fresh "
+                        "channel state unavailable",
+                        session.event_id)
+                    return
                 guild = getattr(channel, "guild", None)
                 me = getattr(guild, "me", None) \
                     if guild is not None else None
@@ -1358,12 +1372,17 @@ class CoinDropCog(commands.Cog):
                 # Сначала гасим чужие незавершённые
                 # slowmode-обязательства этого канала — иначе
                 # новый ивент сохранил бы как «исходный»
-                # временный slowmode=5 предыдущего.
+                # временный slowmode=5 предыдущего. Список не
+                # прочитался — применять НЕЛЬЗЯ: не знаем,
+                # какие обязательства ещё висят.
                 try:
                     pending = await event_store \
                         .list_slowmode_pending()
                 except Exception:
-                    pending = []
+                    logger.exception(
+                        "slowmode pending list failed id=%s — "
+                        "apply skipped", session.event_id)
+                    return
                 # Новые обязательства первыми: исходное значение
                 # самого старого события — истинный baseline
                 # канала, применяется последним.
@@ -1371,24 +1390,64 @@ class CoinDropCog(commands.Cog):
                     pending or [],
                     key=lambda r: str(r.get("created_at") or ""),
                     reverse=True)
+                drain_failed = False
                 for row in pending:
                     try:
-                        if int(row.get("guild_id") or -1) == gid \
-                                and int(row.get("channel_id")
-                                        or -1) == cid \
-                                and str(row.get("event_id")) \
-                                != session.event_id:
-                            await self._restore_slowmode_row_inner(
-                                row)
+                        if int(row.get("guild_id") or -1) != gid \
+                                or int(row.get("channel_id")
+                                       or -1) != cid \
+                                or str(row.get("event_id")) \
+                                == session.event_id:
+                            continue
+                        # Актуальное состояние обязательства
+                        # перечитываем из PG — строка из списка
+                        # могла устареть (parallel finish).
+                        fresh = await event_store.get(
+                            str(row.get("event_id") or ""))
+                        if fresh is None:
+                            continue
+                        res = await self._restore_slowmode_row_inner(
+                            fresh)
+                        if res == "retry":
+                            drain_failed = True
                     except Exception:
                         logger.exception(
                             "pending slowmode drain failed "
                             "id=%s", (row or {}).get("event_id"))
+                        drain_failed = True
+                if drain_failed:
+                    # Хоть одно обязательство канала не
+                    # погашено — новый slowmode НЕ применяем:
+                    # иначе перезапишем чужое восстановление
+                    # или запомним неверный original. Ивент
+                    # продолжает работать без slowmode.
+                    logger.warning(
+                        "slowmode apply skipped id=%s — "
+                        "pending obligation not restored",
+                        session.event_id)
+                    return
                 # Свежее значение ПОСЛЕ drain — не наследуем
                 # чужой временный slowmode.
                 channel = await self._refresh_channel(channel)
-                original = int(getattr(channel, "slowmode_delay",
-                                       0) or 0)
+                if channel is None:
+                    logger.warning(
+                        "slowmode apply skipped id=%s — fresh "
+                        "channel state unavailable after drain",
+                        session.event_id)
+                    return
+                current = int(getattr(channel, "slowmode_delay",
+                                      0) or 0)
+                if current >= _EVENT_SLOWMODE_SECONDS:
+                    # Уже ≥5с (админ или другое событие) —
+                    # НЕ уменьшаем и обязательство не создаём:
+                    # канал и так ограничен не слабее нужного.
+                    logger.info(
+                        "slowmode apply skipped id=%s — "
+                        "current=%s >= %s",
+                        session.event_id, current,
+                        _EVENT_SLOWMODE_SECONDS)
+                    return
+                original = current
                 ok = await event_store.set_slowmode(
                     session.event_id, original,
                     _EVENT_SLOWMODE_SECONDS)
@@ -1396,6 +1455,23 @@ class CoinDropCog(commands.Cog):
                     logger.warning("slowmode backup failed "
                                    "id=%s — skip",
                                    session.event_id)
+                    return
+                # Гонка «мгновенный ответ»: событие могло
+                # завершиться между send карточки и применением
+                # slowmode. set_slowmode пишет только в
+                # state='active'; если уже finished — канал не
+                # трогаем, обязательство закроет свипер.
+                try:
+                    fresh = await event_store.get(
+                        session.event_id)
+                except Exception:
+                    fresh = None
+                if fresh is None or \
+                        fresh.get("state") != "active":
+                    logger.info(
+                        "slowmode apply aborted id=%s — event "
+                        "state=%s", session.event_id,
+                        (fresh or {}).get("state"))
                     return
                 try:
                     await channel.edit(
@@ -1406,6 +1482,27 @@ class CoinDropCog(commands.Cog):
                     # пометит done, исходное не пострадает.
                     logger.warning("slowmode set failed id=%s",
                                    session.event_id)
+                    return
+                # Событие могло завершиться МЕЖДУ проверкой
+                # state и edit — тогда restore уже прошёл и
+                # slowmode=5 остался бы висеть. Закрываем
+                # гонку детерминированно: перечитываем state
+                # и при завершении сразу восстанавливаем
+                # (мы внутри channel lock — inner напрямую).
+                try:
+                    fresh2 = await event_store.get(
+                        session.event_id)
+                except Exception:
+                    fresh2 = None
+                if fresh2 is not None and \
+                        fresh2.get("state") != "active":
+                    try:
+                        await self._restore_slowmode_row_inner(
+                            fresh2)
+                    except Exception:
+                        logger.exception(
+                            "post-edit slowmode restore "
+                            "failed id=%s", session.event_id)
             except Exception:
                 logger.exception("slowmode apply error id=%s",
                                  session.event_id)
@@ -1444,7 +1541,20 @@ class CoinDropCog(commands.Cog):
                 and time.time() < nxt:
             return "retry"
         async with self._channel_lock(gid, cid):
-            return await self._restore_slowmode_row_inner(row)
+            # Под lock'ом перечитываем обязательство из PG:
+            # переданная строка могла устареть (parallel
+            # finish/mark_slowmode_done между fetch и lock).
+            # Ошибка чтения — НЕ восстанавливаем по устаревшим
+            # данным: обязательство остаётся pending.
+            try:
+                fresh = await event_store.get(eid)
+            except Exception:
+                logger.warning("slowmode row re-read failed "
+                               "id=%s — retry", eid)
+                return "retry"
+            if fresh is None:
+                return "done"
+            return await self._restore_slowmode_row_inner(fresh)
 
     async def _restore_slowmode_row_inner(self, row: dict) -> str:
         """Одна попытка восстановления по строке события.
@@ -1479,8 +1589,13 @@ class CoinDropCog(commands.Cog):
             if channel is None:
                 self._slowmode_fail(eid, False)
                 return "retry"
-            # Актуальное состояние через API, не кеш.
+            # Актуальное состояние через API, не кеш. Без
+            # свежего слепка решение о restore принимать
+            # нельзя — обязательство остаётся pending.
             channel = await self._refresh_channel(channel)
+            if channel is None:
+                self._slowmode_fail(eid, False)
+                return "retry"
             current = int(getattr(channel, "slowmode_delay", 0)
                           or 0)
             if current != applied:
@@ -1673,22 +1788,35 @@ class CoinDropCog(commands.Cog):
         embed.set_footer(text=_result_marker(session.event_id))
         return embed
 
-    async def _find_result_message(self, channel, event_id: str):
+    async def _find_result_message(self, channel, event_id: str,
+                                   after) -> "discord.Message | None":
         """Найти уже опубликованный embed результата по
         уникальному маркеру ``se2res:{eid}`` в истории канала.
         Покрывает случай «send успешен, result_message_id не
-        сохранился» — повторная публикация не нужна."""
+        сохранился» — повторная публикация не нужна.
+
+        ``after`` — нижняя граница поиска (datetime): скан
+        пагинируется от новых сообщений до события, жёсткого
+        лимита в 100 сообщений нет. Ошибки Discord API
+        НЕ проглатываются — вызывающий различает «не
+        нашли» (None → можно слать) и «не смогли проверить»
+        (исключение → публикация откладывается)."""
         marker = _result_marker(event_id)
-        try:
-            async for m in channel.history(limit=100):
-                for e in getattr(m, "embeds", None) or []:
-                    footer = getattr(e, "footer", None)
-                    if footer is not None and \
-                            getattr(footer, "text", None) == marker:
-                        return m
-        except Exception:
-            logger.warning("result marker scan failed id=%s",
-                           event_id)
+        bot_id = getattr(getattr(self.bot, "user", None),
+                         "id", None)
+        async for m in channel.history(limit=None, after=after):
+            author = getattr(m, "author", None)
+            # Только сообщения ЭТОГО бота: чужой embed с
+            # совпадающим футером не должен считаться
+            # опубликованным результатом.
+            if bot_id is None or \
+                    getattr(author, "id", None) != bot_id:
+                continue
+            for e in getattr(m, "embeds", None) or []:
+                footer = getattr(e, "footer", None)
+                if footer is not None and \
+                        getattr(footer, "text", None) == marker:
+                    return m
         return None
 
     async def _announce_chat_result(
@@ -1711,11 +1839,14 @@ class CoinDropCog(commands.Cog):
         if embed is None:
             return
         eid = session.event_id
+        # Owner детерминирован: pid уникален среди ЖИВЫХ
+        # процессов (мертвый не может publish), TTL lease
+        # покрывает переиспользование pid после рестарта.
+        owner = f"pid{os.getpid()}:{eid}"
         # Durable claim: один издатель результата на событие.
         try:
             claimed = await event_store.claim_result_post(
-                eid, f"pid{os.getpid()}:{time.time_ns()}",
-                ttl_s=300)
+                eid, owner, ttl_s=300)
         except Exception:
             logger.exception("result claim failed id=%s", eid)
             return
@@ -1724,11 +1855,12 @@ class CoinDropCog(commands.Cog):
         try:
             # Актуальный id перед отправкой: параллельный
             # финализатор мог уже опубликовать результат.
-            try:
-                row = await event_store.get(eid)
-            except Exception:
-                row = None
-            mid = (row or {}).get("result_message_id")
+            # Ошибка чтения PG — НЕ публикуем: без актуального
+            # состояния дедупликация не гарантирована.
+            row = await event_store.get(eid)
+            if row is None:
+                return
+            mid = row.get("result_message_id")
             if mid is not None:
                 return
             channel = await self._resolve_channel(session)
@@ -1737,14 +1869,41 @@ class CoinDropCog(commands.Cog):
                                "id=%s", eid)
                 return
             # Send прошёл, а id не сохранился — ищем embed
-            # по маркеру вместо повторной отправки.
-            found = await self._find_result_message(channel, eid)
+            # по маркеру вместо повторной отправки. Ошибка
+            # сканирования истории пробрасывается наверх:
+            # «не нашли» и «не смогли посмотреть» — разные
+            # исходы, при ошибке отправлять нельзя.
+            after = datetime.fromtimestamp(
+                max(0.0, float(session.start_ts) - 300.0),
+                timezone.utc)
+            found = await self._find_result_message(
+                channel, eid, after)
             if found is not None:
                 try:
                     await event_store.set_result_message_id(
                         eid, found.id)
                 except Exception:
                     pass
+                return
+            # Claim мог истечь и быть перехвачен другим
+            # процессом за время сканирования — перепроверяем
+            # владельца и актуальный mid НЕПОСРЕДСТВЕННО
+            # перед send.
+            row2 = await event_store.get(eid)
+            if row2 is None:
+                return
+            if row2.get("result_message_id") is not None:
+                return
+            claim = (_json_field(row2, "result") or {}) \
+                .get("result_claim") or {}
+            try:
+                claim_until = float(claim.get("until") or 0)
+            except (TypeError, ValueError):
+                claim_until = 0.0
+            if str(claim.get("owner")) != owner or \
+                    claim_until <= time.time():
+                logger.info("result claim lost before send "
+                            "id=%s", eid)
                 return
             winners = [int(w) for w in
                        outcome.get("winners") or []]
