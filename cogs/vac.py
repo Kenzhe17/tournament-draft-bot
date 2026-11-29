@@ -111,7 +111,14 @@ class VacsView(discord.ui.LayoutView):
             page = int(interaction.data["custom_id"].rsplit(":", 1)[1])
         except Exception:
             return
-        rows = await vac_service.list_active_vacs(self.guild_id)
+        try:
+            rows = await vac_service.list_active_vacs(self.guild_id)
+        except vac_service.VacCheckUnavailable:
+            await interaction.response.send_message(
+                "Хранилище VAC временно недоступно — повторите через минуту.",
+                ephemeral=True,
+            )
+            return
         await interaction.response.edit_message(
             view=VacsView(self.guild_id, rows, page),
             allowed_mentions=discord.AllowedMentions.none(),
@@ -264,7 +271,14 @@ class VacCog(commands.Cog):
             return
 
         guild_id = interaction.guild.id
-        existing = await vac_service.get_active_vac(guild_id, player.id)
+        try:
+            existing = await vac_service.get_active_vac(guild_id, player.id)
+        except vac_service.VacCheckUnavailable:
+            await interaction.response.send_message(
+                "Хранилище VAC временно недоступно — повторите через минуту.",
+                ephemeral=True,
+            )
+            return
         if existing is not None:
             ts = int(existing["expires_at"].timestamp())
             await interaction.response.send_message(
@@ -377,7 +391,14 @@ class VacCog(commands.Cog):
         if interaction.guild is None:
             return
 
-        rows = await vac_service.list_active_vacs(interaction.guild.id)
+        try:
+            rows = await vac_service.list_active_vacs(interaction.guild.id)
+        except vac_service.VacCheckUnavailable:
+            await interaction.response.send_message(
+                "Хранилище VAC временно недоступно — повторите через минуту.",
+                ephemeral=True,
+            )
+            return
         if player is not None:
             rows = [r for r in rows if int(r["user_id"]) == player.id]
         if not rows:
