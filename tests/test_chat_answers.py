@@ -18,6 +18,7 @@ import discord
 import pytest
 
 from cogs import coin_drop
+from services import event_card_ui
 
 
 # ------------------------------------------------------------ fakes
@@ -41,9 +42,13 @@ class _Chan:
 
     async def send(self, **kw):
         emb = kw.get("embed")
+        view = kw.get("view")
         m = SimpleNamespace(
             id=1000 + len(self.sent), edit=AsyncMock(),
-            embeds=[emb] if emb is not None else [], **kw)
+            embeds=[emb] if emb is not None else [],
+            components=list(
+                getattr(view, "children", None) or []),
+            **kw)
         self.sent.append(m)
         return m
 
@@ -403,25 +408,25 @@ def test_chat_card_no_button_and_instructions():
                     config={"number": 3,
                             "answer_mode": "chat"})
     s.message = None
-    view = coin_drop._build_view(s)
-    # кнопок нет
-    assert all(getattr(i, "custom_id", "") == ""
-               for i in getattr(view, "children", []))
-    embed = coin_drop._build_card(s)
-    desc = embed.description
-    assert "прямо в чат" in desc
-    assert "неограниченно" in desc
+    view = event_card_ui.active_view(s)
+    # кнопок нет — ответ сообщением в чат
+    assert not list(event_card_ui.iter_buttons(view))
+    text = "\n".join(event_card_ui.iter_texts(view))
+    assert "чат" in text
+    assert "Без лимита попыток" in text
     # ответ не раскрывается до завершения
-    assert "Правильный ответ" not in desc
+    assert "Правильный ответ" not in text
+    # recovery-маркер карточки сохранён
+    assert f"se2:{s.event_id}" in text
 
 
 def test_legacy_modal_card_keeps_button():
     """Старый формат (без answer_mode) — кнопка «Ответить»."""
     s, _ = _session(game="guess_number",
                     config={"number": 3})  # нет answer_mode
-    view = coin_drop._build_view(s)
-    ids = [getattr(i, "custom_id", "")
-           for i in getattr(view, "children", [])]
+    view = event_card_ui.active_view(s)
+    ids = [getattr(b, "custom_id", "")
+           for b in event_card_ui.iter_buttons(view)]
     assert any("answer" in i for i in ids)
 
 
