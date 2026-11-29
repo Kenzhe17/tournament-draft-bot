@@ -160,8 +160,10 @@ def _personal_lines(data: dict) -> list[str]:
     return lines
 
 
-def _profile_body(data: dict) -> str:
-    """Текст основной карточки: ранг/уровень → ELO → XP → статы."""
+def _profile_blocks(data: dict) -> list[str]:
+    """Текстовые блоки основной карточки: ранг/уровень → ELO → XP →
+    статы → экономика. Разделители между блоками — нативные
+    discord.ui.Separator через view.sep(), не текстовые линии."""
     from config import get_emoji
 
     elo = data.get("elo", 0)
@@ -171,15 +173,16 @@ def _profile_body(data: dict) -> str:
     xp_text = (f"{_fmt_num(xp)} / {_fmt_num(xp_next)} XP"
                if xp_next else "MAX")
 
-    lines = [
+    top = [
         f"{_esc(data.get('rank_name', '—'))} · Уровень {data.get('level', 1)}",
         f"**{_fmt_num(elo)} ELO** `{_fmt_delta(elo_delta)}`",
         _xp_bar(xp, xp_next),
         xp_text,
     ]
-    lines += _personal_lines(data)
-    lines += [
-        "────────────────",
+    top += _personal_lines(data)
+
+    return [
+        "\n".join(top),
         (f"{_fmt_ratio(data.get('skill_rating', 0))} SR · "
          f"{_fmt_ratio(data.get('kd', 0))} K/D · "
          f"{_fmt_ratio(data.get('winrate', 0))}% WR"),
@@ -191,12 +194,10 @@ def _profile_body(data: dict) -> str:
          f"{_plural(data.get('losses', 0), 'поражение', 'поражения', 'поражений')}"),
         (f"{_fmt_ratio(data.get('avg_kills', 0))} AVG Kills · "
          f"{_fmt_num(data.get('max_kills', 0))} Max Kills"),
-        "────────────────",
         (f"{get_emoji('money') or '💰'} {_fmt_num(data.get('balance', 0))} · "
          f"{get_emoji('star') or '⭐'} {data.get('reputation', 0)} REP · "
          f"{get_emoji('sword') or '🎒'} {_fmt_num(data.get('items', 0))}"),
     ]
-    return "\n".join(lines)
 
 
 async def build_profile_layout(
@@ -208,7 +209,7 @@ async def build_profile_layout(
 
     data = await collect_profile_data(guild, user)
     name = _esc(data["name"])
-    body = _profile_body(data)
+    blocks = _profile_blocks(data)
 
     view = DesignView(title=name, timeout=180)
 
@@ -216,12 +217,18 @@ async def build_profile_layout(
     if avatar_url:
         view.component(
             discord.ui.Section(
-                discord.ui.TextDisplay(content=body),
+                discord.ui.TextDisplay(content=blocks[0]),
                 accessory=discord.ui.Thumbnail(media=avatar_url),
             )
         )
     else:
-        view.text(body)
+        view.text(blocks[0])
+
+    view.sep()
+    for block in blocks[1:4]:
+        view.text(block)
+    view.sep()
+    view.text(blocks[4])
 
     view.row(
         discord.ui.Button(
