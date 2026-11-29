@@ -9,13 +9,34 @@ from utils.design import compose
 from discord import app_commands
 from discord.ext import commands
 
-from config import BR_ROLE_ID, BR_ROOM_CHANNEL_ID
+from config import (BOT_OWNER_ID, BR_ROLE_ID, BR_ROOM_CHANNEL_ID,
+                    BR_TEST_ENABLED, BR_TEST_GUILD_IDS)
 from models.br_tournament import (BRFormat, BRTournamentFormation,
                                   BRTournamentPhase, br_format_rules)
 from storage.br_store import br_store
 from utils.embeds import replace_emojis
 from views.br_view import (BR_ADMIN_DENIED, BRCardView, can_manage_br,
                            public_embed, get_br_lock)
+
+BR_TEST_DENIED = ("Тестовые BR доступны только владельцу бота "
+                  "на staging-окружении.")
+
+
+def _br_test_env_ok(interaction: discord.Interaction) -> bool:
+    """Разрешённое тестовое окружение: флаг + allowlist гильдий.
+
+    Одного BR_TEST_ENABLED недостаточно — guild_id обязан входить
+    в BR_TEST_GUILD_IDS (staging-серверы), иначе флаг на production
+    всё равно не откроет тест-инструменты.
+    """
+    return bool(BR_TEST_ENABLED
+                and interaction.guild_id in BR_TEST_GUILD_IDS)
+
+
+def _br_test_actor_ok(interaction: discord.Interaction) -> bool:
+    """test-инструменты BR: только владелец бота на staging."""
+    return (interaction.user.id == BOT_OWNER_ID
+            and _br_test_env_ok(interaction))
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -40,6 +61,17 @@ class BRCog(commands.Cog):
     async def cog_load(self) -> None:
         """Вложить /tournament br в живую группу tournament + биндинг."""
         from cogs.groups import bind_commands
+
+        # test_fill/test_teams/test_stats регистрируются только при
+        # BR_TEST_ENABLED=1 (staging). При выключенном флаге команды
+        # не попадают в дерево Discord — но runtime-проверка
+        # _br_test_actor_ok в самих командах остаётся обязательной.
+        if not BR_TEST_ENABLED:
+            for name in ("test_fill", "test_teams", "test_stats"):
+                try:
+                    br_group.remove_command(name)
+                except Exception:
+                    pass
 
         tourney = self.bot.tree.get_command("tournament")
         if isinstance(tourney, app_commands.Group) and br_group.parent is None:
@@ -82,6 +114,12 @@ class BRCog(commands.Cog):
         # Discord Administrator — проверяется при каждом вызове.
         if not can_manage_br(interaction.user, interaction.guild):
             await interaction.response.send_message(BR_ADMIN_DENIED,
+                                                    ephemeral=True)
+            return
+        # test=true — только владелец бота на разрешённом staging:
+        # admin-доступ к реальным турнирам не открывает тест-инструменты.
+        if test and not _br_test_actor_ok(interaction):
+            await interaction.response.send_message(BR_TEST_DENIED,
                                                     ephemeral=True)
             return
 
@@ -210,8 +248,8 @@ class BRCog(commands.Cog):
     @br_group.command(name="test_fill", description="Заполнить BR ботами (только тестовый BR)")
     async def br_test(self, interaction: discord.Interaction) -> None:
         """Заполнить BR турнир ботами для тестирования."""
-        if not can_manage_br(interaction.user, interaction.guild):
-            await interaction.response.send_message(BR_ADMIN_DENIED,
+        if not _br_test_actor_ok(interaction):
+            await interaction.response.send_message(BR_TEST_DENIED,
                                                     ephemeral=True)
             return
 
@@ -251,8 +289,8 @@ class BRCog(commands.Cog):
     @br_group.command(name="test_teams", description="Заполнить BR ботами-составами (только тестовый BR)")
     async def br_test_team(self, interaction: discord.Interaction) -> None:
         """Заполнить BR турнир ботами-командами для тестирования."""
-        if not can_manage_br(interaction.user, interaction.guild):
-            await interaction.response.send_message(BR_ADMIN_DENIED,
+        if not _br_test_actor_ok(interaction):
+            await interaction.response.send_message(BR_TEST_DENIED,
                                                     ephemeral=True)
             return
 
@@ -307,8 +345,8 @@ class BRCog(commands.Cog):
     @br_group.command(name="test_stats", description="Заполнить случайную статистику BR (тестовый)")
     async def br_stats_test(self, interaction: discord.Interaction) -> None:
         """Заполнить случайную статистику для всех слотов BR турнира."""
-        if not can_manage_br(interaction.user, interaction.guild):
-            await interaction.response.send_message(BR_ADMIN_DENIED,
+        if not _br_test_actor_ok(interaction):
+            await interaction.response.send_message(BR_TEST_DENIED,
                                                     ephemeral=True)
             return
 
@@ -352,9 +390,11 @@ class BRCog(commands.Cog):
                                         by=interaction.user.id)
             br_store.set(t2)
             tournament = t2
-        await _refresh_card(interaction, tournament)
+        # ACK до сетевых правок карточки — interaction не должен
+        # висеть >3с в ожидании fetch/edit публичного сообщения.
         await interaction.response.send_message(
             replace_emojis("Случайная статистика заполнена!"), ephemeral=True)
+        await _refresh_card(interaction, tournament)
 
 
 async def _refresh_card(interaction: discord.Interaction, tournament) -> None:
