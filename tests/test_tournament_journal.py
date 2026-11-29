@@ -489,7 +489,7 @@ class _FakeJournalStore:
     async def exhaust_over_limit(self):
         return 0
 
-    async def recover_rate_limited_exhausted(self):
+    async def recover_defect_exhausted(self):
         return []
 
     async def reset_retry(self, entry_id, *, delay_seconds=0.0):

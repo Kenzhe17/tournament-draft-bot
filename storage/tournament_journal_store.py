@@ -302,14 +302,21 @@ async def exhaust_over_limit() -> int:
             return 0
 
 
-async def recover_rate_limited_exhausted() -> list[dict[str, Any]]:
+async def recover_defect_exhausted() -> list[dict[str, Any]]:
     """Сбросить retry_count только для записей, исчерпавших
-    попытки из-за дефекта обработки Discord rate-limit.
+    попытки из-за дефектов, исправленных данным hotfix'ом.
 
-    Сигнатура — last_error содержит 'too many requests' /
-    'discord 429' / 'retry after'. Записи с другими причинами
-    (permanent, 'main card publish failed' и т.п.) не трогаем.
-    Возвращает восстановленные записи для постановки в очередь.
+    Сигнатуры last_error:
+    - 'too many requests' / 'discord 429' / 'rate limit' /
+      'retry limit: ... too many' — дефект Retry-After
+      (терялся/занижался → попытки сгорали на ограниченном
+      bucket);
+    - 'inconclusive' — дефект поиска карточки (scan 100
+      сообщений не находил summary/match → вечный retry).
+
+    Записи с другими причинами (permanent, 'main card publish
+    failed' и т.п.) не трогаем. Возвращает восстановленные
+    записи для постановки в очередь.
     """
     from storage.db import get_pool
     pool = await get_pool()
@@ -328,7 +335,8 @@ async def recover_rate_limited_exhausted() -> list[dict[str, Any]]:
               AND (last_error ILIKE '%too many requests%'
                    OR last_error ILIKE '%discord 429%'
                    OR last_error ILIKE '%rate limit%'
-                   OR last_error ILIKE '%retry limit:%too many%')
+                   OR last_error ILIKE '%retry limit:%too many%'
+                   OR last_error ILIKE '%inconclusive%')
             RETURNING id, tournament_id
             """,
         )

@@ -10,7 +10,7 @@ PostgreSQL остаётся источником истины для счётч�
 - retry_count >= 10: исключены из list_pending/
   list_deferred_retries, подхватываются list_exhausted_retries
   → exhaust_over_limit переводит в 'error' (не удаляя);
-- контролируемое восстановление: recover_rate_limited_exhausted
+- контролируемое восстановление: recover_defect_exhausted
   сбрасывает счётчик ТОЛЬКО для записей, исчерпавших попытки
   из-за сигнатуры rate-limit в last_error;
 - _schedule_retry считает попытки по PG retry_count;
@@ -182,29 +182,34 @@ async def test_exhausted_retries_excluded_then_swept(pg_pool):
 
 
 # ---------------------------------------------------------------------------
-# 3. Контролируемое восстановление rate-limit-exhausted
+# 3. Контролируемое восстановление defect-exhausted
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_rate_limited_exhausted_recovery(pg_pool):
-    """rc=12 + last_error 'Too many requests' → сброс в
-    retry_wait с retry_count=0; запись с другой причиной
-    ('main card publish failed') НЕ трогается."""
+async def test_defect_exhausted_recovery(pg_pool):
+    """rc>=10 + сигнатура дефекта ('Too many requests' /
+    'inconclusive') → сброс в retry_wait с retry_count=0;
+    запись с другой причиной ('main card publish failed')
+    НЕ трогается."""
     await _main("g1_t_rl", rc=12,
                 last_error="Too many requests. Retry in 200.5 "
                            "seconds.")
+    await _main("g1_t_inconclusive", rc=11,
+                last_error="summary lookup inconclusive "
+                           "for g1_t_inconclusive")
     await _main("g1_t_other", rc=11,
                 last_error="main card publish failed")
 
-    rows = await store.recover_rate_limited_exhausted()
+    rows = await store.recover_defect_exhausted()
     rec_tids = {str(r["tournament_id"]) for r in rows}
-    assert rec_tids == {"g1_t_rl"}
+    assert rec_tids == {"g1_t_rl", "g1_t_inconclusive"}
 
-    rl = await store.get_main("g1_t_rl")
-    assert rl["sync_status"] == "retry_wait"
-    assert rl["retry_count"] == 0
-    assert rl["next_attempt_at"] is not None
+    for tid in ("g1_t_rl", "g1_t_inconclusive"):
+        row = await store.get_main(tid)
+        assert row["sync_status"] == "retry_wait"
+        assert row["retry_count"] == 0
+        assert row["next_attempt_at"] is not None
     other = await store.get_main("g1_t_other")
     assert other["sync_status"] == "retry_wait"
     assert other["retry_count"] == 11  # не сброшен
@@ -212,11 +217,10 @@ async def test_rate_limited_exhausted_recovery(pg_pool):
     # Сервисный путь: восстановленные tid ставятся в очередь,
     # in-memory счётчик очищен (PG — источник истины).
     jn._RETRY_ATTEMPTS["g1_t_rl"] = 12
-    n = await jn._recover_rate_limited_exhausted()
-    # Запись уже сброшена → повторный вызов ничего не находит.
+    n = await jn._recover_defect_exhausted()
+    # Записи уже сброшены → повторный вызов ничего не находит.
     assert n == 0
-    assert jn._RETRY_ATTEMPTS.get("g1_t_rl") is None or \
-        jn._RETRY_ATTEMPTS.get("g1_t_rl") == 12
+    assert jn._RETRY_ATTEMPTS.get("g1_t_rl") == 12
 
 
 # ---------------------------------------------------------------------------

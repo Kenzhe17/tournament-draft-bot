@@ -1942,22 +1942,22 @@ async def _sweep_exhausted() -> int:
     return n
 
 
-async def _recover_rate_limited_exhausted() -> int:
+async def _recover_defect_exhausted() -> int:
     """Контролируемый сброс записей, исчерпавших попытки
-    из-за дефекта обработки Discord rate-limit.
+    из-за дефектов, исправленных этим hotfix'ом.
 
-    Дефект (Retry-After терялся/занижался до 60с) сжигал
-    retry-попытки на уже ограниченном bucket — такие записи
-    получили retry_count >= лимита не по своей вине.
-    Сброс точечный: только last_error с сигнатурой
-    rate-limit, счётчик в PG обнуляется один раз, дальше
-    запись живёт по обычным правилам. In-memory счётчики
-    очищаются — PG остаётся источником истины.
+    Дефекты: Retry-After терялся/занижался (попытки сгорали
+    на ограниченном bucket) и search-limit 100 сообщений
+    («inconclusive» — карточка не находилась в истории).
+    Сброс точечный по сигнатуре last_error в PG; счётчик
+    в PG обнуляется один раз, дальше запись живёт по
+    обычным правилам. In-memory счётчики очищаются —
+    PG остаётся источником истины.
     """
     try:
-        rows = await journal_store.recover_rate_limited_exhausted()
+        rows = await journal_store.recover_defect_exhausted()
     except Exception as exc:  # noqa: BLE001
-        logger.info("journal: rate-limit recovery failed: %s", exc)
+        logger.info("journal: defect recovery failed: %s", exc)
         return 0
     for row in rows:
         tid = str(row.get("tournament_id") or "")
@@ -1968,7 +1968,7 @@ async def _recover_rate_limited_exhausted() -> int:
         schedule_recovery(tid)
     if rows:
         logger.warning(
-            "journal: recovered %d rate-limit-exhausted "
+            "journal: recovered %d defect-exhausted "
             "records → retry_wait", len(rows))
     return len(rows)
 
@@ -2233,17 +2233,17 @@ async def recover(bot: discord.Client | None = None) -> dict[str, int]:
         stats["scheduled"] += 1
 
     # Контролируемое восстановление записей, исчерпавших
-    # попытки из-за дефекта rate-limit (до фикса Retry-After
-    # терялся → попытки сгорали на ограниченном bucket).
+    # попытки из-за дефектов, исправленных hotfix'ом
+    # (rate-limit Retry-After, search-limit inconclusive).
     # Точечно по сигнатуре last_error; остальные exhausted
     # записям ниже даст 'error' sweep worker'а.
     try:
-        stats["rate_limit_recovered"] = \
-            await _recover_rate_limited_exhausted()
+        stats["defect_recovered"] = \
+            await _recover_defect_exhausted()
     except Exception as exc:  # noqa: BLE001
-        logger.info("journal recover: rate-limit recovery "
+        logger.info("journal recover: defect recovery "
                     "failed: %s", exc)
-        stats["rate_limit_recovered"] = 0
+        stats["defect_recovered"] = 0
 
     # Отложенные retry_wait (next_attempt_at в будущем) —
     # list_pending их не возвращает, поэтому ставим в кучу
