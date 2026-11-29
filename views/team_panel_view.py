@@ -176,9 +176,7 @@ async def render_team_panel(guild: discord.Guild, team,
                                                 user_id)
 
     lines = [
-        f"## {team.team_name}",
-        "",
-        f"**Состав:** {len(members)}/{TEAM_MAX_MEMBERS}  ",
+        f"**Состав:** {len(members)}/{TEAM_MAX_MEMBERS} · "
         f"**Средний SR:** {svc.fmt_sr(avg)}  ",
         f"**Вступление:** {team.join_mode_label}",
         "",
@@ -188,7 +186,8 @@ async def render_team_panel(guild: discord.Guild, team,
         if idx < len(members):
             uid_m = members[idx]
             m = guild.get_member(uid_m)
-            name = m.display_name if m else f"<@{uid_m}>"
+            name = (discord.utils.escape_markdown(m.display_name)
+                    if m else f"<@{uid_m}>")
             try:
                 brief = await svc.player_brief(guild.id, uid_m, guild)
                 sr = svc.fmt_sr(brief.get("sr"))
@@ -201,7 +200,9 @@ async def render_team_panel(guild: discord.Guild, team,
     if notice:
         lines += ["", f"-# {notice}"]
 
-    view = DesignView(title=team.team_name[:80], accent=colors.BRAND)
+    view = DesignView(
+        title=discord.utils.escape_markdown(team.team_name)[:80],
+        accent=colors.BRAND)
     view.text("\n".join(lines)[:3900])
 
     tid = team.team_id
@@ -1527,7 +1528,8 @@ async def _do_publish(interaction: discord.Interaction,
             "опубликована — используйте /team status.", ephemeral=True)
         return
     try:
-        msg = await svc.publish_recruitment_card(bot, guild, team)
+        msg = await svc.publish_recruitment_card(
+            bot, guild, team, fallback_channel=interaction.channel)
     except Exception as exc:
         logger.warning("publish recruitment failed: %s", exc)
         await interaction.response.send_message(

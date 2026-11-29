@@ -97,8 +97,8 @@ class TeamCog(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         from services import squad_service as svc
         try:
-            msg = await svc.publish_public_card(
-                self.bot, guild, team, channel=interaction.channel)
+            msg = await svc.post_public_card(
+                guild, team, interaction.channel)
         except Exception as exc:
             logger.warning("team status publish failed: %s", exc)
             msg = None

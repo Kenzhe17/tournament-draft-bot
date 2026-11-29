@@ -218,9 +218,8 @@ class CreateTeamModal(discord.ui.Modal):
 
         # Публичная карточка команды — в текущий канал
         try:
-            await svc.publish_public_card(
-                interaction.client, guild, team,
-                channel=interaction.channel)
+            await svc.post_public_card(
+                guild, team, interaction.channel)
         except Exception as exc:
             logger.info("public card publish after create: %s", exc)
 

@@ -33,14 +33,19 @@ async def _team_or_none(team_id: str):
 
 
 def _join_hint(team) -> str:
-    """Краткий способ вступления для публичной карточки."""
-    if team.is_full() or not team.recruiting:
+    """Краткий способ вступления для публичной карточки.
+
+    Пароль — самостоятельный способ входа: закрытый публичный
+    набор (``recruiting=False``) не отключает его."""
+    if team.is_full():
+        return "Состав заполнен"
+    if team.join_mode == JOIN_PASSWORD:
+        return "По паролю"
+    if team.join_mode == JOIN_CLOSED or not team.recruiting:
         return "Набор закрыт"
     return {
         JOIN_OPEN: "Открытое вступление",
-        JOIN_PASSWORD: "По паролю",
         JOIN_APPLICATIONS: "По заявке",
-        JOIN_CLOSED: "Набор закрыт",
     }.get(team.join_mode, team.join_mode_label)
 
 
@@ -54,7 +59,7 @@ async def _roster_line(guild: discord.Guild | None, team,
     if guild is not None:
         m = guild.get_member(uid)
         if m is not None:
-            name = m.display_name
+            name = discord.utils.escape_markdown(m.display_name)
     brief = {"sr": None}
     if guild is not None:
         try:
@@ -68,17 +73,18 @@ async def _roster_line(guild: discord.Guild | None, team,
 
 async def card_lines(guild: discord.Guild | None, team,
                      stats: dict) -> list[str]:
-    """Текст компактной публичной карточки команды."""
+    """Текст компактной публичной карточки команды.
+
+    Название уже показано заголовком DesignView — в теле только
+    состав, SR, строки игроков и способ вступления."""
     lines = [
-        f"## {team.team_name}",
-        "",
-        f"**Состав:** {len(team.members)}/{TEAM_MAX_MEMBERS}  ",
-        f"**Средний SR:** {svc.fmt_sr(stats.get('avg_sr'))}  ",
-        f"**Вступление:** {_join_hint(team)}",
+        f"**Состав:** {len(team.members)}/{TEAM_MAX_MEMBERS} · "
+        f"**Средний SR:** {svc.fmt_sr(stats.get('avg_sr'))}",
         "",
     ]
     for idx in range(TEAM_MAX_MEMBERS):
         lines.append(await _roster_line(guild, team, idx))
+    lines += ["", f"**Вступление:** {_join_hint(team)}"]
     return lines
 
 
@@ -89,10 +95,18 @@ async def render_recruit_card(guild: discord.Guild | None, team,
     Только: название, X/4, средний SR, состав с капитаном и SR,
     способ вступления. Две кнопки: «Вступить» (авто-режим) и
     «Управление» (ephemeral-панель для участников)."""
-    closed = team.is_full() or not team.recruiting
+    # Кнопка «Вступить» неактивна только когда вступить реально
+    # нельзя: состав полон, режим closed, либо набор закрыт для
+    # open/applications. Password-команды принимают по паролю
+    # независимо от флага recruiting.
+    closed = (team.is_full() or team.join_mode == JOIN_CLOSED
+              or (not team.recruiting
+                  and team.join_mode != JOIN_PASSWORD))
     lines = await card_lines(guild, team, stats)
 
-    view = DesignView(title=team.team_name[:80], timeout=None)
+    view = DesignView(
+        title=discord.utils.escape_markdown(team.team_name)[:80],
+        timeout=None)
     view.text("\n".join(lines)[:3900])
     row = discord.ui.ActionRow()
     row.add_item(discord.ui.Button(
@@ -112,7 +126,9 @@ async def render_team_info_view(guild: discord.Guild | None, team,
                                 stats: dict) -> discord.ui.LayoutView:
     """Та же карточка без кнопок — для посторонних («Управление»)."""
     lines = await card_lines(guild, team, stats)
-    view = DesignView(title=team.team_name[:80], timeout=None)
+    view = DesignView(
+        title=discord.utils.escape_markdown(team.team_name)[:80],
+        timeout=None)
     view.text("\n".join(lines)[:3900])
     return view
 

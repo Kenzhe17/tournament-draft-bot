@@ -352,58 +352,73 @@ async def restore_hub_views(bot: discord.Client) -> int:
 # Рекрутинговая карточка команды
 # ----------------------------------------------------------------------
 
-async def publish_public_card(bot: discord.Client,
-                              guild: discord.Guild,
-                              team: Team,
-                              channel: discord.abc.Messageable | None = None
-                              ) -> discord.Message | None:
-    """Опубликовать компактную публичную карточку команды.
-
-    Одна актуальная карточка на команду. Если ``channel`` не задан —
-    используется настроенный канал рекрутинга; при его отсутствии
-    карточка не создаётся (просмотр/создание команды это не блокирует).
-    """
+async def _card_view(guild: discord.Guild, team: Team):
     from views.team_recruit_view import render_recruit_card
+    stats = await _recruit_stats(guild, team)
+    return await render_recruit_card(guild, team, stats)
 
+
+async def _edit_bound_card(guild: discord.Guild,
+                           team: Team) -> discord.Message | None:
+    """Отредактировать привязанную карточку на месте.
+
+    Никогда не переносит и не удаляет объявление — используется
+    для синхронизации состава и обычного обновления."""
+    if not (team.recruitment_channel_id
+            and team.recruitment_message_id):
+        return None
+    ch = guild.get_channel(team.recruitment_channel_id)
+    if ch is None:
+        return None
+    try:
+        msg = await ch.fetch_message(team.recruitment_message_id)
+    except (discord.NotFound, discord.Forbidden):
+        return None
+    view = await _card_view(guild, team)
+    await msg.edit(view=view, allowed_mentions=_NO_MENTIONS)
+    return msg
+
+
+async def post_public_card(guild: discord.Guild,
+                           team: Team,
+                           channel: discord.abc.Messageable
+                           ) -> discord.Message | None:
+    """Публичный просмотр карточки (/team status, /team create).
+
+    Показывает карточку в ``channel`` для всех. Привязанное
+    объявление о наборе НЕ удаляется и НЕ переносится:
+
+    - привязанная карточка в этом же канале → редактируется;
+    - привязанная карточка в другом канале → публикуется копия
+      просмотра без смены привязки;
+    - карточки нет → сообщение публикуется и становится
+      привязанной (создание привязки best-effort).
+    """
     fresh = await team_store.refresh_from_db(team.team_id) or team
-    stats = await _recruit_stats(guild, fresh)
-    view = await render_recruit_card(guild, fresh, stats)
+    view = await _card_view(guild, fresh)
 
-    if channel is None:
-        channel_id = recruitment_channel_id(guild.id)
-        if not channel_id:
-            return None
-        channel = guild.get_channel(channel_id)
-        if channel is None:
-            return None
+    bound_ch = fresh.recruitment_channel_id
+    bound_msg = fresh.recruitment_message_id
+    has_bound = bool(bound_ch and bound_msg)
 
-    # Уже опубликованная карточка в этом же канале — редактируем
-    if (fresh.recruitment_channel_id
-            and fresh.recruitment_message_id
-            and fresh.recruitment_channel_id == channel.id):
+    if has_bound and bound_ch == channel.id:
         try:
-            msg = await channel.fetch_message(fresh.recruitment_message_id)
+            msg = await channel.fetch_message(bound_msg)
             await msg.edit(view=view, allowed_mentions=_NO_MENTIONS)
             return msg
         except (discord.NotFound, discord.Forbidden):
             pass
 
-    # Карточка в другом канале — пересылаем актуальную в целевой
-    # канал и убираем старую, чтобы не плодить дубликаты.
-    if fresh.recruitment_channel_id and fresh.recruitment_message_id:
-        old_ch = guild.get_channel(fresh.recruitment_channel_id)
-        if old_ch is not None:
-            try:
-                old = await old_ch.fetch_message(
-                    fresh.recruitment_message_id)
-                await old.delete()
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                pass
-
     msg = await channel.send(view=view, allowed_mentions=_NO_MENTIONS)
-    fresh.recruitment_channel_id = channel.id
-    fresh.recruitment_message_id = msg.id
-    await team_store.update_team(fresh)
+    if not has_bound:
+        try:
+            await team_store.set_recruit_card(
+                fresh.team_id, channel.id, msg.id)
+        except Exception as exc:
+            # Предыдущей привязки не было — рабочую карточку
+            # удалять не нужно; сообщение остаётся непривязанной
+            # (но функциональной) копией.
+            logger.info("recruit card bind failed: %s", exc)
     return msg
 
 
@@ -411,37 +426,75 @@ async def publish_recruitment_card(bot: discord.Client,
                                    guild: discord.Guild,
                                    team: Team,
                                    *,
-                                   create_if_missing: bool = True
+                                   create_if_missing: bool = True,
+                                   fallback_channel: discord.abc.Messageable
+                                   | None = None
                                    ) -> discord.Message | None:
-    """Опубликовать/обновить карточку набора команды.
+    """Опубликовать/перенести объявление о наборе (только капитан).
 
-    Одна актуальная карточка на команду: при повторной публикации
-    редактируется существующее сообщение (channel_id/message_id
-    сохранены в teams). ``create_if_missing=False`` — только
-    обновить уже опубликованную карточку (для синхронизации
-    состава без явной публикации капитаном).
+    Целевой канал: настроенный ``discord.recruitment_channel_id``;
+    если он не задан — ``fallback_channel`` (канал, откуда вызвано
+    действие). Существующая привязанная карточка редактируется на
+    месте; перенос происходит только при явной публикации: новая
+    привязка сохраняется ПЕРЕД удалением старого сообщения — при
+    ошибке сохранения прежняя рабочая карточка сохраняется.
+    ``create_if_missing=False`` — только обновить уже привязанную
+    карточку (синхронизация состава).
     """
     fresh = await team_store.refresh_from_db(team.team_id) or team
     has_card = bool(fresh.recruitment_channel_id
                     and fresh.recruitment_message_id)
     if not has_card and not create_if_missing:
         return None
-    # Уже есть карточка — обновляем её на месте, даже если канал
-    # рекрутинга не настроен.
     if has_card:
-        old_ch = guild.get_channel(fresh.recruitment_channel_id)
+        edited = await _edit_bound_card(guild, fresh)
+        if edited is not None:
+            return edited
+        # Привязанное сообщение недоступно — привязка мёртвая,
+        # переопубликуем ниже.
+
+    channel_id = recruitment_channel_id(guild.id)
+    channel = guild.get_channel(channel_id) if channel_id else None
+    if channel is None:
+        channel = fallback_channel
+    if channel is None:
+        return None
+
+    view = await _card_view(guild, fresh)
+    old_ch_id = fresh.recruitment_channel_id
+    old_msg_id = fresh.recruitment_message_id
+
+    msg = await channel.send(view=view, allowed_mentions=_NO_MENTIONS)
+    try:
+        ok = await team_store.set_recruit_card(
+            fresh.team_id, channel.id, msg.id)
+    except Exception as exc:
+        logger.warning("recruit card bind failed: %s", exc)
+        ok = False
+    if not ok:
+        # Новая привязка не сохранена — старое объявление (если
+        # было) остаётся рабочим; сироту убираем.
+        try:
+            await msg.delete()
+        except (discord.NotFound, discord.Forbidden,
+                discord.HTTPException):
+            pass
+        return None
+
+    # Привязка сохранена — теперь можно убрать старое сообщение.
+    if old_ch_id and old_msg_id and not (
+            old_ch_id == channel.id and old_msg_id == msg.id):
+        old_ch = guild.get_channel(old_ch_id)
         if old_ch is not None:
             try:
-                msg = await old_ch.fetch_message(
-                    fresh.recruitment_message_id)
-                stats = await _recruit_stats(guild, fresh)
-                from views.team_recruit_view import render_recruit_card
-                view = await render_recruit_card(guild, fresh, stats)
-                await msg.edit(view=view, allowed_mentions=_NO_MENTIONS)
-                return msg
-            except (discord.NotFound, discord.Forbidden):
+                old = await old_ch.fetch_message(old_msg_id)
+                await old.delete()
+            except (discord.NotFound, discord.Forbidden,
+                    discord.HTTPException):
                 pass
-    return await publish_public_card(bot, guild, fresh)
+    fresh.recruitment_channel_id = channel.id
+    fresh.recruitment_message_id = msg.id
+    return msg
 
 
 async def _recruit_stats(guild: discord.Guild,
@@ -458,14 +511,14 @@ async def _recruit_stats(guild: discord.Guild,
 async def sync_recruit_card(bot: discord.Client,
                             guild: discord.Guild,
                             team_id: str) -> None:
-    """Обновить рекрутинговую карточку после изменения состава —
-    только если карточка уже опубликована."""
+    """Обновить привязанную карточку после изменения состава —
+    только если карточка уже опубликована. Карточка правится
+    на месте, без переноса и удаления."""
     try:
         team = await team_store.refresh_from_db(team_id)
         if team is not None and (team.recruitment_channel_id
                                  or team.recruitment_message_id):
-            await publish_recruitment_card(
-                bot, guild, team, create_if_missing=False)
+            await _edit_bound_card(guild, team)
     except Exception as exc:
         logger.info("recruit card sync failed: %s", exc)
 
@@ -520,5 +573,9 @@ def can_join_open(team: Team) -> bool:
 
 
 def needs_password(team: Team) -> bool:
-    return (team.recruiting and not team.is_full()
+    """Вход по паролю доступен при свободном месте — флаг
+    ``recruiting`` (публичный набор) не требуется: пароль сам по
+    себе согласие капитана, иначе legacy password-команды потеряли
+    бы возможность пополнения состава."""
+    return (not team.is_full()
             and team.join_mode == JOIN_PASSWORD)

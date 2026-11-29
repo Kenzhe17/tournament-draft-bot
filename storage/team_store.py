@@ -439,6 +439,14 @@ class TeamStore:
                     # не должен затирать параллельные изменения.
                     team.members = list(old.members)
                     team.captain_id = old.captain_id
+                    # Привязки публичных карточек меняются только
+                    # через set_recruit_card — устаревший объект
+                    # команды не должен их затирать.
+                    team.status_message_id = old.status_message_id
+                    team.recruitment_channel_id = \
+                        old.recruitment_channel_id
+                    team.recruitment_message_id = \
+                        old.recruitment_message_id
                     clash = await conn.fetchval(
                         "SELECT team_id FROM teams WHERE guild_id = $1 "
                         "AND lower(team_name) = lower($2) "
@@ -471,6 +479,9 @@ class TeamStore:
                     "операции управления командой")
             team.members = list(snap[0]) if snap else list(old.members)
             team.captain_id = snap[1] if snap else old.captain_id
+            team.status_message_id = old.status_message_id
+            team.recruitment_channel_id = old.recruitment_channel_id
+            team.recruitment_message_id = old.recruitment_message_id
             for t in self._teams.values():
                 if (t.team_id != team.team_id
                         and t.guild_id == team.guild_id
@@ -483,6 +494,40 @@ class TeamStore:
         self._remember(team)
         self._save()
         return True
+
+    async def set_recruit_card(self, team_id: str,
+                               channel_id: int | None,
+                               message_id: int | None) -> bool:
+        """Обновить ТОЛЬКО привязку публичной карточки команды.
+
+        Отдельный UPDATE двух колонок — не перезаписывает
+        параллельные изменения настроек, пароля, состава или
+        капитана (в отличие от ``update_team`` с целым объектом).
+        Возвращает False, если команда не найдена.
+        """
+        ok = False
+        if self._pg_mode():
+            pool = await self._pg()
+            async with pool.acquire() as conn:
+                res = await conn.execute(
+                    "UPDATE teams SET recruitment_channel_id = $2, "
+                    "recruitment_message_id = $3, updated_at = now() "
+                    "WHERE team_id = $1",
+                    team_id, channel_id, message_id)
+                ok = res != "UPDATE 0"
+        else:
+            team = self._teams.get(team_id)
+            if team is not None:
+                team.recruitment_channel_id = channel_id
+                team.recruitment_message_id = message_id
+                team.updated_at = _now_iso()
+                self._save()
+                ok = True
+        cached = self._teams.get(team_id)
+        if cached is not None:
+            cached.recruitment_channel_id = channel_id
+            cached.recruitment_message_id = message_id
+        return ok
 
     # ------------------------------------------------------------------
     # Атомарные операции с составом (PostgreSQL)
