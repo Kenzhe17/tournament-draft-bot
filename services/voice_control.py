@@ -1079,27 +1079,31 @@ async def bulk_mute(channel: discord.VoiceChannel, actor: discord.Member, *,
         return {"error": "disabled", "done": 0, "skipped": 0,
                 "errors": 0, "stale": 0, "op_id": ""}
     guild = actor.guild
-    conf = await db.settings(guild.id)
-    exceptions = await db.exceptions(guild.id, channel.id)
-    # Один запрос активных ограничений на всю операцию: и для
-    # фильтра «уже ограничен», и для дедупликации в _apply_restriction
-    # (группировка по user_id — без N+1 SELECT на участника).
-    all_active = await db.restrictions(guild.id, active_only=True,
-                                       limit=1000)
-    already_ids = {r["user_id"] for r in all_active
-                   if r["kind"] == "server_mute"}
-    by_user: dict[int, list[dict[str, Any]]] = {}
-    for r in all_active:
-        by_user.setdefault(r["user_id"], []).append(r)
-    targets, skipped = await _eligible_for_mute(
-        channel, actor, conf, exceptions, already_ids=already_ids)
-
-    expires = datetime.now(UTC) + duration if duration else None
-    op_id = uuid.uuid4().hex
-    await db.op_create(op_id, guild.id, channel.id, "bulk_mute", actor.id,
-                       {"targets": len(targets)})
-    done = errors = stale = 0
+    # Вся операция — под общим per-channel lock: snapshot настроек,
+    # исключений и активных ограничений читается ПОСЛЕ захвата,
+    # конкурирующие bulk/auto-mute/speaker операции сериализованы.
     async with _channel_lock(guild.id, channel.id):
+        conf = await db.settings(guild.id)
+        exceptions = await db.exceptions(guild.id, channel.id)
+        # Один запрос активных ограничений на всю операцию: и для
+        # фильтра «уже ограничен», и для дедупликации в
+        # _apply_restriction (группировка по user_id — без N+1
+        # SELECT на участника).
+        all_active = await db.restrictions(guild.id, active_only=True,
+                                           limit=1000)
+        already_ids = {r["user_id"] for r in all_active
+                       if r["kind"] == "server_mute"}
+        by_user: dict[int, list[dict[str, Any]]] = {}
+        for r in all_active:
+            by_user.setdefault(r["user_id"], []).append(r)
+        targets, skipped = await _eligible_for_mute(
+            channel, actor, conf, exceptions, already_ids=already_ids)
+
+        expires = datetime.now(UTC) + duration if duration else None
+        op_id = uuid.uuid4().hex
+        await db.op_create(op_id, guild.id, channel.id, "bulk_mute",
+                           actor.id, {"targets": len(targets)})
+        done = errors = stale = 0
         # Ограниченный параллелизм: API semaphore (5) внутри
         # _api_call регулирует Discord-запросы и 429-retry;
         # worker-семафор ограничивает число одновременных задач.
@@ -1132,6 +1136,13 @@ async def bulk_mute(channel: discord.VoiceChannel, actor: discord.Member, *,
                     log.info("bulk_mute member %s failed: %s",
                              m.id, exc)
                     return "error"
+                except Exception:
+                    # gather не должен прерываться: все дочерние
+                    # задачи обязаны завершиться до снятия
+                    # channel lock, поэтому неожиданные ошибки
+                    # тоже считаем частичным отказом.
+                    log.exception("bulk_mute member %s unexpected", m.id)
+                    return "error"
         results = await asyncio.gather(*(_one(m) for m in targets))
         done = results.count("done")
         errors = results.count("error")
@@ -1161,15 +1172,30 @@ async def bulk_unmute(channel: discord.VoiceChannel, actor: discord.Member, *,
     Это безопасная очистка ранее созданных операций — допустима
     и при выключенном feature flag."""
     guild = actor.guild
-    mode = await db.mode(guild.id, channel.id)
-    if mode and mode.get("speaker_mode"):
-        return {"error": "speaker_mode_active",
-                "done": 0, "skipped": 0, "errors": 0}
+    async with _channel_lock(guild.id, channel.id):
+        # Актуальное состояние читается ПОСЛЕ получения блокировки.
+        mode = await db.mode(guild.id, channel.id)
+        if mode and mode.get("speaker_mode"):
+            return {"error": "speaker_mode_active",
+                    "done": 0, "skipped": 0, "pending": 0, "errors": 0}
+        return await _bulk_unmute_locked(channel, actor, reason=reason)
 
+
+async def _bulk_unmute_locked(channel: discord.VoiceChannel,
+                              actor: discord.Member, *,
+                              reason: str = "",
+                              extra_user_ids: set[int] | None = None
+                              ) -> dict[str, Any]:
+    """Тело bulk_unmute под уже удерживаемым channel lock.
+    extra_user_ids — участники, освобождённые set_auto_mute в
+    составе unmute_all: классификация итогового состояния
+    выполняется для объединённого множества."""
+    guild = actor.guild
     restrictions = await db.restrictions(
         guild.id, channel_id=channel.id, active_only=True)
     mute_restrictions = [r for r in restrictions if r["kind"] == "server_mute"]
-    user_ids = sorted({r["user_id"] for r in mute_restrictions})
+    user_ids = sorted({r["user_id"] for r in mute_restrictions}
+                      | set(extra_user_ids or ()))
     op_id = uuid.uuid4().hex
     await db.op_create(op_id, guild.id, channel.id, "bulk_unmute", actor.id,
                        {"targets": len(user_ids)})
@@ -1241,7 +1267,11 @@ async def _classify_unmute(guild_id: int,
       (модерация держит флаг, таймеры, чужие режимы);
     - pending — есть pending_release: очистка ещё не подтверждена.
     """
-    rows = await db.restrictions(guild_id, active_only=False, limit=1000)
+    # Целевой пакетный запрос только по участникам операции —
+    # без глобальной выборки последних N записей гильдии.
+    rows = await db.restrictions(
+        guild_id, user_ids=sorted(user_ids), active_only=False,
+        limit=max(200, min(1000, len(user_ids) * 20)))
     by_user: dict[int, list[str]] = {}
     for r in rows:
         if r["kind"] == "server_mute":
@@ -1271,39 +1301,29 @@ async def unmute_all(channel: discord.VoiceChannel,
     _release_restriction). Результат объединяет set_auto_mute и
     bulk_unmute: уникальные участники, не записи ограничений."""
     guild = actor.guild
-    mode = await db.mode(guild.id, channel.id)
-    if mode and mode.get("speaker_mode"):
-        return {"error": "speaker_mode_active",
-                "done": 0, "skipped": 0, "pending": 0, "errors": 0}
-    auto_users: set[int] = set()
-    auto_disabled = False
-    if mode and mode.get("auto_mute"):
-        res = await set_auto_mute(channel, actor, False)
-        auto_disabled = True
-        auto_users = set(res.get("released_users") or [])
-    result = await bulk_unmute(channel, actor)
-    if result.get("error"):
+    async with _channel_lock(guild.id, channel.id):
+        # Режим читается после блокировки — не по устаревшему
+        # snapshot, и set_auto_mute/bulk_unmute выполняются под
+        # тем же lock без вложенного захвата.
+        mode = await db.mode(guild.id, channel.id)
+        if mode and mode.get("speaker_mode"):
+            return {"error": "speaker_mode_active",
+                    "done": 0, "skipped": 0, "pending": 0, "errors": 0}
+        auto_users: set[int] = set()
+        auto_disabled = False
+        if mode and mode.get("auto_mute"):
+            res = await _set_auto_mute_locked(channel, actor, False)
+            auto_disabled = True
+            auto_users = set(res.get("released_users") or [])
+        result = await _bulk_unmute_locked(
+            channel, actor, extra_user_ids=auto_users)
+        if result.get("error"):
+            return result
+        # Единая классификация уже выполнена внутри
+        # _bulk_unmute_locked для объединённого множества
+        # участников (bulk + auto-mute released).
+        result["auto_mute_disabled"] = auto_disabled
         return result
-    if auto_users:
-        # Авто-снятые участники без оставшихся mute-ограничений
-        # тоже считаются разблокированными; ещё ограниченные —
-        # уже классифицированы bulk_unmute.
-        all_rows = await db.restrictions(guild.id, active_only=False,
-                                         limit=1000)
-        still = {r["user_id"] for r in all_rows
-                 if r["kind"] == "server_mute"
-                 and r["state"] in ("active", "pending_apply",
-                                    "pending_release", "conflict")}
-        known = (set(result.get("cleared_users") or [])
-                 | set(result.get("preserved_users") or [])
-                 | set(result.get("pending_users") or []))
-        extra = (auto_users - still) - known
-        if extra:
-            result["done"] += len(extra)
-            result["cleared_users"] = sorted(
-                set(result.get("cleared_users") or []) | extra)
-    result["auto_mute_disabled"] = auto_disabled
-    return result
 
 
 # ----------------------------------------------------------------------
@@ -1311,6 +1331,16 @@ async def unmute_all(channel: discord.VoiceChannel,
 # ----------------------------------------------------------------------
 async def start_speaker_mode(channel: discord.VoiceChannel, actor: discord.Member,
                              speakers: list[discord.Member] | None = None) -> dict[str, Any]:
+    """Публичная обёртка: сериализуется общим per-channel lock
+    вместе с массовыми операциями и автомутом."""
+    async with _channel_lock(actor.guild.id, channel.id):
+        return await _start_speaker_mode_locked(
+            channel, actor, speakers=speakers)
+
+
+async def _start_speaker_mode_locked(
+        channel: discord.VoiceChannel, actor: discord.Member,
+        speakers: list[discord.Member] | None = None) -> dict[str, Any]:
     """Активировать режим ведущего: все не-ведущие получают server_mute
     с origin='speaker_mode'. Ведущие по умолчанию — сам актор."""
     if not voice_control_enabled():
@@ -1345,6 +1375,10 @@ async def start_speaker_mode(channel: discord.VoiceChannel, actor: discord.Membe
                     muted += 1
             except (StaleTargetError, VoiceControlError, discord.HTTPException):
                 errors += 1
+            except Exception:
+                log.exception("speaker_start member %s failed",
+                              m.id)
+                errors += 1
     await log_event(guild.id, actor.id, "voice.speaker_start",
                     channel_id=channel.id,
                     detail={"speakers": sorted(speaker_ids), "muted": muted,
@@ -1354,6 +1388,12 @@ async def start_speaker_mode(channel: discord.VoiceChannel, actor: discord.Membe
 
 
 async def stop_speaker_mode(channel: discord.VoiceChannel, actor: discord.Member) -> dict[str, Any]:
+    """Публичная обёртка под общим per-channel lock."""
+    async with _channel_lock(actor.guild.id, channel.id):
+        return await _stop_speaker_mode_locked(channel, actor)
+
+
+async def _stop_speaker_mode_locked(channel: discord.VoiceChannel, actor: discord.Member) -> dict[str, Any]:
     """Завершить режим. Снимаются только ограничения origin='speaker_mode';
     флаг остаётся, пока покрыт таймером/массовым/модерационным мутом."""
     guild = actor.guild
@@ -1385,6 +1425,13 @@ async def stop_speaker_mode(channel: discord.VoiceChannel, actor: discord.Member
 
 async def speaker_add(channel: discord.VoiceChannel, member: discord.Member,
                       actor: discord.Member) -> dict[str, Any]:
+    """Публичная обёртка под общим per-channel lock."""
+    async with _channel_lock(actor.guild.id, channel.id):
+        return await _speaker_add_locked(channel, member, actor)
+
+
+async def _speaker_add_locked(channel: discord.VoiceChannel, member: discord.Member,
+                              actor: discord.Member) -> dict[str, Any]:
     guild = actor.guild
     await db.add_speaker(guild.id, channel.id, member.id, actor.id)
     # Если режим активен и у ведущего наш speaker-мут — снять его.
@@ -1402,6 +1449,13 @@ async def speaker_add(channel: discord.VoiceChannel, member: discord.Member,
 
 async def speaker_remove(channel: discord.VoiceChannel, member: discord.Member,
                          actor: discord.Member) -> dict[str, Any]:
+    """Публичная обёртка под общим per-channel lock."""
+    async with _channel_lock(actor.guild.id, channel.id):
+        return await _speaker_remove_locked(channel, member, actor)
+
+
+async def _speaker_remove_locked(channel: discord.VoiceChannel, member: discord.Member,
+                                 actor: discord.Member) -> dict[str, Any]:
     guild = actor.guild
     await db.remove_speaker(guild.id, channel.id, member.id)
     mode = await db.mode(guild.id, channel.id)
@@ -1466,6 +1520,15 @@ async def set_auto_mute(channel: discord.VoiceChannel, actor: discord.Member,
     При выключении завершаются СОБСТВЕННЫЕ ограничения origin=
     'auto_mute' этого канала — таймеры, массовые и модерационные
     мute не затрагиваются (у каждого ограничения свой lifecycle)."""
+    guild = actor.guild
+    async with _channel_lock(guild.id, channel.id):
+        return await _set_auto_mute_locked(channel, actor, enabled)
+
+
+async def _set_auto_mute_locked(channel: discord.VoiceChannel,
+                                actor: discord.Member,
+                                enabled: bool) -> dict[str, Any]:
+    """Тело set_auto_mute под уже удерживаемым channel lock."""
     guild = actor.guild
     await db.put_mode(guild.id, channel.id, auto_mute=enabled)
     released = 0

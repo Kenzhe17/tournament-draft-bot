@@ -233,7 +233,9 @@ class VoiceControlCog(commands.Cog):
         key = (member.guild.id, member.id)
         # entered — реальный вход/переход между войсами. Смена
         # self_mute/камеры/стрима в том же канале входом не считается.
-        entered = before.channel_id != after.channel_id
+        # У discord.VoiceState нет channel_id — ID берём из .channel.
+        entered = ((before.channel.id if before.channel else None)
+                   != (after.channel.id if after.channel else None))
         task = self._voice_tasks.get(key)
         if task and not task.done():
             # Не отменяем уже начатую изменяющую операцию —

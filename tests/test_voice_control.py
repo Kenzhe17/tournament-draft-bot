@@ -176,7 +176,8 @@ class FakeStore:
         return dict(row)
 
     async def restrictions(self, guild_id, *, channel_id=None, user_id=None,
-                           active_only=True, limit=500):
+                           user_ids=None, active_only=True, limit=500):
+        uid_set = set(user_ids) if user_ids is not None else None
         out = []
         for r in self.restrictions_rows:
             if r["guild_id"] != guild_id:
@@ -184,6 +185,8 @@ class FakeStore:
             if channel_id is not None and r["channel_id"] != channel_id:
                 continue
             if user_id is not None and r["user_id"] != user_id:
+                continue
+            if uid_set is not None and r["user_id"] not in uid_set:
                 continue
             if active_only and r["state"] not in ACTIVE_STATES:
                 continue
@@ -2889,3 +2892,150 @@ async def test_public_refresh_coalesces_events(env):
         await task
     except asyncio.CancelledError:
         pass
+
+
+# ----------------------------------------------------------------------
+# Performance safety hotfix: VoiceState, channel-lock, unmute reporting
+# ----------------------------------------------------------------------
+
+def _real_voicestate(channel, **flags):
+    """Настоящий discord.VoiceState (без channel_id — API discord.py
+    предоставляет только .channel)."""
+    data = {"self_mute": flags.get("self_mute", False),
+            "self_deaf": flags.get("self_deaf", False),
+            "self_stream": flags.get("self_stream", False),
+            "self_video": flags.get("self_video", False),
+            "mute": flags.get("mute", False),
+            "deaf": flags.get("deaf", False),
+            "afk": False}
+    return discord.VoiceState(data=data, channel=channel)
+
+
+@pytest.mark.asyncio
+async def test_voice_state_handler_real_voicestate_objects(env):
+    """on_voice_state_update на настоящих discord.VoiceState:
+    entered=True только при входе/выходе/переходе между каналами.
+    self_mute, камера и стрим в том же канале входом не считаются.
+    Регрессия: VoiceState не имеет атрибута channel_id."""
+    cog = _cog(env)
+    g = env.guild
+    ch_a = make_channel(10, g, "A")
+    ch_b = make_channel(11, g, "B")
+    member = make_member(42, g, ch_a)
+    key = (GUILD_ID, 42)
+
+    async def fire(before, after):
+        await cog.on_voice_state_update(member, before, after)
+        entered = key in cog._voice_entered
+        tasks = (list(cog._voice_tasks.values())
+                 + list(cog._refresh_tasks.values()))
+        for t in tasks:
+            t.cancel()
+        for t in tasks:
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
+        cog._voice_tasks.clear()
+        cog._refresh_tasks.clear()
+        cog._voice_entered.discard(key)
+        cog._voice_pending.discard(key)
+        return entered
+
+    # Вход из «нет канала» в канал.
+    assert await fire(_real_voicestate(None),
+                      _real_voicestate(ch_a)) is True
+    # Выход из канала.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(None)) is True
+    # Переход между каналами.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_b)) is True
+    # self_mute в том же канале — НЕ вход.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_a, self_mute=True)) is False
+    # Камера — НЕ вход.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_a, self_video=True)) is False
+    # Стрим — НЕ вход.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_a, self_stream=True)) is False
+
+
+@pytest.mark.asyncio
+async def test_concurrent_mute_and_unmute_serialize(env):
+    """«Мут всем» и «Размут всем» от двух администраторов
+    сериализуются общим per-channel lock: обе операции
+    завершаются, состояние ограничений консистентно."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    admin1 = make_member(901, g, admin=True)
+    admin2 = make_member(902, g, admin=True)
+    members = [make_member(100 + i, g, ch) for i in range(6)]
+
+    res = await asyncio.gather(
+        vc.bulk_mute(ch, admin1),
+        vc.unmute_all(ch, admin2),
+        return_exceptions=True,
+    )
+    assert not any(isinstance(r, BaseException) for r in res), res
+    for r in res:
+        assert isinstance(r, dict) and "error" not in r
+    # Ни один участник не остался в противоречивом состоянии:
+    # либо покрыт активным Voice Control server_mute, либо флаг
+    # соответствует отсутствию покрытия.
+    rows = await vc.db.restrictions(GUILD_ID, channel_id=ch.id,
+                                    active_only=True)
+    covered = {r["user_id"] for r in rows if r["kind"] == "server_mute"}
+    for m in members:
+        assert m.voice.mute == (m.id in covered)
+
+
+@pytest.mark.asyncio
+async def test_bulk_mute_continues_after_unexpected_member_error(env):
+    """Неожиданное исключение на одном участнике не прерывает
+    обработку остальных и не освобождает channel lock раньше
+    завершения дочерних задач."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    actor = make_member(ACTOR_ID, g, ch)
+    ok1 = make_member(100, g, ch)
+    bad = make_member(101, g, ch)
+    ok2 = make_member(102, g, ch)
+
+    async def boom(**kw):
+        raise RuntimeError("unexpected")
+
+    bad.edit.side_effect = boom
+    result = await vc.bulk_mute(ch, actor)
+    assert result["errors"] == 1
+    assert result["done"] == 2
+    assert ok1.voice.mute and ok2.voice.mute
+    assert not bad.voice.mute
+
+
+@pytest.mark.asyncio
+async def test_unmute_classification_with_over_1000_history(env):
+    """Целевая выборка по user_id: >1000 исторических ограничений
+    других участников не вытесняют записи целевых пользователей
+    (раньше использовалась глобальная выборка limit=1000)."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    actor = make_member(ACTOR_ID, g, ch)
+    target = make_member(90, g, ch)
+    await vc.apply_restriction(target, ch, "server_mute",
+                               vc.ORIGIN_BULK_MUTE, actor=actor)
+    # 1200 «чужих» исторических записей с бОльшими id — при
+    # глобальной выборке ORDER BY id DESC LIMIT 1000 целевая
+    # запись пользователя оказалась бы за границей выборки.
+    for i in range(1200):
+        env.store.restrictions_rows.append({
+            "id": 100000 + i, "guild_id": GUILD_ID,
+            "channel_id": 999, "user_id": 5000 + i,
+            "kind": "server_mute", "origin": "bulk_mute",
+            "state": "released", "expires_at": None,
+        })
+    result = await vc.unmute_all(ch, actor)
+    assert result.get("error") is None
+    assert 90 in result["cleared_users"]
+    assert not target.voice.mute
