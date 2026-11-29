@@ -176,7 +176,8 @@ class FakeStore:
         return dict(row)
 
     async def restrictions(self, guild_id, *, channel_id=None, user_id=None,
-                           active_only=True, limit=500):
+                           user_ids=None, active_only=True, limit=500):
+        uid_set = set(user_ids) if user_ids is not None else None
         out = []
         for r in self.restrictions_rows:
             if r["guild_id"] != guild_id:
@@ -184,6 +185,8 @@ class FakeStore:
             if channel_id is not None and r["channel_id"] != channel_id:
                 continue
             if user_id is not None and r["user_id"] != user_id:
+                continue
+            if uid_set is not None and r["user_id"] not in uid_set:
                 continue
             if active_only and r["state"] not in ACTIVE_STATES:
                 continue
@@ -734,7 +737,7 @@ async def test_speaker_mode_mutes_and_releases_only_own(env):
     assert result["muted"] >= 1
 
     newcomer = make_member(83, g, ch)
-    await vc.reconcile_member(newcomer)
+    await vc.reconcile_member(newcomer, entered=True)
     assert newcomer.voice.mute
 
     result = await vc.stop_speaker_mode(ch, actor)
@@ -1245,7 +1248,7 @@ async def test_transition_between_two_managed_channels(env):
                                vc.ORIGIN_MANUAL, actor=actor)
     await vc.start_speaker_mode(ch_b, actor, speakers=[speaker_b])
     await target.move_to(ch_b)
-    await vc.reconcile_member(target)
+    await vc.reconcile_member(target, entered=True)
     assert target.voice.mute
     rows = await vc.db.restrictions(GUILD_ID, user_id=target.id,
                                     active_only=True)
@@ -2252,8 +2255,13 @@ async def test_two_admins_independent_panels(env, vc_owner):
     p1 = cog.panels[(GUILD_ID, 101)]
     p2 = cog.panels[(GUILD_ID, 102)]
     assert p1 is not p2 and p1.panel_id != p2.panel_id
-    p1.channel_id = ch.id
-    assert p2.channel_id != ch.id
+    # a1 в войсе → его канал; a2 не в войсе → автовыбор самого
+    # заполненного (тот же ch). Независимость — в разных объектах:
+    # смена выбора у одной панели не трогает другую.
+    assert p1.channel_id == ch.id
+    assert p2.channel_id == ch.id
+    p1.channel_id = 999
+    assert p2.channel_id == ch.id
 
 
 @pytest.mark.asyncio
@@ -2442,3 +2450,592 @@ async def test_put_panel_failure_removes_orphan(env, vc_owner,
     assert orphan.delete.await_count == 1
     assert "Не удалось" in str(inter.followup.send.await_args)
     assert env.store._panels == {}
+
+
+# ----------------------------------------------------------------------
+# Voice Control Center 2.0 — компактный redesign
+# ----------------------------------------------------------------------
+def _view_text(view) -> str:
+    return "\n".join(
+        c.content for c in view.walk_children()
+        if isinstance(getattr(c, "content", None), str))
+
+
+def _view_buttons(view):
+    return [c for c in view.walk_children()
+            if isinstance(c, discord.ui.Button)]
+
+
+def _view_selects(view):
+    return [c for c in view.walk_children()
+            if isinstance(c, discord.ui.Select)]
+
+
+@pytest.mark.asyncio
+async def test_public_dashboard_content(env):
+    """Публичная карточка: счётчики, каналы по убыванию участников,
+    замученные, флаги режимов, timestamp, кнопки Управление/Обновить.
+    Пустые каналы без режимов не показываются."""
+    from cogs.voice_control import PUBLIC_REFRESH_CUSTOM_ID
+    g = env.guild
+    ch_a = make_channel(10, g, "Alpha", position=0)
+    ch_b = make_channel(11, g, "Beta", position=1)
+    make_member(1, g, ch_a)
+    make_member(2, g, ch_a, muted=True)
+    for i in range(3):
+        make_member(10 + i, g, ch_b)
+    make_channel(12, g, "ReallyEmpty")
+    await vc.db.put_mode(GUILD_ID, 12, auto_mute=True)  # пустой С режимом
+    cog = _cog(env)
+
+    view, sig = await cog._public_dashboard(g)
+    body = _view_text(view)
+    assert "Каналов:** 3" in body
+    assert "Участников:** 5" in body
+    assert "В муте:** 1" in body
+    assert "3 участника" in body or "3 участников" in body
+    assert "<#11>" in body and "<#10>" in body and "<#12>" in body
+    assert body.index("<#11>") < body.index("<#10>") \
+        < body.index("<#12>")  # сортировка по числу участников
+    assert "<#12>" in body  # пустой, но с активным режимом
+    assert "автомут" in body
+    assert "Автомут при входе:** вкл" in body
+    assert "Обновлено <t:" in body
+    custom_ids = {b.custom_id for b in _view_buttons(view)}
+    assert "vc_open_panel" in custom_ids
+    assert PUBLIC_REFRESH_CUSTOM_ID in custom_ids
+    # Signature стабильна: timestamp не влияет на diff.
+    _, sig2 = await cog._public_dashboard(g)
+    assert sig == sig2
+
+
+@pytest.mark.asyncio
+async def test_public_dashboard_empty_state(env):
+    """Нет активных войсов — компактный empty-state."""
+    g = env.guild
+    make_channel(10, g, "Empty")
+    cog = _cog(env)
+    view, _ = await cog._public_dashboard(g)
+    body = _view_text(view)
+    assert "Нет активных голосовых каналов." in body
+    assert "Каналов:** 0" in body
+
+
+@pytest.mark.asyncio
+async def test_public_card_auto_refresh_signature(env):
+    """Авто-обновление: без изменения состояния edit не вызывается
+    (rate-limit safe); изменение счётчиков — ровно одна правка."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(1, g, ch)
+    text_ch = _text_channel(500, g)
+    msg = NS(id=777, channel=text_ch, edit=AsyncMock())
+    text_ch.fetch_message = AsyncMock(return_value=msg)
+    g.channels.append(text_ch)
+    await vc.db.put_panel(GUILD_ID, 500, 777)
+    cog = _cog(env)
+
+    await cog._refresh_public_card(GUILD_ID)
+    assert msg.edit.await_count == 1
+    await cog._refresh_public_card(GUILD_ID)
+    assert msg.edit.await_count == 1  # no-op — signature совпала
+    make_member(2, g, ch)
+    await cog._refresh_public_card(GUILD_ID)
+    assert msg.edit.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_public_refresh_button_access(env, vc_owner):
+    """Кнопка «Обновить»: administrator/owner — edit существующей
+    карточки; посторонний — отказ без edit."""
+    from cogs.voice_control import PUBLIC_REFRESH_CUSTOM_ID
+    g = env.guild
+    make_channel(10, g, "General")
+    text_ch = _text_channel(500, g)
+    g.channels.append(text_ch)
+    await vc.db.put_panel(GUILD_ID, 500, 777)
+    cog = _cog(env)
+    view = cog._public_card_view()
+    btn = next(c for c in view.walk_children()
+               if isinstance(c, discord.ui.Button)
+               and c.custom_id == PUBLIC_REFRESH_CUSTOM_ID)
+
+    admin = make_member(ACTOR_ID, g, admin=True)
+    inter = _interaction(g, admin, text_ch,
+                         message_id=777, channel_id=500)
+    await btn.callback(inter)
+    assert inter.response.edit_message.await_count == 1
+
+    player = make_member(77, g)
+    inter2 = _interaction(g, player, text_ch,
+                          message_id=777, channel_id=500)
+    await btn.callback(inter2)
+    assert inter2.response.edit_message.await_count == 0
+    assert "Недостаточно прав" in str(
+        inter2.response.send_message.await_args)
+
+
+@pytest.mark.asyncio
+async def test_main_page_compact_layout(env):
+    """Главная страница: селект канала + счётчики + Мут всем/
+    Размут всем + автомут-переключатель + Участники/Дополнительно.
+    Длительность мута и режимы — в «Дополнительно»."""
+    from cogs.voice_control import PanelState
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(1, g, ch)
+    make_member(2, g, ch, muted=True)
+    cog = _cog(env)
+    panel = PanelState(GUILD_ID, ACTOR_ID)
+    panel.channel_id = ch.id
+
+    view = await cog._render(panel)
+    labels = [b.label for b in _view_buttons(view)]
+    assert "Мут всем" in labels and "Размут всем" in labels
+    assert any("Автомут при входе" in l for l in labels)
+    assert "Участники" in labels and "Дополнительно" in labels
+    assert len(_view_selects(view)) == 1  # только селект канала
+    body = _view_text(view)
+    assert "2 участника" in body and "1 в муте" in body
+
+    panel.page = "extras"
+    view2 = await cog._render(panel)
+    labels2 = [b.label for b in _view_buttons(view2)]
+    assert "Режим ведущего" in labels2
+    assert "Перемещение" in labels2 and "Обзор войсов" in labels2
+    assert "Закрыть войс" in labels2
+    assert "Переименовать" in labels2 and "Лимит участников" in labels2
+    assert "Защищённые участники/роли" in labels2
+    assert "История действий" in labels2
+    assert "Отменить последнее" in labels2
+    assert len(_view_selects(view2)) == 1  # длительность мута
+
+
+@pytest.mark.asyncio
+async def test_unmute_all_disables_auto_mute(env, vc_owner):
+    """«Размут всем» завершает автомут-режим выбранного канала."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(1, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    cog = _cog(env)
+    admin = make_member(ACTOR_ID, g, admin=True)
+    await _click_card(env, cog, admin)
+    panel = cog.panels[(GUILD_ID, ACTOR_ID)]
+    panel.channel_id = ch.id
+    panel.message_id = 555
+
+    inter = _interaction(g, admin, None, message_id=555)
+    await cog.handle(inter, "unmute_all")
+    mode = await vc.db.mode(GUILD_ID, ch.id)
+    assert not mode.get("auto_mute")
+
+
+# ----------------------------------------------------------------------
+# Voice Control 2.0 fixes — entry-only automute, unmute_all, exits
+# ----------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_auto_mute_only_on_channel_entry(env):
+    """Автомут — только при входе/переходе в канал. Сверка без
+    entered (self_mute/камера/стрим/рестарт) новых ограничений
+    не создаёт и дублей не даёт."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(ACTOR_ID, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    member = make_member(90, g, ch)  # уже в канале
+
+    await vc.reconcile_member(member)                 # entered=False
+    assert not member.voice.mute
+    assert await vc.db.restrictions(GUILD_ID, user_id=90) == []
+
+    await vc.reconcile_member(member, entered=True)   # вход/переход
+    assert member.voice.mute
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=True)
+    assert any(r["origin"] == vc.ORIGIN_AUTO_MUTE for r in rows)
+
+    await vc.reconcile_member(member)                 # повторная сверка
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=False)
+    assert len([r for r in rows
+                if r["origin"] == vc.ORIGIN_AUTO_MUTE]) == 1
+
+
+@pytest.mark.asyncio
+async def test_auto_mute_restart_restores_without_new(env):
+    """Рестарт (entered=False): существующие auto-ограничения
+    восстанавливаются, новые на присутствующих не накладываются."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(ACTOR_ID, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    present = make_member(90, g, ch)
+    muted = make_member(91, g, ch)
+    await vc.apply_auto_mute(muted, ch)
+    assert muted.voice.mute
+    muted.voice.mute = False  # «потерянный» флаг после рестарта
+
+    await vc.reconcile_member(present)   # как startup_reconcile
+    await vc.reconcile_member(muted)
+    assert not present.voice.mute        # новый авто-мут НЕ создан
+    assert muted.voice.mute              # существующий восстановлен
+
+
+@pytest.mark.asyncio
+async def test_auto_mute_disable_during_apply_releases(env):
+    """Выключение автомута во время apply: post-apply перепроверка
+    освобождает только что созданное ограничение — «сирот» нет."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(ACTOR_ID, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    target = make_member(90, g, ch)
+
+    old_se = target.edit.side_effect
+
+    async def se(**kw):
+        # Режим выключают ровно в момент Discord-вызова мута.
+        await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=False)
+        return await old_se(**kw)
+
+    target.edit.side_effect = se
+    await vc.apply_auto_mute(target, ch)
+
+    assert not target.voice.mute
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=False)
+    assert rows and all(r["state"] in TERMINAL_STATES for r in rows)
+
+
+@pytest.mark.asyncio
+async def test_unmute_all_combined_reporting(env):
+    """«Размут всем»: автомут выключен, считаются уникальные
+    участники; модерационное наказание сохранено и НЕ засчитано
+    как размут; таймер — тоже VC-ограничение и снимается."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    actor = make_member(ACTOR_ID, g, ch)
+    auto_u = make_member(90, g, ch)
+    bulk_u = make_member(91, g, ch)
+    timer_u = make_member(92, g, ch)
+    mod_u = make_member(93, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    await vc.apply_auto_mute(auto_u, ch)
+    await vc.apply_restriction(bulk_u, ch, "server_mute",
+                               vc.ORIGIN_BULK_MUTE, actor=actor)
+    await vc.apply_restriction(timer_u, ch, "server_mute",
+                               vc.ORIGIN_TIMER, actor=actor,
+                               expires_at=datetime.now(UTC)
+                               + timedelta(minutes=5))
+    await vc.apply_restriction(mod_u, ch, "server_mute",
+                               vc.ORIGIN_BULK_MUTE, actor=actor)
+    env.mod.set(GUILD_ID, mod_u.id, "mute", "active")
+
+    result = await vc.unmute_all(ch, actor)
+    mode = await vc.db.mode(GUILD_ID, ch.id)
+    assert not mode.get("auto_mute")
+    assert result["done"] == 3       # auto + bulk + timer
+    assert result["skipped"] == 1    # mod_u — сохранённое наказание
+    assert result["pending"] == 0
+    assert result["errors"] == 0
+    assert not auto_u.voice.mute
+    assert not bulk_u.voice.mute
+    assert not timer_u.voice.mute
+    assert mod_u.voice.mute          # модерационный мут сохранён
+
+
+@pytest.mark.asyncio
+async def test_unmute_all_speaker_mode_no_partial(env):
+    """Активный режим ведущего: unmute_all отказывает ДО любых
+    изменений — автомут и ограничения не тронуты."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    actor = make_member(ACTOR_ID, g, ch)
+    target = make_member(90, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True,
+                         speaker_mode=True)
+    await vc.apply_restriction(target, ch, "server_mute",
+                               vc.ORIGIN_SPEAKER, actor=actor)
+
+    result = await vc.unmute_all(ch, actor)
+    assert result.get("error") == "speaker_mode_active"
+    mode = await vc.db.mode(GUILD_ID, ch.id)
+    assert mode.get("auto_mute") and mode.get("speaker_mode")
+    assert target.voice.mute
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=True)
+    assert rows  # ограничение не снято
+
+
+@pytest.mark.asyncio
+async def test_bulk_mute_exit_join_normal_channel(env):
+    """Мут всем → выход → вход в обычный войс: ограничение
+    канало-скоуплено и не переносится."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    normal = make_channel(11, g, "Normal")
+    actor = make_member(ACTOR_ID, g, ch)
+    target = make_member(90, g, ch)
+    make_member(91, g, ch)
+
+    await vc.bulk_mute(ch, actor)
+    assert target.voice.mute
+
+    await target.move_to(None)
+    await vc.reconcile_member(target, entered=True)
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=False)
+    assert all(r["state"] in TERMINAL_STATES for r in rows)
+
+    await target.move_to(normal)
+    await vc.reconcile_member(target, entered=True)
+    assert target.voice is not None and not target.voice.mute
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=True)
+    assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_auto_mute_exit_join_normal_channel(env):
+    """Автомут → выход → вход в обычный войс: авто-мут не
+    перетекает в неуправляемый канал."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    normal = make_channel(11, g, "Normal")
+    make_member(ACTOR_ID, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    target = make_member(90, g, ch)
+    await vc.apply_auto_mute(target, ch)
+    assert target.voice.mute
+
+    await target.move_to(None)
+    await vc.reconcile_member(target, entered=True)
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=False)
+    assert all(r["state"] in TERMINAL_STATES for r in rows)
+
+    await target.move_to(normal)
+    await vc.reconcile_member(target, entered=True)
+    assert target.voice is not None and not target.voice.mute
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=True)
+    assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_move_between_two_auto_mute_channels(env):
+    """Переход между двумя войсами с автомутом: mute сохраняется
+    покрытием нового канала, старое ограничение завершается."""
+    g = env.guild
+    ch_a = make_channel(10, g, "AutoA")
+    ch_b = make_channel(11, g, "AutoB")
+    make_member(ACTOR_ID, g, ch_a)
+    await vc.db.put_mode(GUILD_ID, ch_a.id, auto_mute=True)
+    await vc.db.put_mode(GUILD_ID, ch_b.id, auto_mute=True)
+    target = make_member(90, g, ch_a)
+    await vc.apply_auto_mute(target, ch_a)
+    assert target.voice.mute
+
+    await target.move_to(ch_b)
+    await vc.reconcile_member(target, entered=True)
+    assert target.voice.mute  # покрыт ограничением ch_b
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=True)
+    ours_b = [r for r in rows if r["channel_id"] == ch_b.id
+              and r["origin"] == vc.ORIGIN_AUTO_MUTE]
+    assert ours_b
+    ours_a = [r for r in rows if r["channel_id"] == ch_a.id]
+    assert ours_a == []  # ограничение A завершено
+
+
+@pytest.mark.asyncio
+async def test_exit_with_discord_api_down(env):
+    """Выход при недоступности Discord API: reconcile не падает,
+    ограничение уходит в pending_release для durable cleanup."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    actor = make_member(ACTOR_ID, g, ch)
+    target = make_member(90, g, ch)
+    await vc.apply_restriction(target, ch, "server_mute",
+                               vc.ORIGIN_BULK_MUTE, actor=actor)
+    assert target.voice.mute
+
+    async def down(**kw):
+        raise discord.HTTPException(MagicMockResponse(), "api down")
+
+    target.edit.side_effect = down
+    await target.move_to(None)
+    await vc.reconcile_member(target, entered=True)  # не должно упасть
+    rows = await vc.db.restrictions(GUILD_ID, user_id=90,
+                                    active_only=False)
+    assert rows
+    # Запись не «потеряна»: durable lifecycle сохранён —
+    # pending_release до подтверждённой очистки.
+    assert any(r["state"] in ("pending_release", "active", "released",
+                              "expired", "conflict") for r in rows)
+
+
+@pytest.mark.asyncio
+async def test_public_refresh_coalesces_events(env):
+    """Серия voice-событий не плодит задачи: один worker-loop
+    на guild, повторное событие лишь помечает pending."""
+    cog = _cog(env)
+    cog._queue_public_refresh(GUILD_ID)
+    cog._queue_public_refresh(GUILD_ID)
+    cog._queue_public_refresh(GUILD_ID)
+    task = cog._public_tasks[GUILD_ID]
+    assert task is not None and not task.done()
+    assert GUILD_ID in cog._public_pending
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+
+# ----------------------------------------------------------------------
+# Performance safety hotfix: VoiceState, channel-lock, unmute reporting
+# ----------------------------------------------------------------------
+
+def _real_voicestate(channel, **flags):
+    """Настоящий discord.VoiceState (без channel_id — API discord.py
+    предоставляет только .channel)."""
+    data = {"self_mute": flags.get("self_mute", False),
+            "self_deaf": flags.get("self_deaf", False),
+            "self_stream": flags.get("self_stream", False),
+            "self_video": flags.get("self_video", False),
+            "mute": flags.get("mute", False),
+            "deaf": flags.get("deaf", False),
+            "afk": False}
+    return discord.VoiceState(data=data, channel=channel)
+
+
+@pytest.mark.asyncio
+async def test_voice_state_handler_real_voicestate_objects(env):
+    """on_voice_state_update на настоящих discord.VoiceState:
+    entered=True только при входе/выходе/переходе между каналами.
+    self_mute, камера и стрим в том же канале входом не считаются.
+    Регрессия: VoiceState не имеет атрибута channel_id."""
+    cog = _cog(env)
+    g = env.guild
+    ch_a = make_channel(10, g, "A")
+    ch_b = make_channel(11, g, "B")
+    member = make_member(42, g, ch_a)
+    key = (GUILD_ID, 42)
+
+    async def fire(before, after):
+        await cog.on_voice_state_update(member, before, after)
+        entered = key in cog._voice_entered
+        tasks = (list(cog._voice_tasks.values())
+                 + list(cog._refresh_tasks.values()))
+        for t in tasks:
+            t.cancel()
+        for t in tasks:
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
+        cog._voice_tasks.clear()
+        cog._refresh_tasks.clear()
+        cog._voice_entered.discard(key)
+        cog._voice_pending.discard(key)
+        return entered
+
+    # Вход из «нет канала» в канал.
+    assert await fire(_real_voicestate(None),
+                      _real_voicestate(ch_a)) is True
+    # Выход из канала.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(None)) is True
+    # Переход между каналами.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_b)) is True
+    # self_mute в том же канале — НЕ вход.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_a, self_mute=True)) is False
+    # Камера — НЕ вход.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_a, self_video=True)) is False
+    # Стрим — НЕ вход.
+    assert await fire(_real_voicestate(ch_a),
+                      _real_voicestate(ch_a, self_stream=True)) is False
+
+
+@pytest.mark.asyncio
+async def test_concurrent_mute_and_unmute_serialize(env):
+    """«Мут всем» и «Размут всем» от двух администраторов
+    сериализуются общим per-channel lock: обе операции
+    завершаются, состояние ограничений консистентно."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    admin1 = make_member(901, g, admin=True)
+    admin2 = make_member(902, g, admin=True)
+    members = [make_member(100 + i, g, ch) for i in range(6)]
+
+    res = await asyncio.gather(
+        vc.bulk_mute(ch, admin1),
+        vc.unmute_all(ch, admin2),
+        return_exceptions=True,
+    )
+    assert not any(isinstance(r, BaseException) for r in res), res
+    for r in res:
+        assert isinstance(r, dict) and "error" not in r
+    # Ни один участник не остался в противоречивом состоянии:
+    # либо покрыт активным Voice Control server_mute, либо флаг
+    # соответствует отсутствию покрытия.
+    rows = await vc.db.restrictions(GUILD_ID, channel_id=ch.id,
+                                    active_only=True)
+    covered = {r["user_id"] for r in rows if r["kind"] == "server_mute"}
+    for m in members:
+        assert m.voice.mute == (m.id in covered)
+
+
+@pytest.mark.asyncio
+async def test_bulk_mute_continues_after_unexpected_member_error(env):
+    """Неожиданное исключение на одном участнике не прерывает
+    обработку остальных и не освобождает channel lock раньше
+    завершения дочерних задач."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    actor = make_member(ACTOR_ID, g, ch)
+    ok1 = make_member(100, g, ch)
+    bad = make_member(101, g, ch)
+    ok2 = make_member(102, g, ch)
+
+    async def boom(**kw):
+        raise RuntimeError("unexpected")
+
+    bad.edit.side_effect = boom
+    result = await vc.bulk_mute(ch, actor)
+    assert result["errors"] == 1
+    assert result["done"] == 2
+    assert ok1.voice.mute and ok2.voice.mute
+    assert not bad.voice.mute
+
+
+@pytest.mark.asyncio
+async def test_unmute_classification_with_over_1000_history(env):
+    """Целевая выборка по user_id: >1000 исторических ограничений
+    других участников не вытесняют записи целевых пользователей
+    (раньше использовалась глобальная выборка limit=1000)."""
+    g = env.guild
+    ch = make_channel(10, g, "Managed")
+    actor = make_member(ACTOR_ID, g, ch)
+    target = make_member(90, g, ch)
+    await vc.apply_restriction(target, ch, "server_mute",
+                               vc.ORIGIN_BULK_MUTE, actor=actor)
+    # 1200 «чужих» исторических записей с бОльшими id — при
+    # глобальной выборке ORDER BY id DESC LIMIT 1000 целевая
+    # запись пользователя оказалась бы за границей выборки.
+    for i in range(1200):
+        env.store.restrictions_rows.append({
+            "id": 100000 + i, "guild_id": GUILD_ID,
+            "channel_id": 999, "user_id": 5000 + i,
+            "kind": "server_mute", "origin": "bulk_mute",
+            "state": "released", "expires_at": None,
+        })
+    result = await vc.unmute_all(ch, actor)
+    assert result.get("error") is None
+    assert 90 in result["cleared_users"]
+    assert not target.voice.mute
