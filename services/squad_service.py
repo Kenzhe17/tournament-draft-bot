@@ -318,7 +318,7 @@ async def restore_hub_views(bot: discord.Client) -> int:
 
     Возвращает число восстановленных сообщений.
     """
-    from views.squad_hub_view import SquadHubView, RecruitmentCardView
+    from views.squad_hub_view import SquadHubView
     restored = 0
     for guild in bot.guilds:
         state = await squad_store.get_hub_state(guild.id)
@@ -332,16 +332,16 @@ async def restore_hub_views(bot: discord.Client) -> int:
                     restored += 1
                 except (discord.NotFound, discord.Forbidden):
                     pass
-        # Рекрутинговые карточки команд
+        # Рекрутинговые карточки: dispatch кнопок squad:rec:* уже
+        # зарегистрирован глобально через DynamicItem (setup),
+        # привязка к сообщению не требуется — только проверяем,
+        # что сохранённые сообщения ещё живы.
         for team in team_store.get_by_guild(guild.id):
             if team.recruitment_message_id and team.recruitment_channel_id:
                 ch = guild.get_channel(team.recruitment_channel_id)
                 if ch is not None:
                     try:
                         await ch.fetch_message(team.recruitment_message_id)
-                        bot.add_view(
-                            RecruitmentCardView(team.team_id),
-                            message_id=team.recruitment_message_id)
                         restored += 1
                     except (discord.NotFound, discord.Forbidden):
                         pass
@@ -351,6 +351,61 @@ async def restore_hub_views(bot: discord.Client) -> int:
 # ----------------------------------------------------------------------
 # Рекрутинговая карточка команды
 # ----------------------------------------------------------------------
+
+async def publish_public_card(bot: discord.Client,
+                              guild: discord.Guild,
+                              team: Team,
+                              channel: discord.abc.Messageable | None = None
+                              ) -> discord.Message | None:
+    """Опубликовать компактную публичную карточку команды.
+
+    Одна актуальная карточка на команду. Если ``channel`` не задан —
+    используется настроенный канал рекрутинга; при его отсутствии
+    карточка не создаётся (просмотр/создание команды это не блокирует).
+    """
+    from views.team_recruit_view import render_recruit_card
+
+    fresh = await team_store.refresh_from_db(team.team_id) or team
+    stats = await _recruit_stats(guild, fresh)
+    view = await render_recruit_card(guild, fresh, stats)
+
+    if channel is None:
+        channel_id = recruitment_channel_id(guild.id)
+        if not channel_id:
+            return None
+        channel = guild.get_channel(channel_id)
+        if channel is None:
+            return None
+
+    # Уже опубликованная карточка в этом же канале — редактируем
+    if (fresh.recruitment_channel_id
+            and fresh.recruitment_message_id
+            and fresh.recruitment_channel_id == channel.id):
+        try:
+            msg = await channel.fetch_message(fresh.recruitment_message_id)
+            await msg.edit(view=view, allowed_mentions=_NO_MENTIONS)
+            return msg
+        except (discord.NotFound, discord.Forbidden):
+            pass
+
+    # Карточка в другом канале — пересылаем актуальную в целевой
+    # канал и убираем старую, чтобы не плодить дубликаты.
+    if fresh.recruitment_channel_id and fresh.recruitment_message_id:
+        old_ch = guild.get_channel(fresh.recruitment_channel_id)
+        if old_ch is not None:
+            try:
+                old = await old_ch.fetch_message(
+                    fresh.recruitment_message_id)
+                await old.delete()
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                pass
+
+    msg = await channel.send(view=view, allowed_mentions=_NO_MENTIONS)
+    fresh.recruitment_channel_id = channel.id
+    fresh.recruitment_message_id = msg.id
+    await team_store.update_team(fresh)
+    return msg
+
 
 async def publish_recruitment_card(bot: discord.Client,
                                    guild: discord.Guild,
@@ -366,40 +421,27 @@ async def publish_recruitment_card(bot: discord.Client,
     обновить уже опубликованную карточку (для синхронизации
     состава без явной публикации капитаном).
     """
-    from views.team_recruit_view import render_recruit_card
-
     fresh = await team_store.refresh_from_db(team.team_id) or team
     has_card = bool(fresh.recruitment_channel_id
                     and fresh.recruitment_message_id)
     if not has_card and not create_if_missing:
         return None
-
-    channel_id = recruitment_channel_id(guild.id)
-    if not channel_id:
-        return None
-    channel = guild.get_channel(channel_id)
-    if channel is None:
-        return None
-    stats = await _recruit_stats(guild, fresh)
-    view = render_recruit_card(guild, fresh, stats)
-
-    if (fresh.recruitment_channel_id
-            and fresh.recruitment_message_id):
+    # Уже есть карточка — обновляем её на месте, даже если канал
+    # рекрутинга не настроен.
+    if has_card:
         old_ch = guild.get_channel(fresh.recruitment_channel_id)
         if old_ch is not None:
             try:
                 msg = await old_ch.fetch_message(
                     fresh.recruitment_message_id)
+                stats = await _recruit_stats(guild, fresh)
+                from views.team_recruit_view import render_recruit_card
+                view = await render_recruit_card(guild, fresh, stats)
                 await msg.edit(view=view, allowed_mentions=_NO_MENTIONS)
                 return msg
             except (discord.NotFound, discord.Forbidden):
                 pass
-
-    msg = await channel.send(view=view, allowed_mentions=_NO_MENTIONS)
-    fresh.recruitment_channel_id = channel.id
-    fresh.recruitment_message_id = msg.id
-    await team_store.update_team(fresh)
-    return msg
+    return await publish_public_card(bot, guild, fresh)
 
 
 async def _recruit_stats(guild: discord.Guild,
