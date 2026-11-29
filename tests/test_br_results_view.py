@@ -160,7 +160,7 @@ def patched_store(monkeypatch):
     monkeypatch.setattr(br_store, "get_any", _get)
     monkeypatch.setattr(br_store, "history", _history)
     monkeypatch.setattr(br_store, "set", lambda t: None)
-    monkeypatch.setattr(br_view, "is_org", lambda uid: True)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: True)
     return state
 
 
@@ -410,7 +410,8 @@ async def test_open_map_results_test_tournament_non_org(patched_store,
                                                         monkeypatch):
     t = _published_tournament(maps=1, is_test=True)
     patched_store["active"] = t
-    monkeypatch.setattr(br_view, "is_org", lambda uid: False)
+    monkeypatch.setattr(br_view, "can_manage_br",
+                        lambda user, guild=None: False)
     inter = _interaction(user_id=555,
                          data={"custom_id": f"brmapres:1:2:{t.id}"})
     item = brv.BRMapResultsBtn(f"brmapres:1:2:{t.id}")
