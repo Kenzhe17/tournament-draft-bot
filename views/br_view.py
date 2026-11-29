@@ -122,6 +122,7 @@ async def _respond(interaction: discord.Interaction, content=None, **kwargs) -> 
     ephemeral.
     """
     kwargs.setdefault("ephemeral", True)
+    kwargs.setdefault("allowed_mentions", discord.AllowedMentions.none())
     if interaction.response.is_done():
         await interaction.followup.send(content, **kwargs)
     else:
@@ -531,9 +532,15 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
 async def render_public(tournament: "BRTournament"):
     """(embed, view) для публичной карточки."""
     view = BRCardView(tournament.guild_id, tournament.channel_id, tournament)
-    page = getattr(tournament, "view_page", -1)
-    if tournament.phase in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE) and page >= 0:
-        return final_embed(tournament, page), view
+    if tournament.phase in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
+        # BR Results 2.0: компактная CV2-карточка итогов (embed=None —
+        # compose вернёт LayoutView как есть). Публичной пагинации
+        # по картам больше нет — она переехала в ephemeral-карточку;
+        # legacy br_rpage/br_rhome на старых карточках открывают
+        # ephemeral-просмотр без изменения view_page и публичного
+        # сообщения.
+        from views.br_results_view import build_public_results_layout
+        return None, build_public_results_layout(tournament)
     return public_embed(tournament), view
 
 
@@ -570,6 +577,25 @@ async def sync_public_card(tournament: "BRTournament", client=None) -> bool:
     True — карточка обновлена.
     """
     return await edit_main_card(tournament, client=client)
+
+
+async def restore_active_cards(client=None) -> None:
+    """on_ready: resume pending publish + sync ТОЛЬКО активных BR.
+
+    Архивные карточки итогов массово не перерисовываются: старые
+    карточки продолжают работать через persistent BRCardView и
+    ephemeral-обработчики Results 2.0. Обновление конкретной
+    исторической карточки — точечный вызов sync_public_card.
+    """
+    from storage.br_store import br_store
+    for brt in br_store.all():
+        # объект из снимка мог устареть (purge/cancel/замена
+        # турнира в канале) — синхронизируем только актуальный
+        fresh = br_store.get(brt.guild_id, brt.channel_id)
+        if fresh is None or str(fresh.id) != str(brt.id):
+            continue
+        await resume_pending_publish(fresh, client)
+        await sync_public_card(fresh, client)
 
 
 async def strip_tournament_roles(guild, tournament: "BRTournament") -> None:
@@ -1484,18 +1510,34 @@ class RenameSlotModal(Modal):
             await _respond(interaction,"Не удалось переименовать (уже использовано или нет прав).", ephemeral=True)
 
 
-async def _render_results_page(interaction: discord.Interaction,
-                               t: "BRTournament", page: int) -> None:
-    """Общий рендер навигации по итогам: view_page → embed → edit."""
-    t.view_page = page
-    br_store.set(t)
-    embed = final_embed(t, page)
-    await interaction.response.edit_message(
-        view=compose(embed, BRCardView(t.guild_id, t.channel_id, t)))
+async def _legacy_results_access(interaction: discord.Interaction,
+                                 t: "BRTournament") -> bool:
+    """Общие проверки legacy-кнопок итогов (br_rpage/br_rhome).
+
+    True — можно показывать ephemeral-результаты. Публичное сообщение
+    и tournament.view_page не изменяются, br_store.set не вызывается.
+    """
+    if not t or t.phase not in (BRTournamentPhase.RESULTS,
+                                BRTournamentPhase.COMPLETE):
+        await _respond(interaction, "Результаты недоступны.", ephemeral=True)
+        return False
+    if not player_allowed(interaction, t):
+        await _respond(interaction,
+                       "Это тестовый турнир — данные только для ведущих.",
+                       ephemeral=True)
+        return False
+    return True
 
 
 class ResultsPageButton(Button):
-    """Стрелки ◀ ▶ — листают страницы карт (view_page 0..N-1)."""
+    """Стрелки ◀ ▶ legacy-карточек → ephemeral-просмотр карт.
+
+    Совместимость со старыми опубликованными карточками: custom_id
+    br_rpage:<gid>:<cid>:<tid>:<delta> сохранён, но вместо правки
+    публичного сообщения открывается приватная CV2-карточка карты.
+    Целевая карта вычисляется из view_page read-only — состояние
+    турнира и публичная карточка не меняются.
+    """
 
     def __init__(self, guild_id: int, channel_id: int, tid: str, delta: int):
         super().__init__(style=discord.ButtonStyle.secondary,
@@ -1508,27 +1550,29 @@ class ResultsPageButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if not t or t.phase not in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
-            await _respond(interaction,"Результаты недоступны.", ephemeral=True)
+        if not await _legacy_results_access(interaction, t):
             return
-        if not player_allowed(interaction, t):
-            await _respond(interaction,
-                           "Это тестовый турнир — данные только для ведущих.",
-                           ephemeral=True)
+        if t.map_count < 1:
+            await _respond(interaction, "В турнире нет карт.", ephemeral=True)
             return
-        # lock по tid: параллельные нажатия не должны гонять view_page
-        async with get_br_lock_key(t.guild_id, t.channel_id, t.id):
-            page = getattr(t, "view_page", -1)
-            # -1 = сводка; 0..N-1 = карты; стрелки ходят только по картам
-            if self.delta > 0:
-                page = 0 if page >= t.map_count - 1 else max(page + 1, 0)
-            else:
-                page = t.map_count - 1 if page <= 0 else page - 1
-            await _render_results_page(interaction, t, page)
+        # read-only навигация: та же схема страниц, что была у публичной
+        # пагинации (-1 = сводка, 0..N-1 = карты), но без записи
+        page = getattr(t, "view_page", -1)
+        if self.delta > 0:
+            page = 0 if page >= t.map_count - 1 else max(page + 1, 0)
+        else:
+            page = t.map_count - 1 if page <= 0 else page - 1
+        page = max(0, min(page, t.map_count - 1))
+        from views.br_results_view import open_map_results_at
+        await open_map_results_at(interaction, t, page)
 
 
 class ResultsHomeButton(Button):
-    """Кнопка «Итоги» — возврат к сводной таблице (view_page = -1)."""
+    """Кнопка «Итоги» legacy-карточек → приватная сводка итогов.
+
+    custom_id br_rhome:<gid>:<cid>:<tid> сохранён; вместо правки
+    публичного сообщения шлёт ephemeral-карточку BR Results 2.0.
+    """
 
     def __init__(self, guild_id: int, channel_id: int, tid: str):
         super().__init__(style=discord.ButtonStyle.primary, label="Итоги",
@@ -1539,16 +1583,10 @@ class ResultsHomeButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if not t or t.phase not in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
-            await _respond(interaction,"Результаты недоступны.", ephemeral=True)
+        if not await _legacy_results_access(interaction, t):
             return
-        if not player_allowed(interaction, t):
-            await _respond(interaction,
-                           "Это тестовый турнир — данные только для ведущих.",
-                           ephemeral=True)
-            return
-        async with get_br_lock_key(t.guild_id, t.channel_id, t.id):
-            await _render_results_page(interaction, t, -1)
+        from views.br_results_view import send_public_results_ephemeral
+        await send_public_results_ephemeral(interaction, t)
 
 
 # ---------- орг-меню ----------
@@ -2650,10 +2688,10 @@ async def _edit_final_card(t: "BRTournament", guild) -> bool:
         if channel is None:
             return False
         message = await channel.fetch_message(t.message_id)
-        embed = final_embed(t)  # calculate_final_results → снимок
-        view = BRCardView(t.guild_id, t.channel_id, t,
-                          as_phase=BRTournamentPhase.RESULTS)
-        await message.edit(view=compose(embed, view))
+        from views.br_results_view import build_public_results_layout
+        await message.edit(
+            view=build_public_results_layout(t),
+            allowed_mentions=discord.AllowedMentions.none())
         return True
     except Exception as exc:
         logger.warning("BR publish: Discord edit failed: %s", exc)

@@ -34,10 +34,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Версия layout публичной карточки итогов BR: архивные карточки
-# перерисовываются на on_ready только если их версия устарела.
-BR_RESULTS_CARD_VERSION = 1
-
 
 # ---------------------------------------------------------------------------
 # Дедупликация обновлений главного сообщения турнира.
@@ -596,6 +592,17 @@ class TournamentBot(commands.Bot):
             self.add_view(BrRoomTemplateView())
         except Exception as exc:
             logger.warning("BR room view registration failed: %s", exc)
+
+        # BR Results 2.0: persistent DynamicItem кнопок итогов —
+        # «Результаты по картам» и ephemeral-навигация по картам.
+        # Dispatch по custom_id brmapres/brmapnav/brmapsel — работает
+        # для активных, архивных и старых опубликованных карточек.
+        try:
+            from views.br_results_view import (BRMapNavBtn, BRMapResultsBtn,
+                                               BRMapSelBtn)
+            self.add_dynamic_items(BRMapResultsBtn, BRMapNavBtn, BRMapSelBtn)
+        except Exception as exc:
+            logger.warning("BR results dynamic items failed: %s", exc)
 
         # Кнопки «Подать/Отозвать заявку» на панели ротации доступа.
         try:
@@ -1306,44 +1313,13 @@ class TournamentBot(commands.Bot):
 
         # BR: довести отложенную публикацию итогов до конца (тот же
         # снимок) и синхронизировать публичные карточки — только здесь,
-        # после READY, когда кэш гильдий/каналов доступен.
+        # после READY, когда кэш гильдий/каналов доступен. Синхронизируются
+        # только АКТИВНЫЕ турниры; архивные карточки итогов массово не
+        # перерисовываются — они работают через persistent views и
+        # ephemeral-обработчики Results 2.0.
         try:
-            from storage.br_store import br_store
-            from views.br_view import sync_public_card, resume_pending_publish
-            for brt in br_store.all():
-                # объект из снимка мог устареть (purge/cancel/замена
-                # турнира в канале) — синхронизируем только актуальный
-                fresh = br_store.get(brt.guild_id, brt.channel_id)
-                if fresh is None or str(fresh.id) != str(brt.id):
-                    continue
-                await resume_pending_publish(fresh, self)
-                await sync_public_card(fresh, self)
-            # Архивные карточки итогов: обновляем только устаревшие
-            # (results_card_version ниже текущей) и не чаще раза в час
-            # на турнир — message_id и опубликованные результаты не
-            # трогаем, только edit того же сообщения.
-            from models.br_tournament import BRTournamentPhase
-            now = time.time()
-            ts = getattr(self, "_br_archive_sync_ts", None)
-            if ts is None:
-                ts = self._br_archive_sync_ts = {}
-            for h in br_store.history():
-                if (h.phase not in (BRTournamentPhase.RESULTS,
-                                     BRTournamentPhase.COMPLETE)
-                        or not h.message_id):
-                    continue
-                if getattr(h, "results_card_version", 0) \
-                        >= BR_RESULTS_CARD_VERSION:
-                    continue
-                if now - ts.get(h.id, 0.0) < 3600:
-                    continue
-                ts[h.id] = now
-                try:
-                    if await sync_public_card(h, self):
-                        h.results_card_version = BR_RESULTS_CARD_VERSION
-                        br_store.set(h)
-                except Exception as exc:
-                    logger.warning("BR archive card sync failed: %s", exc)
+            from views.br_view import restore_active_cards
+            await restore_active_cards(self)
         except Exception as e:
             logger.error(f"BR card restore failed: {e}")
 

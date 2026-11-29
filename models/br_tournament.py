@@ -1147,6 +1147,12 @@ class BRTournament:
                 if e:
                     per_map[self.get_stats_key(m)] = {
                         "place": e["place"], "kills": e["kills"], "dns": e["dns"],
+                        # исторические очки замораживаются вместе со
+                        # снимком — будущие изменения PLACE_POINTS не
+                        # перепишут уже опубликованные результаты карт
+                        "points": (0 if e["dns"] else
+                                   PLACE_POINTS.get(e["place"], 0)
+                                   + e["kills"]),
                         "map": self.get_map_name_for_index(m),
                     }
             results.append({
