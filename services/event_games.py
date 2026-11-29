@@ -1,6 +1,6 @@
 """Игровые типы спонтанных событий 2.0 — чистая логика.
 
-11 типов (ровно столько, других нет):
+12 типов (ровно столько, других нет):
 
     speed        Быстрый дроп — первый валидный клик, 30 c
     raffle       Розыгрыш — случайный уникальный участник, 60 c
@@ -23,6 +23,9 @@
                  модалкой, первый верный, 30 c
     krokodil     Крокодил — curated подсказка без раскрытия слова,
                  модалка, первый верный (вкл. алиасы), 45 c
+    history_kz   Қазақстан тарихы — вопрос из казахского каталога,
+                 неограниченные ответы в чат, первый точный,
+                 30 c, slowmode 5 c
 
 Формат ``actions`` (плоский JSONB, ключи с префиксами):
     ``p:<uid>``      — участник (raffle)
@@ -74,6 +77,8 @@ GAME_DEFS: dict[str, dict[str, Any]] = {
                      "kind": "modal_answer"},
     "krokodil":     {"title": "Крокодил", "duration": 45,
                      "kind": "modal_answer"},
+    "history_kz":   {"title": "Қазақстан тарихы", "duration": 30,
+                     "kind": "chat_answer"},
 }
 
 GAME_ORDER: tuple[str, ...] = tuple(GAME_DEFS)
@@ -283,8 +288,9 @@ def make_config(game: str, prize: dict[str, Any],
     публикации карточки — секреты здесь, публично не видны.
 
     ``content`` — запись каталога (Events Content Expansion)
-    для word/krokodil; без неё — legacy-встроенные списки
-    (совместимость со старыми вызовами/тестами)."""
+    для word/krokodil/history_kz; без неё — legacy-встроенные
+    списки word/krokodil (совместимость со старыми
+    вызовами/тестами). history_kz всегда требует content."""
     cfg: dict[str, Any] = {}
     if game == "chests":
         n = int(GAME_DEFS[game].get("chests", 5))
@@ -330,6 +336,11 @@ def make_config(game: str, prize: dict[str, Any],
             cfg["content_id"] = str(content["id"])
             cfg["content_difficulty"] = str(
                 content.get("difficulty") or "")
+    elif game == "history_kz":
+        if not content:
+            raise ValueError("history_kz requires content entry")
+        from services import history_kz
+        cfg.update(history_kz.make_config(content))
     elif game == "growing":
         dur = float(GAME_DEFS[game]["duration"])
         bmin = float(settings.get("growing_burn_min_seconds", 15))
@@ -518,7 +529,7 @@ def compute_outcome(game: str, cfg: dict[str, Any],
                 "payout": _payout(prize),
                 "detail": "последний клик перед дедлайном"}
 
-    if game in ("word", "guess_number", "krokodil"):
+    if game in ("word", "guess_number", "krokodil", "history_kz"):
         w = actions.get("winner")
         if w is None:
             return none
@@ -538,4 +549,6 @@ def scramble_display(game: str, cfg: dict[str, Any]) -> str:
         return "**Угадайте число от 1 до 20**"
     if game == "krokodil":
         return f"**{cfg.get('clue')}**"
+    if game == "history_kz":
+        return str(cfg.get("question") or "")
     return ""
