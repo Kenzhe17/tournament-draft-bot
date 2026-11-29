@@ -344,7 +344,8 @@ class EventStore:
                 """
                 UPDATE spontaneous_events
                 SET state = $2,
-                    result = $3::jsonb,
+                    result = COALESCE(result, '{}'::jsonb)
+                             || $3::jsonb,
                     finished_at = now()
                 WHERE event_id = $1
                   AND (

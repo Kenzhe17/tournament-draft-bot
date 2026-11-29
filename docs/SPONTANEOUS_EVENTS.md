@@ -239,6 +239,33 @@ result` через `patch_result` (jsonb ||, только finished) —
 повторные правки карточки и свипер видят свежий итог, а не
 устаревший снимок на момент finish.
 
+## Компактный UI (Components V2)
+
+Все 11 карточек и результат собираются в `services/event_card_ui.py`
+(LayoutView/TextDisplay/Separator) — единый источник представления,
+логика событий не меняется. Детали:
+
+- «slowmode 5 сек» в подсказке чат-игр упоминается ТОЛЬКО при
+  фактически применённом slowmode (`session.slowmode_applied`) —
+  при сбое прав/API карточка не заявляет несуществующее
+  ограничение; slowmode применяется ДО `channel.send` карточки,
+  поэтому статус известен сразу (при сбое send обязательство
+  гасится немедленным restore).
+- У чат-игр в chat-режиме общее `rule` не дублирует инструкцию
+  `_chat_hint` — в карточке один текст-приказ.
+- Аватар победителя берётся только из локального кеша гильдии
+  (`get_member`) — декоративный элемент не делает лишних
+  API-запросов (`fetch_member` убран).
+- Длинные загадки/категории обрезаются (`_clip`, ~1500 символов)
+  — аномальный контент не ломает TextDisplay и мобильный рендер.
+- Edit старой embed-карточки в V2 безопасен: `content=None,
+  embeds=[], attachments=[]` передаются явно вместе с `view=`
+  (discord.py требует снять прежние поля для LayoutView; на
+  уже-V2 сообщениях это no-op). То же для sync результата.
+- Recovery-маркеры сохранены: `se2:{eid}` (карточка, footer
+  эмбеда legacy + TextDisplay/custom_id V2) и `se2res:{eid}`
+  (результат).
+
 ## Чат-ивенты (Chat-Based Answers)
 
 `quick_math`, `word`, `guess_number`, `krokodil` запускаются в
@@ -266,36 +293,54 @@ result` через `patch_result` (jsonb ||, только finished) —
   asyncio-lock сначала гасит незавершённые slowmode-
   обязательства предыдущих событий этого канала (новый ивент
   не наследует временный slowmode=5), читает АКТУАЛЬНОЕ
-  состояние канала через `fetch_channel` (кеш может врать),
-  durable-фиксирует `slowmode_original`/`slowmode_applied` в
-  `spontaneous_events` ДО `channel.edit(slowmode_delay=5)`;
-  без `manage_channels` или при сбое БД slowmode не трогается,
-  запуск не падает. Восстановление — сразу после `settle`
-  (не зависит от выплаты/карточки) и повторно после `finish`;
+  состояние канала через `fetch_channel` (кеш НЕ
+  используется ни для original, ни для решения restore —
+  при сбое fetch обязательство остаётся pending и идёт
+  retry), durable-фиксирует `slowmode_original`/
+  `slowmode_applied` в `spontaneous_events` ДО
+  `channel.edit(slowmode_delay=5)`; без `manage_channels`,
+  при сбое БД, при ошибке `list_slowmode_pending` или при
+  неудачном drain предыдущего обязательства новый slowmode
+  НЕ применяется (ивент продолжает работать). Если текущий
+  slowmode канала уже ≥5с — не уменьшаем и обязательство не
+  создаём. После `set_slowmode` и после `edit` state
+  события перечитывается из PG: завершившееся в гонке
+  событие не получает slowmode (обязательство закрывает
+  свипер). Восстановление — сразу после `settle` (не
+  зависит от выплаты/карточки) и повторно после `finish`;
   если текущий slowmode != applied — значение менялось
   (админ или прошлый restore), перезаписи нет, ставится
-  `result.slowmode_done` (mark_slowmode_done — любой state).
-  Свипер `_sweep_slowmode` повторяет restore для settling/
-  finished/cancelled событий с `slowmode_applied IS NOT NULL`
-  и без `slowmode_done` — БЕЗ ограничения по времени; после
-  12 неудачных попыток — error-лог + DM владельцу бота,
-  retry продолжается. Активное более новое событие канала
-  блокирует restore старого (`get_active` + `slowmode_applied`).
+  `result.slowmode_done` (mark_slowmode_done — любой state;
+  `finish()` мёржит result, поэтому флаг, выставленный в
+  settling, переживает переход в finished). Свипер
+  `_sweep_slowmode` повторяет restore для settling/
+  finished/cancelled событий с `slowmode_applied IS NOT
+  NULL` и без `slowmode_done` — БЕЗ ограничения по времени;
+  перед каждой попыткой обязательство перечитывается из PG
+  под channel lock; после 12 неудачных попыток — error-лог +
+  DM владельцу бота, retry продолжается с backoff до 30 мин.
+  Активное более новое событие канала блокирует restore
+  старого (`get_active` + `slowmode_applied`).
 - Победитель: после атомарного `finish` — новый публичный
   embed «Победитель найден» (mention только победителя через
   `AllowedMentions(users=[discord.Object(...)], replied_user
   =False)`), футер-маркер `se2res:{eid}`. Публикация
   сериализована durable claim `result_claim` в `result`
   (финализатор и свипер не шлют одновременно); перед send
-  перепроверяется актуальный `result_message_id`; при потере
-  id сообщение находится по маркеру в истории канала вместо
-  повторной отправки. `result_message_id` в PG
-  (`set_result_message_id` не перезаписывает чужой id); сбой
-  send → NULL → `_sweep_result_messages` повторяет без
-  ограничения по времени; `_sweep_result_messages` также
-  ресинхронизирует статус награды в опубликованных embed'ах
-  (queued → credited), а `_sync_reward_card` обновляет embed
-  после каждого позднего complete.
+  `result_message_id` и владелец claim перепроверяются по
+  свежим чтениям PG (ошибка чтения → публикация
+  откладывается); при потере id сообщение ищется по маркеру
+  в истории канала — пагинация `history(limit=None,
+  after=started_ts-300с)` без жёстких 100 сообщений, считаются
+  только сообщения ЭТОГО бота; ошибка сканирования истории
+  ≠ «не найдено» — при ней send не выполняется.
+  `result_message_id` в PG (`set_result_message_id` не
+  перезаписывает чужой id); сбой send → NULL →
+  `_sweep_result_messages` повторяет без ограничения по
+  времени; `_sweep_result_messages` также ресинхронизирует
+  статус награды в опубликованных embed'ах (queued →
+  credited), а `_sync_reward_card` обновляет embed после
+  каждого позднего complete.
 - Окно ответов: `_EventSession` регистрируется ДО `channel.send`
   карточки — ответы, пришедшие сразу после публикации, не
   теряются; сбой `mark_started` нефатален (кулдаун добивается
