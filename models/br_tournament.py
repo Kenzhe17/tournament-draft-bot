@@ -197,6 +197,11 @@ class BRTournament:
     # (только фактические add_roles ботом — ручные назначения сюда
     # не попадают и не снимаются). Ownership-записи для revoke.
     notify_role_grants: list[int] = field(default_factory=list)
+    # Персистентные намерения role-операций: {uid: {"op": "grant"|
+    # "revoke", "ts": float}}. Пишутся ДО Discord API — при сбое
+    # сохранения после add_roles/remove_roles ownership не теряется:
+    # следующий sync доводит операцию до конца.
+    role_pending: dict[str, dict[str, Any]] = field(default_factory=dict)
     results_history: list[dict] = field(default_factory=list)
     results_published: bool = False
     published_at: str = ""
@@ -1220,6 +1225,8 @@ class BRTournament:
             "room_messages": self.room_messages,
             "room_pub": self.room_pub,
             "notify_role_grants": list(self.notify_role_grants),
+            "role_pending": {str(k): dict(v)
+                             for k, v in self.role_pending.items()},
             "results_history": self.results_history,
             "results_published": self.results_published,
             "published_at": self.published_at,
@@ -1305,6 +1312,9 @@ class BRTournament:
             room_pub=data.get("room_pub") or {},
             notify_role_grants=[int(x) for x in
                                 (data.get("notify_role_grants") or [])],
+            role_pending={str(k): dict(v) for k, v in
+                          (data.get("role_pending") or {}).items()
+                          if isinstance(v, dict)},
             results_history=data.get("results_history", []),
             results_published=bool(data.get(
                 "results_published",

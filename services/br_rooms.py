@@ -25,13 +25,13 @@ import os
 import re
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import discord
 
 from models.br_tournament import BRTournament, BRTournamentPhase
-from services.br_locks import get_br_lock_key
+from services.br_locks import get_br_lock_key, get_guild_role_lock
 from storage.br_room_pending import br_room_pending
 from storage.br_store import br_store
 
@@ -65,7 +65,6 @@ T_ROOM_ID = re.compile(
 ROOM_CARD_COLOR = discord.Color.from_rgb(69, 69, 69)
 ROOM_CARD_TITLE = "Комната открыта"
 
-MAX_SUBMIT_IDS = 100          # журнал обработанных interaction id
 PENDING_MAX_ATTEMPTS = 8      # авто-повторов восстановления публикации
 SWEEP_HISTORY_LIMIT = 500     # глубина scan при sweep дублей
 PENDING_SCAN_LIMIT = 1000     # глубина scan при поиске pending-карточки
@@ -206,25 +205,77 @@ def _message_is_room_card(message, bot_user_id: int,
     return None
 
 
+# Три состояния поиска карточки: FOUND — сообщение найдено;
+# NOT_FOUND — отсутствие доказано (история просмотрена до границы
+# created_at публикации); UNKNOWN — API/права/неполный скан,
+# автоматически resend запрещён.
+FIND_FOUND = "found"
+FIND_NOT_FOUND = "not_found"
+FIND_UNKNOWN = "unknown"
+
+# Запас на skew часов при вычислении границы истории.
+CREATED_AT_SKEW = timedelta(minutes=5)
+# Верхний предел сканирования даже с after-фильтром.
+PENDING_SCAN_LIMIT = 5000
+
+
+def _parse_iso_dt(value) -> "datetime | None":
+    try:
+        dt = datetime.fromisoformat(str(value))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:  # noqa: BLE001
+        return None
+
+
 async def find_room_card_by_pub(channel, bot_user_id: int,
                                 gid: int, cid: int,
                                 pub: str,
-                                limit: int = PENDING_SCAN_LIMIT):
-    """Найти сообщение карточки комнаты с данным publication_id.
+                                created_at=None):
+    """Найти карточку по publication_id. Возвращает (status, msg).
 
-    Скан истории до ``limit`` сообщений (не «последние 100»).
-    Возвращает Message или None.
+    status: FIND_FOUND | FIND_NOT_FOUND | FIND_UNKNOWN.
+
+    NOT_FOUND возвращается только когда история просмотрена до
+    границы ``created_at`` публикации (сообщение не может быть
+    старше намерения) либо до конца канала — лимит сообщений
+    сам по себе доказательством не является. ``after``-фильтр
+    Discord ограничивает выборку по времени; при его
+    недоступности — полный скан до лимита.
     """
     if not bot_user_id or bot_user_id < 0:
-        return None
+        return FIND_UNKNOWN, None
+    boundary = None
+    if created_at:
+        dt = _parse_iso_dt(created_at)
+        if dt is not None:
+            boundary = dt - CREATED_AT_SKEW
+    scanned = 0
     try:
-        async for m in channel.history(limit=limit):
+        kwargs = {"limit": PENDING_SCAN_LIMIT}
+        if boundary is not None:
+            kwargs["after"] = boundary
+        try:
+            history = channel.history(**kwargs)
+        except TypeError:
+            history = channel.history(limit=PENDING_SCAN_LIMIT)
+        async for m in history:
+            scanned += 1
             parsed = _message_is_room_card(m, bot_user_id, gid, cid)
             if parsed is not None and parsed["pub"] == pub:
-                return m
+                return FIND_FOUND, m
+        # История исчерпана: с after-границей это доказательство
+        # отсутствия; без границы — только если лимит не достигнут.
+        if boundary is not None or scanned < PENDING_SCAN_LIMIT:
+            return FIND_NOT_FOUND, None
+        return FIND_UNKNOWN, None
+    except discord.Forbidden:
+        logger.warning("BR room card scan forbidden ch=%s", cid)
+        return FIND_UNKNOWN, None
     except Exception as exc:  # noqa: BLE001
         logger.warning("BR room card scan failed ch=%s: %s", cid, exc)
-    return None
+        return FIND_UNKNOWN, None
 
 
 # ---------------------------------------------------------------------------
@@ -336,7 +387,7 @@ async def flush_pending_deletes(channel, t: BRTournament) -> list[int]:
     if remaining != pending:
         pub["pending_delete"] = remaining
         try:
-            br_store.set(t)
+            br_store.save_any(t)
         except Exception as exc:  # noqa: BLE001
             logger.error("BR room_pub save after delete flush failed: %s",
                          exc)
@@ -348,15 +399,75 @@ async def flush_pending_deletes(channel, t: BRTournament) -> list[int]:
 # ---------------------------------------------------------------------------
 
 
-def _new_submit_ids(pub_state: dict, submit_id: str) -> list[str]:
-    ids = [str(x) for x in (pub_state.get("submit_ids") or [])]
-    if submit_id and submit_id not in ids:
-        ids.append(submit_id)
-    return ids[-MAX_SUBMIT_IDS:]
-
-
 def _iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _client_user_id(client) -> int:
+    try:
+        user = getattr(client, "user", None)
+        if user is not None:
+            return int(user.id)
+    except Exception:  # noqa: BLE001
+        pass
+    return -1
+
+
+def _submit_status(pub_state: dict, submit_id: str) -> str | None:
+    """Статус interaction в журнале: 'done' | 'pending' |
+    'failed' | None. Журнал НЕ вытесняется: повторная обработка
+    любого известного interaction id — реплей, а не новая
+    публикация (Discord не переиспользует interaction id;
+    токены живут ~15 минут, записей мало — admin-действие).
+    """
+    if not submit_id:
+        return None
+    sid = str(submit_id)
+    if sid in [str(x) for x in (pub_state.get("submit_ids") or [])]:
+        return "done"
+    pend = pub_state.get("pending_publication") or {}
+    if sid == str(pend.get("submit_id") or "") \
+            and pend.get("state") in (None, "pending"):
+        return "pending"
+    if sid in [str(x) for x in (pub_state.get("submit_failed") or [])]:
+        return "failed"
+    return None
+
+
+def _supersede_pending(t: BRTournament, pending: dict) -> None:
+    """Безопасно «закрыть» незавершённую публикацию без потери
+    publication_id: известный message_id → pending_delete,
+    неизвестный → orphan_pubs (reconcile найдёт и удалит карточку
+    по компоненту). Позднее восстановление старой комнаты
+    невозможно — pending_publication снимается."""
+    pub = dict(t.room_pub or {})
+    mid = pending.get("message_id")
+    try:
+        mid_int = int(mid) if mid else 0
+    except (TypeError, ValueError):
+        mid_int = 0
+    if mid_int:
+        pub["pending_delete"] = [
+            int(x) for x in (pub.get("pending_delete") or [])
+        ] + [mid_int]
+    else:
+        orphan = [dict(x) for x in (pub.get("orphan_pubs") or [])
+                  if isinstance(x, dict)]
+        orphan.append({
+            "publication_id": pending.get("publication_id", ""),
+            "created_at": pending.get("created_at", ""),
+            "room_id": pending.get("room_id", ""),
+            "superseded_at": _iso_now(),
+        })
+        pub["orphan_pubs"] = orphan[-50:]
+    pub.pop("pending_publication", None)
+    sf = [str(x) for x in (pub.get("submit_failed") or [])]
+    if pending.get("submit_id") \
+            and str(pending["submit_id"]) not in sf:
+        sf.append(str(pending["submit_id"]))
+    pub["submit_failed"] = sf
+    t.room_pub = pub
+    br_store.save_any(t)
 
 
 async def publish_room_card(
@@ -373,14 +484,24 @@ async def publish_room_card(
     """Опубликовать новую карточку комнаты. Вызывающий код обязан
     держать get_br_lock_key(guild_id, channel_id, tid).
 
-    Порядок: персистентное намерение (pending_publication) →
-    Discord send → фиксация message_id → удаление предыдущей.
+    Порядок: журнал submit → разбор незавершённой pending_publication
+    (recover либо supersede в orphan_pubs) → персистентное
+    намерение → Discord send → фиксация message_id → удаление
+    предыдущей.
     """
     pub_state = dict(t.room_pub or {})
-    submit_ids = _new_submit_ids(pub_state, submit_id)
-    if submit_id and submit_id in (pub_state.get("submit_ids") or []):
+    st = _submit_status(pub_state, submit_id)
+    if st == "done":
         return {"ok": True, "duplicate": True,
                 "publication_id": pub_state.get("publication_id", "")}
+    if st == "pending":
+        return {"ok": False,
+                "error": "Эта публикация уже обрабатывается — "
+                         "бот завершит её автоматически."}
+    if st == "failed":
+        return {"ok": False,
+                "error": "Предыдущая попытка публикации завершилась "
+                         "ошибкой — отправьте данные заново."}
 
     room_id = str(room_id).strip()
     password = str(password).strip()
@@ -389,6 +510,32 @@ async def publish_room_card(
         return {"ok": False, "error": "Все поля обязательны."}
     if len(room_id) > 64 or len(password) > 64 or len(start_time) > 100:
         return {"ok": False, "error": "Слишком длинные значения полей."}
+
+    # 0) Незавершённая публикация: сначала пробуем восстановить;
+    # если не удалось доказать состояние — безопасно переносим
+    # обязательство в orphan_pubs (publication_id не теряется,
+    # поздний adopt старой комнаты невозможен).
+    existing = pub_state.get("pending_publication")
+    if existing:
+        if existing.get("state") in (None, "pending"):
+            try:
+                await _recover_pending_locked(
+                    guild, t, _client_user_id(client))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("BR room pre-publish recover tid=%s: %s",
+                               t.id, exc)
+        pub_state = dict(t.room_pub or {})
+        still = pub_state.get("pending_publication")
+        if still:
+            try:
+                _supersede_pending(t, still)
+            except Exception as exc:  # noqa: BLE001
+                logger.error("BR room supersede save failed tid=%s: %s",
+                             t.id, exc)
+                return {"ok": False,
+                        "error": "Не удалось сохранить состояние "
+                                 "предыдущей публикации."}
+            pub_state = dict(t.room_pub or {})
 
     is_test = bool(getattr(t, "is_test", False))
     publication_id = uuid.uuid4().hex[:16]
@@ -404,11 +551,9 @@ async def publish_room_card(
         "state": "pending",
     }
     # 1) Намерение публикации — до Discord API.
-    t.room_pub = {**pub_state,
-                  "pending_publication": pending,
-                  "submit_ids": submit_ids}
+    t.room_pub = {**pub_state, "pending_publication": pending}
     try:
-        br_store.set(t)
+        br_store.save_any(t)
     except Exception as exc:  # noqa: BLE001
         t.room_pub = pub_state
         logger.error("BR room pending save failed tid=%s: %s", t.id, exc)
@@ -435,12 +580,15 @@ async def publish_room_card(
             return {"ok": False, "uncertain": True,
                     "error": "Ответ Discord не получен — бот "
                              "проверит публикацию автоматически."}
-        # Достоверный сбой — откатываем намерение (журнал submit
-        # сохраняем: повторная обработка того же interaction —
-        # не новая публикация).
-        t.room_pub = {**pub_state, "submit_ids": submit_ids}
+        # Достоверный сбой — откатываем намерение; submit_id
+        # журналируется как failed: повторная обработка того же
+        # interaction успехом не завершится.
+        sf = [str(x) for x in (pub_state.get("submit_failed") or [])]
+        if submit_id and str(submit_id) not in sf:
+            sf.append(str(submit_id))
+        t.room_pub = {**pub_state, "submit_failed": sf}
         try:
-            br_store.set(t)
+            br_store.save_any(t)
         except Exception:  # noqa: BLE001
             pass
         logger.warning("BR room publish send failed tid=%s: %s",
@@ -457,6 +605,9 @@ async def publish_room_card(
                       (pub_state.get("pending_delete") or [])]
     if old_mid_int:
         pending_delete.append(old_mid_int)
+    submit_ids = [str(x) for x in (pub_state.get("submit_ids") or [])]
+    if submit_id and str(submit_id) not in submit_ids:
+        submit_ids.append(str(submit_id))
     active = {
         "room_id": room_id,
         "password": password,
@@ -467,20 +618,21 @@ async def publish_room_card(
         "published_by": int(published_by),
         "pending_delete": pending_delete,
         "submit_ids": submit_ids,
+        "submit_failed": list(pub_state.get("submit_failed") or []),
+        "orphan_pubs": list(pub_state.get("orphan_pubs") or []),
     }
     t.room_pub = active
     try:
-        br_store.set(t)
+        br_store.save_any(t)
     except Exception as exc:  # noqa: BLE001
         # Сбой записи ПОСЛЕ send: сообщение и пинг уже состоялись —
         # не теряем его: оставляем pending_publication с известным
         # message_id, recovery примет карточку без повторного пинга.
         t.room_pub = {**pub_state,
-                      "submit_ids": submit_ids,
                       "pending_publication": {
                           **pending, "message_id": int(msg.id)}}
         try:
-            br_store.set(t)
+            br_store.save_any(t)
         except Exception:  # noqa: BLE001
             pass
         logger.error("BR room_pub commit save failed tid=%s: %s",
@@ -494,31 +646,10 @@ async def publish_room_card(
     return {"ok": True, "publication_id": publication_id}
 
 
-async def _adopt_pending_message(channel, t: BRTournament,
-                                 pending: dict,
-                                 bot_user_id: int) -> bool:
-    """Принять уже отправленную карточку как актуальную.
-
-    message_id известен → проверяем существование; иначе ищем по
-    publication_id в истории. True — публикация зафиксирована.
-    """
-    pub = pending["publication_id"]
-    mid = pending.get("message_id")
-    if mid:
-        try:
-            await channel.fetch_message(int(mid))
-        except discord.NotFound:
-            mid = None
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("BR room pending fetch failed mid=%s: %s",
-                           mid, exc)
-            return False  # временный сбой API — повтор позже
-    if not mid:
-        found = await find_room_card_by_pub(
-            channel, bot_user_id, t.guild_id, t.channel_id, pub)
-        if found is None:
-            return False
-        mid = int(found.id)
+async def _finalize_pending_adoption(channel, t: BRTournament,
+                                     pending: dict, mid: int) -> None:
+    """Зафиксировать pending-публикацию как актуальную карточку
+    с известным message_id. Вызывать под tournament lock."""
     pub_state = dict(t.room_pub or {})
     old_mid = pub_state.get("room_message_id")
     try:
@@ -529,27 +660,107 @@ async def _adopt_pending_message(channel, t: BRTournament,
                       (pub_state.get("pending_delete") or [])]
     if old_mid_int:
         pending_delete.append(old_mid_int)
+    submit_ids = [str(x) for x in (pub_state.get("submit_ids") or [])]
+    if pending.get("submit_id") \
+            and str(pending["submit_id"]) not in submit_ids:
+        submit_ids.append(str(pending["submit_id"]))
     t.room_pub = {
         "room_id": pending["room_id"],
         "password": pending["password"],
         "start_time": pending["start_time"],
-        "publication_id": pub,
+        "publication_id": pending["publication_id"],
         "room_message_id": int(mid),
         "published_at": _iso_now(),
         "published_by": int(pending.get("published_by") or 0),
         "pending_delete": pending_delete,
-        "submit_ids": list(pub_state.get("submit_ids") or []),
+        "submit_ids": submit_ids,
+        "submit_failed": list(pub_state.get("submit_failed") or []),
+        "orphan_pubs": list(pub_state.get("orphan_pubs") or []),
     }
-    br_store.set(t)
+    br_store.save_any(t)
     await flush_pending_deletes(channel, t)
+
+
+async def _adopt_pending_message(channel, t: BRTournament,
+                                 pending: dict,
+                                 bot_user_id: int) -> str:
+    """Проверить и принять уже отправленную карточку.
+
+    Возвращает: 'adopted' | 'absent' | 'unknown'.
+    'absent' — NOT_FOUND доказан, resend допустим;
+    'unknown' — состояние не определено, resend запрещён.
+    """
+    pub = pending["publication_id"]
+    mid = pending.get("message_id")
+    if mid:
+        try:
+            await channel.fetch_message(int(mid))
+            await _finalize_pending_adoption(
+                channel, t, pending, int(mid))
+            return "adopted"
+        except discord.NotFound:
+            pass  # сообщение удалено — идём искать по pub
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("BR room pending fetch failed mid=%s: %s",
+                           mid, exc)
+            return "unknown"  # временный сбой API — повтор позже
+    status, found = await find_room_card_by_pub(
+        channel, bot_user_id, t.guild_id, t.channel_id, pub,
+        created_at=pending.get("created_at"))
+    if status == FIND_FOUND and found is not None:
+        await _finalize_pending_adoption(
+            channel, t, pending, int(found.id))
+        return "adopted"
+    if status == FIND_UNKNOWN:
+        return "unknown"
+    return "absent"
+
+
+async def _resend_prechecks(guild, channel, t: BRTournament) -> bool:
+    """Проверки перед автоматическим resend карточки:
+    фаза, состав, роль уведомлений, эффективные права канала
+    (включая manage_messages для удаления предыдущих),
+    синхронизация ролей участников. Вызывается под tournament
+    lock (и guild role lock внутри sync)."""
+    if guild is None or channel is None:
+        return False
+    if t.phase not in ROOM_PUBLISH_PHASES:
+        return False
+    if not participant_ids(t):
+        return False
+    ok, _why = await check_notify_role(guild, channel)
+    if not ok:
+        return False
+    me = getattr(guild, "me", None)
+    per_fn = getattr(channel, "permissions_for", None)
+    if me is not None and per_fn is not None:
+        cp = per_fn(me)
+        for attr in ("send_messages", "embed_links",
+                     "read_message_history", "manage_messages"):
+            if not getattr(cp, attr, False):
+                return False
+    if not getattr(t, "is_test", False):
+        s = await _sync_notify_locked(guild, t, grant=True)
+        if s.get("errors"):
+            return False
     return True
 
 
 async def _resend_pending_message(channel, t: BRTournament,
-                                  pending: dict) -> bool:
-    """Повторная отправка карточки для pending_publication, у
-    которого сообщения в канале не найдено (первый send достоверно
-    не дошёл). True — отправлено и можно adopt."""
+                                  pending: dict):
+    """Повторная отправка карточки для pending_publication.
+
+    Счётчик attempts инкрементируется и сохраняется ДО Discord
+    API — повторные ошибки отправки не обходят лимит.
+    Возвращает Message; при сбое пробрасывает исключение
+    (attempts уже персистированы).
+    """
+    pending["attempts"] = int(pending.get("attempts") or 0) + 1
+    pending["last_attempt_at"] = time.time()
+    pub_state = dict(t.room_pub or {})
+    pub_state["pending_publication"] = pending
+    t.room_pub = pub_state
+    br_store.save_any(t)  # persist ДО send — сбой = resend не выполняем
     is_test = bool(getattr(t, "is_test", False))
     content, embed, view = room_message_parts(
         t.guild_id, t.channel_id, t.id, pending["publication_id"],
@@ -559,13 +770,10 @@ async def _resend_pending_message(channel, t: BRTournament,
         content=content, embed=embed, view=view,
         allowed_mentions=_room_allowed_mentions(is_test))
     pending["message_id"] = int(msg.id)
-    pending["attempts"] = int(pending.get("attempts") or 0) + 1
-    pending["last_attempt_at"] = time.time()
-    pub_state = dict(t.room_pub or {})
     pub_state["pending_publication"] = pending
     t.room_pub = pub_state
-    br_store.set(t)
-    return True
+    br_store.save_any(t)
+    return msg
 
 
 async def recover_pending_publication(guild, t: BRTournament,
@@ -580,7 +788,12 @@ async def recover_pending_publication(guild, t: BRTournament,
 async def _recover_pending_locked(guild, t: BRTournament,
                                   bot_user_id: int) -> str:
     """Тело восстановления — вызывать ТОЛЬКО под
-    get_br_lock_key(guild_id, channel_id, tid)."""
+    get_br_lock_key(guild_id, channel_id, tid).
+
+    Возвращает: 'none' | 'adopted' | 'resent' | 'failed' |
+    'cancelled' | 'blocked' | 'error'. 'blocked'/'error'/'unknown' —
+    pending сохраняется, resend не выполняется.
+    """
     fresh = _fresh_tournament(t)
     if fresh is None or str(fresh.id) != str(t.id):
         return "none"
@@ -593,27 +806,42 @@ async def _recover_pending_locked(guild, t: BRTournament,
     if fresh.phase not in ROOM_PUBLISH_PHASES:
         # Турнир завершился/отменён между сохранением намерения и
         # recovery — публиковать нельзя; уже отправленную карточку
-        # удаляем, намерение снимаем.
+        # удаляем, намерение снимаем, pub-обязательство фиксируем.
         channel = await _channel_for(guild, fresh.channel_id)
         if channel is not None:
             mid = pending.get("message_id")
-            if not mid:
-                try:
-                    found = await find_room_card_by_pub(
-                        channel, bot_user_id, fresh.guild_id,
-                        fresh.channel_id, pending["publication_id"])
-                    mid = int(found.id) if found is not None else 0
-                except Exception:  # noqa: BLE001
-                    mid = 0
-            if mid:
+            try:
+                mid_int = int(mid) if mid else 0
+            except (TypeError, ValueError):
+                mid_int = 0
+            if not mid_int:
+                status, found = await find_room_card_by_pub(
+                    channel, bot_user_id, fresh.guild_id,
+                    fresh.channel_id, pending["publication_id"],
+                    created_at=pending.get("created_at"))
+                if status == FIND_FOUND and found is not None:
+                    mid_int = int(found.id)
+            if mid_int:
                 await _delete_message_safe(
-                    channel, int(mid), fresh.guild_id,
+                    channel, mid_int, fresh.guild_id,
                     fresh.channel_id, str(fresh.id))
+        # pub-обязательство: если карточка всё же существует,
+        # но find был UNKNOWN — reconcile найдёт и удалит.
+        try:
+            created_ts = 0.0
+            dt = _parse_iso_dt(pending.get("created_at"))
+            if dt is not None:
+                created_ts = dt.timestamp()
+            br_room_pending.add_publication(
+                fresh.guild_id, fresh.channel_id, str(fresh.id),
+                pending["publication_id"], created_at=created_ts)
+        except Exception:  # noqa: BLE001
+            pass
         pub = dict(fresh.room_pub or {})
         pub.pop("pending_publication", None)
         fresh.room_pub = pub
         try:
-            br_store.set(fresh)
+            br_store.save_any(fresh)
         except Exception:  # noqa: BLE001
             pass
         return "cancelled"
@@ -621,30 +849,35 @@ async def _recover_pending_locked(guild, t: BRTournament,
     if channel is None:
         return "error"
     try:
-        if await _adopt_pending_message(channel, fresh, pending,
-                                        bot_user_id):
+        adopted = await _adopt_pending_message(
+            channel, fresh, pending, bot_user_id)
+        if adopted == "adopted":
             return "adopted"
-        # сообщения нет — отправка достоверно не состоялась
-        # (или scan не нашёл за LIMIT — редкий край, тогда
-        # возможен дубль; attempts ограничивает повторы).
+        if adopted == "unknown":
+            return "error"  # fail-closed: resend запрещён
+        # absent — NOT_FOUND доказан: resend допустим после
+        # проверки актуальных условий.
+        if not await _resend_prechecks(guild, channel, fresh):
+            return "blocked"
         attempts = int(pending.get("attempts") or 0)
         if attempts >= PENDING_MAX_ATTEMPTS:
             pending["state"] = "failed"
             pub["pending_publication"] = pending
             fresh.room_pub = pub
             try:
-                br_store.set(fresh)
+                br_store.save_any(fresh)
             except Exception:  # noqa: BLE001
                 pass
             logger.error(
                 "BR room pending publication failed tid=%s pub=%s",
                 fresh.id, pending.get("publication_id"))
             return "failed"
-        await _resend_pending_message(channel, fresh, pending)
-        # после resend adopt тем же путём (message_id уже есть)
+        msg = await _resend_pending_message(channel, fresh, pending)
+        # send вернул Message — фиксируем как актуальную карточку
         pend2 = (fresh.room_pub or {}).get("pending_publication")
-        if pend2 and await _adopt_pending_message(
-                channel, fresh, pend2, bot_user_id):
+        if pend2:
+            await _finalize_pending_adoption(
+                channel, fresh, pend2, int(msg.id))
             return "resent"
         return "error"
     except discord.NotFound:
@@ -687,6 +920,27 @@ async def cleanup_room_publication(
         await _cleanup_room_publication_locked(client, guild, fresh)
 
 
+def _pub_obligations(t: BRTournament) -> list[tuple[str, float]]:
+    """(publication_id, created_at) всех публикаций, по которым
+    могут существовать карточки: актуальная, pending, orphan."""
+    pub = t.room_pub or {}
+    out: list[tuple[str, float]] = []
+
+    def _ts(value) -> float:
+        dt = _parse_iso_dt(value)
+        return dt.timestamp() if dt is not None else 0.0
+
+    for src in (pub.get("pending_publication") or {},
+                pub if pub.get("publication_id") else {},
+                *[x for x in (pub.get("orphan_pubs") or [])
+                  if isinstance(x, dict)]):
+        pid = src.get("publication_id")
+        if pid:
+            out.append((str(pid), _ts(src.get("created_at")
+                                      or src.get("published_at"))))
+    return out
+
+
 def _record_delete_obligations(t: BRTournament) -> None:
     pub = t.room_pub or {}
     mids: list[int] = []
@@ -711,6 +965,14 @@ def _record_delete_obligations(t: BRTournament) -> None:
         try:
             br_room_pending.add(t.guild_id, t.channel_id,
                                 str(t.id), mid)
+        except Exception:  # noqa: BLE001
+            pass
+    # pub-обязательства — на случай неизвестного message_id
+    for pid, ts in _pub_obligations(t):
+        try:
+            br_room_pending.add_publication(
+                t.guild_id, t.channel_id, str(t.id), pid,
+                created_at=ts)
         except Exception:  # noqa: BLE001
             pass
 
@@ -757,15 +1019,15 @@ async def _cleanup_room_publication_locked(
 
     failed: list[int] = []
     if channel is not None:
-        # pending без message_id: ищем карточку по pub и удаляем
+        # pending без message_id: tri-state поиск по pub
         if pending_pub.get("publication_id") and not pending_mid:
             try:
-                bot_uid = getattr(getattr(client, "user", None),
-                                  "id", -1)
-                found = await find_room_card_by_pub(
-                    channel, int(bot_uid or -1), t.guild_id,
-                    t.channel_id, pending_pub["publication_id"])
-                if found is not None:
+                bot_uid = _client_user_id(client)
+                status, found = await find_room_card_by_pub(
+                    channel, bot_uid, t.guild_id, t.channel_id,
+                    pending_pub["publication_id"],
+                    created_at=pending_pub.get("created_at"))
+                if status == FIND_FOUND and found is not None:
                     mids.append(int(found.id))
             except Exception:  # noqa: BLE001
                 pass
@@ -783,10 +1045,22 @@ async def _cleanup_room_publication_locked(
             except Exception:  # noqa: BLE001
                 pass
 
+    # pub-обязательства по всем известным publication_id —
+    # покрывают случай неизвестного message_id и поздно
+    # появившиеся карточки. Reconcile снимет их при
+    # подтверждённом NOT_FOUND.
+    for pid, ts in _pub_obligations(t):
+        try:
+            br_room_pending.add_publication(
+                t.guild_id, t.channel_id, str(t.id), pid,
+                created_at=ts)
+        except Exception:  # noqa: BLE001
+            pass
+
     # Кнопки ID перестают работать сразу: publication_id стёрт.
     t.room_pub = {"pending_delete": failed}
     try:
-        br_store.set(t)
+        br_store.save_any(t)
     except Exception as exc:  # noqa: BLE001
         logger.error("BR room_pub cleanup save failed tid=%s: %s",
                      t.id, exc)
@@ -833,19 +1107,6 @@ async def _role_sync_precheck(guild) -> tuple[Any, dict[str, int]]:
     return role, stats
 
 
-def _other_active_participants(t: BRTournament) -> set[int]:
-    """Участники ДРУГИХ активных реальных BR этого guild в
-    role-фазах — им роль снимать нельзя."""
-    others: set[int] = set()
-    for other in br_store.get_by_guild(t.guild_id):
-        if other.id == t.id or getattr(other, "is_test", False):
-            continue
-        if other.phase not in ROLE_ACTIVE_PHASES:
-            continue
-        others.update(participant_ids(other))
-    return others
-
-
 async def sync_notify_roles_for_tournament(
     guild: discord.Guild, t: BRTournament, grant: bool
 ) -> dict[str, int]:
@@ -860,16 +1121,32 @@ async def sync_notify_roles_for_tournament(
         return await _sync_notify_locked(guild, fresh, grant)
 
 
+def _uid_in_any_active_br(guild_id: int, uid: int) -> bool:
+    """Свежая проверка: uid — подтверждённый участник ХОТЯ БЫ
+    ОДНОГО активного реального BR этого guild в role-фазе
+    (читается из store в момент вызова — не snapshot)."""
+    for other in br_store.get_by_guild(guild_id):
+        if getattr(other, "is_test", False):
+            continue
+        if other.phase not in ROLE_ACTIVE_PHASES:
+            continue
+        if int(uid) in participant_ids(other):
+            return True
+    return False
+
+
 async def _sync_notify_locked(
     guild: discord.Guild, t: BRTournament, grant: bool
 ) -> dict[str, int]:
     """Тело синхронизации роли — вызывать ТОЛЬКО под
-    get_br_lock_key(gid, cid, tid).
+    get_br_lock_key(gid, cid, tid); внутри берёт guild role lock.
 
-    is_test — всегда no-op. Ownership: в notify_role_grants
-    записываются только uid, которым бот реально выдал роль;
-    снимаются только они и только если пользователь не участвует
-    в другом активном BR.
+    is_test — всегда no-op. Ownership: notify_role_grants —
+    только реально выданные ботом роли; role_pending —
+    персистентные намерения grant/revoke, записываемые ДО
+    Discord API (сбой сохранения после add_roles не теряет
+    ownership). Ручные назначения не трогаются. Перед каждым
+    remove_roles участие перепроверяется по актуальному store.
     """
     stats = {"granted": 0, "revoked": 0, "skipped": 0, "errors": 0}
     if getattr(t, "is_test", False) or guild is None:
@@ -878,103 +1155,259 @@ async def _sync_notify_locked(
     if role is None:
         return stats
 
-    if grant:
-        changed = False
-        grants = list(getattr(t, "notify_role_grants", None) or [])
-        desired_now = participant_ids(t)
-        others = _other_active_participants(t)
-        # Исключённые/заменённые после выдачи: роль снимаем, только
-        # если пользователь не участник другого активного BR.
-        for uid in list(grants):
-            if uid in desired_now or uid in others:
+    async with get_guild_role_lock(int(guild.id)):
+        grants = [int(x) for x in
+                  (getattr(t, "notify_role_grants", None) or [])]
+        rp = {str(k): dict(v) for k, v in
+              (getattr(t, "role_pending", None) or {}).items()
+              if isinstance(v, dict)}
+        dirty = False
+
+        def _mark() -> None:
+            nonlocal dirty
+            dirty = True
+
+        async def _persist() -> None:
+            nonlocal dirty
+            t.notify_role_grants = grants
+            t.role_pending = rp
+            br_store.save_any(t)
+            dirty = False
+
+        # --- 1) drain сохранённых намерений (retry после сбоев) ---
+        for uid_s in list(rp.keys()):
+            try:
+                uid = int(uid_s)
+            except (TypeError, ValueError):
+                rp.pop(uid_s, None)
+                _mark()
                 continue
+            op = (rp.get(uid_s) or {}).get("op")
             try:
                 member = await _guild_member(guild, uid)
             except Exception as exc:  # noqa: BLE001
                 stats["errors"] += 1
-                logger.warning("BR notify member fetch failed uid=%s: %s",
+                logger.warning("BR notify drain fetch uid=%s: %s",
                                uid, exc)
                 continue
-            if member is not None and role in member.roles:
-                try:
-                    await member.remove_roles(
-                        role, reason="BR roster changed")
+            if op == "grant":
+                if member is None:
+                    rp.pop(uid_s, None)
+                    _mark()
+                elif role in member.roles:
+                    # add_roles ранее прошёл — подтверждаем ownership
+                    if uid not in grants:
+                        grants.append(uid)
+                    rp.pop(uid_s, None)
+                    _mark()
+                else:
+                    try:
+                        await member.add_roles(role, reason="BR started")
+                    except Exception as exc:  # noqa: BLE001
+                        stats["errors"] += 1
+                        logger.warning("BR notify drain grant uid=%s: %s",
+                                       uid, exc)
+                        continue
+                    stats["granted"] += 1
+                    if uid not in grants:
+                        grants.append(uid)
+                    rp.pop(uid_s, None)
+                    _mark()
+            elif op == "revoke":
+                if member is None or role not in member.roles:
+                    if uid in grants:
+                        grants.remove(uid)
+                    rp.pop(uid_s, None)
+                    _mark()
+                elif _uid_in_any_active_br(t.guild_id, uid):
+                    # роль нужна другому активному BR — снимаем
+                    # только локальный grant, роль не трогаем
+                    if uid in grants:
+                        grants.remove(uid)
+                    rp.pop(uid_s, None)
+                    _mark()
+                else:
+                    try:
+                        await member.remove_roles(
+                            role, reason="BR finished")
+                    except Exception as exc:  # noqa: BLE001
+                        stats["errors"] += 1
+                        logger.warning("BR notify drain revoke uid=%s: %s",
+                                       uid, exc)
+                        continue
                     stats["revoked"] += 1
+                    if uid in grants:
+                        grants.remove(uid)
+                    rp.pop(uid_s, None)
+                    _mark()
+
+        # --- 2) новые операции ---
+        if grant:
+            desired_now = participant_ids(t)
+            new_grant: list[int] = []
+            for uid in sorted(desired_now):
+                if uid in grants:
+                    continue
+                info = rp.get(str(uid))
+                if info is not None and info.get("op") == "grant":
+                    continue  # intent уже сохранён — drain повторит
+                try:
+                    member = await _guild_member(guild, uid)
                 except Exception as exc:  # noqa: BLE001
                     stats["errors"] += 1
-                    logger.warning("BR notify stale revoke uid=%s: %s",
+                    logger.warning("BR notify member fetch uid=%s: %s",
                                    uid, exc)
                     continue
-            grants.remove(uid)
-            changed = True
-        for uid in sorted(desired_now):
-            try:
-                member = await _guild_member(guild, uid)
-            except Exception as exc:  # noqa: BLE001
-                stats["errors"] += 1
-                logger.warning("BR notify member fetch failed uid=%s: %s",
-                               uid, exc)
-                continue
-            if member is None:
-                stats["skipped"] += 1
-                continue
-            if role in member.roles:
-                continue  # роль уже есть — не наша, в grants не пишем
-            try:
-                await member.add_roles(role, reason="BR started")
+                if member is None:
+                    stats["skipped"] += 1
+                    continue
+                if role in member.roles:
+                    continue  # роль уже есть — не наша, в grants нет
+                new_grant.append(uid)
+            stale_revoke: list[int] = []
+            for uid in list(grants):
+                if uid in desired_now:
+                    continue
+                if _uid_in_any_active_br(t.guild_id, uid):
+                    stats["skipped"] += 1
+                    continue
+                stale_revoke.append(uid)
+            # намерения ДО Discord API
+            for uid in new_grant:
+                rp[str(uid)] = {"op": "grant", "ts": time.time()}
+                _mark()
+            for uid in stale_revoke:
+                rp[str(uid)] = {"op": "revoke", "reason": "roster",
+                                "ts": time.time()}
+                _mark()
+            if dirty:
+                try:
+                    await _persist()
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] += 1
+                    logger.error("BR notify intents save failed "
+                                 "tid=%s: %s", t.id, exc)
+                    return stats  # fail-closed: API-записи без intent
+            for uid in new_grant:
+                info = rp.get(str(uid))
+                if not info or info.get("op") != "grant":
+                    continue
+                try:
+                    member = await _guild_member(guild, uid)
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] += 1
+                    logger.warning("BR notify grant fetch uid=%s: %s",
+                                   uid, exc)
+                    continue
+                if member is None or role in member.roles:
+                    rp.pop(str(uid), None)
+                    _mark()
+                    continue
+                try:
+                    await member.add_roles(role, reason="BR started")
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] += 1
+                    logger.warning("BR notify grant uid=%s: %s",
+                                   uid, exc)
+                    continue
                 stats["granted"] += 1
                 if uid not in grants:
                     grants.append(uid)
-                    changed = True
+                rp.pop(str(uid), None)
+                _mark()
+            for uid in stale_revoke:
+                info = rp.get(str(uid))
+                if not info or info.get("op") != "revoke":
+                    continue
+                # свежая проверка участия прямо перед снятием
+                if _uid_in_any_active_br(t.guild_id, uid):
+                    rp.pop(str(uid), None)
+                    if uid in grants:
+                        grants.remove(uid)
+                    _mark()
+                    continue
+                try:
+                    member = await _guild_member(guild, uid)
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] += 1
+                    logger.warning("BR notify revoke fetch uid=%s: %s",
+                                   uid, exc)
+                    continue
+                if member is not None and role in member.roles:
+                    try:
+                        await member.remove_roles(
+                            role, reason="BR roster changed")
+                    except Exception as exc:  # noqa: BLE001
+                        stats["errors"] += 1
+                        logger.warning("BR notify stale revoke uid=%s: %s",
+                                       uid, exc)
+                        continue
+                    stats["revoked"] += 1
+                if uid in grants:
+                    grants.remove(uid)
+                rp.pop(str(uid), None)
+                _mark()
+        else:
+            # revoke: только ownership-записи; свежая проверка
+            # участия в любом активном BR перед каждым снятием
+            targets: list[int] = []
+            for uid in list(grants):
+                if _uid_in_any_active_br(t.guild_id, uid):
+                    stats["skipped"] += 1
+                    continue
+                targets.append(uid)
+            for uid in targets:
+                rp[str(uid)] = {"op": "revoke", "reason": "finish",
+                                "ts": time.time()}
+                _mark()
+            if dirty:
+                try:
+                    await _persist()
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] += 1
+                    logger.error("BR notify intents save failed "
+                                 "tid=%s: %s", t.id, exc)
+                    return stats
+            for uid in targets:
+                info = rp.get(str(uid))
+                if not info or info.get("op") != "revoke":
+                    continue
+                if _uid_in_any_active_br(t.guild_id, uid):
+                    rp.pop(str(uid), None)
+                    if uid in grants:
+                        grants.remove(uid)
+                    _mark()
+                    continue
+                try:
+                    member = await _guild_member(guild, uid)
+                except Exception as exc:  # noqa: BLE001
+                    stats["errors"] += 1
+                    logger.warning("BR notify revoke fetch uid=%s: %s",
+                                   uid, exc)
+                    continue
+                if member is not None and role in member.roles:
+                    try:
+                        await member.remove_roles(
+                            role, reason="BR finished")
+                    except Exception as exc:  # noqa: BLE001
+                        stats["errors"] += 1
+                        logger.warning("BR notify revoke uid=%s: %s",
+                                       uid, exc)
+                        continue
+                    stats["revoked"] += 1
+                if uid in grants:
+                    grants.remove(uid)
+                rp.pop(str(uid), None)
+                _mark()
+
+        if dirty:
+            try:
+                await _persist()
             except Exception as exc:  # noqa: BLE001
                 stats["errors"] += 1
-                logger.warning("BR notify grant failed uid=%s: %s",
-                               uid, exc)
-        if changed:
-            t.notify_role_grants = grants
-            try:
-                br_store.set(t)
-            except Exception as exc:  # noqa: BLE001
                 logger.error("BR notify grants save failed tid=%s: %s",
                              t.id, exc)
         return stats
-
-    # revoke: только ownership-записи этого турнира
-    others = _other_active_participants(t)
-    grants = list(getattr(t, "notify_role_grants", None) or [])
-    changed = False
-    for uid in list(grants):
-        if uid in others:
-            stats["skipped"] += 1
-            continue
-        try:
-            member = await _guild_member(guild, uid)
-        except Exception as exc:  # noqa: BLE001
-            stats["errors"] += 1
-            logger.warning("BR notify member fetch failed uid=%s: %s",
-                           uid, exc)
-            continue
-        if member is not None and role in member.roles:
-            try:
-                await member.remove_roles(role, reason="BR finished")
-                stats["revoked"] += 1
-            except Exception as exc:  # noqa: BLE001
-                stats["errors"] += 1
-                logger.warning("BR notify revoke failed uid=%s: %s",
-                               uid, exc)
-                continue
-        # сняли или роли уже нет/игрока нет на сервере — ownership
-        # запись больше не нужна
-        grants.remove(uid)
-        changed = True
-    if changed:
-        t.notify_role_grants = grants
-        try:
-            br_store.set(t)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("BR notify grants save failed tid=%s: %s",
-                         t.id, exc)
-    return stats
 
 
 # ---------------------------------------------------------------------------
@@ -1064,6 +1497,7 @@ async def _reconcile_tournament_cards(guild, t: BRTournament,
         has_work = bool(
             pub.get("pending_delete")
             or pub.get("pending_publication")
+            or pub.get("orphan_pubs")
             or pub.get("publication_id")
             or pub.get("room_message_id"))
         if not has_work:
@@ -1111,7 +1545,7 @@ async def _reconcile_tournament_cards(guild, t: BRTournament,
                 pub.pop("room_message_id", None)
                 fresh.room_pub = pub
                 try:
-                    br_store.set(fresh)
+                    br_store.save_any(fresh)
                 except Exception:  # noqa: BLE001
                     pass
         # 1) pending_delete
@@ -1126,6 +1560,42 @@ async def _reconcile_tournament_cards(guild, t: BRTournament,
             if res in ("adopted", "resent"):
                 stats.setdefault("recovered", 0)
                 stats["recovered"] += 1
+        # 2.5) orphan_pubs — superseded публикации: карточка с
+        # таким pub не должна существовать; находим по компоненту
+        # и удаляем. NOT_FOUND доказан → обязательство снято.
+        orphans = [x for x in
+                   ((fresh.room_pub or {}).get("orphan_pubs") or [])
+                   if isinstance(x, dict)]
+        if orphans:
+            remaining: list[dict] = []
+            for op in orphans:
+                pid = op.get("publication_id")
+                if not pid:
+                    continue
+                status, m = await find_room_card_by_pub(
+                    channel, bot_user_id, fresh.guild_id,
+                    fresh.channel_id, str(pid),
+                    created_at=op.get("created_at"))
+                if status == FIND_FOUND and m is not None:
+                    try:
+                        await m.delete()
+                        stats["deletes"] += 1
+                    except Exception:  # noqa: BLE001
+                        remaining.append(op)
+                elif status == FIND_UNKNOWN:
+                    remaining.append(op)
+                # NOT_FOUND → обязательство снято
+            pub2 = dict(fresh.room_pub or {})
+            if remaining:
+                pub2["orphan_pubs"] = remaining
+            else:
+                pub2.pop("orphan_pubs", None)
+            fresh.room_pub = pub2
+            try:
+                br_store.save_any(fresh)
+            except Exception as exc:  # noqa: BLE001
+                logger.error("BR orphan_pubs save failed tid=%s: %s",
+                             fresh.id, exc)
         # 3) sweep дублей — только для АКТИВНОГО турнира канала
         cur = br_store.get(fresh.guild_id, fresh.channel_id)
         if cur is not None and str(cur.id) == str(fresh.id):
@@ -1167,53 +1637,29 @@ async def _reconcile_roles(guild, stats: dict) -> None:
             stats["roles_errors"] = stats.get("roles_errors", 0) \
                 + s["errors"]
 
-    # revoke — ownership-записи активных и архивных турниров
+    # revoke/drain — все турниры с ownership-записями или
+    # незавершёнными намерениями (grant=False снимает только то,
+    # что не нужно ни одному активному BR; для активного турнира
+    # его участники считаются «нужными» — безопасно).
     candidates = list(active_ts) + [
         h for h in br_store.history()
         if h.guild_id == guild.id
-        and getattr(h, "notify_role_grants", None)]
+        and (getattr(h, "notify_role_grants", None)
+             or getattr(h, "role_pending", None))]
     for t in candidates:
         async with get_br_lock_key(t.guild_id, t.channel_id,
                                    str(t.id)):
             fresh = _fresh_tournament(t)
             if fresh is None or str(fresh.id) != str(t.id):
                 continue
-            grants = list(getattr(fresh, "notify_role_grants", None)
-                          or [])
-            if not grants:
+            if not (getattr(fresh, "notify_role_grants", None)
+                    or getattr(fresh, "role_pending", None)):
                 continue
-            changed = False
-            for uid in list(grants):
-                if uid in desired:
-                    continue
-                try:
-                    member = await _guild_member(guild, uid)
-                except Exception as exc:  # noqa: BLE001
-                    stats["roles_errors"] = stats.get(
-                        "roles_errors", 0) + 1
-                    logger.warning("BR notify revoke fetch uid=%s: %s",
-                                   uid, exc)
-                    continue
-                if member is not None and role in member.roles:
-                    try:
-                        await member.remove_roles(
-                            role, reason="BR finished")
-                        stats["roles_revoked"] += 1
-                    except Exception as exc:  # noqa: BLE001
-                        stats["roles_errors"] = stats.get(
-                            "roles_errors", 0) + 1
-                        logger.warning("BR notify revoke uid=%s: %s",
-                                       uid, exc)
-                        continue
-                grants.remove(uid)
-                changed = True
-            if changed:
-                fresh.notify_role_grants = grants
-                try:
-                    br_store.set(fresh)
-                except Exception as exc:  # noqa: BLE001
-                    logger.error("BR notify grants save failed tid=%s: %s",
-                                 fresh.id, exc)
+            s = await _sync_notify_locked(guild, fresh, grant=False)
+            stats["roles_granted"] += s["granted"]
+            stats["roles_revoked"] += s["revoked"]
+            stats["roles_errors"] = stats.get("roles_errors", 0) \
+                + s["errors"]
 
 
 async def reconcile_room_state(bot) -> dict[str, int]:
@@ -1251,7 +1697,8 @@ async def reconcile_room_state(bot) -> dict[str, int]:
                     logger.warning("BR room reconcile tid=%s: %s",
                                    getattr(t, "id", "?"), exc)
                     stats["errors"] += 1
-            # --- обязательства из pending-store (purge/crash) ---
+            # --- обязательства из pending-store (purge/crash):
+            # message_id-ключи и pub-ключи (неизвестный message_id)
             for item in br_room_pending.all():
                 if int(item.get("guild_id") or 0) != guild.id:
                     continue
@@ -1259,12 +1706,45 @@ async def reconcile_room_state(bot) -> dict[str, int]:
                     guild, int(item.get("channel_id") or 0))
                 if channel is None:
                     continue
+                key = str(item.get("_key") or "")
                 mid = int(item.get("message_id") or 0)
-                if mid and await _delete_message_safe(
-                        channel, mid):
-                    stats["deletes"] += 1
-                elif mid:
-                    br_room_pending.touch_attempt(mid)
+                pub_id = str(item.get("publication_id") or "")
+                if mid:
+                    if await _delete_message_safe(channel, mid):
+                        stats["deletes"] += 1
+                        br_room_pending.remove(message_id=mid)
+                    else:
+                        br_room_pending.touch_attempt(key)
+                elif pub_id:
+                    # created_at в pending-store — epoch float;
+                    # find ждёт ISO — конвертируем для границы.
+                    ca = item.get("created_at")
+                    created_iso = ""
+                    try:
+                        if ca:
+                            created_iso = datetime.fromtimestamp(
+                                float(ca), tz=timezone.utc
+                            ).isoformat()
+                    except (TypeError, ValueError, OSError):
+                        created_iso = ""
+                    status, m = await find_room_card_by_pub(
+                        channel, bot_user_id,
+                        int(item.get("guild_id") or 0),
+                        int(item.get("channel_id") or 0),
+                        pub_id,
+                        created_at=created_iso or None)
+                    if status == FIND_FOUND and m is not None:
+                        try:
+                            await m.delete()
+                            stats["deletes"] += 1
+                            br_room_pending.remove(
+                                publication_id=pub_id)
+                        except Exception:  # noqa: BLE001
+                            br_room_pending.touch_attempt(key)
+                    elif status == FIND_NOT_FOUND:
+                        br_room_pending.remove(publication_id=pub_id)
+                    else:
+                        br_room_pending.touch_attempt(key)
             # --- роли ---
             try:
                 await _reconcile_roles(guild, stats)
@@ -1280,6 +1760,7 @@ def _has_room_obligations(t: BRTournament) -> bool:
     return bool(
         pub.get("pending_delete")
         or pub.get("pending_publication")
+        or pub.get("orphan_pubs")
         or pub.get("room_message_id")
         or pub.get("publication_id"))
 

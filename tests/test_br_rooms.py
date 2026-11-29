@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -39,11 +40,12 @@ ROLE_ID = br_rooms.BR_NOTIFY_ROLE_ID
 
 
 class FakeSentMessage:
-    def __init__(self, mid, channel, kwargs):
+    def __init__(self, mid, channel, kwargs, created_at=None):
         self.id = mid
         self.channel = channel
         self.kwargs = kwargs
         self.deleted = False
+        self.created_at = created_at or datetime.now(timezone.utc)
         self.embeds = [kwargs["embed"]] if kwargs.get("embed") else []
         self.author = SimpleNamespace(id=BOT_ID)
         # components в формате discord.py: rows → children → custom_id
@@ -69,19 +71,31 @@ BOT_ID = 999
 class FakeRoomChannel:
     """channel.send / get_partial_message / history / delete."""
 
-    def __init__(self, fail_send=False, fail_delete_ids=()):
+    def __init__(self, fail_send=False, fail_delete_ids=(),
+                 send_exc=None, send_exc_before_append=False,
+                 history_exc=None, perms=None):
         self.sent: list[FakeSentMessage] = []
         self.deleted: list[int] = []
         self.fail_send = fail_send
         self.fail_delete_ids = set(fail_delete_ids)
+        self.send_exc = send_exc      # исключение при send
+        self.send_exc_before_append = send_exc_before_append
+        self.history_exc = history_exc  # исключение при итерации history
+        self._perms = perms
         self._next = 1000
+        self.send_calls = 0
 
     async def send(self, **kwargs):
+        self.send_calls += 1
         if self.fail_send:
             raise RuntimeError("send failed")
+        if self.send_exc is not None and self.send_exc_before_append:
+            raise self.send_exc
         self._next += 1
         msg = FakeSentMessage(self._next, self, kwargs)
         self.sent.append(msg)
+        if self.send_exc is not None:
+            raise self.send_exc
         return msg
 
     def get_partial_message(self, message_id):
@@ -96,10 +110,21 @@ class FakeRoomChannel:
                 return m
         raise discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "nf")
 
-    async def history(self, limit=100):
-        for m in reversed(self.sent[-limit:]):
-            if not m.deleted:
-                yield m
+    def permissions_for(self, member):
+        if self._perms is not None:
+            return self._perms
+        return SimpleNamespace(
+            send_messages=True, embed_links=True,
+            read_message_history=True, manage_messages=True)
+
+    async def history(self, limit=100, after=None, **_kw):
+        if self.history_exc is not None:
+            raise self.history_exc
+        items = [m for m in reversed(self.sent) if not m.deleted]
+        if after is not None:
+            items = [m for m in items if m.created_at > after]
+        for m in items[:limit]:
+            yield m
 
 
 class FakeRole:
@@ -124,13 +149,19 @@ class FakeMember:
         self.top_role = FakeTopRole(top_pos)
         self.added = []
         self.removed = []
+        self.fail_add = False
+        self.fail_remove = False
 
     async def add_roles(self, role, reason=None):
+        if self.fail_add:
+            raise RuntimeError("add_roles failed")
         self.added.append(role.id)
         if role not in self.roles:
             self.roles.append(role)
 
     async def remove_roles(self, role, reason=None):
+        if self.fail_remove:
+            raise RuntimeError("remove_roles failed")
         self.removed.append(role.id)
         self.roles = [r for r in self.roles if r.id != role.id]
 
@@ -141,7 +172,8 @@ class FakeGuild:
         self._channel = channel
         self._role = role if role is not None else FakeRole()
         self._members: dict[int, FakeMember] = {}
-        perms = SimpleNamespace(manage_roles=manage_roles)
+        perms = SimpleNamespace(manage_roles=manage_roles,
+                                mention_everyone=False)
         self.me = SimpleNamespace(
             id=BOT_ID, top_role=FakeTopRole(bot_top),
             guild_permissions=perms)
@@ -209,29 +241,58 @@ class FakeInteraction:
 
 
 class FakePendingStore:
-    """In-memory замена storage.br_room_pending.br_room_pending."""
+    """In-memory замена storage.br_room_pending.br_room_pending (v2)."""
 
     def __init__(self):
         self._items = {}
 
-    def add(self, guild_id, channel_id, tournament_id, message_id,
-            reason="room_card"):
-        self._items[int(message_id)] = {
+    @staticmethod
+    def _key(message_id=0, publication_id=""):
+        if message_id:
+            return str(int(message_id))
+        return f"pub:{publication_id}"
+
+    def add(self, guild_id, channel_id, tournament_id, message_id=0,
+            reason="room_card", publication_id="", created_at=0.0):
+        key = self._key(message_id, publication_id)
+        if key == "pub:":
+            return
+        item = {
             "guild_id": int(guild_id), "channel_id": int(channel_id),
-            "tournament_id": str(tournament_id), "message_id":
-            int(message_id), "reason": reason, "attempts": 0,
+            "tournament_id": str(tournament_id), "reason": reason,
+            "created_at": float(created_at or 0.0), "attempts": 0,
+            "_key": key,
         }
+        if message_id:
+            item["message_id"] = int(message_id)
+        if publication_id:
+            item["publication_id"] = str(publication_id)
+        self._items[key] = item
 
-    def remove(self, message_id):
-        self._items.pop(int(message_id), None)
+    def add_message(self, guild_id, channel_id, tournament_id,
+                    message_id, reason="room_card"):
+        self.add(guild_id, channel_id, tournament_id,
+                 message_id=message_id, reason=reason)
 
-    def touch_attempt(self, message_id):
-        item = self._items.get(int(message_id))
+    def add_publication(self, guild_id, channel_id, tournament_id,
+                        publication_id, created_at=0.0):
+        self.add(guild_id, channel_id, tournament_id,
+                 publication_id=publication_id, created_at=created_at,
+                 reason="room_pub_orphan")
+
+    def remove(self, message_id=0, publication_id=""):
+        self._items.pop(self._key(message_id, publication_id), None)
+
+    def touch_attempt(self, key):
+        item = self._items.get(str(key))
         if item is not None:
             item["attempts"] += 1
 
     def all(self):
         return list(self._items.values())
+
+    def __len__(self):
+        return len(self._items)
 
 
 @pytest.fixture
@@ -246,8 +307,17 @@ def patched_store(monkeypatch):
         state["sets"].append(t)
         state["active"][(t.guild_id, t.channel_id)] = t
 
+    def _save_any(t):
+        for i, h in enumerate(state["history"]):
+            if str(h.id) == str(t.id):
+                state["sets"].append(t)
+                state["history"][i] = t
+                return
+        br_store.set(t)  # делегируем — honours later set-patches
+
     monkeypatch.setattr(br_store, "get", _get)
     monkeypatch.setattr(br_store, "get_any", _get)
+    monkeypatch.setattr(br_store, "save_any", _save_any)
     monkeypatch.setattr(br_store, "get_by_guild",
                         lambda gid: [t for (g, _), t in
                                      state["active"].items() if g == gid])
@@ -818,6 +888,8 @@ async def test_role_revoke_on_finish(patched_store):
         guild.add_member(uid)
     await br_rooms.sync_notify_roles_for_tournament(guild, t, grant=True)
     assert t.notify_role_grants
+    # турнир завершён — участие больше не требуется
+    t.phase = BRTournamentPhase.COMPLETE
     stats = await br_rooms.sync_notify_roles_for_tournament(
         guild, t, grant=False)
     assert stats["revoked"] == len(br_rooms.participant_ids(t))
@@ -1209,8 +1281,10 @@ async def test_purge_delete_failure_obligation_survives(patched_store):
     with _um.patch.object(FakeSentMessage, "delete", _fail):
         await br_rooms.cleanup_room_publication(
             None, FakeGuild(channel), t)
-    # обязательство зафиксировано
-    assert mid in patched_store["pending"]._items
+    # обязательство зафиксировано (по message_id и по pub)
+    assert str(mid) in patched_store["pending"]._items
+    assert any(k.startswith("pub:")
+               for k in patched_store["pending"]._items)
     # purge удаляет запись турнира
     patched_store["active"].pop((GUILD_ID, CHANNEL_ID), None)
 
@@ -1392,4 +1466,386 @@ async def test_kicked_player_loses_role_on_resync(patched_store):
     for uid in uids:
         guild.add_member(uid)
     await br_rooms.sync_notify_roles_for_tournament(guild, t, grant=True)
-    victim = uids
+    victim = uids[0]
+    assert victim in (t.notify_role_grants or [])
+    assert any(r.id == ROLE_ID
+               for r in guild.get_member(victim).roles)
+    # Игрок исключён из состава после старта: убираем его id
+    # из member_ids его слота (post-start removal).
+    for slot in t.filled_slots():
+        if victim in (slot.get("member_ids") or []):
+            slot["member_ids"] = [
+                i for i in slot["member_ids"] if i != victim]
+            break
+    assert victim not in br_rooms.participant_ids(t)
+    stats = await br_rooms.sync_notify_roles_for_tournament(
+        guild, t, grant=True)
+    assert stats["revoked"] >= 1
+    assert not any(r.id == ROLE_ID
+                   for r in guild.get_member(victim).roles)
+    assert victim not in (t.notify_role_grants or [])
+
+
+
+# ---------------------------------------------------------------------------
+# Final Recovery Integrity — регрессии
+# ---------------------------------------------------------------------------
+
+
+def _forbidden_exc():
+    return discord.Forbidden(
+        SimpleNamespace(status=403, reason="Forbidden"), "forbidden")
+
+
+async def _make_pending(t, channel, **kw):
+    """Публикация с uncertain-исходом: send «таймаут» ДО append —
+    сообщения в канале нет, pending_publication без message_id."""
+    channel.send_exc = asyncio.TimeoutError()
+    channel.send_exc_before_append = True
+    res = await _publish(t, channel, **kw)
+    assert res.get("uncertain"), res
+    channel.send_exc = None
+    channel.send_exc_before_append = False
+    assert "pending_publication" in (t.room_pub or {})
+    return res
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["forbidden", "timeout"])
+async def test_recovery_unknown_history_blocks_resend(
+        patched_store, kind):
+    """Discord принял/не принял сообщение, но history отвечает
+    Forbidden/timeout → tri-state UNKNOWN → pending сохраняется,
+    автоматический resend (и повторный пинг) запрещён."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _make_pending(t, channel)
+    guild = FakeGuild(channel)
+    channel.history_exc = (_forbidden_exc() if kind == "forbidden"
+                           else asyncio.TimeoutError())
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert "pending_publication" in (t.room_pub or {})
+    assert channel.send_calls == 1  # resend не выполнялся
+    # Доступ восстановлен: NOT_FOUND доказан → resend по prechecks.
+    channel.history_exc = None
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert "pending_publication" not in (t.room_pub or {})
+    assert channel.send_calls == 2
+
+
+@pytest.mark.asyncio
+async def test_recovery_finds_card_beyond_1000_messages(patched_store):
+    """Карточка старше первых 1000 сообщений канала: поиск идёт
+    до created_at-границы публикации, а не по окну последних
+    N сообщений → adopt без повторного пинга."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    # send «принял сообщение, клиент получил timeout» — карточка
+    # реально лежит в канале, message_id неизвестен.
+    channel.send_exc = asyncio.TimeoutError()
+    res = await _publish(t, channel)
+    assert res.get("uncertain")
+    channel.send_exc = None
+    card = channel.sent[0]
+    # 1200 более новых посторонних сообщений после карточки.
+    for i in range(1200):
+        channel.sent.append(FakeSentMessage(
+            5000 + i, channel, {"content": "filler"}))
+    assert len(channel.sent) > 1000
+    guild = FakeGuild(channel)
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert "pending_publication" not in (t.room_pub or {})
+    assert t.room_pub["room_message_id"] == card.id
+    assert channel.send_calls == 1  # повторного пинга не было
+    assert not card.deleted
+
+
+@pytest.mark.asyncio
+async def test_publish_supersedes_unfinished_pending(patched_store):
+    """Новая публикация при незавершенной старой: publication_id
+    не теряется — старый pub уходит в orphan_pubs, позднее
+    восстановление старой комнаты поверх новой невозможно."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    # Старая pending: карточка в канале есть, но recover не может
+    # её подтвердить (history Forbidden) → supersede в orphan_pubs.
+    channel.send_exc = asyncio.TimeoutError()  # append + raise
+    await _publish(t, channel)
+    channel.send_exc = None
+    old_pub = (t.room_pub["pending_publication"]
+               ["publication_id"])
+    old_card = channel.sent[0]
+    channel.history_exc = _forbidden_exc()
+
+    res = await _publish(t, channel, room_id="999", submit_id="s2")
+    channel.history_exc = None
+    assert res["ok"], res
+    pub = t.room_pub
+    assert "pending_publication" not in pub
+    assert pub["publication_id"] != old_pub
+    assert any(o.get("publication_id") == old_pub
+               for o in pub.get("orphan_pubs") or [])
+    assert channel.send_calls == 2
+    assert not old_card.deleted  # сносит reconcile, не publish
+
+    # Reconcile находит сироту по компоненту и удаляет.
+    await br_rooms.reconcile_room_state(FakeBot(FakeGuild(channel)))
+    assert old_card.deleted
+    assert not any(o.get("publication_id") == old_pub
+                   for o in (t.room_pub or {}).get("orphan_pubs")
+                   or [])
+    live = [m for m in channel.sent if not m.deleted]
+    assert len(live) == 1 and live[0] is channel.sent[1]
+
+
+@pytest.mark.asyncio
+async def test_cleanup_unknown_message_id_records_pub_obligation(
+        patched_store):
+    """Отмена/завершение при неизвестном message_id: обязательство
+    по publication_id (gid/cid/tid/pub/created_at) сохраняется в
+    pending-store и доводится reconcile после восстановления API."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    channel.send_exc = asyncio.TimeoutError()  # append + raise
+    await _publish(t, channel)
+    channel.send_exc = None
+    pub_id = t.room_pub["pending_publication"]["publication_id"]
+    card = channel.sent[0]
+    channel.history_exc = _forbidden_exc()
+
+    guild = FakeGuild(channel)
+    await br_rooms.cleanup_room_publication(None, guild, t)
+    # message_id неизвестен и history недоступна → обязательство
+    # зафиксировано по pub, запись не потеряна.
+    keys = list(patched_store["pending"]._items)
+    assert f"pub:{pub_id}" in keys
+
+    channel.history_exc = None
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert card.deleted
+    assert f"pub:{pub_id}" not in patched_store["pending"]._items
+
+
+@pytest.mark.asyncio
+async def test_purge_with_discord_down_keeps_obligations(
+        patched_store):
+    """Purge при полностью недоступном Discord API: обязательства
+    (message_id + pub) записаны до удаления турнира и переживают
+    его; после «рестарта» reconcile удаляет карточку."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _publish(t, channel)
+    mid = t.room_pub["room_message_id"]
+    pub_id = t.room_pub["publication_id"]
+    card = channel.sent[0]
+
+    # Discord «лежит»: delete и history падают.
+    async def _fail_delete(self):
+        raise RuntimeError("discord down")
+    import unittest.mock as _um
+    channel.history_exc = _forbidden_exc()
+    with _um.patch.object(FakeSentMessage, "delete", _fail_delete):
+        await br_rooms.cleanup_room_publication(
+            None, FakeGuild(channel), t)
+    # турнир удалён (purge) — обязательства должны остаться
+    patched_store["active"].pop((GUILD_ID, CHANNEL_ID), None)
+    keys = set(patched_store["pending"]._items)
+    assert str(mid) in keys and f"pub:{pub_id}" in keys
+
+    channel.history_exc = None
+    guild = FakeGuild(channel)
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert card.deleted
+    assert str(mid) not in patched_store["pending"]._items
+    assert f"pub:{pub_id}" not in patched_store["pending"]._items
+
+
+@pytest.mark.asyncio
+async def test_recovery_blocked_when_mention_right_lost(patched_store):
+    """Между send-timeout и recovery у роли отобрали mentionable
+    (и нет mention_everyone): resend заблокирован prechecks,
+    pending сохраняется, повторный пинг не уходит."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _make_pending(t, channel)
+    guild = FakeGuild(channel, role=FakeRole(mentionable=False))
+    guild.me.guild_permissions.mention_everyone = False
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert "pending_publication" in (t.room_pub or {})
+    assert channel.send_calls == 1
+    # Права вернули → recovery завершается resend'ом.
+    guild._role.mentionable = True
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert "pending_publication" not in (t.room_pub or {})
+    assert channel.send_calls == 2
+
+
+@pytest.mark.asyncio
+async def test_recovery_blocked_on_partial_role_grant(patched_store):
+    """Частичная выдача ролей перед recovery: у одного участника
+    add_roles падает → prechecks видят errors → resend
+    заблокирован; intent роли сохранён и довыдаётся позже."""
+    t = _tournament(n_players=20)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _make_pending(t, channel)
+    guild = FakeGuild(channel)
+    uids = sorted(br_rooms.participant_ids(t))
+    bad = guild.add_member(uids[0])
+    bad.fail_add = True
+    for uid in uids[1:]:
+        guild.add_member(uid)
+
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    # resend заблокирован, pending жив, intent битого uid — в журнале
+    assert "pending_publication" in (t.room_pub or {})
+    assert channel.send_calls == 1
+    assert str(uids[0]) in (t.role_pending or {})
+
+    # Сбой устранён: drain довыдаёт роль, prechecks проходят,
+    # карточка отправляется.
+    bad.fail_add = False
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    assert "pending_publication" not in (t.room_pub or {})
+    assert channel.send_calls == 2
+    assert uids[0] in (t.notify_role_grants or [])
+    assert not (t.role_pending or {})
+
+
+@pytest.mark.asyncio
+async def test_role_intent_persisted_before_add_roles(patched_store):
+    """Сбой сохранения ПОСЛЕ add_roles не теряет ownership:
+    намерение grant записано в role_pending ДО Discord API —
+    после «рестарта» drain подтверждает грант по факту роли,
+    не выполняя повторный add_roles."""
+    t = _tournament(fmt="solo", n_players=4)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    guild = FakeGuild(FakeRoomChannel())
+    uid = sorted(br_rooms.participant_ids(t))[0]
+    # «после рестарта»: роль уже назначена, grants пуст,
+    # но персистентный intent grant сохранился.
+    m = guild.add_member(uid, with_role=True)
+    t.role_pending = {str(uid): {"op": "grant", "ts": 1.0}}
+    stats = await br_rooms.sync_notify_roles_for_tournament(
+        guild, t, grant=True)
+    assert stats["errors"] == 0
+    assert uid in (t.notify_role_grants or [])
+    assert not (t.role_pending or {})
+    assert m.added == []  # повторный add_roles не выполнялся
+
+
+@pytest.mark.asyncio
+async def test_role_sync_fail_closed_without_intent_save(
+        patched_store, monkeypatch):
+    """Сохранение намерений упало → Discord API не вызывается
+    вообще (fail-closed): add_roles не было, роль не выдана."""
+    t = _tournament(fmt="solo", n_players=4)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    guild = FakeGuild(FakeRoomChannel())
+    uid = sorted(br_rooms.participant_ids(t))[0]
+    m = guild.add_member(uid)
+
+    def _boom(tt):
+        raise RuntimeError("disk full")
+    monkeypatch.setattr(br_store, "save_any", _boom)
+    stats = await br_rooms.sync_notify_roles_for_tournament(
+        guild, t, grant=True)
+    assert stats["errors"] > 0
+    assert m.added == []
+    assert uid not in (t.notify_role_grants or [])
+
+
+@pytest.mark.asyncio
+async def test_concurrent_finish_and_start_same_user(patched_store):
+    """Завершение одного BR и старт другого с общим участником:
+    guild role lock + свежая проверка участия — роль сохраняется,
+    ownership фиксируется за новым турниром."""
+    shared_uid = 9000
+    t_old = _tournament(fmt="solo", tid="tid-old", uid_start=9000, n_players=4)
+    t_old.phase = BRTournamentPhase.COMPLETE
+    t_old.notify_role_grants = [shared_uid]
+    patched_store["history"].append(t_old)
+    t_new = _tournament(fmt="solo", tid="tid-new", uid_start=9000, n_players=4)
+    t_new.phase = BRTournamentPhase.PLAYING
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t_new
+    guild = FakeGuild(FakeRoomChannel())
+    for uid in br_rooms.participant_ids(t_new):
+        guild.add_member(uid)
+
+    await br_rooms.reconcile_room_state(FakeBot(guild))
+    member = guild.get_member(shared_uid)
+    assert any(r.id == ROLE_ID for r in member.roles)
+    assert shared_uid in (t_new.notify_role_grants or [])
+    # Старый grant не отозван у живого участника другого BR.
+    assert shared_uid in (t_old.notify_role_grants or [])
+
+
+@pytest.mark.asyncio
+async def test_resubmit_after_journal_eviction_window(patched_store):
+    """Журнал submit_ids не вытесняется: повтор interaction,
+    обработанного >100 публикаций назад, — реплей, а не новая
+    карточка/пинг."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    first = await _publish(t, channel, submit_id="int-0")
+    assert first["ok"]
+    for i in range(1, 150):
+        res = await _publish(t, channel, submit_id=f"int-{i}")
+        assert res["ok"], (i, res)
+    assert len(channel.sent) == 150
+    live = [m for m in channel.sent if not m.deleted]
+    assert len(live) == 1
+    # replay самого первого interaction — duplicate, без send
+    replay = await _publish(t, channel, submit_id="int-0",
+                            room_id="changed")
+    assert replay.get("duplicate")
+    assert channel.send_calls == 150
+    assert len([m for m in channel.sent if not m.deleted]) == 1
+
+
+@pytest.mark.asyncio
+async def test_resend_attempts_limit_persisted(patched_store):
+    """Повторные ошибки resend не обходят лимит: attempts
+    инкрементируется и сохраняется ДО Discord API; после
+    PENDING_MAX_ATTEMPTS публикация → failed, send не вызывается."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _make_pending(t, channel)
+    # send теперь падает ДО append — resend каждый раз ошибка.
+    channel.send_exc = RuntimeError("discord down")
+    channel.send_exc_before_append = True
+    guild = FakeGuild(channel)
+    bot = FakeBot(guild)
+    for _ in range(br_rooms.PENDING_MAX_ATTEMPTS + 3):
+        await br_rooms.reconcile_room_state(bot)
+    pend = (t.room_pub or {}).get("pending_publication") or {}
+    assert pend.get("state") == "failed"
+    assert int(pend.get("attempts") or 0) == br_rooms.PENDING_MAX_ATTEMPTS
+    # 1 исходная попытка + ровно MAX_ATTEMPTS resend'ов
+    assert channel.send_calls == 1 + br_rooms.PENDING_MAX_ATTEMPTS
+
+
+@pytest.mark.asyncio
+async def test_thousand_publishes_single_live_card(patched_store):
+    """1000 последовательных нормальных публикаций — ровно одна
+    актуальная карточка, pending_delete не копится."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    for i in range(1000):
+        res = await _publish(t, channel, submit_id=f"pub-{i}",
+                             room_id=str(1000 + i))
+        assert res["ok"], (i, res)
+    live = [m for m in channel.sent if not m.deleted]
+    assert len(live) == 1
+    assert t.room_pub["room_message_id"] == live[0].id
+    assert not (t.room_pub.get("pending_delete") or [])
+    assert len(t.room_pub.get("submit_ids") or []) == 1000
