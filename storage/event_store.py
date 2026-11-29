@@ -84,6 +84,15 @@ CHANNEL_ALTER_DDL = """
 ALTER TABLE event_channel_state
 ADD COLUMN IF NOT EXISTS last_event_started_at TIMESTAMPTZ
 """
+# Аддитивная миграция для чат-ивентов (Chat-Based Answers):
+# исходный/установленный slowmode канала и id публичного
+# сообщения с результатом — всё durable, переживает рестарт.
+EVENT_ALTER_DDL = """
+ALTER TABLE spontaneous_events
+ADD COLUMN IF NOT EXISTS slowmode_original INTEGER,
+ADD COLUMN IF NOT EXISTS slowmode_applied INTEGER,
+ADD COLUMN IF NOT EXISTS result_message_id BIGINT
+"""
 
 
 class EventStore:
@@ -105,6 +114,7 @@ class EventStore:
                 await conn.execute(INDEX_DDL)
                 await conn.execute(CHANNEL_DDL)
                 await conn.execute(CHANNEL_ALTER_DDL)
+                await conn.execute(EVENT_ALTER_DDL)
             finally:
                 await conn.execute("SELECT pg_advisory_unlock(727001)")
             self._ddl_done = True
@@ -371,6 +381,80 @@ class EventStore:
                 json.dumps(updates, ensure_ascii=False),
             )
             return res == "UPDATE 1"
+
+    async def set_slowmode(self, event_id: str,
+                           original: int, applied: int) -> bool:
+        """Зафиксировать slowmode-снимок события ДО изменения
+        канала. Только для state='active' — после finish
+        перезаписывать нельзя (restore читает эти значения)."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            res = await conn.execute(
+                """
+                UPDATE spontaneous_events
+                SET slowmode_original = $2, slowmode_applied = $3
+                WHERE event_id = $1 AND state = 'active'
+                """,
+                event_id, int(original), int(applied),
+            )
+            return res == "UPDATE 1"
+
+    async def set_result_message_id(self, event_id: str,
+                                    message_id: int) -> None:
+        """ID публичного сообщения «Победитель найден» —
+        дедупликация публикации после рестарта/сбоев."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            await conn.execute(
+                "UPDATE spontaneous_events SET result_message_id = $2 "
+                "WHERE event_id = $1 "
+                "AND (result_message_id IS NULL "
+                "     OR result_message_id = $2)",
+                event_id, message_id,
+            )
+
+    async def list_slowmode_pending(self) -> list[dict[str, Any]]:
+        """Завершённые события с применённым, но не
+        восстановленным slowmode — кандидаты свипера.
+        Окно 7 дней: старше — канал уже не актуален."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT * FROM spontaneous_events
+                WHERE state = 'finished'
+                  AND slowmode_applied IS NOT NULL
+                  AND COALESCE(result->>'slowmode_done', '')
+                      <> 'true'
+                  AND finished_at > now() - interval '7 days'
+                """,
+            )
+            return [dict(r) for r in rows]
+
+    async def list_missing_result_messages(
+            self) -> list[dict[str, Any]]:
+        """Завершённые чат-ивенты с победителем, у которых
+        публичное сообщение результата не опубликовано
+        (сбой Discord API / рестарт) — кандидаты свипера."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT * FROM spontaneous_events
+                WHERE state = 'finished'
+                  AND result_message_id IS NULL
+                  AND config->>'answer_mode' = 'chat'
+                  AND COALESCE(
+                      jsonb_array_length(
+                          result->'outcome'->'winners'), 0) > 0
+                  AND finished_at > now() - interval '24 hours'
+                """,
+            )
+            return [dict(r) for r in rows]
 
     async def mark_card_edit(self, event_id: str,
                              status: str) -> None:

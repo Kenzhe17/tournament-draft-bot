@@ -239,6 +239,44 @@ result` через `patch_result` (jsonb ||, только finished) —
 повторные правки карточки и свипер видят свежий итог, а не
 устаревший снимок на момент finish.
 
+## Чат-ивенты (Chat-Based Answers)
+
+`quick_math`, `word`, `guess_number`, `krokodil` запускаются в
+чат-режиме (`config.answer_mode='chat'`): кнопки модалок нет,
+ответы — обычные сообщения в канале события (и Discord replies),
+попытки неограниченны. Старые активные события тех же типов без
+флага остаются модальными — совместимость сохранена.
+
+- `on_message`: до гейта активности и независимо от
+  notification-канала; только канал активного ивента; боты/
+  вебхуки/команды/не-default типы/отредактированные сообщения и
+  сообщения вне окна `[started_ts, deadline)` игнорируются.
+- Проверки: quick_math — строгое целое из `accepted`;
+  guess_number — целое 1–20 без лимита попыток на игрока;
+  word — `word_answer_matches` (только исходное слово);
+  krokodil — `accepted` каталога. PG-гард `patch_actions`
+  (`state='active'` + дедлайн по часам БД + `must_absent=
+  ['winner']`) — единственный победитель и при гонке.
+- Slowmode: при старте `set_slowmode` durable-фиксирует
+  `slowmode_original`/`slowmode_applied` в `spontaneous_events`
+  ДО `channel.edit(slowmode_delay=5)`; без `manage_channels`
+  или при сбое БД slowmode не трогается, запуск не падает.
+  На `finish` `_restore_event_slowmode` читает снимок из БД:
+  если текущий slowmode != applied — админ менял его вручную,
+  решение не перезаписывается (`result.slowmode_done=true`).
+  Свипер `_sweep_slowmode` повторяет restore для finished-
+  событий с `slowmode_applied IS NOT NULL` и без `slowmode_done`
+  (окно 7 дней); активное более новое событие того же канала
+  блокирует restore старого (`get_active` + `slowmode_applied`).
+- Победитель: после атомарного `finish` — новый публичный embed
+  «Победитель найден» (упоминание только победителя), id в
+  `result_message_id` (`set_result_message_id` не перезаписывает
+  чужой id). Сбой send → `result_message_id` остаётся NULL →
+  `_sweep_result_messages` публикует повторно (окно 24 ч);
+  поздняя выплата обновляет embed через `_sync_result_embed`.
+- Аддитивные колонки: `slowmode_original`, `slowmode_applied`,
+  `result_message_id` (`EVENT_ALTER_DDL`, IF NOT EXISTS).
+
 ## Откат (rollback runbook)
 
 Откат кода = revert коммитов ветки; таблицы `spontaneous_events`,

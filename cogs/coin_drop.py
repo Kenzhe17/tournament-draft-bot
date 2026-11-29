@@ -316,6 +316,38 @@ _MODAL_TITLES = {
     "krokodil": "Крокодил",
 }
 
+# Чат-ивенты (Chat-Based Spontaneous Events): ответы — обычные
+# сообщения в канале события, без модалок; на время события
+# включается slowmode канала. Старые активные события тех же
+# типов (без config.answer_mode='chat') продолжают работать
+# через модалки — совместимость сохранена.
+_CHAT_ANSWER_GAMES = frozenset(
+    {"quick_math", "word", "guess_number", "krokodil"})
+_EVENT_SLOWMODE_SECONDS = 5
+_INT_RE = re.compile(r"^[+-]?\d+$")
+
+
+def _chat_mode(config: dict[str, Any] | None) -> bool:
+    """Событие создано в чат-режиме (ответы в канал + slowmode)."""
+    return bool((config or {}).get("answer_mode") == "chat")
+
+
+def _is_chat_session(session: "_EventSession") -> bool:
+    return (session.game in _CHAT_ANSWER_GAMES
+            and _chat_mode(session.config))
+
+
+def _strict_int(text: str) -> int | None:
+    """Строгое целое: только опциональный знак и цифры.
+    Дроби/буквы/скобки — не числа."""
+    t = (text or "").strip()
+    if not _INT_RE.match(t):
+        return None
+    try:
+        return int(t)
+    except (ValueError, OverflowError):
+        return None
+
 
 def _prize_line(prize: dict[str, Any], game: str = "") -> str:
     rtype = prize.get("type")
@@ -349,7 +381,20 @@ def _reveal_answer(session: "_EventSession") -> str | None:
     return str(ans) if ans is not None else None
 
 
-def _game_instructions(game: str) -> str:
+_CHAT_INSTRUCTIONS = {
+    "quick_math": "Решите пример — напишите ответ прямо в чат.",
+    "word": "Угадайте слово по перемешанным буквам — "
+            "напишите ответ прямо в чат.",
+    "guess_number": "Угадайте число от 1 до 20 — напишите "
+                    "ответ прямо в чат.",
+    "krokodil": "Угадайте слово по подсказке — напишите "
+                "ответ прямо в чат.",
+}
+
+
+def _game_instructions(game: str, chat: bool = False) -> str:
+    if chat and game in _CHAT_INSTRUCTIONS:
+        return _CHAT_INSTRUCTIONS[game]
     return {
         "speed": "Нажмите кнопку как можно быстрее — кто первый, тот забрал приз.",
         "raffle": "Нажмите «Участвовать» — победитель будет выбран случайно.",
@@ -368,6 +413,13 @@ def _game_instructions(game: str) -> str:
         "guess_number": "Угадайте число от 1 до 20 (одна попытка).",
         "krokodil": "Угадайте слово по подсказке.",
     }.get(game, "")
+
+
+def _chat_attempts_line(game: str, chat: bool) -> str:
+    """Строка карточки чат-ивента: неограниченные попытки."""
+    if chat and game in _CHAT_ANSWER_GAMES:
+        return " Попыток: **неограниченно**\n"
+    return ""
 
 
 def _components_have_marker(components, marker: str,
@@ -438,9 +490,11 @@ def _build_card(session: _EventSession,
             f" Текущий куш: {prize_part}\n"
         )
     else:
+        chat = _chat_mode(cfg)
         desc = (
             f" {event_games.GAME_DEFS[game]['title']}!\n\n"
-            f" {_game_instructions(game)}\n\n"
+            f" {_game_instructions(game, chat=chat)}\n\n"
+            f" {_chat_attempts_line(game, chat)}"
             f" Приз: {_prize_line(prize, game)}\n"
         )
         riddle = event_games.scramble_display(game, cfg)
@@ -504,9 +558,12 @@ def _build_view(session: _EventSession) -> discord.ui.View:
         for i in range(n):
             _btn(f"Сундук {i + 1}", discord.ButtonStyle.secondary,
                  f"chest:{i}", row=0)
-    elif game in ("quick_math", "word", "krokodil", "guess_number"):
-        _btn("Ответить", discord.ButtonStyle.primary, "answer",
-             emoji="✏️")
+    elif game in ("quick_math", "word", "krokodil",
+                  "guess_number"):
+        # Чат-ивенты: ответ — сообщением в канал, кнопки нет.
+        if not _chat_mode(session.config):
+            _btn("Ответить", discord.ButtonStyle.primary,
+                 "answer", emoji="✏️")
     elif game == "minority":
         _btn("За красных", discord.ButtonStyle.danger, "red",
              emoji="🔴", row=0)
@@ -746,11 +803,22 @@ class CoinDropCog(commands.Cog):
         # Команды (!...) не считаются.
         if (message.content or "").startswith("!"):
             return
-        if message.channel.id != self._target_channel_id(message.guild):
-            return
 
         gid = message.guild.id
         cid = message.channel.id
+
+        # Чат-ответы текстовых ивентов: обрабатываем ДО гейта и
+        # независимо от notification-канала (событие может быть
+        # запущено /forcedrop в другом канале). Попытки не
+        # должны ни блокироваться порогами гейта, ни получать
+        # отдельный зачёт (каждое сообщение учитывается ниже
+        # ровно один раз, как обычное).
+        session = self._active_for(gid, cid)
+        if session is not None and _is_chat_session(session):
+            await self._handle_chat_answer(message, session)
+
+        if message.channel.id != self._target_channel_id(message.guild):
+            return
         key = (gid, cid)
         settings = event_config.event_settings(gid)
         if not event_config.feature_enabled(gid):
@@ -846,6 +914,12 @@ class CoinDropCog(commands.Cog):
 
             cfg = event_games.make_config(game, prize, settings, rng,
                                           content=content)
+            if game in _CHAT_ANSWER_GAMES:
+                # Чат-режим: ответы сообщениями в канал +
+                # slowmode. Флаг durable в config — старые
+                # активные события тех же типов остаются
+                # модальными.
+                cfg["answer_mode"] = "chat"
             start_ts = time.time()
             cfg["started_ts"] = start_ts
             # Кулдаун фиксируется в config: при сбое между
@@ -905,6 +979,10 @@ class CoinDropCog(commands.Cog):
                 pass
             return "send_failed"
         session.message = msg
+        # Slowmode чат-ивента: исходное значение уже в PG
+        # (set_slowmode внутри), ошибка не роняет запуск.
+        if _is_chat_session(session):
+            await self._apply_event_slowmode(session, channel)
         # message_id — часть восстановления карточки; сбой не
         # должен ронять запуск — повторим с backoff.
         try:
@@ -1086,6 +1164,338 @@ class CoinDropCog(commands.Cog):
             except Exception:
                 return None
         return channel
+
+    # --------------------------------------------------- slowmode
+
+    async def _apply_event_slowmode(self, session: _EventSession,
+                                    channel) -> None:
+        """Включить slowmode=5с на канал чат-ивента.
+
+        Исходное значение durable в spontaneous_events ДО
+        изменения; без права Manage Channel или без durable-
+        бэкапа slowmode не трогаем (иначе он может остаться
+        навсегда). Ошибки Discord API не роняют запуск."""
+        try:
+            guild = getattr(channel, "guild", None)
+            me = getattr(guild, "me", None) if guild else None
+            if me is None and guild is not None:
+                try:
+                    me = await guild.fetch_member(self.bot.user.id)
+                except Exception:
+                    me = None
+            if me is None or not channel.permissions_for(
+                    me).manage_channels:
+                logger.warning(
+                    "event slowmode skipped id=%s — no "
+                    "manage_channels", session.event_id)
+                return
+            original = int(getattr(channel, "slowmode_delay", 0)
+                           or 0)
+            ok = await event_store.set_slowmode(
+                session.event_id, original,
+                _EVENT_SLOWMODE_SECONDS)
+            if not ok:
+                logger.warning("slowmode backup failed id=%s — "
+                               "skip", session.event_id)
+                return
+            try:
+                await channel.edit(
+                    slowmode_delay=_EVENT_SLOWMODE_SECONDS)
+            except Exception:
+                # В БД applied=5, фактически не применено —
+                # restore увидит current != applied и пометит
+                # done, исходное значение не пострадает.
+                logger.warning("slowmode set failed id=%s",
+                               session.event_id)
+        except Exception:
+            logger.exception("slowmode apply error id=%s",
+                             session.event_id)
+
+    async def _restore_event_slowmode(
+            self, session: _EventSession) -> None:
+        """Восстановить slowmode после finish — читает
+        durable-снимок из БД (а не память: рестарт-safe)."""
+        try:
+            row = await event_store.get(session.event_id)
+        except Exception:
+            logger.warning("slowmode restore: row fetch failed "
+                           "id=%s", session.event_id)
+            return
+        if row is None:
+            return
+        await self._restore_slowmode_row(row)
+
+    async def _restore_slowmode_row(self, row: dict) -> str:
+        """Одна попытка восстановления по строке события.
+
+        'none' — slowmode не применялся; 'done' — терминальное
+        состояние (восстановлено или админ забрал управление);
+        'retry' — повторить позже (Discord API/канал/новое
+        событие-владелец)."""
+        eid = str(row.get("event_id") or "")
+        applied = row.get("slowmode_applied")
+        if applied is None:
+            return "none"
+        original = int(row.get("slowmode_original") or 0)
+        applied = int(applied)
+        try:
+            session = _EventSession.from_row(row)
+            # Старый ивент не должен трогать slowmode, который
+            # уже принадлежит более новому незавершённому
+            # событию того же канала.
+            other = await event_store.get_active(
+                session.guild_id, session.channel_id)
+            if other is not None and \
+                    str(other.get("event_id")) != eid and \
+                    other.get("slowmode_applied") is not None:
+                return "retry"
+            channel = await self._resolve_channel(session)
+            if channel is None:
+                return "retry"
+            current = int(getattr(channel, "slowmode_delay", 0)
+                          or 0)
+            if current != applied:
+                # Администратор изменил slowmode вручную —
+                # его решение не перезаписываем.
+                try:
+                    await event_store.patch_result(
+                        eid, {"slowmode_done": True})
+                except Exception:
+                    pass
+                logger.info("slowmode left to admin id=%s "
+                            "current=%s applied=%s",
+                            eid, current, applied)
+                return "done"
+            try:
+                await channel.edit(slowmode_delay=original)
+            except Exception:
+                logger.warning("slowmode restore failed id=%s",
+                               eid)
+                return "retry"
+            try:
+                await event_store.patch_result(
+                    eid, {"slowmode_done": True})
+            except Exception:
+                pass
+            logger.info("slowmode restored id=%s -> %s",
+                        eid, original)
+            return "done"
+        except Exception:
+            logger.exception("slowmode restore error id=%s", eid)
+            return "retry"
+
+    # ------------------------------------------------- чат-ответы
+
+    async def _handle_chat_answer(self, message: discord.Message,
+                                  session: _EventSession) -> None:
+        """Проверить сообщение как ответ чат-ивента.
+
+        Не отвечает на неверные попытки, не удаляет сообщения,
+        не ограничивает количество попыток. Полное содержимое
+        сообщения; только до дедлайна и после старта."""
+        # Отредактированные сообщения не принимаются.
+        if getattr(message, "edited_at", None) is not None:
+            return
+        text = (message.content or "").strip()
+        if not text:
+            return
+        created = getattr(message, "created_at", None)
+        ts = (created.timestamp() if created is not None
+              else time.time())
+        if ts < session.start_ts or ts >= session.end_ts:
+            return
+        async with session.lock:
+            now = time.time()
+            if session.finished or now >= session.end_ts:
+                return
+            if "winner" in session.actions:
+                return
+            if not self._chat_answer_correct(session, text):
+                return
+            uid = int(message.author.id)
+            # Атомарно: победитель + момент ответа — один патч,
+            # must_absent гарантирует единственного победителя
+            # при одновременных правильных ответах.
+            ok = await event_store.patch_actions(
+                session.event_id,
+                {"winner": uid, "winner_ts": now},
+                must_absent=["winner"])
+            if not ok:
+                return
+            session.actions.update(
+                {"winner": uid, "winner_ts": now})
+            await self._finish_event(session, "correct_answer",
+                                     locked=True)
+
+    @staticmethod
+    def _chat_answer_correct(session: _EventSession,
+                             text: str) -> bool:
+        """Проверка ответа по типу чат-ивента."""
+        game = session.game
+        cfg = session.config or {}
+        if game == "quick_math":
+            n = _strict_int(text)
+            if n is None:
+                return False
+            accepted = cfg.get("accepted") or []
+            for a in accepted:
+                na = _strict_int(str(a))
+                if na is not None and na == n:
+                    return True
+            return False
+        if game == "guess_number":
+            n = _strict_int(text)
+            if n is None or not (1 <= n <= 20):
+                return False
+            try:
+                return n == int(cfg.get("number"))
+            except (TypeError, ValueError):
+                return False
+        if game == "word":
+            # Строгая проверка: только исходное слово (регистр,
+            # Ё/Е, внешние пробелы); fallback — accepted для
+            # legacy-сессий без cfg["word"].
+            w = str(cfg.get("word") or "")
+            if w:
+                return event_games.word_answer_matches(text, w)
+            return event_games.answer_matches(
+                text, cfg.get("accepted") or [])
+        if game == "krokodil":
+            return event_games.answer_matches(
+                text, cfg.get("accepted") or [])
+        return False
+
+    # ------------------------------------------------- результат
+
+    def _result_embed(self, session: _EventSession,
+                      outcome: dict[str, Any],
+                      grant_status: str,
+                      rewards: dict[str, Any] | None
+                      ) -> discord.Embed | None:
+        """Публичный embed «Победитель найден» для чат-ивента.
+        None — не чат-режим или нет победителя."""
+        if not _is_chat_session(session):
+            return None
+        winners = [int(w) for w in outcome.get("winners") or []]
+        if not winners:
+            return None
+        uid = winners[0]
+        prize = session.prize or {}
+        rtype = prize.get("type")
+        info = (rewards or {}).get(str(uid)) or {}
+        mode = info.get("mode")
+        wstatus = info.get("status")
+
+        if grant_status == "failed":
+            prize_txt = ("⛔ Награда не зафиксирована — "
+                         "обратитесь к администратору.")
+        elif rtype == "item":
+            item_name = prize.get("item_name") or "предмет"
+            if grant_status == "queued" or wstatus in (
+                    None, "queued", "pending", "processing"):
+                prize_txt = (f"**{item_name}** — будет "
+                             "зафиксирован")
+            elif mode and str(mode).startswith("comp:"):
+                comp = str(mode).split(":", 1)[1]
+                prize_txt = (f"**{item_name}** — уже был у "
+                             f"вас, компенсация **{comp}** "
+                             "монет")
+            elif mode == "owned":
+                prize_txt = f"**{item_name}** — уже есть у вас"
+            else:
+                prize_txt = f"**{item_name}** — добавлен " \
+                            "в инвентарь"
+        else:
+            prize_txt = (f"**{event_rewards.prize_public_label(prize)}**"
+                         f" {_PUBLIC_TYPE_LABEL.get(rtype, '')}")
+            if grant_status == "queued":
+                prize_txt += ("\n*Начисление подтверждается — "
+                              "повторное начисление исключено.*")
+
+        ans = _reveal_answer(session)
+        lines = [
+            " 🏆 **Победитель найден**\n",
+            f" <@{uid}> первым дал правильный ответ!\n",
+            f" Ивент: **{event_games.GAME_DEFS[session.game]['title']}**",
+        ]
+        if ans:
+            lines.append(f" Правильный ответ: **{ans}**")
+        lines.append(f" Награда: {prize_txt}")
+        wt = (session.actions or {}).get("winner_ts")
+        try:
+            elapsed = float(wt) - session.start_ts
+            if elapsed >= 0:
+                lines.append(
+                    " Время угадывания: "
+                    f"{elapsed:.1f}".replace(".", ",") + " сек.")
+        except (TypeError, ValueError):
+            pass
+        lines.append("\n*r!z3 • Спонтанные ивенты*")
+        return discord.Embed(
+            description="\n".join(lines), color=0xF1C40F)
+
+    async def _announce_chat_result(
+            self, session: _EventSession,
+            outcome: dict[str, Any], grant_status: str,
+            rewards: dict[str, Any] | None = None) -> None:
+        """Новое публичное сообщение с победителем — только
+        чат-ивенты, только после атомарного finish()."""
+        embed = self._result_embed(session, outcome,
+                                   grant_status, rewards)
+        if embed is None:
+            return
+        channel = await self._resolve_channel(session)
+        if channel is None:
+            logger.warning("result message: no channel id=%s",
+                           session.event_id)
+            return
+        winners = [int(w) for w in outcome.get("winners") or []]
+        try:
+            msg = await channel.send(
+                view=compose(embed, None),
+                allowed_mentions=discord.AllowedMentions(
+                    users=winners, roles=False, everyone=False))
+        except Exception:
+            # result_message_id остаётся NULL — свипер
+            # опубликует результат повторно.
+            logger.exception("result message send failed id=%s",
+                             session.event_id)
+            return
+        try:
+            await event_store.set_result_message_id(
+                session.event_id, msg.id)
+        except Exception:
+            logger.warning("result_message_id save failed id=%s",
+                           session.event_id)
+
+    async def _sync_result_embed(self, session: _EventSession,
+                                 outcome: dict[str, Any],
+                                 grant_status: str,
+                                 rewards: dict[str, Any] | None,
+                                 result_message_id
+                                 ) -> None:
+        """Обновить публичный embed результата после поздней
+        выплаты (queued → credited и т.п.)."""
+        if result_message_id is None:
+            return
+        embed = self._result_embed(session, outcome,
+                                   grant_status, rewards)
+        if embed is None:
+            return
+        channel = await self._resolve_channel(session)
+        if channel is None:
+            return
+        try:
+            msg = await channel.fetch_message(result_message_id)
+            winners = [int(w) for w in
+                       outcome.get("winners") or []]
+            await msg.edit(
+                view=compose(embed, None),
+                allowed_mentions=discord.AllowedMentions(
+                    users=winners, roles=False, everyone=False))
+        except Exception:
+            logger.warning("result embed sync failed id=%s",
+                           session.event_id)
 
     async def _finish_event(self, session: _EventSession,
                             reason: str, *, locked: bool = False) -> None:
@@ -1310,6 +1720,22 @@ class CoinDropCog(commands.Cog):
             pass
         await self._edit_final_card(session, outcome, grant_status,
                                     rewards=rewards_info)
+        # Чат-ивенты: восстановить slowmode канала и (при
+        # победителе) опубликовать отдельный публичный embed.
+        # Ошибки здесь не должны ломать финализацию.
+        if _is_chat_session(session):
+            try:
+                await self._restore_event_slowmode(session)
+            except Exception:
+                logger.exception("slowmode restore call failed "
+                                 "id=%s", session.event_id)
+            try:
+                await self._announce_chat_result(
+                    session, outcome, grant_status,
+                    rewards=rewards_info)
+            except Exception:
+                logger.exception("result announce failed id=%s",
+                                 session.event_id)
         self._unregister_session(session)
         logger.info("event finished id=%s game=%s reason=%s "
                     "winners=%s grant=%s",
@@ -1536,6 +1962,13 @@ class CoinDropCog(commands.Cog):
             await interaction.response.send_message(
                 "Это устаревшая карточка события.", ephemeral=True)
             return
+        # Чат-ивент: кнопки ответа нет; действие из старой
+        # карточки не должно обходить чат-проверку.
+        if _is_chat_session(session):
+            await interaction.response.send_message(
+                "Ответьте сообщением в чат — кнопки нет.",
+                ephemeral=True)
+            return
         if not _action_allowed(session.game, action):
             await interaction.response.send_message(
                 "Неизвестное действие для этого события.",
@@ -1738,6 +2171,14 @@ class CoinDropCog(commands.Cog):
             await interaction.response.send_message(
                 "Модалка не относится к этому событию.",
                 ephemeral=True)
+            return
+        # Чат-ивент: ответы принимаются только сообщениями
+        # в канал — модалка (напр. от устаревшей кнопки)
+        # не должна обходить чат-проверку.
+        if _is_chat_session(session):
+            await interaction.response.send_message(
+                "Это событие принимает ответы сообщениями "
+                "в чат.", ephemeral=True)
             return
         if interaction.guild_id is not None and \
                 int(interaction.guild_id) != session.guild_id:
@@ -2020,6 +2461,16 @@ class CoinDropCog(commands.Cog):
             await self._edit_final_card(
                 session, outcome, grant_status,
                 rewards=rewards or None)
+            # Публичный embed результата чат-ивента — тоже
+            # актуализируем фактическим статусом выплаты.
+            try:
+                await self._sync_result_embed(
+                    session, outcome, grant_status,
+                    rewards or None,
+                    row.get("result_message_id"))
+            except Exception:
+                logger.exception("result embed sync error "
+                                 "id=%s", eid)
         except Exception:
             logger.exception("reward card sync failed key=%s",
                              grant_key)
@@ -2129,6 +2580,47 @@ class CoinDropCog(commands.Cog):
                 logger.exception("card retry failed id=%s",
                                  (row or {}).get("event_id"))
 
+    async def _sweep_slowmode(self) -> None:
+        """Довести восстановление slowmode завершённых
+        чат-ивентов (сбой Discord API / рестарт между
+        finish и restore)."""
+        try:
+            rows = await event_store.list_slowmode_pending()
+        except Exception:
+            logger.exception("slowmode sweep failed")
+            return
+        for row in rows:
+            try:
+                await self._restore_slowmode_row(row)
+            except Exception:
+                logger.exception("slowmode sweep row failed id=%s",
+                                 (row or {}).get("event_id"))
+
+    async def _sweep_result_messages(self) -> None:
+        """Опубликовать недостающие публичные embed'ы
+        результатов чат-ивентов (сбой send / рестарт)."""
+        try:
+            rows = await event_store.list_missing_result_messages()
+        except Exception:
+            logger.exception("result-message sweep failed")
+            return
+        for row in rows:
+            try:
+                stored = _json_field(row, "result") or {}
+                outcome = stored.get("outcome")
+                if not isinstance(outcome, dict) or not outcome:
+                    continue
+                session = _EventSession.from_row(row)
+                await self._announce_chat_result(
+                    session, outcome,
+                    str(stored.get("grant") or "none"),
+                    rewards=stored.get("rewards")
+                    if isinstance(stored.get("rewards"), dict)
+                    else None)
+            except Exception:
+                logger.exception("result message retry failed "
+                                 "id=%s", (row or {}).get("event_id"))
+
     # ---------------------------------------------------------- legacy
 
     async def _process_drop_reward(self, row: dict) -> bool:
@@ -2221,6 +2713,8 @@ class CoinDropCog(commands.Cog):
                 await self._sweep_overdue()
                 await self._sweep_settling()
                 await self._sweep_failed_cards()
+                await self._sweep_slowmode()
+                await self._sweep_result_messages()
             except asyncio.CancelledError:
                 raise
             except Exception:

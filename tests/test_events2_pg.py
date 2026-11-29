@@ -352,6 +352,88 @@ async def test_patch_result_merges_only_finished(pg_pool):
 
 
 @pytest.mark.asyncio
+async def test_slowmode_snapshot_lifecycle(pg_pool):
+    """slowmode_original/applied — durable снимок чат-ивента:
+    set только для active, после finish перезапись запрещена,
+    slowmode_done мёржится в result и выводит строку из
+    list_slowmode_pending."""
+    store = es.event_store
+    await store.create(
+        "evt00090", 10, 950, "guess_number",
+        {"type": "coins", "amount": 350, "item_id": None},
+        {"answer_mode": "chat", "number": 7}, _deadline())
+    # До set_slowmode — NULL.
+    row = await store.get("evt00090")
+    assert row["slowmode_original"] is None
+    assert row["slowmode_applied"] is None
+    # Снимок до изменения канала.
+    assert await store.set_slowmode("evt00090", 0, 5) is True
+    row = await store.get("evt00090")
+    assert row["slowmode_original"] == 0
+    assert row["slowmode_applied"] == 5
+    # Повторный set на active перезаписывает (идемпотентный
+    # retry apply) — допустимо до finish.
+    assert await store.set_slowmode("evt00090", 10, 5) is True
+    row = await store.get("evt00090")
+    assert row["slowmode_original"] == 10
+    # Завершение события.
+    await store.settle("evt00090", {"winners": [],
+                                    "reason": "timeout",
+                                    "payout": None, "detail": ""})
+    await store.finish("evt00090", "finished",
+                       {"reason": "timeout"})
+    # После finish set_slowmode отклонён — restore читает
+    # сохранённый снимок.
+    assert await store.set_slowmode("evt00090", 0, 5) is False
+    # В pending-листе до пометки done.
+    pending = await store.list_slowmode_pending()
+    ids = {str(r["event_id"]) for r in pending}
+    assert "evt00090" in ids
+    # slowmode_done мёржится в result finished-строки.
+    assert await store.patch_result(
+        "evt00090", {"slowmode_done": True}) is True
+    pending = await store.list_slowmode_pending()
+    ids = {str(r["event_id"]) for r in pending}
+    assert "evt00090" not in ids
+
+
+@pytest.mark.asyncio
+async def test_result_message_id_dedup_and_missing_sweep(pg_pool):
+    """result_message_id: первый успешный send фиксируется,
+    повторный set НЕ перезаписывает чужой id; свипер видит
+    только finished чат-ивенты с победителем и NULL id."""
+    store = es.event_store
+    await store.create(
+        "evt00091", 11, 951, "word",
+        {"type": "xp", "amount": 40, "item_id": None},
+        {"answer_mode": "chat", "word": "тест"}, _deadline())
+    # active — свипер не видит.
+    missing = await store.list_missing_result_messages()
+    assert "evt00091" not in {
+        str(r["event_id"]) for r in missing}
+    await store.settle("evt00091", {"winners": [5],
+                                    "reason": "correct_answer",
+                                    "payout": 40, "detail": ""})
+    await store.finish("evt00091", "finished", {
+        "reason": "correct_answer", "grant": "credited",
+        "outcome": {"winners": [5]}})
+    # Победитель есть, id ещё не сохранён — в свипере.
+    missing = await store.list_missing_result_messages()
+    assert "evt00091" in {str(r["event_id"]) for r in missing}
+    # Первый id фиксируется.
+    await store.set_result_message_id("evt00091", 111)
+    # Другой id НЕ перезаписывает (dedupe против двойной
+    # публикации).
+    await store.set_result_message_id("evt00091", 222)
+    row = await store.get("evt00091")
+    assert row["result_message_id"] == 111
+    # Из свипера убрано.
+    missing = await store.list_missing_result_messages()
+    assert "evt00091" not in {
+        str(r["event_id"]) for r in missing}
+
+
+@pytest.mark.asyncio
 async def test_settle_uses_atomic_actions_snapshot(pg_pool):
     """settle(builder): outcome вычисляется из снимка actions,
     зафиксированного FOR UPDATE — патч, пришедший «между», не
