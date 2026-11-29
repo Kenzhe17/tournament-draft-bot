@@ -421,10 +421,12 @@ def test_br_resume_runs_in_on_ready_not_setup_hook():
     ready_body = src[ready_idx:]
     # регистрация persistent views — в setup_hook (рано, безопасно)
     assert "BRCardView" in setup_body
-    # resume/sync карточек — только после READY (кэш гильдий готов)
-    assert "resume_pending_publish" not in setup_body
-    assert "resume_pending_publish" in ready_body
-    assert "sync_public_card" in ready_body
+    # resume/sync карточек — только после READY (кэш гильдий готов);
+    # restore_active_cards синхронизирует только активные турниры,
+    # архивные карточки итогов массово не перерисовываются
+    assert "restore_active_cards" not in setup_body
+    assert "restore_active_cards" in ready_body
+    assert "results_card_version" not in ready_body
 
 
 # ---------------------------------------------------------------------------
@@ -939,71 +941,88 @@ def _view_texts(view):
 
 @pytest.mark.asyncio
 async def test_results_navigation_maps_then_home(patched_store):
-    """Итоги → Карта 1 → Карта 2 → (зацикливание по картам) → Итоги."""
+    """Legacy-стрелки открывают ephemeral-карты, «Итоги» — приватную
+    сводку BR Results 2.0. Публичная карточка, view_page и store
+    не изменяются."""
     t = _results_tournament(maps=2)
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
 
-    # со сводки «Итоги» стрелка ▶ открывает карту 1
-    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
-    assert t.view_page == 0
+    # ▶ из сводки → ephemeral-карточка карты 1
+    inter = _interaction(guild)
+    await ResultsPageButton(1, 2, t.id, 1).callback(inter)
+    assert t.view_page == -1
+    assert inter.response.edits == []
+    view = inter.response.messages[-1][1]["view"]
+    assert any("Карта 1 из 2" in x for x in _view_texts(view))
 
-    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
-    assert t.view_page == 1
+    # ◀ из сводки → ephemeral-карточка последней карты
+    inter = _interaction(guild)
+    await ResultsPageButton(1, 2, t.id, -1).callback(inter)
+    assert t.view_page == -1
+    view = inter.response.messages[-1][1]["view"]
+    assert any("Карта 2 из 2" in x for x in _view_texts(view))
 
-    # ▶ с последней карты возвращает на первую — сводка (-1) не
-    # достигается стрелками
-    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
-    assert t.view_page == 0
-
-    # ◀ с первой карты — на последнюю
-    await ResultsPageButton(1, 2, t.id, -1).callback(_interaction(guild))
-    assert t.view_page == 1
-
-    # «Итоги» — единственный способ вернуться к общей таблице
+    # «Итоги» → приватная сводка итогов (ephemeral)
     inter = _interaction(guild)
     await ResultsHomeButton(1, 2, t.id).callback(inter)
     assert t.view_page == -1
-    texts = _view_texts(inter.response.edits[-1][1]["view"])
-    assert any("Итоги" in s for s in texts)
-    assert any("Таблица" in s for s in texts)
+    assert inter.response.edits == []
+    texts = _view_texts(inter.response.messages[-1][1]["view"])
+    assert any("ПОБЕДИТЕЛЬ" in s for s in texts)
+    assert any("Итоговая таблица" in s for s in texts)
+    # read-only: ни одной записи в store за весь сценарий
+    assert patched_store["sets"] == []
 
 
 @pytest.mark.asyncio
 async def test_results_navigation_home_then_map(patched_store):
-    """С карты 1 ◀ уходит на последнюю карту; «Итоги» → ▶ → карта 1."""
+    """Сохранённый view_page>=0 читается read-only: ◀ → последняя
+    карта, ▶ → следующая. «Итоги» → приватная сводка."""
     t = _results_tournament(maps=3)
     t.view_page = 0
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
 
-    await ResultsPageButton(1, 2, t.id, -1).callback(_interaction(guild))
-    assert t.view_page == 2  # последняя карта, не сводка
+    inter = _interaction(guild)
+    await ResultsPageButton(1, 2, t.id, -1).callback(inter)
+    assert t.view_page == 0  # не перезаписан
+    view = inter.response.messages[-1][1]["view"]
+    assert any("Карта 3 из 3" in x for x in _view_texts(view))
 
-    await ResultsHomeButton(1, 2, t.id).callback(_interaction(guild))
-    assert t.view_page == -1
+    inter = _interaction(guild)
+    await ResultsHomeButton(1, 2, t.id).callback(inter)
+    assert t.view_page == 0
+    view = inter.response.messages[-1][1]["view"]
+    assert any("Итоговая таблица" in s for s in _view_texts(view))
 
     inter = _interaction(guild)
     await ResultsPageButton(1, 2, t.id, 1).callback(inter)
     assert t.view_page == 0
-    texts = _view_texts(inter.response.edits[-1][1]["view"])
-    assert any("Карта 1 из 3" in s for s in texts)
+    view = inter.response.messages[-1][1]["view"]
+    assert any("Карта 2 из 3" in x for x in _view_texts(view))
+    assert patched_store["sets"] == []
 
 
 @pytest.mark.asyncio
 async def test_results_navigation_single_map(patched_store):
-    """Турнир с 1 картой: ▶/◀ остаются на карте 0, «Итоги» работает."""
+    """Турнир с 1 картой: ▶/◀ открывают карту 0, «Итоги» — сводку."""
     t = _results_tournament(maps=1)
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
 
-    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
-    assert t.view_page == 0
-    await ResultsPageButton(1, 2, t.id, -1).callback(_interaction(guild))
-    assert t.view_page == 0
+    for delta in (1, -1):
+        inter = _interaction(guild)
+        await ResultsPageButton(1, 2, t.id, delta).callback(inter)
+        assert t.view_page == -1
+        view = inter.response.messages[-1][1]["view"]
+        assert any("Карта 1 из 1" in x for x in _view_texts(view))
 
-    await ResultsHomeButton(1, 2, t.id).callback(_interaction(guild))
+    inter = _interaction(guild)
+    await ResultsHomeButton(1, 2, t.id).callback(inter)
     assert t.view_page == -1
+    assert inter.response.edits == []
+    assert patched_store["sets"] == []
 
 
 @pytest.mark.asyncio
@@ -1027,7 +1046,10 @@ async def test_results_buttons_blocked_for_non_org_on_test_tournament(
     inter2 = _interaction(guild, user_id=999)
     await ResultsHomeButton(1, 2, t.id).callback(inter2)
     assert t.view_page == -1
-    assert inter2.response.edits  # орг может листать
+    # орг получает ephemeral-сводку, публичная карточка не тронута
+    assert inter2.response.edits == []
+    assert isinstance(inter2.response.messages[-1][1].get("view"),
+                      discord.ui.LayoutView)
 
 
 @pytest.mark.asyncio
@@ -1134,13 +1156,16 @@ async def test_archived_card_navigation_keeps_new_active_tournament(
 
     async def _nav_and_assert(store_obj):
         _bind_store(monkeypatch, store_obj)
-        # A: сводка → карта 1 → карта 2 → «Итоги»
-        await ResultsPageButton(1, 2, "tid-A", 1).callback(
-            _interaction(guild))
-        await ResultsPageButton(1, 2, "tid-A", 1).callback(
-            _interaction(guild))
-        await ResultsHomeButton(1, 2, "tid-A").callback(
-            _interaction(guild))
+        # A: legacy-стрелки и «Итоги» → ephemeral-просмотр карт и
+        # приватная сводка; публичная карточка, view_page и снимок
+        # не меняются, store не пишется
+        for delta in (1, 1, -1):
+            inter = _interaction(guild)
+            await ResultsPageButton(1, 2, "tid-A", delta).callback(inter)
+            assert inter.response.edits == []
+        inter = _interaction(guild)
+        await ResultsHomeButton(1, 2, "tid-A").callback(inter)
+        assert inter.response.edits == []
         # B нетронут: активен, регистрации на месте
         cur = store_obj.get(1, 2)
         assert cur is not None and cur.id == "tid-B"

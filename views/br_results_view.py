@@ -144,10 +144,12 @@ def build_public_results_layout(t: BRTournament) -> discord.ui.LayoutView:
             members = _brv().slot_member_names_list(t, slot)
             if members:
                 wlines += ["", " ・ ".join(_esc(m) for m in members)]
+        wpts = winner["total_points"]
+        wkil = winner["total_kills"]
         wlines += [
             "",
-            (f"**{winner['total_points']}** очков · "
-             f"{winner['total_kills']} убийств · "
+            (f"**{wpts}** {_plural(wpts, 'очко', 'очка', 'очков')} · "
+             f"{wkil} {_plural(wkil, 'убийство', 'убийства', 'убийств')} · "
              f"{winner['booyahs']} Booyah"),
         ]
         for chunk in chunk_text("\n".join(wlines)):
@@ -174,18 +176,70 @@ def build_public_results_layout(t: BRTournament) -> discord.ui.LayoutView:
     return _pack_view("🏆 BATTLE ROYALE CUP", blocks)
 
 
+def _snapshot_map_stats(t: BRTournament) -> dict:
+    """map_stats опубликованного снимка: slot_index → {stats_key: entry}.
+
+    Для опубликованных/отложенных к публикации турниров карта
+    результатов читается из замороженного results_snapshot —
+    исторические очки не зависят от текущих PLACE_POINTS.
+    """
+    snap = t.results_snapshot or t.publish_pending
+    out: dict[int, dict] = {}
+    if not snap:
+        return out
+    for r in snap:
+        si = r.get("slot_index")
+        if isinstance(si, int):
+            out[si] = r.get("map_stats") or {}
+    return out
+
+
 def _map_entries(t: BRTournament, map_idx: int) -> tuple[list, list]:
     """(placed, rest) — строки результатов карты.
 
     placed: команды с реальным placement, по месту. rest: DNS/нет данных
-    в исходном порядке слотов. points = PLACE_POINTS[place] + kills —
-    та же формула, что и в итогах (без пересчёта правил).
+    в исходном порядке слотов.
+
+    Источники по приоритету:
+    1. results_snapshot/publish_pending → map_stats[stats_key]:
+       place/kills/dns + замороженные points (новые снимки).
+    2. Legacy-снимок без points или без snapshot → PLACE_POINTS + kills
+       из сохранённых результатов карты (read-only fallback).
     """
     bv = _brv()
+    snap_stats = _snapshot_map_stats(t)
+    stats_key = t.get_stats_key(map_idx)
+    map_name = t.get_map_name_for_index(map_idx)
     placed: list[dict] = []
     rest: list[dict] = []
     for i, slot in enumerate(t.teams):
         name = _esc(bv._public_name(bv.slot_label(slot, i)))
+        sentry = (snap_stats.get(i) or {}).get(stats_key) \
+            or (snap_stats.get(i) or {}).get(map_name)
+        if sentry is not None:
+            # историческая запись снимка
+            kills = sentry.get("kills") or 0
+            if sentry.get("dns"):
+                suffix = f" · {kills} K" if kills else ""
+                rest.append({"name": name, "place": None, "kills": kills,
+                             "points": 0, "booyah": False,
+                             "status": f"{bv.absent_label(t)}{suffix}"})
+                continue
+            place = sentry.get("place")
+            if place is None:
+                rest.append({"name": name, "place": None, "kills": kills,
+                             "points": 0, "booyah": False,
+                             "status": "нет данных"})
+                continue
+            points = sentry.get("points")
+            if points is None:
+                # legacy-снимок без замороженных очков — совместимый
+                # read-only пересчёт по текущей таблице PLACE_POINTS
+                points = PLACE_POINTS.get(place, 0) + kills
+            placed.append({"name": name, "place": place,
+                           "kills": kills, "points": points,
+                           "booyah": place == 1, "status": ""})
+            continue
         e = t.get_team_stats_for_map(slot, map_idx)
         if e is None:
             rest.append({"name": name, "place": None, "kills": None,
@@ -202,7 +256,7 @@ def _map_entries(t: BRTournament, map_idx: int) -> tuple[list, list]:
             placed.append({"name": name, "place": e["place"],
                            "kills": e["kills"], "points": points,
                            "booyah": e["place"] == 1, "status": ""})
-    placed.sort(key=lambda r: r["place"])
+    placed.sort(key=lambda r: (r["place"] is None, r["place"] or 0))
     return placed, rest
 
 
@@ -223,8 +277,13 @@ def build_map_results_layout(t: BRTournament,
 
     winner = next((r for r in placed if r["place"] == 1), None)
     if winner is not None:
-        wlines = [f"**🥇 Победитель карты — {winner['name']}**",
-                  f"{winner['points']} очков · {winner['kills']} убийства · Booyah"]
+        wpts, wkil = winner["points"], winner["kills"]
+        wlines = [
+            f"**🥇 Победитель карты — {winner['name']}**",
+            (f"{wpts} {_plural(wpts, 'очко', 'очка', 'очков')} · "
+             f"{wkil} {_plural(wkil, 'убийство', 'убийства', 'убийств')} · "
+             "Booyah"),
+        ]
         for chunk in chunk_text("\n".join(wlines)):
             blocks.append(_td(chunk))
         blocks.append(_sep())
@@ -311,21 +370,52 @@ def _check(interaction: discord.Interaction, t) -> str:
 async def open_map_results(interaction: discord.Interaction,
                            gid: int, cid: int, tid: str) -> None:
     """«Результаты по картам» → ephemeral-карточка первой карты."""
-    await interaction.response.defer(ephemeral=True, thinking=True)
     t, err = _resolve(gid, cid, tid)
     if err:
         await _brv()._respond(interaction, err, ephemeral=True)
         return
+    await open_map_results_at(interaction, t, 0)
+
+
+async def open_map_results_at(interaction: discord.Interaction,
+                              t: BRTournament, map_idx: int) -> None:
+    """Ephemeral-карточка карты для уже резолвленного турнира.
+
+    Используется и legacy-кнопками br_rpage (старые публичные карточки):
+    проверка доступа → defer(ephemeral, thinking) → followup с CV2-view.
+    Публичное сообщение не изменяется, store не пишется.
+    """
     err = _check(interaction, t)
     if err:
         await _brv()._respond(interaction, err, ephemeral=True)
         return
-    view = build_map_results_layout(t, 0)
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    view = build_map_results_layout(t, map_idx)
     try:
         await interaction.followup.send(
             view=view, ephemeral=True, allowed_mentions=_NO_MENTIONS)
     except Exception:
-        logger.exception("BR map results send failed tid=%s", tid)
+        logger.exception("BR map results send failed tid=%s", t.id)
+
+
+async def send_public_results_ephemeral(interaction: discord.Interaction,
+                                        t: BRTournament) -> None:
+    """Legacy-кнопка «Итоги» → приватная сводка итогов (ephemeral).
+
+    Та же CV2-карточка, что и публичная, но видна только нажавшему —
+    публичное сообщение и tournament.view_page не изменяются.
+    """
+    err = _check(interaction, t)
+    if err:
+        await _brv()._respond(interaction, err, ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        await interaction.followup.send(
+            view=build_public_results_layout(t),
+            ephemeral=True, allowed_mentions=_NO_MENTIONS)
+    except Exception:
+        logger.exception("BR public results send failed tid=%s", t.id)
 
 
 async def _edit_map_page(interaction: discord.Interaction,
