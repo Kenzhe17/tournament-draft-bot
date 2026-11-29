@@ -132,6 +132,18 @@ MOD_LOG_CHANNEL_ID = int(os.getenv("MOD_LOG_CHANNEL_ID", "0"))
 # Battle Royale settings
 BR_ROLE_ID = int(os.getenv("BR_ROLE_ID", "0"))
 BR_ROOM_CHANNEL_ID = int(os.getenv("BR_ROOM_CHANNEL_ID", "0"))
+# BR test-инструменты (test=true, /tournament br test_fill|test_teams|
+# test_stats): по умолчанию выключены. Включать только на staging
+# (hopeful-purpose) вместе с allowlist тестовых гильдий — одного
+# флага недостаточно для изоляции. Runtime-проверка в cogs/br.py
+# обязательна: скрытие команд — только UX.
+BR_TEST_ENABLED = os.getenv("BR_TEST_ENABLED", "0").strip().lower() in (
+    "1", "true", "yes", "on",
+)
+BR_TEST_GUILD_IDS = {
+    int(x) for x in os.getenv("BR_TEST_GUILD_IDS", "").split(",")
+    if x.strip().isdigit()
+}
 # Канал данных комнат BR и канал создания команд
 BR_DATA_CHANNEL_ID = int(os.getenv("BR_DATA_CHANNEL_ID", "0"))
 BR_TEAM_CHANNEL_ID = int(os.getenv("BR_TEAM_CHANNEL_ID", "0"))
