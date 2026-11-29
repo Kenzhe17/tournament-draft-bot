@@ -113,3 +113,14 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - Staging smoke (bot token, test guild): bot identity r!z3 TEST#0731, guild+9 каналов, send/edit/delete, Components V2 send+edit, thread create (id==msg.id), slowmode 0→5→0 restore, cashcup каналы perms — все PASS.
 - Production read-only: АКТИВНЫЙ турнир 1196165488565289012_1795950552512 (юзеры join/exit в логах), journal 429 retry. Деплой только в безопасное окно.
 - Rollback SHA: 2bdfb9f (prod, deployment 3fe076d9) — включает #58/#59.
+
+## Раунд 4 — Final Staging Verification (2026-11-29)
+
+- HEAD: cd43c63 (+docs). Sync: prod base 921cc25 уже в истории; staging/e2e-all force-updated на integration HEAD (старая ветка содержала только superseded merge-коммиты; единственный уникальный файл views/team_view.py — obsolete, не импортируется).
+- Staging deploy: commit=cd43c63cc7 в контейнере, 43 команды, PG pool OK, 0 ошибок, cogs loaded.
+- Discord API smoke на cd43c63: все PASS (send/edit/delete, CV2, thread, slowmode 0→5→0, cashcup perms).
+- VAC на реальной staging PG: ban→deny→revoke→recovery PASS; симуляция outage → VacCheckUnavailable на check/is_active/batch/list; list_active_vacs исправлен на fail-closed (cd43c63).
+- PG probes: spontaneous_events slowmode-колонки созданы (lazy DDL), pending slowmode=0, cashcup_store.last_completed читает реальный завершённый E2E турнир.
+- Production audit (read-only, railway ssh): 1 активный турнир phase=final (channel 1569430369122525204, size 8); BR/Ultimatum/BJ/MM/CashCup — неактивны; rewards pending=0; journal sync 2104 synced/7 partial/2 error; spontaneous_events все finished; vac_bans 80.
+- Prod Cash Cup каналы 1573744942088593569/1573745175338025111 → HTTP 404 для ОБОИХ ботов — проверить существование/права до включения CASHCUP_ENABLED.
+- Rollback: prod 921cc25 (deployment d8968f3c).
