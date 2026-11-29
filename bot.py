@@ -12,7 +12,7 @@ import time
 import discord
 from discord.ext import commands
 
-from config import DATABASE_URL, DISCORD_TOKEN, GUILD_ID, guild_allowed, replace_emojis, CASHCUP_ENABLED
+from config import DATABASE_URL, DISCORD_TOKEN, GUILD_ID, guild_allowed, replace_emojis, CASHCUP_ENABLED, CASHCUP_TEST_ENABLED
 from models.tournament import Tournament, TournamentPhase
 from storage.json_store import store
 from storage.player_stats_store import player_stats_store
@@ -59,6 +59,23 @@ _EDIT_LOCKS_MAX = 200
 # channel_key -> {"sig": str, "message": discord.Message}
 _EDIT_CACHE: dict[str, dict] = {}
 _EDIT_CACHE_MAX = 200
+
+
+def _clear_stale_message_id(tournament: "Tournament") -> None:
+    """Снять устаревший message_id после Discord 404 и сохранить.
+
+    Без очистки каждый следующий update снова делает
+    fetch_message → повторные 404 по уже удалённому сообщению.
+    """
+    try:
+        if getattr(tournament, "message_id", 0):
+            tournament.message_id = 0
+            store.set(tournament)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "Не удалось сохранить message_id=0 для турнира %s: %s",
+            getattr(tournament, "id", "?"), exc,
+        )
 
 
 def _edit_lock(key: str) -> asyncio.Lock:
@@ -345,6 +362,10 @@ class TournamentBot(commands.Bot):
         await self.load_extension("cogs.freefire")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup")
+        if CASHCUP_ENABLED and CASHCUP_TEST_ENABLED:
+            await self.load_extension("cogs.cashcup_test")
+        if CASHCUP_ENABLED:
+            await self.load_extension("cogs.cashcup_public")
         await self.load_extension("cogs.wardrobe")
         await self.load_extension("cogs.emoji")
         await self.load_extension("cogs.reputation")
@@ -835,6 +856,7 @@ class TournamentBot(commands.Bot):
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
+                        _clear_stale_message_id(tournament)
                         message = None
                     except discord.HTTPException as exc:
                         logger.warning("Не удалось получить сообщение: %s", exc)
@@ -861,6 +883,7 @@ class TournamentBot(commands.Bot):
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
+                        _clear_stale_message_id(tournament)
                         message = None
                         return False
                     except discord.Forbidden as exc:
@@ -1304,11 +1327,11 @@ class TournamentBot(commands.Bot):
         # итогов ↔ журнал после рестарта.
         try:
             from services import tournament_journal
-            journal_done = await tournament_journal.recover(self)
-            if journal_done:
+            journal_stats = await tournament_journal.recover(self)
+            if journal_stats.get("scheduled"):
                 logger.info(
-                    "tournament journal recovery: %d записей",
-                    journal_done,
+                    "tournament journal recovery: %s",
+                    journal_stats,
                 )
         except Exception as e:
             logger.error(f"tournament journal recovery failed: {e}")
