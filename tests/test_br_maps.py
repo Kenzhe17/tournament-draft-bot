@@ -162,7 +162,10 @@ def patched_store(monkeypatch):
     monkeypatch.setattr(br_store, "get_any", _get)
     monkeypatch.setattr(br_store, "history", lambda: [])
     monkeypatch.setattr(br_store, "set", lambda t: state["sets"].append(t))
-    monkeypatch.setattr(br_view, "is_org", lambda uid: True)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: True)
+    from unittest.mock import AsyncMock
+    from services import tournament_audit_service as audit_svc
+    monkeypatch.setattr(audit_svc, "record_interaction", AsyncMock())
     return state
 
 
@@ -299,7 +302,7 @@ async def test_map_room_denied_for_non_participant(patched_store, monkeypatch):
     t = _tournament(maps=2)
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
-    monkeypatch.setattr(br_view, "is_org", lambda uid: False)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
     monkeypatch.setattr(br_view, "player_allowed", lambda i, t: True)
     inter = _interaction(guild, user_id=424242)  # не участник
     await MapRoomButton(1, 2, t.id, 0).callback(inter)
@@ -646,7 +649,7 @@ async def test_map_panel_hides_room_id_from_non_viewer(patched_store, monkeypatc
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
     monkeypatch.setattr(br_view, "player_allowed", lambda i, tt: True)
-    monkeypatch.setattr(br_view, "is_org", lambda uid: False)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
 
     inter = _interaction(guild, user_id=424242)  # не участник, не орг
     await MapButton(1, 2, t.id, 0).callback(inter)
@@ -688,7 +691,8 @@ async def test_squad_team_captain_only_sees_room(patched_store, monkeypatch):
     guild = FakeGuild({2: FakeChannel()})
     import views.br_view as bv
     monkeypatch.setattr(bv, "player_allowed", lambda i, tt: True)
-    monkeypatch.setattr(bv, "is_org", lambda uid: uid == 999)
+    monkeypatch.setattr(bv, "can_manage_br",
+                            lambda user, guild=None: getattr(user, "id", user) == 999)
 
     async def panel_text(uid):
         inter = _interaction(guild, user_id=uid)
@@ -1144,11 +1148,11 @@ async def test_org_menu_denies_regular_user(patched_store, monkeypatch):
     t = _tournament(maps=1)
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
-    monkeypatch.setattr(br_view, "is_org", lambda uid: False)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
     inter = _interaction(guild, user_id=424242)
     await OrgMenuButton(1, 2, t.id).callback(inter)
     text = str(inter.response.messages[-1][0][0] or "")
-    assert "нет доступа к управлению" in text
+    assert "только администраторам сервера" in text
     # view с кнопками управления не отправлен
     _, kw = inter.response.messages[-1]
     assert kw.get("view") is None
@@ -1159,11 +1163,11 @@ async def test_admin_map_button_denies_regular_user(patched_store, monkeypatch):
     t = _tournament(maps=2)
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
-    monkeypatch.setattr(br_view, "is_org", lambda uid: False)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
     inter = _interaction(guild, user_id=424242)
     await AdminMapButton(1, 2, t.id, 0).callback(inter)
     text = str(inter.response.messages[-1][0][0] or "")
-    assert "нет доступа к управлению" in text
+    assert "только администраторам сервера" in text
 
 
 @pytest.mark.asyncio
@@ -1221,7 +1225,7 @@ async def test_public_map_panel_has_no_admin_buttons(patched_store):
     t.set_room(0, "55", "pw")
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
-    inter = _interaction(guild)  # is_org=True в patched_store
+    inter = _interaction(guild)  # can_manage_br=True в patched_store
     await MapButton(1, 2, t.id, 0).callback(inter)
     _, kw = inter.response.messages[-1]
     labels = [b.label for b in _buttons(kw["view"])]
