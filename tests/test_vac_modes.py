@@ -72,11 +72,22 @@ async def test_ult_vac_check_duo_both_players(fake_store):
 # ------------------------------------------------------------- service API
 
 @pytest.mark.asyncio
-async def test_check_vac_fail_open_on_store_error(monkeypatch):
-    """Сбой PG не должен ломать регистрацию — check_vac → None."""
+async def test_check_vac_fail_closed_on_store_error(monkeypatch):
+    """Сбой PG — НЕ «не заблокирован»: check_vac бросает
+    VacCheckUnavailable, чтобы вызывающий код мог вернуть
+    временную ошибку вместо разрешения по умолчанию."""
     class Boom:
         async def get_active(self, *a):
             raise RuntimeError("pg down")
     monkeypatch.setattr(vac_service, "vac_store", Boom())
-    assert await vac_service.check_vac(1, 42) is None
-    assert await vac_service.is_vac_active(1, 42) is False
+    with pytest.raises(vac_service.VacCheckUnavailable):
+        await vac_service.check_vac(1, 42)
+    with pytest.raises(vac_service.VacCheckUnavailable):
+        await vac_service.is_vac_active(1, 42)
+    with pytest.raises(vac_service.VacCheckUnavailable):
+        await vac_service.vac_active_ids(1, [42, 43])
+    # issue_vac переводит сбой в свой error-тупл, не падает
+    row, err = await vac_service.issue_vac(
+        1, 42, 1, timedelta(hours=1)
+    )
+    assert row is None and err == "store_error"

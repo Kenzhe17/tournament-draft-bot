@@ -196,7 +196,14 @@ class CircleSelectButton(discord.ui.Button):
                 return
 
             from services import vac_service
-            vac = await vac_service.check_vac(self.guild_id, interaction.user.id)
+            try:
+                vac = await vac_service.check_vac(self.guild_id, interaction.user.id)
+            except vac_service.VacCheckUnavailable:
+                await interaction.response.send_message(
+                    "Проверка VAC временно недоступна — повторите через минуту.",
+                    ephemeral=True,
+                )
+                return
             if vac is not None:
                 ts = int(vac["expires_at"].timestamp())
                 await interaction.response.send_message(
@@ -343,7 +350,14 @@ class JoinPoolButton(discord.ui.Button):
                 return
 
             from services import vac_service
-            vac = await vac_service.check_vac(self.guild_id, interaction.user.id)
+            try:
+                vac = await vac_service.check_vac(self.guild_id, interaction.user.id)
+            except vac_service.VacCheckUnavailable:
+                await interaction.response.send_message(
+                    "Проверка VAC временно недоступна — повторите через минуту.",
+                    ephemeral=True,
+                )
+                return
             if vac is not None:
                 ts = int(vac["expires_at"].timestamp())
                 await interaction.response.send_message(
@@ -500,17 +514,18 @@ def _unique_player_name(
     Если display_name уже занят ДРУГИМ пользователем, добавляем
     короткий числовой суффикс — идентичность остаётся по user_id.
     """
-    base = (base or "").strip() or str(user_id)
+    from utils.cosmetics import clean_tournament_nickname
+    base = clean_tournament_nickname(base) or f"Игрок-{user_id % 10000:04d}"
     taken = tournament.all_players | set(tournament.players_pool)
     if base not in taken:
         return base
     if tournament.player_user_ids.get(base, 0) == user_id:
         return base
     tag = f"·{user_id % 10000:04d}"
-    candidate = f"{base} {tag}"
+    candidate = f"{base[:25].rstrip()} {tag}"
     n = 2
     while candidate in taken:
-        candidate = f"{base} {tag}-{n}"
+        candidate = f"{base[:max(1, 32-len(tag)-len(str(n))-2)].rstrip()} {tag}-{n}"
         n += 1
     return candidate
 
@@ -790,7 +805,15 @@ class _AdminAddConfirmView(discord.ui.View):
 
         # VAC
         from services import vac_service
-        vac = await vac_service.check_vac(self.guild_id, self.user_id)
+        try:
+            vac = await vac_service.check_vac(self.guild_id, self.user_id)
+        except vac_service.VacCheckUnavailable:
+            await interaction.response.edit_message(
+                view=compose(
+                    text="Проверка VAC временно недоступна — повторите через минуту."
+                )
+            )
+            return
         if vac is not None:
             await interaction.response.edit_message(
                 view=compose(
@@ -1815,9 +1838,20 @@ class StartTournamentButton(discord.ui.Button):
 
         # VAC: исключить заблокированных до проверки готовности
         from services import vac_service
-        vac_ids = await vac_service.vac_active_ids(
-            self.guild_id, tournament.player_user_ids.values()
-        )
+        try:
+            vac_ids = await vac_service.vac_active_ids(
+                self.guild_id, tournament.player_user_ids.values()
+            )
+        except vac_service.VacCheckUnavailable:
+            try:
+                await interaction.response.send_message(
+                    "Проверка VAC временно недоступна — старт отложен, "
+                    "повторите через минуту.",
+                    ephemeral=True,
+                )
+            except discord.NotFound:
+                pass
+            return
         if vac_ids:
             removed_names = []
             for name, uid in list(tournament.player_user_ids.items()):

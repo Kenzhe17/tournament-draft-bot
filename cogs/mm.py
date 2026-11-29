@@ -1234,7 +1234,11 @@ class MMCog(commands.Cog):
 
         from services import vac_service
 
-        vac = await vac_service.check_vac(guild_id, interaction.user.id)
+        try:
+            vac = await vac_service.check_vac(guild_id, interaction.user.id)
+        except vac_service.VacCheckUnavailable:
+            return ("Проверка VAC временно недоступна — "
+                    "повторите через минуту.")
         if vac is not None:
             ts = int(vac["expires_at"].timestamp())
             return vac_service.vac_blocked_text(
