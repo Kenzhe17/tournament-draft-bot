@@ -361,6 +361,84 @@ async def test_handle_profile_stats_shows_target_not_clicker(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_handle_profile_stats_defers_before_network(monkeypatch):
+    """ACK (defer ephemeral) выполняется ДО fetch_member/fetch_user —
+    Discord даёт 3с на первый ответ, сетевые запросы медленные."""
+    import asyncio as _aio
+
+    stats = PlayerStats(guild_id=1, user_id=99, name="Target", elo=1600,
+                        wins=10, games=10)
+    _stub_stores(monkeypatch, stats)
+
+    calls: list[str] = []
+
+    guild = _guild()
+    target = _user(user_id=99, name="Target")
+    target.guild = guild  # Member-подобный объект
+
+    async def slow_fetch(uid):
+        calls.append("fetch_member")
+        await _aio.sleep(0.05)   # имитация задержки Discord API
+        return target
+
+    guild.get_member = lambda uid: None
+    guild.fetch_member = slow_fetch
+
+    inter = types.SimpleNamespace(
+        guild=guild,
+        client=types.SimpleNamespace(get_guild=lambda gid: guild),
+        response=types.SimpleNamespace(
+            is_done=lambda: False,
+            defer=AsyncMock(side_effect=lambda **kw: calls.append("defer")),
+            send_message=AsyncMock(),
+        ),
+        followup=types.SimpleNamespace(
+            send=AsyncMock(side_effect=lambda **kw: calls.append("followup"))),
+    )
+    await profile_view.handle_profile_stats(inter, 1, 99)
+
+    assert calls[0] == "defer"               # ACK — первым
+    assert calls.index("defer") < calls.index("fetch_member")
+    assert calls[-1] == "followup"
+    inter.followup.send.assert_awaited_once()
+    assert inter.followup.send.await_args.kwargs.get("ephemeral") is True
+
+
+@pytest.mark.asyncio
+async def test_handle_profile_stats_global_user_no_stats_write(monkeypatch):
+    """Игрок покинул сервер → fallback на глобальный Discord User.
+    Просмотр чужой статистики НЕ должен перезаписывать
+    PlayerStats.name глобальным display_name."""
+    stats = PlayerStats(guild_id=1, user_id=99, name="GuildNick",
+                        elo=1600, wins=10, games=10)
+    _stub_stores(monkeypatch, stats)
+    update_mock = player_stats_store.update
+
+    guild = _guild()
+    guild.fetch_member = AsyncMock(return_value=None)
+    global_user = _user(user_id=99, name="GlobalName")
+    # у глобального User нет .guild — имитация discord.User
+    assert not hasattr(global_user, "guild")
+
+    inter = types.SimpleNamespace(
+        guild=guild,
+        client=types.SimpleNamespace(
+            get_guild=lambda gid: guild,
+            fetch_user=AsyncMock(return_value=global_user),
+        ),
+        response=types.SimpleNamespace(
+            is_done=lambda: False, defer=AsyncMock(), send_message=AsyncMock(),
+        ),
+        followup=types.SimpleNamespace(send=AsyncMock()),
+    )
+    await profile_view.handle_profile_stats(inter, 1, 99)
+
+    inter.followup.send.assert_awaited_once()
+    # stats.name не был синхронизирован с глобальным именем
+    update_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_handle_profile_stats_unknown_user(monkeypatch):
     guild = _guild()
     inter = types.SimpleNamespace(

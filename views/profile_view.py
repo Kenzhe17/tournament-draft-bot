@@ -282,11 +282,19 @@ async def handle_profile_stats(
     interaction: discord.Interaction, guild_id: int, user_id: int
 ) -> None:
     """«Подробная статистика»: ephemeral-карточка игрока из
-    исходного профиля — не нажавшего пользователя."""
+    исходного профиля — не нажавшего пользователя.
+
+    ACK до любых сетевых запросов: defer(ephemeral) сразу после
+    проверки guild context, затем fetch member/user и сбор данных.
+    Исходная публичная карточка не редактируется."""
     guild = interaction.guild or interaction.client.get_guild(guild_id)
     if guild is None or guild.id != guild_id:
         await _ephemeral(interaction, "Сервер профиля недоступен.")
         return
+    # Ранний ACK: у Discord 3с на первый ответ, а fetch_member /
+    # fetch_user / collect_profile_data — сетевые запросы.
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
     member = guild.get_member(user_id)
     if member is None:
         try:
@@ -302,8 +310,6 @@ async def handle_profile_stats(
     if user is None:
         await _ephemeral(interaction, "Игрок не найден.")
         return
-    if not interaction.response.is_done():
-        await interaction.response.defer(ephemeral=True)
     try:
         layout = await build_profile_stats_layout(guild, user)
     except Exception:
