@@ -53,3 +53,34 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - PR #40 fix/classic-tournament-nickname-cleanup — CONFLICT: br_view.py переписан (BRTournament/slots, captain_id вместо имён); портировано через clean_user_name/_public_name → clean_tournament_nickname; captain по имени неактуален (идентификация по Discord ID)
 - PR #35 feat/cashcup-isolated-test + PR #36 feat/cashcup-public — CONFLICT: isolated-test является superset; public оставлен через docs; CASHCUP_TEST_ENABLED/CASHCUP_*_CHANNEL_ID по умолчанию выключены
 - PR #32 feat/cashcup-alert — clean; 96 cashcup тестов green
+
+## P2 — классификация остальных PR и веток
+
+| PR/ветка | Классификация | Обоснование |
+|---|---|---|
+| #44 feat/classic-blackjack -> main | SUPERSEDED | Blackjack 2.0 уже в cv2 (PR #47/#52, free mode); старый BJ не возвращать |
+| #20 feat/banner-remove-voice-cap | ALREADY_DEPLOYED | commit 9d7d049 в cv2: лимит 6ч снят, MAX_VOICE_SECONDS отсутствует |
+| #18 feat/classic-club-reconstruction (draft) | WIP / NEEDS_UPDATE | Club Hub + server migration, 62 файла, draft, конфликтует; отдельный ревью, не blind merge |
+| #12 feat/classic-riz3-cv2 -> main | N/A | = рабочая ветка; PR в main не закрыватьmerge |
+| #11 fix/mm-vote-deadlock -> main | SUPERSEDED | services/format_vote.py отсутствует в CV2 (MM переписан, MM_ENABLED скрывает); голосования за формат нет |
+| #9 fix/vote-deadlock-watchdog -> main | SUPERSEDED | то же — rules_vote/format_vote сервисов нет в CV2 |
+| #8 fix/ocr-worker-rss -> main | OBSOLETE (scope) | OCR-воркер удалён из CV2; возвращать не требуется |
+| #7 fix/rob-pet-bonuses-404 -> main | PARTIALLY_IMPLEMENTED → портировано | pet_bonuses UnboundLocalError + stale message_id 404 перенесены вручную (коммиты 814ce91 + тесты) |
+| #6 fix/discord-edit-debounce -> main | SUPERSEDED | utils/message_refresher.py отсутствует; update_tournament_message имеет signature gate + _EDIT_CACHE |
+| #5 feat/native-png-render -> main | OBSOLETE (scope) | PNG/Chromium-архитектура не входит в CV2 |
+| #4 fix/ultimatum-start-hang -> main | ALREADY_DEPLOYED | CV2 ultimatum/service.start атомарен: advisory lock + try_start + rollback; VAC-миграция портирована (1326b86) |
+
+## Ветки вне PR
+
+- `hotfix/access-channel-pin` / `hotfix/access-rotation-channel` (27a078a) — ALREADY_DEPLOYED (c71a07d)
+- `hotfix/room-modal-ephemeral-defer` (66bdc33) — ALREADY_DEPLOYED
+- `rollback/squad-hub-compat` — ALREADY_DEPLOYED (team_store.delete FK-safe, squad-таблицы общие)
+- `perf/railway-ram-cpu` (5b16a94) — OBSOLETE: utils/profile_renderer.py отсутствует в CV2
+- `fix/vac-event-key-migration` (009ac1d) — NEEDS_UPDATE: DDL-порядок уже исправлен; fail-closed VacCheckUnavailable требует аудита ~20 call-site'ов в переписанных CV2 views — зафиксировано как follow-up
+- `feat/br-registration-ui` (2df06bf, сегодня) — NEEDS_REVIEW: расширение BR-прав на всех админов — решение владельца, не мержить без подтверждения
+- `feat/vote-buttons-rules-format` / `fix/format-vote-unique-key` — SUPERSEDED по vote-части; кнопки «Правила/Формат» (tournament_info_buttons) портируемы, но зависят от удалённых services.rules_vote/format_vote — NEEDS_UPDATE при необходимости
+- `feat/cashcup-double-elimination` + `feat/classic-cashcup-moderation-integration` (local) — WIP: Double Elimination + CASH CUP RC + moderation suite, не в PR, требует отдельного ревью
+- `feat/arcade-economy-bridge` — отдельная инициатива (Arcade stakes), вне scope CLASSIC
+- `staging/e2e-all`, `audit/release-integration`, `release/rc1-stabilization` — содержат только уже интегрированные коммиты + cherry-pick 71e05a2 (json_store mtime fail-closed, перенесён)
+- `staging/railway-test*`, `perf/ocr-speed` — OCR/PNG staging, out of scope
+- `wip/events-history-kz-preserved` — WIP викторины истории КЗ, НЕ включать в релиз
