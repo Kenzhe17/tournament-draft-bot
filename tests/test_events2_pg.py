@@ -505,6 +505,49 @@ async def test_slowmode_pending_includes_settling(pg_pool):
 
 
 @pytest.mark.asyncio
+async def test_slowmode_done_survives_finish_transition(pg_pool):
+    """slowmode_done, выставленный во время settling (ранний
+    restore сразу после settle), НЕ затирается finish():
+    finish мёржит result, а не перезаписывает — иначе
+    свипер повторял бы restore уже закрытого
+    обязательства."""
+    store = es.event_store
+    await store.create(
+        "evt00095", 15, 955, "guess_number",
+        {"type": "coins", "amount": 10, "item_id": None},
+        {"answer_mode": "chat"}, _deadline())
+    assert await store.set_slowmode("evt00095", 0, 5) is True
+    await store.settle("evt00095", {"winners": [4],
+                                    "reason": "correct_answer",
+                                    "payout": 10, "detail": ""})
+    # Ранний restore: settling → mark_slowmode_done.
+    await store.mark_slowmode_done("evt00095")
+    row = await store.get("evt00095")
+    res = row["result"]
+    if isinstance(res, str):
+        import json as _j
+        res = _j.loads(res)
+    assert (res or {}).get("slowmode_done") is True
+    # finish() со своим result — slowmode_done обязан
+    # сохраниться (merge, не overwrite).
+    await store.finish("evt00095", "finished", {
+        "reason": "correct_answer", "grant": "credited",
+        "outcome": {"winners": [4]}})
+    row = await store.get("evt00095")
+    res = row["result"]
+    if isinstance(res, str):
+        import json as _j
+        res = _j.loads(res)
+    res = res or {}
+    assert res.get("slowmode_done") is True
+    assert res.get("grant") == "credited"
+    assert (res.get("outcome") or {}).get("winners") == [4]
+    # И строка не возвращается в pending.
+    rows = await store.list_slowmode_pending()
+    assert "evt00095" not in {str(r["event_id"]) for r in rows}
+
+
+@pytest.mark.asyncio
 async def test_settle_uses_atomic_actions_snapshot(pg_pool):
     """settle(builder): outcome вычисляется из снимка actions,
     зафиксированного FOR UPDATE — патч, пришедший «между», не
@@ -705,3 +748,40 @@ async def test_apply_reward_item_real_inventory_and_dup_comp(
     bal = await user_balance_store.get_balance(1, 42)
     await event_rewards.apply_reward(row2)
     assert await user_balance_store.get_balance(1, 42) == bal
+
+
+@pytest.mark.asyncio
+async def test_set_deadlines_rewrites_only_active(pg_pool):
+    """set_deadlines: игровой таймер пересчитывается от
+    фактической публикации карточки — deadline_at/close_at
+    обновляются только пока событие state='active'; после
+    перехода в settling/finished дедлайны не трогаются."""
+    store = es.event_store
+    d0 = _deadline(seconds=90)
+    await store.create(
+        "evt00096", 16, 956, "guess_number",
+        {"type": "coins", "amount": 10, "item_id": None},
+        {"answer_mode": "chat"}, d0)
+    # Публикация была позже старта: дедлайн сдвигается
+    # вперёд, close_at (None) остаётся None.
+    d1 = _deadline(seconds=120)
+    assert await store.set_deadlines("evt00096", d1, None) \
+        is True
+    row = await store.get("evt00096")
+    got = row["deadline_at"]
+    if got.tzinfo is None:
+        got = got.replace(tzinfo=timezone.utc)
+    assert abs((got - d1).total_seconds()) < 2
+    assert row["close_at"] is None
+    # settling → set_deadlines отклонён (state-guard).
+    await store.settle("evt00096", {"winners": [],
+                                    "reason": "timeout",
+                                    "payout": 0, "detail": ""})
+    d2 = _deadline(seconds=10)
+    assert await store.set_deadlines("evt00096", d2, None) \
+        is False
+    row = await store.get("evt00096")
+    got = row["deadline_at"]
+    if got.tzinfo is None:
+        got = got.replace(tzinfo=timezone.utc)
+    assert abs((got - d1).total_seconds()) < 2

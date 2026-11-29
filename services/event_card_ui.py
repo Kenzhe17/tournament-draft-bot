@@ -223,8 +223,15 @@ def _deadline_text(session: "_EventSession") -> str | None:
     return f"⏱ <t:{ts}:R>"
 
 
-def _chat_hint(game: str, chat: bool) -> str | None:
-    """Строка-инструкция для чат-режима текстовых игр."""
+def _chat_hint(game: str, chat: bool,
+               session: "_EventSession | None" = None
+               ) -> str | None:
+    """Строка-инструкция для чат-режима текстовых игр.
+
+    «slowmode 5 сек» упоминаем ТОЛЬКО когда slowmode
+    фактически применён (session.slowmode_applied) —
+    при сбое прав/API карточка не должна заявлять
+    несуществующее ограничение."""
     if not (chat and _ui(game).get("chat_game")):
         return None
     big = {
@@ -233,22 +240,32 @@ def _chat_hint(game: str, chat: bool) -> str | None:
         "guess_number": "Угадай число и напиши его в чат.",
         "krokodil": "Угадай слово и напиши ответ в чат.",
     }.get(game, "Напиши ответ в чат.")
-    return f"{big} Без лимита попыток · slowmode 5 сек."
+    slowmode = " · slowmode 5 сек." \
+        if getattr(session, "slowmode_applied", None) else "."
+    return f"{big} Без лимита попыток{slowmode}"
 
 
 def _puzzle_text(session: "_EventSession") -> str | None:
-    """Крупный блок загадки (математика/слово/число/крокодил/куш)."""
+    """Крупный блок загадки (математика/слово/число/крокодил/куш).
+
+    Текст обрезается до безопасной длины — аномально длинная
+    загадка/категория не должна ломать отправку карточки
+    (лимит TextDisplay ~4000, мобильная вёрстка тоже)."""
+    def _clip(t: str) -> str:
+        t = t.strip()
+        return t if len(t) <= 1500 else t[:1497] + "…"
     game = session.game
     cfg = session.config or {}
     if game == "quick_math":
-        return (f"## {cfg.get('a')} {cfg.get('op')} {cfg.get('b')} = ?")
+        return (f"## {cfg.get('a')} {cfg.get('op')} "
+                f"{cfg.get('b')} = ?")
     if game == "word":
-        scrambled = str(cfg.get("scrambled") or "")
+        scrambled = _clip(str(cfg.get("scrambled") or ""))
         return f"## {scrambled}" if scrambled else None
     if game == "guess_number":
         return "## 1 — 20"
     if game == "krokodil":
-        clue = str(cfg.get("clue") or "")
+        clue = _clip(str(cfg.get("clue") or ""))
         return f"## {clue}" if clue else None
     return None
 
@@ -313,8 +330,12 @@ def active_view(session: "_EventSession",
     puzzle = _puzzle_text(session)
     if puzzle:
         children.append(discord.ui.TextDisplay(content=puzzle))
+    # У чат-игр в chat-режиме общее правило дублирует
+    # инструкцию-подсказку (_chat_hint) — показываем только
+    # одно из двух, чтобы карточка не повторялась.
+    chat_mode = _chat_mode(session)
     rule = str(meta.get("rule") or "")
-    if rule:
+    if rule and not (meta.get("chat_game") and chat_mode):
         children.append(discord.ui.TextDisplay(content=rule))
 
     children.append(discord.ui.Separator())
@@ -331,7 +352,7 @@ def active_view(session: "_EventSession",
     if counter:
         children.append(discord.ui.TextDisplay(content=counter))
 
-    hint = _chat_hint(game, _chat_mode(session))
+    hint = _chat_hint(game, chat_mode, session)
     if hint:
         children.append(discord.ui.TextDisplay(content=f"-# {hint}"))
 

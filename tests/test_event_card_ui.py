@@ -367,3 +367,30 @@ def test_final_view_no_action_rows():
                     return True
         return False
     assert not _walk(payload)
+
+
+def test_chat_hint_slowmode_only_when_applied():
+    """«slowmode 5 сек» в карточке — только при фактическом
+    применении slowmode; иначе инструкция честная."""
+    s = _session("guess_number",
+                 config={"number": 7, "answer_mode": "chat"})
+    text = _text(event_card_ui.active_view(s))
+    assert "Без лимита попыток" in text
+    assert "slowmode" not in text
+    s.slowmode_applied = 5
+    text = _text(event_card_ui.active_view(s))
+    assert "slowmode 5 сек" in text
+
+
+def test_chat_card_rule_not_duplicated():
+    """У чат-игр в chat-режиме общее rule дублирует
+    инструкцию hint — показывается только hint; в
+    модальном режиме rule остаётся."""
+    s = _session("guess_number",
+                 config={"number": 7, "answer_mode": "chat"})
+    text = _text(event_card_ui.active_view(s))
+    assert "Угадай число." not in text
+    assert "Угадай число и напиши его в чат." in text
+    s2 = _session("guess_number", config={"number": 7})
+    text2 = _text(event_card_ui.active_view(s2))
+    assert "Угадай число." in text2
