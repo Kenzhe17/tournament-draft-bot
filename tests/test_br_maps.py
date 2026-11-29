@@ -18,13 +18,13 @@ from models.br_tournament import (BRFormat, BRTournament, BRTournamentFormation,
 from storage.br_store import br_store
 from views import br_view
 from views.br_view import (BRCardView, BRManagementMenuView, MapButton,
-                           MapRoomButton, MapEntryButton, MapBatchButton,
-                           MapRoomEditButton, MapBackButton, EntryBackButton,
+                           MapEntryButton, MapBatchButton,
+                           MapBackButton, EntryBackButton,
                            AdminMapButton, AdminMapBackButton,
                            BRAdminMapPanelView, OrgMenuButton,
                            admin_map_panel_text,
-                           PublishResultsButton, RoomPickButton, RoomMapSelect,
-                           RoomSetModal, RulesButton, EntryResultModal,
+                           PublishResultsButton, RulesButton, RoomDataButton,
+                           EntryResultModal,
                            BatchEntryModal, public_embed, render_public,
                            map_panel_text)
 from utils.design import compose
@@ -248,7 +248,7 @@ def test_ten_maps_buttons_within_limits(patched_store):
 
 
 @pytest.mark.asyncio
-async def test_map_button_opens_panel_with_room_and_status(patched_store):
+async def test_map_button_opens_panel_view_only(patched_store):
     t = _tournament(maps=3)
     t.set_room(1, "555", "pwd1")
     t.room_data = {"id": "999", "password": "legacy"}  # fallback
@@ -263,83 +263,16 @@ async def test_map_button_opens_panel_with_room_and_status(patched_store):
     args, kwargs = inter.response.messages[-1]
     view = kwargs["view"]
     labels = [b.label for b in _buttons(view)]
-    # публичная панель — только просмотр, даже для орга
-    assert "Данные комнаты" in labels
-    assert "Назад" in labels
-    for banned in ("Ввести результаты", "Массовый ввод",
+    # публичная панель — только просмотр, даже для орга;
+    # кнопок комнаты здесь больше нет (Room System 2.0)
+    assert labels == ["Назад"]
+    for banned in ("Данные комнаты", "Ввести результаты", "Массовый ввод",
                    "Изменить комнату", "Обновить"):
         assert banned not in labels
-
-
-@pytest.mark.asyncio
-async def test_map_room_button_shows_per_map_credentials(patched_store):
-    t = _tournament(maps=3)
-    t.set_room(0, "111", "p0")
-    t.set_room(2, "333", "p2")
-    t.room_data = {"id": "999", "password": "legacy"}
-    patched_store["t"] = t
-    guild = FakeGuild({2: FakeChannel()})
-
-    # каждый клик — отдельный interaction (как в Discord)
-    async def _room(map_index, uid=1000):
-        inter = _interaction(guild, user_id=uid)
-        await MapRoomButton(1, 2, t.id, map_index).callback(inter)
-        return str(inter.response.messages[-1][0][0])
-
-    # карта 0 — свои данные
-    text = await _room(0)
-    assert "ID: 111" in text and "p0" in text
-    # карта 1 — fallback на legacy room_data
-    text = await _room(1)
-    assert "ID: 999" in text and "legacy" in text
-    # карта 2 — свои данные
-    text = await _room(2)
-    assert "ID: 333" in text and "p2" in text
-
-
-@pytest.mark.asyncio
-async def test_map_room_denied_for_non_participant(patched_store, monkeypatch):
-    t = _tournament(maps=2)
-    patched_store["t"] = t
-    guild = FakeGuild({2: FakeChannel()})
-    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
-    monkeypatch.setattr(br_view, "player_allowed", lambda i, t: True)
-    inter = _interaction(guild, user_id=424242)  # не участник
-    await MapRoomButton(1, 2, t.id, 0).callback(inter)
-    assert any("только участникам" in str(m[0][0]) for m in inter.response.messages)
-
-
-@pytest.mark.asyncio
-async def test_room_pick_opens_map_select_then_modal(patched_store):
-    t = _tournament(maps=4)
-    patched_store["t"] = t
-    guild = FakeGuild({2: FakeChannel()})
-    inter = _interaction(guild)
-
-    await RoomPickButton(1, 2, t.id).callback(inter)
-    args, kwargs = inter.response.messages[-1]
-    select = next(c for c in _walk(kwargs["view"])
-                  if isinstance(c, discord.ui.Select))
-    assert isinstance(select, RoomMapSelect)
-    assert len(select.options) == 4
-
-    # выбор карты → модалка с map_index (отдельный interaction)
-    select._values = ["2"]
-    inter2 = _interaction(guild)
-    await select.callback(inter2)
-    assert len(inter2.response.modals) == 1
-    modal = inter2.response.modals[0]
-    assert modal.map_index == 2
-    # submit пишет rooms["2"], не трогая другие карты (новый interaction)
-    modal.room_id = SimpleNamespace(value="777")
-    modal.room_password = SimpleNamespace(value="pw")
-    inter3 = _interaction(guild)
-    await modal.on_submit(inter3)
-    assert t.rooms["2"] == {"id": "777", "password": "pw"}
-    assert "2" not in t.rooms or True
-    assert t.room_credentials(2) == {"id": "777", "password": "pw"}
-    # другие карты — legacy fallback (room_data пуст → None)
-    assert t.room_credentials(0) is None
+    # реквизиты комнат в текст панели не попадают
+    all_text = " ".join(str(getattr(c, "content", "") or "")
+                        for c in _walk(view))
+    assert "555" not in all_text and "999" not in all_text
 
 
 @pytest.mark.asyncio
@@ -355,6 +288,7 @@ async def test_org_menu_playing_has_no_finish_games(patched_store):
     assert "Карта 1" in labels and "Карта 2" in labels
     assert "Предпросмотр итогов" in labels
     assert "Опубликовать итоги" in labels
+    assert "Данные" in labels
     assert "Отменить турнир" in labels
     assert "Закрыть" in labels
 
@@ -475,9 +409,10 @@ async def test_edit_closed_after_publish(patched_store):
     # ввод и комнаты после публикации закрыты
     ok, err = t.set_result_entry(0, 0, place=2, kills=0)
     assert not ok
+    # публикация данных комнаты после итогов закрыта
     inter_room = _interaction(guild)
-    await MapRoomButton(1, 2, t.id, 0).callback(inter_room)
-    assert any("недоступна" in str(m[0][0]).lower()
+    await RoomDataButton(1, 2, t.id).callback(inter_room)
+    assert any("после старта" in str(m[0][0])
                for m in inter_room.response.messages)
 
 
@@ -642,125 +577,6 @@ async def test_batch_button_opens_modal_without_double_response(patched_store):
 
 
 @pytest.mark.asyncio
-async def test_map_panel_hides_room_id_from_non_viewer(patched_store, monkeypatch):
-    """ID комнаты не виден посторонним; кнопки комнаты нет."""
-    t = _tournament(maps=2)
-    t.set_room(0, "777", "pw")
-    patched_store["t"] = t
-    guild = FakeGuild({2: FakeChannel()})
-    monkeypatch.setattr(br_view, "player_allowed", lambda i, tt: True)
-    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
-
-    inter = _interaction(guild, user_id=424242)  # не участник, не орг
-    await MapButton(1, 2, t.id, 0).callback(inter)
-    _, kw = inter.response.messages[-1]
-    view = kw["view"]
-    all_text = " ".join(str(getattr(c, "content", "") or "")
-                        for c in _walk(view))
-    assert "777" not in all_text
-    labels = [b.label for b in _buttons(view)]
-    assert "Данные комнаты" not in labels  # кнопки комнаты нет
-
-    # map_panel_text напрямую: show_room=False не содержит ID
-    assert "777" not in map_panel_text(t, 0, show_room=False)
-    assert "777" in map_panel_text(t, 0, show_room=True)
-
-
-@pytest.mark.asyncio
-async def test_squad_team_captain_only_sees_room(patched_store, monkeypatch):
-    """Squad Team: ID/пароль видит только капитан; член отряда — нет;
-    орг — видит и может редактировать."""
-    t = BRTournament(
-        id="tid-cap", guild_id=1, channel_id=2,
-        formation=BRTournamentFormation.TEAM, format=BRFormat.SQUAD,
-        map_count=2, message_id=555, is_test=True)
-    ids = [11, 12, 13, 14]
-    ok, err = t.register_team_slot(
-        "team-1", "Alpha", ids[0], ids, {i: f"P{i}" for i in ids})
-    assert ok, err
-    # ещё 4 команды до min_slots
-    for s in range(2, 6):
-        ids = [20 + 4 * s + j for j in range(4)]
-        ok, err = t.register_team_slot(
-            f"team-{s}", f"T{s}", ids[0], ids, {i: f"P{i}" for i in ids})
-        assert ok, err
-    t.draw()
-    t.begin_games()
-    t.set_room(0, "888", "secret")
-    patched_store["t"] = t
-    guild = FakeGuild({2: FakeChannel()})
-    import views.br_view as bv
-    monkeypatch.setattr(bv, "player_allowed", lambda i, tt: True)
-    monkeypatch.setattr(bv, "can_manage_br",
-                            lambda user, guild=None: getattr(user, "id", user) == 999)
-
-    async def panel_text(uid):
-        inter = _interaction(guild, user_id=uid)
-        await MapButton(1, 2, t.id, 0).callback(inter)
-        _, kw = inter.response.messages[-1]
-        view = kw["view"]
-        text = " ".join(str(getattr(c, "content", "") or "")
-                        for c in _walk(view))
-        return text, [b.label for b in _buttons(view)]
-
-    # капитан (user 11)
-    text, labels = await panel_text(11)
-    assert "888" in text
-    assert "Данные комнаты" in labels
-    # рядовой член (user 12)
-    text, labels = await panel_text(12)
-    assert "888" not in text
-    assert "Данные комнаты" not in labels
-    # орг: публичная панель карты — только просмотр (без кнопок управления)
-    text, labels = await panel_text(999)
-    assert "888" in text
-    assert "Данные комнаты" in labels
-    assert "Изменить комнату" not in labels
-    assert "Ввести результаты" not in labels
-    # управление — через «Управление» → кнопка карты → админ-панель
-    inter = _interaction(guild, user_id=999)
-    await AdminMapButton(1, 2, t.id, 0).callback(inter)
-    _, kw = inter.response.messages[-1]
-    admin_labels = [b.label for b in _buttons(kw["view"])]
-    assert "Изменить комнату" in admin_labels
-    assert "Ввести результаты" in admin_labels
-    assert "Массовый ввод" in admin_labels
-    assert "Обновить" in admin_labels
-    assert "Назад" in admin_labels
-    # админ-панель показывает пароль открытым текстом (private ephemeral)
-    admin_text = " ".join(str(getattr(c, "content", "") or "")
-                          for c in _walk(kw["view"]))
-    assert "secret" in admin_text
-
-
-@pytest.mark.asyncio
-async def test_map_room_edit_prefills_and_saves(patched_store):
-    """«Изменить комнату» в панели карты → модалка этой карты с
-    текущими значениями в placeholder; submit сохраняет per-map."""
-    t = _tournament(maps=3)
-    t.set_room(1, "111", "oldpw")
-    patched_store["t"] = t
-    guild = FakeGuild({2: FakeChannel()})
-    inter = _interaction(guild)
-
-    await MapRoomEditButton(1, 2, t.id, 1).callback(inter)
-    assert len(inter.response.modals) == 1
-    modal = inter.response.modals[0]
-    assert isinstance(modal, RoomSetModal)
-    assert modal.map_index == 1
-    assert "111" in (modal.room_id.placeholder or "")
-    assert "oldpw" in (modal.room_password.placeholder or "")
-
-    modal.room_id = SimpleNamespace(value="222")
-    modal.room_password = SimpleNamespace(value="newpw")
-    inter2 = _interaction(guild)
-    await modal.on_submit(inter2)
-    assert t.room_credentials(1) == {"id": "222", "password": "newpw"}
-    # другие карты не тронуты
-    assert t.room_credentials(0) is None
-
-
-@pytest.mark.asyncio
 async def test_result_save_refreshes_public_card(patched_store):
     """После записи результата публичная карточка перерисовывается:
     прогресс и статус карты обновляются, message_id не меняется."""
@@ -826,7 +642,6 @@ async def test_map_back_returns_to_overview_with_all_maps(patched_store):
 @pytest.mark.asyncio
 async def test_entry_back_returns_to_map_panel(patched_store):
     t = _tournament(maps=2)
-    t.set_room(0, "55", "pw")
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
     inter = _interaction(guild)
@@ -835,7 +650,6 @@ async def test_entry_back_returns_to_map_panel(patched_store):
     view = kw["view"]
     labels = [b.label for b in _buttons(view)]
     # «← Карта» ведёт в админ-панель карты (ввод — только через Управление)
-    assert "Изменить комнату" in labels
     assert "Ввести результаты" in labels
     assert "Массовый ввод" in labels
     assert "Назад" in labels
@@ -1187,17 +1001,18 @@ async def test_management_menu_draft_has_map_buttons(patched_store):
 
 @pytest.mark.asyncio
 async def test_admin_map_panel_hides_results_when_not_editable(patched_store):
-    """DRAFT: админ-панель карты — комната есть, ввода результатов нет."""
+    """DRAFT: админ-панель карты — кнопок комнаты нет, ввода
+    результатов нет."""
     t = _tournament(maps=2)
     t.phase = BRTournamentPhase.DRAFT
-    t.set_room(0, "42", "pw42")
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
     inter = _interaction(guild)
     await AdminMapButton(1, 2, t.id, 0).callback(inter)
     _, kw = inter.response.messages[-1]
     labels = [b.label for b in _buttons(kw["view"])]
-    assert "Изменить комнату" in labels
+    assert "Изменить комнату" not in labels
+    assert "Данные комнаты" not in labels
     assert "Ввести результаты" not in labels
     assert "Массовый ввод" not in labels
     assert "Обновить" in labels and "Назад" in labels
@@ -1222,17 +1037,15 @@ async def test_admin_map_back_returns_to_management_menu(patched_store):
 async def test_public_map_panel_has_no_admin_buttons(patched_store):
     """Публичная «Карта N» — только просмотр даже для орга."""
     t = _tournament(maps=1)
-    t.set_room(0, "55", "pw")
     patched_store["t"] = t
     guild = FakeGuild({2: FakeChannel()})
     inter = _interaction(guild)  # can_manage_br=True в patched_store
     await MapButton(1, 2, t.id, 0).callback(inter)
     _, kw = inter.response.messages[-1]
     labels = [b.label for b in _buttons(kw["view"])]
-    assert labels == ["Данные комнаты", "Назад"] or \
-        set(labels) <= {"Данные комнаты", "Назад"}
+    assert labels == ["Назад"]
     for banned in ("Изменить комнату", "Ввести результаты",
-                   "Массовый ввод", "Обновить"):
+                   "Массовый ввод", "Обновить", "Данные комнаты"):
         assert banned not in labels
 
 
