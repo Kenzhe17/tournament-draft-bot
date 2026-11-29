@@ -33,7 +33,8 @@ from views import br_view
 from views.br_view import (BR_ADMIN_DENIED, BRCardView, BeginGamesButton,
                            DrawButton, EntryResultModal, KickSlotSelect,
                            MapEntryButton, OrgMenuButton,
-                           PublishResultsButton, can_manage_br)
+                           PublishResultsButton, RoomSetModal,
+                           can_manage_br)
 
 
 # ---------------------------------------------------------------------------
@@ -374,6 +375,25 @@ async def test_result_modal_rechecks_revoked_admin(store, patched_ids):
     inter2 = _interaction(guild, _member(400, administrator=True), iid=22)
     await modal.on_submit(inter2)
     assert t.results_history, "результат не записан"
+
+
+@pytest.mark.asyncio
+async def test_room_modal_rechecks_permissions(store, patched_ids):
+    t = _tournament(phase="playing", n_players=20)
+    store["t"] = t
+    guild = store["guild"]
+    modal = RoomSetModal(GUILD_ID, CHANNEL_ID, "tid-x", 0)
+    modal.room_id = SimpleNamespace(value="777")
+    modal.room_password = SimpleNamespace(value="pw")
+
+    inter = _interaction(guild, _member(700), iid=31)
+    await modal.on_submit(inter)
+    assert any(BR_ADMIN_DENIED in x for x in _denied_texts(inter))
+    assert not t.rooms and not t.room_data  # комната не записана
+
+    inter2 = _interaction(guild, _member(400, administrator=True), iid=32)
+    await modal.on_submit(inter2)
+    assert t.rooms or t.room_data
 
 
 # ---------------------------------------------------------------------------
