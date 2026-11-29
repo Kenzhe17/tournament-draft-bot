@@ -12,7 +12,7 @@ import asyncio
 import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import discord
 import pytest
@@ -40,8 +40,10 @@ class _Chan:
             self.slowmode_delay = kw["slowmode_delay"]
 
     async def send(self, **kw):
-        m = SimpleNamespace(id=1000 + len(self.sent), edit=AsyncMock(),
-                            **kw)
+        emb = kw.get("embed")
+        m = SimpleNamespace(
+            id=1000 + len(self.sent), edit=AsyncMock(),
+            embeds=[emb] if emb is not None else [], **kw)
         self.sent.append(m)
         return m
 
@@ -50,6 +52,10 @@ class _Chan:
 
     async def fetch_member(self, uid):
         return object()
+
+    async def history(self, limit=100):
+        for m in list(self.sent):
+            yield m
 
 
 class _Guild:
@@ -120,18 +126,26 @@ def store_mocks(monkeypatch):
         set_slowmode=AsyncMock(return_value=True),
         set_result_message_id=AsyncMock(),
         patch_result=AsyncMock(return_value=True),
+        mark_slowmode_done=AsyncMock(),
         mark_card_edit=AsyncMock(),
+        set_message_id=AsyncMock(),
+        mark_started=AsyncMock(),
         ensure_channel_state=AsyncMock(),
         release_event=AsyncMock(),
+        claim_result_post=AsyncMock(return_value=True),
         list_slowmode_pending=AsyncMock(return_value=[]),
         list_missing_result_messages=AsyncMock(return_value=[]),
+        list_result_sync_pending=AsyncMock(return_value=[]),
     )
     for name in ("patch_actions", "finish", "settle", "get",
                  "get_active", "set_slowmode",
                  "set_result_message_id", "patch_result",
-                 "mark_card_edit", "ensure_channel_state",
-                 "list_slowmode_pending",
-                 "list_missing_result_messages"):
+                 "mark_slowmode_done", "mark_card_edit",
+                 "set_message_id", "mark_started",
+                 "ensure_channel_state",
+                 "claim_result_post", "list_slowmode_pending",
+                 "list_missing_result_messages",
+                 "list_result_sync_pending"):
         monkeypatch.setattr(coin_drop.event_store, name,
                             getattr(m, name))
     return m
@@ -456,7 +470,7 @@ async def test_slowmode_apply_and_restore(store_mocks,
     store_mocks.get_active.return_value = None
     await cog._restore_event_slowmode(s)
     assert chan.slowmode_delay == 0
-    assert store_mocks.patch_result.await_count >= 1
+    assert store_mocks.mark_slowmode_done.await_count >= 1
 
 
 @pytest.mark.asyncio
@@ -473,7 +487,7 @@ async def test_slowmode_admin_change_not_overwritten(
     assert chan.slowmode_delay == 12
     assert chan.edits == []
     # помечено done — повторных попыток нет
-    assert store_mocks.patch_result.await_count == 1
+    assert store_mocks.mark_slowmode_done.await_count == 1
 
 
 @pytest.mark.asyncio
@@ -493,8 +507,8 @@ async def test_slowmode_api_error_retries(store_mocks,
     res = await cog._restore_slowmode_row(row2)
     assert res == "retry"
     assert chan.slowmode_delay == 5  # не изменился
-    # patch_result НЕ вызван — не done
-    assert store_mocks.patch_result.await_count == 0
+    # done-флаг НЕ выставлен — повторных попыток нет
+    assert store_mocks.mark_slowmode_done.await_count == 0
 
 
 @pytest.mark.asyncio
@@ -643,3 +657,385 @@ async def test_result_embed_reward_status_update(
                                  {"7": {"status": "credited",
                                         "mode": "coins"}}, 4321)
     assert msg.edit.await_count == 1
+
+
+# ================================================ hardening P0/P1
+
+def test_allowed_mentions_real_serialization():
+    """AllowedMentions сериализуется с Object-обёртками:
+    to_dict() содержит ТОЛЬКО id победителя."""
+    am = coin_drop._winner_mentions([7])
+    d = am.to_dict()
+    users = d.get("users") or []
+    assert [int(u) for u in users] == [7]
+    assert not (d.get("roles") or [])
+    assert d.get("everyone") in (False, None)
+    assert d.get("replied_user") in (False, None)
+    assert "everyone" not in (d.get("parse") or [])
+    assert "users" not in (d.get("parse") or [])
+
+
+@pytest.mark.asyncio
+async def test_result_send_ok_but_mid_save_fails(
+        store_mocks, monkeypatch):
+    """Send успешен, set_result_message_id упал → embed
+    уже в канале; свипер находит его по маркеру и
+    досохраняет id БЕЗ повторной отправки."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"number": 11,
+                            "answer_mode": "chat"},
+                    actions={"winner": 7})
+    outcome = {"winners": [7], "reason": "correct_answer"}
+    store_mocks.set_result_message_id.side_effect = \
+        RuntimeError("pg down")
+    await cog._announce_chat_result(s, outcome, "credited")
+    assert len(chan.sent) == 1  # сообщение ушло
+    # PG «починился»: mid всё ещё NULL
+    store_mocks.set_result_message_id.side_effect = None
+    store_mocks.set_result_message_id.return_value = None
+    store_mocks.get.return_value = {
+        "event_id": s.event_id, "result_message_id": None,
+        "state": "finished",
+        "result": {"outcome": outcome, "grant": "credited"},
+        "config": {"number": 11, "answer_mode": "chat"},
+    }
+    store_mocks.list_missing_result_messages.return_value = [
+        store_mocks.get.return_value]
+    await cog._sweep_result_messages()
+    # повторной отправки НЕ было; id досохранён из истории
+    assert len(chan.sent) == 1
+    assert store_mocks.set_result_message_id.await_count >= 1
+    saved = store_mocks.set_result_message_id.await_args_list[-1]
+    assert saved.args[1] == chan.sent[0].id
+
+
+@pytest.mark.asyncio
+async def test_concurrent_announce_single_send(
+        store_mocks, monkeypatch):
+    """Финализатор и свипер одновременно: durable claim
+    пропускает только одного издателя."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"number": 11,
+                            "answer_mode": "chat"},
+                    actions={"winner": 7})
+    outcome = {"winners": [7], "reason": "correct_answer"}
+    store_mocks.claim_result_post.side_effect = [True, False]
+    await asyncio.gather(
+        cog._announce_chat_result(s, outcome, "credited"),
+        cog._announce_chat_result(s, outcome, "credited"))
+    assert len(chan.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_announce_skips_when_mid_already_set(
+        store_mocks, monkeypatch):
+    """Актуальный result_message_id проверяется перед
+    отправкой: уже опубликовано — send не вызывается."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"number": 11,
+                            "answer_mode": "chat"},
+                    actions={"winner": 7})
+    outcome = {"winners": [7], "reason": "correct_answer"}
+    store_mocks.get.return_value = {
+        "event_id": s.event_id, "result_message_id": 777,
+        "state": "finished"}
+    await cog._announce_chat_result(s, outcome, "credited")
+    assert len(chan.sent) == 0
+
+
+@pytest.mark.asyncio
+async def test_slowmode_stale_cache_uses_fresh_fetch(
+        store_mocks, monkeypatch):
+    """Кеш канала врёт (slowmode_delay=0), API отдаёт 10 —
+    сохраняем РЕАЛЬНОЕ исходное значение 10."""
+    chan = _Chan(slowmode=0)          # устаревший кеш
+    fresh = _Chan(slowmode=10, cid=200)
+    guild = SimpleNamespace(
+        id=1, me=object(),
+        fetch_channel=AsyncMock(return_value=fresh))
+    chan.guild = guild
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"answer_mode": "chat"})
+    await cog._apply_event_slowmode(s, chan)
+    # исходное = свежее 10, applied = 5
+    assert store_mocks.set_slowmode.await_args[0][1:] == (10, 5)
+    # edit ушёл на свежий объект
+    assert fresh.slowmode_delay == 5
+
+
+@pytest.mark.asyncio
+async def test_slowmode_drains_pending_before_apply(
+        store_mocks, monkeypatch):
+    """Новое событие не наследует временный slowmode
+    предыдущего: pending-обязательства канала гасятся
+    ДО чтения исходного значения."""
+    chan = _Chan(slowmode=0)
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"answer_mode": "chat"},
+                    event_id="new00001")
+    # старое событие того же канала — slowmode применён,
+    # не восстановлен (slowmode=5 всё ещё в канале)
+    old_row = {
+        "event_id": "old00001", "guild_id": 1,
+        "channel_id": 200, "game_type": "word",
+        "prize": {}, "config": {"answer_mode": "chat"},
+        "actions": {}, "state": "finished",
+        "deadline_at": None, "close_at": None,
+        "message_id": None, "result": {},
+        "slowmode_original": 0, "slowmode_applied": 5,
+        "result_message_id": None,
+    }
+    store_mocks.list_slowmode_pending.return_value = [old_row]
+    chan.slowmode_delay = 5  # висит от старого события
+    await cog._apply_event_slowmode(s, chan)
+    # старый восстановлен до 0, затем новый применил 5
+    edits = [e.get("slowmode_delay") for e in chan.edits]
+    assert 0 in edits and edits[-1] == 5
+    assert chan.slowmode_delay == 5
+    # исходное нового события — 0 (после drain), не 5
+    assert store_mocks.set_slowmode.await_args[0][1] == 0
+
+
+@pytest.mark.asyncio
+async def test_slowmode_prolonged_failure_notifies_admin(
+        store_mocks, monkeypatch):
+    """Длительный сбой restore (>11 retry) — error-лог и
+    DM владельцу один раз; retry НЕ прекращается."""
+    chan = _Chan(slowmode=5)
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    sent_dm = []
+    owner = SimpleNamespace(send=AsyncMock(
+        side_effect=lambda t: sent_dm.append(t)))
+    monkeypatch.setattr(
+        coin_drop, "BOT_OWNER_ID", 999001, raising=False)
+    cog.bot.get_user = lambda uid: owner \
+        if uid == coin_drop.BOT_OWNER_ID else None
+    cog.bot.fetch_user = AsyncMock(return_value=owner)
+    _, row = _session()
+    row2 = {**row, "slowmode_original": 0,
+            "slowmode_applied": 5, "state": "finished"}
+
+    async def _boom(**kw):
+        raise RuntimeError("discord down")
+    chan.edit = _boom
+    for _ in range(12):
+        # backoff свипера обнуляем — имитируем попытки,
+        # разнесённые во времени (каждая тик-свипа после окна)
+        cog._slowmode_next_try.clear()
+        res = await cog._restore_slowmode_row(row2)
+        assert res == "retry"
+    await asyncio.sleep(0.05)  # notify — create_task
+    assert len(sent_dm) == 1
+    # 13-я попытка — без повторного уведомления, retry идёт
+    cog._slowmode_next_try.clear()
+    await cog._restore_slowmode_row(row2)
+    assert len(sent_dm) == 1
+
+
+@pytest.mark.asyncio
+async def test_slowmode_restore_on_settling_state(
+        store_mocks, monkeypatch):
+    """Обязательство slowmode гасится и для settling
+    (выплата ещё не завершена) — не зависит от награды."""
+    chan = _Chan(slowmode=5)
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    _, row = _session()
+    row2 = {**row, "state": "settling",
+            "slowmode_original": 0, "slowmode_applied": 5,
+            "result": {"outcome": {"winners": [7]}}}
+    res = await cog._restore_slowmode_row(row2)
+    assert res == "done"
+    assert chan.slowmode_delay == 0
+    assert store_mocks.mark_slowmode_done.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_result_sync_sweep_updates_embed(
+        store_mocks, monkeypatch):
+    """Свипер ресинхронизирует embed после поздней выплаты:
+    stored grant=queued, живой статус credited → edit."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    _, row = _session(config={"number": 11,
+                              "answer_mode": "chat"})
+    outcome = {"winners": [7], "reason": "correct_answer"}
+    row2 = {**row, "state": "finished",
+            "result_message_id": 4321,
+            "result": {"outcome": outcome, "grant": "queued",
+                       "rewards": {"7": {"status": "queued",
+                                         "mode": None}}},
+            "config": {"number": 11, "answer_mode": "chat"}}
+    store_mocks.list_result_sync_pending.return_value = [row2]
+    monkeypatch.setattr(
+        coin_drop.event_reward_store, "get_many",
+        AsyncMock(return_value=[{
+            "user_id": 7, "status": "completed",
+            "result": "coins"}]))
+    msg = SimpleNamespace(id=4321, edit=AsyncMock())
+    chan.fetch_message = AsyncMock(return_value=msg)
+    await cog._sweep_result_messages()
+    assert msg.edit.await_count == 1
+    assert store_mocks.patch_result.await_count >= 1
+
+
+def _try_start_row(eid="evt77777", game="guess_number"):
+    deadline = datetime.fromtimestamp(time.time() + 30,
+                                      timezone.utc)
+    return {
+        "event_id": eid, "guild_id": 1,
+        "channel_id": 200, "game_type": game,
+        "prize": {"type": "coins", "amount": 100,
+                  "item_id": None},
+        "config": {"number": 5, "answer_mode": "chat",
+                   "started_ts": time.time()},
+        "actions": {}, "state": "active",
+        "deadline_at": deadline, "close_at": None,
+        "message_id": None, "result": {},
+        "slowmode_original": None, "slowmode_applied": None,
+        "result_message_id": None,
+    }
+
+
+def _mock_try_start_deps(monkeypatch, row):
+    monkeypatch.setattr(
+        coin_drop.event_store, "create",
+        AsyncMock(return_value=row))
+    monkeypatch.setattr(
+        coin_drop.event_store, "cooldown_active",
+        AsyncMock(return_value=False))
+    monkeypatch.setattr(
+        coin_drop.event_store, "last_event_type",
+        AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        coin_drop.event_games, "enabled_games",
+        lambda *a, **k: ["guess_number"])
+    monkeypatch.setattr(
+        coin_drop.event_games, "pick_game",
+        lambda *a, **k: "guess_number")
+    monkeypatch.setattr(
+        coin_drop.event_rewards, "select_prize",
+        lambda *a, **k: {"type": "coins", "amount": 100,
+                         "item_id": None})
+    monkeypatch.setattr(
+        coin_drop.event_games, "make_config",
+        lambda *a, **k: {"number": 5})
+    monkeypatch.setattr(
+        coin_drop.event_games, "public_deadline",
+        lambda g, c, t: t + 30)
+    monkeypatch.setattr(
+        coin_drop.event_games, "close_deadline",
+        lambda g, c, t, d: None)
+    monkeypatch.setattr(
+        coin_drop.event_store, "mark_started",
+        AsyncMock())
+
+
+@pytest.mark.asyncio
+async def test_try_start_registers_before_send(
+        store_mocks, monkeypatch):
+    """Сессия регистрируется ДО публикации карточки —
+    мгновенный ответ после появления карточки не теряется."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    gid = SimpleNamespace(id=1)
+    seen = {}
+
+    async def _send(**kw):
+        seen["sessions"] = len(cog._sessions)
+        seen["by_channel"] = dict(cog._by_channel)
+        return SimpleNamespace(id=555, edit=AsyncMock())
+    chan.send = _send
+    _mock_try_start_deps(monkeypatch, _try_start_row())
+    status = await cog._try_start(chan, gid, {}, natural=False)
+    assert status == "started"
+    assert seen["sessions"] == 1
+    assert (1, 200) in seen["by_channel"]
+    for s in list(cog._sessions.values()):
+        if s.task:
+            s.task.cancel()
+        cog._unregister_session(s)
+
+
+@pytest.mark.asyncio
+async def test_mark_started_failure_keeps_session(
+        store_mocks, monkeypatch):
+    """Сбой mark_started после публикации: событие живёт,
+    finish-задача создана, кулдаун добьётся на finish."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    gid = SimpleNamespace(id=1)
+    _mock_try_start_deps(monkeypatch, _try_start_row("evt88888"))
+    monkeypatch.setattr(
+        coin_drop.event_store, "mark_started",
+        AsyncMock(side_effect=RuntimeError("pg down")))
+    status = await cog._try_start(chan, gid, {}, natural=False)
+    assert status == "started"
+    assert len(cog._sessions) == 1
+    s = next(iter(cog._sessions.values()))
+    assert s.task is not None
+    s.task.cancel()
+    cog._unregister_session(s)
+
+
+@pytest.mark.asyncio
+async def test_gate_excludes_game_attempts(
+        store_mocks, monkeypatch):
+    """Попытко-образные сообщения во время чат-ивента не
+    идут в activity gate; обычное общение — идёт."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    monkeypatch.setattr(
+        coin_drop.event_config, "event_settings",
+        lambda gid: {})
+    monkeypatch.setattr(
+        coin_drop.event_config, "feature_enabled",
+        lambda gid: True)
+    monkeypatch.setattr(cog, "_target_channel_id",
+                        lambda guild: 200)
+    record = Mock(return_value=True)
+    evaluate = Mock(return_value=False)
+    monkeypatch.setattr(cog._gate, "record", record)
+    monkeypatch.setattr(cog._gate, "evaluate", evaluate)
+    monkeypatch.setattr(cog, "_try_start", AsyncMock())
+    s, _ = _session(config={"number": 4,
+                            "answer_mode": "chat"})
+    cog._register_session(s)
+    # числовая попытка — НЕ в гейт
+    await cog.on_message(_msg("4", cid=200))
+    assert record.call_count == 0
+    # обычное сообщение — в гейт
+    await cog.on_message(_msg("всем привет!", cid=200))
+    assert record.call_count == 1
+    # текстовая игра: одно слово — попытка, фраза с
+    # пунктуацией — обычное общение
+    s2, _ = _session(game="word", event_id="evt00002",
+                     config={"word": "вертолёт",
+                             "answer_mode": "chat"})
+    cog._register_session(s2)
+    await cog.on_message(_msg("вертолёт", cid=200))
+    assert record.call_count == 1  # не вырос
+    await cog.on_message(_msg("как дела?", cid=200))
+    assert record.call_count == 2
+    for x in list(cog._sessions.values()):
+        cog._unregister_session(x)
+
+
+def test_chat_attempt_shaped_policy():
+    """Политика отделения попыток от общения."""
+    assert coin_drop._chat_attempt_shaped("guess_number", "17")
+    assert coin_drop._chat_attempt_shaped("quick_math", "-42")
+    assert not coin_drop._chat_attempt_shaped(
+        "guess_number", "17.5")
+    assert coin_drop._chat_attempt_shaped("word", "Слово")
+    assert not coin_drop._chat_attempt_shaped("word", "два слова")
+    assert coin_drop._chat_attempt_shaped("krokodil", "аквариум")
+    assert coin_drop._chat_attempt_shaped(
+        "krokodil", "домашний питомец")
+    assert not coin_drop._chat_attempt_shaped(
+        "krokodil", "аквариум!")
+    assert not coin_drop._chat_attempt_shaped("speed", "17")
+
+

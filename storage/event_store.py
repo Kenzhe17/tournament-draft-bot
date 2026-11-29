@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -415,30 +416,89 @@ class EventStore:
                 event_id, message_id,
             )
 
+    async def mark_slowmode_done(self, event_id: str) -> None:
+        """Пометить slowmode-обязательство закрытым в ``result``.
+
+        В отличие от ``patch_result`` работает для любого
+        состояния: restore slowmode может завершиться, пока
+        событие ещё 'settling' (выплата не должна блокировать
+        возврат slowmode канала)."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            await conn.execute(
+                """
+                UPDATE spontaneous_events
+                SET result = COALESCE(result, '{}'::jsonb)
+                             || '{"slowmode_done": true}'::jsonb
+                WHERE event_id = $1
+                """,
+                event_id,
+            )
+
     async def list_slowmode_pending(self) -> list[dict[str, Any]]:
-        """Завершённые события с применённым, но не
-        восстановленным slowmode — кандидаты свипера.
-        Окно 7 дней: старше — канал уже не актуален."""
+        """События с применённым, но не восстановленным
+        slowmode — кандидаты свипера. Включает settling/
+        cancelled: обязательство гасится независимо от
+        исхода выплаты. Без ограничения по времени —
+        незавершённое обязательство не должно «протухать»."""
         pool = await self._pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             rows = await conn.fetch(
                 """
                 SELECT * FROM spontaneous_events
-                WHERE state = 'finished'
+                WHERE state IN ('settling', 'finished',
+                                'cancelled')
                   AND slowmode_applied IS NOT NULL
                   AND COALESCE(result->>'slowmode_done', '')
                       <> 'true'
-                  AND finished_at > now() - interval '7 days'
                 """,
             )
             return [dict(r) for r in rows]
+
+    async def claim_result_post(self, event_id: str,
+                                owner: str, ttl_s: float
+                                ) -> bool:
+        """Атомарный claim на публикацию результата.
+
+        Durable lease в ``result.result_claim``: финализатор и
+        свипер не могут опубликовать embed одновременно.
+        True — claim получен; False — уже опубликовано
+        (result_message_id) или claim держит другой процесс
+        до ``until`` (epoch seconds)."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            now = time.time()
+            row = await conn.fetchrow(
+                """
+                UPDATE spontaneous_events
+                SET result = COALESCE(result, '{}'::jsonb)
+                    || jsonb_build_object(
+                        'result_claim',
+                        jsonb_build_object(
+                            'owner', $2::text,
+                            'until', $3::float8))
+                WHERE event_id = $1 AND state = 'finished'
+                  AND result_message_id IS NULL
+                  AND (result->'result_claim' IS NULL
+                       OR COALESCE(
+                           (result->'result_claim'->>'until'
+                            )::float8, 0) < $4::float8)
+                RETURNING event_id
+                """,
+                event_id, owner, now + float(ttl_s), now,
+            )
+            return row is not None
 
     async def list_missing_result_messages(
             self) -> list[dict[str, Any]]:
         """Завершённые чат-ивенты с победителем, у которых
         публичное сообщение результата не опубликовано
-        (сбой Discord API / рестарт) — кандидаты свипера."""
+        (сбой Discord API / рестарт). Без ограничения по
+        времени: pending-результат не должен остаться без
+        механизма восстановления."""
         pool = await self._pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
@@ -451,7 +511,30 @@ class EventStore:
                   AND COALESCE(
                       jsonb_array_length(
                           result->'outcome'->'winners'), 0) > 0
-                  AND finished_at > now() - interval '24 hours'
+                """,
+            )
+            return [dict(r) for r in rows]
+
+    async def list_result_sync_pending(
+            self) -> list[dict[str, Any]]:
+        """Завершённые чат-ивенты с опубликованным результатом —
+        кандидаты на ресинхронизацию статуса награды
+        (queued → credited после поздних retry / рестарта).
+        Окно 7 дней: старше — актуализацию делает
+        ``_sync_reward_card`` в момент complete."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT * FROM spontaneous_events
+                WHERE state = 'finished'
+                  AND result_message_id IS NOT NULL
+                  AND config->>'answer_mode' = 'chat'
+                  AND COALESCE(
+                      jsonb_array_length(
+                          result->'outcome'->'winners'), 0) > 0
+                  AND finished_at > now() - interval '7 days'
                 """,
             )
             return [dict(r) for r in rows]
