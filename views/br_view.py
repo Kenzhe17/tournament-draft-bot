@@ -23,6 +23,7 @@ from config import (ADMIN_USER_IDS, BOT_OWNER_ID,
                     replace_emojis, get_emoji)
 from models.br_tournament import (BRFormat, BRTournamentPhase, MAP_NAMES_RU,
                                   MAP_STATUS_LABELS, br_format_rules)
+from services import br_rooms
 from services.tournament_audit_service import A as AUDIT_A
 from storage.br_store import br_store
 
@@ -34,11 +35,9 @@ logger = logging.getLogger(__name__)
 
 # ---------- locks & helpers ----------
 
-_BR_LOCKS: dict[str, asyncio.Lock] = {}
-
-
-def get_br_lock(tournament: "BRTournament") -> asyncio.Lock:
-    return get_br_lock_key(tournament.guild_id, tournament.channel_id, tournament.id)
+# Реестр локов живёт в services.br_locks — им же пользуется
+# services.br_rooms для сериализации публикации/очистки/reconcile.
+from services.br_locks import get_br_lock, get_br_lock_key  # noqa: E402
 
 
 def get_tournament(guild_id: int, channel_id: int) -> "BRTournament | None":
@@ -109,10 +108,6 @@ def get_bound(guild_id: int, channel_id: int, tid: str) -> "BRTournament | None"
                 and str(h.id) == str(tid)):
             return h
     return None
-
-
-def get_br_lock_key(guild_id: int, channel_id: int, tid: str) -> asyncio.Lock:
-    return _BR_LOCKS.setdefault(f"{guild_id}:{channel_id}:{tid}", asyncio.Lock())
 
 
 STALE_MSG = "Кнопка устарела — турнир изменился или завершён. Обновите карточку."
@@ -1189,104 +1184,44 @@ class MapButton(Button):
             await _respond(interaction,
                 "Это тестовый турнир — данные только для ведущих.", ephemeral=True)
             return
-        can_view = (can_manage_br(interaction.user, interaction.guild)
-                    or t.can_view_room(interaction.user.id))
         view = BRMapPanelView(self.guild_id, self.channel_id, self.tid,
-                              self.map_index, can_view_room=can_view)
+                              self.map_index)
         await _respond(interaction,
-            view=compose(text=map_panel_text(t, self.map_index,
-                                             show_room=can_view), view=view),
+            view=compose(text=map_panel_text(t, self.map_index), view=view),
             ephemeral=True)
 
 
-def map_panel_text(tournament: "BRTournament", map_index: int,
-                   show_room: bool = False) -> str:
-    """Текст приватной панели карты.
-
-    ID комнаты показывается только тем, у кого есть право просмотра
-    (участники слота / капитаны squad-team / орг); посторонним —
-    нейтральная строка без реквизитов.
-    """
+def map_panel_text(tournament: "BRTournament", map_index: int) -> str:
+    """Текст приватной панели карты."""
     ru = MAP_NAMES_RU.get(tournament.get_map_name_for_index(map_index),
                           tournament.get_map_name_for_index(map_index))
     status = MAP_STATUS_LABELS.get(
         tournament.map_status(map_index), tournament.map_status(map_index))
     filled = tournament.map_filled_count(map_index)
     total = len(tournament.teams)
-    creds = tournament.room_credentials(map_index)
-    if creds and show_room:
-        room_line = (f"Комната: ID `{creds['id']}` — пароль по кнопке "
-                     "«Данные комнаты»")
-    elif creds:
-        room_line = "Комната: задана — данные по кнопке «Данные комнаты»"
-    else:
-        room_line = "Комната: не задана"
     return (
         f"**Карта {map_index + 1} из {tournament.map_count} — {ru}**\n"
         f"Статус: {status}\n"
-        f"Результаты: {filled}/{total} слотов\n"
-        f"{room_line}"
+        f"Результаты: {filled}/{total} слотов"
     )
 
 
 class BRMapPanelView(View):
     """Публичная панель карты — только просмотр.
 
-    Доступные действия: статус карты, данные комнаты при наличии прав,
-    «Назад». Организаторские функции (комната/результаты) живут
-    исключительно в приватном меню «Управление».
+    Доступные действия: статус карты, «Назад». Данные комнаты
+    публикуются отдельной карточкой через «Данные» в «Управление»;
+    функциональность карт для просмотра и результатов сохранена.
     """
 
     def __init__(self, guild_id: int, channel_id: int, tid: str,
-                 map_index: int, can_view_room: bool = False):
+                 map_index: int):
         super().__init__(timeout=None)
         self.guild_id = guild_id
         self.channel_id = channel_id
         self.tid = tid
         self.map_index = map_index
-        if can_view_room:
-            self.add_item(MapRoomButton(guild_id, channel_id, tid, map_index))
         self.add_item(MapBackButton(guild_id, channel_id, tid, map_index))
-
-
-class MapRoomButton(Button):
-    """Показать ID/пароль комнаты этой карты (только участникам)."""
-
-    def __init__(self, guild_id, channel_id, tid, map_index):
-        super().__init__(style=discord.ButtonStyle.primary, label="Данные комнаты",
-                         custom_id=_cid("br_map_room", guild_id, channel_id, tid, map_index))
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tid = tid
-        self.map_index = map_index
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if not t or t.phase not in (BRTournamentPhase.PLAYING,
-                                    BRTournamentPhase.COLLECT):
-            await _respond(interaction,"Комната недоступна.", ephemeral=True)
-            return
-        if not player_allowed(interaction, t):
-            await _respond(interaction,
-                "Это тестовый турнир — данные только для ведущих.", ephemeral=True)
-            return
-        if not (can_manage_br(interaction.user, interaction.guild)
-                or t.can_view_room(interaction.user.id)):
-            await _respond(interaction,
-                "Данные комнаты видны только участникам турнира.", ephemeral=True)
-            return
-        creds = t.room_credentials(self.map_index)
-        if not creds:
-            await _respond(interaction,
-                "Ведущий ещё не указал данные комнаты для этой карты.",
-                ephemeral=True)
-            return
-        await _respond(interaction,
-            f"**Комната — карта {self.map_index + 1}** "
-            f"({MAP_NAMES_RU.get(t.get_map_name_for_index(self.map_index), '')}):\n"
-            f"```\nID: {creds['id']}\nПароль: {creds['password']}\n```",
-            ephemeral=True)
 
 
 class MapEntryButton(Button):
@@ -1349,57 +1284,18 @@ class MapBatchButton(Button):
                             self.map_index))
 
 
-class MapRoomEditButton(Button):
-    """Орг: изменить ID/пароль комнаты этой карты (модалка с текущими значениями)."""
-
-    def __init__(self, guild_id, channel_id, tid, map_index):
-        super().__init__(style=discord.ButtonStyle.secondary, label="Изменить комнату",
-                         custom_id=_cid("br_map_room_edit", guild_id, channel_id, tid, map_index))
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tid = tid
-        self.map_index = map_index
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        # без defer: send_modal должен быть первым ответом
-        if not can_manage_br(interaction.user, interaction.guild):
-            await _respond(interaction,BR_ADMIN_DENIED, ephemeral=True)
-            return
-        t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if (not t or not (0 <= self.map_index < t.map_count)
-                or t.phase not in (BRTournamentPhase.DRAFT,
-                                   BRTournamentPhase.PLAYING,
-                                   BRTournamentPhase.COLLECT)):
-            await _respond(interaction,"Изменение комнаты недоступно.", ephemeral=True)
-            return
-        creds = t.room_credentials(self.map_index) or {}
-        await interaction.response.send_modal(
-            RoomSetModal(self.guild_id, self.channel_id, self.tid,
-                         self.map_index, prefill=creds))
-
-
 def admin_map_panel_text(tournament: "BRTournament", map_index: int) -> str:
-    """Текст панели управления картой — только для орга (ephemeral).
-
-    В отличие от публичной панели показывает ID и пароль открытым
-    текстом — сообщение приватное, доступ проверен can_manage_br.
-    """
+    """Текст панели управления картой — только для орга (ephemeral)."""
     ru = MAP_NAMES_RU.get(tournament.get_map_name_for_index(map_index),
                           tournament.get_map_name_for_index(map_index))
     status = MAP_STATUS_LABELS.get(
         tournament.map_status(map_index), tournament.map_status(map_index))
     filled = tournament.map_filled_count(map_index)
     total = len(tournament.teams)
-    creds = tournament.room_credentials(map_index)
-    if creds:
-        room_line = (f"Комната: ID `{creds['id']}` — пароль `{creds['password']}`")
-    else:
-        room_line = "Комната: не задана — заполните через «Изменить комнату»."
     return (
         f"**Управление — Карта {map_index + 1} из {tournament.map_count} — {ru}**\n"
         f"Статус: {status}\n"
-        f"Результаты: {filled}/{total} слотов\n"
-        f"{room_line}"
+        f"Результаты: {filled}/{total} слотов"
     )
 
 
@@ -1417,7 +1313,6 @@ class BRAdminMapPanelView(View):
         self.channel_id = channel_id
         self.tid = tid
         self.map_index = map_index
-        self.add_item(MapRoomEditButton(guild_id, channel_id, tid, map_index))
         if editable:
             self.add_item(MapEntryButton(guild_id, channel_id, tid, map_index))
             self.add_item(MapBatchButton(guild_id, channel_id, tid, map_index))
@@ -1735,11 +1630,13 @@ class BRManagementMenuView(View):
             # управление комнатами по картам — панель каждой карты
             for m in range(min(int(t.map_count or 0), 10)):
                 self.add_item(AdminMapButton(gid, cid, tid, m))
+            self.add_item(RoomDataButton(gid, cid, tid))
             self.add_item(CancelTournamentButton(gid, cid, tid))
         elif t.phase in (BRTournamentPhase.PLAYING, BRTournamentPhase.COLLECT):
             # отдельная кнопка управления на каждую карту
             for m in range(min(int(t.map_count or 0), 10)):
                 self.add_item(AdminMapButton(gid, cid, tid, m))
+            self.add_item(RoomDataButton(gid, cid, tid))
             self.add_item(PreviewResultsButton(gid, cid, tid))
             self.add_item(PublishResultsButton(gid, cid, tid))
             self.add_item(CancelTournamentButton(gid, cid, tid))
@@ -1792,6 +1689,13 @@ class DrawButton(Button):
                 return
             await grant_tournament_roles(interaction.guild, t)
             br_store.set(t)
+        # Роль уведомлений о комнатах — только реальным турнирам,
+        # всем участникам утверждённых составов (is_test — no-op).
+        try:
+            await br_rooms.sync_notify_roles_for_tournament(
+                interaction.guild, t, grant=True)
+        except Exception as exc:
+            logger.warning("BR notify roles grant: %s", exc)
         await _audit_br(interaction, t, AUDIT_A.BR_START,
                         after={"phase": getattr(t.phase, "value", t.phase),
                                "format": getattr(t.format, "value", t.format),
@@ -2041,6 +1945,13 @@ class CancelConfirmButton(Button):
             await strip_tournament_roles(interaction.guild, t)
         except Exception as exc:
             logger.warning("BR cancel strip roles: %s", exc)
+        try:
+            await br_rooms.cleanup_room_publication(
+                interaction.client, interaction.guild, t)
+            await br_rooms.sync_notify_roles_for_tournament(
+                interaction.guild, t, grant=False)
+        except Exception as exc:
+            logger.warning("BR cancel room cleanup: %s", exc)
         await _audit_br(interaction, t, AUDIT_A.BR_CANCEL,
                         after={"reason": self.reason})
         await refresh_main_card(interaction, t)
@@ -2061,6 +1972,11 @@ class CancelConfirmButton(Button):
                 "Удалить можно только тестовый турнир — обычные турниры "
                 "остаются в истории.", ephemeral=True)
             return
+        try:
+            await br_rooms.cleanup_room_publication(
+                interaction.client, interaction.guild, t)
+        except Exception as exc:
+            logger.warning("BR purge room cleanup: %s", exc)
         br_store.remove(self.guild_id, self.channel_id, self.tid)
         await _audit_br(interaction, t, AUDIT_A.BR_DELETE,
                         after={"purge": True, "is_test": True})
@@ -2079,119 +1995,142 @@ class CancelConfirmButton(Button):
             ephemeral=True)
 
 
-# ---------- комнаты (ID/пароль на каждую карту) ----------
+# ---------- данные комнаты (Room System 2.0) ----------
 
-class RoomPickButton(Button):
-    """Орг: выбор карты для задания ID/пароля комнаты."""
+class RoomDataButton(Button):
+    """Орг: «Данные» — публикация реквизитов комнаты (без карты,
+    без ограничений, не исчезает после использования)."""
 
     def __init__(self, guild_id, channel_id, tid):
-        super().__init__(style=discord.ButtonStyle.secondary, label="Комнаты",
-                         custom_id=_cid("br_room_pick", guild_id, channel_id, tid))
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.tid = tid
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        if not can_manage_br(interaction.user, interaction.guild):
-            await _respond(interaction,BR_ADMIN_DENIED, ephemeral=True)
-            return
-        t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if not t or t.phase not in (BRTournamentPhase.DRAFT,
-                                    BRTournamentPhase.PLAYING,
-                                    BRTournamentPhase.COLLECT):
-            await _respond(interaction,"Комнаты можно задавать после формирования составов.", ephemeral=True)
-            return
-        options = []
-        for i in range(min(t.map_count, 25)):
-            ru = MAP_NAMES_RU.get(t.get_map_name_for_index(i), "")
-            options.append(discord.SelectOption(
-                label=f"Карта {i + 1} — {ru}"[:100], value=str(i)))
-        view = View(timeout=300)
-        view.add_item(RoomMapSelect(self.guild_id, self.channel_id, self.tid, options))
-        await _respond(interaction,
-            "Выберите карту для ввода ID и пароля комнаты:",
-            view=view, ephemeral=True)
-
-
-class RoomMapSelect(Select):
-    def __init__(self, guild_id, channel_id, tid, options):
-        super().__init__(placeholder="Карта…", options=options,
-                         custom_id=_cid("br_room_sel", guild_id, channel_id, tid))
+        super().__init__(style=discord.ButtonStyle.primary, label="Данные",
+                         custom_id=_cid("br_room_data", guild_id, channel_id, tid))
         self.guild_id = guild_id
         self.channel_id = channel_id
         self.tid = tid
 
     async def callback(self, interaction: discord.Interaction) -> None:
         if not can_manage_br(interaction.user, interaction.guild):
-            await _respond(interaction,BR_ADMIN_DENIED, ephemeral=True)
+            await _respond(interaction, BR_ADMIN_DENIED, ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if not t or t.phase not in (BRTournamentPhase.DRAFT,
-                                    BRTournamentPhase.PLAYING,
-                                    BRTournamentPhase.COLLECT):
-            await _respond(interaction,"Турнир не в фазе игр.", ephemeral=True)
+        if not t or t.phase not in br_rooms.ROOM_PUBLISH_PHASES:
+            await _respond(interaction,
+                "Данные комнаты доступны после старта турнира.",
+                ephemeral=True)
             return
-        map_index = int(self.values[0])
         await interaction.response.send_modal(
-            RoomSetModal(self.guild_id, self.channel_id, self.tid, map_index))
+            BRRoomDataModal(self.guild_id, self.channel_id, self.tid))
 
 
-class RoomSetModal(Modal):
-    room_id = TextInput(label="ID комнаты", placeholder="123456", required=True, max_length=20)
-    room_password = TextInput(label="Пароль", placeholder="123", required=True, max_length=20)
+class BRRoomDataModal(Modal):
+    """Модалка «Данные комнаты BR»: ID, пароль, время старта
+    (свободный текст — не привязан к таймеру)."""
 
-    def __init__(self, guild_id, channel_id, tid, map_index, prefill=None):
-        super().__init__(title=f"Комната BR — карта {map_index + 1}")
+    room_id = TextInput(label="ID комнаты", placeholder="12345678",
+                        required=True, max_length=64)
+    room_password = TextInput(label="Пароль", placeholder="777",
+                              required=True, max_length=64)
+    start_time = TextInput(label="Время старта", placeholder="19:30",
+                           required=True, max_length=100)
+
+    def __init__(self, guild_id, channel_id, tid):
+        super().__init__(title="Данные комнаты BR")
         self.guild_id = guild_id
         self.channel_id = channel_id
         self.tid = tid
-        self.map_index = map_index
-        # Discord не умеет default-значения в модалках — текущие
-        # реквизиты показываем в placeholder (модалка только для орга).
-        if prefill:
-            rid = str(prefill.get("id") or "").strip()
-            pwd = str(prefill.get("password") or "").strip()
-            if rid:
-                self.room_id.placeholder = f"сейчас: {rid}"[:100]
-            if pwd:
-                self.room_password.placeholder = f"сейчас: {pwd}"[:100]
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
+        # Повторная проверка прав/турнира/фазы — и до блокировки,
+        # и внутри неё (состояние могло измениться).
         if not can_manage_br(interaction.user, interaction.guild):
-            await _respond(interaction,BR_ADMIN_DENIED, ephemeral=True)
+            await _respond(interaction, BR_ADMIN_DENIED, ephemeral=True)
             return
         t = get_bound(self.guild_id, self.channel_id, self.tid)
-        if (not t or not (0 <= self.map_index < t.map_count)
-                or t.phase not in (BRTournamentPhase.DRAFT,
-                                   BRTournamentPhase.PLAYING,
-                                   BRTournamentPhase.COLLECT)):
-            await _respond(interaction,"Турнир не в фазе игр.", ephemeral=True)
+        if not t or t.phase not in br_rooms.ROOM_PUBLISH_PHASES:
+            await _respond(interaction,
+                "Данные комнаты доступны после старта турнира.",
+                ephemeral=True)
             return
-        rid = self.room_id.value.strip()
-        pwd = self.room_password.value.strip()
-        if not rid or not pwd:
-            await _respond(interaction,"ID и пароль обязательны.", ephemeral=True)
+        # Канал именно этого турнира — не interaction.channel.
+        channel = None
+        if interaction.guild is not None:
+            channel = interaction.guild.get_channel(t.channel_id)
+            if channel is None:
+                try:
+                    channel = await interaction.guild.fetch_channel(
+                        t.channel_id)
+                except Exception:
+                    channel = None
+        if channel is None:
+            await _respond(interaction,
+                "Не удалось найти канал турнира.", ephemeral=True)
             return
-        async with get_br_lock(t):
-            # перепроверяем после блокировки: фаза/карта могли измениться
-            if (t.phase not in (BRTournamentPhase.DRAFT,
-                                BRTournamentPhase.PLAYING,
-                                BRTournamentPhase.COLLECT)
-                    or not (0 <= self.map_index < t.map_count)):
-                await _respond(interaction,"Турнир не в фазе игр.", ephemeral=True)
+        me = getattr(interaction.guild, "me", None) \
+            if interaction.guild else None
+        perms_fn = getattr(channel, "permissions_for", None)
+        if me is not None and perms_fn is not None:
+            perms = perms_fn(me)
+            if not (perms.send_messages and perms.manage_messages):
+                await _respond(interaction,
+                    "У бота нет прав отправлять и удалять сообщения "
+                    "в канале турнира.", ephemeral=True)
                 return
-            t.set_room(self.map_index, rid, pwd)
-            br_store.set(t)
-        # публичная карточка и новых сообщений не создаём — данные
-        # комнаты видны только приватно через кнопки карт.
-        await _audit_br(interaction, t, AUDIT_A.BR_ROOM_SET,
-                        after={"map_index": self.map_index})
-        await _respond(interaction,
-            f"Данные комнаты для карты {self.map_index + 1} обновлены. "
-            "Участники видят их по кнопке карты → «Данные комнаты».",
-            ephemeral=True)
+        role_stats = None
+        if not t.is_test:
+            ok_role, why = await br_rooms.check_notify_role(
+                interaction.guild, channel)
+            if not ok_role:
+                await _respond(interaction,
+                    f"Публикация отменена: {why}", ephemeral=True)
+                return
+            # Синхронизация недостающих ролей ДО публикации —
+            # уведомление не уходит, если часть участников без роли.
+            role_stats = await br_rooms.sync_notify_roles_for_tournament(
+                interaction.guild, t, grant=True)
+            if role_stats.get("errors"):
+                await _respond(interaction,
+                    "Не удалось выдать часть ролей уведомлений "
+                    f"({role_stats['errors']} ошибок) — "
+                    "публикация отменена, повторите позже.",
+                    ephemeral=True)
+                return
+        async with get_br_lock_key(t.guild_id, t.channel_id, t.id):
+            t2 = br_store.get(t.guild_id, t.channel_id)
+            if t2 is None or str(t2.id) != str(self.tid) \
+                    or t2.phase not in br_rooms.ROOM_PUBLISH_PHASES:
+                await _respond(interaction,
+                    "Турнир изменился — публикация отменена.",
+                    ephemeral=True)
+                return
+            res = await br_rooms.publish_room_card(
+                getattr(interaction, "client", None),
+                interaction.guild, channel, t2,
+                self.room_id.value, self.room_password.value,
+                self.start_time.value, interaction.user.id,
+                submit_id=str(interaction.id))
+            if not res.get("ok"):
+                await _respond(interaction,
+                    res.get("error") or "Не удалось опубликовать.",
+                    ephemeral=True)
+                return
+        await _audit_br(interaction, t, AUDIT_A.BR_ROOM_PUBLISH,
+                        after={"publication_id":
+                               res.get("publication_id", "")})
+        if res.get("duplicate"):
+            await _respond(interaction,
+                "Эта публикация уже обработана.", ephemeral=True)
+            return
+        msg = "Комната опубликована"
+        if role_stats is not None:
+            msg += (f" — роли уведомлений: выдано "
+                    f"{role_stats.get('granted', 0)}, "
+                    f"пропущено {role_stats.get('skipped', 0)}")
+        if res.get("uncertain"):
+            msg += ". Состояние восстановится автоматически."
+        else:
+            msg += " — участники уведомлены."
+        await _respond(interaction, msg, ephemeral=True)
 
 
 # ---------- ввод результатов ----------
@@ -2726,6 +2665,13 @@ class PublishResultsButton(Button):
             await strip_tournament_roles(interaction.guild, t)
         except Exception as exc:
             logger.warning("BR publish strip roles: %s", exc)
+        try:
+            await br_rooms.cleanup_room_publication(
+                interaction.client, interaction.guild, t)
+            await br_rooms.sync_notify_roles_for_tournament(
+                interaction.guild, t, grant=False)
+        except Exception as exc:
+            logger.warning("BR publish room cleanup: %s", exc)
         await _audit_br(interaction, t, AUDIT_A.BR_PUBLISH,
                         after={"phase": getattr(t.phase, "value", t.phase)})
         await _respond(interaction,"Итоги опубликованы.", ephemeral=True)
@@ -2779,6 +2725,7 @@ async def resume_pending_publish(tournament: "BRTournament", client=None) -> boo
             return False
         if not await _edit_final_card(t_check, guild):
             return False
+        committed = None
         async with get_br_lock_key(tournament.guild_id, tournament.channel_id, tournament.id):
             t2 = br_store.get(tournament.guild_id, tournament.channel_id)
             can_commit = (t2 is not None and str(t2.id) == str(tournament.id)
@@ -2794,22 +2741,32 @@ async def resume_pending_publish(tournament: "BRTournament", client=None) -> boo
                     # следующий запуск/повтор доведёт публикацию до конца
                     t2.uncommit_publish()
                     raise
-                try:
-                    await strip_tournament_roles(guild, t2)
-                except Exception as exc:
-                    logger.warning("BR resume strip roles: %s", exc)
-                return True
+                committed = t2
             # Между edit финальной карточки и commit фазу сменили
             # (отмена) или турнир удалили (purge) — возвращаем карточку
             # к актуальному виду, чтобы Discord не показывал итоги
             # отменённого турнира. t2 is None (purge) — карточка уже
             # заменена заглушкой «удалён», устаревший объект не используем.
-            if t2 is not None:
+            elif t2 is not None:
                 try:
                     await edit_main_card(t2, client=client)
                 except Exception as exc:
                     logger.warning("BR resume: restore card failed: %s", exc)
-            return False
+        if committed is not None:
+            # cleanup/role-sync сами берут per-tournament lock —
+            # вызываем вне commit-lock, чтобы не было дедлока.
+            try:
+                await strip_tournament_roles(guild, committed)
+            except Exception as exc:
+                logger.warning("BR resume strip roles: %s", exc)
+            try:
+                await br_rooms.cleanup_room_publication(
+                    client, guild, committed)
+                await br_rooms.sync_notify_roles_for_tournament(
+                    guild, committed, grant=False)
+            except Exception as exc:
+                logger.warning("BR resume room cleanup: %s", exc)
+            return True
         return False
     except Exception as exc:
         logger.warning("BR resume_pending_publish failed: %s", exc)

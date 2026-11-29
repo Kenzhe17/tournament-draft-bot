@@ -216,6 +216,31 @@ class BRStore:
             f"{br_tournament.guild_id}:{br_tournament.channel_id}", None)
         self.save()
 
+    def save_any(self, br_tournament: BRTournament) -> None:
+        """Сохранить объект там, где он лежит: активный — в
+        _tournaments (с авто-архивацией по фазе), архивный —
+        обновлением записи в _history по id. Нужен reconcile и
+        обязательствам, которые обязаны обновлять архивные
+        записи, не воскрешая их как активные."""
+        key = (br_tournament.guild_id, br_tournament.channel_id)
+        cur = self._tournaments.get(key)
+        if cur is not None and str(cur.id) == str(br_tournament.id):
+            self.set(br_tournament)
+            return
+        for i, h in enumerate(self._history):
+            if (str(h.id) == str(br_tournament.id)
+                    and h.guild_id == br_tournament.guild_id
+                    and h.channel_id == br_tournament.channel_id):
+                prev = self._history[i]
+                self._history[i] = br_tournament
+                try:
+                    self.save()
+                except Exception:
+                    self._history[i] = prev
+                    raise
+                return
+        self.set(br_tournament)
+
     def archive(self, br_tournament: BRTournament) -> None:
         """Перенести турнир в историю (завершён/отменён).
 

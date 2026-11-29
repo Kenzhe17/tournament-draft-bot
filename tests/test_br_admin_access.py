@@ -33,7 +33,7 @@ from views import br_view
 from views.br_view import (BR_ADMIN_DENIED, BRCardView, BeginGamesButton,
                            DrawButton, EntryResultModal, KickSlotSelect,
                            MapEntryButton, OrgMenuButton,
-                           PublishResultsButton, RoomSetModal,
+                           PublishResultsButton, BRRoomDataModal,
                            can_manage_br)
 
 
@@ -152,6 +152,9 @@ GUILD_OWNER = 300
 def patched_ids(monkeypatch):
     monkeypatch.setattr(br_view, "BOT_OWNER_ID", BOT_OWNER)
     monkeypatch.setattr(br_view, "ADMIN_USER_IDS", set(ADMIN_IDS))
+    # изоляция от реального br_store: player_in_other_active_br
+    # не должен видеть турниры других тестов сессии
+    monkeypatch.setattr(br_store, "get_by_guild", lambda gid: [])
 
 
 @pytest.fixture
@@ -169,6 +172,10 @@ def store(monkeypatch):
 
     monkeypatch.setattr(br_store, "get", _get)
     monkeypatch.setattr(br_store, "get_any", _get)
+    monkeypatch.setattr(br_store, "get_by_guild",
+                        lambda gid: [state["t"]]
+                        if state["t"] and state["t"].guild_id == gid
+                        else [])
     monkeypatch.setattr(br_store, "history", lambda: [])
     monkeypatch.setattr(br_store, "set", lambda t: state["sets"].append(t))
     monkeypatch.setattr(br_store, "remove",
@@ -378,22 +385,39 @@ async def test_result_modal_rechecks_revoked_admin(store, patched_ids):
 
 
 @pytest.mark.asyncio
-async def test_room_modal_rechecks_permissions(store, patched_ids):
+async def test_room_modal_rechecks_permissions(store, patched_ids,
+                                                monkeypatch):
+    """Модалка «Данные комнаты BR»: права перепроверяются при submit;
+    посторонний не вызывает публикацию."""
+    from services import br_rooms
     t = _tournament(phase="playing", n_players=20)
     store["t"] = t
     guild = store["guild"]
-    modal = RoomSetModal(GUILD_ID, CHANNEL_ID, "tid-x", 0)
+    publish = AsyncMock(return_value={"ok": True,
+                                      "publication_id": "pub1"})
+    monkeypatch.setattr(br_rooms, "check_notify_role",
+                        AsyncMock(return_value=(True, "")))
+    monkeypatch.setattr(br_rooms, "sync_notify_roles_for_tournament",
+                        AsyncMock(return_value={
+                            "granted": 0, "revoked": 0,
+                            "skipped": 0, "errors": 0}))
+    monkeypatch.setattr(br_rooms, "publish_room_card", publish)
+
+    modal = BRRoomDataModal(GUILD_ID, CHANNEL_ID, "tid-x")
     modal.room_id = SimpleNamespace(value="777")
     modal.room_password = SimpleNamespace(value="pw")
+    modal.start_time = SimpleNamespace(value="19:30")
 
     inter = _interaction(guild, _member(700), iid=31)
     await modal.on_submit(inter)
     assert any(BR_ADMIN_DENIED in x for x in _denied_texts(inter))
-    assert not t.rooms and not t.room_data  # комната не записана
+    publish.assert_not_called()
+    assert not t.room_pub  # публикация не создана
 
     inter2 = _interaction(guild, _member(400, administrator=True), iid=32)
     await modal.on_submit(inter2)
-    assert t.rooms or t.room_data
+    publish.assert_awaited_once()
+    assert publish.await_args.args[4] == "777"  # room_id
 
 
 # ---------------------------------------------------------------------------

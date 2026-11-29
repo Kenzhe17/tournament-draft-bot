@@ -100,6 +100,7 @@ class A:
     BR_BEGIN_GAMES = "br.begin_games"
     BR_KICK = "br.kick"
     BR_ROOM_SET = "br.room_set"
+    BR_ROOM_PUBLISH = "br.room_publish"
     BR_RESULT_SUBMIT = "br.result_submit"
     BR_RESULT_EDIT = "br.result_edit"
     BR_RESULT_BATCH = "br.result_batch"
