@@ -158,6 +158,7 @@ def store_mocks(monkeypatch):
                                    else res)}}),
         get=AsyncMock(return_value=None),
         get_active=AsyncMock(return_value=None),
+        set_deadlines=AsyncMock(return_value=True),
         set_slowmode=AsyncMock(return_value=True),
         set_result_message_id=AsyncMock(),
         patch_result=AsyncMock(return_value=True),
@@ -173,7 +174,7 @@ def store_mocks(monkeypatch):
         list_result_sync_pending=AsyncMock(return_value=[]),
     )
     for name in ("patch_actions", "finish", "settle", "get",
-                 "get_active", "set_slowmode",
+                 "get_active", "set_deadlines", "set_slowmode",
                  "set_result_message_id", "patch_result",
                  "mark_slowmode_done", "mark_card_edit",
                  "set_message_id", "mark_started",
@@ -1397,3 +1398,147 @@ async def test_send_fail_restores_slowmode(
     edits = [e.get("slowmode_delay") for e in chan.edits]
     assert edits == [5, 0]
     assert chan.slowmode_delay == 0
+
+
+# ------------------------------------------- жизненный цикл запуска
+
+@pytest.mark.asyncio
+async def test_answer_before_publish_rejected(store_mocks,
+                                               monkeypatch):
+    """Сообщение, созданное ДО фактической публикации
+    карточки (created_at < published_ts), не считается
+    ответом — правильный текст до появления задания
+    награды не получает."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"number": 17,
+                            "answer_mode": "chat"})
+    cog._register_session(s)
+    # Карточка «появилась» позже сообщения.
+    s.published_ts = time.time() + 30
+    await cog._handle_chat_answer(_msg("17"), s)
+    assert store_mocks.patch_actions.await_count == 0
+    assert not s.finished
+    assert grant.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_in_flight_answer_wins_after_publish(
+        store_mocks, monkeypatch):
+    """Сообщение, пришедшее пока channel.send в полёте,
+    ждёт подтверждения публикации и принимается, если
+    создано не раньше карточки (мгновенный ответ не
+    теряется)."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"number": 17,
+                            "answer_mode": "chat"})
+    cog._register_session(s)
+    # Имитация «send в полёте»: публикация не
+    # подтверждена.
+    s.published_ts = None
+    s._publish_event.clear()
+    task = asyncio.create_task(
+        cog._handle_chat_answer(_msg("17"), s))
+    await asyncio.sleep(0.05)
+    assert not task.done()  # ждёт публикацию
+    assert store_mocks.patch_actions.await_count == 0
+    # send вернулся: карточка создана раньше сообщения.
+    s.published_ts = time.time() - 1.0
+    s._publish_event.set()
+    await task
+    assert store_mocks.patch_actions.await_count == 1
+    assert s.actions.get("winner")
+
+
+@pytest.mark.asyncio
+async def test_in_flight_answer_before_card_rejected(
+        store_mocks, monkeypatch):
+    """Сообщение, отправленное ДО появления карточки,
+    но доставленное после send — отклоняется по
+    created_at < published_ts."""
+    chan = _Chan()
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    s, _ = _session(config={"number": 17,
+                            "answer_mode": "chat"})
+    cog._register_session(s)
+    s.published_ts = None
+    s._publish_event.clear()
+    task = asyncio.create_task(
+        cog._handle_chat_answer(_msg("17"), s))
+    await asyncio.sleep(0.05)
+    # Карточка «опубликована» ПОЗЖЕ времени сообщения.
+    s.published_ts = time.time() + 60
+    s._publish_event.set()
+    await task
+    assert store_mocks.patch_actions.await_count == 0
+    assert not s.finished
+
+
+@pytest.mark.asyncio
+async def test_deadline_from_publication(store_mocks,
+                                          monkeypatch):
+    """Игровой таймер отсчитывается от момента публикации
+    карточки, а не от подготовки slowmode; дедлайн
+    согласованно перезаписывается в PG (set_deadlines)."""
+    chan = _Chan(slowmode=0)
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    gid = SimpleNamespace(id=1)
+    row = _try_start_row("evt99910")
+    _mock_try_start_deps(monkeypatch, row)
+    store_mocks.get.return_value = row
+    status = await cog._try_start(chan, gid, {}, natural=False)
+    assert status == "started"
+    s = next(iter(cog._sessions.values()))
+    card_msg = chan.sent[-1]
+    card_ts = card_msg.created_at.timestamp()
+    # public_deadline замокан как t+30 — дедлайн =
+    # публикация + 30, а не старт подготовки + 30.
+    assert abs(s.deadline_ts - (card_ts + 30)) < 2.0
+    store_mocks.set_deadlines.assert_awaited_once()
+    args = store_mocks.set_deadlines.await_args[0]
+    assert args[0] == "evt99910"
+    assert abs(args[1].timestamp() - (card_ts + 30)) < 2.0
+    assert args[2] is None
+    # published_ts зафиксирован — приём ответов открыт.
+    assert s.published_ts is not None
+    assert s._publish_event.is_set()
+    if s.task:
+        s.task.cancel()
+    cog._unregister_session(s)
+
+
+@pytest.mark.asyncio
+async def test_send_fail_leaves_event_unpublished(
+        store_mocks, monkeypatch):
+    """Сбой публикации: событие отменяется, slowmode
+    восстанавливается, ожидание публикации в обработчиках
+    ответов завершается (published_ts остаётся None)."""
+    chan = _Chan(slowmode=0)
+    cog, grant, _ = _patch_finish_extras(monkeypatch, chan)
+    gid = SimpleNamespace(id=1)
+    row = _try_start_row("evt99911")
+    _mock_try_start_deps(monkeypatch, row)
+    state = {"v": "active"}
+
+    async def _get(eid):
+        if eid == "evt99911":
+            return {**row, "state": state["v"],
+                    "slowmode_original": 0,
+                    "slowmode_applied": 5}
+        return row
+    store_mocks.get.side_effect = _get
+
+    async def _fin(eid, st, res=None):
+        state["v"] = st
+        return {"state": st}
+    store_mocks.finish.side_effect = _fin
+
+    async def _fail(**kw):
+        raise RuntimeError("send down")
+    chan.send = _fail
+    status = await cog._try_start(chan, gid, {}, natural=False)
+    assert status == "send_failed"
+    # canonical session objects were unregistered; the
+    # publish waiters were released via the event.
+    assert not cog._sessions
