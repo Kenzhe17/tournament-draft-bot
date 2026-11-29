@@ -748,3 +748,40 @@ async def test_apply_reward_item_real_inventory_and_dup_comp(
     bal = await user_balance_store.get_balance(1, 42)
     await event_rewards.apply_reward(row2)
     assert await user_balance_store.get_balance(1, 42) == bal
+
+
+@pytest.mark.asyncio
+async def test_set_deadlines_rewrites_only_active(pg_pool):
+    """set_deadlines: игровой таймер пересчитывается от
+    фактической публикации карточки — deadline_at/close_at
+    обновляются только пока событие state='active'; после
+    перехода в settling/finished дедлайны не трогаются."""
+    store = es.event_store
+    d0 = _deadline(seconds=90)
+    await store.create(
+        "evt00096", 16, 956, "guess_number",
+        {"type": "coins", "amount": 10, "item_id": None},
+        {"answer_mode": "chat"}, d0)
+    # Публикация была позже старта: дедлайн сдвигается
+    # вперёд, close_at (None) остаётся None.
+    d1 = _deadline(seconds=120)
+    assert await store.set_deadlines("evt00096", d1, None) \
+        is True
+    row = await store.get("evt00096")
+    got = row["deadline_at"]
+    if got.tzinfo is None:
+        got = got.replace(tzinfo=timezone.utc)
+    assert abs((got - d1).total_seconds()) < 2
+    assert row["close_at"] is None
+    # settling → set_deadlines отклонён (state-guard).
+    await store.settle("evt00096", {"winners": [],
+                                    "reason": "timeout",
+                                    "payout": 0, "detail": ""})
+    d2 = _deadline(seconds=10)
+    assert await store.set_deadlines("evt00096", d2, None) \
+        is False
+    row = await store.get("evt00096")
+    got = row["deadline_at"]
+    if got.tzinfo is None:
+        got = got.replace(tzinfo=timezone.utc)
+    assert abs((got - d1).total_seconds()) < 2

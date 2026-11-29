@@ -271,6 +271,14 @@ class _EventSession:
         self.task: asyncio.Task | None = None
         self.refresher: asyncio.Task | None = None
         self.last_card_edit = 0.0
+        # Фактическое время публикации карточки: чат-ответы
+        # принимаются только после него — сообщения, ушедшие
+        # до появления задания, наград не получают. None —
+        # карточка ещё отправляется; _publish_event будит
+        # ожидающих обработчиков (и при отказе от send).
+        self.published_ts = self.start_ts or None
+        self._publish_event = asyncio.Event()
+        self._publish_event.set()
 
     @property
     def start_ts(self) -> float:
@@ -327,6 +335,13 @@ _MODAL_TITLES = {
 _CHAT_ANSWER_GAMES = frozenset(
     {"quick_math", "word", "guess_number", "krokodil"})
 _EVENT_SLOWMODE_SECONDS = 5
+# Запас дедлайна в PG на время подготовки чат-ивента
+# (slowmode + send): после публикации дедлайн
+# пересчитывается от фактического времени карточки.
+_PUBLISH_SLACK_S = 30.0
+# Сколько обработчик ответа ждёт подтверждения публикации
+# карточки, пришедшей в полёте channel.send.
+_PUBLISH_WAIT_S = 15.0
 _INT_RE = re.compile(r"^[+-]?\d+$")
 
 
@@ -804,6 +819,15 @@ class CoinDropCog(commands.Cog):
                 game, cfg, start_ts)
             close_ts = event_games.close_deadline(
                 game, cfg, start_ts, deadline_ts)
+            if game in _CHAT_ANSWER_GAMES:
+                # Дедлайн в PG — с запасом на публикацию:
+                # после send он пересчитывается от фактического
+                # времени появления карточки (set_deadlines),
+                # иначе PG-гарды отклоняли бы ответы в конце
+                # игры на величину подготовки slowmode.
+                deadline_ts += _PUBLISH_SLACK_S
+                if close_ts is not None:
+                    close_ts += _PUBLISH_SLACK_S
             try:
                 row = await event_store.create(
                     event_id, gid, cid, game, prize, cfg,
@@ -832,6 +856,15 @@ class CoinDropCog(commands.Cog):
 
         # Публикация карточки — вне лока (сетевой вызов).
         session = _EventSession.from_row(row)
+        if _is_chat_session(session):
+            # Приём ответов открывается ТОЛЬКО после
+            # публикации карточки: до send сообщения не
+            # считаются попытками, но и не теряются —
+            # _handle_chat_answer ждёт _publish_event и
+            # сверяет created_at с фактическим временем
+            # появления задания.
+            session.published_ts = None
+            session._publish_event.clear()
         # Регистрируем ДО отправки карточки: чат-ответы,
         # пришедшие сразу после публикации (окно между send и
         # register), не должны теряться; параллельный
@@ -848,6 +881,7 @@ class CoinDropCog(commands.Cog):
             # Мгновенный ответ успел финализировать событие
             # до публикации карточки — активную карточку не
             # шлём (результат уже объявлен финализатором).
+            session._publish_event.set()
             self._unregister_session(session)
             return "finished"
         try:
@@ -855,6 +889,7 @@ class CoinDropCog(commands.Cog):
                 view=event_card_ui.active_view(session))
         except Exception:
             logger.exception("event card send failed id=%s", event_id)
+            session._publish_event.set()
             self._unregister_session(session)
             try:
                 await event_store.finish(event_id, "cancelled",
@@ -878,6 +913,45 @@ class CoinDropCog(commands.Cog):
                 pass
             return "send_failed"
         session.message = msg
+        if _is_chat_session(session):
+            # Момент ФАКТИЧЕСКОЙ публикации карточки: приём
+            # ответов открывается сейчас, а игровой таймер
+            # отсчитывается от него — подготовка slowmode не
+            # «съедает» время игры. Дедлайн в PG
+            # пересчитывается согласованно (до этого там
+            # лежал дедлайн с запасом _PUBLISH_SLACK_S).
+            try:
+                pub_at = getattr(msg, "created_at", None)
+                published_ts = pub_at.timestamp() \
+                    if pub_at is not None else time.time()
+            except Exception:
+                published_ts = time.time()
+            session.published_ts = published_ts
+            session._publish_event.set()
+            new_deadline = event_games.public_deadline(
+                game, cfg, published_ts)
+            new_close = event_games.close_deadline(
+                game, cfg, published_ts, new_deadline)
+            try:
+                ok = await event_store.set_deadlines(
+                    session.event_id,
+                    datetime.fromtimestamp(new_deadline,
+                                           timezone.utc),
+                    (datetime.fromtimestamp(new_close,
+                                            timezone.utc)
+                     if new_close else None))
+            except Exception:
+                logger.exception("deadline republish failed "
+                                 "id=%s", event_id)
+                ok = False
+            if ok:
+                session.set_deadlines(new_deadline, new_close)
+            else:
+                # PG не обновился (событие ушло из active или
+                # сбой БД) — сессия и БД продолжают видеть
+                # согласованный дедлайн с запасом.
+                logger.warning("deadline update skipped "
+                               "id=%s", event_id)
         # message_id — часть восстановления карточки; сбой не
         # должен ронять запуск — повторим с backoff.
         try:
@@ -1478,7 +1552,28 @@ class CoinDropCog(commands.Cog):
         created = getattr(message, "created_at", None)
         ts = (created.timestamp() if created is not None
               else time.time())
-        if ts < session.start_ts or ts >= session.end_ts:
+        published = session.published_ts
+        if published is None:
+            # Карточка ещё отправляется (send в полёте):
+            # ждём подтверждения публикации и сверяем
+            # created_at с ФАКТИЧЕСКИМ временем появления
+            # задания — сообщения, отправленные до карточки,
+            # не считаются; мгновенные ответы после неё не
+            # теряются.
+            try:
+                await asyncio.wait_for(
+                    session._publish_event.wait(),
+                    timeout=_PUBLISH_WAIT_S)
+            except asyncio.TimeoutError:
+                return
+            published = session.published_ts
+            if published is None:
+                return
+        # Нижняя граница — фактическая публикация (не
+        # started_ts подготовки): ответ до появления карточки
+        # награды не получает.
+        earliest = max(published, session.start_ts)
+        if ts < earliest or ts >= session.end_ts:
             return
         async with session.lock:
             now = time.time()

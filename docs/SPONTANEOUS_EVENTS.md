@@ -277,7 +277,9 @@ result` через `patch_result` (jsonb ||, только finished) —
 - `on_message`: до гейта активности и независимо от
   notification-канала; только канал активного ивента; боты/
   вебхуки/команды/не-default типы/отредактированные сообщения и
-  сообщения вне окна `[started_ts, deadline)` игнорируются.
+  сообщения вне окна `[published_ts, deadline)` игнорируются
+  (для сессий до подтверждения публикации — ожидание
+  `_publish_event`, см. «Жизненный цикл запуска»).
   «Попытко-образные» сообщения (строгое целое в числовых
   играх, один буквенный токен в word, текст из букв/пробелов/
   дефисов в krokodil) НЕ идут в activity gate — неограниченные
@@ -289,6 +291,25 @@ result` через `patch_result` (jsonb ||, только finished) —
   krokodil — `accepted` каталога. PG-гард `patch_actions`
   (`state='active'` + дедлайн по часам БД + `must_absent=
   ['winner']`) — единственный победитель и при гонке.
+- Жизненный цикл запуска: приём ответов открывается ТОЛЬКО
+  после фактической публикации карточки (`session.
+  published_ts` = `msg.created_at` из ответа send;
+  до этого `published_ts=None` и `_publish_event` держит
+  обработчики). Сообщения, созданные до появления карточки
+  (`created_at < published_ts`), не считаются попытками и
+  наград не получают; сообщения, пришедшие в полёте
+  `channel.send`, ждут `_publish_event` (до 15 с) и
+  сверяются с фактическим временем публикации — мгновенные
+  ответы не теряются. Игровой таймер отсчитывается от
+  публикации: в PG при create кладётся дедлайн с запасом
+  `_PUBLISH_SLACK_S` (30 с), после send `set_deadlines`
+  (state='active') пересчитывает `deadline_at`/`close_at`
+  как `published_ts + duration` — PG-гарды видят то же окно,
+  что и сессия. Сбой send → событие cancelled + restore
+  slowmode + `_publish_event.set()` (ожидающие обработчики
+  освобождаются); активная карточка уже завершённого
+  события не появляется (проверка `session.finished` до
+  send).
 - Slowmode: при старте `_apply_event_slowmode` под per-channel
   asyncio-lock сначала гасит незавершённые slowmode-
   обязательства предыдущих событий этого канала (новый ивент
@@ -343,8 +364,9 @@ result` через `patch_result` (jsonb ||, только finished) —
   каждого позднего complete.
 - Окно ответов: `_EventSession` регистрируется ДО `channel.send`
   карточки — ответы, пришедшие сразу после публикации, не
-  теряются; сбой `mark_started` нефатален (кулдаун добивается
-  на finish через `ensure_channel_state`).
+  теряются (ожидание `_publish_event` + сверка
+  `created_at >= published_ts`); сбой `mark_started` нефатален
+  (кулдаун добивается на finish через `ensure_channel_state`).
 
 ## Откат (rollback runbook)
 
