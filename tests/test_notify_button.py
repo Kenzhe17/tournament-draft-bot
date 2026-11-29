@@ -236,6 +236,7 @@ def env(monkeypatch, notify_store):
 
     monkeypatch.setattr(discord_cfg, "channel_id", _cfg_id)
     state["guild"] = FakeGuild(state["notify_channel"])
+    state["store"] = notify_store
     return state
 
 
@@ -444,19 +445,78 @@ async def test_slow_discord_api_still_acks(env):
 
 
 @pytest.mark.asyncio
-async def test_http_429_releases_reservation(env):
-    """Подтверждённая ошибка Discord API → резерв освобождён,
-    повторная отправка возможна сразу."""
+async def test_http_429_keeps_cooldown_with_retry_after(env):
+    """HTTP 429 + Retry-After 300 → cooldown до now+300, рестарт
+    сохраняет, повторной отправки нет."""
     err = discord.HTTPException(
-        SimpleNamespace(status=429, reason="rate limited"),
+        SimpleNamespace(status=429, reason="rate limited",
+                        headers={"Retry-After": "300"}),
         "rate limited")
+    env["notify_channel"].error = err
+    t0 = time.time()
+    inter1 = FakeInteraction(env["guild"], _member(111))
+    await _button(env["tournament"]).callback(inter1)
+    assert env["notify_channel"].send_calls == 1
+    assert any("доступно" in t for t in _texts(inter1))
+
+    # until ≈ now + 300 (полный Retry-After, не 60).
+    key = env["store"]._key(GUILD_ID, env["tournament"].id)
+    until = env["store"]._data[key]
+    assert until >= t0 + 290
+
+    # Сразу повторяем — отправки нет.
+    env["notify_channel"].error = None
+    inter2 = FakeInteraction(env["guild"], _member(111), iid=2)
+    await _button(env["tournament"]).callback(inter2)
+    assert env["notify_channel"].send_calls == 1
+    assert any("доступно" in t for t in _texts(inter2))
+
+
+@pytest.mark.asyncio
+async def test_discord_rate_limited_exception(env):
+    """discord.RateLimited (не HTTPException) — тоже cooldown."""
+    env["notify_channel"].error = discord.RateLimited(120.0)
+    inter1 = FakeInteraction(env["guild"], _member(111))
+    await _button(env["tournament"]).callback(inter1)
+    assert env["notify_channel"].send_calls == 1
+    key = env["store"]._key(GUILD_ID, env["tournament"].id)
+    assert env["store"]._data[key] >= time.time() + 110
+
+    env["notify_channel"].error = None
+    inter2 = FakeInteraction(env["guild"], _member(111), iid=2)
+    await _button(env["tournament"]).callback(inter2)
+    assert env["notify_channel"].send_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_http_500_keeps_cooldown(env):
+    """HTTP 5xx — неоднозначный результат: cooldown сохраняется."""
+    err = discord.HTTPException(
+        SimpleNamespace(status=500, reason="err", headers={}), "server error")
+    env["notify_channel"].error = err
+    inter1 = FakeInteraction(env["guild"], _member(111))
+    await _button(env["tournament"]).callback(inter1)
+    assert env["notify_channel"].send_calls == 1
+    assert any("заблокирована" in t for t in _texts(inter1))
+
+    env["notify_channel"].error = None
+    inter2 = FakeInteraction(env["guild"], _member(111), iid=2)
+    await _button(env["tournament"]).callback(inter2)
+    assert env["notify_channel"].send_calls == 1
+    assert any("доступно" in t for t in _texts(inter2))
+
+
+@pytest.mark.asyncio
+async def test_http_403_releases_reservation(env):
+    """Подтверждённый отказ API (403) → резерв освобождён."""
+    err = discord.HTTPException(
+        SimpleNamespace(status=403, reason="forbidden", headers={}), "forbidden")
     env["notify_channel"].error = err
     inter1 = FakeInteraction(env["guild"], _member(111))
     await _button(env["tournament"]).callback(inter1)
     assert env["notify_channel"].send_calls == 1
     assert any("Не удалось отправить" in t for t in _texts(inter1))
 
-    # Сразу повторяем — кулдаун снят.
     env["notify_channel"].error = None
     inter2 = FakeInteraction(env["guild"], _member(111), iid=2)
     await _button(env["tournament"]).callback(inter2)
@@ -499,6 +559,56 @@ async def test_missing_notify_channel_releases(env, monkeypatch):
     assert any("не найден" in t for t in _texts(inter2))
 
 
+@pytest.mark.asyncio
+async def test_cancellation_after_reserve_releases_inflight(env):
+    """CancelledError во время send → in-flight снят, cooldown kept."""
+    env["notify_channel"].error = asyncio.CancelledError()
+    inter = FakeInteraction(env["guild"], _member(111))
+    with pytest.raises(asyncio.CancelledError):
+        await _button(env["tournament"]).callback(inter)
+    key = env["store"]._key(GUILD_ID, env["tournament"].id)
+    assert key not in env["store"]._inflight
+    # cooldown сохранён — повторная отправка заблокирована
+    env["notify_channel"].error = None
+    inter2 = FakeInteraction(env["guild"], _member(111), iid=2)
+    await _button(env["tournament"]).callback(inter2)
+    assert env["notify_channel"].send_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_slow_json_write_still_deferred(env, monkeypatch):
+    """Медленная запись резерва → defer уже подтверждён."""
+    real_write = ncs_mod.atomic_write_json
+    order = []
+
+    def _slow_write(*a, **kw):
+        order.append("save")
+        time.sleep(0.05)
+        return real_write(*a, **kw)
+
+    monkeypatch.setattr(ncs_mod, "atomic_write_json", _slow_write)
+    inter = FakeInteraction(env["guild"], _member(111))
+    await _button(env["tournament"]).callback(inter)
+    assert inter.response.defer_kwargs == {"ephemeral": True,
+                                           "thinking": True}
+    assert order and env["notify_channel"].send_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_json_write_failure_no_send(env, monkeypatch):
+    """Ошибка записи резерва → fail-closed: send не выполняется."""
+    def _boom(*a, **kw):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(ncs_mod, "atomic_write_json", _boom)
+    inter = FakeInteraction(env["guild"], _member(111))
+    await _button(env["tournament"]).callback(inter)
+    assert env["notify_channel"].send_calls == 0
+    assert any("подготовить" in t for t in _texts(inter))
+    # in-flight откачен — повтор возможен после восстановления диска
+    assert not env["store"]._inflight
+
+
 # ---------------------------------------------------------------------------
 # Store-уровень
 # ---------------------------------------------------------------------------
@@ -512,19 +622,19 @@ def test_store_reserve_atomic(tmp_path, monkeypatch):
     # Пока резерв активен — «sending», не «cooldown».
     st, _ = s.try_reserve(GUILD_ID, "t1")
     assert st == "sending"
-    s.finish(GUILD_ID, "t1")
-    # После завершения — кулдаун.
+    s.finish(GUILD_ID, "t1", outcome="sent")
+    # После завершения — кулдаун now+60.
     st, ts = s.try_reserve(GUILD_ID, "t1")
     assert st == "cooldown" and ts > time.time()
-    s.finish(GUILD_ID, "t1", keep_cooldown=False)
+    s.finish(GUILD_ID, "t1", outcome="confirmed")
     # finish с освобождением — сразу ok.
     st, _ = s.try_reserve(GUILD_ID, "t1")
     assert st == "ok"
-    s.finish(GUILD_ID, "t1")
+    s.finish(GUILD_ID, "t1", outcome="sent")
     st, _ = s.try_reserve(GUILD_ID, "t1")
     assert st == "cooldown"
     # Другой турнир — свой независимый кулдаун.
-    s.finish(GUILD_ID, "t1", keep_cooldown=False)
+    s.finish(GUILD_ID, "t1", outcome="confirmed")
     st, _ = s.try_reserve(GUILD_ID, "t2")
     assert st == "ok"
 
@@ -533,7 +643,52 @@ def test_store_persists_across_instances(tmp_path, monkeypatch):
     monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
     s1 = ncs_mod.NotifyCooldownStore()
     s1.try_reserve(GUILD_ID, "t1")
-    s1.finish(GUILD_ID, "t1")
+    s1.finish(GUILD_ID, "t1", outcome="sent")
     s2 = ncs_mod.NotifyCooldownStore()
     st, _ = s2.try_reserve(GUILD_ID, "t1")
     assert st == "cooldown"
+
+
+def test_store_rate_limited_extends_until(tmp_path, monkeypatch):
+    """429 Retry-After 300 → until = now+300 и переживает рестарт."""
+    monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
+    base = time.time()
+    s1 = ncs_mod.NotifyCooldownStore()
+    s1.try_reserve(GUILD_ID, "t1", now=base)
+    until = s1.finish(GUILD_ID, "t1", outcome="rate_limited",
+                      retry_after=300.0, now=base)
+    assert until == base + 300.0
+    s2 = ncs_mod.NotifyCooldownStore()
+    st, ts = s2.try_reserve(GUILD_ID, "t1", now=base + 200)
+    assert st == "cooldown" and ts == base + 300.0
+    st, _ = s2.try_reserve(GUILD_ID, "t1", now=base + 301)
+    assert st == "ok"
+
+
+def test_store_finish_recomputes_until(tmp_path, monkeypatch):
+    """Отправка 70с: провизорный until истёк, finish ставит now+60."""
+    monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
+    base = time.time()
+    s = ncs_mod.NotifyCooldownStore()
+    s.try_reserve(GUILD_ID, "t1", now=base)          # until=base+60
+    until = s.finish(GUILD_ID, "t1", outcome="sent",
+                     now=base + 70)                  # +60 от финиша
+    assert until == base + 130
+    st, ts = s.try_reserve(GUILD_ID, "t1", now=base + 129)
+    assert st == "cooldown"
+    st, _ = s.try_reserve(GUILD_ID, "t1", now=base + 131)
+    assert st == "ok"
+
+
+def test_store_save_failure_fail_closed(tmp_path, monkeypatch):
+    """Ошибка записи JSON → try_reserve 'error', резерв откачен."""
+    monkeypatch.setattr(ncs_mod, "DATA_FILE", tmp_path / "n.json")
+    s = ncs_mod.NotifyCooldownStore()
+
+    def _boom(*a, **kw):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(ncs_mod, "atomic_write_json", _boom)
+    st, _ = s.try_reserve(GUILD_ID, "t1")
+    assert st == "error"
+    assert not s._inflight and not s._data
