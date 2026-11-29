@@ -384,7 +384,7 @@ _WORD_ATTEMPT_RE = re.compile(r"^[A-Za-zА-Яа-яЁё]+$")
 _KROK_ATTEMPT_RE = re.compile(
     r"^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё \-]*$")
 _HIST_ATTEMPT_RE = re.compile(
-    r"^[^\W_]+(?:[ .\-–—]+[^\W_]+)*$")
+    r"^[^\W_]+(?:[ .\-–—]+[^\W_]+)*\.?$")
 
 
 def _chat_attempt_shaped(game: str, text: str) -> bool:

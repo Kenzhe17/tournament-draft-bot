@@ -154,7 +154,7 @@ export interface ContentEntry {
   id: string; enabled: boolean; difficulty: string;
   category: string; word?: string; answer?: string;
   clue?: string; accepted?: string[]; question?: string;
-  source_refs?: string[];
+  explanation?: string; source_refs?: string[];
 }
 export const eventContentApi = {
   games: () => get<{ games: ContentGameStat[] }>("/api/event-content/games"),

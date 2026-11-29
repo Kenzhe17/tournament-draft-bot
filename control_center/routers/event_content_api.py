@@ -100,6 +100,7 @@ class EntryBody(BaseModel):
     accepted: list[str] | None = None
     # history_kz
     question: str | None = Field(default=None, max_length=500)
+    explanation: str | None = Field(default=None, max_length=400)
     source_refs: list[str] | None = None
     # общие
     category: str = Field(default="", max_length=100)
@@ -216,7 +217,7 @@ async def patch_entry(
         allowed.update({"clue", "word", "answer", "accepted"})
     else:
         allowed.update({"question", "answer", "accepted",
-                        "source_refs"})
+                        "explanation", "source_refs"})
     patch = {k: v for k, v in body.items() if k in allowed}
     if not patch:
         raise HTTPException(422, "nothing to update")
@@ -375,6 +376,8 @@ def _entry_from_body(body: EntryBody, game: str) -> dict[str, Any]:
         entry["question"] = body.question.strip()
         entry["answer"] = body.answer.strip()
         entry["accepted"] = body.accepted or [body.answer.strip()]
+        if body.explanation:
+            entry["explanation"] = body.explanation.strip()
         entry["source_refs"] = body.source_refs or ["control_center"]
         if not entry["id"]:
             from services import history_kz

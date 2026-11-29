@@ -566,6 +566,12 @@ def result_view(session: "_EventSession",
                       else f"Ответ: **{ans}**"))
     lines.append(prize_txt if kk else f"Награда: {prize_txt}")
     children.append(discord.ui.TextDisplay(content="\n".join(lines)))
+    if kk:
+        expl = str((session.config or {}).get(
+            "explanation") or "").strip()
+        if expl:
+            children.append(discord.ui.TextDisplay(
+                content=expl[:600]))
     children.append(_marker(f"se2res:{session.event_id}"))
 
     container = discord.ui.Container(
@@ -631,6 +637,11 @@ def final_view(session: "_EventSession",
         if ans:
             children.append(discord.ui.TextDisplay(
                 content=f"Дұрыс жауап: **{ans}**"))
+        expl = str((session.config or {}).get(
+            "explanation") or "").strip()
+        if expl:
+            children.append(discord.ui.TextDisplay(
+                content=expl[:600]))
         if not winners:
             children.append(discord.ui.TextDisplay(
                 content="Жеңімпаз жоқ"))

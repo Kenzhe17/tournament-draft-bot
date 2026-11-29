@@ -79,6 +79,7 @@ export default function EventContent() {
         ? editing.accepted : [editing.answer];
       body.source_refs = editing.source_refs?.length
         ? editing.source_refs : ["control_center"];
+      if (editing.explanation) body.explanation = editing.explanation;
     } else {
       body.answer = editing.answer;
       body.clue = editing.clue;
@@ -302,6 +303,11 @@ export default function EventContent() {
                     onChange={e => setEditing({ ...editing,
                       accepted: e.target.value.split(",")
                         .map(s => s.trim()).filter(Boolean) })} /></label>
+                <label>Объяснение (после ответа, необязательно)<br />
+                  <input style={{ width: "100%" }}
+                    value={editing.explanation ?? ""}
+                    onChange={e => setEditing({ ...editing,
+                      explanation: e.target.value })} /></label>
                 <label>Источники (через запятую)<br />
                   <input style={{ width: "100%" }}
                     value={(editing.source_refs ?? []).join(", ")}

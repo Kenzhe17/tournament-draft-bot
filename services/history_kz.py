@@ -81,6 +81,9 @@ def validate_catalog(data: Any) -> list[str]:
         if not isinstance(e.get('category'), str) or e['category'] not in CATEGORIES: errors.append(tag + ': invalid category')
         if type(e.get('enabled')) is not bool: errors.append(tag + ': invalid enabled')
         if not isinstance(e.get('source_refs'), list) or not e['source_refs'] or any(not isinstance(r,str) for r in e['source_refs']): errors.append(tag + ': missing source references')
+        expl = e.get('explanation')
+        if expl is not None and (not isinstance(expl, str) or not 1 <= len(expl.strip()) <= 400 or any(x in expl for x in ('<@','@everyone','@here','```'))):
+            errors.append(tag + ': invalid explanation')
     return errors
 
 
@@ -97,7 +100,8 @@ def make_config(entry: dict) -> dict:
     """Freeze selected entry; call only after durable PG reservation."""
     return {'answer_mode':'chat', 'content_id':entry['id'],
             'content_difficulty':entry['difficulty'], 'content_category':entry['category'],
-            'question':entry['question'], 'answer':entry['answer'], 'accepted':list(entry['accepted'])}
+            'question':entry['question'], 'answer':entry['answer'], 'accepted':list(entry['accepted']),
+            'explanation':str(entry.get('explanation') or '')}
 
 
 def public_question(config: dict) -> str:
