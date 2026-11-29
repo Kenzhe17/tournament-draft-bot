@@ -22,6 +22,7 @@ from models.br_tournament import (BRFormat, BRTournament, BRTournamentFormation,
 from storage.br_store import br_store
 from views import br_view
 from views.br_view import (BRCardView, PublishResultsButton,
+                           ResultsHomeButton, ResultsPageButton,
                            resume_pending_publish)
 from utils.design import compose
 
@@ -199,10 +200,12 @@ async def test_publish_edit_payload_has_final_buttons(patched_store):
     buttons = _buttons(view)
     labels = [b.label for b in buttons]
     cids = [b.custom_id for b in buttons]
-    # финальные кнопки: пагинация по картам + «Мой сквад»
+    # финальные кнопки: «Итоги» + пагинация по картам + «Мой сквад»
     assert "Мой сквад" in labels
+    assert "Итоги" in labels
     assert "◀" in labels and "▶" in labels
     assert any("br_rpage" in c for c in cids)
+    assert any("br_rhome" in c for c in cids)
     # «Комната» и «Управление» в публичном финале отсутствуют
     assert "Комната" not in labels
     assert "Управление" not in labels
@@ -904,3 +907,129 @@ def test_backup_script_excludes_backups_dir_and_manifest():
         encoding="utf-8")
     assert "--exclude" in script and "backups" in script
     assert '"$f" = "MANIFEST.txt"' in script
+
+
+# ---------------------------------------------------------------------------
+# Навигация по итогам: «Итоги» ↔ карты (hotfix br-results-navigation)
+# ---------------------------------------------------------------------------
+
+
+def _results_tournament(maps=2, fmt="squad"):
+    t = _collect_tournament(fmt=fmt, maps=maps)
+    t.phase = BRTournamentPhase.RESULTS
+    t.results_published = True
+    return t
+
+
+def _view_texts(view):
+    texts = []
+    for child in _walk(view):
+        content = getattr(child, "content", None)
+        if isinstance(content, str):
+            texts.append(content)
+    return texts
+
+
+@pytest.mark.asyncio
+async def test_results_navigation_maps_then_home(patched_store):
+    """Итоги → Карта 1 → Карта 2 → (зацикливание по картам) → Итоги."""
+    t = _results_tournament(maps=2)
+    patched_store["t"] = t
+    guild = FakeGuild({2: FakeChannel()})
+
+    # со сводки «Итоги» стрелка ▶ открывает карту 1
+    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
+    assert t.view_page == 0
+
+    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
+    assert t.view_page == 1
+
+    # ▶ с последней карты возвращает на первую — сводка (-1) не
+    # достигается стрелками
+    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
+    assert t.view_page == 0
+
+    # ◀ с первой карты — на последнюю
+    await ResultsPageButton(1, 2, t.id, -1).callback(_interaction(guild))
+    assert t.view_page == 1
+
+    # «Итоги» — единственный способ вернуться к общей таблице
+    inter = _interaction(guild)
+    await ResultsHomeButton(1, 2, t.id).callback(inter)
+    assert t.view_page == -1
+    texts = _view_texts(inter.response.edits[-1][1]["view"])
+    assert any("Итоги" in s for s in texts)
+    assert any("Таблица" in s for s in texts)
+
+
+@pytest.mark.asyncio
+async def test_results_navigation_home_then_map(patched_store):
+    """С карты 1 ◀ уходит на последнюю карту; «Итоги» → ▶ → карта 1."""
+    t = _results_tournament(maps=3)
+    t.view_page = 0
+    patched_store["t"] = t
+    guild = FakeGuild({2: FakeChannel()})
+
+    await ResultsPageButton(1, 2, t.id, -1).callback(_interaction(guild))
+    assert t.view_page == 2  # последняя карта, не сводка
+
+    await ResultsHomeButton(1, 2, t.id).callback(_interaction(guild))
+    assert t.view_page == -1
+
+    inter = _interaction(guild)
+    await ResultsPageButton(1, 2, t.id, 1).callback(inter)
+    assert t.view_page == 0
+    texts = _view_texts(inter.response.edits[-1][1]["view"])
+    assert any("Карта 1 из 3" in s for s in texts)
+
+
+@pytest.mark.asyncio
+async def test_results_navigation_single_map(patched_store):
+    """Турнир с 1 картой: ▶/◀ остаются на карте 0, «Итоги» работает."""
+    t = _results_tournament(maps=1)
+    patched_store["t"] = t
+    guild = FakeGuild({2: FakeChannel()})
+
+    await ResultsPageButton(1, 2, t.id, 1).callback(_interaction(guild))
+    assert t.view_page == 0
+    await ResultsPageButton(1, 2, t.id, -1).callback(_interaction(guild))
+    assert t.view_page == 0
+
+    await ResultsHomeButton(1, 2, t.id).callback(_interaction(guild))
+    assert t.view_page == -1
+
+
+@pytest.mark.asyncio
+async def test_results_buttons_blocked_for_non_org_on_test_tournament(
+        patched_store, monkeypatch):
+    """Навигация по итогам открыта всем — кроме тестовых турниров."""
+    monkeypatch.setattr(br_view, "is_org", lambda uid: uid == 999)
+    t = _results_tournament(maps=1)
+    t.is_test = True
+    patched_store["t"] = t
+    guild = FakeGuild({2: FakeChannel()})
+
+    inter = _interaction(guild, user_id=555)
+    await ResultsPageButton(1, 2, t.id, 1).callback(inter)
+    assert t.view_page == -1
+    assert inter.response.edits == []
+    assert any("тестовый турнир" in str(m[0][0]).lower()
+               for m in inter.response.messages)
+
+    inter2 = _interaction(guild, user_id=999)
+    await ResultsHomeButton(1, 2, t.id).callback(inter2)
+    assert t.view_page == -1
+    assert inter2.response.edits  # орг может листать
+
+
+@pytest.mark.asyncio
+async def test_results_solo_button_label_is_my_result(patched_store):
+    """На карточке итогов Solo-формата кнопка слота — «Мой результат»."""
+    t = _collect_tournament(fmt="solo", n_slots=12, maps=1)
+    t.phase = BRTournamentPhase.RESULTS
+    t.results_published = True
+    patched_store["t"] = t
+    view = BRCardView(1, 2, t)
+    labels = [b.label for b in _buttons(view)]
+    assert "Мой результат" in labels
+    assert "Мой слот" not in labels

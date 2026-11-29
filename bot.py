@@ -1240,6 +1240,18 @@ class TournamentBot(commands.Bot):
                     continue
                 await resume_pending_publish(fresh, self)
                 await sync_public_card(fresh, self)
+            # Архивные карточки итогов: обновить до актуального вида
+            # (кнопка «Итоги» и прочие правки навигации), message_id
+            # и опубликованные результаты не трогаем — только edit.
+            from models.br_tournament import BRTournamentPhase
+            for h in br_store.history():
+                if (h.phase in (BRTournamentPhase.RESULTS,
+                                BRTournamentPhase.COMPLETE)
+                        and h.message_id):
+                    try:
+                        await sync_public_card(h, self)
+                    except Exception as exc:
+                        logger.warning("BR archive card sync failed: %s", exc)
         except Exception as e:
             logger.error(f"BR card restore failed: {e}")
 

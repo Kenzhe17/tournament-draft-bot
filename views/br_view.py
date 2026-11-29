@@ -264,6 +264,15 @@ def my_slot_label(tournament: "BRTournament") -> str:
     return "Мой слот"
 
 
+def results_slot_label(tournament: "BRTournament | None") -> str:
+    """Метка кнопки слота на карточке итогов: у Solo — «Мой результат»."""
+    if tournament is None:
+        return "Мой слот"
+    if tournament.is_solo:
+        return "Мой результат"
+    return my_slot_label(tournament)
+
+
 def absent_label(tournament: "BRTournament") -> str:
     """Термин неучастия: Solo — «не участвовал», Duo/Squad — «не участвовала»."""
     return "не участвовал" if tournament.is_solo else "не участвовала"
@@ -432,32 +441,35 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
             desc = desc[:3900] + "\n…"
         return discord.Embed(
             title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | Итоги",
-            description=desc + "\n\nИспользуйте кнопки «По картам» для разбивки.",
+            description=desc + "\n\nНажмите ▶, чтобы посмотреть результаты по картам.",
             color=discord.Color.gold(),
         )
 
     # страница по картам: page = индекс карты (номер записи, не фаза)
     map_idx = page
     map_ru = MAP_NAMES_RU.get(tournament.get_map_name_for_index(map_idx), "")
-    rows = []
+    # Нумерованный список — только команды с реальным местом на карте;
+    # «не участвовала»/«нет данных» идут следом без сбивающей нумерации.
+    placed: list[tuple[int, str]] = []
+    rest: list[str] = []
     for i, slot in enumerate(tournament.teams):
         ne = tournament.get_team_stats_for_map(slot, map_idx)
         if ne is None:
-            rows.append((999, f"— {slot_label(slot, i)} — нет данных"))
+            rest.append(f"— {slot_label(slot, i)} — нет данных")
         elif ne["dns"]:
-            rows.append((500, f"{absent_label(tournament)} "
-                              f"{slot_label(slot, i)} (0:{ne['kills']})"))
+            rest.append(f"{absent_label(tournament)} "
+                        f"{slot_label(slot, i)} (0:{ne['kills']})")
         else:
-            rows.append((ne["place"], f"{ne['place']}. {slot_label(slot, i)} — {ne['kills']} киллов"))
-    rows.sort(key=lambda x: x[0])
-    body = "\n".join(r[1] for r in rows)
+            placed.append((ne["place"],
+                           f"{ne['place']}. {slot_label(slot, i)} — {ne['kills']} киллов"))
+    placed.sort(key=lambda x: x[0])
+    body = "\n".join([r[1] for r in placed] + rest)
     if len(body) > 3800:
         body = body[:3800] + "\n…"
     return discord.Embed(
         title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | По картам",
         description=(
-            f" **Карта {map_idx + 1} из {tournament.map_count} · {map_ru}**\n\n{body}\n\n"
-            "Кнопки ◀ ▶ листают карты."
+            f" **Карта {map_idx + 1} из {tournament.map_count} · {map_ru}**\n\n{body}"
         ),
         color=discord.Color.from_rgb(69, 69, 69),
     )
@@ -640,8 +652,8 @@ class BRCardView(View):
                                        tournament and my_slot_label(tournament)))
         elif phase in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
             self.add_item(ResultsPageButton(gid, cid, tid, -1))
-            self.add_item(MySlotButton(gid, cid, tid,
-                                       tournament and my_slot_label(tournament)))
+            self.add_item(ResultsHomeButton(gid, cid, tid))
+            self.add_item(MySlotButton(gid, cid, tid, results_slot_label(tournament)))
             self.add_item(ResultsPageButton(gid, cid, tid, 1))
 
         if phase not in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE,
@@ -1491,7 +1503,19 @@ class RenameSlotModal(Modal):
             await _respond(interaction,"Не удалось переименовать (уже использовано или нет прав).", ephemeral=True)
 
 
+async def _render_results_page(interaction: discord.Interaction,
+                               t: "BRTournament", page: int) -> None:
+    """Общий рендер навигации по итогам: view_page → embed → edit."""
+    t.view_page = page
+    br_store.set(t)
+    embed = final_embed(t, page)
+    await interaction.response.edit_message(
+        view=compose(embed, BRCardView(t.guild_id, t.channel_id, t)))
+
+
 class ResultsPageButton(Button):
+    """Стрелки ◀ ▶ — листают страницы карт (view_page 0..N-1)."""
+
     def __init__(self, guild_id: int, channel_id: int, tid: str, delta: int):
         super().__init__(style=discord.ButtonStyle.secondary,
                          label="◀" if delta < 0 else "▶",
@@ -1506,16 +1530,41 @@ class ResultsPageButton(Button):
         if not t or t.phase not in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
             await _respond(interaction,"Результаты недоступны.", ephemeral=True)
             return
+        if not player_allowed(interaction, t):
+            await _respond(interaction,
+                           "Это тестовый турнир — данные только для ведущих.",
+                           ephemeral=True)
+            return
         page = getattr(t, "view_page", -1)
-        # -1 = сводка; 0..N-1 = карты; листаем по кругу
+        # -1 = сводка; 0..N-1 = карты; стрелки ходят только по картам
         if self.delta > 0:
-            page = 0 if page >= t.map_count - 1 else page + 1
+            page = 0 if page >= t.map_count - 1 else max(page + 1, 0)
         else:
             page = t.map_count - 1 if page <= 0 else page - 1
-        t.view_page = page
-        br_store.set(t)
-        embed = final_embed(t, page)
-        await interaction.response.edit_message(view=compose(embed, BRCardView(t.guild_id, t.channel_id, t)))
+        await _render_results_page(interaction, t, page)
+
+
+class ResultsHomeButton(Button):
+    """Кнопка «Итоги» — возврат к сводной таблице (view_page = -1)."""
+
+    def __init__(self, guild_id: int, channel_id: int, tid: str):
+        super().__init__(style=discord.ButtonStyle.primary, label="Итоги",
+                         custom_id=_cid("br_rhome", guild_id, channel_id, tid))
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.tid = tid
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        t = get_bound(self.guild_id, self.channel_id, self.tid)
+        if not t or t.phase not in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
+            await _respond(interaction,"Результаты недоступны.", ephemeral=True)
+            return
+        if not player_allowed(interaction, t):
+            await _respond(interaction,
+                           "Это тестовый турнир — данные только для ведущих.",
+                           ephemeral=True)
+            return
+        await _render_results_page(interaction, t, -1)
 
 
 # ---------- орг-меню ----------
