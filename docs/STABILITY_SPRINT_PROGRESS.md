@@ -38,3 +38,18 @@ WIP викторины истории КЗ сохранён в `wip/events-histo
 - [x] Сохранён WIP викторины в wip/events-history-kz-preserved
 - [x] Создан integration worktree
 - [ ] Интеграция P0/P1
+
+## Интегрировано (коммиты)
+
+- PR #37 audit/p0-final-winner — confirm_final_winner валидация (clean merge)
+- PR #41 fix/classic-tournament-create-10062 — early ACK/defer (clean)
+- PR #38 fix/banner-ddl-lock — advisory lock DDL (clean)
+- PR #39 fix/owner-only-admin-cmds — owner-only rep/banner (clean)
+- PR #34 fix/access-hardening — fail-closed access (clean)
+- PR #33 fix/journal-resilience — CONFLICT разрешён: версия PR + сохранён _bg_gate/_note_rate_limit hotfix; 156 тестов green
+- PR #58 + feat/events-compact-ui — объединены (compact UI уже содержит #58); 151 тест green
+- PR #59 feat/voice-control-redesign — clean; 92 теста green
+- PR #42 fix/classic-room-card-cleanup — clean
+- PR #40 fix/classic-tournament-nickname-cleanup — CONFLICT: br_view.py переписан (BRTournament/slots, captain_id вместо имён); портировано через clean_user_name/_public_name → clean_tournament_nickname; captain по имени неактуален (идентификация по Discord ID)
+- PR #35 feat/cashcup-isolated-test + PR #36 feat/cashcup-public — CONFLICT: isolated-test является superset; public оставлен через docs; CASHCUP_TEST_ENABLED/CASHCUP_*_CHANNEL_ID по умолчанию выключены
+- PR #32 feat/cashcup-alert — clean; 96 cashcup тестов green
