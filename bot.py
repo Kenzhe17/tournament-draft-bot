@@ -580,6 +580,15 @@ class TournamentBot(commands.Bot):
         except Exception as exc:
             logger.warning("Room card view registration failed: %s", exc)
 
+        # BR Room System 2.0: persistent DynamicItem кнопки «ID»
+        # на публичных карточках «Комната открыта».
+        try:
+            from services.br_rooms import BrRoomTemplateView
+
+            self.add_view(BrRoomTemplateView())
+        except Exception as exc:
+            logger.warning("BR room view registration failed: %s", exc)
+
         # Кнопки «Подать/Отозвать заявку» на панели ротации доступа.
         try:
             from views.access_panel import AccessPanelView
@@ -1295,6 +1304,17 @@ class TournamentBot(commands.Bot):
                     logger.warning("BR archive card sync failed: %s", exc)
         except Exception as e:
             logger.error(f"BR card restore failed: {e}")
+
+        # BR Room System 2.0: дочистить pending_delete карточек
+        # комнат, удалить дубликаты, синхронизировать роль
+        # уведомлений. Новых сообщений/пингов не создаёт.
+        try:
+            from services.br_rooms import reconcile_room_state
+            room_stats = await reconcile_room_state(self)
+            if any(room_stats.values()):
+                logger.info("BR room reconcile: %s", room_stats)
+        except Exception as e:
+            logger.error(f"BR room reconcile failed: {e}")
 
         # Squad Hub 2.0: восстановить persistent views публичной
         # карточки и рекрутинговых карточек команд, создать карточку
