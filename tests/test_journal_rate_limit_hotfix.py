@@ -261,3 +261,168 @@ async def test_find_card_message_uses_scan_limit():
     await jn._find_card_message(_Ch(), None, ["x"],
                                 scan_limit=jn._HISTORY_SCAN_DEEP)
     assert seen["limit"] == jn._HISTORY_SCAN_DEEP == 500
+
+
+# ---------------------------------------------------------------------------
+# 5. Интеграционная регрессия: конкурентные recovery tasks + mock clock
+# ---------------------------------------------------------------------------
+
+
+class _MockClock:
+    """Mock monotonic + instant asyncio.sleep.
+
+    Патчим time.monotonic (jn.time — тот же модуль) и
+    asyncio.sleep: ожидание «проходит» мгновенно, но часы
+    идут вперёд на запрошенную величину — реальные 300–900с
+    не ждём. loop.time()discord.py использует time.monotonic,
+    поэтому scheduling остаётся согласованным.
+    """
+
+    def __init__(self, monkeypatch, start: float = 1000.0):
+        self.now = start
+        self._real_sleep = asyncio.sleep
+        monkeypatch.setattr(time, "monotonic", lambda: self.now)
+
+        async def _fake_sleep(delay, *a, **kw):
+            self.now += max(0.0, float(delay))
+            await self._real_sleep(0)
+        monkeypatch.setattr(asyncio, "sleep", _fake_sleep)
+
+
+async def _concurrent_permits(clock: _MockClock, discord_call,
+                              n: int = 3):
+    """n «recovery tasks»: async with _bg_permit → discord_call.
+
+    discord_call(i) записывает (i, clock.now) и для i==0
+    бросает RateLimited/HTTPException — остальные НЕ должны
+    обратиться к Discord до окончания cooldown.
+    """
+    calls: list[tuple[int, float]] = []
+
+    async def _op(i: int):
+        async with jn._bg_permit():
+            calls.append((i, clock.now))
+            return await discord_call(i)
+
+    results = await asyncio.gather(
+        *(_op(i) for i in range(n)), return_exceptions=True)
+    return calls, results
+
+
+@pytest.mark.asyncio
+async def test_concurrent_tasks_wait_full_cooldown_ratelimited(
+        monkeypatch):
+    """3 задачи одновременно; первая → RateLimited(300):
+    задачи, ещё не отправившие запрос, молчат до cooldown."""
+    clock = _MockClock(monkeypatch)
+    jn._note_rate_limit  # noqa: B018 — fixture уже сбросил state
+
+    async def _discord(i: int):
+        if i == 0:
+            raise discord.RateLimited(300.0)
+        return "ok"
+
+    calls, results = await _concurrent_permits(clock, _discord)
+
+    assert len(calls) == 3
+    first_t = calls[0][1]
+    # Остальные обращения — только после ~300с cooldown.
+    for _, t in calls[1:]:
+        assert t - first_t >= 299.0, \
+            f"call at +{t - first_t:.1f}s — до окончания cooldown!"
+    # Первая задача получила RateLimited → retryable-ошибка
+    # или проброс наружу (gather зафиксировал).
+    assert any(isinstance(r, discord.RateLimited) for r in results)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_tasks_wait_full_cooldown_http429(
+        monkeypatch):
+    """То же через HTTPException 429 + Retry-After header = 900."""
+    clock = _MockClock(monkeypatch)
+
+    async def _discord(i: int):
+        if i == 0:
+            raise _http_429(900.0)
+        return "ok"
+
+    calls, results = await _concurrent_permits(clock, _discord)
+
+    assert len(calls) == 3
+    first_t = calls[0][1]
+    for _, t in calls[1:]:
+        assert t - first_t >= 899.0, \
+            f"call at +{t - first_t:.1f}s — cooldown 900 не соблюдён!"
+    assert any(isinstance(r, discord.HTTPException) for r in results)
+
+
+@pytest.mark.asyncio
+async def test_full_path_send_or_edit_to_schedule_retry(
+        monkeypatch):
+    """Полный путь: Discord-вызов → permit ловит RateLimited →
+    _note_rate_limit → _RetryableJournalError.retry_after →
+    _schedule_retry → set_retry delay ≥ retry_after."""
+    clock = _MockClock(monkeypatch)
+    js = tj._FakeJournalStore()
+    ch = tj._FakeChannel(555)
+
+    async def _boom(*a, **kw):
+        raise discord.RateLimited(900.0)
+    ch.send = _boom
+
+    monkeypatch.setattr(jn, "journal_store", js)
+    monkeypatch.setattr(jn, "_EDIT_TS", {})
+    monkeypatch.setattr(jn, "_SIG_CACHE", {})
+    monkeypatch.setattr(jn, "_VERIFY_TS", {})
+    monkeypatch.setattr(jn, "_RECOVERY_HEAP", [])
+    monkeypatch.setattr(jn, "_RECOVERY_QUEUED", set())
+    monkeypatch.setattr(jn, "_RETRY_ATTEMPTS", {})
+    monkeypatch.setattr(jn, "_RECOVERY_STATS", {})
+    monkeypatch.setattr(jn, "_PENDING_LAST_SCHEDULE", {})
+
+    tid = "1_1000"
+    js.mains[tid] = {
+        "id": 1, "guild_id": 1, "channel_id": 2,
+        "tournament_id": tid, "journal_no": 1,
+        "sync_status": "processing", "retry_count": 0,
+        "next_attempt_at": None, "pending_components": "",
+    }
+
+    # 1) Discord-вызов внутри permit → RateLimited
+    with pytest.raises(jn._RetryableJournalError) as ei:
+        await jn._send_or_edit(
+            ch, message_id=0,
+            view=jn.build_main_card(
+                None, {"tournament_id": tid, "journal_no": 1}),
+            sig_key=1)
+    assert getattr(ei.value, "retry_after", None) == 900.0
+
+    # 2) Общий cooldown активирован permit'ом (централизованно)
+    assert jn._BG_PAUSE_UNTIL > clock.now + 890.0
+
+    # 3) Планирование повтора — полная задержка Discord
+    result = await jn._schedule_retry(tid, ei.value)
+    assert result == "retry_wait"
+    main = js.mains[tid]
+    delay = main["next_attempt_at"] - time.time()
+    assert delay >= 890.0, f"persisted delay={delay}"
+
+
+@pytest.mark.asyncio
+async def test_permit_releases_semaphore_on_error(monkeypatch):
+    """После исключения внутри permit семафор освобождён —
+    следующие вызовы не блокируются навсегда."""
+    clock = _MockClock(monkeypatch)
+    calls = []
+
+    async def _discord(i):
+        calls.append(i)
+        if i == 0:
+            raise discord.RateLimited(0.2)
+        return "ok"
+
+    calls_list, results = await _concurrent_permits(
+        clock, _discord, n=2)
+    # 0.2с cooldown — обе задачи в итоге выполнились.
+    assert len(calls_list) == 2
+    assert sum(1 for r in results if isinstance(r, str)) == 1

@@ -204,10 +204,12 @@ _BG_SEM = asyncio.Semaphore(2)
 _BG_MIN_INTERVAL = 0.4          # сек между Discord-вызовами журнала
 _BG_NEXT_AT = 0.0               # monotonic: не раньше этого момента
 _BG_PAUSE_UNTIL = 0.0           # monotonic: пауза после 429
-# Discord Retry-After может достигать ~300с (observed 298s):
-# потолок обязан покрывать реальные значения, иначе журнал
-# продолжает долбить API каждые 60с и сжигает retry-попытки.
-_BG_MAX_PAUSE = 600.0
+# Discord Retry-After обязан соблюдаться ПОЛНОСТЬЮ: занижение
+# (бывший потолок 60с) заставляло журнал долбить API и сжигать
+# retry-попытки. Потолок — только защита от абсурдных значений
+# (>6ч), реальные retry_after Discord (секунды–десятки минут)
+# не усекаются.
+_BG_MAX_PAUSE = 6 * 3600.0
 
 
 @asynccontextmanager
@@ -229,7 +231,16 @@ async def _bg_permit():
                 break
             await asyncio.sleep(wait)
         _BG_NEXT_AT = time.monotonic() + _BG_MIN_INTERVAL
-        yield
+        try:
+            yield
+        except Exception as exc:
+            # Любой Discord-вызов под permit, вернувший
+            # 429/RateLimited, обязан активировать общий
+            # cooldown — централизованно, до освобождения
+            # semaphore. CancelledError (BaseException) сюда
+            # не попадает и не подавляется.
+            _note_rate_limit(exc)
+            raise
 
 
 async def _bg_gate() -> None:
@@ -1090,7 +1101,6 @@ async def _send_or_edit(
         raise _PermanentJournalError(f"Discord 404: {exc}") from exc
     except discord.HTTPException as exc:
         status = getattr(exc, "status", None)
-        retry_after = getattr(exc, "retry_after", None)
         if status == 429 or (status is not None and status >= 500):
             if status == 429 and entry_id and component:
                 # 429 — запрос отклонён до обработки:
@@ -1098,8 +1108,7 @@ async def _send_or_edit(
                 await _clear_pending_safe(entry_id, component)
             logger.info("journal: send/edit retryable %s: %s",
                         status, exc)
-            err = _RetryableJournalError(f"Discord {status}: {exc}")
-            err.retry_after = retry_after  # type: ignore[attr-defined]
+            err = _retryable(exc, f"Discord {status}: ")
             err.certain_absent = (status == 429)  # type: ignore[attr-defined]
             raise err from exc
         if entry_id and component:
@@ -1205,9 +1214,7 @@ async def _ensure_thread(
         if status == 429 or (status is not None and status >= 500):
             logger.info("journal: create_thread retryable %s: %s",
                         status, exc)
-            err = _RetryableJournalError(f"Discord {status}: {exc}")
-            err.retry_after = getattr(exc, "retry_after", None)  # type: ignore[attr-defined]
-            raise err from exc
+            raise _retryable(exc, f"Discord {status}: ") from exc
         if status in (403, 404) or code == 50001:
             logger.warning("journal: create_thread permanent "
                            "%s/%s: %s", status, code, exc)
@@ -1813,6 +1820,13 @@ async def _poll_deferred_retries() -> int:
             if getattr(na, "tzinfo", None) is None:
                 na = na.replace(tzinfo=timezone.utc)
             delay = max(0.0, (na - now).total_seconds())
+        # retry_count персистентен в PG — восстанавливаем
+        # счётчик попыток, иначе рестарт обнуляет лимит и
+        # «вечные» retry_wait получают новый цикл из 10 попыток.
+        rc = row.get("retry_count")
+        if rc:
+            _RETRY_ATTEMPTS[tid] = max(
+                _RETRY_ATTEMPTS.get(tid, 0), int(rc))
         schedule_recovery(tid, delay=delay)
         scheduled += 1
     return scheduled
