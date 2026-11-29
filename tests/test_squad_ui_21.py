@@ -99,7 +99,9 @@ async def test_join_hint_and_button_for_password_team():
 
 
 @pytest.mark.asyncio
-async def test_join_button_disabled_for_closed_recruiting():
+async def test_join_button_enabled_for_closed_recruiting():
+    """3.0: кнопка «Вступить» всегда активна — закрытый набор
+    обрабатывается приватным сообщением в обработчике."""
     team = _team(join_mode=JOIN_OPEN, recruiting=False)
     from views.team_recruit_view import render_recruit_card
     view = await render_recruit_card(None, team, {"avg_sr": None})
@@ -107,7 +109,7 @@ async def test_join_button_disabled_for_closed_recruiting():
     assert "Набор закрыт" in text
     join = [b for b in _buttons(view)
             if "rec:join" in (b.custom_id or "")]
-    assert join and join[0].disabled is True
+    assert join and join[0].disabled is False
 
 
 # ----------------------------------------------------------------------
@@ -127,9 +129,14 @@ async def test_public_card_has_no_duplicate_header():
                   if not l.lstrip().startswith("> ###")]
     assert all(not l.lstrip().startswith("#") for l in body_lines)
     assert "Состав:** 1/4" in text
-    assert "свободное место" in text
-    assert "капитан" in text                # маркер капитана
+    assert "Свободное место" in text
+    assert "♛" in text                      # маркер капитана
     assert "Вступление:" in text
+    # три кнопки публичной карточки 3.0
+    ids = [b.custom_id or "" for b in _buttons(view)]
+    assert any("rec:join:" in c for c in ids)
+    assert any("rec:view:" in c for c in ids)
+    assert any("rec:leave:" in c for c in ids)
 
 
 @pytest.mark.asyncio
@@ -167,7 +174,9 @@ class _FakeResponse:
         self.edited = []
         self.followups = []
 
-    async def send_message(self, **kw):
+    async def send_message(self, *a, **kw):
+        if a:
+            kw = {**kw, "content": a[0]}
         self.sent.append(kw)
 
     async def edit_message(self, **kw):
@@ -290,14 +299,16 @@ async def test_member_join_button_opens_ephemeral_panel(
     inter.guild = guild
     inter.data = {"custom_id": f"squad:rec:view:{team.team_id}"}
     await trv.handle_recruit_view(inter)
-    assert sent_panel == [team.team_id]
+    # 3.0: «Управление» доступно только капитану — участнику отказ.
+    assert sent_panel == []
     assert inter.response.edited == []
+    assert any("капитан" in str(s) for s in inter.response.sent)
 
     inter2 = _fake_interaction(ephemeral_msg=False, uid=5)
     inter2.guild = guild
     inter2.data = {"custom_id": f"squad:rec:join:{team.team_id}"}
     await trv.handle_recruit_join(inter2)
-    assert sent_panel == [team.team_id, team.team_id]
+    assert sent_panel == [team.team_id]
     assert inter2.response.edited == []
 
 
@@ -659,5 +670,5 @@ async def test_escaping_nicknames_in_card():
     team.members = [1]
     from views.team_recruit_view import card_lines
     lines = await card_lines(guild, team, {"avg_sr": None})
-    roster = [l for l in lines if l.startswith("01.")]
-    assert roster and "\\*evil\\*" in roster[0]
+    roster = [l for l in lines if "\\*evil\\*" in l]
+    assert roster
