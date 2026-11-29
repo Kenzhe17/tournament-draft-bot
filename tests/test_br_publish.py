@@ -25,7 +25,6 @@ from views import br_view
 from views.br_view import (BRCardView, PublishResultsButton,
                            ResultsHomeButton, ResultsPageButton,
                            resume_pending_publish)
-from utils.design import compose
 
 
 # ---------------------------------------------------------------------------
@@ -197,20 +196,23 @@ async def test_publish_edit_payload_has_final_buttons(patched_store):
     await btn.callback(inter)
 
     assert len(channel.message.edits) == 1
-    view = channel.message.edits[0]["view"]
+    edit = channel.message.edits[0]
+    view = edit["view"]
+    # BR Results 2.0: публичная карточка — Components V2 LayoutView
+    # с единственной кнопкой «Результаты по картам» (persistent
+    # DynamicItem brmapres:<gid>:<cid>:<tid>).
+    assert isinstance(view, discord.ui.LayoutView)
     buttons = _buttons(view)
     labels = [b.label for b in buttons]
     cids = [b.custom_id for b in buttons]
-    # финальные кнопки: «Итоги» + пагинация по картам + «Мой сквад»
-    assert "Мой сквад" in labels
-    assert "Итоги" in labels
-    assert "◀" in labels and "▶" in labels
-    assert any("br_rpage" in c for c in cids)
-    assert any("br_rhome" in c for c in cids)
-    # «Комната» и «Управление» в публичном финале отсутствуют
-    assert "Комната" not in labels
-    assert "Управление" not in labels
-    assert not any("br_room" in c or "br_org_menu" in c for c in cids)
+    assert labels == ["Результаты по картам"]
+    assert cids == [f"brmapres:1:2:{t.id}"]
+    am = edit["allowed_mentions"]
+    assert am is not None and not (am.everyone or am.users or am.roles)
+    # «Комната», «Управление» и legacy-пагинация в публичном финале
+    # отсутствуют (навигация по картам — в ephemeral-карточке).
+    assert not any("br_room" in c or "br_org_menu" in c
+                   or "br_rpage" in c or "br_rhome" in c for c in cids)
     # состояние закоммичено: RESULTS + снимок в архивном объекте
     assert t.phase == BRTournamentPhase.RESULTS
     assert t.results_published and t.results_snapshot is not None
@@ -302,11 +304,11 @@ async def test_resume_pending_publish_after_restart(patched_store):
     assert ok
     assert t.phase == BRTournamentPhase.RESULTS
     assert len(channel.message.edits) == 1
-    # payload — финальные кнопки
+    # payload — финальная CV2-карточка с кнопкой итогов
     buttons = _buttons(channel.message.edits[0]["view"])
     labels = [b.label for b in buttons]
-    assert "Мой сквад" in labels and "Комната" not in labels
-    assert "Управление" not in labels
+    assert labels == ["Результаты по картам"]
+    assert not any("Комната" in l or "Управление" in l for l in labels)
 
 
 @pytest.mark.asyncio

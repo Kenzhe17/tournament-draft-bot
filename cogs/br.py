@@ -353,8 +353,9 @@ async def _refresh_card(interaction: discord.Interaction, tournament) -> None:
         if not channel:
             return
         message = await channel.fetch_message(tournament.message_id)
-        embed = public_embed(tournament)
-        await message.edit(view=compose(embed, BRCardView(tournament.guild_id, tournament.channel_id, tournament)))
+        from views.br_view import render_public
+        embed, view = await render_public(tournament)
+        await message.edit(view=compose(embed, view))
     except Exception as exc:
         logger.warning("BR refresh card failed: %s", exc)
 

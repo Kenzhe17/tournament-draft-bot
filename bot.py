@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 # Версия layout публичной карточки итогов BR: архивные карточки
 # перерисовываются на on_ready только если их версия устарела.
-BR_RESULTS_CARD_VERSION = 1
+BR_RESULTS_CARD_VERSION = 2
 
 
 # ---------------------------------------------------------------------------
@@ -587,6 +587,17 @@ class TournamentBot(commands.Bot):
             self.add_view(RoomCardTemplateView())
         except Exception as exc:
             logger.warning("Room card view registration failed: %s", exc)
+
+        # BR Results 2.0: persistent DynamicItem кнопок итогов —
+        # «Результаты по картам» и ephemeral-навигация по картам.
+        # Dispatch по custom_id brmapres/brmapnav/brmapsel — работает
+        # для активных, архивных и старых опубликованных карточек.
+        try:
+            from views.br_results_view import (BRMapNavBtn, BRMapResultsBtn,
+                                               BRMapSelBtn)
+            self.add_dynamic_items(BRMapResultsBtn, BRMapNavBtn, BRMapSelBtn)
+        except Exception as exc:
+            logger.warning("BR results dynamic items failed: %s", exc)
 
         # Кнопки «Подать/Отозвать заявку» на панели ротации доступа.
         try:

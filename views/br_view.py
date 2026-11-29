@@ -97,6 +97,7 @@ async def _respond(interaction: discord.Interaction, content=None, **kwargs) -> 
     ephemeral.
     """
     kwargs.setdefault("ephemeral", True)
+    kwargs.setdefault("allowed_mentions", discord.AllowedMentions.none())
     if interaction.response.is_done():
         await interaction.followup.send(content, **kwargs)
     else:
@@ -481,9 +482,14 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
 async def render_public(tournament: "BRTournament"):
     """(embed, view) для публичной карточки."""
     view = BRCardView(tournament.guild_id, tournament.channel_id, tournament)
-    page = getattr(tournament, "view_page", -1)
-    if tournament.phase in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE) and page >= 0:
-        return final_embed(tournament, page), view
+    if tournament.phase in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
+        # BR Results 2.0: компактная CV2-карточка итогов (embed=None —
+        # compose вернёт LayoutView как есть). Публичной пагинации
+        # по картам больше нет — она переехала в ephemeral-карточку;
+        # legacy view_page>=0 обслуживается старыми кнопками через
+        # _render_results_page и не влияет на сводку.
+        from views.br_results_view import build_public_results_layout
+        return None, build_public_results_layout(tournament)
     return public_embed(tournament), view
 
 
@@ -2624,10 +2630,10 @@ async def _edit_final_card(t: "BRTournament", guild) -> bool:
         if channel is None:
             return False
         message = await channel.fetch_message(t.message_id)
-        embed = final_embed(t)  # calculate_final_results → снимок
-        view = BRCardView(t.guild_id, t.channel_id, t,
-                          as_phase=BRTournamentPhase.RESULTS)
-        await message.edit(view=compose(embed, view))
+        from views.br_results_view import build_public_results_layout
+        await message.edit(
+            view=build_public_results_layout(t),
+            allowed_mentions=discord.AllowedMentions.none())
         return True
     except Exception as exc:
         logger.warning("BR publish: Discord edit failed: %s", exc)
