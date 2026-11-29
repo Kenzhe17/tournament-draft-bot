@@ -94,6 +94,18 @@ class A:
     MM_RESULT_CONFIRM = "mm.result_confirm"
     # Магазин
     SHOP_NICKNAME_CHANGE = "shop.nickname_change"
+    # BR
+    BR_CREATE = "br.create"
+    BR_START = "br.start"
+    BR_BEGIN_GAMES = "br.begin_games"
+    BR_KICK = "br.kick"
+    BR_ROOM_SET = "br.room_set"
+    BR_RESULT_SUBMIT = "br.result_submit"
+    BR_RESULT_EDIT = "br.result_edit"
+    BR_RESULT_BATCH = "br.result_batch"
+    BR_PUBLISH = "br.publish"
+    BR_CANCEL = "br.cancel"
+    BR_DELETE = "br.delete"
     # Ротация доступа
     ACCESS_ROTATE = "access.rotate"
     ACCESS_JOIN = "access.join"

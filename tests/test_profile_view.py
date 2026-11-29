@@ -137,6 +137,23 @@ def _find_buttons(components):
     return found
 
 
+def _find_separators(components):
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == 14:
+                found.append(node)
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item)
+
+    walk(components)
+    return found
+
+
 def _joined(view) -> str:
     return "\n".join(_all_texts(view.to_components()))
 
@@ -196,8 +213,12 @@ async def test_full_stats_50_matches_new_format(monkeypatch):
     assert "30 побед" in joined
     assert "20 поражений" in joined
     assert "6 AVG Kills · 15 Max Kills" in joined
-    # два разделителя
-    assert joined.count("────────────────") == 2
+    # текстовых линий-разделителей нет — только нативные Separator
+    assert "─" not in joined
+    # 3 Separator: линия под заголовком + 2 между блоками тела
+    seps = _find_separators(view.to_components())
+    assert len(seps) == 3
+    assert all(s.get("divider") is True for s in seps)
     # экономика одной строкой
     assert "777" in joined and "5 REP" in joined
     # персональные данные

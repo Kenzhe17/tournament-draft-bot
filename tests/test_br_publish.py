@@ -176,7 +176,10 @@ def patched_store(monkeypatch):
     monkeypatch.setattr(br_store, "get_any", _get)
     monkeypatch.setattr(br_store, "history", lambda: [])
     monkeypatch.setattr(br_store, "set", lambda t: state["sets"].append(t))
-    monkeypatch.setattr(br_view, "is_org", lambda uid: True)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: True)
+    from unittest.mock import AsyncMock
+    from services import tournament_audit_service as audit_svc
+    monkeypatch.setattr(audit_svc, "record_interaction", AsyncMock())
     return state
 
 
@@ -470,8 +473,9 @@ async def test_test_tournament_join_blocked_for_non_org(patched_store,
 
     monkeypatch.setattr(vac_service, "check_vac",
                         lambda *a, **k: _noop())
-    # is_org: только uid=999 — «владелец»
-    monkeypatch.setattr(br_view, "is_org", lambda uid: uid == 999)
+    # can_manage_br: только uid=999 — «владелец»
+    monkeypatch.setattr(br_view, "can_manage_br",
+                            lambda user, guild=None: getattr(user, "id", user) == 999)
 
     t = _registration_tournament(is_test=True)
     patched_store["t"] = t
@@ -502,7 +506,7 @@ async def test_regular_tournament_join_allowed_for_players(patched_store,
     from views.br_view import JoinLeaveButton
 
     monkeypatch.setattr(vac_service, "check_vac", lambda *a, **k: _noop())
-    monkeypatch.setattr(br_view, "is_org", lambda uid: False)
+    monkeypatch.setattr(br_view, "can_manage_br", lambda user, guild=None: False)
 
     t = _registration_tournament(is_test=False)
     patched_store["t"] = t
@@ -1004,7 +1008,8 @@ async def test_results_navigation_single_map(patched_store):
 async def test_results_buttons_blocked_for_non_org_on_test_tournament(
         patched_store, monkeypatch):
     """Навигация по итогам открыта всем — кроме тестовых турниров."""
-    monkeypatch.setattr(br_view, "is_org", lambda uid: uid == 999)
+    monkeypatch.setattr(br_view, "can_manage_br",
+                            lambda user, guild=None: getattr(user, "id", user) == 999)
     t = _results_tournament(maps=1)
     t.is_test = True
     patched_store["t"] = t
