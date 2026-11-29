@@ -1,0 +1,90 @@
+"""Персистентные обязательства по удалению карточек комнат BR.
+
+Отдельный JSON-store: обязательства переживают удаление/архивацию
+записи турнира (purge) и рестарт бота. Ключ — message_id.
+
+Запись добавляется при любой неудаче удаления карточки комнаты
+(publish flush, cleanup, purge). Снятие — после успешного delete
+или NotFound. Не содержит секретов (ID/пароль комнат).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+from pathlib import Path
+from typing import Any
+
+from config import DATA_DIR
+from storage.json_atomic import atomic_write_json
+
+logger = logging.getLogger(__name__)
+
+BR_ROOM_PENDING_FILE = DATA_DIR / "br_room_pending.json"
+
+
+class BRRoomPendingStore:
+    """message_id -> {guild_id, channel_id, tournament_id, reason,
+    created_at, attempts}."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        self._path = path or BR_ROOM_PENDING_FILE
+        self._items: dict[str, dict[str, Any]] = {}
+        self._load()
+
+    # ---------- internal ----------
+
+    def _load(self) -> None:
+        try:
+            if not self._path.exists():
+                return
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                self._items = {
+                    str(k): v for k, v in raw.items()
+                    if isinstance(v, dict)
+                }
+        except Exception as exc:  # noqa: BLE001
+            logger.error("BR room pending load failed: %s", exc)
+            self._items = {}
+
+    def _save(self) -> None:
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_json(self._path, self._items)
+        except Exception as exc:  # noqa: BLE001
+            logger.error("BR room pending save failed: %s", exc)
+
+    # ---------- api ----------
+
+    def add(self, guild_id: int, channel_id: int, tournament_id: str,
+            message_id: int, reason: str = "room_card") -> None:
+        key = str(int(message_id))
+        self._items[key] = {
+            "guild_id": int(guild_id),
+            "channel_id": int(channel_id),
+            "tournament_id": str(tournament_id),
+            "reason": reason,
+            "created_at": time.time(),
+            "attempts": 0,
+        }
+        self._save()
+
+    def remove(self, message_id: int) -> None:
+        if self._items.pop(str(int(message_id)), None) is not None:
+            self._save()
+
+    def touch_attempt(self, message_id: int) -> None:
+        item = self._items.get(str(int(message_id)))
+        if item is not None:
+            item["attempts"] = int(item.get("attempts") or 0) + 1
+            self._save()
+
+    def all(self) -> list[dict[str, Any]]:
+        return list(self._items.values())
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
+br_room_pending = BRRoomPendingStore()

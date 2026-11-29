@@ -380,6 +380,10 @@ async def test_room_modal_rechecks_permissions(store, patched_ids,
                                       "publication_id": "pub1"})
     monkeypatch.setattr(br_rooms, "check_notify_role",
                         AsyncMock(return_value=(True, "")))
+    monkeypatch.setattr(br_rooms, "sync_notify_roles_for_tournament",
+                        AsyncMock(return_value={
+                            "granted": 0, "revoked": 0,
+                            "skipped": 0, "errors": 0}))
     monkeypatch.setattr(br_rooms, "publish_room_card", publish)
 
     modal = BRRoomDataModal(GUILD_ID, CHANNEL_ID, "tid-x")

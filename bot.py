@@ -1204,6 +1204,40 @@ class TournamentBot(commands.Bot):
             except Exception as e:
                 logger.error(f"Birthday greetings error for guild {guild.id}: {e}", exc_info=True)
 
+    def _start_br_room_sweeper(self) -> None:
+        """Фоновая задача периодического BR room recovery.
+
+        on_ready может вызываться повторно (reconnect/resume) —
+        задача создаётся один раз. Интервал растёт при ошибках
+        Discord API (5 мин → до часа), повторных пингов не шлёт:
+        recovery принимает уже отправленные карточки.
+        """
+        if getattr(self, "_br_room_sweeper", None) is not None:
+            return
+
+        async def _loop() -> None:
+            fails = 0
+            while True:
+                interval = min(300 * (2 ** min(fails, 3)), 3600)
+                await asyncio.sleep(interval)
+                try:
+                    from services.br_rooms import reconcile_room_state
+                    stats = await reconcile_room_state(self)
+                    if stats.get("errors"):
+                        fails += 1
+                    else:
+                        fails = 0
+                    if any(v for k, v in stats.items()
+                           if k != "errors"):
+                        logger.info("BR room sweeper: %s", stats)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001
+                    fails += 1
+                    logger.error("BR room sweeper failed: %s", exc)
+
+        self._br_room_sweeper = self.loop.create_task(_loop())
+
     async def on_ready(self) -> None:
         import os
         commit = (
@@ -1323,6 +1357,14 @@ class TournamentBot(commands.Bot):
                 logger.info("BR room reconcile: %s", room_stats)
         except Exception as e:
             logger.error(f"BR room reconcile failed: {e}")
+
+        # BR Room System 2.0: периодический recovery — pending
+        # удаления карточек, pending публикации, роли уведомлений.
+        # Backoff при ошибках; единственный экземпляр задачи.
+        try:
+            self._start_br_room_sweeper()
+        except Exception as e:
+            logger.error(f"BR room sweeper start failed: {e}")
 
         # Squad Hub 2.0: восстановить persistent views публичной
         # карточки и рекрутинговых карточек команд, создать карточку

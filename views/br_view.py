@@ -35,11 +35,9 @@ logger = logging.getLogger(__name__)
 
 # ---------- locks & helpers ----------
 
-_BR_LOCKS: dict[str, asyncio.Lock] = {}
-
-
-def get_br_lock(tournament: "BRTournament") -> asyncio.Lock:
-    return get_br_lock_key(tournament.guild_id, tournament.channel_id, tournament.id)
+# Реестр локов живёт в services.br_locks — им же пользуется
+# services.br_rooms для сериализации публикации/очистки/reconcile.
+from services.br_locks import get_br_lock, get_br_lock_key  # noqa: E402
 
 
 def get_tournament(guild_id: int, channel_id: int) -> "BRTournament | None":
@@ -110,10 +108,6 @@ def get_bound(guild_id: int, channel_id: int, tid: str) -> "BRTournament | None"
                 and str(h.id) == str(tid)):
             return h
     return None
-
-
-def get_br_lock_key(guild_id: int, channel_id: int, tid: str) -> asyncio.Lock:
-    return _BR_LOCKS.setdefault(f"{guild_id}:{channel_id}:{tid}", asyncio.Lock())
 
 
 STALE_MSG = "Кнопка устарела — турнир изменился или завершён. Обновите карточку."
@@ -2044,12 +2038,24 @@ class BRRoomDataModal(Modal):
                     "У бота нет прав отправлять и удалять сообщения "
                     "в канале турнира.", ephemeral=True)
                 return
+        role_stats = None
         if not t.is_test:
             ok_role, why = await br_rooms.check_notify_role(
-                interaction.guild)
+                interaction.guild, channel)
             if not ok_role:
                 await _respond(interaction,
                     f"Публикация отменена: {why}", ephemeral=True)
+                return
+            # Синхронизация недостающих ролей ДО публикации —
+            # уведомление не уходит, если часть участников без роли.
+            role_stats = await br_rooms.sync_notify_roles_for_tournament(
+                interaction.guild, t, grant=True)
+            if role_stats.get("errors"):
+                await _respond(interaction,
+                    "Не удалось выдать часть ролей уведомлений "
+                    f"({role_stats['errors']} ошибок) — "
+                    "публикация отменена, повторите позже.",
+                    ephemeral=True)
                 return
         async with get_br_lock_key(t.guild_id, t.channel_id, t.id):
             t2 = br_store.get(t.guild_id, t.channel_id)
@@ -2076,10 +2082,17 @@ class BRRoomDataModal(Modal):
         if res.get("duplicate"):
             await _respond(interaction,
                 "Эта публикация уже обработана.", ephemeral=True)
+            return
+        msg = "Комната опубликована"
+        if role_stats is not None:
+            msg += (f" — роли уведомлений: выдано "
+                    f"{role_stats.get('granted', 0)}, "
+                    f"пропущено {role_stats.get('skipped', 0)}")
+        if res.get("uncertain"):
+            msg += ". Состояние восстановится автоматически."
         else:
-            await _respond(interaction,
-                "Комната опубликована — участники уведомлены.",
-                ephemeral=True)
+            msg += " — участники уведомлены."
+        await _respond(interaction, msg, ephemeral=True)
 
 
 # ---------- ввод результатов ----------
@@ -2674,6 +2687,7 @@ async def resume_pending_publish(tournament: "BRTournament", client=None) -> boo
             return False
         if not await _edit_final_card(t_check, guild):
             return False
+        committed = None
         async with get_br_lock_key(tournament.guild_id, tournament.channel_id, tournament.id):
             t2 = br_store.get(tournament.guild_id, tournament.channel_id)
             can_commit = (t2 is not None and str(t2.id) == str(tournament.id)
@@ -2689,29 +2703,32 @@ async def resume_pending_publish(tournament: "BRTournament", client=None) -> boo
                     # следующий запуск/повтор доведёт публикацию до конца
                     t2.uncommit_publish()
                     raise
-                try:
-                    await strip_tournament_roles(guild, t2)
-                except Exception as exc:
-                    logger.warning("BR resume strip roles: %s", exc)
-                try:
-                    await br_rooms.cleanup_room_publication(
-                        client, guild, t2)
-                    await br_rooms.sync_notify_roles_for_tournament(
-                        guild, t2, grant=False)
-                except Exception as exc:
-                    logger.warning("BR resume room cleanup: %s", exc)
-                return True
+                committed = t2
             # Между edit финальной карточки и commit фазу сменили
             # (отмена) или турнир удалили (purge) — возвращаем карточку
             # к актуальному виду, чтобы Discord не показывал итоги
             # отменённого турнира. t2 is None (purge) — карточка уже
             # заменена заглушкой «удалён», устаревший объект не используем.
-            if t2 is not None:
+            elif t2 is not None:
                 try:
                     await edit_main_card(t2, client=client)
                 except Exception as exc:
                     logger.warning("BR resume: restore card failed: %s", exc)
-            return False
+        if committed is not None:
+            # cleanup/role-sync сами берут per-tournament lock —
+            # вызываем вне commit-lock, чтобы не было дедлока.
+            try:
+                await strip_tournament_roles(guild, committed)
+            except Exception as exc:
+                logger.warning("BR resume strip roles: %s", exc)
+            try:
+                await br_rooms.cleanup_room_publication(
+                    client, guild, committed)
+                await br_rooms.sync_notify_roles_for_tournament(
+                    guild, committed, grant=False)
+            except Exception as exc:
+                logger.warning("BR resume room cleanup: %s", exc)
+            return True
         return False
     except Exception as exc:
         logger.warning("BR resume_pending_publish failed: %s", exc)

@@ -193,6 +193,10 @@ class BRTournament:
     # legacy-хранилище старых турниров, новой системой не
     # используется и не удаляется.
     room_pub: dict[str, Any] = field(default_factory=dict)
+    # User id, которым система BR выдала роль уведомлений о комнатах
+    # (только фактические add_roles ботом — ручные назначения сюда
+    # не попадают и не снимаются). Ownership-записи для revoke.
+    notify_role_grants: list[int] = field(default_factory=list)
     results_history: list[dict] = field(default_factory=list)
     results_published: bool = False
     published_at: str = ""
@@ -1215,6 +1219,7 @@ class BRTournament:
             "rooms": self.rooms,
             "room_messages": self.room_messages,
             "room_pub": self.room_pub,
+            "notify_role_grants": list(self.notify_role_grants),
             "results_history": self.results_history,
             "results_published": self.results_published,
             "published_at": self.published_at,
@@ -1298,6 +1303,8 @@ class BRTournament:
             rooms=data.get("rooms", {}),
             room_messages=data.get("room_messages", {}),
             room_pub=data.get("room_pub") or {},
+            notify_role_grants=[int(x) for x in
+                                (data.get("notify_role_grants") or [])],
             results_history=data.get("results_history", []),
             results_published=bool(data.get(
                 "results_published",
