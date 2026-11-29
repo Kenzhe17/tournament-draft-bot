@@ -200,6 +200,9 @@ class BRTournament:
     # Замечания миграции legacy-статистики для ведущего.
     migration_notes: list[str] = field(default_factory=list)
     view_page: int = -1  # страница публичной карточки итогов (-1 = сводка)
+    # Версия layout публичной карточки итогов: on_ready перерисовывает
+    # архивные карточки только если версия устарела.
+    results_card_version: int = 0
     cancel_reason: str = ""
     cancelled_by: int = 0
     is_test: bool = False
@@ -1212,6 +1215,7 @@ class BRTournament:
             "pre_publish_phase": self.pre_publish_phase,
             "migration_notes": self.migration_notes,
             "view_page": self.view_page,
+            "results_card_version": self.results_card_version,
             "cancel_reason": self.cancel_reason,
             "cancelled_by": self.cancelled_by,
             "is_test": self.is_test,
@@ -1295,6 +1299,7 @@ class BRTournament:
             pre_publish_phase=data.get("pre_publish_phase", ""),
             migration_notes=list(data.get("migration_notes") or []),
             view_page=(int(data["view_page"]) if data.get("view_page") is not None else -1),
+            results_card_version=int(data.get("results_card_version") or 0),
             cancel_reason=data.get("cancel_reason", ""),
             cancelled_by=data.get("cancelled_by", 0),
             is_test=bool(data.get("is_test", False)),
