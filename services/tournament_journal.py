@@ -30,6 +30,7 @@ import heapq
 import logging
 import random
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -101,6 +102,11 @@ _RETRY_JITTER = 0.2           # ±20%
 _HISTORY_SCAN_LIMIT = 100     # сколько сообщений проверять
                               # при поиске уже опубликованной
                               # карточки (защита от дублей)
+# В ветке журнала карточки матчей/сводки идут ПОСЛЕ основной
+# карточки: при >100 сообщениях в ветке浅кий скан их не достаёт
+# → вечный «lookup inconclusive». Для поиска внутри ветки
+# сканируем глубже (пагинация под _bg_permit).
+_HISTORY_SCAN_DEEP = 500
 
 
 class _RetryableJournalError(Exception):
@@ -120,6 +126,31 @@ class _InconclusiveJournalError(_RetryableJournalError):
     «Не нашли в последних N сообщениях» ≠ «карточки нет» —
     новая отправка запрещена, запись уходит в retry_wait.
     """
+
+
+def _retryable(exc: BaseException, prefix: str = "") -> _RetryableJournalError:
+    """_RetryableJournalError с сохранением Discord retry_after.
+
+    discord.RateLimited и HTTPException 429 несут retry_after —
+    без переноса в ошибку _schedule_retry не узнает реальную
+    задержку и будет повторять раньше срока Discord.
+    """
+    err = _RetryableJournalError(f"{prefix}{exc}")
+    retry_after = getattr(exc, "retry_after", None)
+    if retry_after is None:
+        resp = getattr(exc, "response", None)
+        if resp is not None:
+            try:
+                retry_after = float(
+                    resp.headers.get("Retry-After", "") or 0)
+            except (TypeError, ValueError, AttributeError):
+                retry_after = None
+    if retry_after:
+        try:
+            err.retry_after = float(retry_after)  # type: ignore[attr-defined]
+        except (TypeError, ValueError):
+            pass
+    return err
 
 
 async def _clear_pending_safe(entry_id: int, component: str) -> None:
@@ -173,13 +204,22 @@ _BG_SEM = asyncio.Semaphore(2)
 _BG_MIN_INTERVAL = 0.4          # сек между Discord-вызовами журнала
 _BG_NEXT_AT = 0.0               # monotonic: не раньше этого момента
 _BG_PAUSE_UNTIL = 0.0           # monotonic: пауза после 429
-_BG_MAX_PAUSE = 60.0
+# Discord Retry-After может достигать ~300с (observed 298s):
+# потолок обязан покрывать реальные значения, иначе журнал
+# продолжает долбить API каждые 60с и сжигает retry-попытки.
+_BG_MAX_PAUSE = 600.0
 
 
-async def _bg_gate() -> None:
-    """Пропуск фоновой Discord-операции: семафор + spacing +
-    пауза после 429. Вызывать ПЕРЕД каждым Discord-вызовом
-    журналом (fetch/edit/send/create_thread)."""
+@asynccontextmanager
+async def _bg_permit():
+    """Фоновый Discord-вызов журнала под лимитом.
+
+    Семафор удерживается НА ВРЕМЯ самого Discord-запроса:
+    одновременно в полёте не больше _BG_SEM слотов фоновых
+    операций — игровые interactions не конкурируют с журналом
+    за rate-limit bucket. Внутри слота соблюдаются минимальный
+    интервал и пауза после 429 (полный retry_after).
+    """
     global _BG_NEXT_AT
     async with _BG_SEM:
         while True:
@@ -189,16 +229,37 @@ async def _bg_gate() -> None:
                 break
             await asyncio.sleep(wait)
         _BG_NEXT_AT = time.monotonic() + _BG_MIN_INTERVAL
+        yield
+
+
+async def _bg_gate() -> None:
+    """Обратная совместимость: дождаться слота и интервала.
+
+    Production-код использует ``async with _bg_permit()`` —
+    семафор там держится до конца Discord-вызова. Эта функция
+    нужна тестам и редким точкам без собственно API-вызова.
+    """
+    async with _bg_permit():
+        return
 
 
 def _note_rate_limit(exc: BaseException) -> None:
     """Зафиксировать HTTP 429: пауза фоновых операций до
-    retry_after (из Retry-After заголовка или retry_after атрибута,
-    иначе 5с; потолок _BG_MAX_PAUSE)."""
+    retry_after (полный, без занижения; потолок _BG_MAX_PAUSE).
+
+    Покрывает discord.RateLimited (rate limiter discord.py —
+    не HTTPException, без .status/.response) и HTTPException
+    429 (Retry-After заголовок или retry_after атрибут).
+    """
     global _BG_PAUSE_UNTIL
     status = getattr(exc, "status", None)
     resp = getattr(exc, "response", None)
-    if status != 429 and getattr(resp, "status", None) != 429:
+    is_limited = (
+        isinstance(exc, discord.RateLimited)
+        or status == 429
+        or getattr(resp, "status", None) == 429
+    )
+    if not is_limited:
         return
     retry = getattr(exc, "retry_after", None)
     if retry is None and resp is not None:
@@ -214,7 +275,7 @@ def _note_rate_limit(exc: BaseException) -> None:
         _BG_PAUSE_UNTIL = until
         logger.warning(
             "journal: Discord 429 — фоновые операции журнала "
-            "на паузе %.1fs", pause)
+            "на паузе %.1fs (retry_after=%.1f)", pause, float(retry))
 
 
 _PHASE_LABELS = {
@@ -923,8 +984,8 @@ async def _audit_channel(bot: discord.Client):
     ch = bot.get_channel(cid)
     if ch is None:
         try:
-            await _bg_gate()
-            ch = await bot.fetch_channel(cid)
+            async with _bg_permit():
+                ch = await bot.fetch_channel(cid)
         except Exception as exc:
             _note_rate_limit(exc)
             logger.warning("journal: audit channel %s unavailable: %s",
@@ -968,8 +1029,8 @@ async def _send_or_edit(
         if now - _VERIFY_TS.get(message_id, 0.0) < _VERIFY_TTL:
             return message_id
         try:
-            await _bg_gate()
-            await channel.fetch_message(message_id)
+            async with _bg_permit():
+                await channel.fetch_message(message_id)
             _VERIFY_TS[message_id] = now
             return message_id
         except discord.NotFound:
@@ -990,12 +1051,12 @@ async def _send_or_edit(
     try:
         if message_id:
             try:
-                await _bg_gate()
-                msg = await channel.fetch_message(message_id)
-                await msg.edit(
-                    view=view,
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
+                async with _bg_permit():
+                    msg = await channel.fetch_message(message_id)
+                    await msg.edit(
+                        view=view,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
                 _EDIT_TS[message_id] = now
                 _VERIFY_TS[message_id] = now
                 _SIG_CACHE[sig_key] = sig
@@ -1007,10 +1068,11 @@ async def _send_or_edit(
             # не приведёт к дублю при следующем flush.
             await journal_store.mark_send_pending(
                 entry_id, component)
-        msg = await channel.send(
-            view=view,
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
+        async with _bg_permit():
+            msg = await channel.send(
+                view=view,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         _EDIT_TS[int(msg.id)] = now
         _VERIFY_TS[int(msg.id)] = now
         _SIG_CACHE[sig_key] = sig
@@ -1044,9 +1106,9 @@ async def _send_or_edit(
             await _clear_pending_safe(entry_id, component)
         logger.warning("journal: send/edit http %s: %s", status, exc)
         raise _PermanentJournalError(f"Discord {status}: {exc}") from exc
-    except Exception as exc:  # noqa: BLE001 — сеть/таймауты = временное
+    except Exception as exc:  # noqa: BLE001 — сеть/таймауты/RateLimited = временное
         logger.info("journal: send/edit transient failure: %s", exc)
-        raise _RetryableJournalError(str(exc)) from exc
+        raise _retryable(exc, "send/edit ") from exc
 
 
 async def _thread_candidates(message: discord.Message) -> list:
@@ -1062,13 +1124,15 @@ async def _thread_candidates(message: discord.Message) -> list:
     channel = getattr(message, "channel", None)
     if guild is not None:
         try:
-            out.extend(await guild.active_threads())
+            async with _bg_permit():
+                out.extend(await guild.active_threads())
         except Exception as exc:
             logger.info("journal: active_threads failed: %s", exc)
     if channel is not None:
         try:
-            async for th in channel.archived_threads(limit=100):
-                out.append(th)
+            async with _bg_permit():
+                async for th in channel.archived_threads(limit=100):
+                    out.append(th)
         except Exception as exc:
             logger.info("journal: archived_threads failed: %s", exc)
     return out
@@ -1110,7 +1174,8 @@ async def _find_thread_for_message(
 async def _unarchive_thread(thread) -> None:
     if getattr(thread, "archived", False):
         try:
-            await thread.edit(archived=False)
+            async with _bg_permit():
+                await thread.edit(archived=False)
         except Exception as exc:
             logger.warning("journal: unarchive thread failed: %s", exc)
 
@@ -1128,11 +1193,11 @@ async def _ensure_thread(
     """
     code = None
     try:
-        await _bg_gate()
-        thread = await message.create_thread(
-            name=name[:100],
-            auto_archive_duration=10080,  # 7 дней
-        )
+        async with _bg_permit():
+            thread = await message.create_thread(
+                name=name[:100],
+                auto_archive_duration=10080,  # 7 дней
+            )
         return thread
     except discord.HTTPException as exc:
         status = getattr(exc, "status", None)
@@ -1152,7 +1217,7 @@ async def _ensure_thread(
                     "существующую", exc, code)
     except Exception as exc:  # noqa: BLE001 — сеть/таймаут = временное
         logger.info("journal: create_thread transient: %s", exc)
-        raise _RetryableJournalError(str(exc)) from exc
+        raise _retryable(exc, "create_thread ") from exc
 
     # Ветка могла существовать до потери thread_id или создаться
     # при потерянном ответе — находим по parent_id, затем по имени.
@@ -1188,8 +1253,8 @@ async def _get_thread(
     ch = bot.get_channel(thread_id)
     if ch is None:
         try:
-            await _bg_gate()
-            ch = await bot.fetch_channel(thread_id)
+            async with _bg_permit():
+                ch = await bot.fetch_channel(thread_id)
         except Exception as exc:
             _note_rate_limit(exc)
             return None
@@ -1209,8 +1274,8 @@ async def _get_thread(
         return None
     if getattr(ch, "archived", False):
         try:
-            await _bg_gate()
-            await ch.edit(archived=False)
+            async with _bg_permit():
+                await ch.edit(archived=False)
         except Exception as exc:
             _note_rate_limit(exc)
             logger.warning("journal: unarchive thread failed: %s", exc)
@@ -1247,6 +1312,7 @@ def _message_visible_text(message) -> str:
 
 async def _find_card_message(
     channel, bot: discord.Client | None, markers: list[str],
+    *, scan_limit: int = _HISTORY_SCAN_LIMIT,
 ) -> Any:
     """Найти в истории канала карточку журнала по маркерам.
 
@@ -1263,14 +1329,18 @@ async def _find_card_message(
     """
     bot_id = getattr(getattr(bot, "user", None), "id", 0)
     try:
-        history = channel.history(limit=_HISTORY_SCAN_LIMIT)
-        async for msg in history:
-            author = getattr(msg, "author", None)
-            if bot_id and getattr(author, "id", None) != bot_id:
-                continue
-            text = _message_visible_text(msg)
-            if text and all(m in text for m in markers):
-                return msg
+        # История канала — пагинированные Discord-вызовы:
+        # весь скан под одним фоновым слотом, иначе search
+        # обходил rate-limit гейт и сам провоцировал 429.
+        async with _bg_permit():
+            history = channel.history(limit=scan_limit)
+            async for msg in history:
+                author = getattr(msg, "author", None)
+                if bot_id and getattr(author, "id", None) != bot_id:
+                    continue
+                text = _message_visible_text(msg)
+                if text and all(m in text for m in markers):
+                    return msg
     except discord.Forbidden as exc:
         raise _PermanentJournalError(
             f"history forbidden: {exc}") from exc
@@ -1280,12 +1350,11 @@ async def _find_card_message(
     except discord.HTTPException as exc:
         status = getattr(exc, "status", None)
         if status == 429 or (status is not None and status >= 500):
-            raise _RetryableJournalError(
-                f"history {status}: {exc}") from exc
+            raise _retryable(exc, f"history {status}: ") from exc
         raise _PermanentJournalError(
             f"history http {status}: {exc}") from exc
     except Exception as exc:  # noqa: BLE001
-        raise _RetryableJournalError(f"history failed: {exc}") from exc
+        raise _retryable(exc, "history failed: ") from exc
     return None
 
 
@@ -1405,8 +1474,8 @@ async def _flush_tournament(tournament_id: str) -> str:
             expected_message_id=new_main_mid)
     if thread is None:
         try:
-            await _bg_gate()
-            msg = await channel.fetch_message(new_main_mid)
+            async with _bg_permit():
+                msg = await channel.fetch_message(new_main_mid)
             thread = await _ensure_thread(
                 bot, msg, f"Журнал {tid}")
         except _PermanentJournalError as exc:
@@ -1434,7 +1503,8 @@ async def _flush_tournament(tournament_id: str) -> str:
         # существующую сводку — не создаём дубль.
         if not summary_mid and _send_unconfirmed(main, "summary"):
             found = await _find_card_message(
-                thread, bot, ["СОБЫТИЯ ТУРНИРА", tid])
+                thread, bot, ["СОБЫТИЯ ТУРНИРА", tid],
+                scan_limit=_HISTORY_SCAN_DEEP)
             if found is None:
                 raise _InconclusiveJournalError(
                     f"summary lookup inconclusive for {tid}")
@@ -1487,7 +1557,8 @@ async def _flush_tournament(tournament_id: str) -> str:
                 phase_, _, idx_ = mk.partition(":")
                 found = await _find_card_message(
                     thread, bot,
-                    [f"**Матч:** `{tid}:{phase_}:{idx_}`"])
+                    [f"**Матч:** `{tid}:{phase_}:{idx_}`"],
+                    scan_limit=_HISTORY_SCAN_DEEP)
                 if found is None:
                     raise _InconclusiveJournalError(
                         f"match {mk} lookup inconclusive for {tid}")
@@ -1934,20 +2005,21 @@ async def attach_result_link(tournament_id: str) -> bool:
         guild = bot.get_guild(int(getattr(tournament, "guild_id", 0)))
         if guild is None:
             try:
-                guild = await bot.fetch_guild(
-                    int(tournament.guild_id))
+                async with _bg_permit():
+                    guild = await bot.fetch_guild(
+                        int(tournament.guild_id))
             except Exception:
                 return False
         channel = guild.get_channel(int(tournament.channel_id))
         if channel is None:
             try:
-                await _bg_gate()
-                channel = await guild.fetch_channel(
-                    int(tournament.channel_id))
+                async with _bg_permit():
+                    channel = await guild.fetch_channel(
+                        int(tournament.channel_id))
             except Exception:
                 return False
-        await _bg_gate()
-        message = await channel.fetch_message(tournament.message_id)
+        async with _bg_permit():
+            message = await channel.fetch_message(tournament.message_id)
         from services.tournament_lifecycle import (
             render_final_card_to_message)
         return await render_final_card_to_message(

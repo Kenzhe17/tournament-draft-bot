@@ -744,3 +744,39 @@ async def test_strict_holders_fetch_failure_aborts(
     assert res["status"] == "discord_error"
     assert all(ACCESS_ROLE in {r.id for r in m.roles}
                for m in guild.members[:10])
+
+
+@pytest.mark.asyncio
+async def test_rotation_loop_skips_disallowed_guilds(monkeypatch):
+    """rotation_loop не трогает гильдии вне ALLOWED_GUILD_IDS:
+    pinned ACCESS_ROTATION_CHANNEL_ID чужой там — InvalidData
+    каждый тик (production ERROR 13:46)."""
+    import cogs.access as acc
+
+    allowed_g = NS(id=111)
+    denied_g = NS(id=222)
+
+    class _Bot:
+        guilds = [allowed_g, denied_g]
+
+    class _Cog:
+        pass
+
+    cog = _Cog()
+    cog.bot = _Bot()
+    cog._panel_ready = set()
+
+    rotated = []
+
+    async def _ensure(g):
+        return None
+    async def _rotate(g):
+        rotated.append(g.id)
+
+    monkeypatch.setattr(acc, "ensure_panel", _ensure)
+    cog.maybe_rotate = _rotate
+    monkeypatch.setattr(
+        acc, "guild_allowed", lambda gid: gid == 111)
+
+    await acc.AccessCog.rotation_loop.coro(cog)
+    assert rotated == [111]

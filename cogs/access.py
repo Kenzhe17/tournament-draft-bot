@@ -24,6 +24,7 @@ from config import (
     ACCESS_ROTATION_HOUR,
     ADMIN_USER_IDS,
     BOT_OWNER_ID,
+    guild_allowed,
 )
 from cogs.groups import admin_group, bind_commands
 from services import access_rotation as rot
@@ -324,6 +325,8 @@ class AccessCog(commands.Cog):
     @tasks.loop(seconds=ROTATION_CHECK_SECONDS)
     async def rotation_loop(self):
         for guild in self.bot.guilds:
+            if not guild_allowed(guild.id):
+                continue  # чужая гильдия — pinned channel ID там чужой
             try:
                 if guild.id not in self._panel_ready:
                     await ensure_panel(guild)
@@ -339,6 +342,8 @@ class AccessCog(commands.Cog):
         # Догоняем пропущенную ротацию после рестарта —
         # идемпотентность по access_rotation_runs.
         for guild in self.bot.guilds:
+            if not guild_allowed(guild.id):
+                continue
             try:
                 if guild.id not in self._panel_ready:
                     await ensure_panel(guild)
