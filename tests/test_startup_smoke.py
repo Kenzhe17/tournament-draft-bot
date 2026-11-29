@@ -48,12 +48,17 @@ def test_all_load_extension_modules_define_setup():
 async def test_cogs_br_load_extension_and_binds_subcommands():
     """Реальный путь prod: commands.Bot.load_extension('cogs.br')
     без подключения к Discord. Проверяет entry point, BRCog,
-    вложение /tournament br и binding всех пяти подкоманд."""
+    вложение /tournament br и binding подкоманд (test_* — только
+    при BR_TEST_ENABLED=1)."""
     import asyncio
 
     import discord
     from discord import app_commands
     from discord.ext import commands
+
+    import cogs.br as _br_cog
+    _saved_test_cmds = {n: _br_cog.br_group.get_command(n)
+                        for n in ("test_fill", "test_teams", "test_stats")}
 
     bot = commands.Bot(command_prefix="!", intents=discord.Intents.default())
     try:
@@ -73,10 +78,22 @@ async def test_cogs_br_load_extension_and_binds_subcommands():
         assert isinstance(br, app_commands.Group), "/tournament br не найден"
 
         names = {c.name for c in br.commands}
-        assert names == {"create", "delete", "test_fill",
-                         "test_teams", "test_stats"}
+        # BR_TEST_ENABLED=0 (default): test_fill/test_teams/test_stats
+        # не регистрируются — runtime-проверка в cogs/br.py остаётся.
+        from config import BR_TEST_ENABLED
+        expected = {"create", "delete"}
+        if BR_TEST_ENABLED:
+            expected |= {"test_fill", "test_teams", "test_stats"}
+        assert names == expected, names
         for cmd in br.commands:
             assert getattr(cmd, "binding", None) is cog, (
                 f"{cmd.name}: binding не указывает на BRCog")
     finally:
+        # cog_load при выключенном флаге удаляет test_* из общего
+        # br_group — возвращаем сохранённые Command-объекты,
+        # чтобы не влиять на другие тесты.
+        for _n, _c in _saved_test_cmds.items():
+            if (_c is not None
+                    and _br_cog.br_group.get_command(_n) is None):
+                _br_cog.br_group.add_command(_c)
         await asyncio.sleep(0)
