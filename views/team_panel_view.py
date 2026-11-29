@@ -1,9 +1,15 @@
-"""Приватная панель команды (Squad Hub 2.0).
+"""Приватная панель команды — Squad Hub Compact UI 3.0.
 
 Одна ephemeral CV2-карточка, внутри которой навигация через
 edit_message: панель → управление → подменю → назад. Права и
 состав каждый раз перечитываются из team_store (актуальное
 состояние PostgreSQL, а не объект на момент создания View).
+
+Структура 3.0:
+- капитан: «Управление · команда» — ровно 4 кнопки
+  (Пригласить / Состав / Набор / Настройки);
+- участник: состав + «Выйти» (+ подтверждение капитанства);
+- посторонний: сводка + кнопки вступления.
 """
 
 from __future__ import annotations
@@ -15,8 +21,8 @@ from typing import Any
 import discord
 
 from models.team import (
-    DEVICE_LABELS, DEVICES, JOIN_APPLICATIONS, JOIN_CLOSED, JOIN_MODE_LABELS,
-    JOIN_MODES, JOIN_OPEN, JOIN_PASSWORD, PLAY_ROLES, PURPOSE_LABELS,
+    DEVICE_LABELS, DEVICES, JOIN_APPLICATIONS, JOIN_MODE_LABELS,
+    JOIN_MODES, JOIN_PASSWORD, PLAY_ROLES, PURPOSE_LABELS,
     PURPOSES, TEAM_MAX_MEMBERS, validate_description, validate_team_name,
 )
 from services import squad_service as svc
@@ -33,6 +39,14 @@ _NO_MENTIONS = discord.AllowedMentions.none()
 # Cooldown повторной публикации рекрутинговой карточки
 _PUBLISH_CD: dict[str, float] = {}
 _PUBLISH_CD_SECONDS = 300
+
+# Подтверждения выхода/расформирования:
+# (guild_id, team_id, user_id) -> {role, coords, ts}
+# role — роль, показанная в подтверждении ('member'|'captain');
+# coords — (channel_id, message_id) публичной карточки, с которой
+#          открыто действие (None для ephemeral-панелей).
+_PENDING_EXITS: dict[tuple[int, str, int], dict[str, Any]] = {}
+_EXIT_TTL = 300.0
 
 
 def _err(exc: Exception) -> str:
@@ -73,32 +87,19 @@ def _s(options: list, cid: str, placeholder: str, cb) -> discord.ui.Select:
 
 
 # ----------------------------------------------------------------------
-# Точка входа
+# Отправка/обновление приватной панели
 # ----------------------------------------------------------------------
 
 
-async def open_team_panel(interaction: discord.Interaction,
-                          team_id: str,
-                          notice: str = "") -> None:
-    """Открыть/перерисовать панель команды (из кнопки или команды)."""
-    guild = interaction.guild
-    if guild is None:
-        await interaction.response.send_message(
-            "Команды работают только на сервере.", ephemeral=True)
-        return
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or team.guild_id != guild.id:
-        await interaction.response.send_message(
-            "Команда не найдена или расформирована.", ephemeral=True)
-        return
-    view = await render_team_panel(guild, team, interaction.user.id,
-                                   notice=notice)
+async def _respond(interaction: discord.Interaction,
+                   view: discord.ui.LayoutView) -> None:
+    """Отправить или отредактировать приватную панель.
+
+    Публичные сообщения никогда не перезаписываются: edit_message
+    допустим только для ephemeral-сообщения, из которого пришёл
+    компонент, либо для modal_submit (модалка ephemeral-панели)."""
     resp = interaction.response
     itype = getattr(interaction, "type", None)
-    # Публичные карточки (Squad Hub, «Моя команда», карточки команд)
-    # НЕ должны перезаписываться приватной панелью: edit_message
-    # допустим только для компонентов/модалок, открытых из
-    # ephemeral-сообщения (сама панель команды).
     msg = getattr(interaction, "message", None)
     msg_flags = getattr(msg, "flags", None)
     on_ephemeral = bool(getattr(msg_flags, "ephemeral", False))
@@ -111,15 +112,12 @@ async def open_team_panel(interaction: discord.Interaction,
     )
     try:
         if can_update:
-            # Компонент/модалка приватной панели — обновляем её на месте.
             await resp.edit_message(view=view)
         elif not resp.is_done():
             await resp.send_message(
                 view=view, ephemeral=True,
                 allowed_mentions=_NO_MENTIONS)
         else:
-            # Ответ уже отложен defer'ом (slash-команда или долгая
-            # операция) — только followup.
             await interaction.followup.send(
                 view=view, ephemeral=True,
                 allowed_mentions=_NO_MENTIONS)
@@ -130,6 +128,39 @@ async def open_team_panel(interaction: discord.Interaction,
                 allowed_mentions=_NO_MENTIONS)
         except Exception:
             pass
+
+
+async def _fresh_team_or_denied(interaction: discord.Interaction,
+                                team_id: str):
+    """Актуальная команда + проверка guild. None — уже отвечено."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or team.guild_id != getattr(guild, "id", 0):
+        msg = "Команда не найдена или расформирована."
+        if interaction.response.is_done():
+            await interaction.followup.send(
+                msg, ephemeral=True, allowed_mentions=_NO_MENTIONS)
+        else:
+            await interaction.response.send_message(
+                msg, ephemeral=True, allowed_mentions=_NO_MENTIONS)
+        return None
+    return team
+
+
+async def open_team_panel(interaction: discord.Interaction,
+                          team_id: str, notice: str = "") -> None:
+    """Открыть/перерисовать панель команды (из кнопки или команды)."""
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message(
+            "Команды работают только на сервере.", ephemeral=True)
+        return
+    team = await _fresh_team_or_denied(interaction, team_id)
+    if team is None:
+        return
+    view = await render_team_panel(guild, team, interaction.user.id,
+                                   notice=notice)
+    await _respond(interaction, view)
 
 
 async def send_team_panel(interaction: discord.Interaction,
@@ -156,47 +187,145 @@ async def send_team_panel(interaction: discord.Interaction,
 
 
 # ----------------------------------------------------------------------
-# Главная панель
+# Рендеры панелей по роли
 # ----------------------------------------------------------------------
 
 
 async def render_team_panel(guild: discord.Guild, team,
                             user_id: int, *,
                             notice: str = "") -> discord.ui.LayoutView:
-    """Приватная панель управления командой (Squad Hub 2.1).
+    """Приватная панель команды — маршрутизация по актуальной роли."""
+    if team.is_captain(user_id):
+        return await _render_manage_home(guild, team, notice=notice)
+    if team.is_member(user_id):
+        return await _render_member_home(guild, team, user_id,
+                                         notice=notice)
+    return await _render_outsider(guild, team, user_id,
+                                  notice=notice)
 
-    Компактная сводка + одно выпадающее меню действий; доступные
-    пункты зависят от роли (капитан / участник / посторонний)."""
-    members = team.members
-    avg = await svc.team_avg_sr(guild.id, members, guild)
-    is_captain = team.is_captain(user_id)
-    is_member = team.is_member(user_id)
 
-    pending_transfer = svc.pending_transfer_for(guild.id, team.team_id,
-                                                user_id)
+async def _roster_lines(guild: discord.Guild, team) -> list[str]:
+    lines = []
+    ordered = sorted(team.members,
+                     key=lambda u: 0 if u == team.captain_id else 1)
+    for uid in ordered:
+        brief = await svc.player_brief(guild.id, uid, guild)
+        role = "капитан" if uid == team.captain_id else "участник"
+        lines.append(
+            f"**{brief['name']}** — {role} · "
+            f"SR {svc.fmt_sr(brief['sr'])}")
+    return lines
 
+
+async def _render_manage_home(guild: discord.Guild, team, *,
+                              notice: str = "") -> discord.ui.LayoutView:
+    """Главная панель капитана — ровно 4 основные кнопки."""
+    avg = await svc.team_avg_sr(guild.id, team.members, guild)
     lines = [
-        f"**Состав:** {len(members)}/{TEAM_MAX_MEMBERS} · "
+        f"**Состав:** {len(team.members)}/{TEAM_MAX_MEMBERS} · "
+        f"**Средний SR:** {svc.fmt_sr(avg)}",
+        f"**Набор:** {'открыт' if team.recruiting else 'закрыт'}",
+    ]
+    if notice:
+        lines += ["", f"-# {notice}"]
+
+    view = DesignView(
+        title=f"Управление · "
+              f"{discord.utils.escape_markdown(team.team_name)[:70]}",
+        accent=colors.BRAND)
+    view.text("\n".join(lines))
+    tid = team.team_id
+
+    async def _invite(i):
+        await _render_invite_select(i, tid)
+
+    async def _roster(i):
+        await _render_members(i, tid)
+
+    async def _recruit(i):
+        await _render_recruit_panel(i, tid)
+
+    async def _settings(i):
+        await _render_settings(i, tid)
+
+    view.row(
+        _b("Пригласить", "primary", "tm:home:invite", _invite),
+        _b("Состав", "secondary", "tm:home:roster", _roster),
+        _b("Набор", "secondary", "tm:home:recruit", _recruit),
+        _b("Настройки", "secondary", "tm:home:settings", _settings),
+    )
+    return view
+
+
+async def _render_member_home(guild: discord.Guild, team, user_id: int,
+                              *, notice: str = "") -> discord.ui.LayoutView:
+    """Панель обычного участника: состав + выход (+ передача
+    капитанства, если есть ожидающий запрос)."""
+    avg = await svc.team_avg_sr(guild.id, team.members, guild)
+    lines = [
+        f"**Состав:** {len(team.members)}/{TEAM_MAX_MEMBERS} · "
         f"**Средний SR:** {svc.fmt_sr(avg)}  ",
         f"**Вступление:** {team.join_mode_label}",
         "",
         "**Состав**",
     ]
-    for idx in range(TEAM_MAX_MEMBERS):
-        if idx < len(members):
-            uid_m = members[idx]
-            m = guild.get_member(uid_m)
-            name = (discord.utils.escape_markdown(m.display_name)
-                    if m else f"<@{uid_m}>")
-            try:
-                brief = await svc.player_brief(guild.id, uid_m, guild)
-                sr = svc.fmt_sr(brief.get("sr"))
-            except Exception:
-                sr = "—"
-            cap = " · капитан" if uid_m == team.captain_id else ""
-            lines.append(f"{idx + 1:02d}. {name}{cap} · SR {sr}")
-        else:
-            lines.append(f"{idx + 1:02d}. — свободное место")
+    lines += await _roster_lines(guild, team)
+    if notice:
+        lines += ["", f"-# {notice}"]
+
+    view = DesignView(
+        title=discord.utils.escape_markdown(team.team_name)[:80],
+        accent=colors.BRAND)
+    view.text("\n".join(lines)[:3900])
+    tid = team.team_id
+
+    pending_transfer = svc.pending_transfer_for(
+        guild.id, tid, user_id)
+
+    if pending_transfer:
+        async def _capyes(i):
+            await _do_confirm_captain(i, tid)
+
+        async def _capno(i):
+            svc.cancel_transfer_request(guild.id, tid)
+            await open_team_panel(i, tid, notice="Передача отклонена.")
+
+        view.row(
+            _b("Принять капитанство", "success", "tm:home:capyes",
+               _capyes),
+            _b("Отклонить", "secondary", "tm:home:capno", _capno),
+        )
+
+    async def _leave(i):
+        await _render_exit_confirm_edit(i, tid)
+
+    view.row(_b("Выйти", "danger", "tm:home:leave", _leave))
+    return view
+
+
+async def _render_outsider(guild: discord.Guild, team, user_id: int,
+                           *, notice: str = "") -> discord.ui.LayoutView:
+    """Сводка чужой команды + кнопки вступления (без лишних действий)."""
+    avg = await svc.team_avg_sr(guild.id, team.members, guild)
+    lines = [
+        f"**Состав:** {len(team.members)}/{TEAM_MAX_MEMBERS} · "
+        f"**Средний SR:** {svc.fmt_sr(avg)}  ",
+        f"**Вступление:** {team.join_mode_label} · "
+        f"**Набор:** {'открыт' if team.recruiting else 'закрыт'}",
+    ]
+    if team.description:
+        lines += ["", team.description[:200]]
+    req = team.requirements or {}
+    req_bits = []
+    if req.get("min_sr"):
+        req_bits.append(f"SR от {req['min_sr']}")
+    if req.get("device"):
+        req_bits.append(
+            f"Устройство: {DEVICE_LABELS.get(req['device'], req['device'])}")
+    if req.get("role"):
+        req_bits.append(f"Роль: {req['role']}")
+    if req_bits:
+        lines += ["", "**Требования:** " + " · ".join(req_bits)]
     if notice:
         lines += ["", f"-# {notice}"]
 
@@ -205,173 +334,12 @@ async def render_team_panel(guild: discord.Guild, team,
         accent=colors.BRAND)
     view.text("\n".join(lines)[:3900])
 
-    tid = team.team_id
-
-    if is_captain or is_member:
-        await _add_manage_select(view, guild, team, user_id,
-                                 pending_transfer)
-    else:
-        await _add_outsider_buttons(view, guild, team)
-    return view
-
-
-async def _add_manage_select(view: discord.ui.LayoutView,
-                             guild: discord.Guild, team,
-                             user_id: int,
-                             pending_transfer) -> None:
-    """Единое меню управления — опции фильтруются по роли."""
-    tid = team.team_id
-    is_captain = team.is_captain(user_id)
-
-    if is_captain:
-        menu_options = [
-            ("invite", "Пригласить игрока"),
-            ("apps", "Заявки и приглашения"),
-            ("members", "Управление составом"),
-            ("players", "Поиск игроков"),
-            ("recruit", "Набор в команду"),
-            ("settings", "Настройки команды"),
-        ]
-    else:
-        menu_options = [
-            ("invites", "Заявки и приглашения"),
-            ("roster", "Состав команды"),
-            ("share", "Поделиться командой"),
-            ("leave", "Покинуть команду"),
-        ]
-        if pending_transfer:
-            menu_options.insert(0, ("capyes", "Принять капитанство"))
-            menu_options.insert(1, ("capno", "Отклонить передачу"))
-
-    async def _menu_cb(i: discord.Interaction) -> None:
-        val = (i.data.get("values") or [""])[0]
-        # Повторная проверка роли на момент выбора
-        fresh = await team_store.refresh_from_db(tid)
-        if fresh is None or fresh.guild_id != guild.id:
-            await i.response.send_message(
-                "Команда больше не существует.", ephemeral=True)
-            return
-        if val in ("invite", "apps", "members", "players",
-                   "recruit", "settings") and \
-                not fresh.is_captain(i.user.id):
-            await i.response.send_message(
-                "Это действие доступно только капитану.",
-                ephemeral=True)
-            return
-        if val in ("invites", "roster", "share", "leave",
-                   "capyes", "capno") and \
-                not fresh.is_member(i.user.id):
-            await i.response.send_message(
-                "Вы не состоите в этой команде.", ephemeral=True)
-            return
-        if val == "invite":
-            await _render_invite_select(i, tid)
-        elif val == "apps":
-            await _render_applications(i, tid)
-        elif val == "invites":
-            from views.squad_panels import open_invites_panel
-            await open_invites_panel(i)
-        elif val == "members":
-            await _render_members(i, tid)
-        elif val == "roster":
-            await _render_roster_view(i, tid)
-        elif val == "players":
-            from views.squad_panels import open_player_search
-            await open_player_search(i, tid)
-        elif val == "recruit":
-            await _render_recruit_menu(i, tid)
-        elif val == "settings":
-            await _render_manage(i, tid)
-        elif val == "share":
-            await _render_share(i, tid)
-        elif val == "leave":
-            await _render_leave_confirm(i, tid)
-        elif val == "capyes":
-            await _do_confirm_captain(i, tid)
-        elif val == "capno":
-            svc.cancel_transfer_request(guild.id, tid)
-            await i.response.edit_message(
-                view=await render_team_panel(guild, fresh, i.user.id,
-                                             notice="Передача отклонена."))
-
-    view.row(_s(
-        [option(label=lbl, value=val) for val, lbl in menu_options],
-        "tm:menu", "Управление командой", _menu_cb))
-
-
-async def _render_roster_view(interaction: discord.Interaction,
-                              team_id: str) -> None:
-    """Read-only состав для участника (без управления)."""
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_member(interaction.user.id):
-        await interaction.response.send_message(
-            "Нет доступа.", ephemeral=True)
-        return
-    view = DesignView(title="Состав команды", accent=colors.BRAND)
-    lines = []
-    for idx, uid_m in enumerate(team.members):
-        brief = await svc.player_brief(guild.id, uid_m, guild)
-        role = "Капитан" if uid_m == team.captain_id else "Участник"
-        lines.append(f"**{brief['name']}** — {role} · "
-                     f"SR {svc.fmt_sr(brief['sr'])}")
-    view.text("\n".join(lines) or "Нет участников")
-    view.row(_b("Назад", "secondary", "tm:roster:back",
-                lambda i: open_team_panel(i, team_id)))
-    await interaction.response.edit_message(view=view)
-
-
-async def _render_recruit_menu(interaction: discord.Interaction,
-                               team_id: str) -> None:
-    """Подменю «Набор в команду»: публикация карточки + переключатель."""
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        await interaction.response.send_message(
-            "Только капитан управляет набором.", ephemeral=True)
-        return
-    view = DesignView(title="Набор в команду", accent=colors.BRAND)
-    has_card = bool(team.recruitment_channel_id
-                    and team.recruitment_message_id)
-    view.text(
-        f"**Набор:** {'открыт' if team.recruiting else 'закрыт'}\n"
-        f"**Карточка:** {'опубликована' if has_card else 'не опубликована'}\n"
-        "-# Карточка обновляется автоматически при изменении состава.")
-
-    async def _publish(i):
-        await _do_publish(i, team_id)
-
-    async def _toggle(i):
-        await _do_toggle_recruiting(i, team_id)
-
-    async def _back(i):
-        await open_team_panel(i, team_id)
-
-    view.row(
-        _b("Опубликовать / обновить карточку", "primary",
-           "tm:rec:publish", _publish),
-        _b("Открыть набор" if not team.recruiting else "Закрыть набор",
-           "secondary", "tm:rec:toggle", _toggle),
-    )
-    view.row(_b("Назад", "secondary", "tm:rec:back", _back))
-    await interaction.response.edit_message(view=view)
-
-
-async def _add_outsider_buttons(view: discord.ui.LayoutView,
-                                guild: discord.Guild, team) -> None:
-    """Кнопки вступления для постороннего (просмотр чужой команды)."""
-    tid = team.team_id
-
-    async def _refresh(i):
-        await open_team_panel(i, tid)
-
-    async def _join_action(i):
-        await _panel_join_action(i, team)
-
     row_items = []
     if svc.can_join_open(team):
-        row_items.append(_b("Вступить", "success", "tm:join",
-                            _join_action))
+        async def _join(i, _t=team):
+            from views.squad_panels import join_team_action
+            await join_team_action(i, _t.team_id, via="open")
+        row_items.append(_b("Вступить", "success", "tm:join", _join))
     if svc.can_apply(team):
         from views.squad_panels import open_apply_modal
 
@@ -386,37 +354,13 @@ async def _add_outsider_buttons(view: discord.ui.LayoutView,
             await open_password_modal(i, _t.team_id)
         row_items.append(_b("Ввести пароль", "secondary", "tm:pw",
                             _pw))
-    row_items.append(_b("Обновить", "secondary", "tm:refresh3",
-                        _refresh))
-    view.row(*row_items)
-
-
-async def _panel_join_action(interaction: discord.Interaction,
-                             team) -> None:
-    from views.squad_panels import join_team_action
-    await join_team_action(interaction, team.team_id, via="open")
-
-
-async def _render_share(interaction: discord.Interaction,
-                        team_id: str) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None:
-        return
-    view = DesignView(title="Поделиться командой", accent=colors.BRAND)
-    view.text(
-        f"Команда **{team.team_name}** ищет игроков.\n"
-        f"-# Набор: {'открыт' if team.recruiting else 'закрыт'} · "
-        f"{team.join_mode_label} · Цель: {team.purpose_label}\n"
-        "-# Откройте /team status и введите название команды "
-        "или найдите её в Squad Hub → «Найти команду».")
-    view.row(_b("Назад", "secondary", "tm:back:share",
-                lambda i: open_team_panel(i, team_id)))
-    await interaction.response.edit_message(view=view)
+    if row_items:
+        view.row(*row_items)
+    return view
 
 
 # ----------------------------------------------------------------------
-# Приглашения (UserSelect)
+# Приглашения (UserSelect) — из «Пригласить»
 # ----------------------------------------------------------------------
 
 
@@ -454,7 +398,6 @@ async def _render_invite_select(interaction: discord.Interaction,
 
 async def _send_invites_bulk(interaction: discord.Interaction,
                              team_id: str, user_ids: list[int]) -> None:
-    from views.squad_panels import send_invite
     guild = interaction.guild
     sent, failed = 0, []
     for uid in user_ids:
@@ -513,6 +456,470 @@ async def _send_invites_bulk(interaction: discord.Interaction,
 
 
 # ----------------------------------------------------------------------
+# Состав (капитан)
+# ----------------------------------------------------------------------
+
+
+async def _render_members(interaction: discord.Interaction,
+                          team_id: str) -> None:
+    """«Состав» — список участников + один Select для управления."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Нет доступа.", ephemeral=True)
+        return
+    view = DesignView(title="Состав команды", accent=colors.BRAND)
+    lines = []
+    options = []
+    for uid in team.members:
+        brief = await svc.player_brief(guild.id, uid, guild)
+        role = "капитан" if uid == team.captain_id else "участник"
+        lines.append(f"**{brief['name']}** — {role} · "
+                     f"SR {svc.fmt_sr(brief['sr'])}")
+        if uid != team.captain_id:
+            options.append(option(
+                label=brief["name"][:100], value=str(uid),
+                description=f"SR {svc.fmt_sr(brief['sr'])}"[:100]))
+    view.text("\n".join(lines) or "Нет участников")
+
+    if options:
+        async def _pick(i):
+            vals = i.data.get("values") or []
+            if vals:
+                await _render_member_card(i, team_id, int(vals[0]))
+        view.row(_s(options, "tm:mem:pick", "Управление участником",
+                    _pick))
+    else:
+        view.text(("\n".join(lines) or "Нет участников") +
+                  "\n-# Других участников нет.")
+    view.row(_b("Назад", "secondary", "tm:mem:back",
+                lambda i: open_team_panel(i, team_id)))
+    await interaction.response.edit_message(view=view)
+
+
+async def _render_member_card(interaction: discord.Interaction,
+                              team_id: str, target_id: int) -> None:
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Нет доступа.", ephemeral=True)
+        return
+    if target_id not in team.members:
+        await interaction.response.send_message(
+            "Игрок не в команде.", ephemeral=True)
+        return
+    brief = await svc.player_brief(guild.id, target_id, guild)
+    is_captain_target = target_id == team.captain_id
+    view = DesignView(title=brief["name"], accent=colors.BRAND)
+    view.text(
+        f"**SR:** {svc.fmt_sr(brief['sr'])}  \n"
+        f"**ELO:** {svc.fmt_elo(brief['elo'])}  \n"
+        f"**Роль:** {'Капитан' if is_captain_target else 'Участник'}")
+
+    row = discord.ui.ActionRow()
+
+    async def _kick(i):
+        await _render_kick_confirm(i, team_id, target_id)
+
+    async def _transfer(i):
+        await _do_request_transfer(i, team_id, target_id)
+
+    if not is_captain_target:
+        row.add_item(_b("Исключить", "danger", "tm:mem:kick", _kick))
+        row.add_item(_b("Передать капитанство", "primary",
+                        "tm:mem:transfer", _transfer))
+    row.add_item(_b("Назад", "secondary", "tm:mem:back2",
+                    lambda i: _render_members(i, team_id)))
+    view.row(*row.children)
+    await interaction.response.edit_message(view=view)
+
+
+async def _render_kick_confirm(interaction: discord.Interaction,
+                               team_id: str, target_id: int) -> None:
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        return
+    brief = await svc.player_brief(guild.id, target_id, guild)
+    view = DesignView(title="Исключение участника",
+                      accent=colors.BRAND)
+    reason = await svc.active_tournament_reason(guild.id, team_id)
+    if reason:
+        view.text(f"{brief['name']} не может быть исключён.\n{reason}")
+        view.row(_b("Назад", "secondary", "tm:kick:back",
+                    lambda i: _render_member_card(i, team_id, target_id)))
+        await interaction.response.edit_message(view=view)
+        return
+    view.text(f"Исключить **{brief['name']}** из команды "
+              f"**{team.team_name}**?")
+
+    async def _yes(i):
+        try:
+            await team_store.remove_member(team_id, target_id,
+                                           actor_id=i.user.id,
+                                           guild_id=guild.id)
+        except TeamStoreError as exc:
+            await i.response.send_message(_err(exc), ephemeral=True)
+            return
+        await squad_store.audit(guild.id, team_id, i.user.id,
+                                "member_kick", target_id=target_id)
+        svc.schedule_hub_refresh(guild)
+        await svc.sync_recruit_card(i.client, guild, team_id)
+        await i.response.edit_message(view=DesignView(
+            title="Исключение", accent=colors.BRAND,
+        ).text(f"{brief['name']} исключён из команды."))
+
+    async def _no(i):
+        await _render_member_card(i, team_id, target_id)
+
+    view.row(
+        _b("Исключить", "danger", "tm:kick:yes", _yes),
+        _b("Отмена", "secondary", "tm:kick:no", _no))
+    await interaction.response.edit_message(view=view)
+
+
+# --- передача капитанства ---
+
+
+async def _do_request_transfer(interaction: discord.Interaction,
+                               team_id: str, target_id: int) -> None:
+    """Капитан запрашивает передачу — новый капитан подтверждает."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Нет доступа.", ephemeral=True)
+        return
+    if target_id == team.captain_id or target_id not in team.members:
+        await interaction.response.send_message(
+            "Игрок не может стать капитаном.", ephemeral=True)
+        return
+    reason = await svc.active_tournament_reason(guild.id, team_id)
+    if reason:
+        await interaction.response.send_message(reason, ephemeral=True)
+        return
+    svc.request_captain_transfer(guild.id, team_id, target_id)
+    await squad_store.audit(guild.id, team_id, interaction.user.id,
+                            "captain_transfer_request",
+                            target_id=target_id)
+    # DM новому капитану (best effort)
+    try:
+        target = guild.get_member(target_id)
+        if target is not None:
+            dm = await target.create_dm()
+            view = DesignView(title="Передача капитанства",
+                              timeout=None)
+            view.text(
+                f"**{interaction.user.display_name}** предлагает вам "
+                f"стать капитаном команды **{team.team_name}**.\n"
+                "-# Подтвердите в течение 5 минут.")
+
+            async def _yes(i, _tid=team_id, _uid=target_id):
+                await _do_confirm_captain(i, _tid, via_dm=True)
+
+            async def _no(i, _tid=team_id):
+                svc.cancel_transfer_request(guild.id, _tid)
+                await i.response.send_message(
+                    "Передача отклонена.", ephemeral=True)
+
+            view.row(
+                _b("Принять", "success", "tm:capdm:yes", _yes),
+                _b("Отклонить", "secondary", "tm:capdm:no", _no))
+            await dm.send(view=view, allowed_mentions=_NO_MENTIONS)
+    except (discord.Forbidden, discord.HTTPException):
+        pass
+    # Краткий итог — в текущей панели (без нового сообщения)
+    await _render_member_card(interaction, team_id, target_id)
+
+
+async def _do_confirm_captain(interaction: discord.Interaction,
+                              team_id: str, *, via_dm: bool = False) -> None:
+    """Новый капитан подтверждает передачу (можно из ЛС)."""
+    team = await team_store.refresh_from_db(team_id)
+    if team is None:
+        await interaction.response.send_message(
+            "Команда не найдена.", ephemeral=True)
+        return
+    gid = int(team.guild_id)
+    uid = interaction.user.id
+    if not svc.pending_transfer_for(gid, team_id, uid):
+        await interaction.response.send_message(
+            "Нет активного запроса на передачу капитанства.",
+            ephemeral=True)
+        return
+    if uid not in team.members or uid == team.captain_id:
+        await interaction.response.send_message(
+            "Вы не можете принять капитанство.", ephemeral=True)
+        return
+    try:
+        await team_store.confirm_captain_transfer(team_id, uid)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(_err(exc), ephemeral=True)
+        return
+    svc.consume_transfer_request(gid, team_id, uid)
+    await squad_store.audit(gid, team_id, team.captain_id,
+                            "captain_transfer", target_id=uid)
+    guild = interaction.guild or interaction.client.get_guild(gid)
+    if guild is not None:
+        svc.schedule_hub_refresh(guild)
+        await svc.sync_recruit_card(interaction.client, guild,
+                                    team_id)
+    fresh = await team_store.refresh_from_db(team_id)
+    notice = "Вы стали капитаном команды!"
+    if via_dm or interaction.guild is None:
+        await interaction.response.send_message(notice, ephemeral=True)
+    elif fresh is not None:
+        view = await render_team_panel(guild, fresh, uid,
+                                       notice=notice)
+        await _respond(interaction, view)
+    # уведомить старого капитана
+    if guild is not None:
+        try:
+            old = guild.get_member(team.captain_id)
+            if old is not None:
+                dm = await old.create_dm()
+                await dm.send(
+                    f"Капитанство команды **{team.team_name}** "
+                    f"передано <@{uid}>.",
+                    allowed_mentions=_NO_MENTIONS)
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+
+
+# ----------------------------------------------------------------------
+# Набор (капитан): статус + заявки + приглашения + поиск
+# ----------------------------------------------------------------------
+
+
+async def _render_recruit_panel(interaction: discord.Interaction,
+                                team_id: str, *,
+                                notice: str = "") -> None:
+    """«Набор» — весь рекрутинговый функционал в одной панели."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Только капитан управляет набором.", ephemeral=True)
+        return
+    apps = await squad_store.list_pending_applications_for_team(team_id)
+    invs = await squad_store.list_pending_invites_for_team(team_id)
+    has_card = bool(team.recruitment_channel_id
+                    and team.recruitment_message_id)
+
+    lines = [
+        f"**Статус:** {'открыт' if team.recruiting else 'закрыт'}",
+        f"**Свободных мест:** {team.free_slots()}",
+        f"**Заявки:** {len(apps)} · **Приглашения:** {len(invs)}",
+        f"**Карточка:** {'опубликована' if has_card else 'не опубликована'}",
+    ]
+    if notice:
+        lines += ["", f"-# {notice}"]
+    else:
+        lines += ["", "-# Карточка обновляется автоматически "
+                      "при изменении состава."]
+
+    view = DesignView(title=f"Набор · "
+                            f"{discord.utils.escape_markdown(team.team_name)[:70]}",
+                      accent=colors.BRAND)
+    view.text("\n".join(lines))
+    tid = team.team_id
+
+    async def _apps(i):
+        await _render_applications(i, tid)
+
+    async def _invs(i):
+        await _render_outgoing_invites(i, tid)
+
+    async def _search(i):
+        from views.squad_panels import open_player_search
+        await open_player_search(i, tid)
+
+    view.row(
+        _b("Заявки", "secondary", "tm:rec2:apps", _apps),
+        _b("Приглашения", "secondary", "tm:rec2:invs", _invs),
+        _b("Поиск игроков", "secondary", "tm:rec2:search", _search),
+    )
+
+    async def _toggle(i):
+        await _panel_toggle_recruiting(i, tid)
+
+    async def _publish(i):
+        await _panel_publish(i, tid)
+
+    async def _back(i):
+        await open_team_panel(i, tid)
+
+    view.row(
+        _b("Открыть набор" if not team.recruiting else "Закрыть набор",
+           "secondary", "tm:rec2:toggle", _toggle),
+        _b("Опубликовать", "primary", "tm:rec2:publish", _publish),
+        _b("Назад", "secondary", "tm:rec2:back", _back),
+    )
+    await interaction.response.edit_message(view=view)
+
+
+async def _render_outgoing_invites(interaction: discord.Interaction,
+                                   team_id: str) -> None:
+    """Исходящие приглашения команды — компактный список + select."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Только капитан видит приглашения.", ephemeral=True)
+        return
+    invs = await squad_store.list_pending_invites_for_team(team_id)
+    view = DesignView(title="Приглашения команды",
+                      accent=colors.BRAND)
+    if not invs:
+        view.text("Активных приглашений нет.")
+        view.row(_b("Назад", "secondary", "tm:oinv:back",
+                    lambda i: _render_recruit_panel(i, team_id)))
+        await interaction.response.edit_message(view=view)
+        return
+    lines = [f"**Приглашений:** {len(invs)} — выберите для отзыва."]
+    view.text("\n".join(lines))
+    options = []
+    cache = {}
+    for inv in invs[:25]:
+        brief = await svc.player_brief(guild.id, inv.invited_user_id,
+                                       guild)
+        exp = (discord.utils.format_dt(inv.expires_at, style="R")
+               if inv.expires_at else "—")
+        options.append(option(
+            label=brief["name"][:100], value=str(inv.invite_id),
+            description=f"до {exp}"[:100]))
+        cache[inv.invite_id] = (inv, brief)
+
+    async def _pick(i):
+        vals = i.data.get("values") or []
+        if vals:
+            await _render_outgoing_invite_card(
+                i, int(vals[0]), cache.get(int(vals[0])))
+
+    view.row(_s(options, "tm:oinv:pick", "Выберите приглашение", _pick))
+    view.row(_b("Назад", "secondary", "tm:oinv:back2",
+                lambda i: _render_recruit_panel(i, team_id)))
+    await interaction.response.edit_message(view=view)
+
+
+async def _render_outgoing_invite_card(interaction: discord.Interaction,
+                                       invite_id: int,
+                                       cached=None) -> None:
+    """Карточка исходящего приглашения: данные + отзыв."""
+    guild = interaction.guild
+    team = team_store.get_by_captain(interaction.user.id)
+    inv = await squad_store.get_invite(invite_id)
+    if inv is None or not inv.is_pending or inv.is_expired:
+        await interaction.response.send_message(
+            "Приглашение недоступно или истекло.", ephemeral=True)
+        return
+    if team is None or team.team_id != inv.team_id \
+            or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Только капитан команды может управлять приглашениями.",
+            ephemeral=True)
+        return
+    if cached is None:
+        brief = await svc.player_brief(guild.id, inv.invited_user_id,
+                                       guild)
+    else:
+        _, brief = cached
+
+    view = DesignView(title="Приглашение", accent=colors.BRAND)
+    view.text(
+        f"**{brief['name']}**\n"
+        f"-# Отправлено <@{inv.inviter_id}> · "
+        f"до {discord.utils.format_dt(inv.expires_at, style='R') if inv.expires_at else '—'}")
+    tid = team.team_id
+
+    async def _cancel(i):
+        ok = await squad_store.cancel_invite_as_captain(
+            invite_id, i.user.id)
+        await _render_outgoing_invites(i, tid)
+        if not ok:
+            await i.response.send_message(
+                "Не удалось отозвать приглашение.", ephemeral=True)
+
+    async def _back(i):
+        await _render_outgoing_invites(i, tid)
+
+    view.row(
+        _b("Отозвать", "danger", f"tm:oinv:no:{invite_id}", _cancel),
+        _b("Назад", "secondary", f"tm:oinv:back:{invite_id}", _back))
+    await interaction.response.edit_message(view=view)
+
+
+async def _panel_toggle_recruiting(interaction: discord.Interaction,
+                                   team_id: str) -> None:
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Нет доступа.", ephemeral=True)
+        return
+    team.recruiting = not team.recruiting
+    try:
+        await team_store.update_team(team, actor_id=interaction.user.id)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(
+            _err(exc), ephemeral=True)
+        return
+    svc.schedule_hub_refresh(interaction.guild)
+    await svc.sync_recruit_card(interaction.client, interaction.guild,
+                                team_id)
+    await _render_recruit_panel(
+        interaction, team_id,
+        notice="Набор открыт." if team.recruiting else "Набор закрыт.")
+
+
+async def _panel_publish(interaction: discord.Interaction,
+                         team_id: str) -> None:
+    """«Опубликовать» внутри панели — результат в той же панели."""
+    guild = interaction.guild
+    bot = interaction.client
+    team = await team_store.refresh_from_db(team_id)
+    if team is None or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Только капитан публикует набор.", ephemeral=True)
+        return
+    now = time.time()
+    last = _PUBLISH_CD.get(team_id, 0)
+    if now - last < _PUBLISH_CD_SECONDS:
+        wait = int(_PUBLISH_CD_SECONDS - (now - last))
+        await interaction.response.send_message(
+            f"Повторная публикация доступна через {wait} сек.",
+            ephemeral=True)
+        return
+    has_card = bool(team.recruitment_channel_id
+                    and team.recruitment_message_id)
+    if not svc.recruitment_channel_id(guild.id) and not has_card:
+        await _render_recruit_panel(
+            interaction, team_id,
+            notice="Канал рекрутинга не настроен — используйте "
+                   "/team status для публикации.")
+        return
+    try:
+        msg = await svc.publish_recruitment_card(
+            bot, guild, team, fallback_channel=interaction.channel)
+    except Exception as exc:
+        logger.warning("publish recruitment failed: %s", exc)
+        await interaction.response.send_message(
+            "Не удалось опубликовать карточку.", ephemeral=True)
+        return
+    if msg is None:
+        await interaction.response.send_message(
+            "Канал рекрутинга недоступен.", ephemeral=True)
+        return
+    _PUBLISH_CD[team_id] = now
+    await squad_store.audit(guild.id, team_id, interaction.user.id,
+                            "recruit_publish",
+                            metadata={"message_id": msg.id})
+    await _render_recruit_panel(
+        interaction, team_id, notice="Карточка набора опубликована.")
+
+
+# ----------------------------------------------------------------------
 # Заявки капитана
 # ----------------------------------------------------------------------
 
@@ -531,7 +938,7 @@ async def _render_applications(interaction: discord.Interaction,
     if not apps:
         view.text("Активных заявок нет.")
         view.row(_b("Назад", "secondary", "tm:back:apps",
-                    lambda i: open_team_panel(i, team_id)))
+                    lambda i: _render_recruit_panel(i, team_id)))
         await interaction.response.edit_message(view=view)
         return
     lines = [f"**Заявок:** {len(apps)} — выберите для просмотра."]
@@ -561,7 +968,7 @@ async def _render_applications(interaction: discord.Interaction,
 
     view.row(_s(options, "tm:apps:pick", "Выберите заявку", _pick))
     view.row(_b("Назад", "secondary", "tm:back:apps2",
-                lambda i: open_team_panel(i, team_id)))
+                lambda i: _render_recruit_panel(i, team_id)))
     await interaction.response.edit_message(view=view)
 
 
@@ -622,7 +1029,6 @@ async def _render_application_card(interaction: discord.Interaction,
             ephemeral=True)
 
     async def _profile(i):
-        # Профиль игрока — краткая сводка (SR/ELO/статистика)
         await i.response.send_message(
             view=await _player_profile_view(guild, app.user_id),
             ephemeral=True, allowed_mentions=_NO_MENTIONS)
@@ -739,18 +1145,44 @@ async def _do_accept_application(interaction: discord.Interaction,
 
 
 # ----------------------------------------------------------------------
-# Управление командой (меню капитана)
+# Настройки (капитан)
 # ----------------------------------------------------------------------
 
 
-async def _render_manage(interaction: discord.Interaction,
-                         team_id: str) -> None:
+async def _render_settings(interaction: discord.Interaction,
+                           team_id: str, *, notice: str = "") -> None:
+    """«Настройки» — текущие значения + редактирование."""
     guild = interaction.guild
     team = await team_store.refresh_from_db(team_id)
     if team is None or not team.is_captain(interaction.user.id):
         await interaction.response.send_message(
-            "Только капитан управляет командой.", ephemeral=True)
+            "Только капитан настраивает команду.", ephemeral=True)
         return
+    view = _build_settings_view(guild, team, notice=notice)
+    await interaction.response.edit_message(view=view)
+
+
+async def _open_settings(interaction: discord.Interaction,
+                         team_id: str, notice: str = "") -> None:
+    """Открыть настройки после модалки (modal_submit)."""
+    team = await _fresh_team_or_denied(interaction, team_id)
+    if team is None:
+        return
+    guild = interaction.guild
+    if guild is None:
+        guild = interaction.client.get_guild(team.guild_id)
+    if guild is None:
+        await interaction.followup.send(
+            notice or "Готово.", ephemeral=True,
+            allowed_mentions=_NO_MENTIONS)
+        return
+    view = _build_settings_view(guild, team, notice=notice)
+    await _respond(interaction, view)
+
+
+def _build_settings_view(guild: discord.Guild, team, *,
+                         notice: str = "") -> discord.ui.LayoutView:
+    """Чистый рендер настроек (без проверок — для _open_settings)."""
     req = team.requirements or {}
     req_bits = []
     if req.get("min_sr"):
@@ -759,83 +1191,88 @@ async def _render_manage(interaction: discord.Interaction,
         req_bits.append(f"Устройство: {DEVICE_LABELS.get(req['device'], req['device'])}")
     if req.get("role"):
         req_bits.append(f"Роль: {req['role']}")
-    view = DesignView(title=f"Управление — {team.team_name}",
+    pw_note = " (по паролю)" if team.join_mode == JOIN_PASSWORD else ""
+    lines = [
+        f"**Название:** {team.team_name}",
+        f"**Описание:** {team.description or '—'}",
+        f"**Цель:** {team.purpose_label}",
+        f"**Вступление:** {team.join_mode_label}{pw_note}",
+        f"**Требования:** {' · '.join(req_bits) if req_bits else '—'}",
+        f"**Набор:** {'открыт' if team.recruiting else 'закрыт'}",
+    ]
+    if notice:
+        lines += ["", f"-# {notice}"]
+
+    view = DesignView(title=f"Настройки · "
+                            f"{discord.utils.escape_markdown(team.team_name)[:70]}",
                       accent=colors.BRAND)
-    view.text(
-        f"**Название:** {team.team_name}\n"
-        f"**Описание:** {team.description or '—'}\n"
-        f"**Цель:** {team.purpose_label}\n"
-        f"**Вступление:** {team.join_mode_label}\n"
-        f"**Набор:** {'открыт' if team.recruiting else 'закрыт'}\n"
-        f"**Требования:** {' · '.join(req_bits) if req_bits else '—'}")
+    view.text("\n".join(lines))
+    tid = team.team_id
 
-    async def _name(i):
-        await i.response.send_modal(TeamNameModal(team_id))
+    async def _purpose_cb(i):
+        val = (i.data.get("values") or [PURPOSES[0]])[0]
+        t = await team_store.refresh_from_db(tid)
+        if t is None or not t.is_captain(i.user.id):
+            await i.response.send_message("Нет доступа.",
+                                          ephemeral=True)
+            return
+        t.purpose = val
+        try:
+            await team_store.update_team(t, actor_id=i.user.id)
+        except TeamStoreError as exc:
+            await i.response.send_message(_err(exc), ephemeral=True)
+            return
+        await squad_store.audit(guild.id, tid, i.user.id,
+                                "purpose_change",
+                                metadata={"purpose": val})
+        svc.schedule_hub_refresh(guild)
+        await svc.sync_recruit_card(i.client, guild, tid)
+        await _render_settings(i, tid, notice="Цель обновлена.")
 
-    async def _desc(i):
-        await i.response.send_modal(TeamDescModal(team_id))
+    view.row(_s(
+        [option(label=PURPOSE_LABELS[p], value=p,
+                default=p == team.purpose) for p in PURPOSES],
+        "tm:set:purpose", "Цель команды", _purpose_cb))
 
-    async def _purpose(i):
-        await _render_purpose_select(i, team_id)
+    async def _edit(i):
+        await i.response.send_modal(TeamEditModal(tid))
 
     async def _joinmode(i):
-        await _render_joinmode_select(i, team_id)
+        await _render_joinmode_select(i, tid)
 
     async def _req(i):
-        await _render_requirements(i, team_id)
-
-    async def _toggle(i):
-        await _do_toggle_recruiting(i, team_id)
-
-    async def _members(i):
-        await _render_members(i, team_id)
-
-    async def _transfer(i):
-        await _render_transfer(i, team_id)
-
-    async def _publish(i):
-        await _do_publish(i, team_id)
-
-    async def _disband(i):
-        await _render_disband_confirm(i, team_id)
+        await _render_requirements(i, tid)
 
     async def _back(i):
-        await open_team_panel(i, team_id)
+        await open_team_panel(i, tid)
 
     view.row(
-        _b("Название", "secondary", "tm:m:name", _name),
-        _b("Описание", "secondary", "tm:m:desc", _desc),
-        _b("Цель", "secondary", "tm:m:purpose", _purpose),
-        _b("Вступление", "secondary", "tm:m:join", _joinmode),
-        _b("Требования", "secondary", "tm:m:req", _req),
+        _b("Редактировать", "primary", "tm:set:edit", _edit),
+        _b("Вступление", "secondary", "tm:set:join", _joinmode),
+        _b("Требования", "secondary", "tm:set:req", _req),
+        _b("Назад", "secondary", "tm:set:back", _back),
     )
-    view.row(
-        _b("Открыть набор" if not team.recruiting else "Закрыть набор",
-           "secondary", "tm:m:toggle", _toggle),
-        _b("Участники", "secondary", "tm:m:members", _members),
-        _b("Передать капитанство", "secondary", "tm:m:transfer",
-           _transfer),
-        _b("Опубликовать набор", "secondary", "tm:m:publish", _publish),
-        _b("Расформировать", "danger", "tm:m:disband", _disband),
-    )
-    view.row(_b("Назад", "secondary", "tm:m:back", _back))
-    await interaction.response.edit_message(view=view)
+    return view
 
 
-# --- модалки настроек ---
+class TeamEditModal(discord.ui.Modal, title="Редактирование команды"):
+    """Текстовые настройки команды: название + описание."""
 
-
-class TeamNameModal(discord.ui.Modal, title="Название команды"):
     def __init__(self, team_id: str):
         super().__init__()
         self.team_id = team_id
         self.name = discord.ui.TextInput(
             label="Название", style=discord.TextStyle.short,
             required=True, min_length=2, max_length=24)
+        self.desc = discord.ui.TextInput(
+            label="Описание", style=discord.TextStyle.paragraph,
+            required=False, max_length=150)
         self.add_item(self.name)
+        self.add_item(self.desc)
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
-        err = validate_team_name(self.name.value)
+        err = validate_team_name(self.name.value) \
+            or validate_description(self.desc.value or "")
         if err:
             await interaction.response.send_message(err, ephemeral=True)
             return
@@ -845,40 +1282,6 @@ class TeamNameModal(discord.ui.Modal, title="Название команды"):
                 "Нет доступа.", ephemeral=True)
             return
         team.team_name = self.name.value.strip()
-        try:
-            await team_store.update_team(
-                team, actor_id=interaction.user.id)
-        except TeamStoreError as exc:
-            await interaction.response.send_message(
-                _err(exc), ephemeral=True)
-            return
-        await squad_store.audit(team.guild_id, team_id,
-                                interaction.user.id, "rename",
-                                metadata={"name": team.team_name})
-        svc.schedule_hub_refresh(interaction.guild)
-        await open_team_panel(interaction, team_id,
-                              notice="Название изменено.")
-
-
-class TeamDescModal(discord.ui.Modal, title="Описание команды"):
-    def __init__(self, team_id: str):
-        super().__init__()
-        self.team_id = team_id
-        self.desc = discord.ui.TextInput(
-            label="Описание", style=discord.TextStyle.paragraph,
-            required=False, max_length=150)
-        self.add_item(self.desc)
-
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        err = validate_description(self.desc.value or "")
-        if err:
-            await interaction.response.send_message(err, ephemeral=True)
-            return
-        team = await team_store.refresh_from_db(self.team_id)
-        if team is None or not team.is_captain(interaction.user.id):
-            await interaction.response.send_message(
-                "Нет доступа.", ephemeral=True)
-            return
         team.description = (self.desc.value or "").strip()
         try:
             await team_store.update_team(
@@ -887,40 +1290,18 @@ class TeamDescModal(discord.ui.Modal, title="Описание команды"):
             await interaction.response.send_message(
                 _err(exc), ephemeral=True)
             return
-        await squad_store.audit(team.guild_id, team_id,
-                                interaction.user.id, "desc_change")
-        svc.schedule_hub_refresh(interaction.guild)
-        await open_team_panel(interaction, team_id,
-                              notice="Описание обновлено.")
+        await squad_store.audit(team.guild_id, team.team_id,
+                                interaction.user.id, "settings_edit",
+                                metadata={"name": team.team_name})
+        if interaction.guild is not None:
+            svc.schedule_hub_refresh(interaction.guild)
+            await svc.sync_recruit_card(interaction.client,
+                                        interaction.guild, team.team_id)
+        await _open_settings(interaction, team.team_id,
+                             notice="Настройки сохранены.")
 
 
-async def _render_purpose_select(interaction: discord.Interaction,
-                                 team_id: str) -> None:
-    view = DesignView(title="Цель команды", accent=colors.BRAND)
-    view.text("Выберите цель команды.")
-
-    async def _cb(i):
-        val = (i.data.get("values") or [PURPOSES[0]])[0]
-        team = await team_store.refresh_from_db(team_id)
-        if team is None or not team.is_captain(i.user.id):
-            await i.response.send_message("Нет доступа.", ephemeral=True)
-            return
-        team.purpose = val
-        try:
-            await team_store.update_team(
-                team, actor_id=i.user.id)
-        except TeamStoreError as exc:
-            await i.response.send_message(_err(exc), ephemeral=True)
-            return
-        svc.schedule_hub_refresh(i.guild)
-        await open_team_panel(i, team_id, notice="Цель обновлена.")
-
-    view.row(_s([option(label=PURPOSE_LABELS[p], value=p)
-                 for p in PURPOSES],
-                "tm:m:purpose:sel", "Цель", _cb))
-    view.row(_b("Назад", "secondary", "tm:m:back2",
-                lambda i: _render_manage(i, team_id)))
-    await interaction.response.edit_message(view=view)
+# --- режим вступления и пароль ---
 
 
 async def _render_joinmode_select(interaction: discord.Interaction,
@@ -948,14 +1329,15 @@ async def _render_joinmode_select(interaction: discord.Interaction,
             await i.response.send_message(_err(exc), ephemeral=True)
             return
         svc.schedule_hub_refresh(i.guild)
-        await open_team_panel(i, team_id, notice="Настройки вступления "
-                                           "обновлены.")
+        await svc.sync_recruit_card(i.client, i.guild, team_id)
+        await _render_settings(i, team_id,
+                               notice="Настройки вступления обновлены.")
 
     view.row(_s([option(label=JOIN_MODE_LABELS[m], value=m)
                  for m in JOIN_MODES],
                 "tm:m:join:sel", "Тип вступления", _cb))
     view.row(_b("Назад", "secondary", "tm:m:back3",
-                lambda i: _render_manage(i, team_id)))
+                lambda i: _render_settings(i, team_id)))
     await interaction.response.edit_message(view=view)
 
 
@@ -984,14 +1366,17 @@ class TeamPasswordModal(discord.ui.Modal, title="Пароль команды"):
             await interaction.response.send_message(
                 _err(exc), ephemeral=True)
             return
-        svc.schedule_hub_refresh(interaction.guild)
-        await open_team_panel(interaction, self.team_id,
-                              notice="Включён вход по паролю.")
+        if interaction.guild is not None:
+            svc.schedule_hub_refresh(interaction.guild)
+            await svc.sync_recruit_card(interaction.client,
+                                        interaction.guild, team.team_id)
+        await _open_settings(interaction, self.team_id,
+                             notice="Включён вход по паролю.")
 
 
 async def _render_requirements(interaction: discord.Interaction,
                                team_id: str) -> None:
-    """Подменю требований к игрокам (4 select'а)."""
+    """Требования к игрокам (3 select'а)."""
     guild = interaction.guild
     team = await team_store.refresh_from_db(team_id)
     if team is None or not team.is_captain(interaction.user.id):
@@ -1027,6 +1412,7 @@ async def _render_requirements(interaction: discord.Interaction,
             await i.response.send_message(_err(exc), ephemeral=True)
             return
         svc.schedule_hub_refresh(i.guild)
+        await svc.sync_recruit_card(i.client, i.guild, team_id)
         await _render_requirements(i, team_id)
 
     async def _minsr(i):
@@ -1048,7 +1434,6 @@ async def _render_requirements(interaction: discord.Interaction,
          for v in (5.0, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0)],
         "tm:req:sr", "Минимальный SR",
         _minsr))
-    # Текущий выбранный SR — default
     view.row(_s(
         [option(label="Любое", value="")] +
         [option(label=DEVICE_LABELS[d], value=d) for d in DEVICES],
@@ -1058,8 +1443,304 @@ async def _render_requirements(interaction: discord.Interaction,
         [option(label=r, value=r) for r in PLAY_ROLES],
         "tm:req:role", "Предпочтительная роль", _role))
     view.row(_b("Назад", "secondary", "tm:req:back",
-                lambda i: _render_manage(i, team_id)))
+                lambda i: _render_settings(i, team_id)))
     await interaction.response.edit_message(view=view)
+
+
+# ----------------------------------------------------------------------
+# Выход / расформирование (единая красная кнопка «Выйти»)
+# ----------------------------------------------------------------------
+
+
+def _exit_key(guild_id: int, team_id: str, user_id: int):
+    return (int(guild_id), team_id, int(user_id))
+
+
+def _pending_exit(guild_id: int, team_id: str,
+                  user_id: int) -> dict | None:
+    item = _PENDING_EXITS.get(_exit_key(guild_id, team_id, user_id))
+    if item is None:
+        return None
+    if time.time() - item.get("ts", 0) > _EXIT_TTL:
+        _PENDING_EXITS.pop(_exit_key(guild_id, team_id, user_id), None)
+        return None
+    return item
+
+
+async def build_exit_confirm(interaction: discord.Interaction,
+                             team) -> discord.ui.LayoutView | None:
+    """Карточка подтверждения выхода/расформирования.
+
+    Роль фиксируется в pending-записи — при подтверждении она
+    перепроверяется по актуальному состоянию PostgreSQL: смена
+    капитанства между открытием и нажатием отменяет операцию."""
+    uid = interaction.user.id
+    if not team.is_member(uid):
+        return None
+    is_cap = team.is_captain(uid)
+    role = "captain" if is_cap else "member"
+
+    # Координаты публичной карточки — только для не-ephemeral
+    # сообщения (компонент публичной карточки команды).
+    coords = None
+    msg = getattr(interaction, "message", None)
+    msg_flags = getattr(msg, "flags", None)
+    on_ephemeral = bool(getattr(msg_flags, "ephemeral", False))
+    if msg is not None and not on_ephemeral:
+        ch_id = getattr(interaction, "channel_id", None) \
+            or getattr(getattr(msg, "channel", None), "id", None)
+        if ch_id and getattr(msg, "id", None):
+            coords = (int(ch_id), int(msg.id))
+
+    _PENDING_EXITS[_exit_key(team.guild_id, team.team_id, uid)] = {
+        "role": role, "coords": coords, "ts": time.time()}
+
+    if is_cap:
+        view = DesignView(title="Расформирование команды",
+                          accent=colors.BRAND)
+        view.text(
+            f"Вы являетесь капитаном команды **{team.team_name}**.\n"
+            "При выходе команда будет расформирована, а все её "
+            "участники исключены.")
+    else:
+        view = DesignView(title="Покинуть команду", accent=colors.BRAND)
+        view.text(
+            f"Вы действительно хотите выйти из команды "
+            f"**{team.team_name}**?")
+
+    async def _yes(i):
+        await _confirm_exit(i)
+
+    async def _no(i):
+        _PENDING_EXITS.pop(_exit_key(team.guild_id, team.team_id,
+                                     i.user.id), None)
+        # Вернуться в панель команды — состав не меняется.
+        await open_team_panel(i, team.team_id,
+                              notice="Действие отменено.")
+
+    view.row(
+        _b("Выйти", "danger", "tm:exit:yes", _yes),
+        _b("Отмена", "secondary", "tm:exit:no", _no))
+    return view
+
+
+async def _render_exit_confirm_edit(interaction: discord.Interaction,
+                                    team_id: str) -> None:
+    """«Выйти» из приватной панели участника — edit на месте."""
+    team = await _fresh_team_or_denied(interaction, team_id)
+    if team is None:
+        return
+    if not team.is_member(interaction.user.id):
+        await interaction.response.send_message(
+            "Вы не состоите в этой команде.", ephemeral=True)
+        return
+    view = await build_exit_confirm(interaction, team)
+    if view is None:
+        await interaction.response.send_message(
+            "Вы не состоите в этой команде.", ephemeral=True)
+        return
+    await interaction.response.edit_message(view=view)
+
+
+async def _confirm_exit(interaction: discord.Interaction) -> None:
+    """Финальное подтверждение: повторная проверка роли по PG,
+    затем атомарный выход/расформирование + синхронизация карт."""
+    gid = interaction.guild.id if interaction.guild else 0
+    # team_id берём из custom_id нет — pending ключ содержит team_id;
+    # ищем запись по user+всем командам через refresh ниже.
+    # Проще: pending хранит team_id — достаём из любой записи юзера.
+    pend = None
+    tid = None
+    for (g, t, u), item in list(_PENDING_EXITS.items()):
+        if u == interaction.user.id and g == gid:
+            if _pending_exit(g, t, u) is not None:
+                pend, tid = item, t
+                break
+    if pend is None or tid is None:
+        await interaction.response.send_message(
+            "Подтверждение устарело — откройте действие заново.",
+            ephemeral=True)
+        return
+    # Атомарно забираем pending — двойное нажатие не пройдёт.
+    pend = _PENDING_EXITS.pop(_exit_key(gid, tid,
+                                        interaction.user.id), pend)
+
+    team = await team_store.refresh_from_db(tid)
+    if team is None or team.guild_id != gid:
+        await interaction.response.edit_message(view=DesignView(
+            title="Команда", accent=colors.BRAND,
+        ).text("Команда больше не существует."))
+        return
+    uid = interaction.user.id
+    if not team.is_member(uid):
+        await interaction.response.edit_message(view=DesignView(
+            title="Покинуть команду", accent=colors.BRAND,
+        ).text("Вы не состоите в этой команде."))
+        return
+    # Повторная проверка роли, показанной в подтверждении.
+    cur_role = "captain" if team.is_captain(uid) else "member"
+    if cur_role != pend.get("role"):
+        await interaction.response.edit_message(view=DesignView(
+            title="Подтверждение устарело", accent=colors.BRAND,
+        ).text(
+            "Ваши права в команде изменились после открытия "
+            "подтверждения — действие отменено. Откройте «Выйти» "
+            "заново."))
+        return
+
+    guild = interaction.guild
+    reason = await svc.active_tournament_reason(gid, tid)
+    if reason:
+        await interaction.response.edit_message(view=DesignView(
+            title="Действие недоступно", accent=colors.BRAND,
+        ).text(reason))
+        return
+
+    if cur_role == "member":
+        try:
+            await team_store.leave_team(tid, uid)
+        except TeamStoreError as exc:
+            await interaction.response.send_message(
+                _err(exc), ephemeral=True)
+            return
+        except Exception as exc:
+            logger.warning("leave_team failed: %s", exc)
+            await interaction.response.send_message(
+                "Ошибка базы данных. Попробуйте позже.",
+                ephemeral=True)
+            return
+        await squad_store.audit(gid, tid, uid, "member_leave")
+        svc.schedule_hub_refresh(guild)
+        await svc.sync_recruit_card(interaction.client, guild, tid)
+        await _sync_public_card_after_leave(guild, pend, team)
+        done = DesignView(title="Покинуть команду",
+                          accent=colors.BRAND)
+        done.text(f"Вы покинули команду **{team.team_name}**.")
+        await interaction.response.edit_message(view=done)
+        return
+
+    # captain → расформирование
+    name, err = await _disband_team(guild, team, uid)
+    if err:
+        await interaction.response.send_message(err, ephemeral=True)
+        return
+    await _sync_public_card_after_disband(guild, pend, name)
+    done = DesignView(title="Расформирование команды",
+                      accent=colors.BRAND)
+    done.text(f"Команда **{name}** расформирована.")
+    await interaction.response.edit_message(view=done)
+
+
+async def _sync_public_card_after_leave(guild, pend,
+                                        team) -> None:
+    """Обновить публичную карточку, с которой открыли «Выйти»:
+    свежий состав без выбывшего игрока. Ошибки Discord не должны
+    повторять выполненную операцию — только лог."""
+    coords = pend.get("coords")
+    if not coords:
+        return
+    try:
+        ch = guild.get_channel(coords[0])
+        if ch is None:
+            return
+        msg = await ch.fetch_message(coords[1])
+        fresh = await team_store.refresh_from_db(team.team_id)
+        if fresh is None:
+            return
+        stats = await svc._recruit_stats(guild, fresh)
+        from views.team_recruit_view import render_recruit_card
+        await msg.edit(
+            view=await render_recruit_card(guild, fresh, stats),
+            allowed_mentions=_NO_MENTIONS)
+    except Exception as exc:
+        logger.info("public card sync after leave failed: %s", exc)
+
+
+async def _sync_public_card_after_disband(guild, pend,
+                                          team_name: str) -> None:
+    """Публичная карточка → статус «расформирована», кнопки сняты."""
+    coords = pend.get("coords")
+    if not coords:
+        return
+    try:
+        ch = guild.get_channel(coords[0])
+        if ch is None:
+            return
+        msg = await ch.fetch_message(coords[1])
+        from views.team_recruit_view import render_disbanded_card
+        await msg.edit(view=render_disbanded_card(team_name),
+                       allowed_mentions=_NO_MENTIONS)
+    except Exception as exc:
+        logger.info("public card disband sync failed: %s", exc)
+
+
+async def _disband_team(guild: discord.Guild, team,
+                        actor_id: int) -> tuple[str | None, str | None]:
+    """Атомарное расформирование + архивация рекрутинговой карточки,
+    закрытие заявок/приглашений/LFG участников, аудит, обновление
+    Squad Hub. Возвращает (имя, ошибка)."""
+    # Архивируем рекрутинговую карточку визуально до удаления
+    if team.recruitment_message_id and team.recruitment_channel_id:
+        try:
+            ch = guild.get_channel(team.recruitment_channel_id)
+            if ch is not None:
+                msg = await ch.fetch_message(
+                    team.recruitment_message_id)
+                from views.team_recruit_view import (
+                    render_disbanded_card)
+                await msg.edit(
+                    view=render_disbanded_card(team.team_name),
+                    allowed_mentions=_NO_MENTIONS)
+        except (discord.NotFound, discord.Forbidden,
+                discord.HTTPException):
+            pass
+    try:
+        name = await team_store.disband(team.team_id, actor_id)
+    except TeamStoreError as exc:
+        return None, _err(exc)
+    except Exception as exc:
+        logger.warning("disband failed: %s", exc)
+        return None, "Ошибка базы данных. Попробуйте позже."
+    # Закрыть заявки/приглашения/LFG участников
+    for uid in team.members:
+        await squad_store.cancel_applications_for_user(
+            guild.id, uid, "team_disbanded")
+        await squad_store.cancel_invites_for_user(
+            guild.id, uid, "team_disbanded")
+        await squad_store.deactivate_lfg_for_user(guild.id, uid)
+    await squad_store.audit(guild.id, None, actor_id,
+                            "team_disband", target_id=team.captain_id,
+                            metadata={"team_name": name})
+    svc.schedule_hub_refresh(guild)
+    return name, None
+
+
+async def open_disband_command(interaction: discord.Interaction,
+                               team_id: str) -> None:
+    """/team delete — то же подтверждение, что и «Выйти» капитана."""
+    guild = interaction.guild
+    team = await team_store.refresh_from_db(team_id)
+    if team is None:
+        await interaction.followup.send(
+            "Команда не найдена.", ephemeral=True)
+        return
+    if not team.is_captain(interaction.user.id):
+        await interaction.followup.send(
+            "Только капитан может расформировать команду.",
+            ephemeral=True)
+        return
+    view = await build_exit_confirm(interaction, team)
+    if view is None:
+        await interaction.followup.send(
+            "Вы не состоите в этой команде.", ephemeral=True)
+        return
+    await interaction.followup.send(
+        view=view, ephemeral=True, allowed_mentions=_NO_MENTIONS)
+
+
+# ----------------------------------------------------------------------
+# Публикация рекрутинговой карточки (legacy-входы)
+# ----------------------------------------------------------------------
 
 
 async def _do_toggle_recruiting(interaction: discord.Interaction,
@@ -1081,426 +1762,7 @@ async def _do_toggle_recruiting(interaction: discord.Interaction,
                                 team_id)
     await open_team_panel(interaction, team_id,
                           notice=("Набор открыт." if team.recruiting
-                                   else "Набор закрыт."))
-
-
-# --- участники ---
-
-
-async def _render_members(interaction: discord.Interaction,
-                          team_id: str) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        await interaction.response.send_message(
-            "Нет доступа.", ephemeral=True)
-        return
-    view = DesignView(title="Участники команды",
-                      accent=colors.BRAND)
-    lines = []
-    options = []
-    for idx, uid in enumerate(team.members):
-        brief = await svc.player_brief(guild.id, uid, guild)
-        role = "Капитан" if uid == team.captain_id else "Участник"
-        lines.append(f"**{brief['name']}** — {role} · "
-                     f"SR {svc.fmt_sr(brief['sr'])}")
-        if uid != team.captain_id:
-            options.append(option(
-                label=brief["name"][:100], value=str(uid),
-                description=f"SR {svc.fmt_sr(brief['sr'])}"[:100]))
-    view.text("\n".join(lines) or "Нет участников")
-
-    if options:
-        async def _pick(i):
-            vals = i.data.get("values") or []
-            if vals:
-                await _render_member_card(i, team_id, int(vals[0]))
-        view.row(_s(options, "tm:mem:pick", "Управление участником",
-                    _pick))
-    view.row(_b("Назад", "secondary", "tm:mem:back",
-                lambda i: _render_manage(i, team_id)))
-    await interaction.response.edit_message(view=view)
-
-
-async def _render_member_card(interaction: discord.Interaction,
-                              team_id: str, target_id: int) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        await interaction.response.send_message(
-            "Нет доступа.", ephemeral=True)
-        return
-    if target_id not in team.members:
-        await interaction.response.send_message(
-            "Игрок не в команде.", ephemeral=True)
-        return
-    brief = await svc.player_brief(guild.id, target_id, guild)
-    is_captain_target = target_id == team.captain_id
-    view = DesignView(title=brief["name"], accent=colors.BRAND)
-    view.text(
-        f"**SR:** {svc.fmt_sr(brief['sr'])}  \n"
-        f"**ELO:** {svc.fmt_elo(brief['elo'])}  \n"
-        f"**Роль:** {'Капитан' if is_captain_target else 'Участник'}")
-
-    row = discord.ui.ActionRow()
-
-    async def _kick(i):
-        await _render_kick_confirm(i, team_id, target_id)
-
-    async def _transfer(i):
-        await _do_request_transfer(i, team_id, target_id)
-
-    if not is_captain_target:
-        row.add_item(_b("Исключить", "danger", "tm:mem:kick", _kick))
-        row.add_item(_b("Передать капитанство", "primary",
-                        "tm:mem:transfer", _transfer))
-    row.add_item(_b("Назад", "secondary", "tm:mem:back2",
-                    lambda i: _render_members(i, team_id)))
-    view.row(*row.children)
-    await interaction.response.edit_message(view=view)
-
-
-async def _render_kick_confirm(interaction: discord.Interaction,
-                               team_id: str, target_id: int) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        return
-    brief = await svc.player_brief(guild.id, target_id, guild)
-    view = DesignView(title="Исключение участника",
-                      accent=colors.BRAND)
-    reason = await svc.active_tournament_reason(guild.id, team_id)
-    if reason:
-        view.text(f"{brief['name']} не может быть исключён.\n{reason}")
-        view.row(_b("Назад", "secondary", "tm:kick:back",
-                    lambda i: _render_member_card(i, team_id, target_id)))
-        await interaction.response.edit_message(view=view)
-        return
-    view.text(f"Исключить **{brief['name']}** из команды "
-              f"**{team.team_name}**?")
-
-    async def _yes(i):
-        try:
-            await team_store.remove_member(team_id, target_id,
-                                           actor_id=i.user.id,
-                                           guild_id=guild.id)
-        except TeamStoreError as exc:
-            await i.response.send_message(_err(exc), ephemeral=True)
-            return
-        await squad_store.audit(guild.id, team_id, i.user.id,
-                                "member_kick", target_id=target_id)
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(i.client, guild, team_id)
-        await open_team_panel(i, team_id,
-                              notice=f"{brief['name']} исключён.")
-
-    async def _no(i):
-        await _render_member_card(i, team_id, target_id)
-
-    view.row(
-        _b("Исключить", "danger", "tm:kick:yes", _yes),
-        _b("Отмена", "secondary", "tm:kick:no", _no))
-    await interaction.response.edit_message(view=view)
-
-
-# --- передача капитанства ---
-
-
-async def _render_transfer(interaction: discord.Interaction,
-                           team_id: str) -> None:
-    """Список кандидатов на капитанство (из меню управления)."""
-    await _render_members_transfer(interaction, team_id)
-
-
-async def _render_members_transfer(interaction: discord.Interaction,
-                                   team_id: str) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        return
-    options = []
-    for uid in team.members:
-        if uid == team.captain_id:
-            continue
-        brief = await svc.player_brief(guild.id, uid, guild)
-        options.append(option(label=brief["name"][:100],
-                              value=str(uid)))
-    view = DesignView(title="Передать капитанство",
-                      accent=colors.BRAND)
-    if not options:
-        view.text("В команде нет других участников.")
-    else:
-        view.text("Выберите нового капитана — он должен подтвердить "
-                  "передачу.")
-
-        async def _pick(i):
-            vals = i.data.get("values") or []
-            if vals:
-                await _do_request_transfer(i, team_id, int(vals[0]))
-        view.row(_s(options, "tm:tr:pick", "Новый капитан", _pick))
-    view.row(_b("Назад", "secondary", "tm:tr:back",
-                lambda i: _render_manage(i, team_id)))
-    await interaction.response.edit_message(view=view)
-
-
-async def _do_request_transfer(interaction: discord.Interaction,
-                               team_id: str, target_id: int) -> None:
-    """Капитан запрашивает передачу — новый капитан подтверждает."""
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        await interaction.response.send_message(
-            "Нет доступа.", ephemeral=True)
-        return
-    if target_id == team.captain_id or target_id not in team.members:
-        await interaction.response.send_message(
-            "Игрок не может стать капитаном.", ephemeral=True)
-        return
-    reason = await svc.active_tournament_reason(guild.id, team_id)
-    if reason:
-        await interaction.response.send_message(reason, ephemeral=True)
-        return
-    svc.request_captain_transfer(guild.id, team_id, target_id)
-    await squad_store.audit(guild.id, team_id, interaction.user.id,
-                            "captain_transfer_request",
-                            target_id=target_id)
-    # DM новому капитану (best effort)
-    try:
-        target = guild.get_member(target_id)
-        if target is not None:
-            dm = await target.create_dm()
-            view = DesignView(title="Передача капитанства",
-                              timeout=None)
-            view.text(
-                f"**{interaction.user.display_name}** предлагает вам "
-                f"стать капитаном команды **{team.team_name}**.\n"
-                "-# Подтвердите в течение 5 минут.")
-            async def _yes(i, _tid=team_id, _uid=target_id):
-                await _do_confirm_captain(i, _tid, via_dm=True)
-            async def _no(i, _tid=team_id):
-                svc.cancel_transfer_request(guild.id, _tid)
-                await i.response.send_message(
-                    "Передача отклонена.", ephemeral=True)
-            view.row(
-                _b("Принять", "success", "tm:capdm:yes", _yes),
-                _b("Отклонить", "secondary", "tm:capdm:no", _no))
-            await dm.send(view=view, allowed_mentions=_NO_MENTIONS)
-    except (discord.Forbidden, discord.HTTPException):
-        pass
-    await interaction.response.send_message(
-        f"Запрос на передачу отправлен. Ожидает подтверждения "
-        f"<@{target_id}>.", ephemeral=True)
-
-
-async def _do_confirm_captain(interaction: discord.Interaction,
-                              team_id: str, *, via_dm: bool = False) -> None:
-    """Новый капитан подтверждает передачу (можно из ЛС)."""
-    team = await team_store.refresh_from_db(team_id)
-    if team is None:
-        await interaction.response.send_message(
-            "Команда не найдена.", ephemeral=True)
-        return
-    gid = int(team.guild_id)
-    uid = interaction.user.id
-    if not svc.pending_transfer_for(gid, team_id, uid):
-        await interaction.response.send_message(
-            "Нет активного запроса на передачу капитанства.",
-            ephemeral=True)
-        return
-    if uid not in team.members or uid == team.captain_id:
-        await interaction.response.send_message(
-            "Вы не можете принять капитанство.", ephemeral=True)
-        return
-    try:
-        await team_store.confirm_captain_transfer(team_id, uid)
-    except TeamStoreError as exc:
-        await interaction.response.send_message(_err(exc), ephemeral=True)
-        return
-    svc.consume_transfer_request(gid, team_id, uid)
-    await squad_store.audit(gid, team_id, team.captain_id,
-                            "captain_transfer", target_id=uid)
-    guild = interaction.guild or interaction.client.get_guild(gid)
-    if guild is not None:
-        svc.schedule_hub_refresh(guild)
-    fresh = await team_store.refresh_from_db(team_id)
-    notice = "Вы стали капитаном команды!"
-    if via_dm or interaction.guild is None:
-        await interaction.response.send_message(notice, ephemeral=True)
-    else:
-        await open_team_panel(interaction, team_id, notice=notice)
-    # уведомить старого капитана
-    if guild is not None:
-        try:
-            old = guild.get_member(team.captain_id)
-            if old is not None:
-                dm = await old.create_dm()
-                await dm.send(
-                    f"Капитанство команды **{team.team_name}** "
-                    f"передано <@{uid}>.",
-                    allowed_mentions=_NO_MENTIONS)
-        except (discord.Forbidden, discord.HTTPException):
-            pass
-
-
-# --- выход / расформирование ---
-
-
-async def _render_leave_confirm(interaction: discord.Interaction,
-                                team_id: str) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_member(interaction.user.id):
-        await interaction.response.send_message(
-            "Вы не в этой команде.", ephemeral=True)
-        return
-    if team.is_captain(interaction.user.id):
-        await interaction.response.send_message(
-            "Капитан не может покинуть команду — передайте "
-            "капитанство или расформируйте её.", ephemeral=True)
-        return
-    view = DesignView(title="Покинуть команду", accent=colors.BRAND)
-    view.text(f"Выйти из команды **{team.team_name}**?")
-
-    async def _yes(i):
-        try:
-            await team_store.leave_team(team_id, i.user.id)
-        except TeamStoreError as exc:
-            await i.response.send_message(_err(exc), ephemeral=True)
-            return
-        await squad_store.audit(guild.id, team_id, i.user.id,
-                                "member_leave")
-        svc.schedule_hub_refresh(guild)
-        await svc.sync_recruit_card(i.client, guild, team_id)
-        await i.response.send_message(
-            f"Вы покинули команду **{team.team_name}**.", ephemeral=True)
-
-    async def _no(i):
-        await open_team_panel(i, team_id)
-
-    view.row(
-        _b("Выйти", "danger", "tm:leave:yes", _yes),
-        _b("Отмена", "secondary", "tm:leave:no", _no))
-    await interaction.response.edit_message(view=view)
-
-
-def build_disband_view(guild: discord.Guild, team) -> discord.ui.LayoutView:
-    """Карточка подтверждения расформирования (для /team delete и
-    меню управления)."""
-    view = DesignView(title="Расформирование команды",
-                      accent=colors.BRAND)
-    view.text(
-        f"Вы собираетесь расформировать команду **{team.team_name}**.\n"
-        f"Участников: {len(team.members)}/{TEAM_MAX_MEMBERS}.\n"
-        "Все игроки покинут состав. История турниров и "
-        "индивидуальная статистика сохранятся.")
-
-    async def _yes(i):
-        await _do_disband(i, team.team_id)
-
-    async def _no(i):
-        await open_team_panel(i, team.team_id)
-
-    view.row(
-        _b("Расформировать", "danger", "tm:dis:yes", _yes),
-        _b("Отмена", "secondary", "tm:dis:no", _no))
-    return view
-
-
-async def open_disband_command(interaction: discord.Interaction,
-                               team_id: str) -> None:
-    """/team delete — отправить подтверждение новым ephemeral."""
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None:
-        await interaction.followup.send(
-            "Команда не найдена.", ephemeral=True)
-        return
-    reason = await svc.active_tournament_reason(guild.id, team_id)
-    if reason:
-        await interaction.followup.send(reason, ephemeral=True)
-        return
-    await interaction.followup.send(
-        view=build_disband_view(guild, team), ephemeral=True,
-        allowed_mentions=_NO_MENTIONS)
-
-
-async def _render_disband_confirm(interaction: discord.Interaction,
-                                  team_id: str) -> None:
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
-        await interaction.response.send_message(
-            "Только капитан может расформировать команду.", ephemeral=True)
-        return
-    reason = await svc.active_tournament_reason(guild.id, team_id)
-    if reason:
-        view = DesignView(title="Расформирование команды",
-                          accent=colors.BRAND)
-        view.text(f"Команда **{team.team_name}** не может быть "
-                  f"расформирована.\n{reason}")
-        view.row(_b("Назад", "secondary", "tm:dis:back",
-                    lambda i: _render_manage(i, team_id)))
-        await interaction.response.edit_message(view=view)
-        return
-    await interaction.response.edit_message(
-        view=build_disband_view(guild, team))
-
-
-async def _do_disband(interaction: discord.Interaction,
-                      team_id: str) -> None:
-    """Финальное расформирование: перепроверки + атомарная операция."""
-    guild = interaction.guild
-    team = await team_store.refresh_from_db(team_id)
-    if team is None:
-        await interaction.response.send_message(
-            "Команда не найдена.", ephemeral=True)
-        return
-    # Повторная проверка капитанства и актуальности
-    if team.captain_id != interaction.user.id:
-        await interaction.response.send_message(
-            "Только капитан может расформировать команду.",
-            ephemeral=True)
-        return
-    reason = await svc.active_tournament_reason(guild.id, team_id)
-    if reason:
-        await interaction.response.send_message(reason, ephemeral=True)
-        return
-    # Архивируем рекрутинговую карточку визуально до удаления
-    if team.recruitment_message_id and team.recruitment_channel_id:
-        try:
-            ch = guild.get_channel(team.recruitment_channel_id)
-            if ch is not None:
-                msg = await ch.fetch_message(team.recruitment_message_id)
-                view = DesignView(title=f"{team.team_name} — расформирована",
-                                  timeout=None)
-                view.text(
-                    f"## {team.team_name}\n\n"
-                    "Команда расформирована.")
-                await msg.edit(view=view,
-                               allowed_mentions=_NO_MENTIONS)
-        except (discord.NotFound, discord.Forbidden):
-            pass
-    try:
-        name = await team_store.disband(team_id, interaction.user.id)
-    except TeamStoreError as exc:
-        await interaction.response.send_message(_err(exc), ephemeral=True)
-        return
-    # Закрыть заявки/приглашения/LFG участников
-    for uid in team.members:
-        await squad_store.cancel_applications_for_user(
-            guild.id, uid, "team_disbanded")
-        await squad_store.cancel_invites_for_user(
-            guild.id, uid, "team_disbanded")
-        await squad_store.deactivate_lfg_for_user(guild.id, uid)
-    await squad_store.audit(guild.id, None, interaction.user.id,
-                            "team_disband", target_id=team.captain_id,
-                            metadata={"team_name": name})
-    svc.schedule_hub_refresh(guild)
-    await interaction.response.send_message(
-        f"Команда **{name}** расформирована.", ephemeral=True)
-
-
-# --- публикация рекрутинговой карточки ---
+                                  else "Набор закрыт."))
 
 
 async def _do_publish(interaction: discord.Interaction,
