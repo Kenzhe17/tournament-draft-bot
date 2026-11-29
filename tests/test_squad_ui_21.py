@@ -517,6 +517,50 @@ async def test_publish_without_recruit_channel_uses_fallback(
 
 
 @pytest.mark.asyncio
+async def test_publish_moves_card_to_configured_channel(
+        monkeypatch):
+    """Регрессия: привязанная карточка в канале A + настроенный
+    канал рекрутинга B → явная публикация переносит объявление
+    в B (а не редактирует на месте в A)."""
+    from storage.team_store import team_store
+
+    team = _team()
+    team.recruitment_channel_id = 500
+    team.recruitment_message_id = 42
+
+    ch_a = _FakeChannel(500)
+    old_msg = ch_a.add_message(42)
+    ch_b = _FakeChannel(800)
+    ch_panel = _FakeChannel(900)
+    guild = _FakeGuild(G, {500: ch_a, 800: ch_b, 900: ch_panel})
+
+    async def _refresh(team_id):
+        return team
+
+    async def _set_card(team_id, cid, mid):
+        team.recruitment_channel_id = cid
+        team.recruitment_message_id = mid
+        return True
+
+    monkeypatch.setattr(team_store, "refresh_from_db", _refresh)
+    monkeypatch.setattr(team_store, "set_recruit_card", _set_card)
+    monkeypatch.setattr(svc, "recruitment_channel_id",
+                        lambda gid: 800)
+
+    msg = await svc.publish_recruitment_card(
+        SimpleNamespace(), guild, team, fallback_channel=ch_panel)
+    assert msg is not None
+    # объявление переехало в настроенный канал B
+    assert len(ch_b.sent) == 1
+    assert team.recruitment_channel_id == 800
+    assert team.recruitment_message_id == msg.id
+    # старое сообщение в A удалено ПОСЛЕ успешной привязки
+    assert old_msg.deleted is True
+    # fallback-канал панели не тронут
+    assert ch_panel.sent == []
+
+
+@pytest.mark.asyncio
 async def test_bind_failure_keeps_previous_card(monkeypatch):
     """Ошибка сохранения привязки → новая карточка удаляется,
     прежняя рабочая карточка и привязка сохраняются."""

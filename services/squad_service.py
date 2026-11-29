@@ -446,17 +446,29 @@ async def publish_recruitment_card(bot: discord.Client,
                     and fresh.recruitment_message_id)
     if not has_card and not create_if_missing:
         return None
-    if has_card:
-        edited = await _edit_bound_card(guild, fresh)
-        if edited is not None:
-            return edited
-        # Привязанное сообщение недоступно — привязка мёртвая,
-        # переопубликуем ниже.
 
+    # Целевой канал: настроенный канал рекрутинга имеет ПРИОРИТЕТ
+    # над каналом вызова — даже если карточка уже привязана в
+    # другом канале, явная публикация переносит объявление туда.
     channel_id = recruitment_channel_id(guild.id)
     channel = guild.get_channel(channel_id) if channel_id else None
     if channel is None:
         channel = fallback_channel
+
+    if has_card:
+        # Редактируем на месте только если карточка уже в целевом
+        # канале (или целевой канал неизвестен — тогда просто
+        # обновляем, где она есть).
+        bound_ch = fresh.recruitment_channel_id
+        if channel is None or bound_ch == channel.id:
+            edited = await _edit_bound_card(guild, fresh)
+            if edited is not None:
+                return edited
+        # Иначе — привязанная карточка в другом канале: идём на
+        # переопубликацию/перенос ниже.
+        if channel is None:
+            return None
+
     if channel is None:
         return None
 
