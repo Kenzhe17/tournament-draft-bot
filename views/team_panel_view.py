@@ -93,17 +93,34 @@ async def open_team_panel(interaction: discord.Interaction,
         return
     view = await render_team_panel(guild, team, interaction.user.id,
                                    notice=notice)
+    resp = interaction.response
     itype = getattr(interaction, "type", None)
+    # Публичные карточки (Squad Hub, «Моя команда», карточки команд)
+    # НЕ должны перезаписываться приватной панелью: edit_message
+    # допустим только для компонентов/модалок, открытых из
+    # ephemeral-сообщения (сама панель команды).
+    msg = getattr(interaction, "message", None)
+    msg_flags = getattr(msg, "flags", None)
+    on_ephemeral = bool(getattr(msg_flags, "ephemeral", False))
+    can_update = (
+        not resp.is_done()
+        and itype in (discord.InteractionType.component,
+                      discord.InteractionType.modal_submit)
+        and (on_ephemeral
+             or itype == discord.InteractionType.modal_submit)
+    )
     try:
-        if itype == discord.InteractionType.component:
-            await interaction.response.edit_message(view=view)
-        elif itype == discord.InteractionType.application_command:
-            # slash-команда: ответ уже отложен defer'ом
-            await interaction.followup.send(
+        if can_update:
+            # Компонент/модалка приватной панели — обновляем её на месте.
+            await resp.edit_message(view=view)
+        elif not resp.is_done():
+            await resp.send_message(
                 view=view, ephemeral=True,
                 allowed_mentions=_NO_MENTIONS)
         else:
-            await interaction.response.send_message(
+            # Ответ уже отложен defer'ом (slash-команда или долгая
+            # операция) — только followup.
+            await interaction.followup.send(
                 view=view, ephemeral=True,
                 allowed_mentions=_NO_MENTIONS)
     except (discord.NotFound, discord.HTTPException):
@@ -130,6 +147,10 @@ async def send_team_panel(interaction: discord.Interaction,
     view = await render_team_panel(guild, team, interaction.user.id,
                                    notice=notice)
     kwargs = {"ephemeral": True} if interaction.guild is not None else {}
+    if interaction.response.is_done():
+        await interaction.followup.send(
+            view=view, allowed_mentions=_NO_MENTIONS, **kwargs)
+        return
     await interaction.response.send_message(
         view=view, allowed_mentions=_NO_MENTIONS, **kwargs)
 

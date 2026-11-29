@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from time import monotonic as _monotonic
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
@@ -50,6 +51,13 @@ from storage import access_store
 from utils.access_banner import edit_attachments
 
 logger = logging.getLogger(__name__)
+
+# Негативный кэш невалидной конфигурации канала панели: если
+# закреплённый ID недостижим/чужой, не дёргаем Discord API при
+# каждом rotation tick / refresh_panel — повтор не раньше чем
+# через cooldown (и логируем смену состояния, не каждый вызов).
+_PANEL_CHANNEL_FAIL_UNTIL: dict[int, float] = {}
+_PANEL_CHANNEL_COOLDOWN = 900.0  # 15 минут
 
 WINDOW_DAYS = 7
 VOICE_POINTS_PER_5MIN = act.POINTS_PER_5MIN      # 1 очко / 5 мин
@@ -887,6 +895,9 @@ async def resolve_panel_channel(guild: discord.Guild):
     """
     pinned = int(ACCESS_ROTATION_CHANNEL_ID or 0)
     if pinned:
+        fail_until = _PANEL_CHANNEL_FAIL_UNTIL.get(guild.id, 0.0)
+        if _monotonic() < fail_until:
+            return None  # конфигурация уже признана невалидной
         channel = guild.get_channel(pinned)
         if channel is None:
             try:
@@ -901,11 +912,22 @@ async def resolve_panel_channel(guild: discord.Guild):
                     "access: bot cannot access pinned panel channel %s",
                     pinned)
                 return None
+            except discord.InvalidData as exc:
+                # Канал принадлежит ДРУГОМУ guild — ID из чужого
+                # окружения/устаревший. Не ретраим каждый тик.
+                logger.error(
+                    "access: pinned channel %s resolves to a "
+                    "different guild (guild=%s) — проверьте "
+                    "ACCESS_ROTATION_CHANNEL_ID", pinned, guild.id)
+                _PANEL_CHANNEL_FAIL_UNTIL[guild.id] = (
+                    _monotonic() + _PANEL_CHANNEL_COOLDOWN)
+                return None
             except Exception as exc:
                 logger.warning(
                     "access: fetch pinned channel %s failed: %s",
                     pinned, exc)
                 return None
+        _PANEL_CHANNEL_FAIL_UNTIL.pop(guild.id, None)
         if not _is_text_like(channel):
             logger.error(
                 "access: pinned channel %s is not a text channel",

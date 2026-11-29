@@ -67,6 +67,62 @@ _URL_CACHE: dict[str, tuple[str | None, float]] = {}
 _URL_CACHE_TTL = 300.0
 _RECOVERED = False
 
+# ------------------------------------------------------------------
+# Фоновый rate-limit гейт для Discord-операций журнала.
+#
+# Журнал — фоновая синхронизация: она НЕ должна конкурировать с
+# игровыми interactions за лимиты Discord. Все Discord-вызовы
+# карточек/веток проходят через _bg_gate(): ограниченная
+# конкурентность (семафор), минимальный интервал между вызовами
+# и глобальная пауза после наблюдаемого HTTP 429 (retry_after).
+# ------------------------------------------------------------------
+_BG_SEM = asyncio.Semaphore(2)
+_BG_MIN_INTERVAL = 0.4          # сек между Discord-вызовами журнала
+_BG_NEXT_AT = 0.0               # monotonic: не раньше этого момента
+_BG_PAUSE_UNTIL = 0.0           # monotonic: пауза после 429
+_BG_MAX_PAUSE = 60.0
+
+
+async def _bg_gate() -> None:
+    """Пропуск фоновой Discord-операции: семафор + spacing +
+    пауза после 429. Вызывать ПЕРЕД каждым Discord-вызовом
+    журналом (fetch/edit/send/create_thread)."""
+    global _BG_NEXT_AT
+    async with _BG_SEM:
+        while True:
+            now = time.monotonic()
+            wait = max(_BG_NEXT_AT - now, _BG_PAUSE_UNTIL - now, 0.0)
+            if wait <= 0:
+                break
+            await asyncio.sleep(wait)
+        _BG_NEXT_AT = time.monotonic() + _BG_MIN_INTERVAL
+
+
+def _note_rate_limit(exc: BaseException) -> None:
+    """Зафиксировать HTTP 429: пауза фоновых операций до
+    retry_after (из Retry-After заголовка или retry_after атрибута,
+    иначе 5с; потолок _BG_MAX_PAUSE)."""
+    global _BG_PAUSE_UNTIL
+    status = getattr(exc, "status", None)
+    resp = getattr(exc, "response", None)
+    if status != 429 and getattr(resp, "status", None) != 429:
+        return
+    retry = getattr(exc, "retry_after", None)
+    if retry is None and resp is not None:
+        try:
+            retry = float(resp.headers.get("Retry-After", "") or 0)
+        except (TypeError, ValueError):
+            retry = 0.0
+    if not retry:
+        retry = 5.0
+    pause = min(float(retry) + 0.25, _BG_MAX_PAUSE)
+    until = time.monotonic() + pause
+    if until > _BG_PAUSE_UNTIL:
+        _BG_PAUSE_UNTIL = until
+        logger.warning(
+            "journal: Discord 429 — фоновые операции журнала "
+            "на паузе %.1fs", pause)
+
 _PHASE_LABELS = {
     "qualifier": "ОТБОР",
     "semifinal": "ПОЛУФИНАЛ",
@@ -773,8 +829,10 @@ async def _audit_channel(bot: discord.Client):
     ch = bot.get_channel(cid)
     if ch is None:
         try:
+            await _bg_gate()
             ch = await bot.fetch_channel(cid)
         except Exception as exc:
+            _note_rate_limit(exc)
             logger.warning("journal: audit channel %s unavailable: %s",
                            cid, exc)
             return None
@@ -802,13 +860,15 @@ async def _send_or_edit(
         if now - _VERIFY_TS.get(message_id, 0.0) < _VERIFY_TTL:
             return message_id
         try:
+            await _bg_gate()
             await channel.fetch_message(message_id)
             _VERIFY_TS[message_id] = now
             return message_id
         except discord.NotFound:
             _SIG_CACHE.pop(sig_key, None)
             message_id = 0  # удалено — пересоздаём ниже
-        except Exception:
+        except Exception as exc:
+            _note_rate_limit(exc)
             return message_id  # Discord недоступен — не трогаем
     if message_id:
         last = _EDIT_TS.get(message_id, 0.0)
@@ -822,6 +882,7 @@ async def _send_or_edit(
     try:
         if message_id:
             try:
+                await _bg_gate()
                 msg = await channel.fetch_message(message_id)
                 await msg.edit(
                     view=view,
@@ -833,6 +894,10 @@ async def _send_or_edit(
                 return message_id
             except discord.NotFound:
                 message_id = 0  # сообщение удалено — создаём новое
+            except Exception as exc:
+                _note_rate_limit(exc)
+                raise
+        await _bg_gate()
         msg = await channel.send(
             view=view,
             allowed_mentions=discord.AllowedMentions.none(),
@@ -842,6 +907,7 @@ async def _send_or_edit(
         _SIG_CACHE[sig_key] = sig
         return int(msg.id)
     except Exception as exc:  # noqa: BLE001
+        _note_rate_limit(exc)
         logger.warning("journal: send/edit failed: %s", exc)
         return 0
 
@@ -855,36 +921,63 @@ async def _ensure_thread(
     thread_id потерян/устарел), ищем активную ветку гильдии
     по имени ``Журнал {tid}``.
     """
+    already_exists = False
     try:
+        await _bg_gate()
         thread = await message.create_thread(
             name=name[:100],
             auto_archive_duration=10080,  # 7 дней
         )
         return thread
     except discord.HTTPException as exc:
+        already_exists = getattr(exc, "code", None) == 160004
         logger.info("journal: create_thread %s: %s — ищем "
                     "существующую", name, exc)
     # Ветка могла существовать до потери thread_id —
-    # сначала активные, затем заархивированные Discord'ом.
+    # сначала активные (Guild.active_threads), затем
+    # заархивированные в родительском канале сообщения.
+    # ВАЖНО: guild.fetch_threads()/guild.archived_threads в
+    # discord.py 2.x не существуют — InvalidData/AttributeError
+    # оставляли sync_status='partial' и спамили 429 на рестартах.
     try:
         guild = message.guild
         if guild is not None:
-            candidates = list(await guild.fetch_threads())
+            candidates: list = []
             try:
-                async for th in guild.archived_threads(limit=100):
-                    candidates.append(th)
-            except Exception:
-                pass
+                await _bg_gate()
+                candidates.extend(await guild.active_threads())
+            except Exception as exc:
+                _note_rate_limit(exc)
+                logger.warning(
+                    "journal: active_threads lookup failed: %s", exc)
+            channel = getattr(message, "channel", None)
+            if channel is not None and hasattr(
+                    channel, "archived_threads"):
+                try:
+                    await _bg_gate()
+                    async for th in channel.archived_threads(
+                            limit=100):
+                        candidates.append(th)
+                except Exception as exc:
+                    _note_rate_limit(exc)
+                    logger.warning(
+                        "journal: archived_threads lookup failed: %s",
+                        exc)
             for th in candidates:
                 if getattr(th, "name", None) == name[:100]:
                     if getattr(th, "archived", False):
                         try:
+                            await _bg_gate()
                             await th.edit(archived=False)
                         except Exception:
                             pass
                     return th
     except Exception as exc:
         logger.warning("journal: thread lookup failed: %s", exc)
+    if already_exists:
+        logger.warning(
+            "journal: thread %s already exists but lookup failed",
+            name)
     return None
 
 
@@ -892,13 +985,17 @@ async def _get_thread(bot: discord.Client, thread_id: int):
     ch = bot.get_channel(thread_id)
     if ch is None:
         try:
+            await _bg_gate()
             ch = await bot.fetch_channel(thread_id)
-        except Exception:
+        except Exception as exc:
+            _note_rate_limit(exc)
             return None
     if getattr(ch, "archived", False):
         try:
+            await _bg_gate()
             await ch.edit(archived=False)
         except Exception as exc:
+            _note_rate_limit(exc)
             logger.warning("journal: unarchive thread failed: %s", exc)
     return ch
 
@@ -984,10 +1081,12 @@ async def _flush_tournament(tournament_id: str) -> None:
         thread = await _get_thread(bot, thread_id)
     if thread is None:
         try:
+            await _bg_gate()
             msg = await channel.fetch_message(new_main_mid)
             thread = await _ensure_thread(
                 bot, msg, f"Журнал {tid}")
         except Exception as exc:
+            _note_rate_limit(exc)
             logger.warning("journal: thread setup failed %s: %s",
                            tid, exc)
 
@@ -1199,10 +1298,12 @@ async def attach_result_link(tournament_id: str) -> bool:
         channel = guild.get_channel(int(tournament.channel_id))
         if channel is None:
             try:
+                await _bg_gate()
                 channel = await guild.fetch_channel(
                     int(tournament.channel_id))
             except Exception:
                 return False
+        await _bg_gate()
         message = await channel.fetch_message(tournament.message_id)
         from services.tournament_lifecycle import (
             render_final_card_to_message)
@@ -1247,13 +1348,20 @@ async def recover(bot: discord.Client | None = None) -> int:
     except Exception as exc:
         logger.warning("journal recover: list_pending failed: %s", exc)
         pending = []
+    # НЕ блокируем startup: каждый pending-flush — фоновая задача.
+    # Конкурентность и rate-limit регулируются _bg_gate внутри
+    # Discord-вызовов; запуск бота не ждёт всю историю.
     for entry in pending:
         tid = str(entry.get("tournament_id") or "")
         if not tid:
             continue
         try:
-            await _flush_guarded(tid)
+            task = asyncio.create_task(_flush_guarded(tid))
+            task.add_done_callback(
+                lambda t: t.exception() if not t.cancelled() else None)
             done += 1
+        except RuntimeError:
+            break  # нет запущенного loop — выходим
         except Exception:
             continue
 
