@@ -60,7 +60,11 @@ async def _vac_check(guild_id: int, *user_ids: int) -> Optional[str]:
     """
     from services import vac_service
     for uid in user_ids:
-        vac = await vac_service.check_vac(guild_id, int(uid))
+        try:
+            vac = await vac_service.check_vac(guild_id, int(uid))
+        except vac_service.VacCheckUnavailable:
+            return ("⚠️ Проверка VAC временно недоступна — "
+                    "повторите через минуту.")
         if vac is not None:
             ts = int(vac["expires_at"].timestamp())
             who = f"<@{uid}> " if len(user_ids) > 1 else ""
@@ -791,7 +795,16 @@ class UltimatumCog(commands.Cog):
             vac_ids = set()
             if all_ids:
                 from services import vac_service
-                vac_ids = await vac_service.vac_active_ids(t.guild_id, all_ids)
+                try:
+                    vac_ids = await vac_service.vac_active_ids(
+                        t.guild_id, all_ids)
+                except vac_service.VacCheckUnavailable:
+                    await interaction.followup.send(
+                        "⚠️ Проверка VAC временно недоступна — "
+                        "старт отложен, повторите через минуту.",
+                        ephemeral=True,
+                    )
+                    return
             if vac_ids:
                 for e in entrants:
                     if any(uid in vac_ids for uid in e.member_ids):

@@ -54,8 +54,9 @@ class _FakeGuild:
 
 
 class _FakeParentChannel:
-    def __init__(self, archived=()):
+    def __init__(self, archived=(), channel_id=200):
         self._archived = list(archived)
+        self.id = channel_id
 
     async def archived_threads(self, **kw):
         for t in self._archived:
@@ -63,9 +64,11 @@ class _FakeParentChannel:
 
 
 class _FakeMsg:
-    def __init__(self, *, guild=None, channel=None, exc=None):
+    def __init__(self, *, guild=None, channel=None, exc=None,
+                 message_id=100):
         self.guild = guild
         self.channel = channel
+        self.id = message_id
         self._exc = exc
         self.create_calls = 0
 
@@ -80,8 +83,8 @@ class _FakeMsg:
 async def test_ensure_thread_160004_finds_active_thread():
     """160004 -> поиск существующей ветки через active_threads,
     без дубля и без несуществующего fetch_threads."""
-    existing = NS(id=42, name="Журнал 1_1000", archived=False,
-                  edits=[])
+    existing = NS(id=100, parent_id=200, name="Журнал 1_1000",
+                  archived=False, edits=[])
 
     async def _edit(**kw):
         existing.edits.append(kw)
@@ -102,8 +105,8 @@ async def test_ensure_thread_160004_finds_active_thread():
 async def test_ensure_thread_finds_archived_in_parent_channel():
     """Активных нет — заархивированная ветка ищется в родительском
     канале сообщения и распечатывается."""
-    archived = NS(id=43, name="Журнал 1_1000", archived=True,
-                  edits=[])
+    archived = NS(id=100, parent_id=200, name="Журнал 1_1000",
+                  archived=True, edits=[])
 
     async def _edit(**kw):
         archived.edits.append(kw)
@@ -121,13 +124,18 @@ async def test_ensure_thread_finds_archived_in_parent_channel():
 
 
 @pytest.mark.asyncio
-async def test_ensure_thread_no_match_returns_none():
-    guild = _FakeGuild(threads=[NS(id=1, name="Other",
-                                   archived=False)])
+async def test_ensure_thread_no_match_retryable():
+    """160004 без найденной ветки — НЕ None и НЕ повторный create:
+    _RetryableJournalError → worker повторит позже (защита от
+    дублей при неоднозначном поиске)."""
+    guild = _FakeGuild(threads=[NS(id=1, parent_id=200,
+                                   name="Other", archived=False)])
     channel = _FakeParentChannel()
     msg = _FakeMsg(guild=guild, channel=channel,
                    exc=_http_exc(400, code=160004))
-    assert await jn._ensure_thread(None, msg, "Журнал 1_1000") is None
+    with pytest.raises(jn._RetryableJournalError):
+        await jn._ensure_thread(None, msg, "Журнал 1_1000")
+    assert msg.create_calls == 1
 
 
 @pytest.mark.asyncio
