@@ -375,6 +375,14 @@ class TournamentBot(commands.Bot):
         except Exception as e:
             logger.warning("blackjack dynamic items init failed: %s", e)
 
+        # Профиль 3.0: «Подробная статистика» — dispatch по
+        # custom_id profstats:<guild>:<user> работает после рестарта.
+        try:
+            from views.profile_view import ProfileStatsButton
+            self.add_dynamic_items(ProfileStatsButton)
+        except Exception as e:
+            logger.warning("profile stats dynamic items init failed: %s", e)
+
         # Components V2: author/аватар в командах + обёртки send/edit
         try:
             from utils.design import meta as _design_meta
