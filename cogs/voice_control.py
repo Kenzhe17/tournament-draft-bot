@@ -42,6 +42,8 @@ MEMBERS_PER_PAGE = 15
 # Статический custom_id кнопки публичной карточки — persistent view
 # после перезапуска бота сопоставляет callback по этому id.
 PUBLIC_PANEL_CUSTOM_ID = "vc_open_panel"
+PUBLIC_REFRESH_CUSTOM_ID = "vc_public_refresh"
+PUBLIC_CHANNELS_MAX = 20  # компактный лимит строк публичной карточки
 
 # Действия, изменяющие состояние Discord/БД. При выключенном
 # VOICE_CONTROL_ENABLED они запрещены; навигация по страницам — нет.
@@ -91,6 +93,17 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
 
 def _participants_word(n: int) -> str:
     return _plural(n, "участник", "участника", "участников")
+
+
+def _duration_text(td: timedelta) -> str:
+    secs = max(1, int(td.total_seconds()))
+    if secs < 60:
+        return f"{secs} {_plural(secs, 'секунда', 'секунды', 'секунд')}"
+    mins = secs // 60
+    if mins < 60:
+        return f"{mins} {_plural(mins, 'минута', 'минуты', 'минут')}"
+    hours = mins // 60
+    return f"{hours} {_plural(hours, 'час', 'часа', 'часов')}"
 
 
 class PanelState:
@@ -146,7 +159,11 @@ class VoiceControlCog(commands.Cog):
         self.panels: dict[tuple[int, int], PanelState] = {}
         self._voice_tasks: dict[tuple[int, int], asyncio.Task] = {}
         self._voice_pending: set[tuple[int, int]] = set()
+        self._voice_entered: set[tuple[int, int]] = set()
         self._refresh_tasks: dict[tuple[int, int], asyncio.Task] = {}
+        self._public_tasks: dict[int, asyncio.Task] = {}
+        self._public_pending: set[int] = set()
+        self._public_sigs: dict[int, str] = {}
         self._sweep_task: asyncio.Task | None = None
         self._publish_locks: dict[int, asyncio.Lock] = {}
         self._startup_done = False
@@ -165,7 +182,9 @@ class VoiceControlCog(commands.Cog):
     async def cog_unload(self) -> None:
         if self._sweep_task:
             self._sweep_task.cancel()
-        for task in list(self._voice_tasks.values()) + list(self._refresh_tasks.values()):
+        for task in (list(self._voice_tasks.values())
+                     + list(self._refresh_tasks.values())
+                     + list(self._public_tasks.values())):
             task.cancel()
 
     # ------------------------------------------------------------------
@@ -199,6 +218,11 @@ class VoiceControlCog(commands.Cog):
             await vc.startup_reconcile(self.bot)
         except Exception:
             log.exception("voice control startup reconcile failed")
+        # После startup-сверки принудительно обновить публичные
+        # карточки: заодно старая статическая карточка преобразуется
+        # в новый дизайн без повторного /voice.
+        for g in getattr(self.bot, "guilds", []) or []:
+            self._queue_public_refresh(g.id)
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member,
@@ -207,12 +231,21 @@ class VoiceControlCog(commands.Cog):
         if member.bot or not member.guild:
             return
         key = (member.guild.id, member.id)
+        # entered — реальный вход/переход между войсами. Смена
+        # self_mute/камеры/стрима в том же канале входом не считается.
+        # У discord.VoiceState нет channel_id — ID берём из .channel.
+        entered = ((before.channel.id if before.channel else None)
+                   != (after.channel.id if after.channel else None))
         task = self._voice_tasks.get(key)
         if task and not task.done():
             # Не отменяем уже начатую изменяющую операцию —
             # помечаем повторную сверку после завершения.
             self._voice_pending.add(key)
+            if entered:
+                self._voice_entered.add(key)
         else:
+            if entered:
+                self._voice_entered.add(key)
             self._voice_tasks[key] = asyncio.create_task(
                 self._debounced_reconcile(member))
         channel_ids = {
@@ -225,11 +258,54 @@ class VoiceControlCog(commands.Cog):
             self._refresh_tasks[rkey] = asyncio.create_task(
                 self._debounced_refresh(member.guild.id))
 
+    @commands.Cog.listener()
+    async def on_guild_channel_create(self, channel) -> None:
+        guild = getattr(channel, "guild", None)
+        if guild is not None:
+            self._queue_public_refresh(guild.id)
+
+    @commands.Cog.listener()
+    async def on_guild_channel_update(self, before, after) -> None:
+        guild = getattr(after, "guild", None) or getattr(before, "guild", None)
+        if guild is not None:
+            self._queue_public_refresh(guild.id)
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel) -> None:
+        guild = getattr(channel, "guild", None)
+        if guild is not None:
+            self._queue_public_refresh(guild.id)
+
+    def _queue_public_refresh(self, guild_id: int) -> None:
+        """Debounced-обновление публичной карточки. Задача не
+        отменяется после старта: события во время HTTP edit лишь
+        помечают pending — карточка обновится повторно после
+        завершения текущей операции (без starvation: каждая итерация
+        ждёт debounce, частоту ограничивает signature-gate)."""
+        self._public_pending.add(guild_id)
+        task = self._public_tasks.get(guild_id)
+        if task is None or task.done():
+            self._public_tasks[guild_id] = asyncio.create_task(
+                self._debounced_public_refresh(guild_id))
+
+    async def _debounced_public_refresh(self, guild_id: int) -> None:
+        try:
+            while guild_id in self._public_pending:
+                self._public_pending.discard(guild_id)
+                await asyncio.sleep(PANEL_REFRESH_DEBOUNCE)
+                await self._refresh_public_card(guild_id)
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            log.exception("voice public card refresh failed")
+
     async def _debounced_reconcile(self, member: discord.Member) -> None:
         key = (member.guild.id, member.id)
         try:
             await asyncio.sleep(VOICE_DEBOUNCE)
-            await vc.reconcile_member(member)
+            entered = key in self._voice_entered
+            self._voice_entered.discard(key)
+            await vc.reconcile_member(member, entered=entered)
         except asyncio.CancelledError:
             pass
         except Exception:
@@ -251,6 +327,7 @@ class VoiceControlCog(commands.Cog):
                 if gid != guild_id or not panel.valid:
                     continue
                 await self._refresh_panel(panel)
+            self._queue_public_refresh(guild_id)
         except asyncio.CancelledError:
             pass
         except Exception:
@@ -333,21 +410,148 @@ class VoiceControlCog(commands.Cog):
     # ------------------------------------------------------------------
     # Постоянная публичная карточка + ephemeral-панель
     # ------------------------------------------------------------------
-    def _public_card_view(self) -> DesignView:
-        """Публичная CV2-карточка: заголовок, описание, одна кнопка.
-        timeout=None + статический custom_id → persistent view."""
-        view = DesignView(
-            title="r!z3 | Voice Control Center", timeout=None)
-        view.text("Управление голосовыми каналами сервера.")
-
+    def _public_buttons(self, view: DesignView) -> None:
+        """Кнопки публичной карточки: статические custom_id →
+        persistent dispatch после перезапуска."""
         async def _open(interaction: discord.Interaction) -> None:
             await self._open_ephemeral(interaction)
 
-        view.row(_CallbackButton(
-            _open, label="Открыть панель управления",
-            style=discord.ButtonStyle.primary,
-            custom_id=PUBLIC_PANEL_CUSTOM_ID))
+        async def _refresh(interaction: discord.Interaction) -> None:
+            await self._public_refresh(interaction)
+
+        view.row(
+            _CallbackButton(
+                _open, label="Управление",
+                style=discord.ButtonStyle.primary,
+                custom_id=PUBLIC_PANEL_CUSTOM_ID),
+            _CallbackButton(
+                _refresh, label="Обновить",
+                style=discord.ButtonStyle.secondary,
+                custom_id=PUBLIC_REFRESH_CUSTOM_ID))
+
+    def _public_card_view(self) -> DesignView:
+        """Зарегистрированный persistent view публичной карточки.
+        Контент не используется — discord.py диспетчеризует
+        callback'и по статическим custom_id."""
+        view = DesignView(
+            title="r!z3 | Voice Control", timeout=None)
+        self._public_buttons(view)
         return view
+
+    async def _public_dashboard(self, guild: discord.Guild
+                                ) -> tuple[DesignView, str]:
+        """Динамическая публичная карточка: статистика по активным
+        войсам, флаги режимов, timestamp обновления. Возвращает
+        (view, signature) — signature без timestamp используется
+        для пропуска no-op правок."""
+        conf = await vc.db.settings(guild.id)
+        chan_list = await vc.active_channels(guild, conf)
+        lines = [
+            (f"**Каналов:** {len(chan_list)} · "
+             f"**Участников:** {sum(i['count'] for i in chan_list)} · "
+             f"**В муте:** "
+             f"{sum(sum(1 for m in i['humans'] if getattr(m.voice, 'mute', False)) for i in chan_list)}"),
+        ]
+        auto_channels = []
+        for item in chan_list[:PUBLIC_CHANNELS_MAX]:
+            channel = item["channel"]
+            humans = item["humans"]
+            muted = sum(1 for m in humans
+                        if getattr(m.voice, "mute", False))
+            mode = item.get("mode") or {}
+            flags = []
+            if mode.get("auto_mute"):
+                flags.append("автомут")
+                auto_channels.append(channel.id)
+            if mode.get("speaker_mode"):
+                flags.append("ведущий")
+            if mode.get("closed"):
+                flags.append("закрыт")
+            tail = f" · {' · '.join(flags)}" if flags else ""
+            lines.append(
+                f"{channel.mention} — {len(humans)} "
+                f"{_participants_word(len(humans))} · "
+                f"{muted} в муте{tail}")
+        if len(chan_list) > PUBLIC_CHANNELS_MAX:
+            lines.append(f"…и ещё {len(chan_list) - PUBLIC_CHANNELS_MAX}")
+        if not chan_list:
+            lines.append("Нет активных голосовых каналов.")
+        if auto_channels:
+            lines.append("**Автомут при входе:** вкл")
+        lines.append(f"Обновлено <t:{int(time.time())}:R>")
+        sig = "\n".join(
+            l for l in lines if not l.startswith("Обновлено"))
+        # mention "<#id>" не меняется при переименовании —
+        # имена каналов добавляем в signature явно.
+        sig += "|" + ",".join(
+            f"{i['channel'].id}:{i['channel'].name}"
+            for i in chan_list)
+        view = DesignView(title="r!z3 | Voice Control", timeout=None)
+        view.text("\n".join(lines))
+        self._public_buttons(view)
+        return view, sig
+
+    async def _public_refresh(
+            self, interaction: discord.Interaction) -> None:
+        """Кнопка «Обновить» на публичной карточке: ручной re-render
+        существующего сообщения. Доступ — как у «Управление»."""
+        if not interaction.guild:
+            await self._safe_text(interaction, "Только на сервере.")
+            return
+        try:
+            await vc.require_access(interaction)
+        except vc.VoiceControlError as exc:
+            await self._safe_text(interaction, str(exc))
+            return
+        stored = await vc.db.panel(interaction.guild.id)
+        msg = getattr(interaction, "message", None)
+        if not stored or msg is None \
+                or stored.get("message_id") != getattr(msg, "id", None) \
+                or stored.get("channel_id") != getattr(
+                    interaction, "channel_id", None):
+            await self._safe_text(
+                interaction,
+                "Эта карточка устарела — используйте актуальную "
+                "панель Voice Control Center.")
+            return
+        guild = interaction.guild
+        lock = self._publish_locks.setdefault(guild.id, asyncio.Lock())
+        async with lock:
+            card, sig = await self._public_dashboard(guild)
+            try:
+                await interaction.response.edit_message(view=card)
+                self._public_sigs[guild.id] = sig
+            except discord.HTTPException as exc:
+                log.debug("public card manual refresh failed: %s", exc)
+                await self._safe_text(
+                    interaction, "Не удалось обновить карточку — попробуйте позже.")
+
+    async def _refresh_public_card(self, guild_id: int) -> None:
+        """Авто-обновление публичного сообщения по signature:
+        без изменений — без edit (rate-limit safe)."""
+        guild = self.bot.get_guild(guild_id)
+        if guild is None:
+            return
+        stored = await vc.db.panel(guild_id)
+        if not stored:
+            return
+        # Общая per-guild блокировка с публикацией и ручным
+        # обновлением: параллельные edit не гонятся между собой.
+        lock = self._publish_locks.setdefault(guild_id, asyncio.Lock())
+        async with lock:
+            card, sig = await self._public_dashboard(guild)
+            if sig == self._public_sigs.get(guild_id):
+                return
+            msg = await self._find_panel_message(guild, stored)
+            if msg is None:
+                return
+            try:
+                await msg.edit(view=card)
+                self._public_sigs[guild_id] = sig
+            except discord.NotFound:
+                self._public_sigs.pop(guild_id, None)
+            except discord.HTTPException as exc:
+                log.debug("public card auto refresh failed: %s", exc)
 
     async def _find_panel_message(
             self, guild: discord.Guild,
@@ -380,12 +584,13 @@ class VoiceControlCog(commands.Cog):
         guild = interaction.guild
         lock = self._publish_locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
-            card = self._public_card_view()
+            card, sig = await self._public_dashboard(guild)
             stored = await vc.db.panel(guild.id)
             msg = await self._find_panel_message(guild, stored)
             if msg is not None:
                 try:
                     await msg.edit(view=card)
+                    self._public_sigs[guild.id] = sig
                 except discord.NotFound:
                     # Подтверждённое удаление между fetch и edit.
                     msg = None
@@ -393,6 +598,7 @@ class VoiceControlCog(commands.Cog):
                 # сообщение может существовать — дубль недопустим.
             if msg is None:
                 msg = await interaction.channel.send(view=card)
+                self._public_sigs[guild.id] = sig
             if stored is None or stored.get("channel_id") != msg.channel.id \
                     or stored.get("message_id") != msg.id:
                 try:
@@ -514,6 +720,7 @@ class VoiceControlCog(commands.Cog):
                        panel: PanelState) -> None:
         """Обновить СУЩЕСТВУЮЩУЮ ephemeral-панель (не создавать новую)."""
         panel.touch()
+        self._queue_public_refresh(panel.guild_id)
         try:
             view = await self._render(panel)
             panel.revision += 1
@@ -705,21 +912,25 @@ class VoiceControlCog(commands.Cog):
                 + (f"\nОшибок: {result['errors']}" if result["errors"] else ""))
             return
         if action == "unmute_all":
-            result = await vc.bulk_unmute(channel, member)
+            # «Размут всем»: выключает автомут канала и снимает все
+            # допустимые VC server mute. Проверка режима ведущего —
+            # внутри unmute_all ДО любых изменений.
+            result = await vc.unmute_all(channel, member)
             if result.get("error") == "speaker_mode_active":
                 await self._respond(interaction, panel)
                 await self._safe_text(
                     interaction,
-                    "Сначала завершите режим ведущего — «Разрешить всем» "
+                    "Сначала завершите режим ведущего — «Размут всем» "
                     "снимает только ограничения Voice Control.")
             elif result.get("error") == "disabled":
                 await self._safe_text(interaction, "Voice Control отключён.")
             else:
                 await self._flash(
                     interaction, panel,
-                    f"Микрофоны включены: {result['done']}\n"
-                    f"Пропущено: {result['skipped']}\n"
-                    f"Ошибок: {result['errors']}")
+                    f"Микрофоны разблокированы: {result['done']}\n"
+                    f"Сохранены наказания: {result['skipped']}\n"
+                    f"Ожидают очистки: {result.get('pending', 0)}\n"
+                    f"Ошибки: {result['errors']}")
             return
         if action == "member_mute":
             target = await self._target_member(guild, panel.selected_member)
@@ -1195,6 +1406,11 @@ class VoiceControlCog(commands.Cog):
         # сбрасываем выбор; пустой С режимом остаётся доступным.
         if panel.channel_id is not None and channel is None:
             panel.channel_id = None
+        # Автовыбор: админ в войсе — его канал (ставится при открытии
+        # панели), иначе — наиболее заполненный доступный.
+        if panel.channel_id is None and chan_list:
+            panel.channel_id = chan_list[0]["channel"].id
+            channel = self._panel_channel(panel)
         builders = {
             "main": self._page_main,
             "members": self._page_members,
@@ -1217,53 +1433,37 @@ class VoiceControlCog(commands.Cog):
     # ------------------------------------------------------------------
     async def _page_main(self, view, panel, guild, conf, chan_list, channel):
         humans = vc.humans_in(channel) if channel else []
-        server_muted = sum(1 for m in humans
-                           if getattr(m.voice, "mute", False)) \
-            if channel else 0
+        muted = sum(1 for m in humans
+                    if getattr(m.voice, "mute", False)) if channel else 0
         mode = await vc.db.mode(guild.id, channel.id) if channel else None
+        auto = bool(mode and mode.get("auto_mute"))
 
         # Один TextDisplay: CV2 Container ограничен 10 компонентами —
         # сводим всю текстовую часть в один блок.
-        lines: list[str] = []
         if channel is None:
-            lines.append("Выберите голосовой канал.")
-            if not chan_list:
-                lines.append("Активных голосовых каналов нет.")
+            view.text("Выберите голосовой канал."
+                      + ("" if chan_list
+                         else "\nНет доступных голосовых каналов."))
         else:
-            lines += [
-                f"**Голосовой канал:** {channel.mention}",
-                f"**Участников:** {len(humans)}",
-                f"**Без серверного мута:** {len(humans) - server_muted}",
-                f"**С серверным мутом:** {server_muted}",
-            ]
+            flags = []
             if mode and mode.get("speaker_mode"):
-                speakers = await vc.db.speakers(guild.id, channel.id)
-                sp = [m for m in (guild.get_member(s) for s in speakers)
-                      if m]
-                listeners = len([m for m in humans
-                                 if m.id not in speakers])
-                lines += [
-                    "**Режим ведущего активен**",
-                    "**Ведущие:** "
-                    + (", ".join(f"<@{m.id}>" for m in sp) or "—"),
-                    f"**Слушателей:** {listeners}",
-                ]
-            else:
-                flags = []
-                if mode and mode.get("closed"):
-                    flags.append("закрыт")
-                if mode and mode.get("auto_mute"):
-                    flags.append("автомут")
-                if mode and mode.get("name_override"):
-                    flags.append(f"название: {mode['name_override']}")
-                if mode and mode.get("user_limit"):
-                    flags.append(f"лимит: {mode['user_limit']}")
-                lines.append("**Режим:** "
-                             + (", ".join(flags) if flags else "Обычный"))
-        if lines:
+                flags.append("ведущий")
+            if mode and mode.get("closed"):
+                flags.append("закрыт")
+            if mode and mode.get("name_override"):
+                flags.append(f"название: {mode['name_override']}")
+            if mode and mode.get("user_limit"):
+                flags.append(f"лимит: {mode['user_limit']}")
+            lines = [
+                (f"**{channel.name}** — {len(humans)} "
+                 f"{_participants_word(len(humans))} · "
+                 f"{muted} в муте"),
+            ]
+            if panel.duration is not None:
+                lines.append(f"Мут: {_duration_text(panel.duration)}")
+            if flags:
+                lines.append("Режим: " + ", ".join(flags))
             view.text("\n".join(lines))
-        else:
-            view.text("*Нет активных войсов с участниками.*")
 
         # Выбор канала с пагинацией (>25 активных).
         if chan_list:
@@ -1288,65 +1488,25 @@ class VoiceControlCog(commands.Cog):
                     self._btn("▶", "chan_page",
                               page=min(total_pages - 1, page + 1)),
                 )
-        # Длительность мута.
-        dur_opts = [
-            discord.SelectOption(
-                label="До ручного отключения", value="0",
-                default=panel.duration is None),
-            discord.SelectOption(
-                label="30 секунд", value="30",
-                default=panel.duration == timedelta(seconds=30)),
-            discord.SelectOption(
-                label="1 минута", value="60",
-                default=panel.duration == timedelta(minutes=1)),
-            discord.SelectOption(
-                label="3 минуты", value="180",
-                default=panel.duration == timedelta(minutes=3)),
-            discord.SelectOption(
-                label="5 минут", value="300",
-                default=panel.duration == timedelta(minutes=5)),
-            discord.SelectOption(
-                label="10 минут", value="600",
-                default=panel.duration == timedelta(minutes=10)),
-        ]
-
-        async def _dur_cb(interaction: discord.Interaction) -> None:
-            values = interaction.data.get("values") or ["0"]
-            secs = int(values[0])
-            await self.handle(
-                interaction, "set_duration",
-                duration=timedelta(seconds=secs) if secs else None)
-
-        view.row(_CallbackSelect(
-            _dur_cb, placeholder="Длительность мута…", options=dur_opts))
-
         if channel is not None:
-            closed = bool(mode and mode.get("closed"))
             view.row(
-                self._btn("Выключить всем", "mute_all",
+                self._btn("Мут всем", "mute_all",
                           discord.ButtonStyle.danger),
-                self._btn("Разрешить всем", "unmute_all",
+                self._btn("Размут всем", "unmute_all",
                           discord.ButtonStyle.success),
-                self._btn("Участники", "goto", page="members"),
-                self._btn("Режим ведущего", "goto_speakers"),
-                self._btn("Открыть войс" if closed else "Закрыть войс",
-                          "open" if closed else "close_confirm",
-                          discord.ButtonStyle.success if closed
-                          else discord.ButtonStyle.secondary),
             )
             view.row(
-                self._btn("Перемещение", "goto_move"),
+                self._btn(
+                    f"Автомут при входе: {'ВКЛ' if auto else 'ВЫКЛ'}",
+                    "extra_auto_mute",
+                    discord.ButtonStyle.success if auto
+                    else discord.ButtonStyle.secondary),
+            )
+            view.row(
+                self._btn("Участники", "goto", page="members"),
                 self._btn("Дополнительно", "goto_extras"),
                 self._btn("Обновить", "refresh"),
-                self._btn("Обзор войсов", "goto_overview"),
             )
-            if mode and mode.get("speaker_mode"):
-                view.row(
-                    self._btn("Добавить ведущего", "goto_speakers"),
-                    self._btn("Убрать ведущего", "goto_speakers"),
-                    self._btn("Завершить режим", "speaker_stop_confirm",
-                              discord.ButtonStyle.danger),
-                )
 
     async def _page_members(self, view, panel, guild, conf, chan_list, channel):
         view.text("**Участники**")
@@ -1555,24 +1715,71 @@ class VoiceControlCog(commands.Cog):
         view.row(self._btn("Назад", "back"))
 
     async def _page_extras(self, view, panel, guild, conf, chan_list, channel):
-        view.text("**Дополнительно**")
         if channel is None:
-            view.text("Канал не выбран.")
+            view.text("**Дополнительно**\nКанал не выбран.")
             view.row(self._btn("Назад", "back"))
             return
+        view.text("**Дополнительно**")
         mode = await vc.db.mode(guild.id, channel.id)
-        auto = bool(mode and mode.get("auto_mute"))
+        closed = bool(mode and mode.get("closed"))
+        speaker = bool(mode and mode.get("speaker_mode"))
         view.row(
-            self._btn(f"Автомут новых: {'вкл' if auto else 'выкл'}",
-                      "extra_auto_mute"),
+            self._btn("Режим ведущего", "goto_speakers"),
+            self._btn("Перемещение", "goto_move"),
+            self._btn("Обзор войсов", "goto_overview"),
+        )
+        view.row(
+            self._btn("Открыть войс" if closed else "Закрыть войс",
+                      "open" if closed else "close_confirm",
+                      discord.ButtonStyle.success if closed
+                      else discord.ButtonStyle.secondary),
             self._btn("Переименовать", "extra_rename"),
             self._btn("Лимит участников", "extra_limit"),
         )
+        if speaker:
+            view.row(
+                self._btn("Добавить ведущего", "goto_speakers"),
+                self._btn("Убрать ведущего", "goto_speakers"),
+                self._btn("Завершить режим", "speaker_stop_confirm",
+                          discord.ButtonStyle.danger),
+            )
         view.row(
             self._btn("Защищённые участники/роли", "goto_protect"),
             self._btn("История действий", "extra_history"),
             self._btn("Отменить последнее", "extra_undo"),
         )
+        # Длительность мута — перенесена из главной страницы.
+        dur_opts = [
+            discord.SelectOption(
+                label="Мут: до ручного отключения", value="0",
+                default=panel.duration is None),
+            discord.SelectOption(
+                label="Мут: 30 секунд", value="30",
+                default=panel.duration == timedelta(seconds=30)),
+            discord.SelectOption(
+                label="Мут: 1 минута", value="60",
+                default=panel.duration == timedelta(minutes=1)),
+            discord.SelectOption(
+                label="Мут: 3 минуты", value="180",
+                default=panel.duration == timedelta(minutes=3)),
+            discord.SelectOption(
+                label="Мут: 5 минут", value="300",
+                default=panel.duration == timedelta(minutes=5)),
+            discord.SelectOption(
+                label="Мут: 10 минут", value="600",
+                default=panel.duration == timedelta(minutes=10)),
+        ]
+
+        async def _dur_cb(interaction: discord.Interaction) -> None:
+            values = interaction.data.get("values") or ["0"]
+            secs = int(values[0])
+            await self.handle(
+                interaction, "set_duration",
+                duration=timedelta(seconds=secs) if secs else None)
+
+        view.row(_CallbackSelect(
+            _dur_cb, placeholder="Длительность мута…",
+            options=dur_opts))
         view.row(self._btn("Назад", "back"))
 
     async def _page_protect(self, view, panel, guild, conf, chan_list,

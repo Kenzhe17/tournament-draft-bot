@@ -468,7 +468,11 @@ class VoiceControlStore:
             return _dict(row)
 
     async def restrictions(self, guild_id: int, *, channel_id: int | None = None,
-                           user_id: int | None = None, active_only: bool = True,
+                           user_id: int | None = None,
+                           user_ids: list[int] | None = None,
+                           kind: str | None = None,
+                           states: tuple[str, ...] | list[str] | None = None,
+                           active_only: bool = True,
                            limit: int = 500) -> list[dict[str, Any]]:
         await self.ensure()
         pool = await get_pool()
@@ -481,7 +485,16 @@ class VoiceControlStore:
             if user_id is not None:
                 args.append(user_id)
                 sql += f" AND user_id=${len(args)}"
-            if active_only:
+            if user_ids is not None:
+                args.append(list(user_ids))
+                sql += f" AND user_id = ANY(${len(args)})"
+            if kind is not None:
+                args.append(kind)
+                sql += f" AND kind=${len(args)}"
+            if states is not None:
+                args.append(list(states))
+                sql += f" AND state = ANY(${len(args)})"
+            elif active_only:
                 # pending_apply логически активен (флаг применяется),
                 # pending_release — уже снимается и не покрывает.
                 sql += " AND state IN ('active','pending_apply')"
