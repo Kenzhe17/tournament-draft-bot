@@ -239,6 +239,32 @@ class EventStore:
                 event_id, message_id,
             )
 
+    async def set_deadlines(self, event_id: str,
+                            deadline_at: datetime,
+                            close_at: datetime | None = None
+                            ) -> bool:
+        """Перезаписать дедлайны события (только state='active').
+
+        Игровой таймер отсчитывается от фактической публикации
+        карточки: после ``channel.send`` дедлайн в БД
+        пересчитывается, чтобы подготовка (slowmode и пр.) не
+        «съедала» время игры, а PG-гарды patch_actions/overdue
+        видели то же окно, что и сессия. True — строка
+        обновлена; False — событие уже не active."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE spontaneous_events
+                SET deadline_at = $2, close_at = $3
+                WHERE event_id = $1 AND state = 'active'
+                RETURNING event_id
+                """,
+                event_id, deadline_at, close_at,
+            )
+            return row is not None
+
     async def patch_actions(self, event_id: str,
                             patch: dict[str, Any],
                             must_absent: list[str] | None = None

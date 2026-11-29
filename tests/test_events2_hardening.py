@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from cogs import coin_drop
+from services import event_card_ui
 from services.activity_tracker import ActivityGate
 from storage.drop_pending_store import DropPendingStore
 
@@ -902,11 +903,11 @@ def test_minority_card_hides_vote_distribution():
     s = _session("minority",
                  actions={"choice:1": "red", "choice:2": "red",
                           "choice:3": "blue"})
-    embed = coin_drop._build_card(s)
-    desc = embed.description or ""
-    assert "Участников: **3**" in desc
-    assert "🔴" not in desc and "🔵" not in desc
-    summ = coin_drop._actions_summary("minority", s.actions)
+    view = event_card_ui.active_view(s)
+    text = "\n".join(event_card_ui.iter_texts(view))
+    assert "**3** участник" in text
+    assert "🔴" not in text and "🔵" not in text
+    summ = event_card_ui._actions_summary("minority", s.actions)
     assert summ == {"participants": 3}
 
 
@@ -1150,15 +1151,8 @@ async def test_final_card_shows_compensation_amount():
                "item_name": "Меч", "label": "предмет"},
         actions={"winner": 7})
     s.message = _msg()
-    captured = {}
 
-    def _fake_compose(embed, view):
-        captured["embed"] = embed
-        return view
-
-    with patch.object(coin_drop, "compose",
-                      side_effect=_fake_compose), \
-         patch.object(coin_drop.event_store, "mark_card_edit",
+    with patch.object(coin_drop.event_store, "mark_card_edit",
                       new=AsyncMock()):
         await cog._edit_final_card_inner(
             s, {"winners": [7], "reason": "first_click",
@@ -1166,7 +1160,8 @@ async def test_final_card_shows_compensation_amount():
             "credited",
             rewards={"7": {"status": "credited",
                            "mode": "comp:100"}})
-    desc = captured["embed"].description
+    view = s.message.edit.await_args.kwargs["view"]
+    desc = "\n".join(event_card_ui.iter_texts(view))
     assert "компенсация" in desc and "100" in desc
     assert "добавлен" not in desc
 
@@ -1182,22 +1177,16 @@ async def test_final_card_item_pending_not_claimed():
                "item_name": "Меч", "label": "предмет"},
         actions={"winner": 7})
     s.message = _msg()
-    captured = {}
 
-    def _fake_compose(embed, view):
-        captured["embed"] = embed
-        return view
-
-    with patch.object(coin_drop, "compose",
-                      side_effect=_fake_compose), \
-         patch.object(coin_drop.event_store, "mark_card_edit",
+    with patch.object(coin_drop.event_store, "mark_card_edit",
                       new=AsyncMock()):
         await cog._edit_final_card_inner(
             s, {"winners": [7], "reason": "first_click",
                 "payout": None, "detail": ""},
             "queued",
             rewards={"7": {"status": "queued", "mode": None}})
-    desc = captured["embed"].description
+    view = s.message.edit.await_args.kwargs["view"]
+    desc = "\n".join(event_card_ui.iter_texts(view))
     assert "будут зафиксированы" in desc
     assert "добавлен" not in desc
 
@@ -1213,15 +1202,8 @@ async def test_final_card_item_owned_shows_already_owned():
                "item_name": "Меч", "label": "предмет"},
         actions={"winner": 7})
     s.message = _msg()
-    captured = {}
 
-    def _fake_compose(embed, view):
-        captured["embed"] = embed
-        return view
-
-    with patch.object(coin_drop, "compose",
-                      side_effect=_fake_compose), \
-         patch.object(coin_drop.event_store, "mark_card_edit",
+    with patch.object(coin_drop.event_store, "mark_card_edit",
                       new=AsyncMock()):
         await cog._edit_final_card_inner(
             s, {"winners": [7], "reason": "first_click",
@@ -1229,7 +1211,8 @@ async def test_final_card_item_owned_shows_already_owned():
             "credited",
             rewards={"7": {"status": "credited",
                            "mode": "owned"}})
-    desc = captured["embed"].description
+    view = s.message.edit.await_args.kwargs["view"]
+    desc = "\n".join(event_card_ui.iter_texts(view))
     assert "уже есть" in desc
     assert "добавлен" not in desc
 

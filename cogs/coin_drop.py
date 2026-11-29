@@ -40,13 +40,11 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 import discord
-from utils.design import compose, smart_view
-
 from discord import app_commands
 from discord.ext import commands
 
-from config import get_emoji, BOT_OWNER_ID, NOTIFICATION_CHANNEL_ID, DATA_DIR
-from services import event_config, event_games, event_rewards
+from config import BOT_OWNER_ID, NOTIFICATION_CHANNEL_ID, DATA_DIR
+from services import event_card_ui, event_config, event_games, event_rewards
 from services.activity_tracker import ActivityGate
 from storage.drop_reward_store import drop_reward_store
 from storage.drop_pending_store import DropPendingStore, drop_pending_store
@@ -260,6 +258,10 @@ class _EventSession:
         self.config = _json_field(row, "config") or {}
         self.actions = _json_field(row, "actions") or {}
         self.message_id = row.get("message_id")
+        # Фактически применённый slowmode (5) — для честной
+        # подписи в карточке: не заявляем "slowmode 5 сек",
+        # если установить его не удалось.
+        self.slowmode_applied = row.get("slowmode_applied")
         self.lock = asyncio.Lock()
         # Сериализует refresh и final edit карточки — иначе
         # «живой» снапшот мог перезаписать финальный результат.
@@ -269,6 +271,14 @@ class _EventSession:
         self.task: asyncio.Task | None = None
         self.refresher: asyncio.Task | None = None
         self.last_card_edit = 0.0
+        # Фактическое время публикации карточки: чат-ответы
+        # принимаются только после него — сообщения, ушедшие
+        # до появления задания, наград не получают. None —
+        # карточка ещё отправляется; _publish_event будит
+        # ожидающих обработчиков (и при отказе от send).
+        self.published_ts = self.start_ts or None
+        self._publish_event = asyncio.Event()
+        self._publish_event.set()
 
     @property
     def start_ts(self) -> float:
@@ -325,6 +335,13 @@ _MODAL_TITLES = {
 _CHAT_ANSWER_GAMES = frozenset(
     {"quick_math", "word", "guess_number", "krokodil"})
 _EVENT_SLOWMODE_SECONDS = 5
+# Запас дедлайна в PG на время подготовки чат-ивента
+# (slowmode + send): после публикации дедлайн
+# пересчитывается от фактического времени карточки.
+_PUBLISH_SLACK_S = 30.0
+# Сколько обработчик ответа ждёт подтверждения публикации
+# карточки, пришедшей в полёте channel.send.
+_PUBLISH_WAIT_S = 15.0
 _INT_RE = re.compile(r"^[+-]?\d+$")
 
 
@@ -399,26 +416,6 @@ def _chat_attempt_shaped(game: str, text: str) -> bool:
     return False
 
 
-def _prize_line(prize: dict[str, Any], game: str = "") -> str:
-    rtype = prize.get("type")
-    if game == "growing":
-        return (f"**{event_rewards.prize_public_label(prize)}** "
-                f"{_PUBLIC_TYPE_LABEL.get(rtype, '')}".strip())
-    label = event_rewards.prize_public_label(prize)
-    suffix = _PUBLIC_TYPE_LABEL.get(rtype, "")
-    if rtype == "item":
-        return f"**{label}**"
-    return f"**{label}** {suffix}".strip()
-
-
-_PUBLIC_TYPE_LABEL = {
-    "coins": get_emoji("money"),
-    "xp": "✨ XP",
-    "rep": "🏆 REP",
-    "item": "",
-}
-
-
 def _reveal_answer(session: "_EventSession") -> str | None:
     """Ответ для финальной карточки — показывается ТОЛЬКО после
     завершения события (в публичной карточке до финиша его нет)."""
@@ -429,47 +426,6 @@ def _reveal_answer(session: "_EventSession") -> str | None:
     ans = cfg.get("word") or cfg.get("number") \
         or cfg.get("answer")
     return str(ans) if ans is not None else None
-
-
-_CHAT_INSTRUCTIONS = {
-    "quick_math": "Решите пример — напишите ответ прямо в чат.",
-    "word": "Угадайте слово по перемешанным буквам — "
-            "напишите ответ прямо в чат.",
-    "guess_number": "Угадайте число от 1 до 20 — напишите "
-                    "ответ прямо в чат.",
-    "krokodil": "Угадайте слово по подсказке — напишите "
-                "ответ прямо в чат.",
-}
-
-
-def _game_instructions(game: str, chat: bool = False) -> str:
-    if chat and game in _CHAT_INSTRUCTIONS:
-        return _CHAT_INSTRUCTIONS[game]
-    return {
-        "speed": "Нажмите кнопку как можно быстрее — кто первый, тот забрал приз.",
-        "raffle": "Нажмите «Участвовать» — победитель будет выбран случайно.",
-        "chests": "Выберите один из 5 сундуков. Победит случайный "
-                  "игрок, выбравший правильный.",
-        "quick_math": "Решите пример — ответьте через кнопку и модальное окно.",
-        "minority": "Тайно выберите красных или синих. Победит меньшая "
-                    "сторона (при равенстве — никто).",
-        "dice": "Бросьте кубик (1–100) — один бросок на игрока, "
-                "побеждает максимум.",
-        "growing": "Нажмите «Забрать куш» — сумма растёт, но куш может "
-                   "сгореть в любой момент.",
-        "word": "Угадайте слово по перемешанным буквам.",
-        "last_click": "Кликните кнопку — победит последний кликнувший "
-                      "перед скрытым дедлайном.",
-        "guess_number": "Угадайте число от 1 до 20 (одна попытка).",
-        "krokodil": "Угадайте слово по подсказке.",
-    }.get(game, "")
-
-
-def _chat_attempts_line(game: str, chat: bool) -> str:
-    """Строка карточки чат-ивента: неограниченные попытки."""
-    if chat and game in _CHAT_ANSWER_GAMES:
-        return " Попыток: **неограниченно**\n"
-    return ""
 
 
 def _components_have_marker(components, marker: str,
@@ -491,144 +447,6 @@ def _components_have_marker(components, marker: str,
         if accessory is not None:
             stack.append(accessory)
     return False
-
-
-def _actions_summary(game: str, actions: dict[str, Any]) -> dict[str, int]:
-    """Счётчики для публичной карточки (без раскрытия секретов)."""
-    out: dict[str, int] = {}
-    if game == "raffle":
-        out["participants"] = sum(
-            1 for k in actions if k.startswith("p:"))
-    elif game == "chests":
-        out["choices"] = sum(
-            1 for k in actions if k.startswith("choice:"))
-    elif game == "minority":
-        # Распределение голосов СКРЫТО до завершения — публично
-        # только суммарное число участников.
-        out["participants"] = sum(
-            1 for k in actions if k.startswith("choice:"))
-    elif game == "dice":
-        out["rolls"] = sum(1 for k in actions if k.startswith("roll:"))
-    elif game == "last_click":
-        out["clicks"] = sum(1 for k in actions if k.startswith("click:"))
-    elif game == "growing":
-        out["claims"] = (1 if "gclaim" in actions else
-                         sum(1 for k in actions
-                             if k.startswith("claim:")))
-    return out
-
-
-def _build_card(session: _EventSession,
-                now: float | None = None) -> discord.Embed:
-    """Публичная карточка активного события. Секреты не раскрываются."""
-    game = session.game
-    cfg = session.config
-    prize = session.prize
-    title = f"**СПОНТАННЫЙ ИВЕНТ | {event_games.GAME_DEFS[game]['title'].upper()}**"
-    now = time.time() if now is None else now
-
-    if game == "growing":
-        dur = float(event_games.GAME_DEFS[game]["duration"])
-        elapsed = max(0.0, now - session.start_ts)
-        value = event_games.growing_value(prize, elapsed, dur)
-        prize_part = (f"**{value:,} → {int(prize.get('amount') or 0):,}** "
-                      f"{_PUBLIC_TYPE_LABEL.get(prize.get('type'), '')}")
-        desc = (
-            " В чате растёт куш! Сумма увеличивается с каждой секундой,\n"
-            " но в любой момент может **сгореть** — кто успеет нажать\n"
-            " «Забрать куш» первым, тот и забирает текущую сумму.\n\n"
-            f" Текущий куш: {prize_part}\n"
-        )
-    else:
-        chat = _chat_mode(cfg)
-        desc = (
-            f" {event_games.GAME_DEFS[game]['title']}!\n\n"
-            f" {_game_instructions(game, chat=chat)}\n\n"
-            f" {_chat_attempts_line(game, chat)}"
-            f" Приз: {_prize_line(prize, game)}\n"
-        )
-        riddle = event_games.scramble_display(game, cfg)
-        if riddle:
-            desc += f"\n {riddle}\n"
-        if game == "chests":
-            desc += "\n Выберите один из пяти сундуков ниже.\n"
-        if game != "last_click":
-            ts = int(session.deadline_ts)
-            desc += f"\n ⏱ Завершение <t:{ts}:R>"
-
-    summ = _actions_summary(game, session.actions)
-    if summ:
-        if game == "raffle":
-            desc += f"\n\n Участников: **{summ['participants']}**"
-        elif game == "chests":
-            desc += f"\n\n Выбрали сундук: **{summ['choices']}**"
-        elif game == "minority":
-            desc += f"\n\n Участников: **{summ['participants']}**"
-        elif game == "dice":
-            desc += f"\n\n Бросков: **{summ['rolls']}**"
-        elif game == "last_click":
-            desc += f"\n\n Кликов: **{summ['clicks']}**"
-        elif game == "growing":
-            desc += f"\n\n Клеймов: **{summ['claims']}**"
-
-    color = 0xF1C40F
-    if game == "growing":
-        color = 0xE67E22
-    embed = discord.Embed(title=title, description=desc, color=color)
-    # Невидимый маркер для восстановления карточки, если
-    # message_id не сохранился (крах между send и записью).
-    embed.set_footer(text=f"se2:{session.event_id}")
-    return embed
-
-
-def _build_view(session: _EventSession) -> discord.ui.View:
-    """Кнопки карточки. custom_id ``se2:{eid}:{action}`` —
-    persistent dispatch через DynamicItem после рестарта."""
-    eid = session.event_id
-    view = discord.ui.View(timeout=None)
-    game = session.game
-
-    def _btn(label: str, style: discord.ButtonStyle, action: str,
-             emoji: str | None = None, row: int = 0):
-        btn = discord.ui.Button(
-            label=label, style=style, emoji=emoji,
-            custom_id=f"se2:{eid}:{action}", row=row)
-        # callback НЕ назначаем: диспетч идёт через persistent
-        # DynamicItem Se2Button — единый код-путь и после рестарта.
-        view.add_item(btn)
-
-    if game == "speed":
-        _btn("Забрать!", discord.ButtonStyle.green, "claim",
-             emoji="⚡")
-    elif game == "raffle":
-        _btn("Участвовать", discord.ButtonStyle.blurple, "join",
-             emoji="🎟️")
-    elif game == "chests":
-        n = int(event_games.GAME_DEFS[game].get("chests", 5))
-        for i in range(n):
-            _btn(f"Сундук {i + 1}", discord.ButtonStyle.secondary,
-                 f"chest:{i}", row=0)
-    elif game in ("quick_math", "word", "krokodil",
-                  "guess_number"):
-        # Чат-ивенты: ответ — сообщением в канал, кнопки нет.
-        if not _chat_mode(session.config):
-            _btn("Ответить", discord.ButtonStyle.primary,
-                 "answer", emoji="✏️")
-    elif game == "minority":
-        _btn("За красных", discord.ButtonStyle.danger, "red",
-             emoji="🔴", row=0)
-        _btn("За синих", discord.ButtonStyle.primary, "blue",
-             emoji="🔵", row=0)
-    elif game == "dice":
-        _btn("Бросить кубик", discord.ButtonStyle.blurple, "roll",
-             emoji="🎲")
-    elif game == "growing":
-        _btn("Забрать куш", discord.ButtonStyle.green, "claim",
-             emoji="💰")
-    elif game == "last_click":
-        _btn("Кликнуть", discord.ButtonStyle.secondary, "click",
-             emoji="👆")
-    return view
 
 
 _GAME_ACTIONS: dict[str, set[str]] = {
@@ -1001,6 +819,15 @@ class CoinDropCog(commands.Cog):
                 game, cfg, start_ts)
             close_ts = event_games.close_deadline(
                 game, cfg, start_ts, deadline_ts)
+            if game in _CHAT_ANSWER_GAMES:
+                # Дедлайн в PG — с запасом на публикацию:
+                # после send он пересчитывается от фактического
+                # времени появления карточки (set_deadlines),
+                # иначе PG-гарды отклоняли бы ответы в конце
+                # игры на величину подготовки slowmode.
+                deadline_ts += _PUBLISH_SLACK_S
+                if close_ts is not None:
+                    close_ts += _PUBLISH_SLACK_S
             try:
                 row = await event_store.create(
                     event_id, gid, cid, game, prize, cfg,
@@ -1029,23 +856,53 @@ class CoinDropCog(commands.Cog):
 
         # Публикация карточки — вне лока (сетевой вызов).
         session = _EventSession.from_row(row)
+        if _is_chat_session(session):
+            # Приём ответов открывается ТОЛЬКО после
+            # публикации карточки: до send сообщения не
+            # считаются попытками, но и не теряются —
+            # _handle_chat_answer ждёт _publish_event и
+            # сверяет created_at с фактическим временем
+            # появления задания.
+            session.published_ts = None
+            session._publish_event.clear()
         # Регистрируем ДО отправки карточки: чат-ответы,
         # пришедшие сразу после публикации (окно между send и
         # register), не должны теряться; параллельный
         # _try_start видит активную сессию и не запускает
         # второе событие в этом окне.
         self._register_session(session)
+        # Slowmode — ДО карточки: карточка сразу рендерится с
+        # актуальным статусом slowmode (инструкция не заявляет
+        # 5 сек, если установить не удалось); обязательство в PG
+        # уже до edit. Сбой send ниже гасит его явно.
+        if _is_chat_session(session):
+            await self._apply_event_slowmode(session, channel)
+        if session.finished:
+            # Мгновенный ответ успел финализировать событие
+            # до публикации карточки — активную карточку не
+            # шлём (результат уже объявлен финализатором).
+            session._publish_event.set()
+            self._unregister_session(session)
+            return "finished"
         try:
             msg = await channel.send(
-                view=compose(_build_card(session), _build_view(session)))
+                view=event_card_ui.active_view(session))
         except Exception:
             logger.exception("event card send failed id=%s", event_id)
+            session._publish_event.set()
             self._unregister_session(session)
             try:
                 await event_store.finish(event_id, "cancelled",
                                          {"reason": "send_failed"})
             except Exception:
                 pass
+            # Slowmode мог быть применён до send — гасим
+            # обязательство сразу, не дожидаясь свипера.
+            if _is_chat_session(session):
+                try:
+                    await self._restore_event_slowmode(session)
+                except Exception:
+                    pass
             # Резервирование записи каталога снимаем — задание
             # могло не быть показано; вернётся в пул по TTL/
             # release. used-запись в цикле остаётся (не
@@ -1056,10 +913,45 @@ class CoinDropCog(commands.Cog):
                 pass
             return "send_failed"
         session.message = msg
-        # Slowmode чат-ивента: исходное значение уже в PG
-        # (set_slowmode внутри), ошибка не роняет запуск.
         if _is_chat_session(session):
-            await self._apply_event_slowmode(session, channel)
+            # Момент ФАКТИЧЕСКОЙ публикации карточки: приём
+            # ответов открывается сейчас, а игровой таймер
+            # отсчитывается от него — подготовка slowmode не
+            # «съедает» время игры. Дедлайн в PG
+            # пересчитывается согласованно (до этого там
+            # лежал дедлайн с запасом _PUBLISH_SLACK_S).
+            try:
+                pub_at = getattr(msg, "created_at", None)
+                published_ts = pub_at.timestamp() \
+                    if pub_at is not None else time.time()
+            except Exception:
+                published_ts = time.time()
+            session.published_ts = published_ts
+            session._publish_event.set()
+            new_deadline = event_games.public_deadline(
+                game, cfg, published_ts)
+            new_close = event_games.close_deadline(
+                game, cfg, published_ts, new_deadline)
+            try:
+                ok = await event_store.set_deadlines(
+                    session.event_id,
+                    datetime.fromtimestamp(new_deadline,
+                                           timezone.utc),
+                    (datetime.fromtimestamp(new_close,
+                                            timezone.utc)
+                     if new_close else None))
+            except Exception:
+                logger.exception("deadline republish failed "
+                                 "id=%s", event_id)
+                ok = False
+            if ok:
+                session.set_deadlines(new_deadline, new_close)
+            else:
+                # PG не обновился (событие ушло из active или
+                # сбой БД) — сессия и БД продолжают видеть
+                # согласованный дедлайн с запасом.
+                logger.warning("deadline update skipped "
+                               "id=%s", event_id)
         # message_id — часть восстановления карточки; сбой не
         # должен ронять запуск — повторим с backoff.
         try:
@@ -1229,9 +1121,13 @@ class CoinDropCog(commands.Cog):
             return
         session.last_card_edit = now
         try:
+            # content/embeds/attachments явно очищаются: карточка
+            # могла быть отправлена старым embed-форматом, а для
+            # LayoutView discord.py требует снять прежние поля —
+            # иначе старый embed останется рядом с V2-компонентами.
             await msg.edit(
-                view=compose(_build_card(session, now),
-                             _build_view(session)))
+                content=None, embeds=[], attachments=[],
+                view=event_card_ui.active_view(session, now))
         except discord.HTTPException:
             logger.warning("event card refresh failed id=%s",
                            session.event_id)
@@ -1483,6 +1379,11 @@ class CoinDropCog(commands.Cog):
                     logger.warning("slowmode set failed id=%s",
                                    session.event_id)
                     return
+                # Факт применения — для карточки: slowmode
+                # упоминаем в инструкции только когда он
+                # реально установлен.
+                session.slowmode_applied = \
+                    _EVENT_SLOWMODE_SECONDS
                 # Событие могло завершиться МЕЖДУ проверкой
                 # state и edit — тогда restore уже прошёл и
                 # slowmode=5 остался бы висеть. Закрываем
@@ -1496,6 +1397,7 @@ class CoinDropCog(commands.Cog):
                     fresh2 = None
                 if fresh2 is not None and \
                         fresh2.get("state") != "active":
+                    session.slowmode_applied = None
                     try:
                         await self._restore_slowmode_row_inner(
                             fresh2)
@@ -1650,7 +1552,28 @@ class CoinDropCog(commands.Cog):
         created = getattr(message, "created_at", None)
         ts = (created.timestamp() if created is not None
               else time.time())
-        if ts < session.start_ts or ts >= session.end_ts:
+        published = session.published_ts
+        if published is None:
+            # Карточка ещё отправляется (send в полёте):
+            # ждём подтверждения публикации и сверяем
+            # created_at с ФАКТИЧЕСКИМ временем появления
+            # задания — сообщения, отправленные до карточки,
+            # не считаются; мгновенные ответы после неё не
+            # теряются.
+            try:
+                await asyncio.wait_for(
+                    session._publish_event.wait(),
+                    timeout=_PUBLISH_WAIT_S)
+            except asyncio.TimeoutError:
+                return
+            published = session.published_ts
+            if published is None:
+                return
+        # Нижняя граница — фактическая публикация (не
+        # started_ts подготовки): ответ до появления карточки
+        # награды не получает.
+        earliest = max(published, session.start_ts)
+        if ts < earliest or ts >= session.end_ts:
             return
         async with session.lock:
             now = time.time()
@@ -1715,78 +1638,40 @@ class CoinDropCog(commands.Cog):
 
     # ------------------------------------------------- результат
 
-    def _result_embed(self, session: _EventSession,
-                      outcome: dict[str, Any],
-                      grant_status: str,
-                      rewards: dict[str, Any] | None
-                      ) -> discord.Embed | None:
-        """Публичный embed «Победитель найден» для чат-ивента.
-        None — не чат-режим или нет победителя."""
-        if not _is_chat_session(session):
-            return None
-        winners = [int(w) for w in outcome.get("winners") or []]
+    async def _winner_avatar_url(self, session: "_EventSession",
+                                 channel,
+                                 winners: list[int]) -> str | None:
+        """URL аватара победителя для карточки результата.
+
+        Только локальный кеш гильдии — БЕЗ fetch_member:
+        декоративный элемент не должен стоить лишний
+        API-запрос на каждую публикацию/синхронизацию."""
         if not winners:
             return None
-        uid = winners[0]
-        prize = session.prize or {}
-        rtype = prize.get("type")
-        info = (rewards or {}).get(str(uid)) or {}
-        mode = info.get("mode")
-        wstatus = info.get("status")
-
-        if grant_status == "failed":
-            prize_txt = ("⛔ Награда не зафиксирована — "
-                         "обратитесь к администратору.")
-        elif rtype == "item":
-            item_name = prize.get("item_name") or "предмет"
-            if grant_status == "queued" or wstatus in (
-                    None, "queued", "pending", "processing"):
-                prize_txt = (f"**{item_name}** — будет "
-                             "зафиксирован")
-            elif mode and str(mode).startswith("comp:"):
-                comp = str(mode).split(":", 1)[1]
-                prize_txt = (f"**{item_name}** — уже был у "
-                             f"вас, компенсация **{comp}** "
-                             "монет")
-            elif mode == "owned":
-                prize_txt = f"**{item_name}** — уже есть у вас"
-            else:
-                prize_txt = f"**{item_name}** — добавлен " \
-                            "в инвентарь"
-        else:
-            prize_txt = (f"**{event_rewards.prize_public_label(prize)}**"
-                         f" {_PUBLIC_TYPE_LABEL.get(rtype, '')}")
-            if grant_status == "queued":
-                prize_txt += ("\n*Начисление подтверждается — "
-                              "повторное начисление исключено.*")
-
-        ans = _reveal_answer(session)
-        lines = [
-            " 🏆 **Победитель найден**\n",
-            f" <@{uid}> первым дал правильный ответ!\n",
-            f" Ивент: **{event_games.GAME_DEFS[session.game]['title']}**",
-        ]
-        if ans:
-            lines.append(f" Правильный ответ: **{ans}**")
-        lines.append(f" Награда: {prize_txt}")
-        wt = (session.actions or {}).get("winner_ts")
+        guild = getattr(channel, "guild", None)
+        if guild is None:
+            return None
+        get_member = getattr(guild, "get_member", None)
+        member = get_member(winners[0]) if get_member else None
+        if member is None:
+            return None
         try:
-            elapsed = float(wt) - session.start_ts
-            if elapsed >= 0:
-                lines.append(
-                    " Время угадывания: "
-                    f"{elapsed:.1f}".replace(".", ",") + " сек.")
-        except (TypeError, ValueError):
-            pass
-        lines.append("\n*r!z3 • Спонтанные ивенты*")
-        embed = discord.Embed(
-            description="\n".join(lines), color=0xF1C40F)
-        # Уникальный маркер события: при сбое сохранения
-        # result_message_id свипер находит уже отправленное
-        # сообщение по истории канала вместо повторной
-        # публикации.
-        embed.set_footer(text=_result_marker(session.event_id))
-        return embed
+            return member.display_avatar.replace(size=128).url
+        except Exception:
+            try:
+                return member.display_avatar.url
+            except Exception:
+                return None
+
+    def _result_view(self, session: "_EventSession",
+                     outcome: dict[str, Any],
+                     grant_status: str,
+                     rewards: dict[str, Any] | None = None,
+                     avatar_url: str | None = None):
+        """V2-представление «Победитель найден» (Components V2)."""
+        return event_card_ui.result_view(
+            session, outcome, grant_status, rewards,
+            avatar_url=avatar_url)
 
     async def _find_result_message(self, channel, event_id: str,
                                    after) -> "discord.Message | None":
@@ -1812,11 +1697,22 @@ class CoinDropCog(commands.Cog):
             if bot_id is None or \
                     getattr(author, "id", None) != bot_id:
                 continue
+            found = False
             for e in getattr(m, "embeds", None) or []:
                 footer = getattr(e, "footer", None)
                 if footer is not None and \
                         getattr(footer, "text", None) == marker:
-                    return m
+                    found = True
+                    break
+            if not found:
+                # V2-карточка результата: маркер в TextDisplay
+                # ``-# se2res:{eid}`` (embeds у V2-сообщений
+                # пусты).
+                found = _components_have_marker(
+                    getattr(m, "components", None),
+                    marker, "se2res:")
+            if found:
+                return m
         return None
 
     async def _announce_chat_result(
@@ -1834,9 +1730,8 @@ class CoinDropCog(commands.Cog):
         3. маркер ``se2res:{eid}`` в истории канала — если
            embed уже был отправлен, сохраняем его id вместо
            повторной публикации."""
-        embed = self._result_embed(session, outcome,
-                                   grant_status, rewards)
-        if embed is None:
+        if not _is_chat_session(session) or \
+                not (outcome.get("winners") or []):
             return
         eid = session.event_id
         # Owner детерминирован: pid уникален среди ЖИВЫХ
@@ -1907,8 +1802,14 @@ class CoinDropCog(commands.Cog):
                 return
             winners = [int(w) for w in
                        outcome.get("winners") or []]
+            avatar_url = await self._winner_avatar_url(
+                session, channel, winners)
+            view = self._result_view(session, outcome, grant_status,
+                                     rewards, avatar_url=avatar_url)
+            if view is None:
+                return
             msg = await channel.send(
-                embed=embed,
+                view=view,
                 allowed_mentions=_winner_mentions(winners))
             try:
                 await event_store.set_result_message_id(
@@ -1949,9 +1850,8 @@ class CoinDropCog(commands.Cog):
         выплаты (queued → credited и т.п.)."""
         if result_message_id is None:
             return
-        embed = self._result_embed(session, outcome,
-                                   grant_status, rewards)
-        if embed is None:
+        if not _is_chat_session(session) or \
+                not (outcome.get("winners") or []):
             return
         channel = await self._resolve_channel(session)
         if channel is None:
@@ -1960,8 +1860,18 @@ class CoinDropCog(commands.Cog):
             msg = await channel.fetch_message(result_message_id)
             winners = [int(w) for w in
                        outcome.get("winners") or []]
+            avatar_url = await self._winner_avatar_url(
+                session, channel, winners)
+            view = self._result_view(session, outcome, grant_status,
+                                     rewards, avatar_url=avatar_url)
+            if view is None:
+                return
+            # Результат мог быть опубликован классическим
+            # embed до перехода на V2 — снимаем прежние поля
+            # явно (на V2-сообщении это no-op).
             await msg.edit(
-                embed=embed,
+                content=None, embeds=[], attachments=[],
+                view=view,
                 allowed_mentions=_winner_mentions(winners))
         except Exception:
             logger.warning("result embed sync failed id=%s",
@@ -2282,105 +2192,24 @@ class CoinDropCog(commands.Cog):
                 pass
             return
 
-        game = session.game
-        prize = session.prize
-        winners = [int(w) for w in outcome.get("winners") or []]
-        reason = str(outcome.get("reason") or "")
-
-        if winners:
-            title = (f"**ИВЕНТ ЗАВЕРШЁН | "
-                     f"{event_games.GAME_DEFS[game]['title'].upper()}**")
-            mentions = " ".join(f"<@{u}>" for u in winners)
-            if grant_status == "failed":
-                prize_txt = ("⛔ Награда не зафиксирована — "
-                             "обратитесь к администратору.")
-            else:
-                if session.game == "growing" and \
-                        outcome.get("payout") is not None:
-                    rtype = prize.get("type")
-                    prize_txt = (f"**{int(outcome['payout']):,}** "
-                                 f"{_PUBLIC_TYPE_LABEL.get(rtype, '')}")
-                elif prize.get("type") == "item":
-                    # Фактический итог item-награды из
-                    # event_rewards.result (item/owned/comp:N) —
-                    # не заявляем выдачу до подтверждения.
-                    item_name = (prize.get('item_name')
-                                 or 'предмет')
-                    mode = None
-                    wstatus = None
-                    for u in winners:
-                        info = (rewards or {}).get(str(u)) or {}
-                        if info.get("mode") or info.get("status"):
-                            mode = info.get("mode")
-                            wstatus = info.get("status")
-                            break
-                    if grant_status == "queued" or \
-                            wstatus in (None, "queued", "pending",
-                                        "processing"):
-                        prize_txt = (f"**{item_name}**\n"
-                                     "*Предмет или компенсация "
-                                     "будут зафиксированы — "
-                                     "повторное начисление "
-                                     "исключено.*")
-                    elif mode and str(mode).startswith("comp:"):
-                        comp = str(mode).split(":", 1)[1]
-                        prize_txt = (f"**{item_name}** — уже был "
-                                     f"у вас, компенсация "
-                                     f"**{comp}** монет")
-                    elif mode == "owned":
-                        prize_txt = (f"**{item_name}** — уже есть "
-                                     "у вас")
-                    else:
-                        prize_txt = (f"**{item_name}** — добавлен "
-                                     "в инвентарь")
-                else:
-                    prize_txt = _prize_line(prize, game)
-                if grant_status == "queued" and \
-                        prize.get("type") != "item":
-                    prize_txt += ("\n*Зачисление подтверждается — "
-                                  "повторное начисление исключено.*")
-                elif prize.get("type") == "coins":
-                    prize_txt += "\n*Проверить баланс: `/balance`*"
-            detail = outcome.get("detail") or ""
-            desc = (
-                f" **Победитель:** {mentions}\n"
-                f" **Приз:** {prize_txt}\n"
-            )
-            if detail:
-                desc += f" _{detail}_\n"
-            ans = _reveal_answer(session)
-            if ans:
-                desc += f" **Ответ:** {ans}\n"
-        else:
-            if reason == "tie":
-                title = "**ИВЕНТ ЗАВЕРШЁН | НИЧЬЯ**"
-            elif reason == "burned":
-                title = "**ИВЕНТ ЗАВЕРШЁН | КУШ СГОРЕЛ**"
-            elif reason == "no_correct":
-                title = "**ИВЕНТ ЗАВЕРШЁН | НИКТО НЕ УГАДАЛ**"
-            else:
-                title = "**ИВЕНТ ЗАВЕРШЁН | БЕЗ ПОБЕДИТЕЛЯ**"
-            detail = outcome.get("detail") or reason
-            desc = (f" {event_games.GAME_DEFS[game]['title']}: "
-                    f"победителя нет.\n")
-            if detail:
-                desc += f" _{detail}_\n"
-            ans = _reveal_answer(session)
-            if ans:
-                desc += f" **Ответ:** {ans}\n"
-            if session.game == "growing":
-                desc += " Куш сгорел — приз не был выплачен."
-
-        embed = discord.Embed(title=title, description=desc,
-                              color=0x2ECC71 if winners else 0xED4245)
+        # Компактная V2-финалка через event_card_ui.final_view:
+        # секреты (ответ/сундук/кубик) раскрываются только здесь,
+        # кнопки удаляются (LayoutView без ActionRow).
+        view = event_card_ui.final_view(
+            session, outcome, grant_status, rewards)
         # Финальный edit с одной повторной попыткой; итог
         # фиксируется в result.card_edit — свипер повторит при
         # 'failed'/'missing'.
         ok = False
         for attempt in range(2):
             try:
+                # Как и в _refresh_card_locked: старый
+                # embed-формат карточки конвертируем в V2
+                # безопасно — прежние content/embeds/attachments
+                # снимаем явно (для уже-V2 сообщений это no-op).
                 await msg.edit(
-                    view=compose(embed, None),
+                    content=None, embeds=[], attachments=[],
+                    view=view,
                     allowed_mentions=discord.AllowedMentions(
                         users=True, roles=False, everyone=False))
                 ok = True
@@ -3324,6 +3153,7 @@ class CoinDropCog(commands.Cog):
             "no_prize": "⛔ Не удалось выбрать приз.",
             "db_error": "⛔ Ошибка базы данных.",
             "send_failed": "⛔ Не удалось отправить карточку.",
+            "finished": "✅ Событие уже завершилось.",
         }
         await interaction.followup.send(
             msgs.get(status, f"Статус: {status}"), ephemeral=True)
