@@ -176,8 +176,10 @@ class FakeStore:
         return dict(row)
 
     async def restrictions(self, guild_id, *, channel_id=None, user_id=None,
-                           user_ids=None, active_only=True, limit=500):
+                           user_ids=None, kind=None, states=None,
+                           active_only=True, limit=500):
         uid_set = set(user_ids) if user_ids is not None else None
+        state_set = set(states) if states is not None else None
         out = []
         for r in self.restrictions_rows:
             if r["guild_id"] != guild_id:
@@ -188,7 +190,12 @@ class FakeStore:
                 continue
             if uid_set is not None and r["user_id"] not in uid_set:
                 continue
-            if active_only and r["state"] not in ACTIVE_STATES:
+            if kind is not None and r["kind"] != kind:
+                continue
+            if state_set is not None:
+                if r["state"] not in state_set:
+                    continue
+            elif active_only and r["state"] not in ACTIVE_STATES:
                 continue
             out.append(dict(r))
         out.sort(key=lambda r: -r["id"])

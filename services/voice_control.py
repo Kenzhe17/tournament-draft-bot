@@ -1267,15 +1267,18 @@ async def _classify_unmute(guild_id: int,
       (модерация держит флаг, таймеры, чужие режимы);
     - pending — есть pending_release: очистка ещё не подтверждена.
     """
-    # Целевой пакетный запрос только по участникам операции —
-    # без глобальной выборки последних N записей гильдии.
+    # Целевой пакетный запрос: только server_mute и только
+    # «живые» состояния целевых участников — исторические
+    # записи (released/expired/failed) в выборку не попадают,
+    # ограничение по количеству строк не требуется.
     rows = await db.restrictions(
-        guild_id, user_ids=sorted(user_ids), active_only=False,
-        limit=max(200, min(1000, len(user_ids) * 20)))
+        guild_id, user_ids=sorted(user_ids), kind="server_mute",
+        states=("active", "pending_apply", "pending_release",
+                "conflict"),
+        active_only=False, limit=10000)
     by_user: dict[int, list[str]] = {}
     for r in rows:
-        if r["kind"] == "server_mute":
-            by_user.setdefault(r["user_id"], []).append(r["state"])
+        by_user.setdefault(r["user_id"], []).append(r["state"])
     cleared: set[int] = set()
     preserved: set[int] = set()
     pending: set[int] = set()
