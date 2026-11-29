@@ -2379,7 +2379,8 @@ class OrgNotifyPanel(_OrgSubPanel):
     def __init__(self, tournament: Tournament):
         super().__init__(
             tournament, NotifyButton(
-                tournament.guild_id, tournament.channel_id))
+                tournament.guild_id, tournament.channel_id,
+                tournament.id))
 
 
 class OrgActionSelect(discord.ui.Select):
@@ -2505,90 +2506,131 @@ class OrgMenuView(discord.ui.View):
                 tournament.registration == RegistrationState.OPEN))
 
 
-class NotifyButton(discord.ui.Button):
-    """Кнопка для отправки уведомления о турнире."""
+async def _notify_ephemeral(interaction: discord.Interaction,
+                            text: str) -> None:
+    """Приватный ответ на клик «Уведомить» (до или после defer)."""
+    try:
+        if interaction.response.is_done():
+            await interaction.edit_original_response(content=text)
+        else:
+            await interaction.response.send_message(text, ephemeral=True)
+    except discord.NotFound:
+        pass
+    except discord.HTTPException:
+        try:
+            await interaction.followup.send(text, ephemeral=True)
+        except Exception:  # noqa: BLE001
+            pass
 
-    def __init__(self, guild_id: int, channel_id: int):
+
+class NotifyButton(discord.ui.Button):
+    """Кнопка для отправки уведомления о турнире.
+
+    custom_id привязан к tournament_id: панель, открытая для
+    предыдущего турнира канала, не может отправить уведомление
+    о новом. Кулдаун — единый на турнир (guild_id + tournament_id),
+    60 секунд, хранится в notify_cooldown_store (DATA_DIR) и
+    переживает перезапуск бота.
+    """
+
+    def __init__(self, guild_id: int, channel_id: int,
+                 tournament_id: str):
         super().__init__(
             style=discord.ButtonStyle.success,
             label="Уведомить",
-            custom_id=f"notify:{guild_id}:{channel_id}",
+            custom_id=(
+                f"notify:{guild_id}:{channel_id}:{tournament_id}"),
         )
         self.guild_id = guild_id
         self.channel_id = channel_id
-        self.cooldowns = {}  # {user_id: last_use_timestamp}
+        self.tournament_id = str(tournament_id)
 
     async def callback(self, interaction: discord.Interaction) -> None:
         from utils.permissions import can_manage_channel_tournament
-        from config import NOTIFICATION_ROLE_ID, NOTIFICATION_CHANNEL_ID
+        from services.discord_cfg import channel_id as _dcfg_id
+        from storage.notify_cooldown_store import notify_cooldown_store
+        from config import NOTIFICATION_CHANNEL_ID, NOTIFICATION_ROLE_ID
         from datetime import datetime, timedelta
 
+        # Guild binding: кнопка создана для конкретного сервера.
+        guild = interaction.guild
+        if guild is None or guild.id != self.guild_id:
+            await _notify_ephemeral(
+                interaction, "Кнопка недоступна на этом сервере.")
+            return
+
         # Проверка прав на турнир этого канала (включает владельца бота)
-        if not can_manage_channel_tournament(interaction.user, interaction.guild, self.channel_id):
-            try:
-                await interaction.response.send_message(
-                    "Только владелец бота или организатор могут отправлять уведомления.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+        if not can_manage_channel_tournament(interaction.user, guild, self.channel_id):
+            await _notify_ephemeral(
+                interaction,
+                "Только владелец бота или организатор могут отправлять уведомления.")
             return
 
-        # Reload tournament from store
+        # Актуальный tournament_id: store отдаёт ТЕКУЩИЙ турнир
+        # канала — старая панель не должна уведомлять о новом.
         tournament = store.get(self.guild_id, self.channel_id)
-        if not tournament:
-            try:
-                await interaction.response.send_message(
-                    "Турнир не найден.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+        if not tournament or str(getattr(tournament, "id", "")) != self.tournament_id:
+            await _notify_ephemeral(
+                interaction,
+                "Панель устарела — откройте орг-меню заново.")
             return
 
-        # Check cooldown (1 minute from tournament creation)
+        if tournament.phase == TournamentPhase.COMPLETE:
+            await _notify_ephemeral(
+                interaction, "Турнир уже завершён.")
+            return
+
+        # Первое уведомление — не раньше 60 секунд после создания.
         now = datetime.now()
         created_at = datetime.fromisoformat(tournament.created_at) if tournament.created_at else now
-        time_since_creation = now - created_at
-
-        if time_since_creation < timedelta(minutes=1):
+        if now - created_at < timedelta(minutes=1):
             next_allowed = int((created_at + timedelta(minutes=1)).timestamp())
-            try:
-                await interaction.response.send_message(
-                    f"Подождите <t:{next_allowed}:R> после создания турнира перед отправкой уведомления.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+            await _notify_ephemeral(
+                interaction,
+                f"Подождите <t:{next_allowed}:R> после создания турнира перед отправкой уведомления.")
             return
 
-        # Check user-specific cooldown (1 minute between notifications)
-        last_use = self.cooldowns.get(interaction.user.id)
-        if last_use and (now - last_use) < timedelta(minutes=1):
-            next_allowed = int((last_use + timedelta(minutes=1)).timestamp())
-            try:
-                await interaction.response.send_message(
-                    f"Подождите <t:{next_allowed}:R> перед повторным уведомлением.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+        # Единый кулдаун на турнир + атомарное резервирование
+        # права отправки (общий для всех организаторов/админов,
+        # независим от экземпляра View, переживает рестарт).
+        status, next_ts = notify_cooldown_store.try_reserve(
+            self.guild_id, self.tournament_id)
+        if status == "sending":
+            await _notify_ephemeral(
+                interaction, "Уведомление уже отправляется.")
+            return
+        if status == "cooldown":
+            await _notify_ephemeral(
+                interaction,
+                f"Следующее уведомление доступно <t:{int(next_ts)}:R>.")
             return
 
-        # Build notification message based on tournament state
-        channel = interaction.guild.get_channel(NOTIFICATION_CHANNEL_ID)
-        if not channel:
-            try:
-                await interaction.response.send_message(
-                    "Канал для уведомлений не найден.",
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+        # Ранний ACK: channel.send может занимать >3с — сначала
+        # defer, иначе Discord показывает «Приложение не отвечает».
+        try:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+        except Exception:  # noqa: BLE001
+            # Ответить уже нельзя — освобождаем резерв.
+            notify_cooldown_store.finish(
+                self.guild_id, self.tournament_id, keep_cooldown=False)
             return
 
-        role = interaction.guild.get_role(NOTIFICATION_ROLE_ID)
+        # Актуальная конфигурация Control Center (discord.*).
+        notify_channel_id = _dcfg_id(
+            self.guild_id, "discord.notification_channel_id",
+            NOTIFICATION_CHANNEL_ID)
+        notify_role_id = _dcfg_id(
+            self.guild_id, "discord.notification_role_id",
+            NOTIFICATION_ROLE_ID or 0)
+        channel = guild.get_channel(notify_channel_id)
+
+        role = guild.get_role(notify_role_id) if notify_role_id else None
         role_mention = role.mention if role else ""
+        # Пинг — только настроенная роль уведомлений; @everyone,
+        # @here и произвольные роли запрещены.
+        allowed_mentions = discord.AllowedMentions(
+            everyone=False, users=False, replied_user=False,
+            roles=[role] if role is not None else [])
 
         # Calculate missing players
         total_players = len(tournament.players_pool)
@@ -2638,17 +2680,45 @@ class NotifyButton(discord.ui.Button):
             color=discord.Color.gold()
         )
 
-        try:
-            await channel.send( view=compose(embed, text=role_mention), allowed_mentions=discord.AllowedMentions(roles=True))
-            await interaction.response.send_message(
-                "Уведомление отправлено.",
-                ephemeral=True
-            )
-        except discord.NotFound:
-            pass
+        if channel is None:
+            # Канал уведомлений не настроен/не найден — подтверждённая
+            # локальная ошибка, резерв освобождаем.
+            notify_cooldown_store.finish(
+                self.guild_id, self.tournament_id, keep_cooldown=False)
+            await _notify_ephemeral(
+                interaction, "Канал для уведомлений не найден.")
+            return
 
-        # Update cooldown
-        self.cooldowns[interaction.user.id] = now
+        # keep_cooldown=True и при успехе, и при неоднозначном
+        # результате (возможный дубль); False — только при
+        # подтверждённом отказе Discord API. finally гарантирует
+        # снятие in-flight резерва при любом исходе, включая cancel.
+        keep_cooldown = True
+        try:
+            await channel.send(
+                view=compose(embed, text=role_mention),
+                allowed_mentions=allowed_mentions)
+        except discord.HTTPException:
+            # Discord явно отклонил запрос — сообщение НЕ создано,
+            # резерв освобождаем для немедленного повтора.
+            keep_cooldown = False
+            await _notify_ephemeral(
+                interaction,
+                "Не удалось отправить уведомление. Попробуйте позже.")
+        except Exception:  # noqa: BLE001
+            # Неоднозначный сетевой результат (timeout/connection):
+            # сообщение могло уйти — cooldown сохраняем, автоматического
+            # повтора нет, дубль исключён на 60 секунд.
+            await _notify_ephemeral(
+                interaction,
+                "Не удалось подтвердить отправку уведомления — "
+                "повторная отправка заблокирована на 60 секунд.")
+        else:
+            await _notify_ephemeral(interaction, "Уведомление отправлено.")
+        finally:
+            notify_cooldown_store.finish(
+                self.guild_id, self.tournament_id,
+                keep_cooldown=keep_cooldown)
 
 
 class LimitButton(discord.ui.Button):
