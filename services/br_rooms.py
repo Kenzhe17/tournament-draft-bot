@@ -67,7 +67,7 @@ ROOM_CARD_TITLE = "Комната открыта"
 
 PENDING_MAX_ATTEMPTS = 8      # авто-повторов восстановления публикации
 SWEEP_HISTORY_LIMIT = 500     # глубина scan при sweep дублей
-PENDING_SCAN_LIMIT = 1000     # глубина scan при поиске pending-карточки
+PENDING_SCAN_LIMIT = 5000    # глубина scan при поиске pending-карточки
 RECONCILE_MIN_INTERVAL = 300  # сек — периодический recovery (с backoff)
 
 
@@ -215,8 +215,6 @@ FIND_UNKNOWN = "unknown"
 
 # Запас на skew часов при вычислении границы истории.
 CREATED_AT_SKEW = timedelta(minutes=5)
-# Верхний предел сканирования даже с after-фильтром.
-PENDING_SCAN_LIMIT = 5000
 
 
 def _parse_iso_dt(value) -> "datetime | None":
@@ -265,9 +263,12 @@ async def find_room_card_by_pub(channel, bot_user_id: int,
             parsed = _message_is_room_card(m, bot_user_id, gid, cid)
             if parsed is not None and parsed["pub"] == pub:
                 return FIND_FOUND, m
-        # История исчерпана: с after-границей это доказательство
-        # отсутствия; без границы — только если лимит не достигнут.
-        if boundary is not None or scanned < PENDING_SCAN_LIMIT:
+        # NOT_FOUND только при достоверном исчерпании истории:
+        # вернулось меньше лимита элементов → конец канала
+        # достигнут (after-граница сужает выборку, но не
+        # доказывает её полноту). Ровно limit — выборка могла
+        # быть усечена → UNKNOWN, resend запрещён.
+        if scanned < PENDING_SCAN_LIMIT:
             return FIND_NOT_FOUND, None
         return FIND_UNKNOWN, None
     except discord.Forbidden:
@@ -446,10 +447,15 @@ def _supersede_pending(t: BRTournament, pending: dict) -> None:
         mid_int = int(mid) if mid else 0
     except (TypeError, ValueError):
         mid_int = 0
+    orphan_ops: list[dict] = []
     if mid_int:
         pub["pending_delete"] = [
             int(x) for x in (pub.get("pending_delete") or [])
         ] + [mid_int]
+        orphan_ops.append({
+            "publication_id": pending.get("publication_id", ""),
+            "created_at": pending.get("created_at", ""),
+        })
     else:
         orphan = [dict(x) for x in (pub.get("orphan_pubs") or [])
                   if isinstance(x, dict)]
@@ -460,6 +466,23 @@ def _supersede_pending(t: BRTournament, pending: dict) -> None:
             "superseded_at": _iso_now(),
         })
         pub["orphan_pubs"] = orphan[-50:]
+        orphan_ops = orphan
+    # Долговременные обязательства по КАЖДОМУ superseded pub —
+    # в т.ч. вытесненным из рабочено списка orphan_pubs:
+    # pending-store доведёт удаление после подтверждённого
+    # NOT_FOUND и переживает рестарт/purge.
+    for op in orphan_ops:
+        pid = op.get("publication_id")
+        if not pid:
+            continue
+        try:
+            dt = _parse_iso_dt(op.get("created_at"))
+            ts = dt.timestamp() if dt is not None else 0.0
+            br_room_pending.add_publication(
+                t.guild_id, t.channel_id, str(t.id), str(pid),
+                created_at=ts)
+        except Exception:  # noqa: BLE001
+            pass
     pub.pop("pending_publication", None)
     sf = [str(x) for x in (pub.get("submit_failed") or [])]
     if pending.get("submit_id") \
@@ -1246,8 +1269,6 @@ async def _sync_notify_locked(
             desired_now = participant_ids(t)
             new_grant: list[int] = []
             for uid in sorted(desired_now):
-                if uid in grants:
-                    continue
                 info = rp.get(str(uid))
                 if info is not None and info.get("op") == "grant":
                     continue  # intent уже сохранён — drain повторит
@@ -1261,7 +1282,16 @@ async def _sync_notify_locked(
                 if member is None:
                     stats["skipped"] += 1
                     continue
-                if role in member.roles:
+                has_role = role in member.roles
+                if uid in grants:
+                    if has_role:
+                        continue  # ownership + факт роли — ok
+                    # ownership-запись есть, но роли нет (снята
+                    # вручную/ошибкой) — восстанавливаем через
+                    # тот же role_pending; grants не трогаем.
+                    new_grant.append(uid)
+                    continue
+                if has_role:
                     continue  # роль уже есть — не наша, в grants нет
                 new_grant.append(uid)
             stale_revoke: list[int] = []

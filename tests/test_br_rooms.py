@@ -1849,3 +1849,117 @@ async def test_thousand_publishes_single_live_card(patched_store):
     assert t.room_pub["room_message_id"] == live[0].id
     assert not (t.room_pub.get("pending_delete") or [])
     assert len(t.room_pub.get("submit_ids") or []) == 1000
+
+
+@pytest.mark.asyncio
+async def test_scan_limit_truncation_is_unknown(patched_store):
+    """Выборка истории достигла PENDING_SCAN_LIMIT без
+    доказанного исчерпания → UNKNOWN: карточка существует, но
+    за пределами выборки — resend запрещён, pending сохраняется."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _make_pending(t, channel)
+    pend = t.room_pub["pending_publication"]
+    pub_id = pend["publication_id"]
+    # Карточка в канале есть — но она САМАЯ СТАРАЯ: после неё
+    # PENDING_SCAN_LIMIT+1 более новых сообщений.
+    content, embed, view = br_rooms.room_message_parts(
+        GUILD_ID, CHANNEL_ID, str(t.id), pub_id, "1", "2", "3",
+        is_test=True)
+    card = FakeSentMessage(
+        424242, channel,
+        {"content": content, "embed": embed, "view": view})
+    channel.sent.append(card)
+    for i in range(br_rooms.PENDING_SCAN_LIMIT + 1):
+        channel.sent.append(FakeSentMessage(
+            60000 + i, channel, {"content": "filler"}))
+    # прямой вызов:UNKNOWN, а не NOT_FOUND
+    status, _m = await br_rooms.find_room_card_by_pub(
+        channel, BOT_ID, GUILD_ID, CHANNEL_ID, pub_id,
+        created_at=pend["created_at"])
+    assert status == br_rooms.FIND_UNKNOWN
+    # reconcile: resend не выполняется, pending жив
+    await br_rooms.reconcile_room_state(FakeBot(FakeGuild(channel)))
+    assert "pending_publication" in (t.room_pub or {})
+    assert channel.send_calls == 1
+    assert not card.deleted
+
+
+def _room_card_msg(channel, t, pub_id, mid):
+    content, embed, view = br_rooms.room_message_parts(
+        GUILD_ID, CHANNEL_ID, str(t.id), pub_id, "1", "2", "3",
+        is_test=True)
+    return FakeSentMessage(
+        mid, channel,
+        {"content": content, "embed": embed, "view": view})
+
+
+@pytest.mark.asyncio
+async def test_orphan_obligations_survive_50_cap(patched_store):
+    """>50 superseded publications: рабочий список orphan_pubs
+    обрезан до 50, но долговременные обязательства в
+    pending-store сохраняют ВСЕ pub — после восстановления
+    Discord удаляются все карточки."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    pubs = []
+    # 60 supersede: каждый со своим publication_id.
+    for i in range(60):
+        pend = {
+            "publication_id": f"{i:016x}",
+            "room_id": "1", "password": "2", "start_time": "3",
+            "created_at": now_iso, "state": "pending",
+        }
+        br_rooms._supersede_pending(t, pend)
+        pubs.append(pend["publication_id"])
+    # рабочий список обрезан, но обязательства — все 60
+    assert len(t.room_pub["orphan_pubs"]) == 50
+    pub_keys = {k for k in patched_store["pending"]._items
+                if k.startswith("pub:")}
+    assert len(pub_keys) == 60
+
+    # Discord «лежал» — карточки все ещё в канале; теперь доступен.
+    for i, pid in enumerate(pubs):
+        channel.sent.append(_room_card_msg(channel, t, pid,
+                                           70000 + i))
+    await br_rooms.reconcile_room_state(FakeBot(FakeGuild(channel)))
+    deleted_ids = set(channel.deleted)
+    for i in range(60):
+        assert (70000 + i) in deleted_ids
+    # обязательства сняты после подтверждённого удаления/NOT_FOUND
+    assert not [k for k in patched_store["pending"]._items
+                if k.startswith("pub:")]
+    assert not (t.room_pub or {}).get("orphan_pubs")
+
+
+@pytest.mark.asyncio
+async def test_missing_role_restored_before_publish(patched_store):
+    """Участник в составе, ownership-грант есть, но роль снята
+    вручную → синхронизация перед публикацией восстанавливает
+    её через role_pending; grants-запись не удаляется."""
+    t = _tournament(n_players=20)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    guild = FakeGuild(FakeRoomChannel())
+    uids = sorted(br_rooms.participant_ids(t))
+    for uid in uids:
+        guild.add_member(uid)
+    await br_rooms.sync_notify_roles_for_tournament(guild, t,
+                                                  grant=True)
+    victim = uids[0]
+    assert victim in (t.notify_role_grants or [])
+    # роль снята вручную
+    guild.get_member(victim).roles = []
+    # «новая публикация»: модалка вызывает sync grant=True
+    # непосредственно перед publish_room_card.
+    stats = await br_rooms.sync_notify_roles_for_tournament(
+        guild, t, grant=True)
+    assert stats["errors"] == 0
+    member = guild.get_member(victim)
+    assert any(r.id == ROLE_ID for r in member.roles)
+    assert victim in (t.notify_role_grants or [])
+    # и публикация после этого проходит
+    res = await _publish(t, guild._channel)
+    assert res["ok"]

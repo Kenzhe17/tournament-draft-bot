@@ -152,6 +152,9 @@ GUILD_OWNER = 300
 def patched_ids(monkeypatch):
     monkeypatch.setattr(br_view, "BOT_OWNER_ID", BOT_OWNER)
     monkeypatch.setattr(br_view, "ADMIN_USER_IDS", set(ADMIN_IDS))
+    # изоляция от реального br_store: player_in_other_active_br
+    # не должен видеть турниры других тестов сессии
+    monkeypatch.setattr(br_store, "get_by_guild", lambda gid: [])
 
 
 @pytest.fixture
@@ -169,6 +172,10 @@ def store(monkeypatch):
 
     monkeypatch.setattr(br_store, "get", _get)
     monkeypatch.setattr(br_store, "get_any", _get)
+    monkeypatch.setattr(br_store, "get_by_guild",
+                        lambda gid: [state["t"]]
+                        if state["t"] and state["t"].guild_id == gid
+                        else [])
     monkeypatch.setattr(br_store, "history", lambda: [])
     monkeypatch.setattr(br_store, "set", lambda t: state["sets"].append(t))
     monkeypatch.setattr(br_store, "remove",
