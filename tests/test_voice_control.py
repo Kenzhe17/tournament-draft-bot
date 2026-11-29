@@ -2252,8 +2252,13 @@ async def test_two_admins_independent_panels(env, vc_owner):
     p1 = cog.panels[(GUILD_ID, 101)]
     p2 = cog.panels[(GUILD_ID, 102)]
     assert p1 is not p2 and p1.panel_id != p2.panel_id
-    p1.channel_id = ch.id
-    assert p2.channel_id != ch.id
+    # a1 в войсе → его канал; a2 не в войсе → автовыбор самого
+    # заполненного (тот же ch). Независимость — в разных объектах:
+    # смена выбора у одной панели не трогает другую.
+    assert p1.channel_id == ch.id
+    assert p2.channel_id == ch.id
+    p1.channel_id = 999
+    assert p2.channel_id == ch.id
 
 
 @pytest.mark.asyncio
@@ -2442,3 +2447,182 @@ async def test_put_panel_failure_removes_orphan(env, vc_owner,
     assert orphan.delete.await_count == 1
     assert "Не удалось" in str(inter.followup.send.await_args)
     assert env.store._panels == {}
+
+
+# ----------------------------------------------------------------------
+# Voice Control Center 2.0 — компактный redesign
+# ----------------------------------------------------------------------
+def _view_text(view) -> str:
+    return "\n".join(
+        c.content for c in view.walk_children()
+        if isinstance(getattr(c, "content", None), str))
+
+
+def _view_buttons(view):
+    return [c for c in view.walk_children()
+            if isinstance(c, discord.ui.Button)]
+
+
+def _view_selects(view):
+    return [c for c in view.walk_children()
+            if isinstance(c, discord.ui.Select)]
+
+
+@pytest.mark.asyncio
+async def test_public_dashboard_content(env):
+    """Публичная карточка: счётчики, каналы по убыванию участников,
+    замученные, флаги режимов, timestamp, кнопки Управление/Обновить.
+    Пустые каналы без режимов не показываются."""
+    from cogs.voice_control import PUBLIC_REFRESH_CUSTOM_ID
+    g = env.guild
+    ch_a = make_channel(10, g, "Alpha", position=0)
+    ch_b = make_channel(11, g, "Beta", position=1)
+    make_member(1, g, ch_a)
+    make_member(2, g, ch_a, muted=True)
+    for i in range(3):
+        make_member(10 + i, g, ch_b)
+    make_channel(12, g, "ReallyEmpty")
+    await vc.db.put_mode(GUILD_ID, 12, auto_mute=True)  # пустой С режимом
+    cog = _cog(env)
+
+    view, sig = await cog._public_dashboard(g)
+    body = _view_text(view)
+    assert "Каналов:** 3" in body
+    assert "Участников:** 5" in body
+    assert "Замучено:** 1" in body
+    assert "<#11>" in body and "<#10>" in body and "<#12>" in body
+    assert body.index("<#11>") < body.index("<#10>") \
+        < body.index("<#12>")  # сортировка по числу участников
+    assert "<#12>" in body  # пустой, но с активным режимом
+    assert "автомут" in body
+    assert "Автомут при входе:** вкл" in body
+    assert "Обновлено <t:" in body
+    custom_ids = {b.custom_id for b in _view_buttons(view)}
+    assert "vc_open_panel" in custom_ids
+    assert PUBLIC_REFRESH_CUSTOM_ID in custom_ids
+    # Signature стабильна: timestamp не влияет на diff.
+    _, sig2 = await cog._public_dashboard(g)
+    assert sig == sig2
+
+
+@pytest.mark.asyncio
+async def test_public_dashboard_empty_state(env):
+    """Нет активных войсов — компактный empty-state."""
+    g = env.guild
+    make_channel(10, g, "Empty")
+    cog = _cog(env)
+    view, _ = await cog._public_dashboard(g)
+    body = _view_text(view)
+    assert "Нет активных голосовых каналов." in body
+    assert "Каналов:** 0" in body
+
+
+@pytest.mark.asyncio
+async def test_public_card_auto_refresh_signature(env):
+    """Авто-обновление: без изменения состояния edit не вызывается
+    (rate-limit safe); изменение счётчиков — ровно одна правка."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(1, g, ch)
+    text_ch = _text_channel(500, g)
+    msg = NS(id=777, channel=text_ch, edit=AsyncMock())
+    text_ch.fetch_message = AsyncMock(return_value=msg)
+    g.channels.append(text_ch)
+    await vc.db.put_panel(GUILD_ID, 500, 777)
+    cog = _cog(env)
+
+    await cog._refresh_public_card(GUILD_ID)
+    assert msg.edit.await_count == 1
+    await cog._refresh_public_card(GUILD_ID)
+    assert msg.edit.await_count == 1  # no-op — signature совпала
+    make_member(2, g, ch)
+    await cog._refresh_public_card(GUILD_ID)
+    assert msg.edit.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_public_refresh_button_access(env, vc_owner):
+    """Кнопка «Обновить»: administrator/owner — edit существующей
+    карточки; посторонний — отказ без edit."""
+    from cogs.voice_control import PUBLIC_REFRESH_CUSTOM_ID
+    g = env.guild
+    make_channel(10, g, "General")
+    text_ch = _text_channel(500, g)
+    g.channels.append(text_ch)
+    await vc.db.put_panel(GUILD_ID, 500, 777)
+    cog = _cog(env)
+    view = cog._public_card_view()
+    btn = next(c for c in view.walk_children()
+               if isinstance(c, discord.ui.Button)
+               and c.custom_id == PUBLIC_REFRESH_CUSTOM_ID)
+
+    admin = make_member(ACTOR_ID, g, admin=True)
+    inter = _interaction(g, admin, text_ch,
+                         message_id=777, channel_id=500)
+    await btn.callback(inter)
+    assert inter.response.edit_message.await_count == 1
+
+    player = make_member(77, g)
+    inter2 = _interaction(g, player, text_ch,
+                          message_id=777, channel_id=500)
+    await btn.callback(inter2)
+    assert inter2.response.edit_message.await_count == 0
+    assert "Недостаточно прав" in str(
+        inter2.response.send_message.await_args)
+
+
+@pytest.mark.asyncio
+async def test_main_page_compact_layout(env):
+    """Главная страница: селект канала + счётчики + Мут всем/
+    Размут всем + автомут-переключатель + Участники/Дополнительно.
+    Длительность мута и режимы — в «Дополнительно»."""
+    from cogs.voice_control import PanelState
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(1, g, ch)
+    make_member(2, g, ch, muted=True)
+    cog = _cog(env)
+    panel = PanelState(GUILD_ID, ACTOR_ID)
+    panel.channel_id = ch.id
+
+    view = await cog._render(panel)
+    labels = [b.label for b in _view_buttons(view)]
+    assert "Мут всем" in labels and "Размут всем" in labels
+    assert any("Автомут при входе" in l for l in labels)
+    assert "Участники" in labels and "Дополнительно" in labels
+    assert len(_view_selects(view)) == 1  # только селект канала
+    body = _view_text(view)
+    assert "1 участн." not in body  # 2 участника
+    assert "2 участн." in body and "1 замучено" in body
+
+    panel.page = "extras"
+    view2 = await cog._render(panel)
+    labels2 = [b.label for b in _view_buttons(view2)]
+    assert "Режим ведущего" in labels2
+    assert "Перемещение" in labels2 and "Обзор войсов" in labels2
+    assert "Закрыть войс" in labels2
+    assert "Переименовать" in labels2 and "Лимит участников" in labels2
+    assert "Защищённые участники/роли" in labels2
+    assert "История действий" in labels2
+    assert "Отменить последнее" in labels2
+    assert len(_view_selects(view2)) == 1  # длительность мута
+
+
+@pytest.mark.asyncio
+async def test_unmute_all_disables_auto_mute(env, vc_owner):
+    """«Размут всем» завершает автомут-режим выбранного канала."""
+    g = env.guild
+    ch = make_channel(10, g, "General")
+    make_member(1, g, ch)
+    await vc.db.put_mode(GUILD_ID, ch.id, auto_mute=True)
+    cog = _cog(env)
+    admin = make_member(ACTOR_ID, g, admin=True)
+    await _click_card(env, cog, admin)
+    panel = cog.panels[(GUILD_ID, ACTOR_ID)]
+    panel.channel_id = ch.id
+    panel.message_id = 555
+
+    inter = _interaction(g, admin, None, message_id=555)
+    await cog.handle(inter, "unmute_all")
+    mode = await vc.db.mode(GUILD_ID, ch.id)
+    assert not mode.get("auto_mute")
