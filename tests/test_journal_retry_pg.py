@@ -124,6 +124,10 @@ async def test_matured_retry_count_restored_after_restart(pg_pool):
     _poll_pending_recovery восстанавливает счётчик."""
     tid = "g1_t_matured"
     await _main(tid, rc=7, deferred=False)
+    # На «свежем» runner'е time.monotonic() может быть <
+    # _PENDING_RESCAN_SEC — гейт rescan тогда пропускает
+    # запись. Ставим метку «давно» явно.
+    jn._PENDING_LAST_SCHEDULE[tid] = -10000.0
 
     rows = await store.list_pending(limit=50)
     tids = {str(r.get("tournament_id")) for r in rows}
