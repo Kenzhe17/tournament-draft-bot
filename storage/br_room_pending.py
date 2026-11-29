@@ -52,11 +52,11 @@ class BRRoomPendingStore:
             self._items = {}
 
     def _save(self) -> None:
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(self._path, self._items)
-        except Exception as exc:  # noqa: BLE001
-            logger.error("BR room pending save failed: %s", exc)
+        """Записать на диск. Ошибка НЕ подавляется: вызывающий код
+        обязан считать обязательство несохранённым и сохранить
+        дублирующее состояние (pending_publication и т.п.)."""
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(self._path, self._items)
 
     @staticmethod
     def _key(message_id: int = 0, publication_id: str = "") -> str:
@@ -103,14 +103,28 @@ class BRRoomPendingStore:
     def remove(self, message_id: int = 0,
                publication_id: str = "") -> None:
         key = self._key(message_id, publication_id)
-        if self._items.pop(key, None) is not None:
+        item = self._items.pop(key, None)
+        if item is None:
+            return
+        try:
             self._save()
+        except Exception:
+            # запись на диске сохранила обязательство — возвращаем
+            # в память, чтобы не потерять его до рестарта
+            self._items[key] = item
+            raise
 
     def touch_attempt(self, key: str) -> None:
         item = self._items.get(str(key))
-        if item is not None:
-            item["attempts"] = int(item.get("attempts") or 0) + 1
+        if item is None:
+            return
+        old = int(item.get("attempts") or 0)
+        item["attempts"] = old + 1
+        try:
             self._save()
+        except Exception:
+            item["attempts"] = old
+            raise
 
     def all(self) -> list[dict[str, Any]]:
         out = []

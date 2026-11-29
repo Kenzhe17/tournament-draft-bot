@@ -357,10 +357,16 @@ async def _delete_message_safe(channel, message_id: int,
     try:
         msg = channel.get_partial_message(int(message_id))
         await msg.delete()
-        br_room_pending.remove(int(message_id))
+        try:
+            br_room_pending.remove(int(message_id))
+        except Exception:  # noqa: BLE001
+            pass
         return True
     except discord.NotFound:
-        br_room_pending.remove(int(message_id))
+        try:
+            br_room_pending.remove(int(message_id))
+        except Exception:  # noqa: BLE001
+            pass
         return True
     except Exception as exc:  # noqa: BLE001
         logger.warning("BR room card delete failed mid=%s: %s",
@@ -481,8 +487,10 @@ def _supersede_pending(t: BRTournament, pending: dict) -> None:
             br_room_pending.add_publication(
                 t.guild_id, t.channel_id, str(t.id), str(pid),
                 created_at=ts)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            # orphan_pubs в room_pub остаётся резервной копией
+            logger.error("BR room supersede obligation save failed "
+                         "tid=%s pub=%s: %s", t.id, pid, exc)
     pub.pop("pending_publication", None)
     sf = [str(x) for x in (pub.get("submit_failed") or [])]
     if pending.get("submit_id") \
@@ -858,8 +866,9 @@ async def _recover_pending_locked(guild, t: BRTournament,
             br_room_pending.add_publication(
                 fresh.guild_id, fresh.channel_id, str(fresh.id),
                 pending["publication_id"], created_at=created_ts)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.error("BR room cancel obligation save failed "
+                         "tid=%s: %s", fresh.id, exc)
         pub = dict(fresh.room_pub or {})
         pub.pop("pending_publication", None)
         fresh.room_pub = pub
@@ -988,16 +997,18 @@ def _record_delete_obligations(t: BRTournament) -> None:
         try:
             br_room_pending.add(t.guild_id, t.channel_id,
                                 str(t.id), mid)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.error("BR room purge obligation save failed "
+                         "tid=%s mid=%s: %s", t.id, mid, exc)
     # pub-обязательства — на случай неизвестного message_id
     for pid, ts in _pub_obligations(t):
         try:
             br_room_pending.add_publication(
                 t.guild_id, t.channel_id, str(t.id), pid,
                 created_at=ts)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.error("BR room purge pub obligation save failed "
+                         "tid=%s pub=%s: %s", t.id, pid, exc)
 
 
 async def _cleanup_room_publication_locked(
@@ -1071,17 +1082,27 @@ async def _cleanup_room_publication_locked(
     # pub-обязательства по всем известным publication_id —
     # покрывают случай неизвестного message_id и поздно
     # появившиеся карточки. Reconcile снимет их при
-    # подтверждённом NOT_FOUND.
+    # подтверждённом NOT_FOUND. Если обязательство НЕ удалось
+    # записать — исходную pending_publication не теряем: она
+    # остаётся в room_pub и будет обработана повторно.
+    obligations_lost = False
     for pid, ts in _pub_obligations(t):
         try:
             br_room_pending.add_publication(
                 t.guild_id, t.channel_id, str(t.id), pid,
                 created_at=ts)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            obligations_lost = True
+            logger.error("BR room pub obligation save failed "
+                         "tid=%s pub=%s: %s", t.id, pid, exc)
 
     # Кнопки ID перестают работать сразу: publication_id стёрт.
-    t.room_pub = {"pending_delete": failed}
+    new_pub: dict[str, Any] = {"pending_delete": failed}
+    if obligations_lost and pending_pub:
+        new_pub["pending_publication"] = pending_pub
+        logger.error("BR room cleanup kept pending_publication "
+                     "tid=%s — obligations not persisted", t.id)
+    t.room_pub = new_pub
     try:
         br_store.save_any(t)
     except Exception as exc:  # noqa: BLE001
@@ -1742,9 +1763,15 @@ async def reconcile_room_state(bot) -> dict[str, int]:
                 if mid:
                     if await _delete_message_safe(channel, mid):
                         stats["deletes"] += 1
-                        br_room_pending.remove(message_id=mid)
+                        try:
+                            br_room_pending.remove(message_id=mid)
+                        except Exception:  # noqa: BLE001
+                            pass
                     else:
-                        br_room_pending.touch_attempt(key)
+                        try:
+                            br_room_pending.touch_attempt(key)
+                        except Exception:  # noqa: BLE001
+                            pass
                 elif pub_id:
                     # created_at в pending-store — epoch float;
                     # find ждёт ISO — конвертируем для границы.
@@ -1767,14 +1794,27 @@ async def reconcile_room_state(bot) -> dict[str, int]:
                         try:
                             await m.delete()
                             stats["deletes"] += 1
+                            try:
+                                br_room_pending.remove(
+                                    publication_id=pub_id)
+                            except Exception:  # noqa: BLE001
+                                pass
+                        except Exception:  # noqa: BLE001
+                            try:
+                                br_room_pending.touch_attempt(key)
+                            except Exception:  # noqa: BLE001
+                                pass
+                    elif status == FIND_NOT_FOUND:
+                        try:
                             br_room_pending.remove(
                                 publication_id=pub_id)
                         except Exception:  # noqa: BLE001
-                            br_room_pending.touch_attempt(key)
-                    elif status == FIND_NOT_FOUND:
-                        br_room_pending.remove(publication_id=pub_id)
+                            pass
                     else:
-                        br_room_pending.touch_attempt(key)
+                        try:
+                            br_room_pending.touch_attempt(key)
+                        except Exception:  # noqa: BLE001
+                            pass
             # --- роли ---
             try:
                 await _reconcile_roles(guild, stats)

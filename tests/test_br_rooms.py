@@ -1963,3 +1963,27 @@ async def test_missing_role_restored_before_publish(patched_store):
     # и публикация после этого проходит
     res = await _publish(t, guild._channel)
     assert res["ok"]
+
+
+@pytest.mark.asyncio
+async def test_cleanup_preserves_pending_on_obligation_save_fail(
+        patched_store, monkeypatch):
+    """Запись обязательства очистки на диск не удалась →
+    исходная pending_publication НЕ теряется: остаётся в
+    room_pub и будет обработана повторно."""
+    t = _tournament(is_test=True)
+    patched_store["active"][(GUILD_ID, CHANNEL_ID)] = t
+    channel = FakeRoomChannel()
+    await _make_pending(t, channel)  # pending без message_id
+    pend = dict(t.room_pub["pending_publication"])
+
+    def _boom(*a, **k):
+        raise RuntimeError("disk full")
+    monkeypatch.setattr(patched_store["pending"],
+                        "add_publication", _boom)
+
+    guild = FakeGuild(channel)
+    await br_rooms.cleanup_room_publication(None, guild, t)
+    kept = (t.room_pub or {}).get("pending_publication") or {}
+    assert kept.get("publication_id") == pend["publication_id"]
+    assert kept.get("room_id") == pend["room_id"]
