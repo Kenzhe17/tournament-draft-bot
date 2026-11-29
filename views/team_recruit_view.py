@@ -54,14 +54,16 @@ async def _member_line(guild: discord.Guild | None, team,
     return f"{crown}{name} — {sr_txt} SR"
 
 
-async def card_lines(guild: discord.Guild | None, team,
-                     stats: dict) -> list[str]:
-    """Текст компактной публичной карточки команды (3.0).
+async def card_blocks(guild: discord.Guild | None, team,
+                      stats: dict) -> list[str]:
+    """Текстовые блоки публичной карточки команды (3.0).
 
-    Название — заголовок DesignView. Тело: состав/SR, статус
-    набора и способ вступления, описание (только если есть),
-    состав с SR, свободные места."""
-    lines = [
+    Название — заголовок DesignView. Блок 1: состав/SR, статус
+    набора, способ вступления, описание (только если есть).
+    Блок 2: состав с SR и свободные места. Разделители между
+    блоками — нативные discord.ui.Separator (view.sep()), не
+    текстовые линии."""
+    head = [
         f"**Состав:** {len(team.members)}/{TEAM_MAX_MEMBERS} · "
         f"**Средний SR:** {svc.fmt_sr(stats.get('avg_sr'))}",
         "",
@@ -69,17 +71,31 @@ async def card_lines(guild: discord.Guild | None, team,
         f"Вступление: {team.join_mode_label}",
     ]
     if team.description:
-        lines += ["", team.description[:200]]
-    lines += ["", "────────────────"]
+        head += ["", team.description[:200]]
+
     # Капитан — первым в списке
     ordered = sorted(team.members,
                      key=lambda u: 0 if u == team.captain_id else 1)
-    for uid in ordered:
-        lines.append(await _member_line(guild, team, uid))
+    roster = [await _member_line(guild, team, uid) for uid in ordered]
     if team.free_slots():
-        lines.append("Свободное место")
-    lines += ["", "────────────────"]
-    return lines
+        roster.append("Свободное место")
+    return ["\n".join(head), "\n".join(roster)]
+
+
+async def card_lines(guild: discord.Guild | None, team,
+                     stats: dict) -> list[str]:
+    """Плоский список строк карточки — compat-обёртка над
+    card_blocks (без текстовых разделителей)."""
+    blocks = await card_blocks(guild, team, stats)
+    return [line for block in blocks for line in block.split("\n")]
+
+
+def _render_card_body(view: DesignView, blocks: list[str]) -> None:
+    """Тело карточки: блоки TextDisplay + нативные Separator."""
+    view.text(blocks[0][:3900])
+    view.sep()
+    view.text(blocks[1][:3900])
+    view.sep()
 
 
 async def render_recruit_card(guild: discord.Guild | None, team,
@@ -90,13 +106,13 @@ async def render_recruit_card(guild: discord.Guild | None, team,
     только капитану), «Выйти» (красная). Кнопки всегда активны —
     режим вступления и права проверяются в обработчиках по
     актуальным данным PostgreSQL."""
-    lines = await card_lines(guild, team, stats)
+    blocks = await card_blocks(guild, team, stats)
     tid = team.team_id
 
     view = DesignView(
         title=discord.utils.escape_markdown(team.team_name)[:80],
         timeout=None)
-    view.text("\n".join(lines)[:3900])
+    _render_card_body(view, blocks)
     row = discord.ui.ActionRow()
     row.add_item(discord.ui.Button(
         style=discord.ButtonStyle.success,
@@ -117,11 +133,11 @@ async def render_recruit_card(guild: discord.Guild | None, team,
 async def render_team_info_view(guild: discord.Guild | None, team,
                                 stats: dict) -> discord.ui.LayoutView:
     """Та же карточка без кнопок — для посторонних."""
-    lines = await card_lines(guild, team, stats)
+    blocks = await card_blocks(guild, team, stats)
     view = DesignView(
         title=discord.utils.escape_markdown(team.team_name)[:80],
         timeout=None)
-    view.text("\n".join(lines)[:3900])
+    _render_card_body(view, blocks)
     return view
 
 
