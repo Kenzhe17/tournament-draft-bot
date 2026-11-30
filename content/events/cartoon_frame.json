@@ -1,0 +1,4715 @@
+{
+  "schema_version": 1,
+  "content_version": "0.1.0",
+  "game": "cartoon_frame",
+  "locale": "ru",
+  "source_note": "Metadata-only staging catalog: произведения, алиасы и атрибуция собраны редакционно; кадры НЕ загружены — все записи enabled=false до подтверждения прав на изображение (asset.status=pending).",
+  "entries": [
+    {
+      "id": "cf_d56dd58c936257cd",
+      "answer": "Белоснежка и семь гномов",
+      "accepted": [
+        "Белоснежка и семь гномов",
+        "Snow White and the Seven Dwarfs"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1937,
+      "studio": "Walt Disney Productions",
+      "title_en": "Snow White and the Seven Dwarfs",
+      "original_title": "Snow White and the Seven Dwarfs",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Snow_White_and_the_Seven_Dwarfs_(1937_film)",
+        "ru.wikipedia.org/wiki/Белоснежка"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Принцесса в жёлтом платье с чёрными волосами поёт перед открытым окном, за спиной виднеется лес.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_a1a2760bbcd9debe",
+      "answer": "Белоснежка и семь гномов",
+      "accepted": [
+        "Белоснежка и семь гномов",
+        "Snow White and the Seven Dwarfs"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1937,
+      "studio": "Walt Disney Productions",
+      "title_en": "Snow White and the Seven Dwarfs",
+      "original_title": "Snow White and the Seven Dwarfs",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Snow_White_and_the_Seven_Dwarfs_(1937_film)",
+        "ru.wikipedia.org/wiki/Белоснежка"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Семь маленьких мужчин в разноцветных одеждах копают в шахте, один из них спит на земле.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_58a3495f5e25feba",
+      "answer": "Золушка",
+      "accepted": [
+        "Золушка",
+        "Cinderella",
+        "Cinderella (1950)"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1950,
+      "studio": "Walt Disney Productions",
+      "title_en": "Cinderella",
+      "original_title": "Cendrillon",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Cinderella_(1950_disney_film)",
+        "ru.wikipedia.org/wiki/Золушка_(мультфильм,_1950)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Девушка в голубом платье стоит у камина, вокруг летают мыши и птицы.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_cc6799ae6739741f",
+      "answer": "Золушка",
+      "accepted": [
+        "Золушка",
+        "Cinderella",
+        "Cinderella (1950)"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1950,
+      "studio": "Walt Disney Productions",
+      "title_en": "Cinderella",
+      "original_title": "Cendrillon",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Cinderella_(1950_disney_film)",
+        "ru.wikipedia.org/wiki/Золушка_(мультфильм,_1950)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Хрустальный башмачок лежит на подушке, рядом — вечернее платье и гребешок.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_245487a9d8c4caa2",
+      "answer": "Спящая красавица",
+      "accepted": [
+        "Спящая красавица",
+        "Sleeping Beauty",
+        "La Belle au bois dormant"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1959,
+      "studio": "Walt Disney Productions",
+      "title_en": "Sleeping Beauty",
+      "original_title": "La Belle au bois dormant",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Sleeping_Beauty_(1959_film)",
+        "ru.wikipedia.org/wiki/Спящая_красавица_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Принцесса в розовом платье колет палец веретеном у старого веретена.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_cd3e3a88195d0e5e",
+      "answer": "Спящая красавица",
+      "accepted": [
+        "Спящая красавица",
+        "Sleeping Beauty",
+        "La Belle au bois dormant"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1959,
+      "studio": "Walt Disney Productions",
+      "title_en": "Sleeping Beauty",
+      "original_title": "La Belle au bois dormant",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Sleeping_Beauty_(1959_film)",
+        "ru.wikipedia.org/wiki/Спящая_красавица_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Три феи дарят младенцу-королеве светящиеся подарки над колыбелью.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_009e3f035fae0a7b",
+      "answer": "101 далматинец",
+      "accepted": [
+        "101 далматинец",
+        "101 Dalmatians",
+        "Сто один далматинец"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1961,
+      "studio": "Walt Disney Productions",
+      "title_en": "101 Dalmatians",
+      "original_title": "One Hundred and One Dalmatians",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/One_Hundred_and_One_Dalmatians_(1961_film)",
+        "ru.wikipedia.org/wiki/Сто_один_далматинец"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Две белые собаки с чёрными пятнами смотрят из окна на краденого щенка в мешке.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_bb50b047824646cd",
+      "answer": "101 далматинец",
+      "accepted": [
+        "101 далматинец",
+        "101 Dalmatians",
+        "Сто один далматинец"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1961,
+      "studio": "Walt Disney Productions",
+      "title_en": "101 Dalmatians",
+      "original_title": "One Hundred and One Dalmatians",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/One_Hundred_and_One_Dalmatians_(1961_film)",
+        "ru.wikipedia.org/wiki/Сто_один_далматинец"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Хор щенков с пятнами идёт по лесной тропе за собакой поводырем.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_fa9b5a6361767bd3",
+      "answer": "Книга джунглей",
+      "accepted": [
+        "Книга джунглей",
+        "The Jungle Book"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1967,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Jungle Book",
+      "original_title": "The Jungle Book",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Jungle_Book_(1967_film)",
+        "ru.wikipedia.org/wiki/Книга_джунглей_(мультфильм,_1967)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик с красным тюрбаном сидит на ветке с обезьяной, внизу — джунгли и река.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_7a70b9773c64c159",
+      "answer": "Книга джунглей",
+      "accepted": [
+        "Книга джунглей",
+        "The Jungle Book"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1967,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Jungle Book",
+      "original_title": "The Jungle Book",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Jungle_Book_(1967_film)",
+        "ru.wikipedia.org/wiki/Книга_джунглей_(мультфильм,_1967)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Полосатый тигр с синими полосами наклоняется над маленьким мальчиком в красной одежде.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_02b2084f7e593c4c",
+      "answer": "Аристокоты",
+      "accepted": [
+        "Аристокоты",
+        "The Aristocats"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1970,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Aristocats",
+      "original_title": "The Aristocats",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Aristocats",
+        "ru.wikipedia.org/wiki/Аристокоты"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Три котёнка — белый, рыжий и чёрный — сидят в вагоне поезда на крыше Парижа.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_69b2eb26bac0b834",
+      "answer": "Аристокоты",
+      "accepted": [
+        "Аристокоты",
+        "The Aristocats"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1970,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Aristocats",
+      "original_title": "The Aristocats",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Aristocats",
+        "ru.wikipedia.org/wiki/Аристокоты"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Кот-мажордом с усами дирижирует оркестром уличных музыкантов в Париже.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_2d7fc7f54bf6d75a",
+      "answer": "Винни-Пух и его друзья",
+      "accepted": [
+        "Винни-Пух и его друзья",
+        "The Many Adventures of Winnie the Pooh",
+        "Winnie the Pooh"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1977,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Many Adventures of Winnie the Pooh",
+      "original_title": "The Many Adventures of Winnie the Pooh",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Many_Adventures_of_Winnie_the_Pooh",
+        "ru.wikipedia.org/wiki/Винни-Пух_и_его_друзья"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Медвежонок в красной футболке с буквой «П» сидит в дупле с горшочком мёда.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_731d351a4122cd79",
+      "answer": "Винни-Пух и его друзья",
+      "accepted": [
+        "Винни-Пух и его друзья",
+        "The Many Adventures of Winnie the Pooh",
+        "Winnie the Pooh"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1977,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Many Adventures of Winnie the Pooh",
+      "original_title": "The Many Adventures of Winnie the Pooh",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Many_Adventures_of_Winnie_the_Pooh",
+        "ru.wikipedia.org/wiki/Винни-Пух_и_его_друзья"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Ослик с колючим хвостом и поросёнок сидят в камышах у реки.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_3622e4696a20b4df",
+      "answer": "Русалочка",
+      "accepted": [
+        "Русалочка",
+        "The Little Mermaid"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1989,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Little Mermaid",
+      "original_title": "The Little Mermaid",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Little_Mermaid_(1989_film)",
+        "ru.wikipedia.org/wiki/Русалочка_(мультфильм,_1989)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Рыжеволосая девочка с зелёным хвостом держит ракушку у скалы.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_e2f738f05d3f1a87",
+      "answer": "Русалочка",
+      "accepted": [
+        "Русалочка",
+        "The Little Mermaid"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1989,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Little Mermaid",
+      "original_title": "The Little Mermaid",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Little_Mermaid_(1989_film)",
+        "ru.wikipedia.org/wiki/Русалочка_(мультфильм,_1989)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Ведьма с щупальцами и зелёной кожей держит контракт на светящемся пергаменте.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_7517e43e3a6c64b7",
+      "answer": "Красавица и Чудовище",
+      "accepted": [
+        "Красавица и Чудовище",
+        "Beauty and the Beast"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1991,
+      "studio": "Walt Disney Productions",
+      "title_en": "Beauty and the Beast",
+      "original_title": "La Belle et la Bête",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Beauty_and_the_Beast_(1991_film)",
+        "ru.wikipedia.org/wiki/Красавица_и_Чудовище_(мультфильм,_1991)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Девушка в жёлтом платье танцует в бальном зале с человеком с головой быка.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_176376822db2fc1b",
+      "answer": "Красавица и Чудовище",
+      "accepted": [
+        "Красавица и Чудовище",
+        "Beauty and the Beast"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1991,
+      "studio": "Walt Disney Productions",
+      "title_en": "Beauty and the Beast",
+      "original_title": "La Belle et la Bête",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Beauty_and_the_Beast_(1991_film)",
+        "ru.wikipedia.org/wiki/Красавица_и_Чудовище_(мультфильм,_1991)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Человек с головой быка в камзоле и горгоне держит подсвечник со свечами.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_f70df324641e6245",
+      "answer": "Аладдин",
+      "accepted": [
+        "Аладдин",
+        "Aladdin",
+        "Алладин"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1992,
+      "studio": "Walt Disney Productions",
+      "title_en": "Aladdin",
+      "original_title": "Aladdin",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Aladdin_(1992_disney_film)",
+        "ru.wikipedia.org/wiki/Алладин_(мультфильм,_1992)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Уличный мальчишка в тюрбане держит светящуюся лампу-джинна с дымом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_f8ce6006f75e6bc1",
+      "answer": "Аладдин",
+      "accepted": [
+        "Аладдин",
+        "Aladdin",
+        "Алладин"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1992,
+      "studio": "Walt Disney Productions",
+      "title_en": "Aladdin",
+      "original_title": "Aladdin",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Aladdin_(1992_disney_film)",
+        "ru.wikipedia.org/wiki/Алладин_(мультфильм,_1992)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Принцесса в бирюзовом наряде стоит у фонтана дворца из мозаики.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_b2e9cda309549178",
+      "answer": "Король Лев",
+      "accepted": [
+        "Король Лев",
+        "The Lion King"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1994,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Lion King",
+      "original_title": "The Lion King",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Lion_King",
+        "ru.wikipedia.org/wiki/Король_Лев"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький львёнок стоит на скале и тянется лапой к светящемуся солнцу над каньоном.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_6344c6f4aa85855c",
+      "answer": "Король Лев",
+      "accepted": [
+        "Король Лев",
+        "The Lion King"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1994,
+      "studio": "Walt Disney Productions",
+      "title_en": "The Lion King",
+      "original_title": "The Lion King",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Lion_King",
+        "ru.wikipedia.org/wiki/Король_Лев"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Бабуин-рассказчик сидит на скале с маленьким львёнком рядом.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_4592697dfc75467c",
+      "answer": "Мулан",
+      "accepted": [
+        "Мулан",
+        "Mulan"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1998,
+      "studio": "Walt Disney Productions",
+      "title_en": "Mulan",
+      "original_title": "Mulan",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Mulan_(1998_film)",
+        "ru.wikipedia.org/wiki/Мулан_(мультфильм,_1998)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Девушка-солдат в доспехах с красным плащом сидит на коне на фоне Великой стены.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_096242e307205a54",
+      "answer": "Мулан",
+      "accepted": [
+        "Мулан",
+        "Mulan"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "us_classic",
+      "country": "US",
+      "year": 1998,
+      "studio": "Walt Disney Productions",
+      "title_en": "Mulan",
+      "original_title": "Mulan",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Mulan_(1998_film)",
+        "ru.wikipedia.org/wiki/Мулан_(мультфильм,_1998)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Гриб-питомец маленького размера стоит рядом с воином в форме.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_907cc42d64291a23",
+      "answer": "История игрушек",
+      "accepted": [
+        "История игрушек",
+        "Toy Story"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 1995,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Toy Story",
+      "original_title": "Toy Story",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Toy_Story",
+        "ru.wikipedia.org/wiki/История_игрушек"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Ковбой-игрушка с ремнём и шляпой стоит на кровати перед рождественской ёлкой.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_f2009fa692fcc596",
+      "answer": "История игрушек",
+      "accepted": [
+        "История игрушек",
+        "Toy Story"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 1995,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Toy Story",
+      "original_title": "Toy Story",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Toy_Story",
+        "ru.wikipedia.org/wiki/История_игрушек"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Космический солдат-игрушка с зелёными кнопками взлетает над комнатой.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_8806c38b241d3198",
+      "answer": "В поисках Немо",
+      "accepted": [
+        "В поисках Немо",
+        "Finding Nemo"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2003,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Finding Nemo",
+      "original_title": "Finding Nemo",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Finding_Nemo",
+        "ru.wikipedia.org/wiki/В_поисках_Немо"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Рыбка-клоун с белыми полосками плавает рядом с кораллами.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_d624ac1d2df39490",
+      "answer": "В поисках Немо",
+      "accepted": [
+        "В поисках Немо",
+        "Finding Nemo"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2003,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Finding Nemo",
+      "original_title": "Finding Nemo",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Finding_Nemo",
+        "ru.wikipedia.org/wiki/В_поисках_Немо"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Акула с добрыми глазами улыбается, за ней следует рыбка с фонариком.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_c4fcd8c64e9c98e6",
+      "answer": "Вверх",
+      "accepted": [
+        "Вверх",
+        "Up"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2009,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Up",
+      "original_title": "Up",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Up_(2009_film)",
+        "ru.wikipedia.org/wiki/Вверх_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Разноцветный дом на воздушных шарах летит над городом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_bfc5e2a5a8844df9",
+      "answer": "Вверх",
+      "accepted": [
+        "Вверх",
+        "Up"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2009,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Up",
+      "original_title": "Up",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Up_(2009_film)",
+        "ru.wikipedia.org/wiki/Вверх_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик в красной футболке и большого размера пёс с ошейником смотрят из окна летящего дома.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_7e7fcee7e4c210ac",
+      "answer": "ВАЛЛ-И",
+      "accepted": [
+        "ВАЛЛ-И",
+        "WALL-E"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2008,
+      "studio": "Pixar Animation Studios",
+      "title_en": "WALL-E",
+      "original_title": "WALL·E",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/WALL-E",
+        "ru.wikipedia.org/wiki/ВАЛЛ-И"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький рыжий робот с одной гусеницей катает мусор на постапокалиптической планете.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_0f92d13aa7dc1d70",
+      "answer": "ВАЛЛ-И",
+      "accepted": [
+        "ВАЛЛ-И",
+        "WALL-E"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2008,
+      "studio": "Pixar Animation Studios",
+      "title_en": "WALL-E",
+      "original_title": "WALL·E",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/WALL-E",
+        "ru.wikipedia.org/wiki/ВАЛЛ-И"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Белый робот с красным глазом парит в невесомости космической станции.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_41b57b9641decaf6",
+      "answer": "Тачки",
+      "accepted": [
+        "Тачки",
+        "Cars"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2006,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Cars",
+      "original_title": "Cars",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Cars_(film)",
+        "ru.wikipedia.org/wiki/Тачки_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Красная гоночная машина с глазами смотрит на трассу в пустыне.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_71626a8c29667cb2",
+      "answer": "Тачки",
+      "accepted": [
+        "Тачки",
+        "Cars"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2006,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Cars",
+      "original_title": "Cars",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Cars_(film)",
+        "ru.wikipedia.org/wiki/Тачки_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Синий трейлер-автовоз крутит колёса по трассе Радиатор-Спрингс.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_c9f961acbcb6fe06",
+      "answer": "Холодное сердце",
+      "accepted": [
+        "Холодное сердце",
+        "Frozen"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2013,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Frozen",
+      "original_title": "Frozen",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Frozen_(2013_film)",
+        "ru.wikipedia.org/wiki/Холодное_сердце_(мультфильм,_2013)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Две сестры — блондинка в зелёном и рыжеволосая в бирюзовом — стоят у ледяного дворца.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_3ce832ca0e312834",
+      "answer": "Холодное сердце",
+      "accepted": [
+        "Холодное сердце",
+        "Frozen"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2013,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Frozen",
+      "original_title": "Frozen",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Frozen_(2013_film)",
+        "ru.wikipedia.org/wiki/Холодное_сердце_(мультфильм,_2013)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Снеговик с морковным носом и угольными глазами улыбается на снегу.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_57660c331477d990",
+      "answer": "Университет монстров",
+      "accepted": [
+        "Университет монстров",
+        "Monsters University"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2012,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Monsters University",
+      "original_title": "Monsters University",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Monsters_University",
+        "ru.wikipedia.org/wiki/Университет_монстров"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Два монстра — фиолетовый круглый и зелёный с рогами — сидят в аудитории университета.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_fed49eadba14d2b8",
+      "answer": "Университет монстров",
+      "accepted": [
+        "Университет монстров",
+        "Monsters University"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2012,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Monsters University",
+      "original_title": "Monsters University",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Monsters_University",
+        "ru.wikipedia.org/wiki/Университет_монстров"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький жёлтый монстр с одним глазом машет лапой из будки.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_dd3dfde51e2c4c9b",
+      "answer": "Головоломка",
+      "accepted": [
+        "Головоломка",
+        "Inside Out"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2015,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Inside Out",
+      "original_title": "Inside Out",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Inside_Out_(film)",
+        "ru.wikipedia.org/wiki/Головоломка_(мультфильм,_2015)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Пять цветных существ — синие, красные, жёлтые, зелёные и фиолетовые — сидят за пультом управления.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_eccfd1f96a442a5a",
+      "answer": "Головоломка",
+      "accepted": [
+        "Головоломка",
+        "Inside Out"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2015,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Inside Out",
+      "original_title": "Inside Out",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Inside_Out_(film)",
+        "ru.wikipedia.org/wiki/Головоломка_(мультфильм,_2015)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Радужные шарики-«островки» памяти на экране головы девочки.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_19c2d2ca88896d8b",
+      "answer": "История игрушек 3",
+      "accepted": [
+        "История игрушек 3",
+        "Toy Story 3"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2010,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Toy Story 3",
+      "original_title": "Toy Story 3",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Toy_Story_3",
+        "ru.wikipedia.org/wiki/История_игрушек_3"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Группа игрушек стоит перед гигантским детским садом-небоскрёбом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_9779e6445de287c0",
+      "answer": "История игрушек 3",
+      "accepted": [
+        "История игрушек 3",
+        "Toy Story 3"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2010,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Toy Story 3",
+      "original_title": "Toy Story 3",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Toy_Story_3",
+        "ru.wikipedia.org/wiki/История_игрушек_3"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Ковбой-игрушка и космический солдат сидят на крышке мусорного бака.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_050e99220b77bd1e",
+      "answer": "В поисках Дори",
+      "accepted": [
+        "В поисках Дори",
+        "Finding Dory"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2016,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Finding Dory",
+      "original_title": "Finding Dory",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Finding_Dory",
+        "ru.wikipedia.org/wiki/В_поисках_Дори"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Синяя рыбка с белым пятном на хвосте плывёт через коралловый риф.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_a982b33c89e35b91",
+      "answer": "В поисках Дори",
+      "accepted": [
+        "В поисках Дори",
+        "Finding Dory"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2016,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Finding Dory",
+      "original_title": "Finding Dory",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Finding_Dory",
+        "ru.wikipedia.org/wiki/В_поисках_Дори"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Рыбка-скат с широкими крыльями парит у берега.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_30d42458b7643bd2",
+      "answer": "Зверополис",
+      "accepted": [
+        "Зверополис",
+        "Zootopia"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2016,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Zootopia",
+      "original_title": "Zootopia",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Zootopia",
+        "ru.wikipedia.org/wiki/Зверополис_(мультфильм,_2016)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленькая крольчиха в полицейской форме стоит перед огромным городом со зданиями.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_e1501dd4debd91e1",
+      "answer": "Зверополис",
+      "accepted": [
+        "Зверополис",
+        "Zootopia"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2016,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Zootopia",
+      "original_title": "Zootopia",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Zootopia",
+        "ru.wikipedia.org/wiki/Зверополис_(мультфильм,_2016)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Лис в шляпе и пальто с камнем на цепочке сидит на скамейке.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_d3ec37ffdabdaa73",
+      "answer": "Душа",
+      "accepted": [
+        "Душа",
+        "Soul",
+        "Соул"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2020,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Soul",
+      "original_title": "Soul",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Soul_(2020_film)",
+        "ru.wikipedia.org/wiki/Душа_(мультфильм,_2020)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Учитель музыки с сединой в костюме сидит за роялем в пустом зале.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_43f42682bf7cb6c6",
+      "answer": "Душа",
+      "accepted": [
+        "Душа",
+        "Soul",
+        "Соул"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "pixar",
+      "country": "US",
+      "year": 2020,
+      "studio": "Pixar Animation Studios",
+      "title_en": "Soul",
+      "original_title": "Soul",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Soul_(2020_film)",
+        "ru.wikipedia.org/wiki/Душа_(мультфильм,_2020)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький светящийся человечек с искрой внутри летит по полупрозрачному пространству.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_8344f642af5273d8",
+      "answer": "Шрек",
+      "accepted": [
+        "Шрек",
+        "Shrek"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2001,
+      "studio": "DreamWorks Animation",
+      "title_en": "Shrek",
+      "original_title": "Shrek",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Shrek",
+        "ru.wikipedia.org/wiki/Шрек"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Зелёный огр с бочкообразным носом сидит в болоте рядом с осликом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_5708a81c12bdeed8",
+      "answer": "Шрек",
+      "accepted": [
+        "Шрек",
+        "Shrek"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2001,
+      "studio": "DreamWorks Animation",
+      "title_en": "Shrek",
+      "original_title": "Shrek",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Shrek",
+        "ru.wikipedia.org/wiki/Шрек"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Принцесса в башне за высокими стенами замка, вокруг зелёный дракон.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_a47baee923882aa2",
+      "answer": "Мадагаскар",
+      "accepted": [
+        "Мадагаскар",
+        "Madagascar"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2005,
+      "studio": "DreamWorks Animation",
+      "title_en": "Madagascar",
+      "original_title": "Madagascar",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Madagascar_(film)",
+        "ru.wikipedia.org/wiki/Мадагаскар_(мультфильм,_2005)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Зебра в полоску, лев и жираф едут в ящике для транспортировки животных.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_42e09dcf0bfc8828",
+      "answer": "Мадагаскар",
+      "accepted": [
+        "Мадагаскар",
+        "Madagascar"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2005,
+      "studio": "DreamWorks Animation",
+      "title_en": "Madagascar",
+      "original_title": "Madagascar",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Madagascar_(film)",
+        "ru.wikipedia.org/wiki/Мадагаскар_(мультфильм,_2005)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Пингвины выстраиваются в очередь на берегу у океана.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_c0a8ed0bf52c800a",
+      "answer": "Кунг-фу Панда",
+      "accepted": [
+        "Кунг-фу Панда",
+        "Kung Fu Panda"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2008,
+      "studio": "DreamWorks Animation",
+      "title_en": "Kung Fu Panda",
+      "original_title": "Kung Fu Panda",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Kung_Fu_Panda_(film)",
+        "ru.wikipedia.org/wiki/Кунг-фу_Панда_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Большая круглая панда в воинской повязке держит палочки для еды как мечи.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_8acbf2538987e9b1",
+      "answer": "Кунг-фу Панда",
+      "accepted": [
+        "Кунг-фу Панда",
+        "Kung Fu Panda"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2008,
+      "studio": "DreamWorks Animation",
+      "title_en": "Kung Fu Panda",
+      "original_title": "Kung Fu Panda",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Kung_Fu_Panda_(film)",
+        "ru.wikipedia.org/wiki/Кунг-фу_Панда_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Тигр-кунг-фуист в стойке на крыше чайной.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_650ef9825ff60803",
+      "answer": "Как приручить дракона",
+      "accepted": [
+        "Как приручить дракона",
+        "How to Train Your Dragon"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2010,
+      "studio": "DreamWorks Animation",
+      "title_en": "How to Train Your Dragon",
+      "original_title": "How to Train Your Dragon",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/How_to_Train_Your_Dragon_(2010_film)",
+        "ru.wikipedia.org/wiki/Как_приручить_дракона_(мультфильм,_2010)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик-викинг с косичками и Беззубик — чёрный дракон — летят над морем.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_250a6385be58908f",
+      "answer": "Как приручить дракона",
+      "accepted": [
+        "Как приручить дракона",
+        "How to Train Your Dragon"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2010,
+      "studio": "DreamWorks Animation",
+      "title_en": "How to Train Your Dragon",
+      "original_title": "How to Train Your Dragon",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/How_to_Train_Your_Dragon_(2010_film)",
+        "ru.wikipedia.org/wiki/Как_приручить_дракона_(мультфильм,_2010)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Дракон с зелёными глазами светится и выдыхает огонь над деревней.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_bc8f6237b5545c52",
+      "answer": "Месть Зубастика",
+      "accepted": [
+        "Месть Зубастика",
+        "Shark Tale",
+        "Месть акулы"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2004,
+      "studio": "DreamWorks Animation",
+      "title_en": "Shark Tale",
+      "original_title": "Shark Tale",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Shark_Tale",
+        "ru.wikipedia.org/wiki/Месть_Зубастика"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленькая серая рыбка-повар в поварском колпаке подаёт блюдо из водорослей.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_4255a4b49f523b23",
+      "answer": "Месть Зубастика",
+      "accepted": [
+        "Месть Зубастика",
+        "Shark Tale",
+        "Месть акулы"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2004,
+      "studio": "DreamWorks Animation",
+      "title_en": "Shark Tale",
+      "original_title": "Shark Tale",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Shark_Tale",
+        "ru.wikipedia.org/wiki/Месть_Зубастика"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Акула-гангстер в шляпе с сигарой стоит у входа в ресторан.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_13abf7d221db02bd",
+      "answer": "Бунт на ферме",
+      "accepted": [
+        "Бунт на ферме",
+        "Over the Hedge"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2007,
+      "studio": "DreamWorks Animation",
+      "title_en": "Over the Hedge",
+      "original_title": "Over the Hedge",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Over_the_Hedge",
+        "ru.wikipedia.org/wiki/Бунт_на_ферме"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Ёж, черепаха и енот сидят на грядке перед высокой изгородью из кустов.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_66d7124a1d8f0e7c",
+      "answer": "Бунт на ферме",
+      "accepted": [
+        "Бунт на ферме",
+        "Over the Hedge"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2007,
+      "studio": "DreamWorks Animation",
+      "title_en": "Over the Hedge",
+      "original_title": "Over the Hedge",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Over_the_Hedge",
+        "ru.wikipedia.org/wiki/Бунт_на_ферме"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Белка с пушистым хвостом прячется за пнём дерева рядом с енотом.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_acebdae4f45031b4",
+      "answer": "Дорога на Эльдорадо",
+      "accepted": [
+        "Дорога на Эльдорадо",
+        "The Road to El Dorado"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2000,
+      "studio": "DreamWorks Animation",
+      "title_en": "The Road to El Dorado",
+      "original_title": "The Road to El Dorado",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Road_to_El_Dorado",
+        "ru.wikipedia.org/wiki/Дорога_на_Эльдорадо"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Два авантюриста в сомбреро плывут на плоту по реке в джунглях.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_5a5430c6599d983c",
+      "answer": "Дорога на Эльдорадо",
+      "accepted": [
+        "Дорога на Эльдорадо",
+        "The Road to El Dorado"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2000,
+      "studio": "DreamWorks Animation",
+      "title_en": "The Road to El Dorado",
+      "original_title": "The Road to El Dorado",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Road_to_El_Dorado",
+        "ru.wikipedia.org/wiki/Дорога_на_Эльдорадо"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Золотой город с пирамидами и статуями из самоцветов на фоне заката.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_28019be470984b5a",
+      "answer": "Кот в сапогах",
+      "accepted": [
+        "Кот в сапогах",
+        "Puss in Boots"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2011,
+      "studio": "DreamWorks Animation",
+      "title_en": "Puss in Boots",
+      "original_title": "Puss in Boots",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Puss_in_Boots_(2011_film)",
+        "ru.wikipedia.org/wiki/Кот_в_сапогах_(мультфильм,_2011)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Рыжий кот в шляпе с пером и сапогах сидит на подоконнике с мечом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_93ece16ab3561ad5",
+      "answer": "Кот в сапогах",
+      "accepted": [
+        "Кот в сапогах",
+        "Puss in Boots"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 2011,
+      "studio": "DreamWorks Animation",
+      "title_en": "Puss in Boots",
+      "original_title": "Puss in Boots",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Puss_in_Boots_(2011_film)",
+        "ru.wikipedia.org/wiki/Кот_в_сапогах_(мультфильм,_2011)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Кот в больших сапогах идёт по крыше вдоль жёлтого луны.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_0473cad800fa7963",
+      "answer": "Принц Египта",
+      "accepted": [
+        "Принц Египта",
+        "The Prince of Egypt"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 1998,
+      "studio": "DreamWorks Animation",
+      "title_en": "The Prince of Egypt",
+      "original_title": "The Prince of Egypt",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Prince_of_Egypt",
+        "ru.wikipedia.org/wiki/Принц_Египта_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький фараон в короне и пышном одеянии стоит на троне из слоновой кости.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_bd10ce86706c9701",
+      "answer": "Принц Египта",
+      "accepted": [
+        "Принц Египта",
+        "The Prince of Egypt"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "dreamworks",
+      "country": "US",
+      "year": 1998,
+      "studio": "DreamWorks Animation",
+      "title_en": "The Prince of Egypt",
+      "original_title": "The Prince of Egypt",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Prince_of_Egypt",
+        "ru.wikipedia.org/wiki/Принц_Египта_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Река с текущей водой разделяется, открывая сухое дно и колонны храма.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_b78cd285159559bc",
+      "answer": "Губка Боб Квадратные Штаны",
+      "accepted": [
+        "Губка Боб Квадратные Штаны",
+        "SpongeBob SquarePants",
+        "Спанч Боб"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1999,
+      "studio": "Nickelodeon Animation Studio",
+      "title_en": "SpongeBob SquarePants",
+      "original_title": "SpongeBob SquarePants",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/SpongeBob_SquarePants",
+        "ru.wikipedia.org/wiki/Губка_Боб_Квадратные_Штаны"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Жёлтый квадратный персонаж с круглым носом вытягивает воск из мела.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_6d0288f6ceb07dcb",
+      "answer": "Губка Боб Квадратные Штаны",
+      "accepted": [
+        "Губка Боб Квадратные Штаны",
+        "SpongeBob SquarePants",
+        "Спанч Боб"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1999,
+      "studio": "Nickelodeon Animation Studio",
+      "title_en": "SpongeBob SquarePants",
+      "original_title": "SpongeBob SquarePants",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/SpongeBob_SquarePants",
+        "ru.wikipedia.org/wiki/Губка_Боб_Квадратные_Штаны"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Краб в белом колпаке повара держит сковороду с крабсбургерами на кухне.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_f4d9815550caf0ea",
+      "answer": "Время приключений",
+      "accepted": [
+        "Время приключений",
+        "Adventure Time"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2010,
+      "studio": "Cartoon Network Studios",
+      "title_en": "Adventure Time",
+      "original_title": "Adventure Time",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Adventure_Time",
+        "ru.wikipedia.org/wiki/Время_приключений_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик с белыми волосами и шляпой лежит на траве рядом с розовым псом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_0cc93c20862e0924",
+      "answer": "Время приключений",
+      "accepted": [
+        "Время приключений",
+        "Adventure Time"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2010,
+      "studio": "Cartoon Network Studios",
+      "title_en": "Adventure Time",
+      "original_title": "Adventure Time",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Adventure_Time",
+        "ru.wikipedia.org/wiki/Время_приключений_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Принцесса с пышными розовыми волосами сидит на земляном холме с короной.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_74ae17a863f8ee76",
+      "answer": "Рик и Морти",
+      "accepted": [
+        "Рик и Морти",
+        "Rick and Morty"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2013,
+      "studio": "Adult Swim",
+      "title_en": "Rick and Morty",
+      "original_title": "Rick and Morty",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Rick_and_Morty",
+        "ru.wikipedia.org/wiki/Рик_и_Морти"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький мальчик с причёской в штопор и старик в белом халате сидят в гараже.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_b3b5cb30247780e9",
+      "answer": "Рик и Морти",
+      "accepted": [
+        "Рик и Морти",
+        "Rick and Morty"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2013,
+      "studio": "Adult Swim",
+      "title_en": "Rick and Morty",
+      "original_title": "Rick and Morty",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Rick_and_Morty",
+        "ru.wikipedia.org/wiki/Рик_и_Морти"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Портал-воронка из зелёного света открывается в комнате.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_c8925ccd91610863",
+      "answer": "Гриффины",
+      "accepted": [
+        "Гриффины",
+        "Family Guy"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1999,
+      "studio": "Fox Animation",
+      "title_en": "Family Guy",
+      "original_title": "Family Guy",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Family_Guy",
+        "ru.wikipedia.org/wiki/Гриффины"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Толстый мужчина в очках и зелёном свитере сидит в кресле у телевизора.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_ff3f9960752b4c96",
+      "answer": "Гриффины",
+      "accepted": [
+        "Гриффины",
+        "Family Guy"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1999,
+      "studio": "Fox Animation",
+      "title_en": "Family Guy",
+      "original_title": "Family Guy",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Family_Guy",
+        "ru.wikipedia.org/wiki/Гриффины"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Рыжеволосая женщина в красном платье танцует на веранде дома.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_9e9dd70b3daf2f4a",
+      "answer": "Футурама",
+      "accepted": [
+        "Футурама",
+        "Futurama"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1999,
+      "studio": "Fox Animation",
+      "title_en": "Futurama",
+      "original_title": "Futurama",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Futurama",
+        "ru.wikipedia.org/wiki/Футурама"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Повар-робот с одной рукой и antenna-антенной раздаёт еду.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_4b3eef678755e27c",
+      "answer": "Футурама",
+      "accepted": [
+        "Футурама",
+        "Futurama"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1999,
+      "studio": "Fox Animation",
+      "title_en": "Futurama",
+      "original_title": "Futurama",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Futurama",
+        "ru.wikipedia.org/wiki/Футурама"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Человек со сломанной трубкой для курения и заплывшим лицом сидит за столом.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_2f75640187d65646",
+      "answer": "Южный парк",
+      "accepted": [
+        "Южный парк",
+        "South Park"
+      ],
+      "kind": "series",
+      "technique": "other",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1997,
+      "studio": "Comedy Central",
+      "title_en": "South Park",
+      "original_title": "South Park",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/South_Park",
+        "ru.wikipedia.org/wiki/Южный_парк_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Два мальчика — один в красной куртке, другой в синем капюшоне — идут по заснеженной улице маленького городка.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_b6ff861e30128d6e",
+      "answer": "Южный парк",
+      "accepted": [
+        "Южный парк",
+        "South Park"
+      ],
+      "kind": "series",
+      "technique": "other",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1997,
+      "studio": "Comedy Central",
+      "title_en": "South Park",
+      "original_title": "South Park",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/South_Park",
+        "ru.wikipedia.org/wiki/Южный_парк_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Городок с вывеской и снежными горками на фоне гор.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_ab304613f825fe49",
+      "answer": "Симпсоны",
+      "accepted": [
+        "Симпсоны",
+        "The Simpsons"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1989,
+      "studio": "Gracie Films",
+      "title_en": "The Simpsons",
+      "original_title": "The Simpsons",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Simpsons",
+        "ru.wikipedia.org/wiki/Симпсоны"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Семья жёлтого цвета сидит на диване у телевизора в гостиной.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_716ed8994eeb4f0f",
+      "answer": "Симпсоны",
+      "accepted": [
+        "Симпсоны",
+        "The Simpsons"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 1989,
+      "studio": "Gracie Films",
+      "title_en": "The Simpsons",
+      "original_title": "The Simpsons",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Simpsons",
+        "ru.wikipedia.org/wiki/Симпсоны"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик в красной футболке и с белыми волосами делает что-то на доске.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_b4e5cedbf2d34b15",
+      "answer": "Мой маленький пони: Дружба — это волшебство",
+      "accepted": [
+        "Мой маленький пони: Дружба — это волшебство",
+        "My Little Pony: Friendship Is Magic"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2010,
+      "studio": "Hasbro Studios",
+      "title_en": "My Little Pony: Friendship Is Magic",
+      "original_title": "My Little Pony: Friendship Is Magic",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/My_Little_Pony:_Friendship_Is_Magic",
+        "ru.wikipedia.org/wiki/Мой_маленький_пони:_Дружба_—_это_волшебство"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Розовая единорожья кобыла с радужной гривой стоит на лугу.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_90652f5ecf518b10",
+      "answer": "Мой маленький пони: Дружба — это волшебство",
+      "accepted": [
+        "Мой маленький пони: Дружба — это волшебство",
+        "My Little Pony: Friendship Is Magic"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2010,
+      "studio": "Hasbro Studios",
+      "title_en": "My Little Pony: Friendship Is Magic",
+      "original_title": "My Little Pony: Friendship Is Magic",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/My_Little_Pony:_Friendship_Is_Magic",
+        "ru.wikipedia.org/wiki/Мой_маленький_пони:_Дружба_—_это_волшебство"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Зелёный дракончик с фиолетовыми крыльями летит над замком.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_919759a3c25c62c7",
+      "answer": "Финес и Ферб",
+      "accepted": [
+        "Финес и Ферб",
+        "Phineas and Ferb"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2007,
+      "studio": "Disney Television Animation",
+      "title_en": "Phineas and Ferb",
+      "original_title": "Phineas and Ferb",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Phineas_and_Ferb",
+        "ru.wikipedia.org/wiki/Финес_и_Ферб"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик с треугольной шапкой и его сводный брат в зелёном пиджаке строят что-то в саду.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_457117f64a3bd022",
+      "answer": "Финес и Ферб",
+      "accepted": [
+        "Финес и Ферб",
+        "Phineas and Ferb"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2007,
+      "studio": "Disney Television Animation",
+      "title_en": "Phineas and Ferb",
+      "original_title": "Phineas and Ferb",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Phineas_and_Ferb",
+        "ru.wikipedia.org/wiki/Финес_и_Ферб"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Соседская собака в полосатую полоску сидит на заборе и смотрит на детей.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_4c524e346139e3a1",
+      "answer": "Удивительный мир Гамбола",
+      "accepted": [
+        "Удивительный мир Гамбола",
+        "The Amazing World of Gumball"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2010,
+      "studio": "Cartoon Network Studios",
+      "title_en": "The Amazing World of Gumball",
+      "original_title": "The Amazing World of Gumball",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Amazing_World_of_Gumball",
+        "ru.wikipedia.org/wiki/Удивительный_мир_Гамбола"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Синий кот в красном свитере с домиками на кнопках сидит у окна.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_1f2265835ffb2140",
+      "answer": "Удивительный мир Гамбола",
+      "accepted": [
+        "Удивительный мир Гамбола",
+        "The Amazing World of Gumball"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "tv_series",
+      "country": "US",
+      "year": 2010,
+      "studio": "Cartoon Network Studios",
+      "title_en": "The Amazing World of Gumball",
+      "original_title": "The Amazing World of Gumball",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Amazing_World_of_Gumball",
+        "ru.wikipedia.org/wiki/Удивительный_мир_Гамбола"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Розовый кролик в фиолетовой кофте стоит рядом с братом за столом.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_b3b057288e4bed2e",
+      "answer": "Ну, погоди!",
+      "accepted": [
+        "Ну, погоди!",
+        "Nu, pogodi!"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1969,
+      "studio": "Союзмультфильм",
+      "title_en": "Nu, pogodi!",
+      "original_title": "Ну, погоди!",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Nu,_pogodi!",
+        "ru.wikipedia.org/wiki/Ну,_погоди!"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Волк в клетчатой рубашке и шапке-ушанке крадётся за зайцем по снегу.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_f0514c80f696e581",
+      "answer": "Ну, погоди!",
+      "accepted": [
+        "Ну, погоди!",
+        "Nu, pogodi!"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1969,
+      "studio": "Союзмультфильм",
+      "title_en": "Nu, pogodi!",
+      "original_title": "Ну, погоди!",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Nu,_pogodi!",
+        "ru.wikipedia.org/wiki/Ну,_погоди!"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Заяц в свитере едет на самокате по весенней аллее.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_c61b3a7516d97528",
+      "answer": "Крокодил Гена и его друзья",
+      "accepted": [
+        "Крокодил Гена и его друзья",
+        "Crocodile Gena and His Friends"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1969,
+      "studio": "Союзмультфильм",
+      "title_en": "Крокодил Гена и его друзья",
+      "original_title": "Крокодил Гена и его друзья",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Крокодил_Гена_и_его_друзья",
+        "ru.wikipedia.org/wiki/Крокодил_Гена"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Зелёный крокодил в клетчатой рубашке играет на гармони и поёт.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_dd8104864291c123",
+      "answer": "Крокодил Гена и его друзья",
+      "accepted": [
+        "Крокодил Гена и его друзья",
+        "Crocodile Gena and His Friends"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1969,
+      "studio": "Союзмультфильм",
+      "title_en": "Крокодил Гена и его друзья",
+      "original_title": "Крокодил Гена и его друзья",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Крокодил_Гена_и_его_друзья",
+        "ru.wikipedia.org/wiki/Крокодил_Гена"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Человек с галстуком-бабочкой и шляпой в цилиндре держит зонт у реки.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_97c0dba7917a843f",
+      "answer": "Трям! Здравствуйте!",
+      "accepted": [
+        "Трям! Здравствуйте!",
+        "Tryam! Zdravstvuyte!"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1965,
+      "studio": "Союзмультфильм",
+      "title_en": "Трям! Здравствуйте!",
+      "original_title": "Трям! Здравствуйте!",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Трям!_Здравствуйте!",
+        "ru.wikipedia.org/wiki/Трям!_Здравствуйте"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик в шапке-ушанке с красным шарфом стоит рядом с белым медвежонком на льдине.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_35dde4f0a8015ac4",
+      "answer": "Трям! Здравствуйте!",
+      "accepted": [
+        "Трям! Здравствуйте!",
+        "Tryam! Zdravstvuyte!"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1965,
+      "studio": "Союзмультфильм",
+      "title_en": "Трям! Здравствуйте!",
+      "original_title": "Трям! Здравствуйте!",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Трям!_Здравствуйте!",
+        "ru.wikipedia.org/wiki/Трям!_Здравствуйте"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Тюлень с усами-антеннами плывёт рядом с пингвином в красном шарфе.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_13db92565cfe38a7",
+      "answer": "Кот Леопольд",
+      "accepted": [
+        "Кот Леопольд",
+        "Cat Leopold"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1975,
+      "studio": "Союзмультфильм",
+      "title_en": "Кот Леопольд",
+      "original_title": "Кот Леопольд",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Кот_Леопольд",
+        "ru.wikipedia.org/wiki/Кот_Леопольд_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Серый кот в очках и галстуке сидит в кресле с книгой, рядом — белый мышонок.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_9a93e102c07b8d48",
+      "answer": "Кот Леопольд",
+      "accepted": [
+        "Кот Леопольд",
+        "Cat Leopold"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1975,
+      "studio": "Союзмультфильм",
+      "title_en": "Кот Леопольд",
+      "original_title": "Кот Леопольд",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Кот_Леопольд",
+        "ru.wikipedia.org/wiki/Кот_Леопольд_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Кот в полосатой рубашке машет лапой из окна комнаты с книжными полками.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_b082db031b99f0c0",
+      "answer": "Трое из Простоквашино",
+      "accepted": [
+        "Трое из Простоквашино",
+        "The Three from Prostokvashino"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1978,
+      "studio": "Союзмультфильм",
+      "title_en": "Трое из Простоквашино",
+      "original_title": "Трое из Простоквашино",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Трое_из_Простоквашино",
+        "ru.wikipedia.org/wiki/Трое_из_Простоквашино_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Пёс Шарик с повязкой на глазу сидит на веранде деревенского дома.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_a86a4263c7c09ff4",
+      "answer": "Трое из Простоквашино",
+      "accepted": [
+        "Трое из Простоквашино",
+        "The Three from Prostokvashino"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 1978,
+      "studio": "Союзмультфильм",
+      "title_en": "Трое из Простоквашино",
+      "original_title": "Трое из Простоквашино",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Трое_из_Простоквашино",
+        "ru.wikipedia.org/wiki/Трое_из_Простоквашино_(мультфильм)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Кот Матроскин с усами сидит за столом с миской, рядом ребёнок в тельняшке.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_e14f089c4d5665ee",
+      "answer": "Маша и Медведь",
+      "accepted": [
+        "Маша и Медведь",
+        "Masha and the Bear"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2007,
+      "studio": "Animaccord",
+      "title_en": "Маша и Медведь",
+      "original_title": "Маша и Медведь",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Masha_and_the_Bear",
+        "ru.wikipedia.org/wiki/Маша_и_Медведь"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Девочка в розовом платье и платке кормит медведя из ложки кашей.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_5e031d57c5ec0292",
+      "answer": "Маша и Медведь",
+      "accepted": [
+        "Маша и Медведь",
+        "Masha and the Bear"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2007,
+      "studio": "Animaccord",
+      "title_en": "Маша и Медведь",
+      "original_title": "Маша и Медведь",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Masha_and_the_Bear",
+        "ru.wikipedia.org/wiki/Маша_и_Медведь"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Медведь в свитере в ёлочных игрушках танцует вокруг новогодней ёлки.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_c8ba1f018b1bebde",
+      "answer": "Фиксики",
+      "accepted": [
+        "Фиксики",
+        "Fixies"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2010,
+      "studio": "Rosnano",
+      "title_en": "Фиксики",
+      "original_title": "Фиксики",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Фиксики_(мультсериал)",
+        "ru.wikipedia.org/wiki/Фиксики"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький жук-фиксик с гаечным ключом чинит шестерёнку внутри часов.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_8c2cdb708f7dd216",
+      "answer": "Фиксики",
+      "accepted": [
+        "Фиксики",
+        "Fixies"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2010,
+      "studio": "Rosnano",
+      "title_en": "Фиксики",
+      "original_title": "Фиксики",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Фиксики_(мультсериал)",
+        "ru.wikipedia.org/wiki/Фиксики"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Девочка с косичками заглядывает в раскрытые часы на стене.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_08cf708f89b96cc8",
+      "answer": "Смешарики",
+      "accepted": [
+        "Смешарики",
+        "Smeshariki"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2003,
+      "studio": "Piksar",
+      "title_en": "Смешарики",
+      "original_title": "Смешарики",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Смешарики",
+        "ru.wikipedia.org/wiki/Смешарики_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Круглый синий ёжик с ушами стоит рядом с фиолетовым бараном у дерева.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_fb8d30524c8d6055",
+      "answer": "Смешарики",
+      "accepted": [
+        "Смешарики",
+        "Smeshariki"
+      ],
+      "kind": "series",
+      "technique": "2d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2003,
+      "studio": "Piksar",
+      "title_en": "Смешарики",
+      "original_title": "Смешарики",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Смешарики",
+        "ru.wikipedia.org/wiki/Смешарики_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Коричневый медвежонок-кубик едет на велосипеде по поляне.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_f3d7a854c9eabadd",
+      "answer": "Лунтик",
+      "accepted": [
+        "Лунтик",
+        "Luntik"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2016,
+      "studio": "Studio 2000",
+      "title_en": "Лунтик",
+      "original_title": "Лунтик",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Лунтик_(мультсериал)",
+        "ru.wikipedia.org/wiki/Лунтик"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький пушистый фиолетовый зверёк с большими ушами сидит в траве.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_234e6f91a28ad16d",
+      "answer": "Лунтик",
+      "accepted": [
+        "Лунтик",
+        "Luntik"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2016,
+      "studio": "Studio 2000",
+      "title_en": "Лунтик",
+      "original_title": "Лунтик",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Лунтик_(мультсериал)",
+        "ru.wikipedia.org/wiki/Лунтик"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Фиолетовый зверёк держит жёлтый цветок и смотрит на него.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_7358446419b1d88e",
+      "answer": "Барбоскины",
+      "accepted": [
+        "Барбоскины",
+        "The Barboskini"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2016,
+      "studio": "Yellow, Black and White",
+      "title_en": "Барбоскины",
+      "original_title": "Барбоскины",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Барбоскины_(мультсериал)",
+        "ru.wikipedia.org/wiki/Барбоскины"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Девочка-подросток с фиолетовыми волосами сидит за компьютером в комнате.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_a2afd20236464a6a",
+      "answer": "Барбоскины",
+      "accepted": [
+        "Барбоскины",
+        "The Barboskini"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2016,
+      "studio": "Yellow, Black and White",
+      "title_en": "Барбоскины",
+      "original_title": "Барбоскины",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Барбоскины_(мультсериал)",
+        "ru.wikipedia.org/wiki/Барбоскины"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Мальчик в очках и свитер с геймерским принтом играет на приставке.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_52f177944bbd6c25",
+      "answer": "Белка и Стрелка",
+      "accepted": [
+        "Белка и Стрелка",
+        "Belka and Strelka"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2010,
+      "studio": "Союзмультфильм",
+      "title_en": "Белка и Стрелка",
+      "original_title": "Белка и Стрелка",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Белка_и_Стрелка_(мультсериал,_2010)",
+        "ru.wikipedia.org/wiki/Белка_и_Стрелка_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Белка в космическом шлеме и рыжая собака в скафандре сидят в капсуле.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_1e9b855072fd3829",
+      "answer": "Белка и Стрелка",
+      "accepted": [
+        "Белка и Стрелка",
+        "Belka and Strelka"
+      ],
+      "kind": "series",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2010,
+      "studio": "Союзмультфильм",
+      "title_en": "Белка и Стрелка",
+      "original_title": "Белка и Стрелка",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультсериал!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Белка_и_Стрелка_(мультсериал,_2010)",
+        "ru.wikipedia.org/wiki/Белка_и_Стрелка_(мультсериал)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Две собаки в скафандрах смотрят в иллюминатор космического корабля.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_96624cda9d59341b",
+      "answer": "Уоллес и Громит: Неверные штаны",
+      "accepted": [
+        "Уоллес и Громит: Неверные штаны",
+        "Wallace & Gromit: The Wrong Trousers",
+        "Wallace and Gromit"
+      ],
+      "kind": "film",
+      "technique": "stop_motion",
+      "category": "europe",
+      "country": "GB",
+      "year": 1993,
+      "studio": "Aardman Animations",
+      "title_en": "Wallace & Gromit: The Wrong Trousers",
+      "original_title": "Wallace & Gromit: The Wrong Trousers",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Wallace_&_Gromit:_The_Wrong_Trousers",
+        "en.wikipedia.org/wiki/Wallace_and_Gromit",
+        "ru.wikipedia.org/wiki/Уоллес_и_Громит"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Изобретатель в свитере и клетчатой рубашке с пёсом в вязаном шарфе сидят за столом.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_13d421152b616889",
+      "answer": "Уоллес и Громит: Неверные штаны",
+      "accepted": [
+        "Уоллес и Громит: Неверные штаны",
+        "Wallace & Gromit: The Wrong Trousers",
+        "Wallace and Gromit"
+      ],
+      "kind": "film",
+      "technique": "stop_motion",
+      "category": "europe",
+      "country": "GB",
+      "year": 1993,
+      "studio": "Aardman Animations",
+      "title_en": "Wallace & Gromit: The Wrong Trousers",
+      "original_title": "Wallace & Gromit: The Wrong Trousers",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Wallace_&_Gromit:_The_Wrong_Trousers",
+        "en.wikipedia.org/wiki/Wallace_and_Gromit",
+        "ru.wikipedia.org/wiki/Уоллес_и_Громит"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Пёс в полосатых штанах стоит на крыше поезда, вокруг поля английской деревни.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_695350f34c6ff779",
+      "answer": "Куриный побег",
+      "accepted": [
+        "Куриный побег",
+        "Chicken Run"
+      ],
+      "kind": "film",
+      "technique": "stop_motion",
+      "category": "europe",
+      "country": "GB",
+      "year": 2000,
+      "studio": "Aardman Animations / DreamWorks",
+      "title_en": "Chicken Run",
+      "original_title": "Chicken Run",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Chicken_Run",
+        "ru.wikipedia.org/wiki/Куриный_побег"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Курица в клетчатой куртке и шляпе бежит через фермерский двор.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_4e66cbd84bea51d5",
+      "answer": "Куриный побег",
+      "accepted": [
+        "Куриный побег",
+        "Chicken Run"
+      ],
+      "kind": "film",
+      "technique": "stop_motion",
+      "category": "europe",
+      "country": "GB",
+      "year": 2000,
+      "studio": "Aardman Animations / DreamWorks",
+      "title_en": "Chicken Run",
+      "original_title": "Chicken Run",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Chicken_Run",
+        "ru.wikipedia.org/wiki/Куриный_побег"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Курятник с разбитым забором и курами внутри, на фоне горы сыра.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_2ca817ad323fd778",
+      "answer": "Овечка Шон",
+      "accepted": [
+        "Овечка Шон",
+        "Shaun the Sheep Movie",
+        "Shaun the Sheep"
+      ],
+      "kind": "film",
+      "technique": "stop_motion",
+      "category": "europe",
+      "country": "GB",
+      "year": 2015,
+      "studio": "Aardman Animations",
+      "title_en": "Shaun the Sheep Movie",
+      "original_title": "Shaun the Sheep Movie",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Shaun_the_Sheep_Movie",
+        "ru.wikipedia.org/wiki/Овечка_Шон"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Белая овца в красной куртке сидит за столом с хозяином-фермером.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_e0a681422d9ee382",
+      "answer": "Овечка Шон",
+      "accepted": [
+        "Овечка Шон",
+        "Shaun the Sheep Movie",
+        "Shaun the Sheep"
+      ],
+      "kind": "film",
+      "technique": "stop_motion",
+      "category": "europe",
+      "country": "GB",
+      "year": 2015,
+      "studio": "Aardman Animations",
+      "title_en": "Shaun the Sheep Movie",
+      "original_title": "Shaun the Sheep Movie",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Shaun_the_Sheep_Movie",
+        "ru.wikipedia.org/wiki/Овечка_Шон"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Овца в шляпе стоит на заборе рядом с дрессированным пуделем.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_4e9e6ce64ec10679",
+      "answer": "Астерикс и Обеликс",
+      "accepted": [
+        "Астерикс и Обеликс",
+        "Asterix the Gaul",
+        "Astérix le Gaulois"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "europe",
+      "country": "FR",
+      "year": 1967,
+      "studio": "Dov FilmStudio",
+      "title_en": "Astérix le Gaulois",
+      "original_title": "Astérix le Gaulois",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Astérix_le_Gaulois",
+        "en.wikipedia.org/wiki/Asterix_the_Gaul",
+        "ru.wikipedia.org/wiki/Астерикс_и_Обеликс_(мультфильм,_1967)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Маленький воин в крылатом шлеме и огромный дружинник с менгиром на спине идут по лесу.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_846db6ddfffc3302",
+      "answer": "Астерикс и Обеликс",
+      "accepted": [
+        "Астерикс и Обеликс",
+        "Asterix the Gaul",
+        "Astérix le Gaulois"
+      ],
+      "kind": "film",
+      "technique": "2d",
+      "category": "europe",
+      "country": "FR",
+      "year": 1967,
+      "studio": "Dov FilmStudio",
+      "title_en": "Astérix le Gaulois",
+      "original_title": "Astérix le Gaulois",
+      "difficulty": "hard",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Astérix_le_Gaulois",
+        "en.wikipedia.org/wiki/Asterix_the_Gaul",
+        "ru.wikipedia.org/wiki/Астерикс_и_Обеликс_(мультфильм,_1967)"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Деревня из деревянных домиков с круглыми крышами на холме.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_3c1301b4bc8a2783",
+      "answer": "Лего. Фильм",
+      "accepted": [
+        "Лего. Фильм",
+        "The Lego Movie"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "us_modern",
+      "country": "DK",
+      "year": 2014,
+      "studio": "Warner Animation Group / Village Roadshow",
+      "title_en": "The Lego Movie",
+      "original_title": "The Lego Movie",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Lego_Movie",
+        "ru.wikipedia.org/wiki/Лего._Фильм"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Кирпичик-минифигурка с круглой головой в костюме строителя стоит в городе из кубиков.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_772a1ea6781b259c",
+      "answer": "Лего. Фильм",
+      "accepted": [
+        "Лего. Фильм",
+        "The Lego Movie"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "us_modern",
+      "country": "DK",
+      "year": 2014,
+      "studio": "Warner Animation Group / Village Roadshow",
+      "title_en": "The Lego Movie",
+      "original_title": "The Lego Movie",
+      "difficulty": "easy",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/The_Lego_Movie",
+        "ru.wikipedia.org/wiki/Лего._Фильм"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Минифигурка с гитарой и блестящим костюмом выступает на сцене из кубиков.",
+        "shot_index": 2
+      }
+    },
+    {
+      "id": "cf_b1ee7e4c9577216e",
+      "answer": "Иван Царевич и Серый Волк",
+      "accepted": [
+        "Иван Царевич и Серый Волк",
+        "Ivan Tsarevich and the Grey Wolf"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2011,
+      "studio": "Мельница",
+      "title_en": "Иван Царевич и Серый Волк",
+      "original_title": "Иван Царевич и Серый Волк",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Иван_Царевич_и_Серый_Волк",
+        "ru.wikipedia.org/wiki/Иван_Царевич_и_Серый_Волк"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Молодой царь в шапке с камнями и кафтане держит лук на коне.",
+        "shot_index": 1
+      }
+    },
+    {
+      "id": "cf_8ecb2fdd686c3b17",
+      "answer": "Иван Царевич и Серый Волк",
+      "accepted": [
+        "Иван Царевич и Серый Волк",
+        "Ivan Tsarevich and the Grey Wolf"
+      ],
+      "kind": "film",
+      "technique": "3d",
+      "category": "ru_soviet",
+      "country": "RU",
+      "year": 2011,
+      "studio": "Мельница",
+      "title_en": "Иван Царевич и Серый Волк",
+      "original_title": "Иван Царевич и Серый Волк",
+      "difficulty": "medium",
+      "enabled": false,
+      "anime_excluded": true,
+      "review_status": "metadata_reviewed",
+      "origin": "metadata_only",
+      "task": "Угадайте, какой это мультфильм!",
+      "asset": {
+        "status": "pending",
+        "asset_id": null,
+        "license": null,
+        "source_url": null,
+        "attribution": null,
+        "checksum_sha256": null
+      },
+      "source_refs": [
+        "en.wikipedia.org/wiki/Иван_Царевич_и_Серый_Волк",
+        "ru.wikipedia.org/wiki/Иван_Царевич_и_Серый_Волк"
+      ],
+      "explanation": "",
+      "frame": {
+        "description": "Серый волк с добрыми глазами бежит по лесной тропе рядом с девушкой в кокошнике.",
+        "shot_index": 2
+      }
+    }
+  ]
+}
