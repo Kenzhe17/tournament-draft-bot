@@ -18,8 +18,10 @@
 # ПРАВИЛА БЕЗОПАСНОСТИ VOLUME (см. AGENTS.md):
 #   - на volume не более BACKUP_KEEP_SET (по умолчанию 2) последних
 #     полных комплектов резервных копий;
-#   - существующие бэкапы/архивы (*.tar.gz, *.tgz, *.zip, backups/)
-#     НИКОГДА не попадают в новый архив и не пакуются рекурсивно;
+#   - существующие бэкапы/архивы (backups/, любой BACKUP_DIR внутри
+#     DATA_DIR, *.tar.gz, *.tgz, *.tar, *.zip, *.json.gz, *.sql,
+#     *.dump) НИКОГДА не попадают в новый архив и не пакуются
+#     рекурсивно;
 #   - перед созданием бэкапа проверяется свободное место;
 #   - ротация (удаление старых наборов) — ТОЛЬКО вручную и только
 #     после выгрузки набора за пределы Railway и проверки
@@ -38,14 +40,22 @@ BACKUP_KEEP_SET="${BACKUP_KEEP_SET:-2}"
 # 500 МБ — без проверки бэкап может переполнить диск и уронить бота.
 if [ -n "$DATA_DIR" ] && [ -d "$DATA_DIR" ]; then
     NEED_MB=$(( $(du -sm "$DATA_DIR" 2>/dev/null | cut -f1) * 3 / 2 + 150 ))
+    # fail-closed: df обязан вернуть корректное число MB.
+    # Пустой/нечисловой вывод — НЕ пропускаем проверку.
     AVAIL_MB=$(df -Pm "$BACKUP_ROOT" 2>/dev/null | awk 'NR==2{print $4}')
-    if [ -n "$AVAIL_MB" ] && [ "$AVAIL_MB" -lt "$NEED_MB" ]; then
+    case "$AVAIL_MB" in
+        ''|*[!0-9]*)
+            echo "ОШИБКА: df не вернул корректное свободное место" \
+                 "для $BACKUP_ROOT — бэкап отменён (fail-closed)." >&2
+            exit 1 ;;
+    esac
+    if [ "$AVAIL_MB" -lt "$NEED_MB" ]; then
         echo "ОШИБКА: мало места для бэкапа: свободно ${AVAIL_MB}M," \
              "нужно ~${NEED_MB}M. Сначала выгрузите и удалите" \
              "старые бэкапы (см. AGENTS.md)." >&2
         exit 1
     fi
-    echo "Pre-flight: свободно ${AVAIL_MB:-?}M, оценка нужно ~${NEED_MB}M"
+    echo "Pre-flight: свободно ${AVAIL_MB}M, оценка нужно ~${NEED_MB}M"
 fi
 
 mkdir -p "$OUT" || { echo "не удалось создать $OUT" >&2; exit 1; }
@@ -53,15 +63,30 @@ mkdir -p "$OUT" || { echo "не удалось создать $OUT" >&2; exit 1;
 BACKED_UP=0
 
 if [ -n "$DATA_DIR" ] && [ -d "$DATA_DIR" ]; then
-    # --exclude: каталог backups и любые архивы внутри DATA_DIR
-    # не должны попадать в архив (иначе tar рекурсивно пакует
+    # BACKUP_ROOT внутри DATA_DIR под нестандартным именем
+    # (BACKUP_DIR=...) тоже исключаем — бэкап не должен
+    # паковать сам себя рекурсивно ни под каким именем.
+    BK_EXCLUDES=""
+    case "$BACKUP_ROOT" in
+        "$DATA_DIR"/*) BK_EXCLUDES="--exclude=./${BACKUP_ROOT#"$DATA_DIR"/}" ;;
+    esac
+    # --exclude: каталог backups, все форматы архивов и
+    # дампов БД (*.json.gz, *.sql, *.dump) внутри DATA_DIR не
+    # должны попадать в архив (иначе tar рекурсивно пакует
     # сам себя и старые бэкапы — так volume вырос до 82%).
+    # Исключаются ТОЛЬКО резервные форматы — рабочие JSON
+    # (*.json) и данные турниров не затрагиваются.
     tar -czf "$OUT/data.tar.gz" -C "$DATA_DIR" \
         --exclude='./backups' --exclude='backups' \
+        $BK_EXCLUDES \
         --exclude='./*.tar.gz' --exclude='./*.tgz' \
         --exclude='./*.tar' --exclude='./*.zip' \
+        --exclude='./*.json.gz' --exclude='./*.sql' \
+        --exclude='./*.dump' \
         --exclude='*.tar.gz' --exclude='*.tgz' \
-        --exclude='*.tar' --exclude='*.zip' . \
+        --exclude='*.tar' --exclude='*.zip' \
+        --exclude='*.json.gz' --exclude='*.sql' \
+        --exclude='*.dump' . \
         || { echo "ОШИБКА: tar не смог архивировать $DATA_DIR" >&2; exit 1; }
     # целостность архива
     tar -tzf "$OUT/data.tar.gz" >/dev/null 2>&1 \
@@ -122,12 +147,31 @@ echo "Backup dir: $OUT"
 #   2) выгрузки удаляемого набора за пределы Railway
 #      (railway ssh cat/tar → локальный файл, tar -tzf, sha256);
 #   3) подтверждения, что рабочие файлы не затронуты.
-SETS=$(find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d \
-       -name 'botdata-*' 2>/dev/null | sort | wc -l | tr -d ' ')
-if [ "$SETS" -gt "$BACKUP_KEEP_SET" ]; then
-    echo "ВНИМАНИЕ: комплектов бэкапов $SETS > $BACKUP_KEEP_SET."
-    echo "Кандидаты на ротацию (сначала выгрузите за пределы Railway!):"
-    find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d \
-         -name 'botdata-*' 2>/dev/null | sort \
-         | head -n $((SETS - BACKUP_KEEP_SET)) | sed 's/^/  /'
+# Все форматы бэкап-артефактов, которые считаются «комплектом»
+# или его частью при ротации:
+#   каталоги: botdata-*, predeploy-*, pg_* / pg-* (включая
+#             pg_predeploy*) — любой каталог бэкапа внутри
+#             BACKUP_ROOT;
+#   файлы:    *.tar.gz *.tgz *.tar *.zip *.json.gz *.sql *.dump
+#             непосредственно в BACKUP_ROOT (не рекурсивно —
+#             внутри каталогов бэкапов уже учтены).
+# Рабочие файлы DATA_DIR (без архивного расширения) сюда не
+# попадают и удаляться не должны.
+BK_ITEMS=$( {
+    find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 \
+        \( -name 'botdata-*' -o -name 'predeploy-*' -o -name 'pg_*' \
+           -o -name 'pg-*' -o -name '*backup*' \) -type d -print \
+        2>/dev/null
+    find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type f \
+        \( -name '*.tar.gz' -o -name '*.tgz' -o -name '*.tar' \
+           -o -name '*.zip' -o -name '*.json.gz' -o -name '*.sql' \
+           -o -name '*.dump' \) -print 2>/dev/null
+} | sort -u )
+BK_COUNT=$(printf '%s\n' "$BK_ITEMS" | grep -c . || true)
+if [ "$BK_COUNT" -gt "$((BACKUP_KEEP_SET * 2))" ]; then
+    echo "ВНИМАНИЕ: бэкап-артефактов $BK_COUNT > " \
+         "$((BACKUP_KEEP_SET * 2)) (лимит комплектов × файлы)."
+    echo "Полный список (от старых к новым; ротация — ТОЛЬКО вручную"
+    echo "после выгрузки за пределы Railway и проверки MANIFEST):"
+    printf '%s\n' "$BK_ITEMS" | sed 's/^/  /'
 fi
