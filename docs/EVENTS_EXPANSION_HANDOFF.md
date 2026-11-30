@@ -7,6 +7,8 @@ Foundation для 23 новых типов спонтанных событий �
 выключены по умолчанию — production-поведение не меняется.
 
 - Ветка: `feat/events-expansion-foundation`
+- Foundation commit: `c7a6d629aa4ffe936a7a5134a47ce4492fb90703`
+  (код+тесты+контракт; последующие коммиты ветки — только docs)
 - База интеграции: `feat/classic-riz3-cv2` @
   `abe1509c92fbcec0a3097a42637c22647266b616`
   (ожидаемый anchor `9a2eede…` устарел — remote ушёл вперёд;
