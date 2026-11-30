@@ -325,7 +325,20 @@ def validate_manifest(manifest_path: Path, root: Path
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except Exception as exc:  # noqa: BLE001
         return [("P0", f"unreadable manifest: {exc}")], stats
-    assets = data.get("assets", data if isinstance(data, list) else [])
+    raw = data.get("assets", data if isinstance(data, list) else None)
+    if raw is None and isinstance(data, dict):
+        # contract v1 form: {"assets": {asset_id: {file,mime,bytes,sha256,rights}}}
+        amap = data.get("assets")
+        if isinstance(amap, dict):
+            assets = []
+            for aid, spec in amap.items():
+                if isinstance(spec, dict):
+                    assets.append({"id": aid, **spec})
+            stats["assets"] = len(assets)
+        else:
+            return [("P0", "manifest 'assets' neither list nor dict")], stats
+    else:
+        assets = raw
     if not isinstance(assets, list):
         return [("P0", "manifest 'assets' is not a list")], stats
     stats["assets"] = len(assets)

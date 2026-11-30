@@ -41,10 +41,25 @@ yet. These checks become mandatory per-PR gates below.
 - **No `EVENT_EXTENSION_CONTRACT.md` exists** in the worktree or repo (searched
   `docs/`, repo root, all branches). No handoff document with an approved
   immutable Foundation SHA was found in the workspace.
-- Consequence: there is no frozen contract to audit catalogs against, and no
-  committed foundation SHA. Per session-25 rules, game content cannot receive
-  PASS until (a) foundation SHA is fixed and published, and (b) each game PR is
-  committed/pushed with an exact SHA.
+- **Update (later same day)**: agent 00 has since drafted
+  `docs/EVENT_EXTENSION_CONTRACT.md` (v1, ~290 lines) plus
+  `services/event_types/{__init__,spec,registry}.py` and
+  `services/event_media.py` — still **uncommitted** in `tdb-foundation`
+  (HEAD remains `abe1509c`, dirty=13). Contract reviewed: module shape
+  `services/event_types/<game_id>.py` + `SPEC=GameSpec` + `register()`,
+  5 input modes, CatalogSpec/MediaSpec formats, rollout gating
+  (`extension_enabled_types`, disabled-by-default), media manifest
+  `{assets:{id:{file,mime,bytes,sha256,rights}}}` with opaque
+  `<sha256[:16]>.<ext>` names — audit tooling updated to accept the
+  dict-form manifest.
+- Consequence: there is still **no committed/frozen Foundation SHA**.
+  Audited modules fall in two camps: (a) contract-style
+  `services/event_types/<gid>.py` — only `missing_letters` so far, and
+  it hard-imports the uncommitted package (P0, must rebase);
+  (b) standalone `services/<game>.py` pre-contract modules — all other
+  deliveries; they will need adaptation into the contract shape at
+  integration (expected, not a defect per se, but each adaptation must
+  be re-audited at its new SHA).
 
 ## 2. What was audited and how
 
