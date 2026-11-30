@@ -32,6 +32,9 @@
       "asset": {
         "asset_id": "af_art_spirited-away_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_spirited-away_0"
       }
     },
     {
@@ -61,6 +64,9 @@
       "asset": {
         "asset_id": "af_art_spirited-away_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_spirited-away_1"
       }
     },
     {
@@ -90,6 +96,9 @@
       "asset": {
         "asset_id": "af_art_spirited-away_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_spirited-away_2"
       }
     },
     {
@@ -116,7 +125,10 @@
       "explanation": "Фильм Ghibli 1988 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_my-neighbor-totoro_0"
+      }
     },
     {
       "id": "af_4185beda1bf4120c",
@@ -142,7 +154,10 @@
       "explanation": "Фильм Ghibli 1988 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_my-neighbor-totoro_1"
+      }
     },
     {
       "id": "af_1dcb52f3b0acb7f2",
@@ -168,7 +183,10 @@
       "explanation": "Фильм Ghibli 1997 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_princess-mononoke_0"
+      }
     },
     {
       "id": "af_4aa7d0e037eb142b",
@@ -194,7 +212,10 @@
       "explanation": "Фильм Ghibli 1997 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_princess-mononoke_1"
+      }
     },
     {
       "id": "af_275ffee9d45bda2e",
@@ -221,7 +242,10 @@
       "explanation": "Фильм Ghibli 2004 года; варианты «Какла»/«Хаул».",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_howls-moving-castle_0"
+      }
     },
     {
       "id": "af_719425cac8b9e1b1",
@@ -248,7 +272,10 @@
       "explanation": "Фильм Ghibli 2004 года; варианты «Какла»/«Хаул».",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_howls-moving-castle_1"
+      }
     },
     {
       "id": "af_303821fb8bc92ae3",
@@ -276,7 +303,10 @@
       "explanation": "Фильм Ghibli 1989 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_kiki-delivery_0"
+      }
     },
     {
       "id": "af_68d060ecce5eacd6",
@@ -304,7 +334,10 @@
       "explanation": "Фильм Ghibli 1989 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_kiki-delivery_1"
+      }
     },
     {
       "id": "af_19b19bbeff0ed137",
@@ -330,7 +363,10 @@
       "explanation": "Фильм Ghibli 2008 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ponyo_0"
+      }
     },
     {
       "id": "af_551f7a46bebee38b",
@@ -356,7 +392,10 @@
       "explanation": "Фильм Ghibli 2008 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ponyo_1"
+      }
     },
     {
       "id": "af_831cff1a26bef9f4",
@@ -382,7 +421,10 @@
       "explanation": "Фильм Ghibli 2010 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_arietty_0"
+      }
     },
     {
       "id": "af_fb19fbabf94d81da",
@@ -408,7 +450,10 @@
       "explanation": "Фильм Ghibli 2010 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_arietty_1"
+      }
     },
     {
       "id": "af_f932a5d8e39265aa",
@@ -434,7 +479,10 @@
       "explanation": "Фильм Ghibli 2013 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_princess-kaguya_0"
+      }
     },
     {
       "id": "af_e86300d27b09d16a",
@@ -459,7 +507,10 @@
       "explanation": "Фильм Миядзаки 2013 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_wind-rises_0"
+      }
     },
     {
       "id": "af_38c67f606c63484e",
@@ -484,7 +535,10 @@
       "explanation": "Фильм Такахаты 1988 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_grave-of-fireflies_0"
+      }
     },
     {
       "id": "af_33951d1ed985401b",
@@ -509,7 +563,10 @@
       "explanation": "Фильм Мамору Хосоды 2015 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_boy-and-beast_0"
+      }
     },
     {
       "id": "af_4ef993868e101251",
@@ -533,7 +590,10 @@
       "explanation": "Фильм Кон 2009 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_summer-wars_0"
+      }
     },
     {
       "id": "af_c06a30144693fb2a",
@@ -558,7 +618,10 @@
       "explanation": "Фильм Сатоси Кон 2003 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_tokyo-godfathers_0"
+      }
     },
     {
       "id": "af_9136b64167292d88",
@@ -583,7 +646,10 @@
       "explanation": "Фильм Сатоси Кон 2006 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_paprika_0"
+      }
     },
     {
       "id": "af_86b3bc679e2652d2",
@@ -606,7 +672,10 @@
       "explanation": "Фильм Кон 1997 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_perfect-blue_0"
+      }
     },
     {
       "id": "af_f6f4e12ffe2424bc",
@@ -630,7 +699,10 @@
       "explanation": "Фильм Сатоси Кон 2001 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_millennium-actress_0"
+      }
     },
     {
       "id": "af_d3be81149c08125c",
@@ -656,7 +728,10 @@
       "explanation": "Фильм Синъяра Кондо 2007 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_5-centimeters_0"
+      }
     },
     {
       "id": "af_5bb96f8e4e42135c",
@@ -680,7 +755,10 @@
       "explanation": "Фильм Макото Синкая 2013 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_garden-of-words_0"
+      }
     },
     {
       "id": "af_3a362955470f6172",
@@ -705,7 +783,10 @@
       "explanation": "Фильм Мамору Хосоды 2012 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_wolf-children_0"
+      }
     },
     {
       "id": "af_34e59fcdd252df5a",
@@ -729,7 +810,10 @@
       "explanation": "Фильм Мамору Хосоды 2018 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_mirai_0"
+      }
     },
     {
       "id": "af_2945463f9b50b6b3",
@@ -754,7 +838,10 @@
       "explanation": "Фильм Макото Синкая 2019 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_weathering-with-you_0"
+      }
     },
     {
       "id": "af_5262d173b788ae16",
@@ -779,7 +866,10 @@
       "explanation": "Фильм Макото Синкая 2019 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_weathering-with-you_1"
+      }
     },
     {
       "id": "af_a4b82cacc0fa0f7c",
@@ -805,7 +895,10 @@
       "explanation": "Фильм Макото Синкая 2022 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_suzume_0"
+      }
     },
     {
       "id": "af_00806eb066efa032",
@@ -831,7 +924,10 @@
       "explanation": "Фильм Макото Синкая 2022 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_suzume_1"
+      }
     },
     {
       "id": "af_219b54f812f7df44",
@@ -856,7 +952,10 @@
       "explanation": "Фильм Хосоды 2021 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_belle_0"
+      }
     },
     {
       "id": "af_97ef1913b4737fb1",
@@ -881,7 +980,10 @@
       "explanation": "Фильм Хосоды 2021 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_belle_1"
+      }
     },
     {
       "id": "af_eb97aefd52ae793c",
@@ -909,6 +1011,9 @@
       "asset": {
         "asset_id": "af_art_your-name_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_your-name_0"
       }
     },
     {
@@ -937,6 +1042,9 @@
       "asset": {
         "asset_id": "af_art_your-name_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_your-name_1"
       }
     },
     {
@@ -965,6 +1073,9 @@
       "asset": {
         "asset_id": "af_art_your-name_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_your-name_2"
       }
     },
     {
@@ -992,7 +1103,10 @@
       "explanation": "Фильм Кётаро Кисигахары 2016 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_silent-voice_0"
+      }
     },
     {
       "id": "af_2a4314cfc0859484",
@@ -1019,7 +1133,10 @@
       "explanation": "Фильм Кётаро Кисигахары 2016 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_silent-voice_1"
+      }
     },
     {
       "id": "af_d3051ffe0805ab79",
@@ -1046,7 +1163,10 @@
       "explanation": "Фильм Синъити Noshiro 2018 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_want-to-eat-pancreas_0"
+      }
     },
     {
       "id": "af_f5f79ab077ed4b89",
@@ -1073,7 +1193,10 @@
       "explanation": "Фильм Синъити Noshiro 2018 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_want-to-eat-pancreas_1"
+      }
     },
     {
       "id": "af_37f36cdafd51149d",
@@ -1097,7 +1220,10 @@
       "explanation": "Фильм Кацухиро Отомо 1988 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_akira_0"
+      }
     },
     {
       "id": "af_0255427b22c4bce7",
@@ -1121,7 +1247,10 @@
       "explanation": "Фильм Кацухиро Отомо 1988 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_akira_1"
+      }
     },
     {
       "id": "af_8ea4027514c6c542",
@@ -1146,7 +1275,10 @@
       "explanation": "Фильм Мамору Осии 1995 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ghost-in-the-shell_0"
+      }
     },
     {
       "id": "af_7144b6f653392875",
@@ -1171,7 +1303,10 @@
       "explanation": "Фильм Мамору Осии 1995 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ghost-in-the-shell_1"
+      }
     },
     {
       "id": "af_476dbf23168207e4",
@@ -1197,7 +1332,10 @@
       "explanation": "Фильм Синъити Noshiro 2016 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_your-lie-in-april_0"
+      }
     },
     {
       "id": "af_eac78bb218ee90c0",
@@ -1223,7 +1361,10 @@
       "explanation": "Фильм Синъити Noshiro 2016 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_your-lie-in-april_1"
+      }
     },
     {
       "id": "af_9b5aa4dcd94db200",
@@ -1247,7 +1388,10 @@
       "explanation": "Фильм Хироёки Имаяси 2019 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_promare_0"
+      }
     },
     {
       "id": "af_f0395b3a600e3278",
@@ -1271,7 +1415,10 @@
       "explanation": "Фильм Хироёки Имаяси 2019 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_promare_1"
+      }
     },
     {
       "id": "af_6eb275dab42a7813",
@@ -1296,7 +1443,10 @@
       "explanation": "Сериал Netflix 2018 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_devilman-crybaby_0"
+      }
     },
     {
       "id": "af_a16a63a8c2f3b963",
@@ -1321,7 +1471,10 @@
       "explanation": "Сериал Netflix 2018 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_devilman-crybaby_1"
+      }
     },
     {
       "id": "af_61084d47fb91546d",
@@ -1344,7 +1497,10 @@
       "explanation": "Аниме-сериал Netflix 2022 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cyberpunk-edgerunners_0"
+      }
     },
     {
       "id": "af_20e022a72d5e1e0c",
@@ -1367,7 +1523,10 @@
       "explanation": "Аниме-сериал Netflix 2022 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cyberpunk-edgerunners_1"
+      }
     },
     {
       "id": "af_67d9b697897587f1",
@@ -1392,7 +1551,10 @@
       "explanation": "Фильм Горо Миядзаки 2011 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_from-up-on-poppy-hill_0"
+      }
     },
     {
       "id": "af_cf72eb23d0309da3",
@@ -1417,7 +1579,10 @@
       "explanation": "Фильм Такахаты 1991 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_only-yesterday_0"
+      }
     },
     {
       "id": "af_d76fdf192ccb8b1d",
@@ -1443,7 +1608,10 @@
       "explanation": "Фильм Ёсиаки Кавои 1995 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_whisper-of-the-heart_0"
+      }
     },
     {
       "id": "af_e626d87e41dec133",
@@ -1468,7 +1636,10 @@
       "explanation": "Фильм Мамору Хосоды 2011 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_children-chase-lost-voices_0"
+      }
     },
     {
       "id": "af_7ef07cb485759316",
@@ -1493,7 +1664,10 @@
       "explanation": "Фильм Ghibli 2020 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_earwig-and-the-witch_0"
+      }
     },
     {
       "id": "af_5d8b55d6aaddea6d",
@@ -1519,7 +1693,10 @@
       "explanation": "Финальный фильм Neon Genesis Evangelion, 1997.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_end-of-evangelion_0"
+      }
     },
     {
       "id": "af_4d9a8fc0c4be72c4",
@@ -1545,7 +1722,10 @@
       "explanation": "Финальный фильм Neon Genesis Evangelion, 1997.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_end-of-evangelion_1"
+      }
     },
     {
       "id": "af_099dc29af8f63d20",
@@ -1575,6 +1755,9 @@
       "asset": {
         "asset_id": "af_art_dragon-ball-z_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_dragon-ball-z_0"
       }
     },
     {
@@ -1605,6 +1788,9 @@
       "asset": {
         "asset_id": "af_art_dragon-ball-z_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_dragon-ball-z_1"
       }
     },
     {
@@ -1635,6 +1821,9 @@
       "asset": {
         "asset_id": "af_art_dragon-ball-z_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_dragon-ball-z_2"
       }
     },
     {
@@ -1660,7 +1849,10 @@
       "explanation": "Сериал Toei 1986–1989.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_dragon-ball_0"
+      }
     },
     {
       "id": "af_4aeea01677461e10",
@@ -1685,7 +1877,10 @@
       "explanation": "Сериал Toei 1986–1989.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_dragon-ball_1"
+      }
     },
     {
       "id": "af_81afe277e0165e76",
@@ -1713,6 +1908,9 @@
       "asset": {
         "asset_id": "af_art_one-piece_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_one-piece_0"
       }
     },
     {
@@ -1741,6 +1939,9 @@
       "asset": {
         "asset_id": "af_art_one-piece_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_one-piece_1"
       }
     },
     {
@@ -1769,6 +1970,9 @@
       "asset": {
         "asset_id": "af_art_one-piece_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_one-piece_2"
       }
     },
     {
@@ -1798,6 +2002,9 @@
       "asset": {
         "asset_id": "af_art_naruto_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_naruto_0"
       }
     },
     {
@@ -1827,6 +2034,9 @@
       "asset": {
         "asset_id": "af_art_naruto_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_naruto_1"
       }
     },
     {
@@ -1856,6 +2066,9 @@
       "asset": {
         "asset_id": "af_art_naruto_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_naruto_2"
       }
     },
     {
@@ -1881,7 +2094,10 @@
       "explanation": "Сиквел-сериал Pierrot 2017 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_boruto_0"
+      }
     },
     {
       "id": "af_c6f2b040a2322d91",
@@ -1906,7 +2122,10 @@
       "explanation": "Сиквел-сериал Pierrot 2017 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_boruto_1"
+      }
     },
     {
       "id": "af_9fb1a5e7dcab863c",
@@ -1936,6 +2155,9 @@
       "asset": {
         "asset_id": "af_art_attack-on-titan_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_attack-on-titan_0"
       }
     },
     {
@@ -1966,6 +2188,9 @@
       "asset": {
         "asset_id": "af_art_attack-on-titan_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_attack-on-titan_1"
       }
     },
     {
@@ -1996,6 +2221,9 @@
       "asset": {
         "asset_id": "af_art_attack-on-titan_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_attack-on-titan_2"
       }
     },
     {
@@ -2024,6 +2252,9 @@
       "asset": {
         "asset_id": "af_art_death-note_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_death-note_0"
       }
     },
     {
@@ -2052,6 +2283,9 @@
       "asset": {
         "asset_id": "af_art_death-note_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_death-note_1"
       }
     },
     {
@@ -2081,6 +2315,9 @@
       "asset": {
         "asset_id": "af_art_demon-slayer_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_demon-slayer_0"
       }
     },
     {
@@ -2110,6 +2347,9 @@
       "asset": {
         "asset_id": "af_art_demon-slayer_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_demon-slayer_1"
       }
     },
     {
@@ -2139,6 +2379,9 @@
       "asset": {
         "asset_id": "af_art_demon-slayer_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_demon-slayer_2"
       }
     },
     {
@@ -2168,6 +2411,9 @@
       "asset": {
         "asset_id": "af_art_juujutsu-kaisen_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_juujutsu-kaisen_0"
       }
     },
     {
@@ -2197,6 +2443,9 @@
       "asset": {
         "asset_id": "af_art_juujutsu-kaisen_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_juujutsu-kaisen_1"
       }
     },
     {
@@ -2226,6 +2475,9 @@
       "asset": {
         "asset_id": "af_art_my-hero-academia_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_my-hero-academia_0"
       }
     },
     {
@@ -2255,6 +2507,9 @@
       "asset": {
         "asset_id": "af_art_my-hero-academia_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_my-hero-academia_1"
       }
     },
     {
@@ -2280,7 +2535,10 @@
       "explanation": "Сериал A-1 Pictures 2012–2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_sword-art-online_0"
+      }
     },
     {
       "id": "af_1c3a9457d64c29f4",
@@ -2305,7 +2563,10 @@
       "explanation": "Сериал A-1 Pictures 2012–2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_sword-art-online_1"
+      }
     },
     {
       "id": "af_16315dc5ed965ad0",
@@ -2330,7 +2591,10 @@
       "explanation": "Сериал White Fox 2016–2025.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_re-zero_0"
+      }
     },
     {
       "id": "af_ea9f3b9430b464c3",
@@ -2355,7 +2619,10 @@
       "explanation": "Сериал White Fox 2016–2025.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_re-zero_1"
+      }
     },
     {
       "id": "af_889c21a674da4b93",
@@ -2382,7 +2649,10 @@
       "explanation": "Сериал Bones 2009–2010 (Братство).",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_fullmetal-alchemist-brotherhood_0"
+      }
     },
     {
       "id": "af_0fa4edca20afe7f3",
@@ -2409,7 +2679,10 @@
       "explanation": "Сериал Bones 2009–2010 (Братство).",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_fullmetal-alchemist-brotherhood_1"
+      }
     },
     {
       "id": "af_f92fdb91233521cb",
@@ -2433,7 +2706,10 @@
       "explanation": "Сериал Madhouse 2011–2014.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_hunter-x-hunter_0"
+      }
     },
     {
       "id": "af_c10d7efb115946fc",
@@ -2457,7 +2733,10 @@
       "explanation": "Сериал Madhouse 2011–2014.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_hunter-x-hunter_1"
+      }
     },
     {
       "id": "af_855e7ab4fa8e7d2b",
@@ -2482,7 +2761,10 @@
       "explanation": "Сериал Madhouse/J.C.Staff 2015–2019.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_one-punch-man_0"
+      }
     },
     {
       "id": "af_f0cb354c84886bd6",
@@ -2507,7 +2789,10 @@
       "explanation": "Сериал Madhouse/J.C.Staff 2015–2019.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_one-punch-man_1"
+      }
     },
     {
       "id": "af_ee6556043f8f8162",
@@ -2533,7 +2818,10 @@
       "explanation": "Сериал Bones 2016–2022.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_mob-psycho-100_0"
+      }
     },
     {
       "id": "af_1643870144eef811",
@@ -2559,7 +2847,10 @@
       "explanation": "Сериал Bones 2016–2022.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_mob-psycho-100_1"
+      }
     },
     {
       "id": "af_e65667d5e438d7e7",
@@ -2587,6 +2878,9 @@
       "asset": {
         "asset_id": "af_art_chainsaw-man_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_chainsaw-man_0"
       }
     },
     {
@@ -2615,6 +2909,9 @@
       "asset": {
         "asset_id": "af_art_chainsaw-man_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_chainsaw-man_1"
       }
     },
     {
@@ -2640,7 +2937,10 @@
       "explanation": "Сериал Wit/CLoverWorks 2022–2023.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_spy-x-family_0"
+      }
     },
     {
       "id": "af_b1e2e61fdbc57c67",
@@ -2665,7 +2965,10 @@
       "explanation": "Сериал Wit/CLoverWorks 2022–2023.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_spy-x-family_1"
+      }
     },
     {
       "id": "af_e0d420290757b775",
@@ -2692,7 +2995,10 @@
       "explanation": "Сериал Madhouse 2023–2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_frieren_0"
+      }
     },
     {
       "id": "af_e7e4f8c13b2e72a9",
@@ -2719,7 +3025,10 @@
       "explanation": "Сериал Madhouse 2023–2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_frieren_1"
+      }
     },
     {
       "id": "af_6679f92f29ef7408",
@@ -2744,7 +3053,10 @@
       "explanation": "Сериал Wit/MAPPA 2019–2023.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_vinland-saga_0"
+      }
     },
     {
       "id": "af_7c8cf823af2d94d6",
@@ -2769,7 +3081,10 @@
       "explanation": "Сериал Wit/MAPPA 2019–2023.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_vinland-saga_1"
+      }
     },
     {
       "id": "af_c1a72a2b60dd4fa0",
@@ -2794,7 +3109,10 @@
       "explanation": "Сериал Kyoto Animation 2018.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_violet-evergarden_0"
+      }
     },
     {
       "id": "af_e098fc905438c83e",
@@ -2819,7 +3137,10 @@
       "explanation": "Сериал Kyoto Animation 2018.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_violet-evergarden_1"
+      }
     },
     {
       "id": "af_5bce5b16d2784049",
@@ -2843,7 +3164,10 @@
       "explanation": "Сериал Sunrise 1998–1999.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cowboy-bebop_0"
+      }
     },
     {
       "id": "af_2c2bb9de7f2296e1",
@@ -2867,7 +3191,10 @@
       "explanation": "Сериал Sunrise 1998–1999.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cowboy-bebop_1"
+      }
     },
     {
       "id": "af_3dd55c08ceee5d4b",
@@ -2893,7 +3220,10 @@
       "explanation": "Сериал Gainax 1995–1996.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_neon-genesis-evangelion_0"
+      }
     },
     {
       "id": "af_4a5bbdd5f8339012",
@@ -2919,7 +3249,10 @@
       "explanation": "Сериал Gainax 1995–1996.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_neon-genesis-evangelion_1"
+      }
     },
     {
       "id": "af_f1d4a406754d6c18",
@@ -2943,7 +3276,10 @@
       "explanation": "Сериал OLM 1997–1998.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_berserk_0"
+      }
     },
     {
       "id": "af_05a303cda51ebf0a",
@@ -2967,7 +3303,10 @@
       "explanation": "Сериал OLM 1997–1998.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_berserk_1"
+      }
     },
     {
       "id": "af_87ac7b3015c12754",
@@ -2993,7 +3332,10 @@
       "explanation": "Сериал Pierrot 1992–1995.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_yu-yu-hakusho_0"
+      }
     },
     {
       "id": "af_c72f0acadde9a28a",
@@ -3019,7 +3361,10 @@
       "explanation": "Сериал studio Deen 1996–1998.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_rurouni-kenshin_0"
+      }
     },
     {
       "id": "af_73b54a184862725a",
@@ -3044,7 +3389,10 @@
       "explanation": "Сериал Sunrise 2000–2004.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_inuyasha_0"
+      }
     },
     {
       "id": "af_40f0b1e3c5209438",
@@ -3069,7 +3417,10 @@
       "explanation": "Сериал Sunrise 2000–2004.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_inuyasha_1"
+      }
     },
     {
       "id": "af_9d2ab5718b532c48",
@@ -3094,7 +3445,10 @@
       "explanation": "Сериал Sunrise 2000–2004.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_inuyasha_2"
+      }
     },
     {
       "id": "af_c41a0c46a265cb11",
@@ -3120,7 +3474,10 @@
       "explanation": "Сериал studio Deen/NHK 1989–1997.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_ranma_0"
+      }
     },
     {
       "id": "af_454f6437072198e3",
@@ -3146,7 +3503,10 @@
       "explanation": "Сериал Madhouse 1998–2000.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cardcaptor-sakura_0"
+      }
     },
     {
       "id": "af_4bf72aad0504ff4f",
@@ -3172,7 +3532,10 @@
       "explanation": "Сериал Madhouse 1998–2000.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_cardcaptor-sakura_1"
+      }
     },
     {
       "id": "af_e4acd1bd23147a8f",
@@ -3201,6 +3564,9 @@
       "asset": {
         "asset_id": "af_art_sailor-moon_0",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_sailor-moon_0"
       }
     },
     {
@@ -3230,6 +3596,9 @@
       "asset": {
         "asset_id": "af_art_sailor-moon_1",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_sailor-moon_1"
       }
     },
     {
@@ -3259,6 +3628,9 @@
       "asset": {
         "asset_id": "af_art_sailor-moon_2",
         "kind": "fixture_svg"
+      },
+      "media": {
+        "frame": "af_art_sailor-moon_2"
       }
     },
     {
@@ -3285,7 +3657,10 @@
       "explanation": "Сериал Production I.G 2014–2020.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_haikyuu_0"
+      }
     },
     {
       "id": "af_6fabd2650c494568",
@@ -3309,7 +3684,10 @@
       "explanation": "Сериал Toei 1993–1996.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_slam-dunk_0"
+      }
     },
     {
       "id": "af_829cc4948cec2e42",
@@ -3334,7 +3712,10 @@
       "explanation": "Сериал DLE 2012–2015.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_kurokos-basketball_0"
+      }
     },
     {
       "id": "af_28d3cb8570f40f0d",
@@ -3358,7 +3739,10 @@
       "explanation": "Сериал 1983–1986.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_captain-tsubasa_0"
+      }
     },
     {
       "id": "af_b4bbb399cd9734a7",
@@ -3384,7 +3768,10 @@
       "explanation": "Сериал TMS с 1996 года.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_detective-conan_0"
+      }
     },
     {
       "id": "af_bd64d6aeaf5f9475",
@@ -3409,7 +3796,10 @@
       "explanation": "Сериал Pierrot 2017–2021.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_black-clover_0"
+      }
     },
     {
       "id": "af_7bdc788b2548f26e",
@@ -3433,7 +3823,10 @@
       "explanation": "Сериал Bridge 2009–2019.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_fairy-tail_0"
+      }
     },
     {
       "id": "af_d61bafb5fe5d881b",
@@ -3459,7 +3852,10 @@
       "explanation": "Сериал Pierrot 2014–2018.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_tokyo-ghoul_0"
+      }
     },
     {
       "id": "af_984e162b90f089c5",
@@ -3484,7 +3880,10 @@
       "explanation": "Сериал Liden Films 2021–2023.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_tokyo-revengers_0"
+      }
     },
     {
       "id": "af_1ccb2dc4cb5e1ae2",
@@ -3510,7 +3909,10 @@
       "explanation": "Сериал David Production 2012–2022.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_jojo_0"
+      }
     },
     {
       "id": "af_58be8ff74cba4d3d",
@@ -3535,7 +3937,10 @@
       "explanation": "Сериал White Fox 2011.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_steins-gate_0"
+      }
     },
     {
       "id": "af_812b353d34e83557",
@@ -3561,7 +3966,10 @@
       "explanation": "Сериал Kinema Citrus 2017.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_made-in-abyss_0"
+      }
     },
     {
       "id": "af_13a6c8c2b0b9fbc8",
@@ -3586,7 +3994,10 @@
       "explanation": "Сериал Doga Kobo 2023–2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_oshi-no-ko_0"
+      }
     },
     {
       "id": "af_6e2647511bbf6f06",
@@ -3610,7 +4021,10 @@
       "explanation": "Сериал Science SARU 2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_dandadan_0"
+      }
     },
     {
       "id": "af_856f0304bd1342a2",
@@ -3636,7 +4050,10 @@
       "explanation": "Аниме A-1 Pictures 2024 (по манхве).",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_solo-leveling_0"
+      }
     },
     {
       "id": "af_b813b3c0b5528a54",
@@ -3662,7 +4079,10 @@
       "explanation": "Сериал TOHO 2023–2025.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_apothecary-diaries_0"
+      }
     },
     {
       "id": "af_1893a4fd95a6193b",
@@ -3687,7 +4107,10 @@
       "explanation": "Сериал A-1 Pictures 2021–2022.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_86-eight-six_0"
+      }
     },
     {
       "id": "af_561b969d87fbabb0",
@@ -3712,7 +4135,10 @@
       "explanation": "Сериал CloverWorks 2022–2024.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_bocchi-the-rock_0"
+      }
     },
     {
       "id": "af_b09f99a41a7648ab",
@@ -3735,7 +4161,10 @@
       "explanation": "Сериал Kyoto Animation 2009–2010.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_k-on_0"
+      }
     },
     {
       "id": "af_750cb4fc3aa11901",
@@ -3760,7 +4189,10 @@
       "explanation": "Сериал Manglobe 2004–2005.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_samurai-champloo_0"
+      }
     },
     {
       "id": "af_a85966241c4f4a1d",
@@ -3784,7 +4216,10 @@
       "explanation": "Сериал Madhouse 2004–2005.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_monster_0"
+      }
     },
     {
       "id": "af_3b472c5ae77fb519",
@@ -3807,7 +4242,10 @@
       "explanation": "Сериал Sunrise 2006–2018.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_gintama_0"
+      }
     },
     {
       "id": "af_93f024f9b8a4a0ba",
@@ -3831,7 +4269,10 @@
       "explanation": "Сериал Pierrot 2004–2012.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_bleach_0"
+      }
     },
     {
       "id": "af_ec5817b8aca610a0",
@@ -3855,7 +4296,10 @@
       "explanation": "Сериал Bones 2014–2015.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_noragami_0"
+      }
     },
     {
       "id": "af_ab051b533e48aa74",
@@ -3882,7 +4326,10 @@
       "explanation": "Сериал J.C.Staff/MADHOUSE 2015–2020.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_food-wars-shokugeki_0"
+      }
     },
     {
       "id": "af_c2ae60cea77cd014",
@@ -3908,7 +4355,10 @@
       "explanation": "Сериал Lerche 2015–2019.",
       "enabled": true,
       "media_status": "pending_license",
-      "asset": null
+      "asset": null,
+      "media": {
+        "frame": "af_pending_assassination-classroom_0"
+      }
     }
   ]
 }

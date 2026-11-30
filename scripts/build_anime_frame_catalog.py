@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import sys
 from pathlib import Path
@@ -32,9 +33,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from services import anime_frame as af  # noqa: E402
+from services import event_media  # noqa: E402
 
 CONTENT_DIR = ROOT / 'content' / 'events'
 ASSETS_DIR = ROOT / 'assets' / 'events' / 'anime_frame'
+MEDIA_DIR = ROOT / 'content' / 'events' / 'media' / 'anime_frame'
 
 # ------------------------------------------------------------------
 # База произведений.
@@ -528,12 +531,81 @@ def fixture_svg(index: int, motifs: list[str],
         scene=''.join(scene_parts)))
 
 
+def fixture_png(index: int) -> bytes:
+    """Оригинальная PNG-иллюстрация-фикстура (НЕ кадр аниме).
+
+    Простейшая детерминированная сцена: градиентное небо,
+    полоса земли, светило, силуэт фигурки и один из
+    мотивов. Цвета/мотив выбираются по index — каждая
+    фикстура уникальна, но это заглушка для проверки
+    media-пайплайна, а не аниме-графика.
+    """
+    from PIL import Image, ImageDraw
+    w, h = 400, 225
+    g = FIXTURE_GRADS[index % len(FIXTURE_GRADS)]
+    c0 = tuple(int(g[0][i:i + 2], 16) for i in (1, 3, 5))
+    c1 = tuple(int(g[1][i:i + 2], 16) for i in (1, 3, 5))
+    img = Image.new('RGB', (w, h))
+    px = img.load()
+    for y in range(h):
+        t = y / (h - 1)
+        row = tuple(int(c0[k] + (c1[k] - c0[k]) * t)
+                    for k in range(3))
+        for x in range(w):
+            px[x, y] = row
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 178, w, h], fill=(10, 10, 18))
+    # Позиции слегка варьируются по индексу — каждая
+    # фикстура визуально различима.
+    dx = (index % 5) * 12 - 24
+    dy = (index // 5 % 3) * 8 - 8
+    d.ellipse([292 + dx, 28 + dy, 356 + dx, 92 + dy],
+              fill=(238, 208, 138))
+    d.ellipse([184 - dx // 2, 118 + dy, 216 - dx // 2,
+               152 + dy], fill=(14, 14, 24))
+    d.polygon([(172 - dx // 2, 150 + dy), (228 - dx // 2,
+               150 + dy), (240 - dx // 2, 216),
+               (160 - dx // 2, 216)], fill=(14, 14, 24))
+    # Мотив рисуется на overlay и сдвигается — дополнительная
+    # вариация между фикстурами.
+    overlay = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    motif = index % 4
+    if motif == 0:      # звезда
+        od.polygon([(56, 58), (63, 78), (84, 80), (68, 93),
+                    (75, 112), (56, 101), (37, 112), (44, 93),
+                    (28, 80), (49, 78)], fill=(228, 218, 188,
+                                                 255))
+    elif motif == 1:    # меч
+        od.line([(78, 142), (138, 62)], fill=(198, 200, 212,
+                                              255), width=6)
+        od.line([(138, 62), (150, 40)], fill=(232, 232, 242,
+                                              255), width=3)
+        od.rectangle([128, 138, 158, 150],
+                     fill=(120, 84, 40, 255))
+    elif motif == 2:    # луна с «кратером»
+        od.ellipse([56, 38, 112, 94], fill=(216, 210, 196, 255))
+        od.ellipse([78, 56, 96, 74], fill=(196, 190, 176, 255))
+    else:               # книга/свиток
+        od.rectangle([58, 88, 132, 152], fill=(88, 38, 40, 255))
+        od.rectangle([64, 94, 126, 146],
+                     fill=(238, 228, 198, 255))
+    ox = (index % 4) * 10 - 15
+    oy = (index // 4 % 3) * 7 - 7
+    img.paste(overlay, (ox, oy), overlay)
+    buf = io.BytesIO()
+    img.save(buf, format='PNG', optimize=True)
+    return buf.getvalue()
+
+
 def main() -> int:
     CONTENT_DIR.mkdir(parents=True, exist_ok=True)
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
     entries = []
     manifest_assets = []
+    media_files: dict[str, bytes] = {}
     fixture_idx = 0
     # Произведения, для которых рисуем fixtures: первые 8
     # «флагманских» + ещё несколько узнаваемых — по 2-3 кадра.
@@ -576,6 +648,7 @@ def main() -> int:
             media_status = af.MEDIA_FIXTURE if is_fixture \
                 else af.MEDIA_PENDING
             asset = None
+            media_ref = {'frame': f'af_pending_{slug}_{fi}'}
             if is_fixture:
                 # SVG-фикстура: уникальная сцена из шаблона +
                 # индексные вариации.
@@ -610,6 +683,8 @@ def main() -> int:
                     'frame_index': fi,
                 })
                 asset = {'asset_id': aid, 'kind': 'fixture_svg'}
+                media_files[aid] = fixture_png(fixture_idx)
+                media_ref = {'frame': aid}
                 media_ready += 1
             else:
                 media_pending += 1
@@ -632,6 +707,10 @@ def main() -> int:
                 'enabled': True,
                 'media_status': media_status,
                 'asset': asset,
+                # Контракт media pipeline: fixture → реальный
+                # asset_id; pending → несуществующий id
+                # (fail-closed: запись исключается при prepare).
+                'media': media_ref,
             })
 
     catalog = {
@@ -675,9 +754,30 @@ def main() -> int:
     out = CONTENT_DIR / 'anime_frame.json'
     out.write_text(json.dumps(catalog, ensure_ascii=False,
                               indent=2) + '\n', encoding='utf-8')
+
+    # Контрактный media-манифест (EVENT_EXTENSION_CONTRACT §6):
+    # PNG-фикстуры с opaque-именами <sha256[:16]>.png и
+    # rights{source,license}. Pending-записи ссылаются на
+    # несуществующие asset_id → fail-closed при prepare.
+    built = event_media.build_manifest(
+        'anime_frame', media_files,
+        {aid: {'mime': 'image/png',
+               'source': 'project-original fixture generator '
+                         '(scripts/build_anime_frame_catalog.py)',
+               'license': 'project-original — NOT anime content',
+               'owner': 'r!z3 events'}
+         for aid in media_files})
+    for fname, blob in built['files'].items():
+        (MEDIA_DIR / fname).write_bytes(blob)
+    (MEDIA_DIR / 'manifest.json').write_text(
+        json.dumps(built['manifest'], ensure_ascii=False,
+                   indent=2) + '\n', encoding='utf-8')
+
     print(f'wrote {out}')
     print(f'wrote {CONTENT_DIR / "anime_frame_assets.json"} '
           f'({len(manifest_assets)} assets)')
+    print(f'wrote {MEDIA_DIR / "manifest.json"} '
+          f'({len(media_files)} png fixtures)')
     return 0
 
 

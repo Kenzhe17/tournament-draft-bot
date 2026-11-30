@@ -53,8 +53,10 @@ MEDIA_LICENSED = 'licensed_frame'
 MEDIA_PENDING = 'pending_license'
 READY_MEDIA = (MEDIA_FIXTURE, MEDIA_LICENSED)
 
+# media_policy не входит: контрактный pseudo-каталог
+# (event_content_store) собирается без этого ключа.
 _SCHEMA_KEYS = {'schema_version', 'content_version', 'locale',
-                'game', 'entries', 'media_policy'}
+                'game', 'entries'}
 _ENTRY_KEYS_REQUIRED = {'id', 'work_id', 'answer', 'accepted',
                         'scene', 'difficulty', 'category',
                         'source_refs', 'enabled', 'media_status'}
@@ -329,10 +331,14 @@ def validate_catalog(data: Any) -> list[str]:
         errors.append("catalog: locale must be 'ru'")
     if data.get('schema_version') != 1:
         errors.append('catalog: schema_version must be 1')
-    if not isinstance(data.get('content_version'), str) or \
-            not data['content_version']:
+    # content_version/media_policy проверяются только когда
+    # ключ присутствует: контрактный pseudo-каталог
+    # (event_content_store) собирается без media_policy и с
+    # version="" при CRUD-операциях Control Center.
+    if not isinstance(data.get('content_version', ''), str):
         errors.append('catalog: invalid content_version')
-    if data.get('media_policy') != 'fail_closed_pending':
+    if data.get('media_policy', 'fail_closed_pending') != \
+            'fail_closed_pending':
         errors.append('catalog: media_policy must be '
                       'fail_closed_pending')
     entries = data.get('entries')
