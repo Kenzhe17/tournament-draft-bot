@@ -3,6 +3,33 @@
 Date: 2026-11-30 · Auditor branch: `audit/events-content` · Base audited: `abe1509c`
 (`feat/classic-riz3-cv2` HEAD at audit time; approved Foundation SHA: **not yet fixed** — see §1)
 
+## 0. Content Quality Gate 2.0 (owner requirement, added 2026-11-30)
+
+In addition to technical validity, each catalog is judged on real
+interestingness for the CIS/KZ youth + Free Fire audience:
+
+- Media: recognizable popular anime/film/cartoon/game frames; characteristic
+  scenes/characters/objects/locations; no random landscapes, empty rooms,
+  blurry/dark frames, frames where the answer is not unambiguous, no title
+  text or obvious hints in image, no AI-generated stand-ins for real frames,
+  verified provenance and republication rights.
+- Questions: no generic/boring/artificially hard items; unambiguous verifiable
+  answers; accepted common RU/EN/KK names, translations, transliterations;
+  factual accuracy, no stale facts or unnatural phrasing; no filler added just
+  to hit a numeric minimum.
+- Difficulty weights: Easy 50% / Medium 35% / Hard 15% recommended; difficulty
+  must reflect real recognizability, not be random. (Validator now emits P2
+  when a catalog deviates >±10pp from target.)
+- Visual acceptance: per event an interactive preview/HTML gallery with ≥20
+  representative items across difficulties (question hidden → reveal answer +
+  source); media events additionally need contact sheets of all images.
+- Per-catalog quality report required; unsatisfactory content is returned to
+  the developer. **PASS is never granted on automated tests alone**, and no
+  new event may be activated in production before owner approval.
+
+Gate 2.0 status at audit time: **not evaluable** — no catalogs/media exist
+yet. These checks become mandatory per-PR gates below.
+
 ## 1. Foundation status — BLOCKING
 
 - `feat/events-expansion-foundation` HEAD = `abe1509c` (identical to production base).
@@ -73,7 +100,7 @@ and is listed as "in-progress, not a PR".
 | 13 | pattern_quiz | feat/event-pattern-quiz | abe1509c | `services/pattern_quiz.py` (untracked, 1018 lines, procedural generator + pure evaluator; docstring states integration deferred pending contract — consistent with rules) | none | BLOCKED — no PR/SHA |
 | 14 | odd_one_out | feat/event-odd-one-out | abe1509c | `tools/build_odd_one_out_catalog.py` (untracked) | none | BLOCKED — no PR/SHA |
 | 15 | true_false | feat/event-true-false | abe1509c | `_tfgen/` scratch dir (untracked) | none | BLOCKED — no PR/SHA |
-| 16 | memory_quiz | feat/event-memory-quiz | abe1509c | `services/memory_quiz.py`, `tests/test_memory_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 16 | memory_quiz | feat/event-memory-quiz | **c7d7a077** (1 commit) | committed module + tests + integration doc; procedural game, no catalog by design | none (procedural) | **BLOCKED for activation** — module reviewed below; game unregistered per spec until foundation |
 | 17 | association_quiz | feat/event-association-quiz | abe1509c | `services/association_quiz.py`, `scripts/build_association_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
 | 18 | missing_letters | feat/event-missing-letters | abe1509c | clean (only stray `nul` file) | none | BLOCKED — no content |
 | 19 | speed_typing | feat/event-speed-typing | abe1509c | `services/speed_typing.py` (untracked) | none | BLOCKED — no PR/SHA |
@@ -87,13 +114,49 @@ entries per prompt spec, difficulty distribution, RU/EN/KK alias accuracy,
 provenance/rights manifest for media, reproducible generator where procedural,
 negative-answer coverage, exact PR SHA. **None met — 0/23 PASS, 23 BLOCKED.**
 
+## 3a. Deep review — Session 16 `memory_quiz` @ `c7d7a077`
+
+First committed artifact. Scope is explicitly pre-foundation: pure module +
+unit tests + integration notes; NOT registered in GAME_DEFS/engine (correct —
+no foundation SHA exists). Reviewed `services/memory_quiz.py` (512 lines),
+`tests/test_memory_quiz.py`, `docs/MEMORY_QUIZ_INTEGRATION.md`.
+
+Verified by audit (not just author's claims):
+- `python -m pytest tests/test_memory_quiz.py` on the committed files:
+  **27/27 passed** (incl. `test_10000_generations`, phase boundaries,
+  conceal-transition guards, restart purity, answer-card leak check).
+- Spec conformance (16_memory_quiz.txt): 30 s = 5 s show + 25 s answer;
+  seeded 4–8 symbol sequences; ambiguity-free alphabets (alnum excludes
+  O/0,I/l,1,B/8,G/6,S/5,Z/2,L/7,U/V pairs; emoji pool single-codepoint, no
+  VS16/ZWJ); absolute `show_until`/`deadline`; single concealed edit;
+  `conceal_status pending→done|failed` with answers gated on `done`;
+  failed conceal ⇒ no prize; evaluator is pure (no I/O/timers/rewards);
+  public payloads verified not to leak sequence/answer.
+- Code review notes (non-blocking):
+  - P2: `answer_text` shows fixed 8 `❓` glyphs regardless of sequence
+    length — leaks only max-length bound (4–8), cosmetic.
+  - P2: `evaluate()` without `now` skips phase gating — documented as
+    engine responsibility; integrator must always pass `now`.
+  - P2: integration doc requests contract extensions (two-phase hook,
+    chat-answer gating) — correctly escalated to architect instead of
+    diverging.
+- Gate 2.0: procedural game — no static catalog/media; difficulty is the
+  spec-mandated length band (easy 4–5 / medium 5–6 / hard 7–8), acceptable.
+  Gallery/preview requirement N/A until UI exists.
+
+Verdict: module **PASS as pre-foundation artifact**; game **BLOCKED** —
+requires foundation contract, engine wiring, PG/recovery tests, CI, and
+owner approval before any activation. No catalog ⇒ content-quality gate
+items deferred to integration review.
+
 ## 4. Defects register
 
 | ID | File/Location | Severity | Description |
 |----|---------------|----------|-------------|
 | A-01 | repo-wide | P0 (process) | No committed Foundation SHA / no EVENT_EXTENSION_CONTRACT.md — audit criteria not frozen; all game audits blocked |
 | A-02 | `tournament-draft-bot-main` worktree | P2 | `services/plot_guess.py` untracked on `feat/event-freefire-quiz` — likely session-04 leftover; risks wrong-branch commit by integrator |
-| A-03 | all `feat/event-*` branches | P0 (process) | 0 commits ahead of base, nothing pushed — no auditable PR SHAs exist yet |
+| A-03 | all other `feat/event-*` branches | P0 (process) | 0 commits ahead of base, nothing pushed — no auditable PR SHAs exist yet |
+| A-04 | memory_quiz module | P2 | `answer_text` fixed 8-glyph mask leaks max length bound; `evaluate(now=None)` ungated by design — integrator must pass `now` |
 
 No content defects can be assigned yet: there is no submitted catalog to check.
 
@@ -109,8 +172,15 @@ python tools/audit/audit_event_catalog.py --scan <dir-with-new-catalogs>
 
 Then manual pass: fact/alias spot-checks (flag Free Fire items by version/date),
 rights verification for every media asset (source ≠ permission), ambiguous-item
-review, and cross-game duplicate check on the integration HEAD. Any game that
-cannot reach its ТЗ minimum or confirm rights → BLOCKED, never PASS.
+review, Gate 2.0 interestingness review (no boring/filler items, recognizable
+popular titles for the CIS/KZ + Free Fire audience), and cross-game duplicate
+check on the integration HEAD. Required per-PR deliverables before PASS:
+catalog(s) meeting the session minimum, media manifest with provenance/rights,
+interactive preview/HTML gallery ≥20 representative items (question→reveal
+answer+source), contact sheets for media events, per-catalog quality report.
+Automated tests alone never yield PASS. Any game that cannot reach its ТЗ
+minimum, confirm rights, or pass the quality gate → BLOCKED and returned to
+the developer.
 
 Integration HEAD re-check (after agent 24 merges): re-run `--scan` over the
 merged `content/events/` plus a cross-catalog duplicate pass (the validator's

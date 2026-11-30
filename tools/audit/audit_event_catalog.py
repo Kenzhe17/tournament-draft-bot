@@ -38,6 +38,10 @@ MEDIA_MIME = {
 }
 MIN_ENTRIES_DEFAULT = 30  # floor used for P2 coverage warning
 
+# Content Quality Gate 2.0: recommended difficulty weights.
+DIFFICULTY_TARGET = {"easy": 0.50, "medium": 0.35, "hard": 0.15}
+DIFFICULTY_TOLERANCE = 0.10  # ±10pp before P2 warning
+
 _WS_RE = re.compile(r"\s+")
 
 
@@ -301,6 +305,12 @@ def validate_catalog_file(path: Path, game_hint: str | None = None,
         share = diff_count.get(d, 0) / total
         if entries and share > 0.7:
             findings.append(("P2", f"difficulty '{d}' dominates ({share:.0%})"))
+        target = DIFFICULTY_TARGET.get(d)
+        if target is not None and entries and \
+                abs(share - target) > DIFFICULTY_TOLERANCE:
+            findings.append(("P2", f"difficulty '{d}' share {share:.0%} "
+                                  f"deviates from gate target "
+                                  f"{target:.0%} (±{DIFFICULTY_TOLERANCE:.0%})"))
     return findings, stats
 
 
