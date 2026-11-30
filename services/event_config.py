@@ -51,6 +51,13 @@ _JSON_KEYS = {
         "events.content_history_kz_difficulty_weights",
     "content_history_kz_disabled_categories":
         "events.content_history_kz_disabled_categories",
+    # Extension-фреймворк (EVENTS EXPANSION): явный rollout
+    # новых типов и generic tuning их каталогов.
+    "extension_enabled_types": "events.extension_enabled_types",
+    "catalog_difficulty_weights":
+        "events.catalog_difficulty_weights",
+    "catalog_disabled_categories":
+        "events.catalog_disabled_categories",
 }
 
 
