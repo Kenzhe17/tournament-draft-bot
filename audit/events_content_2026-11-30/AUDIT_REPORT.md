@@ -87,7 +87,7 @@ and is listed as "in-progress, not a PR".
 |---|---------|--------|------|------------------------|----------------------|---------|
 | 01 | anime_frame | feat/event-anime-frame | abe1509c | `services/anime_frame.py` (untracked) | none | BLOCKED — no PR/SHA |
 | 02 | movie_frame | feat/event-movie-frame | abe1509c | clean | none | BLOCKED — no content |
-| 03 | cartoon_frame | feat/event-cartoon-frame | abe1509c | `services/cartoon_frame.py`, `tools/build_cartoon_frame_catalog.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 03 | cartoon_frame | feat/event-cartoon-frame | **56cb664e** (1 commit) | committed module + catalog (120 tasks/60 works) + builder + tests + docs | catalog only; **0 media assets** — all `asset.status=pending`, all entries `enabled=false` | **BLOCKED** — module/catalog PASS as staging artifact; activation impossible without cleared-rights assets + foundation |
 | 04 | plot_guess | feat/event-plot-guess | abe1509c | no dedicated worktree; `services/plot_guess.py` sits **untracked in the freefire worktree** (leftover from branch switch — ownership ambiguous, P2 hygiene note for integrator) | none | BLOCKED — no PR/SHA |
 | 05 | character_guess | feat/event-character-guess | abe1509c | `services/character_guess.py` (untracked) | none | BLOCKED — no PR/SHA |
 | 06 | emoji_quiz | feat/event-emoji-quiz | abe1509c | `services/emoji_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
@@ -185,6 +185,60 @@ Verified by audit:
 Verdict: module **PASS as pre-foundation artifact**; game **BLOCKED** —
 needs foundation contract, engine wiring, PG tests, CI, owner approval.
 
+## 3c. Deep review — Session 03 `cartoon_frame` @ `56cb664e`
+
+First catalog-bearing commit. Files: `services/cartoon_frame.py` (481),
+`content/events/cartoon_frame.json` (120 entries/60 works),
+`tools/build_cartoon_frame_catalog.py`, `tests/test_cartoon_frame.py`,
+`docs/EVENT_CARTOON_FRAME.md`.
+
+Verified by audit:
+- `pytest tests/test_cartoon_frame.py`: **18/18 passed**.
+- Author's `validate_catalog()` on the shipped JSON: **0 errors**.
+- Independent validator (`tools/audit/audit_event_catalog.py`): **0 P0/P1**;
+  P2s below. Provenance is per-entry (`source_refs` Wikipedia,
+  `origin=metadata_only`, `review_status=metadata_reviewed`).
+- Rights handling is exemplary fail-closed: `enabled=true` is rejected by
+  the validator unless `asset.status='cleared'` + license/source_url/
+  attribution/checksum_sha256 — all 120 entries correctly `enabled=false`
+  with `asset.status='pending'`. No fake licenses/links created. ✔
+- Mechanics per spec: 30 s chat-answer, first correct wins, kind
+  (film/series) shown, answer = work not character; public task does not
+  leak answer; `evaluate_answer`/`outcome_for_winner` pure.
+- Catalog stats: 86 films / 34 series; techniques 2d/3d/stop_motion;
+  years 1937–2020; RU+EN `accepted` aliases (98×2, 22×3 incl. year
+  disambiguators like "Cinderella (1950)"); **no KK aliases**.
+- Content quality (Gate 2.0, list-level): recognizable mix — Disney
+  classics, Russian cartoons (Ну погоди!, Крокодил Гена, Простоквашино,
+  Смешарики, Маша и Медведь, Фиксики, Лунтик), youth titles (Гриффины,
+  Футурама, Южный парк, Рик и Морти, Adventure Time, Гамбл, Барбоскины).
+  Gaps vs. popularity: no post-2020 hits, thin modern Pixar (no
+  Incrediblese 2/Coco/Onward-era), no Peppa/Сами коты… — enrichment
+  recommended but not blocking while disabled.
+
+Findings:
+- **P1** Media: zero assets — visual acceptance (frame quality, no title
+  text/watermarks, unambiguous answer, contact sheets, ≥20-item gallery)
+  cannot be evaluated. Game correctly stays disabled; PASS impossible
+  until cleared-rights assets exist.
+- **P2** Metadata: year spot-check found likely inaccuracies not visible
+  to players (e.g. «Финес и Ферб» listed 2008 — premiered 2007;
+  «Гамбл» listed 2010 — premiered 2011). Full metadata pass required
+  before enabling; year/studio are not in the public payload.
+- **P2** Difficulty distribution easy 43% / medium 47% / hard 10% vs gate
+  50/35/15 — medium over target.
+- **P2** Two frames per work share the same `answer` — the same film can
+  be dealt twice (different frames); consider anti-repeat by work, not
+  only by entry id.
+- **P2** No KK transliteration aliases — recommended for KZ audience.
+- Verified non-issue: «Белка и Стрелка» year=2010 is correct (2010 3D
+  feature «Звёздные собаки»); answer string also matches the 1984/1993
+  versions — same answer, acceptable ambiguity.
+
+Verdict: module+staging catalog **PASS as pre-foundation artifact**;
+game **BLOCKED** — needs foundation, cleared-rights assets, metadata
+cleanup, then full Gate-2.0 visual/content review.
+
 ## 4. Defects register
 
 | ID | File/Location | Severity | Description |
@@ -194,6 +248,9 @@ needs foundation contract, engine wiring, PG tests, CI, owner approval.
 | A-03 | all other `feat/event-*` branches | P0 (process) | 0 commits ahead of base, nothing pushed — no auditable PR SHAs exist yet |
 | A-04 | memory_quiz module | P2 | `answer_text` fixed 8-glyph mask leaks max length bound; `evaluate(now=None)` ungated by design — integrator must pass `now` |
 | A-05 | pattern_quiz @4e622232 | P2 | `second_diff`/`diff_grow` families share identical term formula + overlapping params → cross-family duplicate sequences escape fingerprint no-repeat; merge or disjoint ranges before rollout |
+| A-06 | cartoon_frame.json @56cb664e | P1 | 0/120 assets have confirmed rights (`status=pending`) — visual/content quality unverifiable; all entries correctly disabled |
+| A-07 | cartoon_frame.json @56cb664e | P2 | year metadata spot-errors (Финес и Ферб 2008→2007, Гамбл 2010→2011); full metadata pass needed pre-enable |
+| A-08 | cartoon_frame.json @56cb664e | P2 | difficulty 43/47/10 vs gate 50/35/15; 2 frames/work share answer (same film can repeat); no KK aliases |
 
 No content defects can be assigned yet: there is no submitted catalog to check.
 
