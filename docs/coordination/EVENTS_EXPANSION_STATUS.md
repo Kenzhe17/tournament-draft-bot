@@ -18,10 +18,10 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 | status | count |
 |---|---:|
 | NOT_STARTED | 0 |
-| IN_PROGRESS | 14 |
+| IN_PROGRESS | 11 |
 | WAITING_FOUNDATION | 1 |
 | REVIEW | 0 |
-| NEEDS_FIX | 8 |
+| NEEDS_FIX | 11 |
 | READY | 0 |
 | INTEGRATED | 0 |
 | VERIFIED | 0 |
@@ -30,12 +30,12 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 
 | Agent | game_id | Event | Branch | PR / HEAD | Mechanics | Content | Foundation | Tests | Audit | Defects | Status |
 |---:|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | `anime_frame` | Угадай аниме по кадру | `feat/event-anime-frame` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/anime_frame.py; missing services/event_types/anime_frame.py; missing content/events/anime_frame.json; missing media manifest under content/events/media/anime_frame (+1) | **IN_PROGRESS** |
-| 2 | `movie_frame` | Угадай фильм по кадру | `feat/event-movie-frame` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | missing services/event_types/movie_frame.py; missing content/events/movie_frame.json; missing media manifest under content/events/media/movie_frame; missing tests/test_event_movie_frame*.py | **IN_PROGRESS** |
+| 1 | `anime_frame` | Угадай аниме по кадру | `feat/event-anime-frame` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/anime_frame.py, scripts/build_anime_frame_catalog.py; missing services/event_types/anime_frame.py; missing content/events/anime_frame.json; missing media manifest under content/events/media/anime_frame (+1) | **IN_PROGRESS** |
+| 2 | `movie_frame` | Угадай фильм по кадру | `feat/event-movie-frame` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/movie_frame.py; missing services/event_types/movie_frame.py; missing content/events/movie_frame.json; missing media manifest under content/events/media/movie_frame (+1) | **IN_PROGRESS** |
 | 3 | `cartoon_frame` | Угадай мультфильм по кадру | `feat/event-cartoon-frame` | - / `56cb664e` | missing | ready (120) | partial | missing | content=pending,runtime=pending | committed files outside contract: docs/EVENT_CARTOON_FRAME.md, services/cartoon_frame.py, tests/test_cartoon_frame.py, tools/build_cartoon_frame_catalog.py; missing services/event_types/cartoon_frame.py; missing media manifest under content/events/media/cartoon_frame; missing tests/test_event_cartoon_frame*.py | **NEEDS_FIX** |
 | 4 | `plot_guess` | Угадай по сюжету | `feat/event-plot-guess` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | missing services/event_types/plot_guess.py; missing content/events/plot_guess.json; missing tests/test_event_plot_guess*.py | **IN_PROGRESS** |
 | 5 | `character_guess` | Угадай персонажа | `feat/event-character-guess` | - / `e918fd8f` | missing | ready (250) | partial | missing | content=pending,runtime=pending | committed files outside contract: docs/CHARACTER_GUESS_SOURCES.md, services/character_guess.py, tests/test_character_guess.py, tools/build_character_guess_catalog.py; missing services/event_types/character_guess.py; missing media manifest under content/events/media/character_guess; missing tests/test_event_character_guess*.py | **NEEDS_FIX** |
-| 6 | `emoji_quiz` | Emoji Quiz | `feat/event-emoji-quiz` | - / `abe1509c` | missing | ready (250) | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/emoji_quiz.py, tests/test_emoji_quiz.py, tools/build_emoji_quiz_catalog.py; missing services/event_types/emoji_quiz.py; missing tests/test_event_emoji_quiz*.py | **IN_PROGRESS** |
+| 6 | `emoji_quiz` | Emoji Quiz | `feat/event-emoji-quiz` | - / `2986cb4a` | missing | ready (250) | partial | missing | content=pending,runtime=pending | committed files outside contract: services/emoji_quiz.py, tests/test_emoji_quiz.py, tools/build_emoji_quiz_catalog.py; missing services/event_types/emoji_quiz.py; missing tests/test_event_emoji_quiz*.py | **NEEDS_FIX** |
 | 7 | `flag_quiz` | Угадай страну по флагу | `feat/event-flag-quiz` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | missing services/event_types/flag_quiz.py; missing content/events/flag_quiz.json; missing media manifest under content/events/media/flag_quiz; missing tests/test_event_flag_quiz*.py | **IN_PROGRESS** |
 | 8 | `geo_guess` | GeoGuess — угадай город или страну | `feat/event-geo-guess` | - / `abe1509c` | missing | ready (150) | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: content/events/geo_guess.media_manifest.json, services/geo_guess.py, tests/test_geo_guess.py; missing services/event_types/geo_guess.py; missing media manifest under content/events/media/geo_guess; missing tests/test_event_geo_guess*.py | **IN_PROGRESS** |
 | 9 | `outline_quiz` | Угадай страну по контуру | `feat/event-outline-quiz` | - / `abe1509c` | missing | ready (187) | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: content/events/outline_quiz_assets/oq_0001.png, content/events/outline_quiz_assets/oq_0002.png, content/events/outline_quiz_assets/oq_0003.png, content/events/outline_quiz_assets/oq_0004.png, content/events/outline_quiz_assets/oq_0005.png, content/events/outline_quiz_assets/oq_0006.png, content/events/outline_quiz_assets/oq_0007.png, content/events/outline_quiz_assets/oq_0008.png; missing services/event_types/outline_quiz.py; missing media manifest under content/events/media/outline_quiz; missing tests/test_event_outline_quiz*.py | **IN_PROGRESS** |
@@ -49,16 +49,16 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 | 17 | `association_quiz` | Ассоциации | `feat/event-association-quiz` | published / `abbf4413` | missing | ready (300) | partial | missing | content=pending,runtime=pending | committed files outside contract: services/association_quiz.py, tests/test_association_quiz.py, scripts/build_association_quiz.py; missing services/event_types/association_quiz.py; missing tests/test_event_association_quiz*.py | **NEEDS_FIX** |
 | 18 | `missing_letters` | Пропущенные буквы | `feat/event-missing-letters` | - / `6ab451db` | ready | ready (920) | pending_contract | present | content=pending,runtime=pending | requires foundation contract files (services/event_types/spec.py, registry.py); local tests fail with ImportError until foundation is merged | **WAITING_FOUNDATION** |
 | 19 | `speed_typing` | Скоростная печать | `feat/event-speed-typing` | published / `b0b06be8` | missing | ready (336) | partial | missing | content=pending,runtime=pending | committed files outside contract: docs/EVENT_SPEED_TYPING.md, services/speed_typing.py, tests/test_speed_typing.py; missing services/event_types/speed_typing.py; missing tests/test_event_speed_typing*.py | **NEEDS_FIX** |
-| 20 | `word_chain` | Цепочка слов | `feat/event-word-chain` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: content/events/word_chain_ru.SOURCES.md, content/events/word_chain_ru.json, services/word_chain.py, tests/test_word_chain.py, tools/build_word_chain_catalog.py; missing services/event_types/word_chain.py; missing content/events/word_chain.json; missing tests/test_event_word_chain*.py | **IN_PROGRESS** |
+| 20 | `word_chain` | Цепочка слов | `feat/event-word-chain` | - / `83edbc33` | missing | missing | partial | missing | content=pending,runtime=pending | committed files outside contract: content/events/word_chain_ru.SOURCES.md, content/events/word_chain_ru.json, services/word_chain.py, services/word_chain_ui.py, tests/test_word_chain.py, tools/build_word_chain_catalog.py; missing services/event_types/word_chain.py; missing content/events/word_chain.json; missing tests/test_event_word_chain*.py | **NEEDS_FIX** |
 | 21 | `translation_quiz` | Переводчик | `feat/event-translation-quiz` | - / `abe1509c` | missing | missing | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/translation_quiz.py; missing services/event_types/translation_quiz.py; missing content/events/translation_quiz.json; missing tests/test_event_translation_quiz*.py | **IN_PROGRESS** |
 | 22 | `riddle_quiz` | Загадки | `feat/event-riddle-quiz` | - / `abe1509c` | missing | ready (250) | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/riddle_quiz.py; missing services/event_types/riddle_quiz.py; missing tests/test_event_riddle_quiz*.py | **IN_PROGRESS** |
-| 23 | `closest_guess` | Ближе всех | `feat/event-closest-guess` | - / `abe1509c` | missing | ready (348) | partial | missing | content=pending,runtime=pending | uncommitted files outside contract: services/closest_guess.py; missing services/event_types/closest_guess.py; missing tests/test_event_closest_guess*.py | **IN_PROGRESS** |
+| 23 | `closest_guess` | Ближе всех | `feat/event-closest-guess` | published / `e7d97cc3` | partial | ready (348) | partial | present | content=pending,runtime=pending | committed files outside contract: services/closest_guess.py; missing services/event_types/closest_guess.py | **NEEDS_FIX** |
 
 ## Defect log
 
 ### 1 · `anime_frame` — Угадай аниме по кадру
 
-- uncommitted files outside contract: services/anime_frame.py
+- uncommitted files outside contract: services/anime_frame.py, scripts/build_anime_frame_catalog.py
 - missing services/event_types/anime_frame.py
 - missing content/events/anime_frame.json
 - missing media manifest under content/events/media/anime_frame
@@ -66,6 +66,7 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 
 ### 2 · `movie_frame` — Угадай фильм по кадру
 
+- uncommitted files outside contract: services/movie_frame.py
 - missing services/event_types/movie_frame.py
 - missing content/events/movie_frame.json
 - missing media manifest under content/events/media/movie_frame
@@ -93,7 +94,7 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 
 ### 6 · `emoji_quiz` — Emoji Quiz
 
-- uncommitted files outside contract: services/emoji_quiz.py, tests/test_emoji_quiz.py, tools/build_emoji_quiz_catalog.py
+- committed files outside contract: services/emoji_quiz.py, tests/test_emoji_quiz.py, tools/build_emoji_quiz_catalog.py
 - missing services/event_types/emoji_quiz.py
 - missing tests/test_event_emoji_quiz*.py
 
@@ -190,7 +191,7 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 
 ### 20 · `word_chain` — Цепочка слов
 
-- uncommitted files outside contract: content/events/word_chain_ru.SOURCES.md, content/events/word_chain_ru.json, services/word_chain.py, tests/test_word_chain.py, tools/build_word_chain_catalog.py
+- committed files outside contract: content/events/word_chain_ru.SOURCES.md, content/events/word_chain_ru.json, services/word_chain.py, services/word_chain_ui.py, tests/test_word_chain.py, tools/build_word_chain_catalog.py
 - missing services/event_types/word_chain.py
 - missing content/events/word_chain.json
 - missing tests/test_event_word_chain*.py
@@ -210,9 +211,8 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
 
 ### 23 · `closest_guess` — Ближе всех
 
-- uncommitted files outside contract: services/closest_guess.py
+- committed files outside contract: services/closest_guess.py
 - missing services/event_types/closest_guess.py
-- missing tests/test_event_closest_guess*.py
 
 ## Remote snapshot
 
@@ -247,6 +247,21 @@ Foundation contract files expected: `docs/EVENT_EXTENSION_CONTRACT.md`, `service
     "feat/event-speed-typing": {
       "id": "speed_typing",
       "sha": "b0b06be810378342fd33dda5e99cf47563bc7d5a",
+      "pr": null
+    },
+    "feat/event-closest-guess": {
+      "id": "closest_guess",
+      "sha": "e7d97cc38208728084ef03cea9f23cfa60261aa4",
+      "pr": null
+    },
+    "integration/events-expansion": {
+      "id": "integration",
+      "sha": "555ad15d01523e59897ff572d6e6acde6fcc7655",
+      "pr": null
+    },
+    "coordination/events-expansion": {
+      "id": "coordination",
+      "sha": "96a2498f622e605830c51a255e5cc134dd4a6e9c",
       "pr": null
     }
   },
