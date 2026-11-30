@@ -1,0 +1,119 @@
+# Session 25 — Independent Content & Media Audit
+
+Date: 2026-11-30 · Auditor branch: `audit/events-content` · Base audited: `abe1509c`
+(`feat/classic-riz3-cv2` HEAD at audit time; approved Foundation SHA: **not yet fixed** — see §1)
+
+## 1. Foundation status — BLOCKING
+
+- `feat/events-expansion-foundation` HEAD = `abe1509c` (identical to production base).
+  Agent 00's framework exists only as **uncommitted** changes in worktree
+  `tdb-foundation`: modified `cogs/coin_drop.py`, `services/event_config.py`,
+  `services/event_content.py`, `services/settings_registry.py`,
+  `storage/event_content_store.py`; new `services/event_media.py`,
+  `services/event_types/{__init__,registry,spec}.py`.
+- **No `EVENT_EXTENSION_CONTRACT.md` exists** in the worktree or repo (searched
+  `docs/`, repo root, all branches). No handoff document with an approved
+  immutable Foundation SHA was found in the workspace.
+- Consequence: there is no frozen contract to audit catalogs against, and no
+  committed foundation SHA. Per session-25 rules, game content cannot receive
+  PASS until (a) foundation SHA is fixed and published, and (b) each game PR is
+  committed/pushed with an exact SHA.
+
+## 2. What was audited and how
+
+Method (fully reproducible):
+
+1. `git fetch --all`, `git ls-remote origin`, full local branch/worktree survey
+   (`git worktree list`, `git rev-list --count`, `git status --porcelain`) across
+   all `feat/event-*` branches and their worktrees under `~/Downloads/tdb-*`.
+2. Content discovery: searched every worktree for new files under
+   `content/events/*.json`, `assets/`, `media/`, catalog builders, and service
+   modules. Only the three pre-existing bundled catalogs exist
+   (`words_ru.json`, `krokodil_ru.json`, `history_kz.json` — unchanged from base).
+3. Independent validator built for this audit:
+   `tools/audit/audit_event_catalog.py` (stdlib-only). Checks: schema root keys,
+   stable slug-safe unique IDs, enabled/difficulty/category typing, difficulty
+   distribution, prompt↔answer leak (incl. aliases, word-boundary aware for
+   short answers), exact + near-duplicate prompts (normalized token-sort key +
+   bounded Levenshtein), repeated/near-duplicate answers, per-entry vs root
+   provenance (`source_refs`/`origin`/`sources`), media reference sanity
+   (no runtime URLs, opaque filenames), and a `--manifest` mode verifying
+   sha256/MIME/size/rights fields and on-disk file presence+hash.
+4. Validator sanity run against the three existing production catalogs:
+   **0 P0 findings** (P1/P2 notes are known legacy gaps: word/krokodil catalogs
+   have no provenance block; history_kz is kk-locale with 82% medium skew —
+   pre-existing, out of scope for new-game audit).
+
+Not verified (explicitly): factual correctness of any new-game questions,
+RU/EN/KK alias accuracy, image rights — **no new-game catalog or media manifest
+exists yet to check**. Docker/Railway asset budget: no new assets found, so no
+delta to measure; will re-check per PR.
+
+## 3. Per-session results (Sessions 01–23)
+
+All branches are at `abe1509c` = production base, **0 commits ahead**, and none
+are pushed to `origin` (`git ls-remote` shows no `feat/event-*` refs). Work
+observed is uncommitted in worktrees — it cannot be pinned to an auditable SHA
+and is listed as "in-progress, not a PR".
+
+| # | Session | Branch | HEAD | Worktree state observed | Catalogs/Media found | Verdict |
+|---|---------|--------|------|------------------------|----------------------|---------|
+| 01 | anime_frame | feat/event-anime-frame | abe1509c | `services/anime_frame.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 02 | movie_frame | feat/event-movie-frame | abe1509c | clean | none | BLOCKED — no content |
+| 03 | cartoon_frame | feat/event-cartoon-frame | abe1509c | `services/cartoon_frame.py`, `tools/build_cartoon_frame_catalog.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 04 | plot_guess | feat/event-plot-guess | abe1509c | no dedicated worktree; `services/plot_guess.py` sits **untracked in the freefire worktree** (leftover from branch switch — ownership ambiguous, P2 hygiene note for integrator) | none | BLOCKED — no PR/SHA |
+| 05 | character_guess | feat/event-character-guess | abe1509c | `services/character_guess.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 06 | emoji_quiz | feat/event-emoji-quiz | abe1509c | `services/emoji_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 07 | flag_quiz | feat/event-flag-quiz | abe1509c | clean | none | BLOCKED — no content |
+| 08 | geo_guess | feat/event-geo-guess | abe1509c | `services/geo_guess.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 09 | outline_quiz | feat/event-outline-quiz | abe1509c | clean | none | BLOCKED — no content |
+| 10 | freefire_quiz | feat/event-freefire-quiz | abe1509c | main worktree; only stray `services/plot_guess.py` | none | BLOCKED — no PR/SHA |
+| 11 | game_guess | feat/event-game-guess | abe1509c | `tournament-draft-bot-game-guess` clean | none | BLOCKED — no content |
+| 12 | logo_quiz | feat/event-logo-quiz | abe1509c | clean | none | BLOCKED — no content |
+| 13 | pattern_quiz | feat/event-pattern-quiz | abe1509c | `services/pattern_quiz.py` (untracked, 1018 lines, procedural generator + pure evaluator; docstring states integration deferred pending contract — consistent with rules) | none | BLOCKED — no PR/SHA |
+| 14 | odd_one_out | feat/event-odd-one-out | abe1509c | `tools/build_odd_one_out_catalog.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 15 | true_false | feat/event-true-false | abe1509c | `_tfgen/` scratch dir (untracked) | none | BLOCKED — no PR/SHA |
+| 16 | memory_quiz | feat/event-memory-quiz | abe1509c | `services/memory_quiz.py`, `tests/test_memory_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 17 | association_quiz | feat/event-association-quiz | abe1509c | `services/association_quiz.py`, `scripts/build_association_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 18 | missing_letters | feat/event-missing-letters | abe1509c | clean (only stray `nul` file) | none | BLOCKED — no content |
+| 19 | speed_typing | feat/event-speed-typing | abe1509c | `services/speed_typing.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 20 | word_chain | feat/event-word-chain | abe1509c | clean | none | BLOCKED — no content |
+| 21 | translation_quiz | feat/event-translation-quiz | abe1509c | `services/translation_quiz.py` (untracked) | none | BLOCKED — no PR/SHA |
+| 22 | riddle_quiz | feat/event-riddle-quiz | abe1509c | clean | none | BLOCKED — no content |
+| 23 | closest_guess | feat/event-closest-guess | abe1509c | clean | none | BLOCKED — no content |
+
+Minimum per game (ТЗ): ready catalog(s) with stable unique IDs, minimum unique
+entries per prompt spec, difficulty distribution, RU/EN/KK alias accuracy,
+provenance/rights manifest for media, reproducible generator where procedural,
+negative-answer coverage, exact PR SHA. **None met — 0/23 PASS, 23 BLOCKED.**
+
+## 4. Defects register
+
+| ID | File/Location | Severity | Description |
+|----|---------------|----------|-------------|
+| A-01 | repo-wide | P0 (process) | No committed Foundation SHA / no EVENT_EXTENSION_CONTRACT.md — audit criteria not frozen; all game audits blocked |
+| A-02 | `tournament-draft-bot-main` worktree | P2 | `services/plot_guess.py` untracked on `feat/event-freefire-quiz` — likely session-04 leftover; risks wrong-branch commit by integrator |
+| A-03 | all `feat/event-*` branches | P0 (process) | 0 commits ahead of base, nothing pushed — no auditable PR SHAs exist yet |
+
+No content defects can be assigned yet: there is no submitted catalog to check.
+
+## 5. Re-audit triggers & procedure for next run
+
+For each game PR, on its exact head SHA:
+
+```
+python tools/audit/audit_event_catalog.py <new catalog.json> [...]
+python tools/audit/audit_event_catalog.py --manifest <media_manifest.json> --root <assets_dir>
+python tools/audit/audit_event_catalog.py --scan <dir-with-new-catalogs>
+```
+
+Then manual pass: fact/alias spot-checks (flag Free Fire items by version/date),
+rights verification for every media asset (source ≠ permission), ambiguous-item
+review, and cross-game duplicate check on the integration HEAD. Any game that
+cannot reach its ТЗ minimum or confirm rights → BLOCKED, never PASS.
+
+Integration HEAD re-check (after agent 24 merges): re-run `--scan` over the
+merged `content/events/` plus a cross-catalog duplicate pass (the validator's
+per-file checks do not dedupe *across* files — a follow-up `--scan-all` mode or
+manual diff of normalized answers/prompts across games is required; noted as a
+tooling gap, P2).
