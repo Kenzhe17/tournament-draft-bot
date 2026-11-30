@@ -321,3 +321,32 @@ def test_choose_start_never_dead_ends_immediately():
         assert word is not None
         st = wc.initial_state(dictionary, word)
         assert not st.is_dead_end
+
+
+# ------------------------------------------------------------- UI payload
+
+def test_ui_active_and_final_payloads():
+    from services import word_chain_ui as ui
+
+    words = ["сад", "дом", "мед"]
+    st = _state(words)
+    st, _ = _play(st, [(1, "дом", 1.0), (2, "мед", 3.0)])
+    active = ui.active_text(st, "100 монет", 1700000000,
+                            slowmode_applied=True)
+    assert active["title"].startswith("🔗")
+    assert active["required_letter"] == "Д"
+    assert active["last_word"] == "мед"
+    assert active["move_count"] == 2
+    assert active["players"] == 2
+    assert "<@1>" in active["leaderboard"][0]
+    assert "5 сек" in active["meta"]
+
+    out = wc.compute_outcome(st, payout=100, prize_type="coins")
+    final = ui.final_text(st, out, reward_label="100 монет",
+                          elapsed=12.34)
+    assert final["winner"] == "<@1>"
+    assert final["reward"] == "100 монет"
+    assert "12,3" in final["elapsed"]
+
+    empty = ui.final_text(_state(words), wc.compute_outcome(_state(words)))
+    assert empty["winner"] is None
