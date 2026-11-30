@@ -1,0 +1,6400 @@
+{
+  "game": "association_quiz",
+  "locale": "ru",
+  "schema_version": 1,
+  "content_version": "2026-11-30.aq1",
+  "entries": [
+    {
+      "id": "aq_cdc23102c09b92f4",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "ливень",
+        "небо",
+        "складной"
+      ],
+      "answer": "зонт",
+      "accepted": [
+        "зонт",
+        "зонтик"
+      ],
+      "explanation": "Дождь и небо — типичная ситуация, складной механизм — конструктивная черта.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_53a3fac10d7bf908",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "вода",
+        "кипяток",
+        "свисток"
+      ],
+      "answer": "чайник",
+      "accepted": [
+        "чайник"
+      ],
+      "explanation": "Чай — назначение, кипяток — рабочая среда, свисток — характерный сигнал.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fe900b5ea78f7c05",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "сон",
+        "мягкая",
+        "постель"
+      ],
+      "answer": "подушка",
+      "accepted": [
+        "подушка"
+      ],
+      "explanation": "Сон — использование, мягкость — материал, постель — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6f1fc3ad4f7a9ff8",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "отражение",
+        "стекло",
+        "рама"
+      ],
+      "answer": "зеркало",
+      "accepted": [
+        "зеркало"
+      ],
+      "explanation": "Отражение — функция, стекло — материал, рама — корпус.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_47fae8fecdfe3e36",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "время",
+        "стрелки",
+        "циферблат"
+      ],
+      "answer": "часы",
+      "accepted": [
+        "часы",
+        "часики"
+      ],
+      "explanation": "Время — измеряемая величина, стрелки и циферблат — элементы.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7cc70adfb9ae11e7",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "замок",
+        "дверь",
+        "бородка"
+      ],
+      "answer": "ключ",
+      "accepted": [
+        "ключ"
+      ],
+      "explanation": "Замок — пара, дверь — объект, бородка — рабочая часть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b4d628c5b6540cba",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "страницы",
+        "чтение",
+        "обложка"
+      ],
+      "answer": "книга",
+      "accepted": [
+        "книга"
+      ],
+      "explanation": "Страницы — состав, чтение — занятие, обложка — защита.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a03dff4f6e52db0a",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "графит",
+        "письмо",
+        "точить"
+      ],
+      "answer": "карандаш",
+      "accepted": [
+        "карандаш",
+        "карандашик"
+      ],
+      "explanation": "Графит — грифель, письмо — применение, точить — обслуживание.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_bfce4727f3d25681",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "шнурки",
+        "стопы",
+        "пара"
+      ],
+      "answer": "ботинки",
+      "accepted": [
+        "ботинки",
+        "ботинок",
+        "ботиночки"
+      ],
+      "explanation": "Шнурки — застёжка, стопы — носитель, пара — количество.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d0056772c8dfebe3",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "звонок",
+        "экран",
+        "кнопки"
+      ],
+      "answer": "телефон",
+      "accepted": [
+        "телефон",
+        "телефончик"
+      ],
+      "explanation": "Звонок — функция, экран — интерфейс, кнопки — управление.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f4884673d16d3e43",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "суп",
+        "вилка",
+        "черпать"
+      ],
+      "answer": "ложка",
+      "accepted": [
+        "ложка"
+      ],
+      "explanation": "Суп — типичное содержимое, вилка — сосед по прибору, черпать — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ab402978e5dcde2a",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "еда",
+        "стол",
+        "обед"
+      ],
+      "answer": "тарелка",
+      "accepted": [
+        "тарелка"
+      ],
+      "explanation": "Еда — содержимое, стол — место, обед — трапеза.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_8511219bde7125c9",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "стекло",
+        "рама",
+        "вид"
+      ],
+      "answer": "окно",
+      "accepted": [
+        "окно"
+      ],
+      "explanation": "Стекло — материал, рама — корпус, вид — то, что открывается.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_850580158c7a8719",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "свет",
+        "плафон",
+        "люстра"
+      ],
+      "answer": "лампа",
+      "accepted": [
+        "лампа",
+        "лампочка"
+      ],
+      "explanation": "Свет — выдача, плафон — рассеиватель, люстра — потолковый собрат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_43c569f02ec99b0f",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "сидеть",
+        "ножки",
+        "спинка"
+      ],
+      "answer": "стул",
+      "accepted": [
+        "стул"
+      ],
+      "explanation": "Сидеть — функция, ножки — опоры, спинка — поддержка.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_78da2a5ccd6cda64",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "вход",
+        "ручка",
+        "проём"
+      ],
+      "answer": "дверь",
+      "accepted": [
+        "дверь"
+      ],
+      "explanation": "Вход — назначение, ручка — фурнитура, проём — часть стены.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_79984723a2029c04",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "одежда",
+        "полки",
+        "вешалки"
+      ],
+      "answer": "шкаф",
+      "accepted": [
+        "шкаф"
+      ],
+      "explanation": "Одежда — содержимое, полки — уровни, вешалки — крепление.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1c9349d272b646cf",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "вода",
+        "душ",
+        "пена"
+      ],
+      "answer": "ванна",
+      "accepted": [
+        "ванна"
+      ],
+      "explanation": "Вода — наполнение, душ — альтернатива, пена — эффект.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_da686640dcbf5cb1",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "вода",
+        "сушить",
+        "баня"
+      ],
+      "answer": "полотенце",
+      "accepted": [
+        "полотенце",
+        "полотенчик"
+      ],
+      "explanation": "Вода — что вытирает, сушить — функция, баня — типичное место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3b08a538d292e71d",
+      "category": "everyday",
+      "difficulty": "easy",
+      "hints": [
+        "паста",
+        "чистить",
+        "гигиена"
+      ],
+      "answer": "зубная щётка",
+      "accepted": [
+        "зубная щётка"
+      ],
+      "explanation": "Паста — напарник, чистить — действие, гигиена — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_faae4fb6e470fff8",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "гладить",
+        "пар",
+        "подошва"
+      ],
+      "answer": "утюг",
+      "accepted": [
+        "утюг"
+      ],
+      "explanation": "Гладить — функция, пар — рабочий фактор, подошва — рабочая плоскость.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b3f09a71225e24bb",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "ковёр",
+        "всасывать",
+        "шланг"
+      ],
+      "answer": "пылесос",
+      "accepted": [
+        "пылесос"
+      ],
+      "explanation": "Ковёр — типичная поверхность, всасывать — принцип, шланг — магистраль.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_867637a385cfe6e2",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "мороз",
+        "продукты",
+        "камера"
+      ],
+      "answer": "холодильник",
+      "accepted": [
+        "холодильник"
+      ],
+      "explanation": "Холод — принцип, продукты — содержимое, морозилка — камера.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_07262464ed80eed1",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "разогрев",
+        "волны",
+        "кухня"
+      ],
+      "answer": "микроволновка",
+      "accepted": [
+        "микроволновка",
+        "микроволновка печь"
+      ],
+      "explanation": "Разогрев — функция, волны — принцип, кухня — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9ac2afd36ae64f3f",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "волосы",
+        "горячий воздух",
+        "сушить"
+      ],
+      "answer": "фен",
+      "accepted": [
+        "фен"
+      ],
+      "explanation": "Волосы — объект, горячий воздух — поток, сушить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e58f9f1f1646947f",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "граммы",
+        "баланс",
+        "взвешивать"
+      ],
+      "answer": "весы",
+      "accepted": [
+        "весы"
+      ],
+      "explanation": "Граммы — единица, баланс — принцип, взвешивать — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_cf3471d855f8a1bf",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "градусы",
+        "температура",
+        "ртуть"
+      ],
+      "answer": "термометр",
+      "accepted": [
+        "термометр"
+      ],
+      "explanation": "Градусы — шкала, температура — величина, ртуть — индикатор.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_427b9d0ecdb4dd9f",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "резать",
+        "лезвия",
+        "кольца"
+      ],
+      "answer": "ножницы",
+      "accepted": [
+        "ножницы",
+        "ножницы для ногтей"
+      ],
+      "explanation": "Резать — функция, лезвия — рабочие части, кольца — ручки.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dda4418f303ee13f",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "скобы",
+        "бумага",
+        "скрепить"
+      ],
+      "answer": "степлер",
+      "accepted": [
+        "степлер"
+      ],
+      "explanation": "Скобы — расходник, бумага — материал, скрепить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9d70d7310e71528c",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "липкий",
+        "упаковать",
+        "отрезать"
+      ],
+      "answer": "скотч",
+      "accepted": [
+        "скотч",
+        "клейкая лента"
+      ],
+      "explanation": "Липкий — свойство, упаковать — применение, отрезать — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_08460bb6078749bd",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "темнота",
+        "луч",
+        "батарейки"
+      ],
+      "answer": "фонарик",
+      "accepted": [
+        "фонарик",
+        "фонарь"
+      ],
+      "explanation": "Темнота — условие, луч — выдача, батарейки — питание.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dbeba3ea97489471",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "батарея",
+        "кабель",
+        "розетка"
+      ],
+      "answer": "зарядка",
+      "accepted": [
+        "зарядка",
+        "зарядное устройство"
+      ],
+      "explanation": "Батарея — объект, кабель — проводник, розетка — источник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ea25acc5b288c94b",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "вилка",
+        "сеть",
+        "двести двадцать"
+      ],
+      "answer": "розетка",
+      "accepted": [
+        "розетка"
+      ],
+      "explanation": "Вилка — пар, сеть — источник, двести двадцать — напряжение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_159333354f80bf24",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "свет",
+        "щелчок",
+        "стена"
+      ],
+      "answer": "выключатель",
+      "accepted": [
+        "выключатель"
+      ],
+      "explanation": "Свет — объект, щелчок — звук, стена — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_691b21989d8d56f6",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "металл",
+        "зазубрины",
+        "затачивать"
+      ],
+      "answer": "напильник",
+      "accepted": [
+        "напильник",
+        "файл"
+      ],
+      "explanation": "Металл — материал, зазубрины — поверхность, затачивать — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c94b68352d071f1a",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "гвозди",
+        "удар",
+        "рукоять"
+      ],
+      "answer": "молоток",
+      "accepted": [
+        "молоток"
+      ],
+      "explanation": "Гвозди — типичная цель, удар — действие, рукоять — часть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_064a75305f01ab62",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "винты",
+        "шлиц",
+        "крутить"
+      ],
+      "answer": "отвёртка",
+      "accepted": [
+        "отвёртка",
+        "отвертка"
+      ],
+      "explanation": "Винты — объект, шлиц — наконечник, крутить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dec8bae51dbdf9ee",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "провода",
+        "кусачки",
+        "электрик"
+      ],
+      "answer": "пассатижи",
+      "accepted": [
+        "пассатижи"
+      ],
+      "explanation": "Провода — объект, кусачки — функция, электрик — пользователь.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ca52f0b87f1ece31",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "нить",
+        "ушко",
+        "острая"
+      ],
+      "answer": "игла",
+      "accepted": [
+        "игла"
+      ],
+      "explanation": "Нить — спутник, ушко — отверстие, острая — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_245bb723df1736df",
+      "category": "everyday",
+      "difficulty": "medium",
+      "hints": [
+        "палец",
+        "шитьё",
+        "металл"
+      ],
+      "answer": "напёрсток",
+      "accepted": [
+        "напёрсток",
+        "напальник"
+      ],
+      "explanation": "Палец — защита, шитьё — занятие, металл — материал.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_99b4cc9c9704b427",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "ошибки",
+        "стереть",
+        "резинка"
+      ],
+      "answer": "ластик",
+      "accepted": [
+        "ластик",
+        "ластик для карандаша"
+      ],
+      "explanation": "Ошибки — что убирает, стереть — действие, резинка — материал.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_52a3d042086e0a34",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "стружка",
+        "грифель",
+        "точить"
+      ],
+      "answer": "точилка",
+      "accepted": [
+        "точилка"
+      ],
+      "explanation": "Стружка — отход, грифель — точимый материал, точить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_74f73fc0bd15efef",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "чтение",
+        "страница",
+        "между страницами"
+      ],
+      "answer": "закладка",
+      "accepted": [
+        "закладка"
+      ],
+      "explanation": "Чтение — занятие, страница — место, между страницами — положение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_312c3a4e6cc3ab9b",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "утро",
+        "звонок",
+        "подъём"
+      ],
+      "answer": "будильник",
+      "accepted": [
+        "будильник"
+      ],
+      "explanation": "Утро — время, звонок — сигнал, подъём — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_931ec1a7b2fa5b12",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "пол",
+        "мягкий",
+        "грязь"
+      ],
+      "answer": "ковёр",
+      "accepted": [
+        "ковёр",
+        "коврик"
+      ],
+      "explanation": "Пол — основание, мягкий — свойство, грязь — что скрывает.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_14c3fb13c2a98089",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "пол",
+        "мыть",
+        "тряпка"
+      ],
+      "answer": "швабра",
+      "accepted": [
+        "швабра"
+      ],
+      "explanation": "Пол — объект уборки, мыть — действие, тряпка — рабочая часть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_cb8413b3f4f44b73",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "вода",
+        "грязь",
+        "ручка"
+      ],
+      "answer": "ведро",
+      "accepted": [
+        "ведро"
+      ],
+      "explanation": "Вода — содержимое, грязь — задача, ручка — часть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e02ecaca44f13d19",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "мусор",
+        "подмести",
+        "лопатка"
+      ],
+      "answer": "совок",
+      "accepted": [
+        "совок"
+      ],
+      "explanation": "Мусор — объект, подмести — действие, лопатка — родня.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ec1407369d53f3a2",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "прутья",
+        "мести",
+        "двор"
+      ],
+      "answer": "метла",
+      "accepted": [
+        "метла"
+      ],
+      "explanation": "Прутья — материал, мести — действие, двор — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_648ec58bff6ff8e0",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "глажка",
+        "утюг",
+        "складная"
+      ],
+      "answer": "гладильная доска",
+      "accepted": [
+        "гладильная доска",
+        "гладильная доска для утюга"
+      ],
+      "explanation": "Глажка — занятие, утюг — инструмент, складная — конструкция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1315b40deddfcf82",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "жарить",
+        "масло",
+        "блины"
+      ],
+      "answer": "сковорода",
+      "accepted": [
+        "сковорода",
+        "сковородка"
+      ],
+      "explanation": "Жарить — способ готовки, масло — среда, блины — блюдо.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_31199a73b0d49fb4",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "варить",
+        "крышка",
+        "суп"
+      ],
+      "answer": "кастрюля",
+      "accepted": [
+        "кастрюля",
+        "кастрюлька"
+      ],
+      "explanation": "Варить — способ готовки, крышка — часть, суп — содержимое.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7d997187e1d172fb",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "макароны",
+        "вода",
+        "дырочки"
+      ],
+      "answer": "дуршлаг",
+      "accepted": [
+        "дуршлаг"
+      ],
+      "explanation": "Макароны — типичное содержимое, вода — среда, дырочки — строение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_03dad917ca4704e5",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "фарш",
+        "решётка",
+        "прокручивать"
+      ],
+      "answer": "мясорубка",
+      "accepted": [
+        "мясорубка"
+      ],
+      "explanation": "Фарш — продукт, решётка — рабочая часть, прокручивать — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0a1309902477afe6",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "хлеб",
+        "румянец",
+        "ячейки"
+      ],
+      "answer": "тостер",
+      "accepted": [
+        "тостер",
+        "тостер для хлеба"
+      ],
+      "explanation": "Хлеб — объект, румянец — результат, ячейки — число.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_78b1be82bc2594cf",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "утро",
+        "эспрессо",
+        "зерно"
+      ],
+      "answer": "кофеварка",
+      "accepted": [
+        "кофеварка"
+      ],
+      "explanation": "Кофе — напиток, утро — время, эспрессо — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9924a33114d70e02",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "ящики",
+        "бельё",
+        "мебель"
+      ],
+      "answer": "комод",
+      "accepted": [
+        "комод"
+      ],
+      "explanation": "Ящики — секции, бельё — содержимое, мебель — категория.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_691be46f3b5566b9",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "сидеть",
+        "мягкий",
+        "маленький"
+      ],
+      "answer": "пуф",
+      "accepted": [
+        "пуф",
+        "пуфик"
+      ],
+      "explanation": "Сидеть — функция, мягкий — свойство, маленький — размер.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_205c55f913fe0914",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "свет",
+        "тёплый",
+        "плафон"
+      ],
+      "answer": "абажур",
+      "accepted": [
+        "абажур"
+      ],
+      "explanation": "Свет — выдача, тёплый — оттенок, плафон — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3b33c2d352ed3299",
+      "category": "everyday",
+      "difficulty": "hard",
+      "hints": [
+        "стирка",
+        "барабан",
+        "бельё"
+      ],
+      "answer": "стиральная машина",
+      "accepted": [
+        "стиральная машина",
+        "стиралка"
+      ],
+      "explanation": "Стирка — процесс, барабан — рабочая камера, бельё — объект.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ea8768929eea352c",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "ствол",
+        "листья",
+        "кора"
+      ],
+      "answer": "дерево",
+      "accepted": [
+        "дерево"
+      ],
+      "explanation": "Ствол — основание, листья — крона, кора — покров.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6ebc1970f122b8d8",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "лепестки",
+        "нектар",
+        "букет"
+      ],
+      "answer": "цветок",
+      "accepted": [
+        "цветок"
+      ],
+      "explanation": "Лепестки — части, нектар — награда, букет — сбор.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_2edcc3693f970e02",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "дерево",
+        "жёлтый",
+        "осень"
+      ],
+      "answer": "лист",
+      "accepted": [
+        "лист"
+      ],
+      "explanation": "Дерево — хозяин, жёлтый — осенний цвет, осень — сезон.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_eb8d7a4df1dbbcab",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "дерево",
+        "обрезать",
+        "птицы"
+      ],
+      "answer": "ветка",
+      "accepted": [
+        "ветка"
+      ],
+      "explanation": "Дерево — часть целого, обрезать — действие, птицы — жильцы.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fccf53fff63b5a04",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "подземный",
+        "растение",
+        "якорь"
+      ],
+      "answer": "корень",
+      "accepted": [
+        "корень"
+      ],
+      "explanation": "Подземный — расположение, растение — хозяин, якорь — функция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e59382e18568dc44",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "течение",
+        "берег",
+        "впадает"
+      ],
+      "answer": "река",
+      "accepted": [
+        "река"
+      ],
+      "explanation": "Течение — движение, берег — граница, впадает — завершение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9085d52a9294f5dc",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "вода",
+        "берег",
+        "купание"
+      ],
+      "answer": "озеро",
+      "accepted": [
+        "озеро"
+      ],
+      "explanation": "Вода — наполнение, берег — граница, купание — занятие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d1f2b54369d8eed2",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "вода",
+        "соль",
+        "корабли"
+      ],
+      "answer": "море",
+      "accepted": [
+        "море"
+      ],
+      "explanation": "Вода — наполнение, соль — состав, корабли — трафик.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_358d52bce42d8802",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "вершина",
+        "склон",
+        "восхождение"
+      ],
+      "answer": "гора",
+      "accepted": [
+        "гора"
+      ],
+      "explanation": "Вершина — пик, склон — сторона, восхождение — занятие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f1b6a68cf1ce6fa1",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "деревья",
+        "грибы",
+        "тропа"
+      ],
+      "answer": "лес",
+      "accepted": [
+        "лес"
+      ],
+      "explanation": "Деревья — состав, грибы — находка, тропа — путь.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_86024da5edaa0795",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "капли",
+        "туча",
+        "зонт"
+      ],
+      "answer": "дождь",
+      "accepted": [
+        "дождь"
+      ],
+      "explanation": "Капли — форма, туча — источник, зонт — защита.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a577e296f96a7b23",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "зима",
+        "белый",
+        "метель"
+      ],
+      "answer": "снег",
+      "accepted": [
+        "снег"
+      ],
+      "explanation": "Зима — сезон, белый — цвет, метель — усиление.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_478c6917317cd7a5",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "воздух",
+        "флюгер",
+        "свист"
+      ],
+      "answer": "ветер",
+      "accepted": [
+        "ветер"
+      ],
+      "explanation": "Воздух — среда, флюгер — индикатор, свист — звук.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d45e3869f7549bb5",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "небо",
+        "дождь",
+        "серая"
+      ],
+      "answer": "туча",
+      "accepted": [
+        "туча"
+      ],
+      "explanation": "Небо — место, дождь — следствие, серая — цвет.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c8779e1683bf912d",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "цвета",
+        "дождь",
+        "спектр"
+      ],
+      "answer": "радуга",
+      "accepted": [
+        "радуга"
+      ],
+      "explanation": "Цвета — состав, дождь — условие, спектр — физика.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d89387e44bdc2973",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "свет",
+        "жара",
+        "лучи"
+      ],
+      "answer": "солнце",
+      "accepted": [
+        "солнце"
+      ],
+      "explanation": "Свет — выдача, жара — эффект, лучи — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_8c29b56f7fea0370",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "ночь",
+        "спутник",
+        "фазы"
+      ],
+      "answer": "луна",
+      "accepted": [
+        "луна"
+      ],
+      "explanation": "Ночь — время, спутник — статус, фазы — изменение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_4c60a249c7b8dde8",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "небо",
+        "свет",
+        "падающая"
+      ],
+      "answer": "звезда",
+      "accepted": [
+        "звезда"
+      ],
+      "explanation": "Небо — место, свет — выдача, падающая — явление.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d5207e6d4d1c124c",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "облака",
+        "птицы",
+        "горизонт"
+      ],
+      "answer": "небо",
+      "accepted": [
+        "небо"
+      ],
+      "explanation": "Облака — жители, птицы — полёт, горизонт — граница.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7a1d349539a103d7",
+      "category": "nature",
+      "difficulty": "easy",
+      "hints": [
+        "лужайка",
+        "зелёная",
+        "косить"
+      ],
+      "answer": "трава",
+      "accepted": [
+        "трава"
+      ],
+      "explanation": "Лужайка — место, зелёная — цвет, косить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_db323808221d8c9a",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "твёрдый",
+        "скала",
+        "бросить"
+      ],
+      "answer": "камень",
+      "accepted": [
+        "камень",
+        "камешек"
+      ],
+      "explanation": "Твёрдый — свойство, скала — крупный собрат, бросить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_bc56856f1899329e",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "пляж",
+        "сыпучий",
+        "замок"
+      ],
+      "answer": "песок",
+      "accepted": [
+        "песок"
+      ],
+      "explanation": "Пляж — место, сыпучий — свойство, замок — постройка.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c614de3732239605",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "гончар",
+        "лепить",
+        "земля"
+      ],
+      "answer": "глина",
+      "accepted": [
+        "глина"
+      ],
+      "explanation": "Гончар — мастер, лепить — действие, земля — основа.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a65861f75b53648f",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "река",
+        "море",
+        "отдых"
+      ],
+      "answer": "берег",
+      "accepted": [
+        "берег"
+      ],
+      "explanation": "Река — сосед, море — сосед, отдых — занятие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1eb60e8342c302fa",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "море",
+        "гребень",
+        "прибой"
+      ],
+      "answer": "волна",
+      "accepted": [
+        "волна"
+      ],
+      "explanation": "Море — источник, гребень — форма, прибой — завершение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d3a1e85648149f93",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "вода",
+        "лес",
+        "мелкий"
+      ],
+      "answer": "ручей",
+      "accepted": [
+        "ручей"
+      ],
+      "explanation": "Вода — состав, лес — место, мелкий — размер.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_17e47bfe0054121b",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "скала",
+        "вода",
+        "падение"
+      ],
+      "answer": "водопад",
+      "accepted": [
+        "водопад"
+      ],
+      "explanation": "Скала — основание, вода — поток, падение — движение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9b2f8d3c1690d4ca",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "ущелье",
+        "река",
+        "глубокий"
+      ],
+      "answer": "каньон",
+      "accepted": [
+        "каньон"
+      ],
+      "explanation": "Ущелье — родня, река — дно, глубокий — признак.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6a01c8c4dedda217",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "песок",
+        "жара",
+        "верблюд"
+      ],
+      "answer": "пустыня",
+      "accepted": [
+        "пустыня"
+      ],
+      "explanation": "Песок — покрытие, жара — климат, верблюд — житель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e7270e51924c6031",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "север",
+        "мох",
+        "олени"
+      ],
+      "answer": "тундра",
+      "accepted": [
+        "тундра"
+      ],
+      "explanation": "Север — широта, мох — покрытие, олени — жители.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9b845607e0883f5b",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "трава",
+        "простор",
+        "ковыль"
+      ],
+      "answer": "степь",
+      "accepted": [
+        "степь"
+      ],
+      "explanation": "Трава — покрытие, простор — признак, ковыль — растение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dae54c091ed6f120",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "трава",
+        "цветы",
+        "покос"
+      ],
+      "answer": "луг",
+      "accepted": [
+        "луг"
+      ],
+      "explanation": "Трава — покрытие, цветы — украшение, покос — занятие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_bfcdf3cfb94899f6",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "деревья",
+        "берёза",
+        "небольшой"
+      ],
+      "answer": "роща",
+      "accepted": [
+        "роща"
+      ],
+      "explanation": "Деревья — состав, берёза — типичная порода, небольшой — размер.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7c145883996478f3",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "хвоя",
+        "шишки",
+        "бор"
+      ],
+      "answer": "сосна",
+      "accepted": [
+        "сосна"
+      ],
+      "explanation": "Хвоя — листва, шишки — плоды, бор — массив.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_33d58b29f94ebb77",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "жёлудь",
+        "мощный",
+        "лес"
+      ],
+      "answer": "дуб",
+      "accepted": [
+        "дуб"
+      ],
+      "explanation": "Жёлудь — плод, мощный — облик, лес — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1bd1ef50d0b3fed1",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "белая",
+        "кора",
+        "серёжки"
+      ],
+      "answer": "берёза",
+      "accepted": [
+        "берёза"
+      ],
+      "explanation": "Белая — кора, серёжки — цветы, плачет — смола.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c2dbcdb9338738cc",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "листья",
+        "сироп",
+        "семена"
+      ],
+      "answer": "клён",
+      "accepted": [
+        "клён",
+        "клен"
+      ],
+      "explanation": "Листья — форма, сироп — продукт, семена — вертолётики.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ecd0f3bc7080492d",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "хвоя",
+        "иголки",
+        "Новый год"
+      ],
+      "answer": "ель",
+      "accepted": [
+        "ель"
+      ],
+      "explanation": "Хвоя — листва, иголки — листья, Новый год — праздник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_18c5756c9aee6917",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "дерево",
+        "белка",
+        "тёмное"
+      ],
+      "answer": "дупло",
+      "accepted": [
+        "дупло"
+      ],
+      "explanation": "Дерево — хозяин, белка — жилец, тёмное — свойство.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0462e3d3b0b18fd0",
+      "category": "nature",
+      "difficulty": "medium",
+      "hints": [
+        "ель",
+        "сосна",
+        "чешуя"
+      ],
+      "answer": "шишка",
+      "accepted": [
+        "шишка"
+      ],
+      "explanation": "Ель — дерево, сосна — дерево, чешуя — строение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7b6375132b9b4148",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "лёд",
+        "полярный",
+        "язык"
+      ],
+      "answer": "ледник",
+      "accepted": [
+        "ледник"
+      ],
+      "explanation": "Лёд — состав, полярный — место, язык — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_5106521bbbf9dd90",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "лава",
+        "кратер",
+        "дым"
+      ],
+      "answer": "вулкан",
+      "accepted": [
+        "вулкан"
+      ],
+      "explanation": "Лава — извержение, кратер — вершина, дым — знак.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9433e91dc8113f5a",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "горячий",
+        "фонтан",
+        "вода"
+      ],
+      "answer": "гейзер",
+      "accepted": [
+        "гейзер"
+      ],
+      "explanation": "Горячий — температура, фонтан — форма, вода — выброс.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e6001150659e3fe0",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "песок",
+        "ветер",
+        "пустыня"
+      ],
+      "answer": "дюна",
+      "accepted": [
+        "дюна"
+      ],
+      "explanation": "Песок — материал, ветер — строитель, пустыня — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_53c6ed0aadec6824",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "снег",
+        "гора",
+        "сход"
+      ],
+      "answer": "лавина",
+      "accepted": [
+        "лавина"
+      ],
+      "explanation": "Снег — масса, гора — склон, сход — событие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_455afd7496728ed7",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "пустыня",
+        "пальмы",
+        "вода"
+      ],
+      "answer": "оазис",
+      "accepted": [
+        "оазис"
+      ],
+      "explanation": "Пустыня — окружение, пальмы — растения, вода — дар.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_29ef8b1f3f1c7e75",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "солнце",
+        "луна",
+        "тень"
+      ],
+      "answer": "затмение",
+      "accepted": [
+        "затмение"
+      ],
+      "explanation": "Солнце — источник, луна — заслонка, тень — эффект.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_98f3f6a7fb208efe",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "лес",
+        "влажный",
+        "ковёр"
+      ],
+      "answer": "мох",
+      "accepted": [
+        "мох"
+      ],
+      "explanation": "Лес — место, влажный — среда, ковёр — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6101e653c70d6b13",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "мох",
+        "кора",
+        "серый"
+      ],
+      "answer": "лишайник",
+      "accepted": [
+        "лишайник"
+      ],
+      "explanation": "Мох — родня, кора — субстрат, серый — цвет.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_cbba94fc47310fa8",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "море",
+        "риф",
+        "полип"
+      ],
+      "answer": "коралл",
+      "accepted": [
+        "коралл"
+      ],
+      "explanation": "Море — место, риф — структура, полип — строитель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a782f2b7bc6a89de",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "вода",
+        "зелёная",
+        "море"
+      ],
+      "answer": "водоросль",
+      "accepted": [
+        "водоросль",
+        "водоросли"
+      ],
+      "explanation": "Вода — среда, зелёная — цвет, море — дом.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b56e74abc9475771",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "щупальца",
+        "море",
+        "жгучая"
+      ],
+      "answer": "медуза",
+      "accepted": [
+        "медуза",
+        "медузка"
+      ],
+      "explanation": "Щупальца — органы, море — среда, жгучая — защита.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6213045dc14fc73f",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "цветок",
+        "насекомые",
+        "опыление"
+      ],
+      "answer": "пыльца",
+      "accepted": [
+        "пыльца"
+      ],
+      "explanation": "Цветок — источник, насекомые — переносчики, опыление — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b2cde0b3ef70c7c9",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "гриб",
+        "папоротник",
+        "размножение"
+      ],
+      "answer": "спора",
+      "accepted": [
+        "спора",
+        "споры"
+      ],
+      "explanation": "Гриб — источник, папоротник — источник, размножение — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c87d8700e96fda2c",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "жарко",
+        "пальмы",
+        "экватор"
+      ],
+      "answer": "тропики",
+      "accepted": [
+        "тропики",
+        "тропический пояс"
+      ],
+      "explanation": "Жарко — климат, пальмы — растения, экватор — широта.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9fee5795194296d9",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "африка",
+        "трава",
+        "высокая трава"
+      ],
+      "answer": "саванна",
+      "accepted": [
+        "саванна"
+      ],
+      "explanation": "Африка — континент, трава — покрытие, высокая трава — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_4207f49552e0d79c",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "лес",
+        "хвойный",
+        "Сибирь"
+      ],
+      "answer": "тайга",
+      "accepted": [
+        "тайга"
+      ],
+      "explanation": "Лес — тип, хвойный — породы, Сибирь — регион.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_642eeb99f5bf9370",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "широта",
+        "ноль",
+        "жаркий пояс"
+      ],
+      "answer": "экватор",
+      "accepted": [
+        "экватор"
+      ],
+      "explanation": "Широта — параметр, ноль — значение, жаркий пояс — зона.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c7565c051694202b",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "Норвегия",
+        "скалы",
+        "вода"
+      ],
+      "answer": "фьорд",
+      "accepted": [
+        "фьорд",
+        "фьорды"
+      ],
+      "explanation": "Норвегия — страна, скалы — берега, вода — залив.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_276b6082f32d89cb",
+      "category": "nature",
+      "difficulty": "hard",
+      "hints": [
+        "река",
+        "рукава",
+        "море"
+      ],
+      "answer": "дельта",
+      "accepted": [
+        "дельта",
+        "дельта реки"
+      ],
+      "explanation": "Река — источник, рукава — форма, море — приёмник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d17a75540ef72553",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "монитор",
+        "процессор",
+        "программы"
+      ],
+      "answer": "компьютер",
+      "accepted": [
+        "компьютер"
+      ],
+      "explanation": "Монитор — периферия, процессор — сердце, программы — софт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_848a7d6d8dc53018",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "экран",
+        "изображение",
+        "стол"
+      ],
+      "answer": "монитор",
+      "accepted": [
+        "монитор"
+      ],
+      "explanation": "Экран — панель, изображение — вывод, стол — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_37595f9a676d8eee",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "клавиши",
+        "печатать",
+        "буквы"
+      ],
+      "answer": "клавиатура",
+      "accepted": [
+        "клавиатура"
+      ],
+      "explanation": "Клавиши — кнопки, печатать — действие, буквы — знаки.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_147355c76d63a21c",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "курсор",
+        "клик",
+        "колёсико"
+      ],
+      "answer": "мышь",
+      "accepted": [
+        "мышь",
+        "компьютерная мышь"
+      ],
+      "explanation": "Курсор — указатель, клик — действие, колёсико — деталь.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6d5086e0dc9680b0",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "бумага",
+        "печатать",
+        "картридж"
+      ],
+      "answer": "принтер",
+      "accepted": [
+        "принтер"
+      ],
+      "explanation": "Бумага — материал, печатать — действие, картридж — расходник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_5fc93765af4578a1",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "уши",
+        "звук",
+        "провода"
+      ],
+      "answer": "наушники",
+      "accepted": [
+        "наушники",
+        "наушник"
+      ],
+      "explanation": "Уши — орган, звук — сигнал, провода — связь.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e611d61e156d1308",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "Wi-Fi",
+        "интернет",
+        "антенны"
+      ],
+      "answer": "роутер",
+      "accepted": [
+        "роутер"
+      ],
+      "explanation": "Wi-Fi — сеть, интернет — доступ, антенны — детали.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_03ee74ec8db045c6",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "провайдер",
+        "интернет",
+        "диалы"
+      ],
+      "answer": "модем",
+      "accepted": [
+        "модем"
+      ],
+      "explanation": "Провайдер — источник, интернет — связь, диалы — индикаторы.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_85618635e9936b05",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "сенсорный",
+        "палец",
+        "приложения"
+      ],
+      "answer": "планшет",
+      "accepted": [
+        "планшет",
+        "планшетный компьютер"
+      ],
+      "explanation": "Сенсорный — экран, палец — управитель, приложения — софт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_310acc715e4c7fb3",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "переносной",
+        "клавиатура",
+        "батарея"
+      ],
+      "answer": "ноутбук",
+      "accepted": [
+        "ноутбук"
+      ],
+      "explanation": "Переносной — признак, клавиатура — ввод, батарея — питание.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6e3d798b169d643e",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "хранить",
+        "гигабайты",
+        "файлы"
+      ],
+      "answer": "диск",
+      "accepted": [
+        "диск",
+        "жёсткий диск"
+      ],
+      "explanation": "Хранить — функция, гигабайты — ёмкость, файлы — содержимое.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_efc571072f674068",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "папка",
+        "расширение",
+        "документ"
+      ],
+      "answer": "файл",
+      "accepted": [
+        "файл"
+      ],
+      "explanation": "Папка — место, расширение — суффикс, документ — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9c8f170f53c1f3fd",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "файл",
+        "документы",
+        "иконка"
+      ],
+      "answer": "папка",
+      "accepted": [
+        "папка",
+        "компьютерная папка"
+      ],
+      "explanation": "Файл — содержимое, документы — тип, иконка — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e6ab80ab7a834f71",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "софт",
+        "запуск",
+        "окно"
+      ],
+      "answer": "программа",
+      "accepted": [
+        "программа",
+        "приложение"
+      ],
+      "explanation": "Софт — категория, запуск — действие, окно — интерфейс.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_32e104271f2f9f97",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "смартфон",
+        "иконка",
+        "обновление"
+      ],
+      "answer": "приложение",
+      "accepted": [
+        "приложение",
+        "мобильное приложение"
+      ],
+      "explanation": "Смартфон — платформа, иконка — вход, обновление — процесс.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_4f919812dcaf4ccd",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "страница",
+        "браузер",
+        "домен"
+      ],
+      "answer": "сайт",
+      "accepted": [
+        "сайт",
+        "веб-сайт",
+        "сайт в интернете"
+      ],
+      "explanation": "Страница — единица, браузер — просмотр, домен — адрес.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_914a203cfd5116ee",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "секрет",
+        "вход",
+        "символы"
+      ],
+      "answer": "пароль",
+      "accepted": [
+        "пароль"
+      ],
+      "explanation": "Секрет — суть, вход — момент, символы — алфавит.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9e7197e3584c62fd",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "документ",
+        "оцифровать",
+        "луч"
+      ],
+      "answer": "сканер",
+      "accepted": [
+        "сканер"
+      ],
+      "explanation": "Документ — объект, оцифровать — результат, луч — принцип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_cf0faf844c01efdb",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "видео",
+        "звонок",
+        "объектив"
+      ],
+      "answer": "веб-камера",
+      "accepted": [
+        "веб-камера",
+        "вебкамера",
+        "веб камера"
+      ],
+      "explanation": "Видео — сигнал, звонок — применение, объектив — деталь.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_aff8cefe9ba11329",
+      "category": "technology",
+      "difficulty": "easy",
+      "hints": [
+        "заряжать",
+        "вольтаж",
+        "мобильный"
+      ],
+      "answer": "аккумулятор",
+      "accepted": [
+        "аккумулятор",
+        "батарея аккумуляторная"
+      ],
+      "explanation": "Заряжать — действие, вольтаж — параметр, мобильный — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fcf47471e5eb0e87",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "чип",
+        "гигагерцы",
+        "вычисления"
+      ],
+      "answer": "процессор",
+      "accepted": [
+        "процессор",
+        "cpu"
+      ],
+      "explanation": "Чип — форма, гигагерцы — такт, вычисления — функция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c9c525d05bebc066",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "GPU",
+        "игры",
+        "память"
+      ],
+      "answer": "видеокарта",
+      "accepted": [
+        "видеокарта",
+        "видеокарта компьютера"
+      ],
+      "explanation": "GPU — аббревиатура, игры — нагрузка, память — ресурс.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0cd7fc173caee30f",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "кремний",
+        "транзисторы",
+        "миниатюра"
+      ],
+      "answer": "чип",
+      "accepted": [
+        "чип",
+        "микросхема"
+      ],
+      "explanation": "Кремний — материал, транзисторы — элементы, миниатюра — масштаб.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_65fd494daea69d9e",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "три вывода",
+        "переключатель",
+        "полупроводник"
+      ],
+      "answer": "транзистор",
+      "accepted": [
+        "транзистор"
+      ],
+      "explanation": "Три вывода — строение, переключатель — функция, полупроводник — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6616869c5dac3ab0",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "односторонний",
+        "выпрямитель",
+        "кремний"
+      ],
+      "answer": "диод",
+      "accepted": [
+        "диод"
+      ],
+      "explanation": "Односторонний — ток, светодиод — потомок, кремний — материал.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1c230266b0099328",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "заряд",
+        "фарады",
+        "обкладки"
+      ],
+      "answer": "конденсатор",
+      "accepted": [
+        "конденсатор"
+      ],
+      "explanation": "Заряд — хранение, фарады — единица, обкладки — пластины.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_460d053f1b429ec1",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "сопротивление",
+        "ом",
+        "цветные полоски"
+      ],
+      "answer": "резистор",
+      "accepted": [
+        "резистор"
+      ],
+      "explanation": "Сопротивление — параметр, ом — единица, цветные полоски — маркировка.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9591c8f2974e3e4a",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "обмотки",
+        "напряжение",
+        "железо"
+      ],
+      "answer": "трансформатор",
+      "accepted": [
+        "трансформатор"
+      ],
+      "explanation": "Обмотки — катушки, напряжение — преобразование, железо — сердечник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c5d8d4078988d40d",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "автомат",
+        "сервоприводы",
+        "ИИ"
+      ],
+      "answer": "робот",
+      "accepted": [
+        "робот"
+      ],
+      "explanation": "Автомат — принцип, сервоприводы — мышцы, ИИ — мозг.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fb3653be0da3aed0",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "вертолёт",
+        "камеры",
+        "пилот"
+      ],
+      "answer": "дрон",
+      "accepted": [
+        "дрон",
+        "квадрокоптер",
+        "коптер"
+      ],
+      "explanation": "Вертолёт — родня, камеры — нагрузка, пилот — оператор.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_58fe38b22964d603",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "орбита",
+        "Земля",
+        "связь"
+      ],
+      "answer": "спутник",
+      "accepted": [
+        "спутник",
+        "искусственный спутник"
+      ],
+      "explanation": "Орбита — путь, Земля — объект, связь — функция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1a33c3cfbad8da99",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "волны",
+        "самолёт",
+        "экран"
+      ],
+      "answer": "радар",
+      "accepted": [
+        "радар"
+      ],
+      "explanation": "Волны — сигнал, самолёт — объект, экран — отображение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_78f9b11ddc1e36f0",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "данные",
+        "сеть",
+        "стойка"
+      ],
+      "answer": "сервер",
+      "accepted": [
+        "сервер"
+      ],
+      "explanation": "Данные — хранилище, сеть — доступ, стойка — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6f54d03253961eb9",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "шаги",
+        "инструкция",
+        "код"
+      ],
+      "answer": "алгоритм",
+      "accepted": [
+        "алгоритм"
+      ],
+      "explanation": "Шаги — последовательность, инструкция — форма, код — реализация.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9435449165741fcd",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "программа",
+        "строки",
+        "компилятор"
+      ],
+      "answer": "код",
+      "accepted": [
+        "код",
+        "программный код"
+      ],
+      "explanation": "Программа — результат, строки — строки, компилятор — обработчик.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1a18aa924338d4be",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "ошибка",
+        "исправить",
+        "разработчик"
+      ],
+      "answer": "баг",
+      "accepted": [
+        "баг",
+        "глюк"
+      ],
+      "explanation": "Ошибка — суть, исправить — действие, разработчик — искатель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dcc1b50f989fe7f7",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "датчик",
+        "измерять",
+        "экран"
+      ],
+      "answer": "сенсор",
+      "accepted": [
+        "сенсор"
+      ],
+      "explanation": "Датчик — синоним, измерять — функция, экран — телефонный контекст.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e786c00d1da93fee",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "наручные",
+        "шаги",
+        "уведомления"
+      ],
+      "answer": "умные часы",
+      "accepted": [
+        "умные часы",
+        "смарт-часы"
+      ],
+      "explanation": "Наручные — форма, шаги — метрика, уведомления — функция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b67e070887617f5a",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "данные",
+        "хранить",
+        "интернет"
+      ],
+      "answer": "облако",
+      "accepted": [
+        "облако",
+        "облачное хранилище",
+        "cloud"
+      ],
+      "explanation": "Данные — содержимое, хранить — функция, интернет — доступ.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fdf575e50a5e2cd6",
+      "category": "technology",
+      "difficulty": "medium",
+      "hints": [
+        "таблицы",
+        "запросы",
+        "записи"
+      ],
+      "answer": "база данных",
+      "accepted": [
+        "база данных",
+        "бд",
+        "database"
+      ],
+      "explanation": "Таблицы — структура, запросы — доступ, записи — единицы.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_64abb5d3b75c716b",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "код",
+        "машинный",
+        "сборка"
+      ],
+      "answer": "компилятор",
+      "accepted": [
+        "компилятор"
+      ],
+      "explanation": "Код — вход, машинный — выход, сборка — процесс.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b82979fcd57dafd2",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "код",
+        "построчно",
+        "Python"
+      ],
+      "answer": "интерпретатор",
+      "accepted": [
+        "интерпретатор"
+      ],
+      "explanation": "Код — вход, построчно — режим, Python — пример.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_941dbbe503f8b250",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "мнемоники",
+        "процессор",
+        "низкий уровень"
+      ],
+      "answer": "ассемблер",
+      "accepted": [
+        "ассемблер"
+      ],
+      "explanation": "Мнемоники — мнемонические команды, процессор — цель, низкий — уровень.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7192e2cba534ab75",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "баги",
+        "точка останова",
+        "пошагово"
+      ],
+      "answer": "отладчик",
+      "accepted": [
+        "отладчик",
+        "debugger"
+      ],
+      "explanation": "Баги — объект, точка останова — инструмент, пошагово — режим.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_00222d420b4f8b7c",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "ОС",
+        "драйверы",
+        "центральное место"
+      ],
+      "answer": "ядро",
+      "accepted": [
+        "ядро",
+        "операционная система ядро"
+      ],
+      "explanation": "ОС — система, драйверы — соседи, центральное — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fcff33113cae704c",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "вложенность",
+        "push",
+        "вызовы"
+      ],
+      "answer": "стек",
+      "accepted": [
+        "стек",
+        "call stack",
+        "стек вызовов"
+      ],
+      "explanation": "Вложенность — структура, push — операция, вызовы — элементы.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_25b34cc33e288be7",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "FIFO",
+        "первый",
+        "буфер"
+      ],
+      "answer": "очередь",
+      "accepted": [
+        "очередь",
+        "queue"
+      ],
+      "explanation": "FIFO — принцип, первый — порядок, буфер — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_18c0b7bd8dca5131",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "быстро",
+        "память",
+        "повторный доступ"
+      ],
+      "answer": "кэш",
+      "accepted": [
+        "кэш",
+        "cache"
+      ],
+      "explanation": "Быстро — свойство, память — тип, повторный — доступ.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_4a385e1fdc97e8cc",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "дайджест",
+        "уникальность",
+        "таблица"
+      ],
+      "answer": "хэш",
+      "accepted": [
+        "хэш",
+        "hash"
+      ],
+      "explanation": "Дайджест — результат, уникальность — цель, таблица — применение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c5142b9e003df485",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "ключ",
+        "текст",
+        "код"
+      ],
+      "answer": "шифр",
+      "accepted": [
+        "шифр",
+        "шифрование",
+        "cipher"
+      ],
+      "explanation": "Ключ — секрет, текст — объект, дешифровка — обратное.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c7949fe2ff0d250f",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "правила",
+        "HTTP",
+        "сеть"
+      ],
+      "answer": "протокол",
+      "accepted": [
+        "протокол"
+      ],
+      "explanation": "Правила — суть, HTTP — пример, сеть — среда.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_cb419dac90f1dbdb",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "IP",
+        "данные",
+        "маршрутизация"
+      ],
+      "answer": "пакет",
+      "accepted": [
+        "пакет",
+        "сетевой пакет",
+        "data packet"
+      ],
+      "explanation": "IP — адрес, данные — груз, маршрутизация — путь.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_67207a4f22d3d568",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "копия",
+        "восстановить",
+        "диск"
+      ],
+      "answer": "бэкап",
+      "accepted": [
+        "бэкап",
+        "backup",
+        "резервная копия"
+      ],
+      "explanation": "Копия — суть, восстановить — цель, диск — носитель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ea2309629689d4e1",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "версия",
+        "патч",
+        "установка"
+      ],
+      "answer": "апдейт",
+      "accepted": [
+        "апдейт",
+        "обновление",
+        "update"
+      ],
+      "explanation": "Версия — новая, патч — изменения, установка — процесс.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0fc7d4ce479eec0d",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "устройство",
+        "ОС",
+        "совместимость"
+      ],
+      "answer": "драйвер",
+      "accepted": [
+        "драйвер"
+      ],
+      "explanation": "Устройство — объект, ОС — среда, совместимость — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3266c5d7556d6f61",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "устройство",
+        "встроенная",
+        "обновить"
+      ],
+      "answer": "прошивка",
+      "accepted": [
+        "прошивка",
+        "firmware"
+      ],
+      "explanation": "Устройство — объект, встроенная — размещение, обновить — действие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1f1f2182ed30d8ac",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "оператор",
+        "номер",
+        "чип"
+      ],
+      "answer": "сим-карта",
+      "accepted": [
+        "сим-карта",
+        "симка",
+        "sim"
+      ],
+      "explanation": "Оператор — провайдер, номер — привязка, чип — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7a98555cafa28f4c",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "квадрат",
+        "сканировать",
+        "ссылка"
+      ],
+      "answer": "QR-код",
+      "accepted": [
+        "QR-код",
+        "qr код",
+        "куар код"
+      ],
+      "explanation": "Квадрат — форма, сканировать — действие, ссылка — содержимое.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_be3563d3b5441eab",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "быстрая память",
+        "процессор",
+        "переменная"
+      ],
+      "answer": "регистр",
+      "accepted": [
+        "регистр",
+        "cpu регистр",
+        "register"
+      ],
+      "explanation": "Быстрая — память, процессор — место, переменная — аналог.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1700adbf46a03ed7",
+      "category": "technology",
+      "difficulty": "hard",
+      "hints": [
+        "доступ",
+        "сессия",
+        "авторизация"
+      ],
+      "answer": "токен",
+      "accepted": [
+        "токен"
+      ],
+      "explanation": "Доступ — функция, сессия — срок, авторизация — проверка.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_892d5b3b2178e75c",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "мяч",
+        "ворота",
+        "пенальти"
+      ],
+      "answer": "футбол",
+      "accepted": [
+        "футбол"
+      ],
+      "explanation": "Мяч — снаряд, ворота — цель, пенальти — штрафной удар.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_121177f7efe72642",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "мяч",
+        "кольцо",
+        "дриблинг"
+      ],
+      "answer": "баскетбол",
+      "accepted": [
+        "баскетбол"
+      ],
+      "explanation": "Мяч — снаряд, кольцо — цель, дриблинг — ведение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9396a7ce10c8ea7e",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "сетка",
+        "мяч",
+        "подача"
+      ],
+      "answer": "волейбол",
+      "accepted": [
+        "волейбол"
+      ],
+      "explanation": "Сетка — делитель, мяч — снаряд, подача — старт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_61636024148836ff",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "ракетка",
+        "мяч",
+        "сет"
+      ],
+      "answer": "теннис",
+      "accepted": [
+        "теннис"
+      ],
+      "explanation": "Ракетка — инструмент, мяч — снаряд, сет — граница.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_68de8138570f1d3e",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "перчатки",
+        "ринг",
+        "нокаут"
+      ],
+      "answer": "бокс",
+      "accepted": [
+        "бокс"
+      ],
+      "explanation": "Перчатки — защита, ринг — арена, нокаут — исход.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fa7741e60a157e17",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "захват",
+        "ковёр",
+        "борец"
+      ],
+      "answer": "борьба",
+      "accepted": [
+        "борьба"
+      ],
+      "explanation": "Захват — приём, ковёр — покрытие, борец — спортсмен.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a8255f03a7eab387",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "спринт",
+        "дорожка",
+        "финиш"
+      ],
+      "answer": "бег",
+      "accepted": [
+        "бег"
+      ],
+      "explanation": "Спринт — дистанция, дорожка — покрытие, финиш — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_bd1198d2c70afcf3",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "бассейн",
+        "вода",
+        "дорожки"
+      ],
+      "answer": "плавание",
+      "accepted": [
+        "плавание"
+      ],
+      "explanation": "Бассейн — арена, вода — среда, дорожки — разметка",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_deb6e7b1a11eb37a",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "маты",
+        "снаряды",
+        "упражнения"
+      ],
+      "answer": "гимнастика",
+      "accepted": [
+        "гимнастика"
+      ],
+      "explanation": "Маты — покрытие, снаряды — снаряжение, упражнения — суть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_91caa3c28df130f8",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "снег",
+        "склон",
+        "палки"
+      ],
+      "answer": "лыжи",
+      "accepted": [
+        "лыжи",
+        "лыжа"
+      ],
+      "explanation": "Снег — покрытие, склон — место, палки — опора.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_4cfb94067b60db8a",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "лёд",
+        "лезвия",
+        "каток"
+      ],
+      "answer": "коньки",
+      "accepted": [
+        "коньки",
+        "конёк"
+      ],
+      "explanation": "Лёд — покрытие, лезвия — подошва, каток — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_02eaceb7d0197d00",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "бассейн",
+        "мяч",
+        "ворота"
+      ],
+      "answer": "водное поло",
+      "accepted": [
+        "водное поло"
+      ],
+      "explanation": "Бассейн — арена, мяч — снаряд, ворота — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a5e8fcef31bda085",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "мяч",
+        "ворота",
+        "зал"
+      ],
+      "answer": "гандбол",
+      "accepted": [
+        "гандбол"
+      ],
+      "explanation": "Мяч — снаряд, ворота — цель, зал — арена.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_8a4cf786854f496d",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "овальный",
+        "ворота",
+        "пятнадцать"
+      ],
+      "answer": "регби",
+      "accepted": [
+        "регби"
+      ],
+      "explanation": "Овальный — мяч, ворота — цель, пятнадцать — игроков.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_aafbdbb5350c0c90",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "шайба",
+        "клюшка",
+        "ворота"
+      ],
+      "answer": "хоккей",
+      "accepted": [
+        "хоккей"
+      ],
+      "explanation": "Шайба — снаряд, клюшка — инструмент, ворота — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6d1ba3f703d64a56",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "бита",
+        "питчер",
+        "подача"
+      ],
+      "answer": "бейсбол",
+      "accepted": [
+        "бейсбол"
+      ],
+      "explanation": "Бита — инструмент, питчер — подающий, подача — старт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d14b88c56107b0f7",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "лёд",
+        "камень",
+        "щётка"
+      ],
+      "answer": "кёрлинг",
+      "accepted": [
+        "кёрлинг",
+        "керлинг"
+      ],
+      "explanation": "Лёд — покрытие, камень — снаряд, щётка — инструмент.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_337439ef2f964d6e",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "рапира",
+        "шпага",
+        "маска"
+      ],
+      "answer": "фехтование",
+      "accepted": [
+        "фехтование"
+      ],
+      "explanation": "Рапира — оружие, шпага — вид, маска — защита.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_cd5a26f2c70c8d0d",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "мишень",
+        "ружьё",
+        "попадание"
+      ],
+      "answer": "стрельба",
+      "accepted": [
+        "стрельба"
+      ],
+      "explanation": "Мишень — цель, ружьё — инструмент, попадание — результат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_459e58959217a643",
+      "category": "sport",
+      "difficulty": "easy",
+      "hints": [
+        "лунка",
+        "клюшка",
+        "поле"
+      ],
+      "answer": "гольф",
+      "accepted": [
+        "гольф"
+      ],
+      "explanation": "Лунка — цель, клюшка — инструмент, поле — арена.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f0aac6742dd0efc7",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "кимоно",
+        "бросок",
+        "пояс"
+      ],
+      "answer": "дзюдо",
+      "accepted": [
+        "дзюдо"
+      ],
+      "explanation": "Кимоно — форма, бросок — приём, пояс — разряд.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_128af967c11e9ad0",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "борьба",
+        "Россия",
+        "удержание"
+      ],
+      "answer": "самбо",
+      "accepted": [
+        "самбо"
+      ],
+      "explanation": "Борьба — вид, Россия — родина, удержание — приём.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_683a878e4f5bf569",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "кимоно",
+        "кулак",
+        "формы"
+      ],
+      "answer": "карате",
+      "accepted": [
+        "карате"
+      ],
+      "explanation": "Кимоно — форма, кулак — удар, формы — ката.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_4eeee2c30c62c329",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "пинок",
+        "корейский",
+        "пояс"
+      ],
+      "answer": "тхэквондо",
+      "accepted": [
+        "тхэквондо",
+        "таэквондо"
+      ],
+      "explanation": "Пинок — удар, корейский — стиль, пояс — разряд.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_5ec4d13a1d4ef1dd",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "лыжи",
+        "винтовка",
+        "лыжня"
+      ],
+      "answer": "биатлон",
+      "accepted": [
+        "биатлон"
+      ],
+      "explanation": "Лыжи — база, винтовка — оружие, лыжня — трасса.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_51915164333e7677",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "плавание",
+        "велосипед",
+        "бег"
+      ],
+      "answer": "триатлон",
+      "accepted": [
+        "триатлон"
+      ],
+      "explanation": "Плавание — этап, велосипед — этап, бег — этап.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_da919c99401aea0d",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "сорок два",
+        "дистанция",
+        "старт"
+      ],
+      "answer": "марафон",
+      "accepted": [
+        "марафон"
+      ],
+      "explanation": "Сорок два — километров, дистанция — длина, старт — начало.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7722070a6e7b08d5",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "команда",
+        "палочка",
+        "финиш"
+      ],
+      "answer": "эстафета",
+      "accepted": [
+        "эстафета"
+      ],
+      "explanation": "Команда — участники, палочка — передача, финиш — конец.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_29e2931c28776248",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "блины",
+        "стойка",
+        "жим"
+      ],
+      "answer": "штанга",
+      "accepted": [
+        "штанга"
+      ],
+      "explanation": "Блины — диски, стойка — опора, жим — упражнение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_98a44321c8c42a50",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "вис",
+        "подтягивания",
+        "перекладина"
+      ],
+      "answer": "турник",
+      "accepted": [
+        "турник"
+      ],
+      "explanation": "Вис — положение, подтягивания — упражнение, перекладина — суть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f77c966f56220b46",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "снег",
+        "вода",
+        "холм"
+      ],
+      "answer": "трамплин",
+      "accepted": [
+        "трамплин"
+      ],
+      "explanation": "Снег — покрытие, вода — приёмник, холм — конструкция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6e3951732e2b9788",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "золото",
+        "серебро",
+        "бронза"
+      ],
+      "answer": "пьедестал",
+      "accepted": [
+        "пьедестал",
+        "пьедесталы"
+      ],
+      "explanation": "Золото — первое, серебро — второе, бронза — третье.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ea550d52dc091945",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "золото",
+        "олимпиада",
+        "лента"
+      ],
+      "answer": "медаль",
+      "accepted": [
+        "медаль",
+        "медали"
+      ],
+      "explanation": "Золото — высшая, олимпиада — событие, лента — подвес.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f84ea9d26087d094",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "трофей",
+        "победа",
+        "чаша"
+      ],
+      "answer": "кубок",
+      "accepted": [
+        "кубок"
+      ],
+      "explanation": "Трофей — приз, победа — повод, чаша — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a5aac8e48799c4bb",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "свисток",
+        "поле",
+        "решение"
+      ],
+      "answer": "судья",
+      "accepted": [
+        "судья",
+        "рефери"
+      ],
+      "explanation": "Свисток — инструмент, поле — место, решение — функция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0ce26ab39f1ae1af",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "время",
+        "старт",
+        "стоп"
+      ],
+      "answer": "секундомер",
+      "accepted": [
+        "секундомер"
+      ],
+      "explanation": "Время — измерение, старт — начало, стоп — конец.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_8c445df3ba3f5de7",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "раньше",
+        "сигнал",
+        "дисквалификация"
+      ],
+      "answer": "фальстарт",
+      "accepted": [
+        "фальстарт"
+      ],
+      "explanation": "Раньше — нарушение, сигнал — причина, дисквалификация — следствие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_5a885f9e3df6bf86",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "удар",
+        "поражение",
+        "канвас"
+      ],
+      "answer": "нокаут",
+      "accepted": [
+        "нокаут"
+      ],
+      "explanation": "Удар — причина, поражение — итог, канвас — покрытие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7a165042e180937b",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "тайм",
+        "ринг",
+        "счёт"
+      ],
+      "answer": "раунд",
+      "accepted": [
+        "раунд"
+      ],
+      "explanation": "Тайм — период, ринг — место, счёт — итог.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ccc5dcf7d9aef006",
+      "category": "sport",
+      "difficulty": "medium",
+      "hints": [
+        "метание",
+        "ядро",
+        "диск"
+      ],
+      "answer": "снаряд",
+      "accepted": [
+        "снаряд"
+      ],
+      "explanation": "Метание — дисциплина, ядро — вид, диск — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7b6af2928c0ca8ae",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "голы",
+        "один матч",
+        "хоккей"
+      ],
+      "answer": "хет-трик",
+      "accepted": [
+        "хет-трик",
+        "хеттрик"
+      ],
+      "explanation": "Три — число, голы — счёт, хоккей — контекст.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_af4adac15f5576e8",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "равенство",
+        "сет",
+        "решающий"
+      ],
+      "answer": "тай-брейк",
+      "accepted": [
+        "тай-брейк",
+        "тайбрейк"
+      ],
+      "explanation": "Равенство — счёт, сет — теннис, решающий — назначение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b2d7335489d71cc0",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "одиннадцать",
+        "удар",
+        "ворота"
+      ],
+      "answer": "пенальти",
+      "accepted": [
+        "пенальти",
+        "пенальти одиннадцатиметровый"
+      ],
+      "explanation": "Одиннадцать — метров, удар — действие, ворота — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_be3b28b00bbcec5f",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "нарушение",
+        "жёлтая",
+        "свисток"
+      ],
+      "answer": "фол",
+      "accepted": [
+        "фол",
+        "фол в спорте"
+      ],
+      "explanation": "Нарушение — суть, жёлтая — карточка, свисток — сигнал.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0efeb5cc9c619ffd",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "лёд",
+        "санки",
+        "скорость"
+      ],
+      "answer": "скелетон",
+      "accepted": [
+        "скелетон"
+      ],
+      "explanation": "Лёд — покрытие, санки — снаряд, скорость — цель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c59ef86f21914b80",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "лёд",
+        "санки",
+        "экипаж"
+      ],
+      "answer": "бобслей",
+      "accepted": [
+        "бобслей"
+      ],
+      "explanation": "Лёд — покрытие, санки — снаряд, экипаж — команда.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d179b3ed866e53cc",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "снег",
+        "доска",
+        "трамплин"
+      ],
+      "answer": "сноуборд",
+      "accepted": [
+        "сноуборд"
+      ],
+      "explanation": "Снег — покрытие, доска — снаряд, трамплин — конструкция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b61901e4924c253c",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "колёса",
+        "доска",
+        "трюк"
+      ],
+      "answer": "скейтборд",
+      "accepted": [
+        "скейтборд"
+      ],
+      "explanation": "Колёса — деталь, доска — платформа, трюк — элемент.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_20db383c9d0321e6",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "волна",
+        "доска",
+        "океан"
+      ],
+      "answer": "серфинг",
+      "accepted": [
+        "серфинг"
+      ],
+      "explanation": "Волна — покрытие, доска — снаряд, океан — место",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3bf2bc439f0708d9",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "парус",
+        "воздух",
+        "сёрфинг"
+      ],
+      "answer": "кайтсерфинг",
+      "accepted": [
+        "кайтсерфинг"
+      ],
+      "explanation": "Парус — источник, воздух — среда, сёрфинг — база.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f9939abe1dc31904",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "лыжи",
+        "прыжки",
+        "парк"
+      ],
+      "answer": "фрирайд",
+      "accepted": [
+        "фрирайд"
+      ],
+      "explanation": "Лыжи — снаряд, прыжки — элемент, парк — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_40d16490ce65a190",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "группа",
+        "велосипед",
+        "гонка"
+      ],
+      "answer": "пелотон",
+      "accepted": [
+        "пелотон"
+      ],
+      "explanation": "Группа — форма, велосипед — спорт, гонка — событие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_df81aa544f3ddcb9",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "короткая",
+        "быстрая",
+        "забег"
+      ],
+      "answer": "спринт",
+      "accepted": [
+        "спринт"
+      ],
+      "explanation": "Короткая — дистанция, быстрая — темп, забег — формат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_478a08883d253eff",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "преимущество",
+        "старт",
+        "время"
+      ],
+      "answer": "фора",
+      "accepted": [
+        "фора"
+      ],
+      "explanation": "Преимущество — суть, старт — точка, время — мера.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3fcf2d523ee2dda2",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "отстранение",
+        "нарушение",
+        "пожизненный"
+      ],
+      "answer": "дисквалификация",
+      "accepted": [
+        "дисквалификация",
+        "дисквалифицировать"
+      ],
+      "explanation": "Отстранение — мера, нарушение — причина, пожизненный — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1afd7b84e78e29d8",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "запрещённый",
+        "препарат",
+        "скандал"
+      ],
+      "answer": "допинг",
+      "accepted": [
+        "допинг"
+      ],
+      "explanation": "Запрещённый — статус, препарат — форма, скандал — итог.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e9bdb594550299bf",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "гоночный",
+        "машины",
+        "трасса"
+      ],
+      "answer": "автоспорт",
+      "accepted": [
+        "автоспорт"
+      ],
+      "explanation": "Гоночный — тип, машины — снаряды, трасса — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f65b672d75cf8a7e",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "занос",
+        "поворот",
+        "гоночный"
+      ],
+      "answer": "дрифт",
+      "accepted": [
+        "дрифт"
+      ],
+      "explanation": "Занос — движение, поворот — место, гоночный — контекст.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d251734770cb8f56",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "этапы",
+        "грунт",
+        "таймер"
+      ],
+      "answer": "ралли",
+      "accepted": [
+        "ралли"
+      ],
+      "explanation": "Этапы — формат, грунт — покрытие, таймер — контроль.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_93a124dd93ba2346",
+      "category": "sport",
+      "difficulty": "hard",
+      "hints": [
+        "маленький",
+        "гоночный",
+        "трек"
+      ],
+      "answer": "картинг",
+      "accepted": [
+        "картинг"
+      ],
+      "explanation": "Карт — снаряд, маленький — размер, гоночный — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a40386033c12951d",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "ноты",
+        "мелодия",
+        "звук"
+      ],
+      "answer": "музыка",
+      "accepted": [
+        "музыка"
+      ],
+      "explanation": "Ноты — знаки, мелодия — линия, звук — суть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_35e01b795511fd29",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "слова",
+        "мелодия",
+        "куплет"
+      ],
+      "answer": "песня",
+      "accepted": [
+        "песня"
+      ],
+      "explanation": "Слова — текст, мелодия — напев, куплет — часть.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9fa7266304c2d268",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "движения",
+        "музыка",
+        "ритм"
+      ],
+      "answer": "танец",
+      "accepted": [
+        "танец"
+      ],
+      "explanation": "Движения — суть, музыка — сопровождение, ритм — основа.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_abb6fd75dd9a1199",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "холст",
+        "краски",
+        "живопись"
+      ],
+      "answer": "картина",
+      "accepted": [
+        "картина"
+      ],
+      "explanation": "Холст — основа, краски — материал, живопись — искусство.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ef661defe9c72551",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "экспонаты",
+        "выставка",
+        "экскурсия"
+      ],
+      "answer": "музей",
+      "accepted": [
+        "музей"
+      ],
+      "explanation": "Экспонаты — содержимое, выставка — форма, экскурсия — формат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0ed7e1a1e04060cd",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "сцена",
+        "актёры",
+        "спектакль"
+      ],
+      "answer": "театр",
+      "accepted": [
+        "театр"
+      ],
+      "explanation": "Сцена — место, актёры — исполнители, спектакль — продукт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fda77bb2f15c1b5e",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "кино",
+        "кадры",
+        "сценарий"
+      ],
+      "answer": "фильм",
+      "accepted": [
+        "фильм"
+      ],
+      "explanation": "Кино — среда, кадры — единицы, сценарий — основа.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_53544b3cd73d0509",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "пачка",
+        "пируэт",
+        "сцена"
+      ],
+      "answer": "балет",
+      "accepted": [
+        "балет"
+      ],
+      "explanation": "Пачка — костюм, пируэт — движение, сцена — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0b881bc140b05658",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "ария",
+        "певцы",
+        "либретто"
+      ],
+      "answer": "опера",
+      "accepted": [
+        "опера"
+      ],
+      "explanation": "Ария — номер, певцы — исполнители, либретто — текст.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e911b1bd1663cce5",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "клоун",
+        "акробат",
+        "арена"
+      ],
+      "answer": "цирк",
+      "accepted": [
+        "цирк"
+      ],
+      "explanation": "Клоун — артист, акробат — артист, арена — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_1636eede57f37672",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "экспонаты",
+        "галерея",
+        "вернисаж"
+      ],
+      "answer": "выставка",
+      "accepted": [
+        "выставка"
+      ],
+      "explanation": "Экспонаты — предметы, галерея — место, вернисаж — открытие.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fbe04d0bd238e2bf",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "камень",
+        "памятник",
+        "статуя"
+      ],
+      "answer": "скульптура",
+      "accepted": [
+        "скульптура"
+      ],
+      "explanation": "Камень — материал, памятник — форма, статуя — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_449580192df98ef6",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "стена",
+        "краски",
+        "собор"
+      ],
+      "answer": "фреска",
+      "accepted": [
+        "фреска"
+      ],
+      "explanation": "Стена — основа, краски — материал, собор — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ec682c4f382bd683",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "кусочки",
+        "камень",
+        "узор"
+      ],
+      "answer": "мозаика",
+      "accepted": [
+        "мозаика"
+      ],
+      "explanation": "Кусочки — элементы, камень — материал, узор — результат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e260c1a10a7eae39",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "лик",
+        "дерево",
+        "православие"
+      ],
+      "answer": "икона",
+      "accepted": [
+        "икона"
+      ],
+      "explanation": "Лик — образ, дерево — основа, православие — традиция.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_f466313857c17707",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "кадры",
+        "облачка",
+        "персонажи"
+      ],
+      "answer": "комикс",
+      "accepted": [
+        "комикс"
+      ],
+      "explanation": "Кадры — структура, облачка — речь, персонажи — герои.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a491e2b1790a3dfa",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "японский",
+        "комикс",
+        "страницы"
+      ],
+      "answer": "манга",
+      "accepted": [
+        "манга"
+      ],
+      "explanation": "Японский — происхождение, комикс — родня, страницы — чтение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_8e1825ed5f20bad6",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "японский",
+        "мультфильм",
+        "серии"
+      ],
+      "answer": "аниме",
+      "accepted": [
+        "аниме"
+      ],
+      "explanation": "Японский — происхождение, мультфильм — родня, серии — формат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3cd2c413d3c21a10",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "печать",
+        "доска",
+        "оттиск"
+      ],
+      "answer": "гравюра",
+      "accepted": [
+        "гравюра"
+      ],
+      "explanation": "Печать — техника, доска — основа, оттиск — результат.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_2d535c307e7bd354",
+      "category": "culture",
+      "difficulty": "easy",
+      "hints": [
+        "печать",
+        "камень",
+        "репродукция"
+      ],
+      "answer": "литография",
+      "accepted": [
+        "литография"
+      ],
+      "explanation": "Печать — техника, камень — основа, репродукция — продукт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b74e3e9b6da540e0",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "глава",
+        "автор",
+        "сюжет"
+      ],
+      "answer": "роман",
+      "accepted": [
+        "роман"
+      ],
+      "explanation": "Глава — часть, автор — создатель, сюжет — линия.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_3f1bb22fc0b7e39b",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "глава",
+        "рассказ",
+        "средний объём"
+      ],
+      "answer": "повесть",
+      "accepted": [
+        "повесть"
+      ],
+      "explanation": "Глава — часть, рассказ — родня, средний — объём.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_893480946efdbec4",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "новелла",
+        "эпизод",
+        "короткий"
+      ],
+      "answer": "рассказ",
+      "accepted": [
+        "рассказ"
+      ],
+      "explanation": "Новелла — родня, эпизод — содержание, короткий — объём.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a04fba0ae62be7b8",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "стихи",
+        "строки",
+        "большой"
+      ],
+      "answer": "поэма",
+      "accepted": [
+        "поэма"
+      ],
+      "explanation": "Стихи — форма, строки — единицы, большой — объём.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a67b112d673d32e2",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "Крылов",
+        "мораль",
+        "животные"
+      ],
+      "answer": "басня",
+      "accepted": [
+        "басня"
+      ],
+      "explanation": "Крылов — автор, мораль — вывод, животные — герои.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_2f508e4aabb9f081",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "предание",
+        "герой",
+        "фольклор"
+      ],
+      "answer": "легенда",
+      "accepted": [
+        "легенда"
+      ],
+      "explanation": "Предание — родня, герой — фигура, фольклор — среда.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_338edce9efe2499d",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "боги",
+        "Древняя Греция",
+        "сказания"
+      ],
+      "answer": "миф",
+      "accepted": [
+        "миф"
+      ],
+      "explanation": "Боги — фигуры, Древняя Греция — источник, сказания — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d6d1333ee66bbda3",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "волшебство",
+        "герой",
+        "дети"
+      ],
+      "answer": "сказка",
+      "accepted": [
+        "сказка",
+        "сказки"
+      ],
+      "explanation": "Волшебство — признак, герой — фигура, дети — аудитория.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_7e7809fb09fc831e",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "народ",
+        "традиции",
+        "устное творчество"
+      ],
+      "answer": "фольклор",
+      "accepted": [
+        "фольклор"
+      ],
+      "explanation": "Народ — источник, традиции — носитель, устное творчество — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9c4dd65c143b005c",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "клавиши",
+        "чёрное",
+        "рояль"
+      ],
+      "answer": "фортепиано",
+      "accepted": [
+        "фортепиано"
+      ],
+      "explanation": "Клавиши — управление, чёрное — корпус, рояль — вид.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_10bcc78597f86fa7",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "смычок",
+        "струны",
+        "скрипач"
+      ],
+      "answer": "скрипка",
+      "accepted": [
+        "скрипка"
+      ],
+      "explanation": "Смычок — инструмент, струны — источник, скрипач — исполнитель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_029857a3f09e92e4",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "смычок",
+        "большая",
+        "четыре струны"
+      ],
+      "answer": "виолончель",
+      "accepted": [
+        "виолончель"
+      ],
+      "explanation": "Смычок — инструмент, большая — размер, четыре струны — счёт.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e2f3d9bb991d2781",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "струны",
+        "крыло",
+        "небесная"
+      ],
+      "answer": "арфа",
+      "accepted": [
+        "арфа"
+      ],
+      "explanation": "Струны — источник, крыло — форма, небесная — образ.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_eae1ca1eb4495324",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "струны",
+        "аккорды",
+        "медиатор"
+      ],
+      "answer": "гитара",
+      "accepted": [
+        "гитара"
+      ],
+      "explanation": "Струны — источник, аккорды — игра, медиатор — медиатор",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_5d955164eb724521",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "палочки",
+        "ритм",
+        "ударные"
+      ],
+      "answer": "барабан",
+      "accepted": [
+        "барабан"
+      ],
+      "explanation": "Палочки — инструмент, ритм — суть, ударные — семейство",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_34f70adcf9a31893",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "свист",
+        "дыхание",
+        "дерево"
+      ],
+      "answer": "флейта",
+      "accepted": [
+        "флейта"
+      ],
+      "explanation": "Свист — звук, дыхание — источник, дерево — материал.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9dd73879ae1354c4",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "латунь",
+        "джаз",
+        "раструб"
+      ],
+      "answer": "саксофон",
+      "accepted": [
+        "саксофон"
+      ],
+      "explanation": "Латунь — материал, джаз — жанр, раструб — выход.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_40eb5b9c1ab04334",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "меха",
+        "клавиши",
+        "гармонь"
+      ],
+      "answer": "аккордеон",
+      "accepted": [
+        "аккордеон"
+      ],
+      "explanation": "Меха — воздух, клавиши — управление, гармонь — родня.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_77dd7928f397ceeb",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "меха",
+        "клавиши",
+        "походная"
+      ],
+      "answer": "гармонь",
+      "accepted": [
+        "гармонь"
+      ],
+      "explanation": "Меха — воздух, клавиши — управление, походная — тип.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_ab20920f4c0745a8",
+      "category": "culture",
+      "difficulty": "medium",
+      "hints": [
+        "большой",
+        "струны",
+        "низкий регистр"
+      ],
+      "answer": "контрабас",
+      "accepted": [
+        "контрабас"
+      ],
+      "explanation": "Большой — размер, струны — источник, низкий — регистр.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_c147dfd9c7484b87",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "четырнадцать",
+        "Шекспир",
+        "рифма"
+      ],
+      "answer": "сонет",
+      "accepted": [
+        "сонет"
+      ],
+      "explanation": "Четырнадцать — строк, Шекспир — автор, рифма — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_01a2002c38035584",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "грусть",
+        "стихи",
+        "скорбь"
+      ],
+      "answer": "элегия",
+      "accepted": [
+        "элегия"
+      ],
+      "explanation": "Грусть — тон, стихи — форма, скорбь — тема.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d7af02fa46c9db00",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "торжественная",
+        "восхваление",
+        "античность"
+      ],
+      "answer": "ода",
+      "accepted": [
+        "ода"
+      ],
+      "explanation": "Торжественная — тон, восхваление — цель, античность — источник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_fb0119dda904c18d",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "повествование",
+        "стихи",
+        "романтическая"
+      ],
+      "answer": "баллада",
+      "accepted": [
+        "баллада"
+      ],
+      "explanation": "Повествование — суть, стихи — форма, романтическая — стиль.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_660dc42e9b44b921",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "форма",
+        "повтор",
+        "рефрен"
+      ],
+      "answer": "рондо",
+      "accepted": [
+        "рондо"
+      ],
+      "explanation": "Форма — музыка, повтор — принцип, рефрен — элемент",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_b9c8247e37a0d265",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "голоса",
+        "тема",
+        "Бах"
+      ],
+      "answer": "фуга",
+      "accepted": [
+        "фуга"
+      ],
+      "explanation": "Голоса — части, тема — основа, Бах — мастер.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0450e3ad428c74dc",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "оркестр",
+        "части",
+        "Бетховен"
+      ],
+      "answer": "симфония",
+      "accepted": [
+        "симфония"
+      ],
+      "explanation": "Оркестр — исполнители, части — структура, Бетховен — автор.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dd2bdfcc50152b8d",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "музыка",
+        "религиозная",
+        "хор"
+      ],
+      "answer": "оратория",
+      "accepted": [
+        "оратория"
+      ],
+      "explanation": "Музыка — искусство, религиозная — тема, хор — исполнители.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_2c8e4bf203597c83",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "вокал",
+        "хор",
+        "сочинение"
+      ],
+      "answer": "кантата",
+      "accepted": [
+        "кантата"
+      ],
+      "explanation": "Вокал — исполнение, хор — состав, сочинение — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_d4477b9db6fb943e",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "перед",
+        "фортепиано",
+        "Шопен"
+      ],
+      "answer": "прелюдия",
+      "accepted": [
+        "прелюдия"
+      ],
+      "explanation": "Перед — префикс, фортепиано — инструмент, Шопен — автор.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e34df1087dc760cc",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "упражнение",
+        "пальцы",
+        "фортепиано"
+      ],
+      "answer": "этюд",
+      "accepted": [
+        "этюд"
+      ],
+      "explanation": "Упражнение — назначение, пальцы — объект, фортепиано — контекст.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a9d313065b0343ab",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "ноты",
+        "дирижёр",
+        "оркестр"
+      ],
+      "answer": "партитура",
+      "accepted": [
+        "партитура"
+      ],
+      "explanation": "Ноты — содержимое, дирижёр — читатель, оркестр — исполнитель.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_a6c6343f1a4ead7d",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "текст",
+        "опера",
+        "постановка"
+      ],
+      "answer": "либретто",
+      "accepted": [
+        "либретто"
+      ],
+      "explanation": "Текст — содержимое, опера — сцена, постановка — применение.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_e80116be8790907d",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "лёгкая",
+        "пение",
+        "Франция"
+      ],
+      "answer": "оперетта",
+      "accepted": [
+        "оперетта"
+      ],
+      "explanation": "Лёгкая — характер, пение — элемент, Франция — родина.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_13049d3400a50a67",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "слёзы",
+        "конфликт",
+        "сцена"
+      ],
+      "answer": "мелодрама",
+      "accepted": [
+        "мелодрама"
+      ],
+      "explanation": "Слёзы — эмоция, конфликт — сюжет, сцена — место.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_9cb1bdef9a8013e3",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "уродливое",
+        "смешное",
+        "искажение"
+      ],
+      "answer": "гротеск",
+      "accepted": [
+        "гротеск"
+      ],
+      "explanation": "Уродливое — приём, смешное — эффект, искажение — форма.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6a9a4506a5bdc8f8",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "свободный",
+        "стихи",
+        "без рифмы"
+      ],
+      "answer": "верлибр",
+      "accepted": [
+        "верлибр"
+      ],
+      "explanation": "Свободный — принцип, стихи — форма, без рифмы — признак.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_0084564e280cb47e",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "артист",
+        "немой",
+        "жесты"
+      ],
+      "answer": "пантомима",
+      "accepted": [
+        "пантомима"
+      ],
+      "explanation": "Мим — исполнитель, немой — принцип, жесты — язык.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_dd35ccff889631a4",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "эмоции",
+        "искажение",
+        "живопись"
+      ],
+      "answer": "экспрессионизм",
+      "accepted": [
+        "экспрессионизм"
+      ],
+      "explanation": "Эмоции — цель, искажение — приём, стиль — живопись.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    },
+    {
+      "id": "aq_6a37aeecbca30392",
+      "category": "culture",
+      "difficulty": "hard",
+      "hints": [
+        "сны",
+        "абсурд",
+        "Дали"
+      ],
+      "answer": "сюрреализм",
+      "accepted": [
+        "сюрреализм"
+      ],
+      "explanation": "Сны — источник, абсурд — логика, Дали — художник.",
+      "source_refs": [
+        "editorial:association_quiz"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed",
+      "enabled": true
+    }
+  ]
+}
