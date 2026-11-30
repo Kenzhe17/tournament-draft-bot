@@ -97,7 +97,7 @@ and is listed as "in-progress, not a PR".
 | 10 | freefire_quiz | feat/event-freefire-quiz | abe1509c | main worktree; only stray `services/plot_guess.py` | none | BLOCKED — no PR/SHA |
 | 11 | game_guess | feat/event-game-guess | abe1509c | `tournament-draft-bot-game-guess` clean | none | BLOCKED — no content |
 | 12 | logo_quiz | feat/event-logo-quiz | abe1509c | clean | none | BLOCKED — no content |
-| 13 | pattern_quiz | feat/event-pattern-quiz | abe1509c | `services/pattern_quiz.py` (untracked, 1018 lines, procedural generator + pure evaluator; docstring states integration deferred pending contract — consistent with rules) | none | BLOCKED — no PR/SHA |
+| 13 | pattern_quiz | feat/event-pattern-quiz | **4e622232** (1 commit) | committed module + tests; procedural, no catalog by design | none (procedural) | **BLOCKED for activation** — module reviewed below |
 | 14 | odd_one_out | feat/event-odd-one-out | abe1509c | `tools/build_odd_one_out_catalog.py` (untracked) | none | BLOCKED — no PR/SHA |
 | 15 | true_false | feat/event-true-false | abe1509c | `_tfgen/` scratch dir (untracked) | none | BLOCKED — no PR/SHA |
 | 16 | memory_quiz | feat/event-memory-quiz | **c7d7a077** (1 commit) | committed module + tests + integration doc; procedural game, no catalog by design | none (procedural) | **BLOCKED for activation** — module reviewed below; game unregistered per spec until foundation |
@@ -149,6 +149,42 @@ requires foundation contract, engine wiring, PG/recovery tests, CI, and
 owner approval before any activation. No catalog ⇒ content-quality gate
 items deferred to integration review.
 
+## 3b. Deep review — Session 13 `pattern_quiz` @ `4e622232`
+
+Committed autonomous module (`services/pattern_quiz.py`, 1018 lines,
+`tests/test_pattern_quiz.py`), explicitly pre-foundation/unregistered.
+
+Verified by audit:
+- `pytest tests/test_pattern_quiz.py` on committed files: **47/47 passed**
+  (incl. `test_ten_thousand_seeded_rounds`, tamper detection via
+  `verify_round`, fingerprint no-repeat, public-payload secrecy,
+  letter-alphabet disclosure).
+- Spec conformance (13_pattern_quiz.txt): 14 generation families ≥ required
+  12 (arith, geom, squares, cubes, triangular, pronic, fib,
+  second_diff, alt_arith, alt_ops, diff_grow, recurrence, letters_step,
+  letters_alt); deterministic by seed; independent evaluator
+  (`_rebuild_terms`/`expected_answer`) recomputes answers from params
+  only; canonical sha256 fingerprint; integer/letter answers only,
+  Unicode-minus/NFKC normalization, strict reject of extra text;
+  rule-class hint shown publicly while answer/rule/params stay private —
+  satisfies "no uniqueness claim without disclosed rule class".
+- Findings:
+  - **P2** `second_diff` and `diff_grow` families generate the *identical*
+    term formula `t0 + d0·i + c·i(i−1)/2` with overlapping parameter
+    ranges — the same numeric sequence can appear under two families
+    (different `family` in fingerprint ⇒ no-repeat won't dedupe them).
+    Answer stays correct (same formula ⇒ same next term) and both hints
+    are true, but it is a cross-family near-duplicate content risk —
+    recommend disjoint parameter ranges or family merge before rollout.
+  - P2: `verify_round`/`expected_answer` trust `params['shown']`; a
+    tampered `shown` could desync — mitigated because integrator stores
+    terms+params together; noted for contract review.
+- Gate 2.0: procedural; difficulty = family/difficulty-gated term bounds —
+  reasonable mapping to real difficulty. Gallery N/A until UI.
+
+Verdict: module **PASS as pre-foundation artifact**; game **BLOCKED** —
+needs foundation contract, engine wiring, PG tests, CI, owner approval.
+
 ## 4. Defects register
 
 | ID | File/Location | Severity | Description |
@@ -157,6 +193,7 @@ items deferred to integration review.
 | A-02 | `tournament-draft-bot-main` worktree | P2 | `services/plot_guess.py` untracked on `feat/event-freefire-quiz` — likely session-04 leftover; risks wrong-branch commit by integrator |
 | A-03 | all other `feat/event-*` branches | P0 (process) | 0 commits ahead of base, nothing pushed — no auditable PR SHAs exist yet |
 | A-04 | memory_quiz module | P2 | `answer_text` fixed 8-glyph mask leaks max length bound; `evaluate(now=None)` ungated by design — integrator must pass `now` |
+| A-05 | pattern_quiz @4e622232 | P2 | `second_diff`/`diff_grow` families share identical term formula + overlapping params → cross-family duplicate sequences escape fingerprint no-repeat; merge or disjoint ranges before rollout |
 
 No content defects can be assigned yet: there is no submitted catalog to check.
 
