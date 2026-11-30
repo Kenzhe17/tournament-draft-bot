@@ -450,6 +450,7 @@ def remote_status_git(repo: Path, reg: dict[str, Any],
                 continue
     expected = {g["expected_branch"]: g["game_id"] for g in reg["games"]}
     expected[reg.get("integration_branch") or "integration/events-expansion"] = "integration"
+    expected[reg.get("coordination_branch") or "coordination/events-expansion"] = "coordination"
     expected[reg.get("foundation_branch") or "feat/events-expansion-foundation"] = "foundation"
     for name, branch in (reg.get("audit_branches") or {}).items():
         expected[branch] = f"audit/{name}"
@@ -492,6 +493,7 @@ def remote_status(repo: Path, reg: dict[str, Any],
                                  api_error=str(exc))
     expected = {g["expected_branch"]: g["game_id"] for g in reg["games"]}
     expected[reg.get("integration_branch") or "integration/events-expansion"] = "integration"
+    expected[reg.get("coordination_branch") or "coordination/events-expansion"] = "coordination"
     found: dict[str, Any] = {}
     for pr in pulls if isinstance(pulls, list) else []:
         head_ref = (pr.get("head") or {}).get("ref")

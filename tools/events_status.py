@@ -76,6 +76,7 @@ def remote_snapshot(repo: Path, reg: dict[str, Any]) -> dict[str, Any]:
     sha_to_pr, pr_to_sha = remote_pull_refs(repo)
     expected = {g["expected_branch"]: g["game_id"] for g in reg["games"]}
     expected[reg.get("integration_branch") or "integration/events-expansion"] = "integration"
+    expected[reg.get("coordination_branch") or "coordination/events-expansion"] = "coordination"
     expected[reg.get("foundation_branch") or "feat/events-expansion-foundation"] = "foundation"
     for name, gid in (reg.get("audit_branches") or {}).items():
         expected[gid] = f"audit/{name}"

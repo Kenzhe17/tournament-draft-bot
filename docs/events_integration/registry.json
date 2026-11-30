@@ -2,6 +2,7 @@
   "schema_version": 1,
   "updated_at": "2026-11-30",
   "integration_branch": "integration/events-expansion",
+  "coordination_branch": "coordination/events-expansion",
   "production_base": "origin/feat/classic-riz3-cv2",
   "foundation_branch": "feat/events-expansion-foundation",
   "foundation_sha": null,
