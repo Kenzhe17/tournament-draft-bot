@@ -427,7 +427,7 @@ class _FakeJournalStore:
                               last_error=last_error)
 
     async def set_retry(self, entry_id, delay_seconds,
-                        last_error=None):
+                        last_error=None, attempts_floor=None):
         for e in list(self.mains.values()) + list(
                 self.matches.values()):
             if e["id"] == entry_id:
@@ -435,7 +435,22 @@ class _FakeJournalStore:
                 e["last_error"] = last_error
                 e["next_attempt_at"] = time.time() + float(
                     delay_seconds)
-                e["retry_count"] = e.get("retry_count", 0) + 1
+                floor = attempts_floor or 0
+                e["retry_count"] = max(
+                    e.get("retry_count", 0), floor) + 1
+                return
+
+    async def set_error(self, entry_id, last_error,
+                        attempts=None):
+        for e in list(self.mains.values()) + list(
+                self.matches.values()):
+            if e["id"] == entry_id:
+                e["sync_status"] = "error"
+                e["last_error"] = last_error
+                e["next_attempt_at"] = None
+                if attempts is not None:
+                    e["retry_count"] = max(
+                        e.get("retry_count", 0), attempts)
                 return
 
     async def set_processing(self, entry_id):
@@ -476,11 +491,47 @@ class _FakeJournalStore:
                     and isinstance(na, (int, float))
                     and na > now):
                 out.append({"tournament_id": e["tournament_id"],
-                            "next_attempt_at": na})
+                            "next_attempt_at": na,
+                            "retry_count": e.get("retry_count", 0)})
         return out
 
     async def list_pending(self, limit=100):
         return []
+
+    async def list_exhausted_retries(self):
+        return []
+
+    async def exhaust_over_limit(self):
+        return 0
+
+    async def recover_defect_exhausted(self):
+        # Идемпотентно: маркер defect_recovered_at — один бюджет.
+        out = []
+        for e in self.mains.values():
+            if (e.get("sync_status") == "retry_wait"
+                    and e.get("retry_count", 0) >= 10
+                    and not e.get("defect_recovered_at")
+                    and any(sig in (e.get("last_error") or "")
+                            for sig in (
+                                "too many requests", "discord 429",
+                                "rate limit", "inconclusive"))):
+                e["sync_status"] = "retry_wait"
+                e["retry_count"] = 0
+                e["next_attempt_at"] = time.time()
+                e["defect_recovered_at"] = time.time()
+                out.append({"tournament_id": e["tournament_id"],
+                            "id": e["id"]})
+        return out
+
+    async def reset_retry(self, entry_id, *, delay_seconds=0.0):
+        for e in list(self.mains.values()) + list(
+                self.matches.values()):
+            if e["id"] == entry_id:
+                e["sync_status"] = "retry_wait"
+                e["retry_count"] = 0
+                e["next_attempt_at"] = time.time() + float(
+                    delay_seconds)
+                return
 
 
 @pytest.fixture

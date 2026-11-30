@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS tournament_journal (
     next_attempt_at TIMESTAMPTZ,
     retry_count INTEGER NOT NULL DEFAULT 0,
     pending_components TEXT NOT NULL DEFAULT '',
+    defect_recovered_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )
@@ -59,6 +60,11 @@ _MIGRATIONS = (
     "ALTER TABLE tournament_journal "
     "ADD COLUMN IF NOT EXISTS pending_components "
     "TEXT NOT NULL DEFAULT ''",
+    # Одноразовый маркер контролируемого восстановления
+    # defect-exhausted записей: бюджет попыток выдаётся
+    # ровно один раз на запись, рестарты его не продлевают.
+    "ALTER TABLE tournament_journal "
+    "ADD COLUMN IF NOT EXISTS defect_recovered_at TIMESTAMPTZ",
 )
 
 _INDEXES = (
@@ -208,13 +214,138 @@ async def list_deferred_retries() -> list[dict[str, Any]]:
         await ensure_table(conn)
         rows = await conn.fetch(
             """
-            SELECT tournament_id, next_attempt_at
+            SELECT tournament_id, next_attempt_at, retry_count
             FROM tournament_journal
             WHERE kind = 'tournament'
               AND sync_status = 'retry_wait'
               AND retry_count < 10
               AND next_attempt_at IS NOT NULL
               AND next_attempt_at > now()
+            """,
+        )
+        return [_row_to_dict(r) for r in rows]
+
+
+async def list_exhausted_retries() -> list[dict[str, Any]]:
+    """retry_wait-записи основных карточек с исчерпанным лимитом.
+
+    ``list_pending`` и ``list_deferred_retries`` отфильтровывают
+    ``retry_count >= 10`` — без этого метода такие записи
+    остались бы в retry_wait навсегда. Возвращаем их, чтобы
+    сервис перевёл в 'error' либо выполнил контролируемое
+    восстановление (см. reset_retry).
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        rows = await conn.fetch(
+            """
+            SELECT id, tournament_id, retry_count, last_error
+            FROM tournament_journal
+            WHERE kind = 'tournament'
+              AND sync_status = 'retry_wait'
+              AND retry_count >= 10
+            ORDER BY id
+            """,
+        )
+        return [_row_to_dict(r) for r in rows]
+
+
+async def reset_retry(entry_id: int, *,
+                      delay_seconds: float = 0.0) -> None:
+    """Контролируемое восстановление записи: сбросить счётчик
+    попыток и вернуть в retry_wait с новой попыткой.
+
+    Точечная операция (по id) — массовый сброс запрещён
+    на уровне сервиса: вызывается только для записей,
+    исчерпавших лимит из-за известного дефекта rate-limit.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        await conn.execute(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'retry_wait',
+                next_attempt_at = now() + make_interval(
+                    secs => $2::double precision),
+                retry_count = 0,
+                updated_at = now()
+            WHERE id = $1
+            """,
+            entry_id, float(delay_seconds),
+        )
+
+
+async def exhaust_over_limit() -> int:
+    """Перевести retry_wait с исчерпанным лимитом попыток
+    в 'error' — записи не удаляются, причина сохраняется
+    в last_error. Возвращает число переведённых записей.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        result = await conn.execute(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'error',
+                last_error = 'retry exhausted after '
+                    || retry_count || ' attempts: '
+                    || COALESCE(last_error, ''),
+                next_attempt_at = NULL,
+                updated_at = now()
+            WHERE kind = 'tournament'
+              AND sync_status = 'retry_wait'
+              AND retry_count >= 10
+            """,
+        )
+        try:
+            return int(str(result).rsplit(" ", 1)[-1])
+        except (TypeError, ValueError):
+            return 0
+
+
+async def recover_defect_exhausted() -> list[dict[str, Any]]:
+    """Сбросить retry_count только для записей, исчерпавших
+    попытки из-за дефектов, исправленных данным hotfix'ом.
+
+    Сигнатуры last_error:
+    - 'too many requests' / 'discord 429' / 'rate limit' /
+      'retry limit: ... too many' — дефект Retry-After
+      (терялся/занижался → попытки сгорали на ограниченном
+      bucket);
+    - 'inconclusive' — дефект поиска карточки (scan 100
+      сообщений не находил summary/match → вечный retry).
+
+    Записи с другими причинами (permanent, 'main card publish
+    failed' и т.п.) не трогаем. Возвращает восстановленные
+    записи для постановки в очередь.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        rows = await conn.fetch(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'retry_wait',
+                next_attempt_at = now(),
+                retry_count = 0,
+                defect_recovered_at = now(),
+                updated_at = now()
+            WHERE kind = 'tournament'
+              AND sync_status = 'retry_wait'
+              AND retry_count >= 10
+              AND defect_recovered_at IS NULL
+              AND (last_error ILIKE '%too many requests%'
+                   OR last_error ILIKE '%discord 429%'
+                   OR last_error ILIKE '%rate limit%'
+                   OR last_error ILIKE '%retry limit:%too many%'
+                   OR last_error ILIKE '%inconclusive%')
+            RETURNING id, tournament_id
             """,
         )
         return [_row_to_dict(r) for r in rows]
@@ -382,10 +513,19 @@ async def set_sync(entry_id: int, sync_status: str,
 
 
 async def set_retry(entry_id: int, delay_seconds: float,
-                    last_error: str | None = None) -> None:
+                    last_error: str | None = None,
+                    attempts_floor: int | None = None) -> None:
     """Временная ошибка: статус retry_wait + время следующей
-    попытки. retry_count инкрементируется — после лимита
-    запись переходит в error (см. list_pending)."""
+    попытки.
+
+    retry_count — источник истины для бюджета попыток.
+    ``attempts_floor`` — известный сервису максимум попыток
+    ДО текущего инкремента (in-memory счётчик может быть
+    больше PG после PG-outage). Атомарно:
+    ``retry_count = GREATEST(текущее_в_БД, floor) + 1`` —
+    устаревший снимок get_main не может занизить счётчик,
+    а параллельная запись с бóльшим значением не затирается.
+    """
     from storage.db import get_pool
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -397,11 +537,44 @@ async def set_retry(entry_id: int, delay_seconds: float,
                 last_error = $2,
                 next_attempt_at = now() + make_interval(
                     secs => $3::double precision),
-                retry_count = retry_count + 1,
+                retry_count = CASE WHEN $4::int IS NULL
+                    THEN retry_count + 1
+                    ELSE GREATEST(retry_count, $4) + 1 END,
                 updated_at = now()
             WHERE id = $1
             """,
             entry_id, last_error, float(delay_seconds),
+            attempts_floor,
+        )
+
+
+async def set_error(entry_id: int, last_error: str,
+                    attempts: int | None = None) -> None:
+    """Переход в 'error' с сохранением финального счётчика
+    попыток: ``retry_count = GREATEST(текущее, attempts)``.
+
+    Без этого запись, исчерпавшая бюджет по in-memory
+    счётчику (PG отставал), в БД сохранила бы заниженный
+    retry_count — и после рестарта получила бы лишние
+    попытки.
+    """
+    from storage.db import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
+        await conn.execute(
+            """
+            UPDATE tournament_journal SET
+                sync_status = 'error',
+                last_error = $2,
+                next_attempt_at = NULL,
+                retry_count = CASE WHEN $3::int IS NULL
+                    THEN retry_count
+                    ELSE GREATEST(retry_count, $3) END,
+                updated_at = now()
+            WHERE id = $1
+            """,
+            entry_id, (last_error or "")[:400], attempts,
         )
 
 
