@@ -239,6 +239,162 @@ Verdict: module+staging catalog **PASS as pre-foundation artifact**;
 game **BLOCKED** — needs foundation, cleared-rights assets, metadata
 cleanup, then full Gate-2.0 visual/content review.
 
+## 3d. Deep reviews — Sessions 17/18/19 (commits `abbf4413`, `6ab451db`, `b0b06be8`)
+
+### association_quiz @ `abbf4413` — 300 entries
+
+- `pytest tests/test_association_quiz.py`: **13/13 passed** (catalog shape,
+  distribution, matching, normalization, payload privacy, negatives).
+- Independent validator: 0 P0/P1; own `validate_catalog` clean.
+- Deep audit (`tools/audit/deep_content_audit.py`): 0 hint→answer leaks,
+  0 duplicate hint-sets, accepted[0]==answer everywhere; ~7 near-dup
+  answers (word families, P2).
+- Quality (Gate 2.0): hint-triples are genuinely associative and mostly
+  unambiguous («ливень/небо/складной»→зонт; «провода/кусачки/электрик»→
+  пассатижи). Spot-check of medium/hard found plausible answers; genre
+  is inherently subjective — rare borderline items (e.g. «цветок/
+  насекомые/опыление»→пыльца could also be «нектар») noted P2.
+- Findings: **P2** difficulty flat 33/33/33 vs gate 50/35/15; **P1**
+  120/300 answers duplicate missing_letters words and 134 overlap legacy
+  words_ru / 136 krokodil_ru — ~45% vocabulary already in rotation
+  (see systemic finding A-09).
+- Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED** —
+  foundation + integration + owner approval. Recommend difficulty rebalance.
+
+### missing_letters @ `6ab451db` — 920 entries
+
+- **P0 process defect**: commit contains ONLY
+  `services/event_types/missing_letters.py` — the module imports
+  `services.event_types.{register,spec}` (contract v1 API) but
+  `services/event_types/{__init__,spec,registry}.py` are **absent from
+  the branch** (they exist only as uncommitted files in the agent-00
+  worktree). The PR is not self-contained: module unimportable, its own
+  tests cannot run on this branch. It was developed against the
+  *uncommitted* foundation draft — must be rebased onto the committed
+  foundation SHA once agent 00 lands, and re-verified against the frozen
+  contract (contract may still change).
+- With agent-00's working-tree contract files, `pytest
+  tests/test_event_missing_letters.py`: **passed** (part of 75/75 green
+  run together with the other two modules).
+- Independent validator: 0 P0/P1 structural; **P1** no provenance block
+  anywhere in catalog.
+- Deep audit: mask consistency checked for all 920 — **3 defective
+  entries** where a visible mask char contradicts the word's ё/е:
+  `ml_81bd6be15d79cc4e` (расчёска: mask shows 'е' at pos 4),
+  `ml_dfd56b6a5555e34b` (свёкла pos 2), `ml_172b795898b54a33` (берёза
+  pos 3). Mask must show the true letter or entries fixed → **P1**.
+- Hidden-letter histogram: 2 hidden ×376, 3 ×204, 4 ×254, 5–8 ×86 —
+  mostly light masking; acceptable for easy-heavy pool.
+- **P1 systemic**: all 920 words are a **100% subset of legacy
+  `words_ru.json`** (and 898 also in `krokodil_ru.json`) — zero new
+  vocabulary. Same words already power the `word` scramble game.
+- Verdict: **BLOCKED** — non-self-contained PR (P0), mask defects (P1),
+  no provenance (P1), derivative catalog (P1, integrator decision).
+
+### speed_typing @ `b0b06be8` — 336 entries
+
+- `pytest tests/test_speed_typing.py`: passed (part of 75/75 run).
+- Independent validator: only P2s (easy share 39% vs 50% target);
+  `locale:'mixed'` is legitimate — per-entry `lang` field present
+  (validator whitelist updated).
+- Deep audit: 0 duplicate phrases, accepted[0]==phrase everywhere,
+  lang/script consistency verified (ru→cyrillic, en→latin).
+- Content: ru 152 / en 154 enabled; **kk 30 entries all `enabled=false`
+  pending native editorial review** — honest gating, validator-enforced.
+  Phrases are natural, varied (1–17 words), difficulty tracks length —
+  good typing-game material. Easy items are short greetings/phrases —
+  appropriate, not filler.
+- Findings: **P2** easy 39%/medium 36%/hard 25%(incl. disabled kk) vs
+  gate; recount after kk activation.
+- Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED** —
+  foundation + integration + KK review + owner approval.
+
+## 3e. Systemic content finding (Gate 2.0)
+
+**A-09 (P1)**: vocabulary recycling across games. missing_letters is a
+100% subset of words_ru; association_quiz ~40–45% overlaps existing
+catalogs; speed_typing phrases are distinct (0 overlap). If all word
+games activate, players will repeatedly see the same ~900–1000 words.
+Recommendation to integrator/developers: either (a) formally accept a
+shared word pool as intended design and document it, or (b) assign
+disjoint slices per game at integration. Not a per-game blocker by
+itself, but must be decided before rollout — flagged for owner.
+
+## 3f. Deep reviews — Sessions 05/14/15 (`e918fd8f`, `48711a49`, `af60742c`)
+
+All three: standalone `services/<game>.py` modules + `content/events/*.json`
+catalogs + unit tests, explicitly pre-foundation/unregistered. Verified:
+`pytest` on committed files — **104/104 passed** (character_guess,
+odd_one_out, true_false incl. catalog integrity, leak checks, choice
+normalization, deterministic winner, outcome shapes). Independent
+validator: **0 P0/P1** on all three catalogs.
+
+### character_guess @ `e918fd8f` — 250 clues / 125 characters
+
+- Structure: 2 clues per character across easy/medium/hard; franchises
+  Властелин колец, Игра престолов, Гарри Поттер, Нарто, Атака титанов,
+  Один кусок, Marvel-adjacent games (Mario, FF7, Witcher, Metroid),
+  Disney, Simpsons, Looney Tunes, Scooby-Doo — good CIS/youth+FF-audience
+  coverage. `accepted` includes RU+EN+transliteration variants
+  (Luke Skywalker, Лукас Скайуокер) — alias handling correct.
+- Deep checks: 0 answer leaks in questions; per-character clue pairs
+  give the same `answer` twice (repeated-answer exposure across rounds —
+  same pattern as cartoon_frame, P2).
+- Findings: **P2** difficulty 19/60/21 vs gate 50/35/15 (easy-starved,
+  medium-heavy); mature franchises (Игра престолов, Клан Сопрано,
+  Американский психопат) present in hard pool — acceptable for the
+  audience but noted.
+- Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED**.
+
+### odd_one_out @ `48711a49` — 238 sets
+
+- Structure: own-authored sets across science/language/logic/geography/
+  games/everyday + 25 emoji sets; `items`+`answer_index`+`answer`+
+  `criterion`+explanation; source=own-authored, license=proprietary.
+- Deep checks: 0 structural errors — `items[answer_index]==answer` for
+  all 238, no duplicate item-sets, no intra-set duplicates.
+- Catalog `answer_index` is 88% position 3 — **not a defect**: module
+  shuffles items into config at round creation (`rng.shuffle`), so
+  positional bias never reaches players. Verified in source.
+- Quality spot-check: mostly clean odd-one-outs; a few sloppy items —
+  e.g. hard «спорт» set where «художественная гимнастика» is itself an
+  Olympic sport (ambiguous), and a «глубина/высота» set whose odd item
+  is a factually false claim («Сахара — самая маленькая пустыня») —
+  works as a trick but is sloppy. **P2** content-polish list for author.
+- Verdict: catalog **PASS-with-notes**; game **BLOCKED**.
+
+### true_false @ `af60742c` — 250 statements
+
+- Structure: 125 true / 125 false exactly; 50 per category
+  (science/geography/history/culture/math); per-entry explanation +
+  `source_refs` resolved against a real `sources` manifest
+  (britannica, nasa, noaa, who, olympic, mathworld, cia, guinness,
+  unesco, iupac).
+- Fact spot-check (15 random + targeted): all sampled statements
+  verified correct (√169≠11, Fuji∉China, origami≠Rome, pentagon=540°,
+  light speed, Jupiter period, etc.). No stale/false "true" items found
+  in sample; full 250-statement fact-check remains a manual residual.
+- Findings: **P2** difficulty 47/44/9 vs gate 50/35/15 (hard starved);
+  `answer` is boolean so "repeated answer" warnings are inherent —
+  not a defect.
+- Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED**.
+
+## 3g. Running tally
+
+| Game | Commit | Module tests | Catalog validator | Deep audit | Verdict |
+|------|--------|--------------|-------------------|------------|---------|
+| memory_quiz (16) | c7d7a077 | 27/27 | n/a procedural | spec-conformant | module PASS, game BLOCKED |
+| pattern_quiz (13) | 4e622232 | 47/47 | n/a procedural | 1×P2 family-dup | module PASS, game BLOCKED |
+| cartoon_frame (03) | 56cb664e | 18/18 | 0 P0/P1, 120 disabled | assets=0 | staging PASS, game BLOCKED |
+| association_quiz (17) | abbf4413 | 13/13 | 0 P0/P1 | hints clean; ~45% vocab overlap | staging PASS, game BLOCKED |
+| missing_letters (18) | 6ab451db | pass* | 0 P0/P1 + provenance P1 | 3 mask defects; 100% vocab subset | **BLOCKED (P0 non-self-contained)** |
+| speed_typing (19) | b0b06be8 | pass | 0 P0/P1 | kk gated correctly | staging PASS, game BLOCKED |
+| character_guess (05) | e918fd8f | pass | 0 P0/P1 | 2 clues/char | staging PASS, game BLOCKED |
+| odd_one_out (14) | 48711a49 | pass | 0 P0/P1 | 0 structural errs; few sloppy items | staging PASS, game BLOCKED |
+| true_false (15) | af60742c | pass | 0 P0/P1 | facts spot-verified | staging PASS, game BLOCKED |
+
+*mixed run: 75/75 and 104/104 green respectively on committed files.
+
 ## 4. Defects register
 
 | ID | File/Location | Severity | Description |
@@ -251,6 +407,14 @@ cleanup, then full Gate-2.0 visual/content review.
 | A-06 | cartoon_frame.json @56cb664e | P1 | 0/120 assets have confirmed rights (`status=pending`) — visual/content quality unverifiable; all entries correctly disabled |
 | A-07 | cartoon_frame.json @56cb664e | P2 | year metadata spot-errors (Финес и Ферб 2008→2007, Гамбл 2010→2011); full metadata pass needed pre-enable |
 | A-08 | cartoon_frame.json @56cb664e | P2 | difficulty 43/47/10 vs gate 50/35/15; 2 frames/work share answer (same film can repeat); no KK aliases |
+| A-09 | cross-catalog | P1 | vocabulary recycling: missing_letters ⊂ words_ru 100%, association_quiz ~40–45% overlaps legacy catalogs — decide shared-pool vs disjoint slices before rollout |
+| A-10 | missing_letters @6ab451db | P0 | PR not self-contained: imports `services.event_types.{register,spec}` but package files absent from branch (uncommitted foundation draft) — unimportable, tests can't run standalone; rebase onto committed foundation SHA |
+| A-11 | missing_letters.json @6ab451db | P1 | 3 mask/word ё-е inconsistencies (ml_81bd6be15d79cc4e, ml_dfd56b6a5555e34b, ml_172b795898b54a33); no provenance block in catalog |
+| A-12 | association_quiz.json @abbf4413 | P2 | flat 33/33/33 difficulty vs gate 50/35/15; rare borderline associations |
+| A-13 | speed_typing.json @b0b06be8 | P2 | easy share below gate target; 30 kk entries disabled pending native review (correct gating) |
+| A-14 | character_guess.json @e918fd8f | P2 | difficulty 19/60/21 vs gate; 2 clues/character share answer; mature titles in hard pool (noted) |
+| A-15 | odd_one_out.json @48711a49 | P2 | a few ambiguous/sloppy hard items (rhythmic-gymnastics «sport» set; false-claim Sahara item); answer_index 88%@pos3 neutralized by runtime shuffle (verified) |
+| A-16 | true_false.json @af60742c | P2 | hard share 9% vs gate 15%; 250-statement full fact-check remains manual residual (15-sample spot check clean) |
 
 No content defects can be assigned yet: there is no submitted catalog to check.
 

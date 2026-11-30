@@ -31,7 +31,7 @@ from typing import Any
 
 SCHEMA_KEYS = {"schema_version", "content_version", "locale", "game", "entries"}
 DIFFICULTIES = {"easy", "medium", "hard"}
-LOCALES = {"ru", "en", "kk", "ru-RU", "en-US", "kk-KZ"}
+LOCALES = {"ru", "en", "kk", "ru-RU", "en-US", "kk-KZ", "mixed"}
 MEDIA_MIME = {
     "image/png", "image/jpeg", "image/webp", "image/gif",
     "video/mp4", "audio/mpeg", "audio/ogg",
