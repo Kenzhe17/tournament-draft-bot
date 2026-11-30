@@ -140,7 +140,9 @@ def validate_catalog_file(path: Path, game_hint: str | None = None,
     seen_prompts: dict[str, str] = {}
     diff_count: dict[str, int] = {}
     enabled_count = 0
-    has_sources = bool(data.get("sources"))
+    # provenance: root-level sources/provenance block OR per-entry fields
+    has_sources = bool(data.get("sources") or data.get("provenance")
+                       or data.get("license"))
     lang_fields = {"ru": 0, "en": 0, "kk": 0}
 
     for idx, e in enumerate(entries):

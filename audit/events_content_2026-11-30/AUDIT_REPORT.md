@@ -379,7 +379,73 @@ validator: **0 P0/P1** on all three catalogs.
   not a defect.
 - Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED**.
 
-## 3g. Running tally
+## 3h. Deep reviews — Sessions 23/06/20 (`e7d97cc3`, `2986cb4a`, `83edbc33`)
+
+`pytest` on committed files: **112/112 passed** (closest_guess 85,
+emoji_quiz, word_chain). Independent validator: 0 P0 on all three.
+
+### closest_guess @ `e7d97cc3` — 348 numeric questions
+
+- Structure is the strongest seen: per-entry `question`, `unit`,
+  `min`/`max` bounds, `precision`, `answer`, `explanation`, `source`,
+  `as_of` (date!), `conditions` — directly addresses the "changing
+  facts need versions/dates" rule. 10 categories (geo height/area/
+  population/distance, physics_chem, sports, astronomy, biology, history,
+  misc).
+- Deep checks: 0 errors — every `answer ∈ [min,max]`, Decimal parsing,
+  no missing source/as_of, no duplicate questions. Fact spot-checks all
+  correct: Everest 8848.86 m (2020 joint measurement — current),
+  K2 8611, Kangchenjunga 8586, London–NY 5570 km, Logan 5959 m,
+  Kenya 580367 km², pole vault 6.14 m, Sun 333 000 M⊕, hammer 86.74 m.
+- «Население Омана → 5 млн» is approximate (~4.6M actual) — within
+  tolerance design but noted P2 for precision review.
+- Findings: **P2** difficulty 22/38/40 vs gate 50/35/15 — hard-heavy;
+  `Decimal` strictness (no thousands-sep mixing) verified in tests.
+- Contract note: imports `services.event_types.spec` lazily with
+  dict-fallback — self-contained AND contract-ready (better pattern
+  than missing_letters' hard dependency).
+- Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED**.
+
+### emoji_quiz @ `2986cb4a` — 250 rebus puzzles
+
+- Emoji→title rebuses across movie 72 / anime 60 / game 60 / cartoon 58;
+  RU+EN `accepted` (527 aliases total); per-entry explanation +
+  editorial review status.
+- Deep checks: 250 unique answers, 250 unique puzzles, all enabled,
+  0 structural findings. Sampled puzzles are recognizable and fair
+  (🚢🧊💔→Титаник, 🐟🌊🚲→Лука, ❄️👸⛄→Холодное сердце,
+  ⛓️🏢🚪→Побег из Шоушенка); obscure picks sit correctly at hard.
+- Findings: **P2** difficulty 34/44/22 vs gate; a few puzzles admit
+  alternate readings (inherent to rebus genre) — acceptable.
+- Verdict: catalog **PASS-with-notes as staging**; game **BLOCKED**.
+
+### word_chain @ `83edbc33` (commits `aa05ec49`+`83edbc33`) — 5000-word dict
+
+- Real licensed source: OpenRussian `nouns.csv` pinned commit
+  `50e210c`, CC BY-SA 4.0, attribution + selection criteria +
+  `BLOCKED_WORDS` list documented in `word_chain_ru.SOURCES.md` —
+  exemplary provenance (validator's earlier "no provenance" was a false
+  positive; 'provenance' root key now recognized).
+- Chain-ability verified: 29 distinct initial letters, only 'ь' is a
+  dead-end final — excellent connectivity for the serial mechanic.
+- Findings:
+  - **P1** Sensitive/proper-noun residue for a family party game:
+    «чечня», «дрянь», «террор», «сосок» (plus «мать» borderline,
+    «героиня» false-positive of substring scan). Recommend removing
+    before enabling — small manual list.
+  - **P2** Category heuristic is visibly wrong in places
+    («фантазия»→Животные, «сосок»→Еда и напитки, «выделение»→Транспорт
+    и город); 3193/5000 fall back to «Нейтральные существительные» —
+    cosmetic unless category filters are user-facing.
+  - **P2** ё→е normalization means «ёлка» plays as «елка» — confirm
+    evaluator accepts both spellings (module tests suggest normalized
+    matching; verify at integration).
+  - **P2** difficulty 30/40/30 vs gate 50/35/15.
+- Verdict: dictionary **PASS-with-notes as staging** pending the P1
+  word-list cleanup; game **BLOCKED** (also needs foundation + PG
+  serial-state integration).
+
+## 3i. Running tally
 
 | Game | Commit | Module tests | Catalog validator | Deep audit | Verdict |
 |------|--------|--------------|-------------------|------------|---------|
@@ -392,8 +458,11 @@ validator: **0 P0/P1** on all three catalogs.
 | character_guess (05) | e918fd8f | pass | 0 P0/P1 | 2 clues/char | staging PASS, game BLOCKED |
 | odd_one_out (14) | 48711a49 | pass | 0 P0/P1 | 0 structural errs; few sloppy items | staging PASS, game BLOCKED |
 | true_false (15) | af60742c | pass | 0 P0/P1 | facts spot-verified | staging PASS, game BLOCKED |
+| closest_guess (23) | e7d97cc3 | 85/85 | 0 P0 | bounds+sources+as_of verified | staging PASS, game BLOCKED |
+| emoji_quiz (06) | 2986cb4a | pass | 0 P0 | 250 unique puzzles verified | staging PASS, game BLOCKED |
+| word_chain (20) | 83edbc33 | pass | 0 P0 (prov. false-pos fixed) | chain-ability verified; P1 word residue | staging PASS w/ P1 fix, game BLOCKED |
 
-*mixed run: 75/75 and 104/104 green respectively on committed files.
+*mixed run: 75/75, 104/104 and 112/112 green on committed files.
 
 ## 4. Defects register
 
@@ -415,6 +484,9 @@ validator: **0 P0/P1** on all three catalogs.
 | A-14 | character_guess.json @e918fd8f | P2 | difficulty 19/60/21 vs gate; 2 clues/character share answer; mature titles in hard pool (noted) |
 | A-15 | odd_one_out.json @48711a49 | P2 | a few ambiguous/sloppy hard items (rhythmic-gymnastics «sport» set; false-claim Sahara item); answer_index 88%@pos3 neutralized by runtime shuffle (verified) |
 | A-16 | true_false.json @af60742c | P2 | hard share 9% vs gate 15%; 250-statement full fact-check remains manual residual (15-sample spot check clean) |
+| A-17 | closest_guess.json @e7d97cc3 | P2 | difficulty 22/38/40 hard-heavy vs gate; Oman population approximate |
+| A-18 | emoji_quiz.json @2986cb4a | P2 | difficulty 34/44/22 vs gate; rare alternate rebus readings |
+| A-19 | word_chain_ru.json @83edbc33 | P1 | sensitive/proper-noun residue («чечня», «дрянь», «террор», «сосок») — remove before enable; category heuristic mislabeled; ё→е spelling policy to confirm |
 
 No content defects can be assigned yet: there is no submitted catalog to check.
 
