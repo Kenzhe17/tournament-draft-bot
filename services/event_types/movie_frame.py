@@ -39,7 +39,7 @@ CATEGORY = "Кино"
 LOCALE = "ru"
 DURATION = 30.0
 SCHEMA_VERSION = 1
-CONTENT_VERSION = "1.0.0"
+CONTENT_VERSION = "2.0.0"
 
 GENRES = {
     "drama", "comedy", "action", "adventure", "horror", "sci-fi",
@@ -55,8 +55,10 @@ GENRE_LABELS = {
     "epic": "Эпик", "satire": "Сатира", "monster": "Монстры",
 }
 DIFFICULTIES = ("easy", "medium", "hard")
-MIN_TASKS = 150
-MIN_FILMS = 75
+# Launch catalog is exactly 30 tasks / 30 works (KZ edition reset);
+# the floor stays lower so curated daily updates remain "ready".
+MIN_TASKS = 15
+MIN_FILMS = 10
 
 _DASHES = str.maketrans({"–": "-", "—": "-", "‑": "-", "−": "-", "‐": "-"})
 _UNSAFE = ("<@", "@everyone", "@here", "```")

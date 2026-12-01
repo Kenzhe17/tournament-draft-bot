@@ -102,7 +102,7 @@ def main() -> int:
 
     catalog = {
         "schema_version": 1,
-        "content_version": "1.0.0",
+        "content_version": "2.0.0",
         "game": mf.GAME_ID,
         "locale": mf.LOCALE,
         "source_note": ("Film stills sourced from Wikimedia Commons "

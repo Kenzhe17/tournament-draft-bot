@@ -2,116 +2,116 @@
   "schema_version": 1,
   "game": "movie_frame",
   "assets": {
-    "mf_26dfa08eecece982": {
-      "file": "c9fabe3b678fb4ff.jpg",
+    "mf_be6a987e5bbfe0da": {
+      "file": "1e473285c8acbbed.jpg",
       "mime": "image/jpeg",
-      "bytes": 61845,
-      "sha256": "c9fabe3b678fb4ff4ffcabcffc35e8ba290e33951834207aaf1444252a977031",
+      "bytes": 211141,
+      "sha256": "1e473285c8acbbed310bd905475257bb51e385be3d0a8b54daf554abc1c54447",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_General_08.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Frankenstein_and_Maria_(cropped).jpg",
+        "license": "Public domain",
+        "attribution": "El Corso",
+        "license_url": "",
+        "commons_file": "File:Frankenstein and Maria (cropped).jpg",
+        "commons_category": "Category:Frankenstein (1931 film)"
+      }
+    },
+    "mf_ec77fa36e955fe79": {
+      "file": "4279f196a0d04006.jpg",
+      "mime": "image/jpeg",
+      "bytes": 98410,
+      "sha256": "4279f196a0d04006d28c297dce0c10c26610329fff9062e7784649c88799de13",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Frances_Dade_and_Bela_Lugosi_in_Dracula.jpg",
+        "license": "Public domain",
+        "attribution": "Amazon",
+        "license_url": "",
+        "commons_file": "File:Frances Dade and Bela Lugosi in Dracula.jpg",
+        "commons_category": "Category:Dracula (1931 film)"
+      }
+    },
+    "mf_60ff1c79433641e9": {
+      "file": "b4e47dd11001a498.jpg",
+      "mime": "image/jpeg",
+      "bytes": 57155,
+      "sha256": "b4e47dd11001a49829bdd884daf7c99243b0b862903116b398724b1a39da6319",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Girl_zombie_eating_her_victim_Night_of_the_Living_Dead_bw_-_cropped.jpg",
+        "license": "Public domain",
+        "attribution": "crop of Image:Girl zombie eating her victim Night of the Living Dead bw.jpg , Uploaded as en:Image:Nightofthelivingdead screenshot.jpg by en:User:Ibaranoff24 on May 29 2006 .",
+        "license_url": "",
+        "commons_file": "File:Girl zombie eating her victim Night of the Living Dead bw - cropped.jpg",
+        "commons_category": "Category:Night of the Living Dead"
+      }
+    },
+    "mf_604692518f14fd18": {
+      "file": "82070e6dec4a287d.jpg",
+      "mime": "image/jpeg",
+      "bytes": 121946,
+      "sha256": "82070e6dec4a287dba0819a55f94650290b04610b7f004f166d1e6c7e37a0aca",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Plan_9_from_Outer_Space_still_1.jpg",
         "license": "Public domain",
         "attribution": "Wikimedia Commons contributor",
         "license_url": "",
-        "commons_file": "File:The General 08.jpg",
-        "commons_category": "Category:The General"
+        "commons_file": "File:Plan 9 from Outer Space still 1.jpg",
+        "commons_category": "Category:Plan 9 from Outer Space"
       }
     },
-    "mf_92581958eb2f88c7": {
-      "file": "682e72ddd25eecaf.jpg",
+    "mf_fc18d4c23ab6317f": {
+      "file": "e3b7ef3f58d74b76.jpg",
       "mime": "image/jpeg",
-      "bytes": 69029,
-      "sha256": "682e72ddd25eecafeba719851f12acac6aec9dded06f5693e19a8df9510f327d",
+      "bytes": 90258,
+      "sha256": "e3b7ef3f58d74b763d5061064072c6e9f4cf4a9c9597113f8cd2fdb6a99fa0f9",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_General_07.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:The_General_05.jpg",
         "license": "Public domain",
         "attribution": "Wikimedia Commons contributor",
         "license_url": "",
-        "commons_file": "File:The General 07.jpg",
+        "commons_file": "File:The General 05.jpg",
         "commons_category": "Category:The General"
       }
     },
-    "mf_6aff7cd976d354b4": {
-      "file": "4dd7f9aee3f3f4d3.jpg",
+    "mf_7ad7c6b627821f0f": {
+      "file": "4c84ff223e4f5411.jpg",
       "mime": "image/jpeg",
-      "bytes": 139772,
-      "sha256": "4dd7f9aee3f3f4d3a6f2d80515d2bcb0b2bc9d0d5faf1376ebd03ff28e1ce759",
+      "bytes": 180715,
+      "sha256": "4c84ff223e4f5411792bdcd0d6afc504fe4d8fcf81055ab9e0dc56fb08feb553",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Way_Down_East_(1920)_-_8.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:The_Gold_Rush_(1925)_-_5.jpg",
         "license": "Public domain",
-        "attribution": "Inez and Helen Klumph (1922), Screen Acting: Its Requirements and Rewards , New York: Falk Publishing Co., on the Internet Archive",
+        "attribution": "Exhibitors Herald (Mar. - Jun. 1925) , on the Internet Archive",
         "license_url": "",
-        "commons_file": "File:Way Down East (1920) - 8.jpg",
-        "commons_category": "Category:Way Down East (1920 film)"
+        "commons_file": "File:The Gold Rush (1925) - 5.jpg",
+        "commons_category": "Category:The Gold Rush"
       }
     },
-    "mf_ef7a6ee0a45c8a88": {
-      "file": "e4b8d05d46ac377c.jpg",
+    "mf_bd7219182f394e33": {
+      "file": "82e322a551e33959.jpg",
       "mime": "image/jpeg",
-      "bytes": 110517,
-      "sha256": "e4b8d05d46ac377cae643ac0aad4e6f40453f61c22ab7f945ed44375eb70f4f0",
+      "bytes": 157091,
+      "sha256": "82e322a551e33959888876df3a153f26b396d82a9a66f60c6caed462ddbfcabd",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Way_Down_East_(1920)_-_6.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Kathryn_McGuire,_film_actress_(SAYRE_6334).jpg",
         "license": "Public domain",
-        "attribution": "Way Down East: A Romance of New England Life (1920) , by Joseph R. Grismer, New York City: Gross & Dunlop, at the Internet Acrchive",
+        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
         "license_url": "",
-        "commons_file": "File:Way Down East (1920) - 6.jpg",
-        "commons_category": "Category:Way Down East (1920 film)"
+        "commons_file": "File:Kathryn McGuire, film actress (SAYRE 6334).jpg",
+        "commons_category": "Category:Sherlock Jr."
       }
     },
-    "mf_e3173cd831101ec0": {
-      "file": "69e5cac2bb33f8cf.jpg",
+    "mf_0d0a140ba91d6e1b": {
+      "file": "0be0e9daa68c250d.jpg",
       "mime": "image/jpeg",
-      "bytes": 108595,
-      "sha256": "69e5cac2bb33f8cf1767d3d80c3144351eb7c59e300d459dbeee0eba323d567e",
+      "bytes": 279525,
+      "sha256": "0be0e9daa68c250d08c46bb405645a382d40bf6fa74de70dfdf535cdfc7f904b",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Tote_Du_Crow_in_The_Mark_of_Zorro.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Filmkomiek_Harold_Lloyd_in_zijn_film_uit_1923_%27Safety_Last%27,_SFA022002534.jpg",
         "license": "Public domain",
-        "attribution": "YouTube : https://www.youtube.com/watch?v=V6V8Qxh7nLM – View/save archived versions on archive.org",
+        "attribution": "Wikimedia Commons contributor",
         "license_url": "",
-        "commons_file": "File:Tote Du Crow in The Mark of Zorro.jpg",
-        "commons_category": "Category:The Mark of Zorro (1920 film)"
-      }
-    },
-    "mf_bf820b6db97913cf": {
-      "file": "d0c79f235562a4c1.jpg",
-      "mime": "image/jpeg",
-      "bytes": 182129,
-      "sha256": "d0c79f235562a4c1985f3e1154a816498b74a3564c411acd685407e7bff3127c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Mark_of_Zorro_(1920)_-_17.jpg",
-        "license": "Public domain",
-        "attribution": "Camera Craft (Feb. 1922)",
-        "license_url": "",
-        "commons_file": "File:The Mark of Zorro (1920) - 17.jpg",
-        "commons_category": "Category:The Mark of Zorro (1920 film)"
-      }
-    },
-    "mf_4f3a1a4b228ca894": {
-      "file": "63108e9fa327a6bd.jpg",
-      "mime": "image/jpeg",
-      "bytes": 133692,
-      "sha256": "63108e9fa327a6bd9a0d4f126055704e2d3e47b56200ec8cf8bdf7176dc05cc9",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Orphans_of_the_Storm_(1921)_-_7.jpg",
-        "license": "Public domain",
-        "attribution": "Movie Weekly (1922) at the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Orphans of the Storm (1921) - 7.jpg",
-        "commons_category": "Category:Orphans of the Storm"
-      }
-    },
-    "mf_981016f8319359cc": {
-      "file": "558d171b9b389f45.jpg",
-      "mime": "image/jpeg",
-      "bytes": 197612,
-      "sha256": "558d171b9b389f4564a270d677c7c3d7ddd78c0574f161587aa452feb1243f31",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Orphans_of_the_Storm_(1921)_-_9.jpg",
-        "license": "Public domain",
-        "attribution": "The Tatler (Feb. 1922) at the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Orphans of the Storm (1921) - 9.jpg",
-        "commons_category": "Category:Orphans of the Storm"
+        "commons_file": "File:Filmkomiek Harold Lloyd in zijn film uit 1923 'Safety Last', SFA022002534.jpg",
+        "commons_category": "Category:Safety Last!"
       }
     },
     "mf_f1bf0e03ed384659": {
@@ -128,32 +128,46 @@
         "commons_category": "Category:The Kid (1921 film)"
       }
     },
-    "mf_c953657f4093bdcb": {
-      "file": "1a314a0baa55b803.jpg",
+    "mf_48c2cc91e554fbb9": {
+      "file": "c3b4540e83dd09ce.jpg",
       "mime": "image/jpeg",
-      "bytes": 110130,
-      "sha256": "1a314a0baa55b803e46c6cd03c745cfb303a3fba7a633aa75c26cb3598fe442a",
+      "bytes": 47946,
+      "sha256": "c3b4540e83dd09ce8e5dd7c7cb59e2ce6741b8aa2c0f369b002007cdc032a8d7",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Still_from_Charles_Chaplin_-_The_Kid_-_1921_-_Charles_Chaplin_Productions_-_EYE_FOT2413.JPG",
+        "source": "https://commons.wikimedia.org/wiki/File:City_Lights_-_fight_scene.jpg",
         "license": "Public domain",
-        "attribution": "Eye Filmmuseum",
+        "attribution": "Trailer of City Lights (1931)",
         "license_url": "",
-        "commons_file": "File:Still from Charles Chaplin - The Kid - 1921 - Charles Chaplin Productions - EYE FOT2413.JPG",
-        "commons_category": "Category:The Kid (1921 film)"
+        "commons_file": "File:City Lights - fight scene.jpg",
+        "commons_category": "Category:City Lights"
       }
     },
-    "mf_bbb703ef63d70d98": {
-      "file": "ce3af4f3fd71a9ca.jpg",
+    "mf_74d456c19440015b": {
+      "file": "d27a54a9b9a1ad98.jpg",
       "mime": "image/jpeg",
-      "bytes": 67324,
-      "sha256": "ce3af4f3fd71a9cafdf06299d15785a57be3dd0104437c40497a16ada2cf96c7",
+      "bytes": 81208,
+      "sha256": "d27a54a9b9a1ad98c28c99d64d5b283661805f537c3f1b9a08d755ec417000cd",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Prana-Film_1.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:The_Circus_(1928),_screenshot_27%2738%27%27.jpg",
         "license": "Public domain",
-        "attribution": "Prana-Film",
+        "attribution": "The Circus (C. Chaplin, 1928) HD (restored version) - Dailymotion",
         "license_url": "",
-        "commons_file": "File:Prana-Film 1.jpg",
-        "commons_category": "Category:Nosferatu"
+        "commons_file": "File:The Circus (1928), screenshot 27'38''.jpg",
+        "commons_category": "Category:The Circus (1928 film)"
+      }
+    },
+    "mf_e2a44d95040ad27d": {
+      "file": "3fee3959db169639.jpg",
+      "mime": "image/jpeg",
+      "bytes": 96986,
+      "sha256": "3fee3959db1696399fc4baf03dfbe0a3dda9c4e155d196a324c6a1203ade009e",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:James_Stewart_It%27s_a_Wonderful_Life_Still.jpg",
+        "license": "Public domain",
+        "attribution": "eBay archive",
+        "license_url": "",
+        "commons_file": "File:James Stewart It's a Wonderful Life Still.jpg",
+        "commons_category": "Category:It's a Wonderful Life (film)"
       }
     },
     "mf_b257ffdd8cc3af05": {
@@ -170,1390 +184,46 @@
         "commons_category": "Category:The Phantom of the Opera (1925 film)"
       }
     },
-    "mf_89049413a3f70940": {
-      "file": "95754b2e38540bcb.jpg",
+    "mf_eae8dcdb4d20dae4": {
+      "file": "dc84a7c40056f831.jpg",
       "mime": "image/jpeg",
-      "bytes": 155976,
-      "sha256": "95754b2e38540bcbeae11c385f1a8de7f07e042bebe50acf6120f5a35283467b",
+      "bytes": 82901,
+      "sha256": "dc84a7c40056f831c88f040d327a69899ccae932592c56ec591e6b90eb253f75",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Phantom_of_the_Opera_(1925)_-_7.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:The_Cat_and_the_Canary_(1927)_-_3.jpg",
         "license": "Public domain",
-        "attribution": "Moving Picture World (Jan. - Feb. 1925) , on the Internet Archive",
+        "attribution": "Universal Weekly (1917 - 1934) , on the Internet Archive",
         "license_url": "",
-        "commons_file": "File:The Phantom of the Opera (1925) - 7.jpg",
-        "commons_category": "Category:The Phantom of the Opera (1925 film)"
+        "commons_file": "File:The Cat and the Canary (1927) - 3.jpg",
+        "commons_category": "Category:The Cat and the Canary (1927 film)"
       }
     },
-    "mf_da5f324f449e5a56": {
-      "file": "a9c4fb1b5d76ea46.jpg",
+    "mf_da2ae76846875c85": {
+      "file": "472a0ab43cec0389.jpg",
       "mime": "image/jpeg",
-      "bytes": 226045,
-      "sha256": "a9c4fb1b5d76ea464182f463fe9fe0d7da3a5838b0a2d56bc5bbfa4a11c8f522",
+      "bytes": 201378,
+      "sha256": "472a0ab43cec038971fb26865f04761bf1718368f19d9953b6cefcf79f6b4e6a",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_Ben_Hur_(1925)_07.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:The_Bat_(1926)_-_3.jpg",
         "license": "Public domain",
-        "attribution": "Doctor Macro. \" Ben Hur (1925) \". Retrieved 2026-01-30",
+        "attribution": "Exhibitors Herald (Dec. 1925 - Mar. 1926) , on the Internet Archive",
         "license_url": "",
-        "commons_file": "File:Publicity still for Ben Hur (1925) 07.jpg",
-        "commons_category": "Category:Ben-Hur (1925 film)"
+        "commons_file": "File:The Bat (1926) - 3.jpg",
+        "commons_category": "Category:The Bat (1926 film)"
       }
     },
-    "mf_48e3d1f74fd05e51": {
-      "file": "96cf96c79dc1327b.jpg",
+    "mf_db3cc741f79efe36": {
+      "file": "cdb0905fed0d35d5.jpg",
       "mime": "image/jpeg",
-      "bytes": 99286,
-      "sha256": "96cf96c79dc1327bc93820742402d1bbb06199b0000af8c132de5cd1047adcf6",
+      "bytes": 145307,
+      "sha256": "cdb0905fed0d35d505c770e1dbc92e1ed97a2111ae0b67e9a87bde9e4ee8ec7b",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_Ben_Hur_(1925)_09.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Grandma%27s_Boy_(1922)_-_Lloyd_%26_Townsend.jpg",
         "license": "Public domain",
-        "attribution": "Doctor Macro. \" Ben Hur (1925) \". Retrieved 2026-01-30",
+        "attribution": "Photoplay (Volume 22) (Jul-Dec 1922) at the Internet Archive",
         "license_url": "",
-        "commons_file": "File:Publicity still for Ben Hur (1925) 09.jpg",
-        "commons_category": "Category:Ben-Hur (1925 film)"
-      }
-    },
-    "mf_b57ead1fe96d82d8": {
-      "file": "1441a017c6ed9526.jpg",
-      "mime": "image/jpeg",
-      "bytes": 147051,
-      "sha256": "1441a017c6ed952681b36daa9b1b99910b5cf3dff9783d90638be34b38a39708",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Buster_Keaton_in_The_Navigator.jpg",
-        "license": "Public domain",
-        "attribution": "The Navigator (1924)",
-        "license_url": "",
-        "commons_file": "File:Buster Keaton in The Navigator.jpg",
-        "commons_category": "Category:The Navigator (1924 film)"
-      }
-    },
-    "mf_7ca39b8ca6a1f023": {
-      "file": "1aaae2b3b3a919d8.jpg",
-      "mime": "image/jpeg",
-      "bytes": 148473,
-      "sha256": "1aaae2b3b3a919d872bfece7013983039ee959609e7d102924104a097e4b46ab",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Iron_Mask_(1929)_4.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Iron Mask (1929) 4.jpg",
-        "commons_category": "Category:The Iron Mask"
-      }
-    },
-    "mf_aa2fe6fed5add591": {
-      "file": "a5dada0e36626273.jpg",
-      "mime": "image/jpeg",
-      "bytes": 173453,
-      "sha256": "a5dada0e36626273cfa0f1bad9d46a85b4c78ea5f238b3daca17bcd2bf3cbc35",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Iron_Mask_(1929)_3.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Iron Mask (1929) 3.jpg",
-        "commons_category": "Category:The Iron Mask"
-      }
-    },
-    "mf_46b46f1bf12b636c": {
-      "file": "292f88f18f0aadcf.jpg",
-      "mime": "image/jpeg",
-      "bytes": 104506,
-      "sha256": "292f88f18f0aadcf02cf2918ae6e00a9bde0a7953b16521015f2e85c17896f89",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:7thheaven_04.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:7thheaven 04.jpg",
-        "commons_category": "Category:7th Heaven (1927 film)"
-      }
-    },
-    "mf_5e36251f45c35910": {
-      "file": "9cf9d7d85473d7be.jpg",
-      "mime": "image/jpeg",
-      "bytes": 126850,
-      "sha256": "9cf9d7d85473d7be6c7d7a0956c332948bacdf94ba0755dd146a95943e4c6275",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:7thheaven_03.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:7thheaven 03.jpg",
-        "commons_category": "Category:7th Heaven (1927 film)"
-      }
-    },
-    "mf_a7fb678a82b9f061": {
-      "file": "82330c8215204f8a.jpg",
-      "mime": "image/jpeg",
-      "bytes": 206481,
-      "sha256": "82330c8215204f8a7965a13df132d0e48eec217afd9651639e2c4ea762e2f34b",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_The_Big_Parade_(1925)_08.jpg",
-        "license": "Public domain",
-        "attribution": "Doctor Macro. \" The Big Parade \". Retrieved 2026-02-03",
-        "license_url": "",
-        "commons_file": "File:Publicity still for The Big Parade (1925) 08.jpg",
-        "commons_category": "Category:The Big Parade"
-      }
-    },
-    "mf_8211d9903c613653": {
-      "file": "e267d3d0c80ad866.jpg",
-      "mime": "image/jpeg",
-      "bytes": 158623,
-      "sha256": "e267d3d0c80ad866c2cca7449e7e370c5e3c0298abb17c22c557ecab30ae027d",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Big_Parade_(1925)_-_8.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Sep. 1926) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Big Parade (1925) - 8.jpg",
-        "commons_category": "Category:The Big Parade"
-      }
-    },
-    "mf_9aa02efc7d8fac19": {
-      "file": "efa925fdcf8b7b5e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 314359,
-      "sha256": "efa925fdcf8b7b5e610929e30c6b8a4682f3e17854ad9ec211d2ac0bbadf18ac",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Still_from_The_Four_Horsemen_of_the_Apocalypse_05.jpg",
-        "license": "Public domain",
-        "attribution": "Picture-Play , June 1921",
-        "license_url": "",
-        "commons_file": "File:Still from The Four Horsemen of the Apocalypse 05.jpg",
-        "commons_category": "Category:The Four Horsemen of the Apocalypse (film)"
-      }
-    },
-    "mf_cdffae747e391333": {
-      "file": "140d0de70cb404d3.jpg",
-      "mime": "image/jpeg",
-      "bytes": 412264,
-      "sha256": "140d0de70cb404d3d60ac554ee7512d2591820a226046cd130633395d6dd13bc",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Four_Horsemen_of_the_Apocalypse_(1921)_-_5.jpg",
-        "license": "Public domain",
-        "attribution": "Hollywood Movie Posters 1910's - 2000's Volume 2 of 2. (March 25, 2014) at the Internet Archive, listed as Valentino & Alice Terry in The Four Horseman of the Apocalypse 1921.jpg",
-        "license_url": "",
-        "commons_file": "File:The Four Horsemen of the Apocalypse (1921) - 5.jpg",
-        "commons_category": "Category:The Four Horsemen of the Apocalypse (film)"
-      }
-    },
-    "mf_a2ade2538cf61151": {
-      "file": "f32b72f6cd672043.jpg",
-      "mime": "image/jpeg",
-      "bytes": 210286,
-      "sha256": "f32b72f6cd6720432530c2e8b9787cb2ac4789e3a1e7a69f289351bfad453e4f",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Ten_Commandments_(SAYRE_13945).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Ten Commandments (SAYRE 13945).jpg",
-        "commons_category": "Category:The Ten Commandments (1923 film)"
-      }
-    },
-    "mf_246a6810474d3150": {
-      "file": "9e94704e0d70dd21.jpg",
-      "mime": "image/jpeg",
-      "bytes": 223019,
-      "sha256": "9e94704e0d70dd2160752fccf74ce67e479020c0ebea7c8ad610790a5d9e044e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Ten_Commandments_(SAYRE_14199).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Ten Commandments (SAYRE 14199).jpg",
-        "commons_category": "Category:The Ten Commandments (1923 film)"
-      }
-    },
-    "mf_1b9d7d9a9938f3eb": {
-      "file": "85467102079d9a94.jpg",
-      "mime": "image/jpeg",
-      "bytes": 307789,
-      "sha256": "85467102079d9a942b1af546bdfef9a8194e6a2743d9e00766d2e71d338012eb",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Hunchback_of_Notre_Dame_(1923)_-_8.jpg",
-        "license": "Public domain",
-        "attribution": "Universal Weekly (1923 - 1925) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Hunchback of Notre Dame (1923) - 8.jpg",
-        "commons_category": "Category:The Hunchback of Notre Dame (1923 film)"
-      }
-    },
-    "mf_51d2532071581f14": {
-      "file": "de3db59e97d47916.jpg",
-      "mime": "image/jpeg",
-      "bytes": 153425,
-      "sha256": "de3db59e97d47916276ec37c897c0364c1314a27cb044490df75d4032862877a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Hunchback_of_Notre_Dame_(1923)_-_10.jpg",
-        "license": "Public domain",
-        "attribution": "Universal Weekly (1923 - 1925) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Hunchback of Notre Dame (1923) - 10.jpg",
-        "commons_category": "Category:The Hunchback of Notre Dame (1923 film)"
-      }
-    },
-    "mf_92e25cd11c1ffb27": {
-      "file": "2397020ee7c90b0a.jpg",
-      "mime": "image/jpeg",
-      "bytes": 273412,
-      "sha256": "2397020ee7c90b0a69b68d3d8147246b3ab33c48c9fb4326c6532416295f4c89",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Thief_of_Bagdad_(SAYRE_14120).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Thief of Bagdad (SAYRE 14120).jpg",
-        "commons_category": "Category:The Thief of Bagdad (1924 film)"
-      }
-    },
-    "mf_213650ebaa9e3367": {
-      "file": "516eddde20889385.jpg",
-      "mime": "image/jpeg",
-      "bytes": 302101,
-      "sha256": "516eddde2088938531e570c8a9bc9aea1a5e7dd5807b5cd2dd5d15840b3ed78f",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Lost_World_(1925)_-_4.jpg",
-        "license": "Public domain",
-        "attribution": "Moving Picture World (Nov. - Dec. 1924) , on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Lost World (1925) - 4.jpg",
-        "commons_category": "Category:The Lost World (1925 film)"
-      }
-    },
-    "mf_1523e409b2629ed8": {
-      "file": "8ec7ac7ce856495b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 174435,
-      "sha256": "8ec7ac7ce856495be333ecf2de4e71cec3e2b1ddd44a4c47f2e5939aa4af4f82",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Lost_World_(1925)_2.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Lost World (1925) 2.jpg",
-        "commons_category": "Category:The Lost World (1925 film)"
-      }
-    },
-    "mf_a86013015f39ae55": {
-      "file": "310e25d3db81a594.jpg",
-      "mime": "image/jpeg",
-      "bytes": 348093,
-      "sha256": "310e25d3db81a594b61107cff3120108abbd15658ee2ebdbd2f42642469a9b87",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Warner_Baxter_as_Jay_Gatsby_in_The_Great_Gatsby_(1926)_Retouched_Cropped.jpg",
-        "license": "Public domain",
-        "attribution": "Pinterest",
-        "license_url": "",
-        "commons_file": "File:Warner Baxter as Jay Gatsby in The Great Gatsby (1926) Retouched Cropped.jpg",
-        "commons_category": "Category:The Great Gatsby (1926 film)"
-      }
-    },
-    "mf_6c59c92be4933990": {
-      "file": "73c8283f7c645bbd.jpg",
-      "mime": "image/jpeg",
-      "bytes": 271545,
-      "sha256": "73c8283f7c645bbd2569978aa878d63f82e2b9bc7ca4b7760b8e07e37fd549eb",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Lois_Wilson_as_Daisy_Buchanan_in_The_Great_Gatsby_(1926)_Retouched.jpg",
-        "license": "Public domain",
-        "attribution": "Pinterest",
-        "license_url": "",
-        "commons_file": "File:Lois Wilson as Daisy Buchanan in The Great Gatsby (1926) Retouched.jpg",
-        "commons_category": "Category:The Great Gatsby (1926 film)"
-      }
-    },
-    "mf_40e42649eff452d9": {
-      "file": "09df90bd7df906ca.jpg",
-      "mime": "image/jpeg",
-      "bytes": 134641,
-      "sha256": "09df90bd7df906ca34122ec88d53b3b1efb1a597f48912fdf736a56107561aab",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Flesh_and_the_Devil_(1926)_-_3.jpg",
-        "license": "Public domain",
-        "attribution": "The Film Daily (Jan. - Jun. 1927) , on the Internet Archives",
-        "license_url": "",
-        "commons_file": "File:Flesh and the Devil (1926) - 3.jpg",
-        "commons_category": "Category:Flesh and the Devil"
-      }
-    },
-    "mf_85f607ba59b60b89": {
-      "file": "504e4d607a80f08b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 252928,
-      "sha256": "504e4d607a80f08b08ddbf5b31aef3f7da62d2f52a4c0af42753c53806bfdd5b",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Flesh_and_the_Devil_(1926)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Oct. 1927) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Flesh and the Devil (1926) - 2.jpg",
-        "commons_category": "Category:Flesh and the Devil"
-      }
-    },
-    "mf_b07ed7189e16d78e": {
-      "file": "42c120d2fd817acb.jpg",
-      "mime": "image/jpeg",
-      "bytes": 95561,
-      "sha256": "42c120d2fd817acbff1775c9b496911def661f002cb1633b885cca03faf7c779",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Maschinenmensch_in_a_scene_from_Metropolis.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Maschinenmensch in a scene from Metropolis.jpg",
-        "commons_category": "Category:Metropolis (film)"
-      }
-    },
-    "mf_e332aa42a64429da": {
-      "file": "26afaf6fe4a31d53.jpg",
-      "mime": "image/jpeg",
-      "bytes": 163831,
-      "sha256": "26afaf6fe4a31d5302c035fb3ddaf0690a526522eee88e51845343857b7e4e1b",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Metropolis_(1927)_-_Hel.jpg",
-        "license": "Public domain",
-        "attribution": "Líneas sobre arte ( Direct link )",
-        "license_url": "",
-        "commons_file": "File:Metropolis (1927) - Hel.jpg",
-        "commons_category": "Category:Metropolis (film)"
-      }
-    },
-    "mf_9e21dc3c99891fe2": {
-      "file": "0c5ec6fcb39b6cc6.jpg",
-      "mime": "image/jpeg",
-      "bytes": 112127,
-      "sha256": "0c5ec6fcb39b6cc67e4e3eb40f446e0384e33a5d7e3950b92dfd8315cdfda61a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Sheik_(1921)_-_10.jpg",
-        "license": "Public domain",
-        "attribution": "Inez and Helen Klumph (1922), Screen Acting: Its Requirements and Rewards , New York: Falk Publishing Co., on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Sheik (1921) - 10.jpg",
-        "commons_category": "Category:The Sheik (film)"
-      }
-    },
-    "mf_39267ebbe964ad90": {
-      "file": "df743055e9c7637f.jpg",
-      "mime": "image/jpeg",
-      "bytes": 135633,
-      "sha256": "df743055e9c7637fc25f1dbbf14171ad2f27783a11b71df01d9f3367640e2065",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Sheik_(1921)_-_Mar_1922_MW.jpg",
-        "license": "Public domain",
-        "attribution": "Movie Weekly , March 4, 1922 , at the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Sheik (1921) - Mar 1922 MW.jpg",
-        "commons_category": "Category:The Sheik (film)"
-      }
-    },
-    "mf_6eecb8a718f73ba6": {
-      "file": "731c2a56d9c82306.jpg",
-      "mime": "image/jpeg",
-      "bytes": 137059,
-      "sha256": "731c2a56d9c82306ec68d313fbff0c608b862d88ec8af706a2136ff7eea62556",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Three_Musketeers_(1921)_-_5.jpg",
-        "license": "Public domain",
-        "attribution": "William Lord Wright, Photoplay Writing , New York City: Falk Publishing Co. 1922, in the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Three Musketeers (1921) - 5.jpg",
-        "commons_category": "Category:The Three Musketeers (1921 film)"
-      }
-    },
-    "mf_d42a219ade83c2df": {
-      "file": "2aed5958d620df75.jpg",
-      "mime": "image/jpeg",
-      "bytes": 175779,
-      "sha256": "2aed5958d620df75d3fb93e5c7beee24118b24e064f5b3c99cae502e2ae5d960",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Three_Musketeers_(1921)_-_4.jpg",
-        "license": "Public domain",
-        "attribution": "Peter Milne, Motion Picture Directing; The Facts and Theories of the Newest Art , Falk Publishing Co., New York, 1922, on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Three Musketeers (1921) - 4.jpg",
-        "commons_category": "Category:The Three Musketeers (1921 film)"
-      }
-    },
-    "mf_728067c55a602d18": {
-      "file": "71b8329fbdd337cc.jpg",
-      "mime": "image/jpeg",
-      "bytes": 156621,
-      "sha256": "71b8329fbdd337cc255854fb77e6ab98f86d9084a8346e95053b5c244f4772fa",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Robin_Hood_(1922)_-_Set_3.jpg",
-        "license": "Public domain",
-        "attribution": "Movie Weekly (1922) at the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Robin Hood (1922) - Set 3.jpg",
-        "commons_category": "Category:Robin Hood (1922 film)"
-      }
-    },
-    "mf_6b23b9480fdd04a8": {
-      "file": "ee58a853a1abd444.jpg",
-      "mime": "image/jpeg",
-      "bytes": 77210,
-      "sha256": "ee58a853a1abd4443d7abc5cab8a79fcc0b7c824903ccf693d47de5488616b9a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Dorothea_Wolbert_in_The_Front_Page_(1931_film).jpg",
-        "license": "Public domain",
-        "attribution": "The Front Page at Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Dorothea Wolbert in The Front Page (1931 film).jpg",
-        "commons_category": "Category:The Front Page (1931 film)"
-      }
-    },
-    "mf_be6a987e5bbfe0da": {
-      "file": "1e473285c8acbbed.jpg",
-      "mime": "image/jpeg",
-      "bytes": 211141,
-      "sha256": "1e473285c8acbbed310bd905475257bb51e385be3d0a8b54daf554abc1c54447",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Frankenstein_and_Maria_(cropped).jpg",
-        "license": "Public domain",
-        "attribution": "El Corso",
-        "license_url": "",
-        "commons_file": "File:Frankenstein and Maria (cropped).jpg",
-        "commons_category": "Category:Frankenstein (1931 film)"
-      }
-    },
-    "mf_acc1c82bf423bed0": {
-      "file": "5126492517ecc302.jpg",
-      "mime": "image/jpeg",
-      "bytes": 164631,
-      "sha256": "5126492517ecc302c915a0445c2ab6e3fe708c8061863197a091875c264d0e95",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Most_Dangerous_Game_(1932)_5.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Most Dangerous Game (1932) 5.jpg",
-        "commons_category": "Category:The Most Dangerous Game (film)"
-      }
-    },
-    "mf_0f100964d0626cb6": {
-      "file": "1162ec6a501090bc.jpg",
-      "mime": "image/jpeg",
-      "bytes": 142401,
-      "sha256": "1162ec6a501090bcb8b8261022ba608b13592dc6afc61d7573eeca81b4040a9b",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Most_Dangerous_Game_prey.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Most Dangerous Game prey.jpg",
-        "commons_category": "Category:The Most Dangerous Game (film)"
-      }
-    },
-    "mf_71d24962d7ac718e": {
-      "file": "84412baa8332e5f7.jpg",
-      "mime": "image/jpeg",
-      "bytes": 189207,
-      "sha256": "84412baa8332e5f729b8bcf4218c82deeac284e0deb0b440d26380ddf5eded77",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Daisy_Earles_in_1931_(cropped).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Daisy Earles in 1931 (cropped).jpg",
-        "commons_category": "Category:Freaks (1932 film)"
-      }
-    },
-    "mf_708beb5b02fd725f": {
-      "file": "0ca03041f1543eed.jpg",
-      "mime": "image/jpeg",
-      "bytes": 245527,
-      "sha256": "0ca03041f1543eedebfb3d95a106cda1924a0f8977df32078cdf7192b978bb6b",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Sign_of_the_Cross_CM233.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Sign of the Cross CM233.jpg",
-        "commons_category": "Category:The Sign of the Cross (1932 film)"
-      }
-    },
-    "mf_a591f183ac40ae79": {
-      "file": "9864e37e87c926c7.jpg",
-      "mime": "image/jpeg",
-      "bytes": 191047,
-      "sha256": "9864e37e87c926c7a0d38e7dd8d585c875b28d48ff742f7ce8e42f8e1387dd8c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Grand_Hotel_Greta_Garbo_John_Barrymore.jpg",
-        "license": "Public domain",
-        "attribution": "Page 44 The New Movie Magazine",
-        "license_url": "",
-        "commons_file": "File:Grand Hotel Greta Garbo John Barrymore.jpg",
-        "commons_category": "Category:Grand Hotel (film)"
-      }
-    },
-    "mf_30c3086d580768a6": {
-      "file": "18d3538b3d0d2b3f.jpg",
-      "mime": "image/jpeg",
-      "bytes": 196664,
-      "sha256": "18d3538b3d0d2b3fa2a578cbb5c05de874e063bd88d04787ae26afcebfbab6de",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Grand_hotel_scene.jpg",
-        "license": "Public domain",
-        "attribution": "source",
-        "license_url": "",
-        "commons_file": "File:Grand hotel scene.jpg",
-        "commons_category": "Category:Grand Hotel (film)"
-      }
-    },
-    "mf_3d26b719f8d748cf": {
-      "file": "fea7a480e20771bf.jpg",
-      "mime": "image/jpeg",
-      "bytes": 170608,
-      "sha256": "fea7a480e20771bfbd2395f45ba7798eb45a74f8b9e64d435a636f3286996d13",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Island_of_Lost_Souls_publicity_still.jpg",
-        "license": "Public domain",
-        "attribution": "Toronto Film Society",
-        "license_url": "",
-        "commons_file": "File:Island of Lost Souls publicity still.jpg",
-        "commons_category": "Category:Island of Lost Souls (1932 film)"
-      }
-    },
-    "mf_107669935043b16e": {
-      "file": "d57945ba7ddf610f.jpg",
-      "mime": "image/jpeg",
-      "bytes": 210733,
-      "sha256": "d57945ba7ddf610f066ed563d0adee617155dd0549f87235b3e8c638101a46be",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:It_Happened_One_Night_Columbia_1934_Press_Still_7.4_X_9.4.jpg",
-        "license": "Public domain",
-        "attribution": "HA.com",
-        "license_url": "",
-        "commons_file": "File:It Happened One Night Columbia 1934 Press Still 7.4 X 9.4.jpg",
-        "commons_category": "Category:It Happened One Night (film)"
-      }
-    },
-    "mf_f5c0829e0c4bbb82": {
-      "file": "faa164b81eba5ad7.jpg",
-      "mime": "image/jpeg",
-      "bytes": 185538,
-      "sha256": "faa164b81eba5ad741f5475fb345d3c1d7b1ac50de7a3b8428a1f03cdce82767",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Gable_and_Colbert_-_It_Happened_One_Night_Columbia_1934_Press_Still_7.4_X_9.4_(cropped).jpg",
-        "license": "Public domain",
-        "attribution": "HA.com",
-        "license_url": "",
-        "commons_file": "File:Gable and Colbert - It Happened One Night Columbia 1934 Press Still 7.4 X 9.4 (cropped).jpg",
-        "commons_category": "Category:It Happened One Night (film)"
-      }
-    },
-    "mf_2d16aa29db19e6cd": {
-      "file": "c4d89f5cfe074385.jpg",
-      "mime": "image/jpeg",
-      "bytes": 172453,
-      "sha256": "c4d89f5cfe0743856a603703bda453a634a692a9da697246a91b27fe364daaea",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Carole_Lombard,_William_Powell_and_Gail_Patrick_My_Man_Godfrey_still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:Carole Lombard, William Powell and Gail Patrick My Man Godfrey still.jpg",
-        "commons_category": "Category:My Man Godfrey (film)"
-      }
-    },
-    "mf_629ee4aef3a8ef11": {
-      "file": "06c870db7bbc3f3b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 93548,
-      "sha256": "06c870db7bbc3f3b6f20af9d7024c6e796837aa9da5bd3d7274751d090fae86a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:My_Man_Godfrey_promo_still.JPG",
-        "license": "Public domain",
-        "attribution": "Ebay [1]",
-        "license_url": "",
-        "commons_file": "File:My Man Godfrey promo still.JPG",
-        "commons_category": "Category:My Man Godfrey (film)"
-      }
-    },
-    "mf_aefb581ac19b9d85": {
-      "file": "cbda56dd145bb0d3.jpg",
-      "mime": "image/jpeg",
-      "bytes": 132512,
-      "sha256": "cbda56dd145bb0d334b4e4396fe35bf37e49cd288b6ebf587e713b2caea1ef36",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Fredric_March-Janet_Gaynor_in_A_Star_Is_Born_(1937).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Fredric March-Janet Gaynor in A Star Is Born (1937).jpg",
-        "commons_category": "Category:A Star Is Born (1937 film)"
-      }
-    },
-    "mf_3ea18e1ed35ed3c2": {
-      "file": "71736bff875b1e6b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 86337,
-      "sha256": "71736bff875b1e6bb54bee0b85fb7747504b91802540c7bb7a03d4bce8f9cadd",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:James_Stewart_%26_Jean_Arthur_Mr._Smith_Goes_to_Washington_Still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:James Stewart & Jean Arthur Mr. Smith Goes to Washington Still.jpg",
-        "commons_category": "Category:Mr. Smith Goes to Washington (film)"
-      }
-    },
-    "mf_d792cbd94e9325e7": {
-      "file": "58883d832d024b6b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 116990,
-      "sha256": "58883d832d024b6b79b2826cd7ba69f07e9a62a975c9f9100fb97624116a7ed3",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Wuthering_Heights_scene_2.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Wuthering Heights scene 2.jpg",
-        "commons_category": "Category:Wuthering Heights (1939 film)"
-      }
-    },
-    "mf_ca9fe37fa2a68c20": {
-      "file": "e7e0f9878fd7238a.jpg",
-      "mime": "image/jpeg",
-      "bytes": 113640,
-      "sha256": "e7e0f9878fd7238a8697290c176a3533eac924961cc732f5f7bc868c96c2bb07",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Douglas-Ninotchka.jpg",
-        "license": "Public domain",
-        "attribution": "Dr. Macro",
-        "license_url": "",
-        "commons_file": "File:Douglas-Ninotchka.jpg",
-        "commons_category": "Category:Ninotchka (film)"
-      }
-    },
-    "mf_bfc23f6802c9e333": {
-      "file": "4500fc4c3db899b2.jpg",
-      "mime": "image/jpeg",
-      "bytes": 246568,
-      "sha256": "4500fc4c3db899b2092c3dc798646c67615a56561549a6908fa7cec7e954a32e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Great_Dictator_still_cropped_(high_quality_version).jpg",
-        "license": "Public domain",
-        "attribution": "Cropped from File:The Great Dictator publicity still.jpg",
-        "license_url": "",
-        "commons_file": "File:The Great Dictator still cropped (high quality version).jpg",
-        "commons_category": "Category:The Great Dictator (film)"
-      }
-    },
-    "mf_8bcab758c9247404": {
-      "file": "7852e7a744842bb7.jpg",
-      "mime": "image/jpeg",
-      "bytes": 166356,
-      "sha256": "7852e7a744842bb72f5755df396c59f1e6c36d448218e4e43817d5f3012ebb6c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Adenoid_Hynkel.jpg",
-        "license": "Public domain",
-        "attribution": "Cropped from File:The Great Dictator publicity still.jpg",
-        "license_url": "",
-        "commons_file": "File:Adenoid Hynkel.jpg",
-        "commons_category": "Category:The Great Dictator (film)"
-      }
-    },
-    "mf_3afd7d4b81b71d00": {
-      "file": "f0e25f69d2115272.jpg",
-      "mime": "image/jpeg",
-      "bytes": 193876,
-      "sha256": "f0e25f69d211527277fd7791ada322a32725ff3417c03535c3fa714d95414b7c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Wolf_Man_(1941)_still_1.jpg",
-        "license": "Public domain",
-        "attribution": "eBay (front & back)",
-        "license_url": "",
-        "commons_file": "File:The Wolf Man (1941) still 1.jpg",
-        "commons_category": "Category:The Wolf Man (1941 film)"
-      }
-    },
-    "mf_d75b722f538374ba": {
-      "file": "247a9fc159f626b6.jpg",
-      "mime": "image/jpeg",
-      "bytes": 59203,
-      "sha256": "247a9fc159f626b6e380cb17410100a3668ff3f5649fbeed29daa3c7e8b9ebe3",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:MadMonster_cropped.jpg",
-        "license": "Public domain",
-        "attribution": "The Mad Monster film screenshot",
-        "license_url": "",
-        "commons_file": "File:MadMonster cropped.jpg",
-        "commons_category": "Category:The Mad Monster"
-      }
-    },
-    "mf_0f95b57cf604ddec": {
-      "file": "ca700df4fc620c01.jpg",
-      "mime": "image/jpeg",
-      "bytes": 218016,
-      "sha256": "ca700df4fc620c01edc75febf6e69a0e109fb649e7613e635b37e8351fc35965",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Mad_Ghoul_(1943)_1.jpg",
-        "license": "Public domain",
-        "attribution": "Doctor Macro",
-        "license_url": "",
-        "commons_file": "File:The Mad Ghoul (1943) 1.jpg",
-        "commons_category": "Category:The Mad Ghoul"
-      }
-    },
-    "mf_689301ba72f3ff27": {
-      "file": "f67df049fba24adc.jpg",
-      "mime": "image/jpeg",
-      "bytes": 145601,
-      "sha256": "f67df049fba24adcd4c8dcbfc1d56b5a7e4fee761698d67b9502e502be244b94",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Angoscia_(film_1944)_-_3.jpg",
-        "license": "Public domain",
-        "attribution": "scatto di scena",
-        "license_url": "",
-        "commons_file": "File:Angoscia (film 1944) - 3.jpg",
-        "commons_category": "Category:Gaslight (1944 film)"
-      }
-    },
-    "mf_db5bdddf18e4d499": {
-      "file": "da61e2a32eeef8c5.jpg",
-      "mime": "image/jpeg",
-      "bytes": 198373,
-      "sha256": "da61e2a32eeef8c5deb25c2f093f53be070d0ae4932972047bf8e7a2ee92d038",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Angoscia_(film_1944)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "scatto di scena",
-        "license_url": "",
-        "commons_file": "File:Angoscia (film 1944) - 2.jpg",
-        "commons_category": "Category:Gaslight (1944 film)"
-      }
-    },
-    "mf_fdf1a72ae7f00668": {
-      "file": "33cc5e8146d5231c.jpg",
-      "mime": "image/jpeg",
-      "bytes": 75667,
-      "sha256": "33cc5e8146d5231cc1925e5504bfabeb60987371e9753b5d867ffc889cb71070",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:George_Sanders_Hangover_Square_Still_(cropped).jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:George Sanders Hangover Square Still (cropped).jpg",
-        "commons_category": "Category:Hangover Square"
-      }
-    },
-    "mf_cb69a8564db3c31f": {
-      "file": "db651dae4681e642.jpg",
-      "mime": "image/jpeg",
-      "bytes": 86793,
-      "sha256": "db651dae4681e642b8de6d11d3229eeeeb006d8738ce36d289ed5b442c4f543e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:George_Sanders_Hangover_Square_Still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:George Sanders Hangover Square Still.jpg",
-        "commons_category": "Category:Hangover Square"
-      }
-    },
-    "mf_4aa975adf1af4789": {
-      "file": "10e0bc4732443b1e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 235225,
-      "sha256": "10e0bc4732443b1ec3c0358933830262a3721e8f2b2a277590709330a7ae7202",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Bette_Davis_in_%27The_Corn_Is_Green%27,_1945.jpg",
-        "license": "Public domain",
-        "attribution": "ebay",
-        "license_url": "",
-        "commons_file": "File:Bette Davis in 'The Corn Is Green', 1945.jpg",
-        "commons_category": "Category:The Corn Is Green (1945 film)"
-      }
-    },
-    "mf_0ddffc4e89ed0052": {
-      "file": "1c380da7c901d086.jpg",
-      "mime": "image/jpeg",
-      "bytes": 76262,
-      "sha256": "1c380da7c901d08641e548d058ef7527790bec447c4d26d84f3fbe00b2bbe4a7",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Bergman_and_Crosby_The_Bells_of_St._Mary%27s_still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:Bergman and Crosby The Bells of St. Mary's still.jpg",
-        "commons_category": "Category:The Bells of St. Mary's"
-      }
-    },
-    "mf_5f597c10621cdf0c": {
-      "file": "bf3f160c7b864af9.jpg",
-      "mime": "image/jpeg",
-      "bytes": 135800,
-      "sha256": "bf3f160c7b864af9f36a21ce8d55f92311959640da8fceabb3121b6d67f82170",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Dennis_Morgan_and_Barbara_Stanwyck_in_Christmas_in_Connecticut_(1945).jpg",
-        "license": "Public domain",
-        "attribution": "At a vintage store and then I scanned it",
-        "license_url": "",
-        "commons_file": "File:Dennis Morgan and Barbara Stanwyck in Christmas in Connecticut (1945).jpg",
-        "commons_category": "Category:Christmas in Connecticut (film)"
-      }
-    },
-    "mf_3de5d613c1893dd4": {
-      "file": "69b39222c3a3d61c.jpg",
-      "mime": "image/jpeg",
-      "bytes": 118374,
-      "sha256": "69b39222c3a3d61c6bc00c5a4b868919b3edfbe3d7aa17034fca7756e4a2e751",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Bergman_Peck_Spellbound.jpg",
-        "license": "Public domain",
-        "attribution": "eBay",
-        "license_url": "",
-        "commons_file": "File:Bergman Peck Spellbound.jpg",
-        "commons_category": "Category:Spellbound (1945 film)"
-      }
-    },
-    "mf_7113b8794e1f808c": {
-      "file": "7dcbc50dfdd63350.jpg",
-      "mime": "image/jpeg",
-      "bytes": 148871,
-      "sha256": "7dcbc50dfdd63350a1893c4f5672ce5c755fe21f54fda7c62743f5cc2fe8d64b",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Ingrid_Bergman_Spellbound_1945_Still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay",
-        "license_url": "",
-        "commons_file": "File:Ingrid Bergman Spellbound 1945 Still.jpg",
-        "commons_category": "Category:Spellbound (1945 film)"
-      }
-    },
-    "mf_fe1616f1b1c0f459": {
-      "file": "3fee3959db169639.jpg",
-      "mime": "image/jpeg",
-      "bytes": 96986,
-      "sha256": "3fee3959db1696399fc4baf03dfbe0a3dda9c4e155d196a324c6a1203ade009e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:James_Stewart_It%27s_a_Wonderful_Life_Still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:James Stewart It's a Wonderful Life Still.jpg",
-        "commons_category": "Category:It's a Wonderful Life (film)"
-      }
-    },
-    "mf_cb5b971ef015803c": {
-      "file": "25e881364ee7ea75.jpg",
-      "mime": "image/jpeg",
-      "bytes": 97308,
-      "sha256": "25e881364ee7ea752aa07e5f99732e2130dd9ac141bd85cc424bb7818d673f7c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Razor%27s_Edge_Tyrone_Power_1946.jpg",
-        "license": "Public domain",
-        "attribution": "front back",
-        "license_url": "",
-        "commons_file": "File:Razor's Edge Tyrone Power 1946.jpg",
-        "commons_category": "Category:The Razor's Edge (film)"
-      }
-    },
-    "mf_7d6a7eecdbdb3a50": {
-      "file": "8337a1d806030c46.jpg",
-      "mime": "image/jpeg",
-      "bytes": 209603,
-      "sha256": "8337a1d806030c46a03bfb0f22d8b85d51ade2525f2dee4ae5d610fbc9d2d8a9",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Humphrey_Bogart_Walter_Huston_The_Treasure_of_the_Sierra_Madre_Still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:Humphrey Bogart Walter Huston The Treasure of the Sierra Madre Still.jpg",
-        "commons_category": "Category:The Treasure of the Sierra Madre (film)"
-      }
-    },
-    "mf_6e1016c0bbdb4ac9": {
-      "file": "51927e8b2ee68fb8.jpg",
-      "mime": "image/jpeg",
-      "bytes": 131217,
-      "sha256": "51927e8b2ee68fb8a4883afd9a909a3ec915504d50b5c96c282998068bb1ab99",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Limelight_promo_crop.jpg",
-        "license": "Public domain",
-        "attribution": "Cropped from File:Limelight promo image.jpg",
-        "license_url": "",
-        "commons_file": "File:Limelight promo crop.jpg",
-        "commons_category": "Category:Limelight (1952 film)"
-      }
-    },
-    "mf_ae4cdbffd039bf32": {
-      "file": "3318fd5602e2aa38.jpg",
-      "mime": "image/jpeg",
-      "bytes": 136435,
-      "sha256": "3318fd5602e2aa38bf8971d24aa7178feb1752f8c776749fead2d7a8805de7bc",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Rigoletto_1952.jpg",
-        "license": "Public domain",
-        "attribution": "Stockholmskällan",
-        "license_url": "",
-        "commons_file": "File:Rigoletto 1952.jpg",
-        "commons_category": "Category:Limelight (1952 film)"
-      }
-    },
-    "mf_9181191ef814efa2": {
-      "file": "7abc0838e0a4dad5.jpg",
-      "mime": "image/jpeg",
-      "bytes": 237858,
-      "sha256": "7abc0838e0a4dad534a4d49ce830b24519cea80254b2ec68c749de25029a432c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:A_scene_from_the_Italian_film_%22Quo_Vadis%22_Probably_a_copy_print_(SAYRE_13149).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:A scene from the Italian film \"Quo Vadis\" Probably a copy print (SAYRE 13149).jpg",
-        "commons_category": "Category:Quo Vadis (1913 film)"
-      }
-    },
-    "mf_399fe06b6c532b00": {
-      "file": "897c8df3605a864c.jpg",
-      "mime": "image/jpeg",
-      "bytes": 215865,
-      "sha256": "897c8df3605a864cad673b792ad9fd759d4bd8fe6ce5a89e46b51b8ac694617c",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Cabiria_film_still.jpg",
-        "license": "Public domain",
-        "attribution": "filmaffinity.com",
-        "license_url": "",
-        "commons_file": "File:Cabiria film still.jpg",
-        "commons_category": "Category:Cabiria"
-      }
-    },
-    "mf_c11cfd805f3ff5a8": {
-      "file": "27239547c43cbb6f.jpg",
-      "mime": "image/jpeg",
-      "bytes": 224971,
-      "sha256": "27239547c43cbb6fd02862179c73489c1dee2bf88ff3b85a46ad7b2a3cb1dbf5",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Griffith_(con_la_bocina)_en_un_cuadro_de_su_%C3%BAltima_obra,_%E2%80%9CIntolerancia.%E2%80%9D.jpg",
-        "license": "Public domain",
-        "attribution": "Cine-Mundial ( https://archive.org/details/cinemundial02unse/page/n29/mode/2up?view=theater )",
-        "license_url": "",
-        "commons_file": "File:Griffith (con la bocina) en un cuadro de su última obra, “Intolerancia.”.jpg",
-        "commons_category": "Category:Intolerance (film)"
-      }
-    },
-    "mf_8ed36af66c459a23": {
-      "file": "dee4903acd09945a.jpg",
-      "mime": "image/jpeg",
-      "bytes": 241892,
-      "sha256": "dee4903acd09945a59f66c4fa67be4ff717010ef525b8dacf4528797d5edd3d6",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Intolerance_set_(1916)_1.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Intolerance set (1916) 1.jpg",
-        "commons_category": "Category:Intolerance (film)"
-      }
-    },
-    "mf_52d4996398e83401": {
-      "file": "046b55e02403bd7d.jpg",
-      "mime": "image/jpeg",
-      "bytes": 148811,
-      "sha256": "046b55e02403bd7dfaac776789b827beb203517a75c9d11d01fbd358be17d15e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Sky_Pilot_(1921)_-_Vidor_%26_Moore.jpg",
-        "license": "Public domain",
-        "attribution": "Photoplay (Feb. - Jun. 1921) at the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Sky Pilot (1921) - Vidor & Moore.jpg",
-        "commons_category": "Category:The Sky Pilot"
-      }
-    },
-    "mf_c876042e849af0e7": {
-      "file": "c696468f0e0410ec.jpg",
-      "mime": "image/jpeg",
-      "bytes": 205868,
-      "sha256": "c696468f0e0410ec58580b668f763c943dc2bba634081ef5d66c28e5801d36cb",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Orlacs_H%C3%A4nde._Conrad_Veidt.jpg",
-        "license": "Public domain",
-        "attribution": "[1]",
-        "license_url": "",
-        "commons_file": "File:Orlacs Hände. Conrad Veidt.jpg",
-        "commons_category": "Category:The Hands of Orlac (1924 film)"
-      }
-    },
-    "mf_95f6eadd32474398": {
-      "file": "d69d28e84215f45e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 120890,
-      "sha256": "d69d28e84215f45ee87da916aefdbd3a71a7682b52b5768a28f8a82b50f61482",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Orlacs_H%C3%A4nde.jpg",
-        "license": "Public domain",
-        "attribution": "[1]",
-        "license_url": "",
-        "commons_file": "File:Orlacs Hände.jpg",
-        "commons_category": "Category:The Hands of Orlac (1924 film)"
-      }
-    },
-    "mf_4f2730f96669d17c": {
-      "file": "de33043d1b6bb722.jpg",
-      "mime": "image/jpeg",
-      "bytes": 167990,
-      "sha256": "de33043d1b6bb722704d1a1333dffd97eea5f9b9845d6d673d4f0f6e7e43c0bd",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Iron_Horse_(1924)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "Moving Picture World (Jan. - Feb. 1925) , on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Iron Horse (1924) - 2.jpg",
-        "commons_category": "Category:The Iron Horse (film)"
-      }
-    },
-    "mf_5c51678f8c4435ab": {
-      "file": "00bf14d6aa684664.jpg",
-      "mime": "image/jpeg",
-      "bytes": 275530,
-      "sha256": "00bf14d6aa684664ebc3304f0957164f581e58e85ea88e4a3f61d0c1bac8cbb0",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Iron_Horse_(1924)_still_2.jpg",
-        "license": "Public domain",
-        "attribution": "eBay",
-        "license_url": "",
-        "commons_file": "File:The Iron Horse (1924) still 2.jpg",
-        "commons_category": "Category:The Iron Horse (film)"
-      }
-    },
-    "mf_9c0f011f7d8413c6": {
-      "file": "1be016cf7c8caeba.jpg",
-      "mime": "image/jpeg",
-      "bytes": 233759,
-      "sha256": "1be016cf7c8caeba429378c56d8098826718bac27f0cf874e5daff8fe157e82a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Milton_Sills_in_The_Sea_Hawk_(1924_film).jpg",
-        "license": "CC BY-SA 4.0",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
-        "commons_file": "File:Milton Sills in The Sea Hawk (1924 film).jpg",
-        "commons_category": "Category:The Sea Hawk (1924 film)"
-      }
-    },
-    "mf_5f75d3da0dc9f73c": {
-      "file": "0a60daaeeb9f5b30.jpg",
-      "mime": "image/jpeg",
-      "bytes": 193944,
-      "sha256": "0a60daaeeb9f5b305d67ef32172730fd5ecc59628228fc1bad5bdecbdc74ae7d",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Freshman_(1925)_-_4.jpg",
-        "license": "Public domain",
-        "attribution": "Motion Picture News (Jan. - Feb. 1926) , on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Freshman (1925) - 4.jpg",
-        "commons_category": "Category:The Freshman (1925 film)"
-      }
-    },
-    "mf_dfa5ed67a7ea24e4": {
-      "file": "096565d7733ef54e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 153014,
-      "sha256": "096565d7733ef54e41ff998150b9714b6570ae6c370ab9ff287392cb6f04f0cc",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Film,_SFA022827653.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Film, SFA022827653.jpg",
-        "commons_category": "Category:Mother (1926 film)"
-      }
-    },
-    "mf_d9b5ecd004986f49": {
-      "file": "97899001e5f055b8.jpg",
-      "mime": "image/jpeg",
-      "bytes": 153465,
-      "sha256": "97899001e5f055b8d0f8cc42fddea29b61542c7988e4480e9fadb9978e35a953",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Film,_SFA022827654.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Film, SFA022827654.jpg",
-        "commons_category": "Category:Mother (1926 film)"
-      }
-    },
-    "mf_28a248fd3ef01ebf": {
-      "file": "8505b5caffc44515.jpg",
-      "mime": "image/jpeg",
-      "bytes": 151286,
-      "sha256": "8505b5caffc445153c954b620c34e8feec80a3c2a69dff1eca73d42232f50915",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Son_of_the_Sheik_(1926)_-_3.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Sep. 1926) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Son of the Sheik (1926) - 3.jpg",
-        "commons_category": "Category:The Son of the Sheik (1926 film)"
-      }
-    },
-    "mf_57bd8c128367ef48": {
-      "file": "8f689875bb3c60c9.jpg",
-      "mime": "image/jpeg",
-      "bytes": 208311,
-      "sha256": "8f689875bb3c60c914a611a494d95707115a92a3e495c14bbf3c8ce7cc4cf7ec",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Son_of_the_Sheik_(1926_film)_pub_still.jpg",
-        "license": "Public domain",
-        "attribution": "[1]",
-        "license_url": "",
-        "commons_file": "File:Son of the Sheik (1926 film) pub still.jpg",
-        "commons_category": "Category:The Son of the Sheik (1926 film)"
-      }
-    },
-    "mf_3768ae26310762f5": {
-      "file": "fd18a36df2ee0132.jpg",
-      "mime": "image/jpeg",
-      "bytes": 248275,
-      "sha256": "fd18a36df2ee01325642ea7a4516920e242f4b839276161565aebf67f7837bfe",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Beloved_Rogue_(1927)_-_3.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Oct. 1927) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Beloved Rogue (1927) - 3.jpg",
-        "commons_category": "Category:The Beloved Rogue"
-      }
-    },
-    "mf_4135bc002456990a": {
-      "file": "9cd4d4a8a4d4ea76.jpg",
-      "mime": "image/jpeg",
-      "bytes": 126300,
-      "sha256": "9cd4d4a8a4d4ea76db8408ce6588fcaed7d70f8767a76eeae4f1cf6785647c9e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Beloved_Rogue_(1927)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (July 1927) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Beloved Rogue (1927) - 2.jpg",
-        "commons_category": "Category:The Beloved Rogue"
-      }
-    },
-    "mf_c415e64d22c52188": {
-      "file": "526c08515756daaf.jpg",
-      "mime": "image/jpeg",
-      "bytes": 127236,
-      "sha256": "526c08515756daaf2832c7ab31f2e66f662a6c9b1b4f16999b0274c633221826",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_King_of_Kings_(1927)_-_7.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Apr. 1927) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The King of Kings (1927) - 7.jpg",
-        "commons_category": "Category:The King of Kings (1927 film)"
-      }
-    },
-    "mf_6a19bdb080c78dfd": {
-      "file": "61f2695ac3f766c4.jpg",
-      "mime": "image/jpeg",
-      "bytes": 192894,
-      "sha256": "61f2695ac3f766c429313235363a7328201b34e813b16824f1be85580994cbf7",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_King_of_Kings_(1927)_-_6.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Apr. 1927) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The King of Kings (1927) - 6.jpg",
-        "commons_category": "Category:The King of Kings (1927 film)"
-      }
-    },
-    "mf_e8b67407dc6a3762": {
-      "file": "ef1fd2652bf203c9.jpg",
-      "mime": "image/jpeg",
-      "bytes": 138254,
-      "sha256": "ef1fd2652bf203c933e1e6d72fdb30a013509bd50f987b3a6d4716f181f79da4",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_The_Cameraman_(1928)_08.jpg",
-        "license": "Public domain",
-        "attribution": "Dr. Macro. \" The Cameraman \". Retrieved 2026-02-05",
-        "license_url": "",
-        "commons_file": "File:Publicity still for The Cameraman (1928) 08.jpg",
-        "commons_category": "Category:The Cameraman"
-      }
-    },
-    "mf_0fdfa8a284490023": {
-      "file": "1395ae7c17c22803.jpg",
-      "mime": "image/jpeg",
-      "bytes": 176586,
-      "sha256": "1395ae7c17c228038e809dfe9a7899b2ce5cd60024843cca2981a7bc08e00c99",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_The_Cameraman_(1928)_07.jpg",
-        "license": "Public domain",
-        "attribution": "Dr. Macro. \" The Cameraman \". Retrieved 2026-02-05",
-        "license_url": "",
-        "commons_file": "File:Publicity still for The Cameraman (1928) 07.jpg",
-        "commons_category": "Category:The Cameraman"
-      }
-    },
-    "mf_4105ec34ff5974f9": {
-      "file": "48b89d34025cf013.jpg",
-      "mime": "image/jpeg",
-      "bytes": 128861,
-      "sha256": "48b89d34025cf0135688b62624b8dc8b8c52be15c3c389d70a56238e55c50d88",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Man_Who_Laughs_(1928)_-_4.jpg",
-        "license": "Public domain",
-        "attribution": "Universal Weekly (1924 - 1936) , on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Man Who Laughs (1928) - 4.jpg",
-        "commons_category": "Category:The Man Who Laughs (1928 film)"
-      }
-    },
-    "mf_cba4a0d6cb9081ba": {
-      "file": "cfd11671c75c62a2.jpg",
-      "mime": "image/jpeg",
-      "bytes": 178615,
-      "sha256": "cfd11671c75c62a29be6a078cbfcf1951cf2d04c45cf0668971759a755d3903a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Man_Who_Laughs_(1928)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "Universal Weekly (1928 - 1936) , on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Man Who Laughs (1928) - 2.jpg",
-        "commons_category": "Category:The Man Who Laughs (1928 film)"
-      }
-    },
-    "mf_77be316a6875df90": {
-      "file": "5b528d26e4bdfa0a.jpg",
-      "mime": "image/jpeg",
-      "bytes": 183114,
-      "sha256": "5b528d26e4bdfa0adca3874e5324b9443fb79dcf8dbd12e4f3d4c068447630fa",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Wedding_March_(1928)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "Hollywood Topics (Oct. 1926 - Feb. 1927) , on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Wedding March (1928) - 2.jpg",
-        "commons_category": "Category:The Wedding March (1928 film)"
-      }
-    },
-    "mf_4912d90366fbaea9": {
-      "file": "a61fedf6112b87ad.jpg",
-      "mime": "image/jpeg",
-      "bytes": 251593,
-      "sha256": "a61fedf6112b87ad1b1967e0523bb719cb32d4f25422b1bfafb6855970211068",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Wedding_March_(SAYRE_14240).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Wedding March (SAYRE 14240).jpg",
-        "commons_category": "Category:The Wedding March (1928 film)"
-      }
-    },
-    "mf_724108edc900c76b": {
-      "file": "e68dd86337272c77.jpg",
-      "mime": "image/jpeg",
-      "bytes": 83523,
-      "sha256": "e68dd86337272c77d449a4b06b58c494e35cbd769aaaaf5f14b4152a5c192ffa",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Earth_Dovzhenko_2.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Earth Dovzhenko 2.jpg",
-        "commons_category": "Category:Earth (1930 film)"
-      }
-    },
-    "mf_a88abb7e9644e6c0": {
-      "file": "5e88b98b020de881.jpg",
-      "mime": "image/jpeg",
-      "bytes": 108757,
-      "sha256": "5e88b98b020de8816ff58e430ab8b186ae988f1b96a61eba7b35adabf963f235",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Earth_Dovzhenko_1.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Earth Dovzhenko 1.jpg",
-        "commons_category": "Category:Earth (1930 film)"
-      }
-    },
-    "mf_0946ed41b4affecd": {
-      "file": "07d5e967412097c6.jpg",
-      "mime": "image/jpeg",
-      "bytes": 96142,
-      "sha256": "07d5e967412097c63bf638764f30f4b93477405b11e92529aeb92051a7a54777",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Gloria_Stuart_and_Boris_Karloff_in_The_Old_Dark_House_1932.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Gloria Stuart and Boris Karloff in The Old Dark House 1932.jpg",
-        "commons_category": "Category:The Old Dark House"
-      }
-    },
-    "mf_351438e749a88d2c": {
-      "file": "406f183e90bb0fd4.jpg",
-      "mime": "image/jpeg",
-      "bytes": 154514,
-      "sha256": "406f183e90bb0fd417b2009da8b741aabb4460f848c235d389595cdaa6925ffd",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Gorilla_(1939)_1.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Gorilla (1939) 1.jpg",
-        "commons_category": "Category:The Gorilla (1939 film)"
-      }
-    },
-    "mf_8a26ed1b7a4b5169": {
-      "file": "9b1fa0f0493c3293.jpg",
-      "mime": "image/jpeg",
-      "bytes": 91255,
-      "sha256": "9b1fa0f0493c3293491b10851a3c8c22e933748b7c9cbdce075cb873a1f85b66",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Hillary_Brooke-Paul_Cavanagh_in_The_Woman_in_Green.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Hillary Brooke-Paul Cavanagh in The Woman in Green.jpg",
-        "commons_category": "Category:The Woman in Green"
-      }
-    },
-    "mf_eb62b2bf00163763": {
-      "file": "8ff16c6a019e6119.jpg",
-      "mime": "image/jpeg",
-      "bytes": 100586,
-      "sha256": "8ff16c6a019e611924eb9e9f2032501943d8ad6d5aef402b0528662284d94fae",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Ingrid_Bergman_%26_Cary_Grant_Notorious_1946_Still.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:Ingrid Bergman & Cary Grant Notorious 1946 Still.jpg",
-        "commons_category": "Category:Notorious (1946 film)"
-      }
-    },
-    "mf_42dff5894e430394": {
-      "file": "a64f3827f46d194e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 157517,
-      "sha256": "a64f3827f46d194ed4385657c01fadf748ae3cb9ab56febe460f397a12183eff",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Cary_Grant_and_Ingrid_Bergman_Notorious_1946.jpg",
-        "license": "Public domain",
-        "attribution": "eBay archive",
-        "license_url": "",
-        "commons_file": "File:Cary Grant and Ingrid Bergman Notorious 1946.jpg",
-        "commons_category": "Category:Notorious (1946 film)"
-      }
-    },
-    "mf_bd687f1d37214154": {
-      "file": "13fd404bc4fe60c8.jpg",
-      "mime": "image/jpeg",
-      "bytes": 136951,
-      "sha256": "13fd404bc4fe60c8067f65cf8c850f7e6b7e04535834a6f5e567a736e9b345d6",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Not_of_This_Earth_(1957)_1.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Not of This Earth (1957) 1.jpg",
-        "commons_category": "Category:Not of This Earth (1957 film)"
+        "commons_file": "File:Grandma's Boy (1922) - Lloyd & Townsend.jpg",
+        "commons_category": "Category:Grandma's Boy (1922 film)"
       }
     },
     "mf_78fb9f93e164e47d": {
@@ -1570,18 +240,130 @@
         "commons_category": "Category:The Little Shop of Horrors"
       }
     },
-    "mf_bfe014716bcb22cd": {
-      "file": "b3b9595bd2b95761.jpg",
+    "mf_9ad85708e50a98e2": {
+      "file": "8abdecdbfd91c019.jpg",
       "mime": "image/jpeg",
-      "bytes": 75556,
-      "sha256": "b3b9595bd2b95761557e484046fe66b6d67c48362a0c9212fbcf922d983fe717",
+      "bytes": 379245,
+      "sha256": "8abdecdbfd91c019293fc790d9804ee8b8e4a4e8c15f1f60f6c1f5c8cf8bfa22",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Little_Shop_of_Horrors_Nicholson.JPG",
+        "source": "https://commons.wikimedia.org/wiki/File:Still_from_Girl_Shy_03.jpg",
         "license": "Public domain",
-        "attribution": "Restored DVD edition",
+        "attribution": "Wikimedia Commons contributor",
         "license_url": "",
-        "commons_file": "File:Little Shop of Horrors Nicholson.JPG",
-        "commons_category": "Category:The Little Shop of Horrors"
+        "commons_file": "File:Still from Girl Shy 03.jpg",
+        "commons_category": "Category:Girl Shy"
+      }
+    },
+    "mf_b07ed7189e16d78e": {
+      "file": "42c120d2fd817acb.jpg",
+      "mime": "image/jpeg",
+      "bytes": 95561,
+      "sha256": "42c120d2fd817acbff1775c9b496911def661f002cb1633b885cca03faf7c779",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Maschinenmensch_in_a_scene_from_Metropolis.jpg",
+        "license": "Public domain",
+        "attribution": "Wikimedia Commons contributor",
+        "license_url": "",
+        "commons_file": "File:Maschinenmensch in a scene from Metropolis.jpg",
+        "commons_category": "Category:Metropolis (film)"
+      }
+    },
+    "mf_52b64f54cb11cdb3": {
+      "file": "f0e25f69d2115272.jpg",
+      "mime": "image/jpeg",
+      "bytes": 193876,
+      "sha256": "f0e25f69d211527277fd7791ada322a32725ff3417c03535c3fa714d95414b7c",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:The_Wolf_Man_(1941)_still_1.jpg",
+        "license": "Public domain",
+        "attribution": "eBay (front & back)",
+        "license_url": "",
+        "commons_file": "File:The Wolf Man (1941) still 1.jpg",
+        "commons_category": "Category:The Wolf Man (1941 film)"
+      }
+    },
+    "mf_fadb07a262a6c2f1": {
+      "file": "9c9c650b1ad95f24.jpg",
+      "mime": "image/jpeg",
+      "bytes": 277109,
+      "sha256": "9c9c650b1ad95f24edc2f4030e41fabb71896ead1a68a2284a760146fbbe2acc",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Gilda_black_dress.jpg",
+        "license": "Public domain",
+        "attribution": "Wikimedia Commons contributor",
+        "license_url": "",
+        "commons_file": "File:Gilda black dress.jpg",
+        "commons_category": "Category:Gilda (film)"
+      }
+    },
+    "mf_d739e676d26e55c8": {
+      "file": "06f8c1242771c28e.jpg",
+      "mime": "image/jpeg",
+      "bytes": 91372,
+      "sha256": "06f8c1242771c28e1b20c5e003ded76aebb52a2b6d811945c68fc353693cfc84",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Orson_Welles_as_Harry_Lime_laying_on_a_staircase.jpg",
+        "license": "Public domain",
+        "attribution": "Getty Images",
+        "license_url": "",
+        "commons_file": "File:Orson Welles as Harry Lime laying on a staircase.jpg",
+        "commons_category": "Category:The Third Man (1949 film)"
+      }
+    },
+    "mf_e0ae009c42937a8c": {
+      "file": "bc92175eddd4101c.jpg",
+      "mime": "image/jpeg",
+      "bytes": 111319,
+      "sha256": "bc92175eddd4101c9bc64dddf950642014d57f0b8bb73b1047d03e3f5d3896a6",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Cary_Grant_%26_Ingrid_Bergman_Notorious.jpg",
+        "license": "Public domain",
+        "attribution": "eBay archive",
+        "license_url": "",
+        "commons_file": "File:Cary Grant & Ingrid Bergman Notorious.jpg",
+        "commons_category": "Category:Notorious (1946 film)"
+      }
+    },
+    "mf_f44491d8986c1551": {
+      "file": "faa164b81eba5ad7.jpg",
+      "mime": "image/jpeg",
+      "bytes": 185538,
+      "sha256": "faa164b81eba5ad741f5475fb345d3c1d7b1ac50de7a3b8428a1f03cdce82767",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Gable_and_Colbert_-_It_Happened_One_Night_Columbia_1934_Press_Still_7.4_X_9.4_(cropped).jpg",
+        "license": "Public domain",
+        "attribution": "HA.com",
+        "license_url": "",
+        "commons_file": "File:Gable and Colbert - It Happened One Night Columbia 1934 Press Still 7.4 X 9.4 (cropped).jpg",
+        "commons_category": "Category:It Happened One Night (film)"
+      }
+    },
+    "mf_0627785603a486f2": {
+      "file": "f41e5efa23796ac2.jpg",
+      "mime": "image/jpeg",
+      "bytes": 102854,
+      "sha256": "f41e5efa23796ac275b4450f81e4d29efaeff5265374fa385a2e4d543e175db1",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Candacehilligoss4.jpg",
+        "license": "Public domain",
+        "attribution": "Transferred from en.wikipedia to Commons by Jalo using CommonsHelper .",
+        "license_url": "",
+        "commons_file": "File:Candacehilligoss4.jpg",
+        "commons_category": "Category:Carnival of Souls"
+      }
+    },
+    "mf_76192c763519f495": {
+      "file": "3b476ca22df48b15.jpg",
+      "mime": "image/jpeg",
+      "bytes": 131827,
+      "sha256": "3b476ca22df48b15b62ed8a5b10376d9fac21851ee21dc9472a3bb29b0538e24",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Vincent_Price_in_House_on_Haunted_Hill.jpg",
+        "license": "Public domain",
+        "attribution": "Wikimedia Commons contributor",
+        "license_url": "",
+        "commons_file": "File:Vincent Price in House on Haunted Hill.jpg",
+        "commons_category": "Category:House on Haunted Hill (1958 film)"
       }
     },
     "mf_0ca794840cee4356": {
@@ -1595,20 +377,6 @@
         "attribution": "Film \"Santa Claus Conquers the Martians\" Previously uploaded at pl.wikipedia ; description page is/was here . Transfer was stated to be made by User:Rdrozd .",
         "license_url": "",
         "commons_file": "File:Martians shot6.jpg",
-        "commons_category": "Category:Santa Claus Conquers the Martians"
-      }
-    },
-    "mf_cf3261b63fb1231e": {
-      "file": "dbc1d852ef7e721c.jpg",
-      "mime": "image/jpeg",
-      "bytes": 114664,
-      "sha256": "dbc1d852ef7e721cfc77bbe84623174288fbbf897ce10cc7fa779f55c707b0b7",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Martians_shot1.jpg",
-        "license": "Public domain",
-        "attribution": "Transferred from pl.wikipedia to Commons. Transfer was stated to be made by User:Rdrozd .",
-        "license_url": "",
-        "commons_file": "File:Martians shot1.jpg",
         "commons_category": "Category:Santa Claus Conquers the Martians"
       }
     },
@@ -1626,620 +394,32 @@
         "commons_category": "Category:Manos: The Hands of Fate"
       }
     },
-    "mf_d7b715856c836b9e": {
-      "file": "a7fbce402b17d9fd.jpg",
+    "mf_67e1adb839628f35": {
+      "file": "3246073b1ccdfb7b.jpg",
       "mime": "image/jpeg",
-      "bytes": 155697,
-      "sha256": "a7fbce402b17d9fde80de34f02608bbb074b8f79c51af74815d965f7a5f4ca15",
+      "bytes": 57865,
+      "sha256": "3246073b1ccdfb7b2c3e77e12e49d6c2307a31c7752fac83e17376229cc95722",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Adventures_of_Sherlock_Holmes_-_Adventure_2_dropcap.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Abbott_and_Costello_Meet_Frankenstein.jpg",
         "license": "Public domain",
         "attribution": "Wikimedia Commons contributor",
         "license_url": "",
-        "commons_file": "File:Adventures of Sherlock Holmes - Adventure 2 dropcap.jpg",
-        "commons_category": "Category:The Adventures of Sherlock Holmes"
+        "commons_file": "File:Abbott and Costello Meet Frankenstein.jpg",
+        "commons_category": "Category:Abbott and Costello Meet Frankenstein"
       }
     },
-    "mf_4b25e60c651a4c6f": {
-      "file": "658583e56265279e.jpg",
+    "mf_ea85635eeb99d5c7": {
+      "file": "7e71fd7ddf7cf926.jpg",
       "mime": "image/jpeg",
-      "bytes": 81812,
-      "sha256": "658583e56265279e8aee4c7710482d84daf0deec84024444e58faa05af922eea",
+      "bytes": 52040,
+      "sha256": "7e71fd7ddf7cf926cd31d9b12431a486d692ef6a6013c7edec93a1303dc233e0",
       "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Last_of_the_Mohicans_(1920)_2.jpg",
+        "source": "https://commons.wikimedia.org/wiki/File:Gloria_Stuart_Old_Dark_House_screen.jpg",
         "license": "Public domain",
-        "attribution": "YouTube : https://www.youtube.com/watch?v=G1JDtEtCCsQ – View/save archived versions on archive.org",
+        "attribution": "Universal Studios/Kino Lorber DVD",
         "license_url": "",
-        "commons_file": "File:The Last of the Mohicans (1920) 2.jpg",
-        "commons_category": "Category:The Last of the Mohicans (1920 American film)"
-      }
-    },
-    "mf_b047640e4e1290b7": {
-      "file": "ca138951cddecd1e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 68385,
-      "sha256": "ca138951cddecd1e8ecd57170ad5f64dea380bd4f930ef521730970382e93e26",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Barbara_Bedford-Alan_Roscoe_in_The_Last_of_the_Mohicans.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Barbara Bedford-Alan Roscoe in The Last of the Mohicans.jpg",
-        "commons_category": "Category:The Last of the Mohicans (1920 American film)"
-      }
-    },
-    "mf_024e1f283bed723a": {
-      "file": "b92ca9a9d09f278a.jpg",
-      "mime": "image/jpeg",
-      "bytes": 105321,
-      "sha256": "b92ca9a9d09f278a4995f7739a2cc7ebad0ff8357ba60cd2ac76408f054cc371",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Tol%27able_David_-_Classics_of_the_Silent_Screen_02.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Tol'able David - Classics of the Silent Screen 02.jpg",
-        "commons_category": "Category:Tol'able David"
-      }
-    },
-    "mf_480e38d322f8c9b0": {
-      "file": "ceddcc4ae9890398.jpg",
-      "mime": "image/jpeg",
-      "bytes": 118898,
-      "sha256": "ceddcc4ae989039815b3d177afbc64487f68b803f9b130804455d04c3367ead7",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Frank_Austin-Lon_Chaney_in_The_Monster.jpg",
-        "license": "Public domain",
-        "attribution": "IMDb",
-        "license_url": "",
-        "commons_file": "File:Frank Austin-Lon Chaney in The Monster.jpg",
-        "commons_category": "Category:The Monster (1925 film)"
-      }
-    },
-    "mf_fc4bffe357b58ebb": {
-      "file": "b8dc86bd912bc291.jpg",
-      "mime": "image/jpeg",
-      "bytes": 256950,
-      "sha256": "b8dc86bd912bc29107d22fbe42699e2c79ae89403c9db9b717653e27af6a8575",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Monster_(SAYRE_14461).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Monster (SAYRE 14461).jpg",
-        "commons_category": "Category:The Monster (1925 film)"
-      }
-    },
-    "mf_f6f9d6c4d9e872c0": {
-      "file": "ae45b27540ca0b8e.jpg",
-      "mime": "image/jpeg",
-      "bytes": 104212,
-      "sha256": "ae45b27540ca0b8edafd640e26c8acf03f4a968745c386ef95941f44db7087e5",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Broken_Blossoms_(1919)_-_3.jpg",
-        "license": "Public domain",
-        "attribution": "Inez and Helen Klumph (1922), Screen Acting: Its Requirements and Rewards , New York: Falk Publishing Co., on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Broken Blossoms (1919) - 3.jpg",
-        "commons_category": "Category:Broken Blossoms"
-      }
-    },
-    "mf_b7a5e67a706b4ced": {
-      "file": "9215a78819fa4fab.jpg",
-      "mime": "image/jpeg",
-      "bytes": 230900,
-      "sha256": "9215a78819fa4fabf5a4da3024f30686256bd07267ef10dd46d1580136eeb507",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Broken_Blossoms_(1919)_-_Barthelmess.jpg",
-        "license": "Public domain",
-        "attribution": "Photoplay (Jul. - Dec. 1921) at the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:Broken Blossoms (1919) - Barthelmess.jpg",
-        "commons_category": "Category:Broken Blossoms"
-      }
-    },
-    "mf_451ea8a900d5864e": {
-      "file": "e8985adf7e6ff183.jpg",
-      "mime": "image/jpeg",
-      "bytes": 200780,
-      "sha256": "e8985adf7e6ff183f53ee3bdfc574c7eb55fbfdcef4556e6cacb4948d63718c4",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Sherlock_Holmes_(1922)_3.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Sherlock Holmes (1922) 3.jpg",
-        "commons_category": "Category:Sherlock Holmes (1922 film)"
-      }
-    },
-    "mf_6ab9e9ddf5b200e0": {
-      "file": "ed84cd81a2693cfe.jpg",
-      "mime": "image/jpeg",
-      "bytes": 84087,
-      "sha256": "ed84cd81a2693cfed69f19daab06b18445aa492d47c3a507fd56152a3c93b940",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Sherlock_Holmes_(1922)_2.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Sherlock Holmes (1922) 2.jpg",
-        "commons_category": "Category:Sherlock Holmes (1922 film)"
-      }
-    },
-    "mf_3fad3abe169dd79a": {
-      "file": "9d9c51d4c7a76f17.jpg",
-      "mime": "image/jpeg",
-      "bytes": 190908,
-      "sha256": "9d9c51d4c7a76f17af9c2c083c6ed72acf691c9b95dab8260d52dc58a829176e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Safety_Last_(SAYRE_14398).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:Safety Last (SAYRE 14398).jpg",
-        "commons_category": "Category:Safety Last!"
-      }
-    },
-    "mf_7fe6820cfc858aa9": {
-      "file": "7d56b1a3e1987733.jpg",
-      "mime": "image/jpeg",
-      "bytes": 296457,
-      "sha256": "7d56b1a3e198773308db7b5e9812851cf48237b1f60bae180b3f68a31b5486fc",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Safety_Last_-_Masters_and_Masterpieces_of_the_Screen.jpg",
-        "license": "Public domain",
-        "attribution": "Pathé",
-        "license_url": "",
-        "commons_file": "File:Safety Last - Masters and Masterpieces of the Screen.jpg",
-        "commons_category": "Category:Safety Last!"
-      }
-    },
-    "mf_13bd83c51a055371": {
-      "file": "186614051b3ad593.jpg",
-      "mime": "image/jpeg",
-      "bytes": 141775,
-      "sha256": "186614051b3ad5937ce057c9d80a3c6898c0a7a0d25bc22f9f9ad0c3ff72b10f",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Merry_Widow_(SAYRE_14423).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Merry Widow (SAYRE 14423).jpg",
-        "commons_category": "Category:The Merry Widow (1925 film)"
-      }
-    },
-    "mf_dfb2d6818cc1adcb": {
-      "file": "3d23207c3d371ad4.jpg",
-      "mime": "image/jpeg",
-      "bytes": 138736,
-      "sha256": "3d23207c3d371ad47a556a3d355761b9dca176b2c8b29129f8e52cd5fc672883",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Bat_(SAYRE_14742).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Bat (SAYRE 14742).jpg",
-        "commons_category": "Category:The Bat (1926 film)"
-      }
-    },
-    "mf_fb2ebcd2e7f4f21d": {
-      "file": "ec0540e38f7f02a7.jpg",
-      "mime": "image/jpeg",
-      "bytes": 94815,
-      "sha256": "ec0540e38f7f02a787a725fcbaecc73ba85e5c5d070e28133b3312483656041a",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Lillian_Gish,_William_Orlamond,_and_Lars_Hanson_in_The_Wind.jpg",
-        "license": "Public domain",
-        "attribution": "Performing Arts Special Collections, UCLA Library Digital Collections, https://digital.library.ucla.edu/catalog/ark:/21198/zz001nqkdd",
-        "license_url": "",
-        "commons_file": "File:Lillian Gish, William Orlamond, and Lars Hanson in The Wind.jpg",
-        "commons_category": "Category:The Wind (1928 film)"
-      }
-    },
-    "mf_8d6ccac90b8e4c6c": {
-      "file": "d1958c83ed0e4f5b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 98905,
-      "sha256": "d1958c83ed0e4f5baa183314c499fe796cb29f1f0e146a14d02a062d765576ba",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Lillian_Gish_and_others_in_The_Wind.jpg",
-        "license": "Public domain",
-        "attribution": "Performing Arts Special Collections, UCLA Library Digital Collections, https://digital.library.ucla.edu/catalog/ark:/21198/zz001nqkfx",
-        "license_url": "",
-        "commons_file": "File:Lillian Gish and others in The Wind.jpg",
-        "commons_category": "Category:The Wind (1928 film)"
-      }
-    },
-    "mf_b7e8b6be9a974d48": {
-      "file": "85aed57663b1b629.jpg",
-      "mime": "image/jpeg",
-      "bytes": 254009,
-      "sha256": "85aed57663b1b629b05a0bef67355ef02e462c1696f6ae4243baeec6c88893b0",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Street_Angel_(1928)_Half_Sheet.jpg",
-        "license": "Public domain",
-        "attribution": "HA.com",
-        "license_url": "",
-        "commons_file": "File:Street Angel (1928) Half Sheet.jpg",
-        "commons_category": "Category:Street Angel (1928 film)"
-      }
-    },
-    "mf_a60d4152ba558805": {
-      "file": "60a021c9e49bca35.jpg",
-      "mime": "image/jpeg",
-      "bytes": 230174,
-      "sha256": "60a021c9e49bca35c729d81c3b8a1816ef8537d90488bfb75ae8220992eb618f",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Circus_(1928)_-_2.jpg",
-        "license": "Public domain",
-        "attribution": "Cinelandia magazine (Sep. 1926) on the Internet Archive",
-        "license_url": "",
-        "commons_file": "File:The Circus (1928) - 2.jpg",
-        "commons_category": "Category:The Circus (1928 film)"
-      }
-    },
-    "mf_6254b8f4f344355b": {
-      "file": "9b6885ae6e806702.jpg",
-      "mime": "image/jpeg",
-      "bytes": 206211,
-      "sha256": "9b6885ae6e806702ac6e950705e36fc956d09deba94d70be6bb17ddaf9ef120e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Circus_(SAYRE_14494).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Circus (SAYRE 14494).jpg",
-        "commons_category": "Category:The Circus (1928 film)"
-      }
-    },
-    "mf_8828760e6bd42bb9": {
-      "file": "f22962b8edf063c0.jpg",
-      "mime": "image/jpeg",
-      "bytes": 223893,
-      "sha256": "f22962b8edf063c0b246e0a592eb8252f635d47e0aa4226838e3e42907a43643",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Lew_Ayres_and_Louis_Wolheim_in_All_Quiet_on_the_Western_Front.jpg",
-        "license": "Public domain",
-        "attribution": "Alt Film Guide",
-        "license_url": "",
-        "commons_file": "File:Lew Ayres and Louis Wolheim in All Quiet on the Western Front.jpg",
-        "commons_category": "Category:All Quiet on the Western Front (1930 film)"
-      }
-    },
-    "mf_ebae4fdbd22a6297": {
-      "file": "ad48f8ae033062c4.jpg",
-      "mime": "image/jpeg",
-      "bytes": 153383,
-      "sha256": "ad48f8ae033062c453f56133835781fbe1c6c9e817c5548966c8d99108a93538",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Gleason,_Russell_(All_Quiet_on_the_Western_Front)_01.jpg",
-        "license": "Public domain",
-        "attribution": "Doctor Macro. \" All Quiet on the Western Front \". Retrieved 2026-01-27",
-        "license_url": "",
-        "commons_file": "File:Gleason, Russell (All Quiet on the Western Front) 01.jpg",
-        "commons_category": "Category:All Quiet on the Western Front (1930 film)"
-      }
-    },
-    "mf_20c19d802f5af339": {
-      "file": "64494be159eadb87.jpg",
-      "mime": "image/jpeg",
-      "bytes": 163777,
-      "sha256": "64494be159eadb87dfefeb861261252514adbe28d9ccf4eb96ba665bb4d710ad",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_The_Big_Trail_(1930)_03.jpg",
-        "license": "Public domain",
-        "attribution": "Doctor Macro. \" The Big Trail \". Retrieved 2026-02-03",
-        "license_url": "",
-        "commons_file": "File:Publicity still for The Big Trail (1930) 03.jpg",
-        "commons_category": "Category:The Big Trail (1930 film)"
-      }
-    },
-    "mf_df0365364e4e9a6a": {
-      "file": "06454534c37f4805.jpg",
-      "mime": "image/jpeg",
-      "bytes": 208661,
-      "sha256": "06454534c37f48053eb7713adb01e41930bb41dbda6824b45aff8024101671b0",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Publicity_still_for_The_Big_Trail_(1930)_02.jpg",
-        "license": "Public domain",
-        "attribution": "Doctor Macro. \" The Big Trail \". Retrieved 2026-02-03",
-        "license_url": "",
-        "commons_file": "File:Publicity still for The Big Trail (1930) 02.jpg",
-        "commons_category": "Category:The Big Trail (1930 film)"
-      }
-    },
-    "mf_6b15e4b90598788e": {
-      "file": "7b24388356d3ea9f.jpg",
-      "mime": "image/jpeg",
-      "bytes": 152066,
-      "sha256": "7b24388356d3ea9f4bece1913ee770a81286df12d49213c5dd737e365205b38f",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Cat_Creeps_(SAYRE_14910).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Cat Creeps (SAYRE 14910).jpg",
-        "commons_category": "Category:The Cat Creeps"
-      }
-    },
-    "mf_b2688d361d77c00b": {
-      "file": "cf156ab23e3c45e7.jpg",
-      "mime": "image/jpeg",
-      "bytes": 183409,
-      "sha256": "cf156ab23e3c45e7afa4c4f869f0ee888277ea91d57c267420d250290072f8a6",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Cat_Creeps_(SAYRE_15138).jpg",
-        "license": "Public domain",
-        "attribution": "J. Willis Sayre Collection of Theatrical Photographs",
-        "license_url": "",
-        "commons_file": "File:The Cat Creeps (SAYRE 15138).jpg",
-        "commons_category": "Category:The Cat Creeps"
-      }
-    },
-    "mf_795a894cf8cb29e4": {
-      "file": "b421b4c813547ed3.jpg",
-      "mime": "image/jpeg",
-      "bytes": 308010,
-      "sha256": "b421b4c813547ed39600cd87502ab4843e4677ea9860fba6718b98c69e416b49",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Paul_Muni_in_Scarface_(1932).jpg",
-        "license": "Public domain",
-        "attribution": "Vieira, Mark A. (2019). Forbidden Hollywood: The Pre-Code Era (1930-1934): When Sin Ruled the Movies (eBook). New York: Running Press. Hachette Book Group. ISBN 978-076-246-675-7 .",
-        "license_url": "",
-        "commons_file": "File:Paul Muni in Scarface (1932).jpg",
-        "commons_category": "Category:Scarface (1932 film)"
-      }
-    },
-    "mf_38716d1a82f7055c": {
-      "file": "469005ee59ae4c98.jpg",
-      "mime": "image/jpeg",
-      "bytes": 121117,
-      "sha256": "469005ee59ae4c98bc3919d747756039bc15313725a2b669c8f7da8afe981a4e",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Scarface_1932.jpg",
-        "license": "Public domain",
-        "attribution": "British Film Institute",
-        "license_url": "",
-        "commons_file": "File:Scarface 1932.jpg",
-        "commons_category": "Category:Scarface (1932 film)"
-      }
-    },
-    "mf_eb087ce34533ac09": {
-      "file": "b1b567c3b1a51974.jpg",
-      "mime": "image/jpeg",
-      "bytes": 149432,
-      "sha256": "b1b567c3b1a51974a2566e559439bff37fb5cbfbc695719f7c39ee28f5aef6da",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Jean_Harlow_and_Clark_Gable_-_Red_Dust_(1932)_(39985851293).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Jean Harlow and Clark Gable - Red Dust (1932) (39985851293).jpg",
-        "commons_category": "Category:Red Dust (1932 film)"
-      }
-    },
-    "mf_f13801f09de63d71": {
-      "file": "ca550753020164e1.jpg",
-      "mime": "image/jpeg",
-      "bytes": 131890,
-      "sha256": "ca550753020164e19e64bec538c22adf5cf8402f53b20187324311c7ce265750",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Jean_Harlow_and_Clark_Gable_-_Red_Dust_(1932)_(50949524008).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Jean Harlow and Clark Gable - Red Dust (1932) (50949524008).jpg",
-        "commons_category": "Category:Red Dust (1932 film)"
-      }
-    },
-    "mf_75f0d850f8290be9": {
-      "file": "7f071077730eee10.jpg",
-      "mime": "image/jpeg",
-      "bytes": 284428,
-      "sha256": "7f071077730eee1006ab7a6c1e16947f168653a220a03bbd447cd37422149935",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:King_Kong_at_the_AFI_04.jpg",
-        "license": "CC BY-SA 4.0",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
-        "commons_file": "File:King Kong at the AFI 04.jpg",
-        "commons_category": "Category:King Kong (1933 film)"
-      }
-    },
-    "mf_b0a887f605a8bc4e": {
-      "file": "982063adb63f3440.jpg",
-      "mime": "image/jpeg",
-      "bytes": 282328,
-      "sha256": "982063adb63f34400e54deb8659fc8cbc2ee837a93dc54565c4fe8095b662c13",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:King_Kong_at_the_AFI_03.jpg",
-        "license": "CC BY-SA 4.0",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
-        "commons_file": "File:King Kong at the AFI 03.jpg",
-        "commons_category": "Category:King Kong (1933 film)"
-      }
-    },
-    "mf_1ed97afd92a70f43": {
-      "file": "16df06f3e44d93bb.jpg",
-      "mime": "image/jpeg",
-      "bytes": 252552,
-      "sha256": "16df06f3e44d93bb211cf4a688aa307e4839b6179c626e267846917c98f81b78",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Experiment_Perilous_1944.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Experiment Perilous 1944.jpg",
-        "commons_category": "Category:Experiment Perilous (film)"
-      }
-    },
-    "mf_8427d105004714d4": {
-      "file": "3ddc1515996190bd.jpg",
-      "mime": "image/jpeg",
-      "bytes": 245208,
-      "sha256": "3ddc1515996190bde9304c671900bc2197bea56870df13c44a49a6b54a2d8dda",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Joan_Crawford_in_Mildred_Pierce.jpg",
-        "license": "Public domain",
-        "attribution": "Artbook",
-        "license_url": "",
-        "commons_file": "File:Joan Crawford in Mildred Pierce.jpg",
-        "commons_category": "Category:Mildred Pierce (film)"
-      }
-    },
-    "mf_4752828a0429f680": {
-      "file": "8f36bf24c39cee9b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 201451,
-      "sha256": "8f36bf24c39cee9bf2110b679725e19f79bf3f55da82e892a460f393bf858a28",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Franz_Kindler_(The_Stranger)_(cropped).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Franz Kindler (The Stranger) (cropped).jpg",
-        "commons_category": "Category:The Stranger (1946 film)"
-      }
-    },
-    "mf_7b8a3e21844603f1": {
-      "file": "3a05f5b165120382.jpg",
-      "mime": "image/jpeg",
-      "bytes": 145397,
-      "sha256": "3a05f5b165120382e95dfc999552bd8983a0948a68a2f0c2eee40c0000770c86",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Franz_Kindler_(The_Stranger)_(cropped)_(cropped).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Franz Kindler (The Stranger) (cropped) (cropped).jpg",
-        "commons_category": "Category:The Stranger (1946 film)"
-      }
-    },
-    "mf_259d2cc6532e8f02": {
-      "file": "fe63b98b253ed0de.jpg",
-      "mime": "image/jpeg",
-      "bytes": 163649,
-      "sha256": "fe63b98b253ed0de327f84ea3de3478ba8eb96017e089e0b926d78bc125e77cf",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Gilda_(1946).jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Gilda (1946).jpg",
-        "commons_category": "Category:Gilda (film)"
-      }
-    },
-    "mf_9a4d2a1879c5cd5a": {
-      "file": "7f73e0bae6dddd69.jpg",
-      "mime": "image/jpeg",
-      "bytes": 119867,
-      "sha256": "7f73e0bae6dddd693028d42285d00104ff7d70fb2ff205a08a8dc235366ad910",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Big_Sleep_-_Publicity_Still_02.JPG",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Big Sleep - Publicity Still 02.JPG",
-        "commons_category": "Category:The Big Sleep (film)"
-      }
-    },
-    "mf_d9703fb5bfa88d2c": {
-      "file": "2882cd0a601e49ed.jpg",
-      "mime": "image/jpeg",
-      "bytes": 136675,
-      "sha256": "2882cd0a601e49ed7fe773ec1004517cfaf5277173f5af9f155800729df8eed6",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:The_Big_Sleep_-_Publicity_Still_01.JPG",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:The Big Sleep - Publicity Still 01.JPG",
-        "commons_category": "Category:The Big Sleep (film)"
-      }
-    },
-    "mf_463e5a436bba5416": {
-      "file": "cbd1041c79d0a765.jpg",
-      "mime": "image/jpeg",
-      "bytes": 187628,
-      "sha256": "cbd1041c79d0a7652eec9d0ff895df1701a36a396043bea7830c1408a725e78d",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Olivia_de_Havilland-Katherine_Locke_in_The_Snake_Pit.jpg",
-        "license": "Public domain",
-        "attribution": "eBay (front & back)",
-        "license_url": "",
-        "commons_file": "File:Olivia de Havilland-Katherine Locke in The Snake Pit.jpg",
-        "commons_category": "Category:The Snake Pit"
-      }
-    },
-    "mf_a7d2486b714f5e11": {
-      "file": "c893c7771858b184.jpg",
-      "mime": "image/jpeg",
-      "bytes": 107780,
-      "sha256": "c893c7771858b184e8058fc91e917d365cd9f2d867021a51ffbb675ed4ce3f34",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Anton_Karas_%26_Orson_Welles.jpg",
-        "license": "CC0",
-        "attribution": "Garciman73",
-        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-        "commons_file": "File:Anton Karas & Orson Welles.jpg",
-        "commons_category": "Category:The Third Man (1949 film)"
-      }
-    },
-    "mf_ddaf8df56f3f15e1": {
-      "file": "1547b4f3970d7548.jpg",
-      "mime": "image/jpeg",
-      "bytes": 72572,
-      "sha256": "1547b4f3970d7548c2b994628bf237ddb7feb6b29b5883cf79a705b4ad056fa9",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Orson_Welles_as_Harry_Lime_clutching_Webley_Mk_IV_Duty_Model.jpg",
-        "license": "Public domain",
-        "attribution": "Getty Images",
-        "license_url": "",
-        "commons_file": "File:Orson Welles as Harry Lime clutching Webley Mk IV Duty Model.jpg",
-        "commons_category": "Category:The Third Man (1949 film)"
-      }
-    },
-    "mf_6bafae0e52a80ba2": {
-      "file": "21d99272eb5b4c4b.jpg",
-      "mime": "image/jpeg",
-      "bytes": 211172,
-      "sha256": "21d99272eb5b4c4b5fc671af564352edf938e9489e2a95fedd050fbe1fce85d2",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Gort_1951.JPG",
-        "license": "Public domain",
-        "attribution": "Photojunkie",
-        "license_url": "",
-        "commons_file": "File:Gort 1951.JPG",
-        "commons_category": "Category:The Day the Earth Stood Still (1951 film)"
-      }
-    },
-    "mf_604692518f14fd18": {
-      "file": "82070e6dec4a287d.jpg",
-      "mime": "image/jpeg",
-      "bytes": 121946,
-      "sha256": "82070e6dec4a287dba0819a55f94650290b04610b7f004f166d1e6c7e37a0aca",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Plan_9_from_Outer_Space_still_1.jpg",
-        "license": "Public domain",
-        "attribution": "Wikimedia Commons contributor",
-        "license_url": "",
-        "commons_file": "File:Plan 9 from Outer Space still 1.jpg",
-        "commons_category": "Category:Plan 9 from Outer Space"
-      }
-    },
-    "mf_9a42ebfcc0472efd": {
-      "file": "7894baca2c054dd6.jpg",
-      "mime": "image/jpeg",
-      "bytes": 59767,
-      "sha256": "7894baca2c054dd67af8609526d84ffbfc421d8609ef110ba5d9e7e7e390e317",
-      "rights": {
-        "source": "https://commons.wikimedia.org/wiki/File:Ben_giving_Barbra_slippers_in_Night_of_the_Living_Dead_bw.jpg",
-        "license": "Public domain",
-        "attribution": "Uploaded as en:Image:BarbraandBen.JPG by en:User:Ibaranoff24 on June 27 2006 .",
-        "license_url": "",
-        "commons_file": "File:Ben giving Barbra slippers in Night of the Living Dead bw.jpg",
-        "commons_category": "Category:Night of the Living Dead"
+        "commons_file": "File:Gloria Stuart Old Dark House screen.jpg",
+        "commons_category": "Category:The Old Dark House"
       }
     }
   }

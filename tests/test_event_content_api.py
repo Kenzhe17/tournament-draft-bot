@@ -38,6 +38,33 @@ GUILD = 555
 H = {"X-CC-Request": "1"}
 
 
+@pytest.fixture(autouse=True)
+def _ensure_extension_specs():
+    """test_event_types_foundation resets the extension registry; cached
+    modules are not re-registered by discover() (import is a no-op), so
+    reload any event_types module whose spec went missing."""
+    import importlib
+    import pkgutil
+    from services import event_types
+    event_types.discover()
+    try:
+        pkg = importlib.import_module("services.event_types")
+        for info in pkgutil.iter_modules(pkg.__path__,
+                                         pkg.__name__ + "."):
+            short = info.name.rsplit(".", 1)[-1]
+            if short.startswith("_"):
+                continue
+            mod = importlib.import_module(info.name)
+            spec = getattr(mod, "SPEC", None)
+            gid = getattr(spec, "game_id", None) or getattr(
+                mod, "GAME_ID", None)
+            if gid and event_types.get_spec(gid) is None:
+                importlib.reload(mod)
+    except Exception:
+        pass
+    yield
+
+
 @pytest.fixture(scope="module")
 def pg_uri(tmp_path_factory):
     pgdata = tmp_path_factory.mktemp("pgdata_cc_content")
