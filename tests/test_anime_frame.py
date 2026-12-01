@@ -14,7 +14,10 @@ class AnimeFrameTests(unittest.TestCase):
         self.assertEqual(len(self.entries), 150)
         self.assertGreaterEqual(
             len({e['work_id'] for e in self.entries}), 60)
-        self.assertTrue(all(e['enabled'] for e in self.entries))
+        # В пуле только записи с готовым медиа.
+        self.assertTrue(all(
+            e['enabled'] == (e['media_status'] in af.READY_MEDIA)
+            for e in self.entries))
         self.assertEqual(
             {e['category'] for e in self.entries}, set(af.CATEGORIES))
         self.assertEqual(
