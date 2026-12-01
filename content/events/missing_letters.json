@@ -1,0 +1,7368 @@
+{
+ "schema_version": 1,
+ "content_version": "1.0.0",
+ "locale": "ru",
+ "game": "missing_letters",
+ "entries": [
+  {
+   "id": "ml_f8a6a49a1a7a0295",
+   "word": "альбом",
+   "mask": "а_ьб_м",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_84b0ea665f0aea84",
+   "word": "бабочка",
+   "mask": "б_боч_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9fee28d8771061f0",
+   "word": "ведро",
+   "mask": "в_д_о",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6a2cda258e90ed3c",
+   "word": "веник",
+   "mask": "в_н_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c16010af22123b1d",
+   "word": "губка",
+   "mask": "г_б_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_faa5fe9fc9be1b72",
+   "word": "дверь",
+   "mask": "д_е_ь",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c47302776a1cfff9",
+   "word": "жалюзи",
+   "mask": "ж_лю_и",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dcadf9efd84a1df1",
+   "word": "жилет",
+   "mask": "ж_л_т",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b6c213ba84f28dbf",
+   "word": "замок",
+   "mask": "з_м_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4627ae17f6e646b9",
+   "word": "иголка",
+   "mask": "и_ол_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ea44f80fd75e0234",
+   "word": "карандаш",
+   "mask": "к_ранд_ш",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_163afa6bf7fbae27",
+   "word": "ковёр",
+   "mask": "к_в_р",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_52a738da1373a467",
+   "word": "коврик",
+   "mask": "к_вр_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1d8fd2403e9f4535",
+   "word": "кольцо",
+   "mask": "к_ль_о",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e13e0496ffceb57c",
+   "word": "кошелёк",
+   "mask": "к_шел_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c34d7b0fa031faeb",
+   "word": "кулон",
+   "mask": "к_л_н",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_614496163539a90d",
+   "word": "ластик",
+   "mask": "л_ст_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_13da0f87ecf9198e",
+   "word": "люстра",
+   "mask": "л_ст_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b813289f095d8a90",
+   "word": "матрас",
+   "mask": "м_тр_с",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_708b7d1085a14ed7",
+   "word": "молния",
+   "mask": "м_лн_я",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_132b60b9c154ba3a",
+   "word": "носки",
+   "mask": "н_с_и",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8c512649bc54212a",
+   "word": "одеяло",
+   "mask": "о_ея_о",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_028b4561c00c870f",
+   "word": "пальто",
+   "mask": "п_ль_о",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5ccfcedf26aa9cee",
+   "word": "папка",
+   "mask": "п_п_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a50bd7d67d09e631",
+   "word": "пенал",
+   "mask": "п_н_л",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_adda7618d43c55df",
+   "word": "пижама",
+   "mask": "п_жа_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_691e3934011bb713",
+   "word": "пинцет",
+   "mask": "п_нц_т",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_31969327f7509cf7",
+   "word": "подушка",
+   "mask": "п_душ_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_12b54783efb6ac5e",
+   "word": "полотенце",
+   "mask": "п_ло_ен_е",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_81bd6be15d79cc4e",
+   "word": "расчёска",
+   "mask": "р_счес_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_54bf8114c3cc585d",
+   "word": "ремень",
+   "mask": "р_ме_ь",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7704af50cdeef92a",
+   "word": "рюкзак",
+   "mask": "р_кз_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_46d5523cdbd59388",
+   "word": "сапоги",
+   "mask": "с_по_и",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a643845ff3c57f25",
+   "word": "серьги",
+   "mask": "с_рь_и",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d74434c87ca78fa1",
+   "word": "совок",
+   "mask": "с_в_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c33b63385a071176",
+   "word": "тазик",
+   "mask": "т_з_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e6bc590008794abf",
+   "word": "торшер",
+   "mask": "т_рш_р",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_edad0a9be8bd3b9d",
+   "word": "фартук",
+   "mask": "ф_рт_к",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_06bd3525de73a038",
+   "word": "халат",
+   "mask": "х_л_т",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d1aeba757e850b5a",
+   "word": "чемодан",
+   "mask": "ч_мод_н",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4ab9805ed70b1a49",
+   "word": "швабра",
+   "mask": "ш_аб_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_307bd4c5b70169a7",
+   "word": "штора",
+   "mask": "ш_о_а",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f873df758138f28f",
+   "word": "выключатель",
+   "mask": "в___ю___е_ь",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_6cc0e97a6e56b3aa",
+   "word": "батарейка",
+   "mask": "б_т_р_й_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e9e1514ea2328c08",
+   "word": "блокнот",
+   "mask": "б_о_н_т",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0f5e9e86b3eb8c25",
+   "word": "браслет",
+   "mask": "б_а_л_т",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3c4a4789dcfef9f1",
+   "word": "будильник",
+   "mask": "б_д_л_н_к",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5da1c11485cebe97",
+   "word": "варежки",
+   "mask": "в_р_ж_и",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0bb49eb12fc2623a",
+   "word": "вешалка",
+   "mask": "в_ш_л_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_24d195e3402bed62",
+   "word": "галстук",
+   "mask": "г_л_т_к",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_91453c2aa3490c33",
+   "word": "ежедневник",
+   "mask": "е_е_н_в_ик",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_264115f0a035b695",
+   "word": "закладка",
+   "mask": "з__л_д_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_dc7b89b540cbebff",
+   "word": "зеркало",
+   "mask": "з_р_а_о",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a99411f0c95afe77",
+   "word": "зубочистка",
+   "mask": "з_б_ч_с_ка",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c46dce1cc449ab04",
+   "word": "календарь",
+   "mask": "к_л_н_а_ь",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_59d98dcc48e08436",
+   "word": "катушка",
+   "mask": "к_т_ш_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c3f3e35c5675dc87",
+   "word": "кисточка",
+   "mask": "к__т_ч_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1a90a1247e5c33d3",
+   "word": "ключница",
+   "mask": "к__ч_и_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fd8b07a6b8228b6d",
+   "word": "конверт",
+   "mask": "к_н_е_т",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_34d4f8e493a1e6b6",
+   "word": "копилка",
+   "mask": "к_п_л_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f9a61ab40f99701e",
+   "word": "кроссовки",
+   "mask": "к_о_с_в_и",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_932978577626d884",
+   "word": "лампочка",
+   "mask": "л__п_ч_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ff45a9731c276258",
+   "word": "линейка",
+   "mask": "л_н_й_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c9308cffe6d78115",
+   "word": "мольберт",
+   "mask": "м__ь_е_т",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_55d5e4bbea88296d",
+   "word": "наволочка",
+   "mask": "н_в_л_ч_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7e601636d8e3b864",
+   "word": "наперсток",
+   "mask": "н_п_р_т_к",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_02d1dea55fba339d",
+   "word": "ножницы",
+   "mask": "н_ж_и_ы",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1174bec8e224ed8f",
+   "word": "открытка",
+   "mask": "о__р_т_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_83c579f24fe4470d",
+   "word": "палитра",
+   "mask": "п_л_т_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_973d4ed433ce8f42",
+   "word": "перчатки",
+   "mask": "п__ч_т_и",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_044c9cfb52b05505",
+   "word": "подоконник",
+   "mask": "п_д_к_н_ик",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9828b7d34e124ddd",
+   "word": "портфель",
+   "mask": "п__т_е_ь",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_bc56d537bb204a5e",
+   "word": "прищепка",
+   "mask": "п__щ_п_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8886e64f1df7695b",
+   "word": "простыня",
+   "mask": "п__с_ы_я",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7129432403996664",
+   "word": "пуговица",
+   "mask": "п__о_и_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d0f6079c84646c4",
+   "word": "пылесос",
+   "mask": "п_л_с_с",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f5778433d3b2df3d",
+   "word": "розетка",
+   "mask": "р_з_т_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_76648bbe1c665f14",
+   "word": "рулетка",
+   "mask": "р_л_т_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_847e587737d49956",
+   "word": "сандалии",
+   "mask": "с__д_л_и",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ba2db671cd4a9699",
+   "word": "скрепка",
+   "mask": "с_р_п_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_222f91872c328033",
+   "word": "степлер",
+   "mask": "с_е_л_р",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e71d71b7a4c4a92c",
+   "word": "тапочки",
+   "mask": "т_п_ч_и",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a1d5e75438eebf5e",
+   "word": "термометр",
+   "mask": "т_р_о_е_р",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a5018143fc0df655",
+   "word": "тетрадь",
+   "mask": "т_т_а_ь",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f86ea5abe663886c",
+   "word": "точилка",
+   "mask": "т_ч_л_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b9f3775396860573",
+   "word": "удлинитель",
+   "mask": "у_л_н_т_ль",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_41944805b9af9a00",
+   "word": "фломастер",
+   "mask": "ф_о_а_т_р",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e2990b863b290ba3",
+   "word": "шампунь",
+   "mask": "ш_м_у_ь",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_58a8c7bbfe019b5e",
+   "word": "шкатулка",
+   "mask": "ш__т_л_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ad534af1a8271fac",
+   "word": "щеколда",
+   "mask": "щ_к_л_а",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_57fea9e5bdbab61f",
+   "word": "ананас",
+   "mask": "а_ан_с",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_881c0592707f850d",
+   "word": "апельсин",
+   "mask": "а_ельс_н",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ccd4fdcd9548138e",
+   "word": "арбуз",
+   "mask": "а_б_з",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_445b8896b42b5b00",
+   "word": "банан",
+   "mask": "б_н_н",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2a5a6adc7eabd2fd",
+   "word": "бублик",
+   "mask": "б_бл_к",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9590aac7432d24d4",
+   "word": "бургер",
+   "mask": "б_рг_р",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_21c30cc5d8dbab66",
+   "word": "вишня",
+   "mask": "в_ш_я",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4008305fea826bf2",
+   "word": "горох",
+   "mask": "г_р_х",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a7a100d431ea6764",
+   "word": "гранат",
+   "mask": "г_а_ат",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_61bd3cf24413f71c",
+   "word": "гречка",
+   "mask": "г_еч_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_033d4ad41533d5fd",
+   "word": "груша",
+   "mask": "г_у_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dec1c3d5c2d4518f",
+   "word": "дрожжи",
+   "mask": "д_ож_и",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6eed8648c642f9fb",
+   "word": "зефир",
+   "mask": "з_ф_р",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_29ac7a59d42f1799",
+   "word": "инжир",
+   "mask": "и_ж_р",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_15b46c21a75dd9ea",
+   "word": "йогурт",
+   "mask": "й_гу_т",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f99d1b22cb30b7fb",
+   "word": "картофель",
+   "mask": "к_рт_фе_ь",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_62bcc3f76245d8ac",
+   "word": "кефир",
+   "mask": "к_ф_р",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b51cc4090cd5c4e8",
+   "word": "клубника",
+   "mask": "к_убни_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d2cbf91970725286",
+   "word": "кокос",
+   "mask": "к_к_с",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8b58dd269c8525d5",
+   "word": "компот",
+   "mask": "к_мп_т",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ccb3fc643c3f7c80",
+   "word": "лимон",
+   "mask": "л_м_н",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dd1e3d364ce0c9e4",
+   "word": "малина",
+   "mask": "м_ли_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d30fe32053103846",
+   "word": "манго",
+   "mask": "м_н_о",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_33c45e5fe10251a3",
+   "word": "мандарин",
+   "mask": "м_ндар_н",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ebdb286f1f0f8152",
+   "word": "манка",
+   "mask": "м_н_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6fd9253581b255a9",
+   "word": "манты",
+   "mask": "м_н_ы",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0e12747380a28e73",
+   "word": "мороженое",
+   "mask": "м_ро_ен_е",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fe530d0ada0460e3",
+   "word": "огурец",
+   "mask": "о_ур_ц",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f20cc88b8291969a",
+   "word": "оладьи",
+   "mask": "о_ад_и",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8f2806e3ddeffc1c",
+   "word": "омлет",
+   "mask": "о_л_т",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9867283ae8cfea86",
+   "word": "персик",
+   "mask": "п_рс_к",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e4b9a6073da01516",
+   "word": "пицца",
+   "mask": "п_ц_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_84b2c73767edd430",
+   "word": "помидор",
+   "mask": "п_мид_р",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ab899507c2fdbd8e",
+   "word": "пончик",
+   "mask": "п_нч_к",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b271cae48cebcf04",
+   "word": "пшено",
+   "mask": "п_е_о",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_66fffa5acd74af10",
+   "word": "редис",
+   "mask": "р_д_с",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dfd56b6a5555e34b",
+   "word": "свёкла",
+   "mask": "с_ек_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9a888ba129ef178b",
+   "word": "слива",
+   "mask": "с_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_235a332e59e17282",
+   "word": "сырник",
+   "mask": "с_рн_к",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3a3afd242a386468",
+   "word": "творог",
+   "mask": "т_ор_г",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6eb54ab214b046b8",
+   "word": "тыква",
+   "mask": "т_к_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4ad895eea40df110",
+   "word": "укроп",
+   "mask": "у_р_п",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_26c52367bf6c3690",
+   "word": "фасоль",
+   "mask": "ф_со_ь",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_097f8722b6eccc4a",
+   "word": "хурма",
+   "mask": "х_р_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d34439a960514344",
+   "word": "чеснок",
+   "mask": "ч_сн_к",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5da3b530ba9d407a",
+   "word": "шаурма",
+   "mask": "ш_ур_а",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3953688eafa7577a",
+   "word": "шашлык",
+   "mask": "ш_шл_к",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1b27bfdaf31ec1e8",
+   "word": "шоколад",
+   "mask": "ш_кол_д",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e9089d6ff32cfac1",
+   "word": "шпинат",
+   "mask": "ш_ин_т",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4913016dbf3265dd",
+   "word": "яблоко",
+   "mask": "я_ло_о",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e069260519eec05f",
+   "word": "кинза",
+   "mask": "к_н_а",
+   "category": "Еда и напитки",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_aae5bacde53b6e38",
+   "word": "маскарпоне",
+   "mask": "м___а__о_е",
+   "category": "Еда и напитки",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f370c7dfe8c248f9",
+   "word": "абрикос",
+   "mask": "а_р_к_с",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0191df0866fc1337",
+   "word": "авокадо",
+   "mask": "а_о_а_о",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_18e4e320dc08c3ad",
+   "word": "баклажан",
+   "mask": "б__л_ж_н",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2dce993b51358782",
+   "word": "баурсак",
+   "mask": "б_у_с_к",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_afddaf9563cd0477",
+   "word": "бешбармак",
+   "mask": "б_ш_а_м_к",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f3b8305827bc27d0",
+   "word": "брокколи",
+   "mask": "б__к_о_и",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c1dc41a940990bea",
+   "word": "вареник",
+   "mask": "в_р_н_к",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_89ea34db42627613",
+   "word": "виноград",
+   "mask": "в__о_р_д",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5b18a9192edeb4d0",
+   "word": "голубика",
+   "mask": "г__у_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fe9c76b878a92db0",
+   "word": "грейпфрут",
+   "mask": "г_е_п_р_т",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fbb2e804fdfee550",
+   "word": "ежевика",
+   "mask": "е_е_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_67b8a512803e10e6",
+   "word": "кабачок",
+   "mask": "к_б_ч_к",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b8a9d2a6994eb269",
+   "word": "капуста",
+   "mask": "к_п_с_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_db144b7c56d297cb",
+   "word": "котлета",
+   "mask": "к_т_е_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8ad4e60b73071d8e",
+   "word": "круассан",
+   "mask": "к__а_с_н",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2ae9f1e223b98e52",
+   "word": "крыжовник",
+   "mask": "к_ы_о_н_к",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5c566e9d5c6f07be",
+   "word": "кукуруза",
+   "mask": "к__у_у_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fdd5a64130572a94",
+   "word": "лазанья",
+   "mask": "л_з_н_я",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7a3c23bde7682722",
+   "word": "луковица",
+   "mask": "л__о_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8a08008f17d2487f",
+   "word": "макароны",
+   "mask": "м__а_о_ы",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c376039994f86f56",
+   "word": "мармелад",
+   "mask": "м__м_л_д",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7a597e15e50bc3a6",
+   "word": "морковь",
+   "mask": "м_р_о_ь",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_619c5c43d6edb812",
+   "word": "овсянка",
+   "mask": "о_с_н_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2469b6594e1369f0",
+   "word": "окрошка",
+   "mask": "о_р_ш_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d5f590ce973cd5cd",
+   "word": "пельмень",
+   "mask": "п__ь_е_ь",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0ffe9ccd1a096a19",
+   "word": "перловка",
+   "mask": "п__л_в_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a926fc6623696490",
+   "word": "петрушка",
+   "mask": "п_т__ш_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0ed310caa3048a65",
+   "word": "сельдерей",
+   "mask": "с_л_д_р_й",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a95727e79d281e68",
+   "word": "сметана",
+   "mask": "с_е_а_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_087cc20c77e20cad",
+   "word": "смородина",
+   "mask": "с_о_о_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_649655373b35bf05",
+   "word": "солянка",
+   "mask": "с_л_н_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_da678e9f3e71310c",
+   "word": "спагетти",
+   "mask": "с__г_т_и",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_aad6c244651f7da0",
+   "word": "сэндвич",
+   "mask": "с_н_в_ч",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_050b5ebf8c72baf4",
+   "word": "тефтели",
+   "mask": "т_ф_е_и",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5a76245a965bf901",
+   "word": "черешня",
+   "mask": "ч_р_ш_я",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8e4c9808c6357c66",
+   "word": "черника",
+   "mask": "ч_р_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1953d0a97647f53d",
+   "word": "чечевица",
+   "mask": "ч__е_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3f8fe30ecfa3076a",
+   "word": "яичница",
+   "mask": "я_ч_и_а",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e27bacad0bc856bc",
+   "word": "акула",
+   "mask": "а_у_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fb756f9b07b11007",
+   "word": "барсук",
+   "mask": "б_рс_к",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4c9a1fe938108b24",
+   "word": "белка",
+   "mask": "б_л_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fee9d6a4bde9af71",
+   "word": "ворона",
+   "mask": "в_ро_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d7affc7db68868c",
+   "word": "выдра",
+   "mask": "в_д_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_43198e8bdb5e5d6c",
+   "word": "геккон",
+   "mask": "г_кк_н",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a98227deeb201d42",
+   "word": "гепард",
+   "mask": "г_па_д",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d1e836d589ff999d",
+   "word": "гиена",
+   "mask": "г_е_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_364e1df9477aee25",
+   "word": "голубь",
+   "mask": "г_лу_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d39f8785550b555c",
+   "word": "дятел",
+   "mask": "д_т_л",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d4c82ef985ed2c96",
+   "word": "жираф",
+   "mask": "ж_р_ф",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_907e8bda9109c2c0",
+   "word": "зебра",
+   "mask": "з_б_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fb47d94c5443ad04",
+   "word": "игуана",
+   "mask": "и_уа_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dec28b77cc4c4124",
+   "word": "кабан",
+   "mask": "к_б_н",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fd9cfb8db17d7f64",
+   "word": "коала",
+   "mask": "к_а_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_98d068ff44a2fc61",
+   "word": "комар",
+   "mask": "к_м_р",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e8fe75f327e5fdf3",
+   "word": "корова",
+   "mask": "к_ро_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ee6d85d4f5872f45",
+   "word": "косуля",
+   "mask": "к_су_я",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5dadc5ad4f032420",
+   "word": "кошка",
+   "mask": "к_ш_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3622139351ddd6b6",
+   "word": "крокодил",
+   "mask": "к_окод_л",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_73b70b9f66223c78",
+   "word": "кролик",
+   "mask": "к_ол_к",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d2715b3b05213f4b",
+   "word": "крыса",
+   "mask": "к_ы_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_15d76647d10d93a1",
+   "word": "лебедь",
+   "mask": "л_бе_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b19af1a463f15f3b",
+   "word": "лемур",
+   "mask": "л_м_р",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c69b0b0e00b32314",
+   "word": "лошадь",
+   "mask": "л_ша_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_cf354d3c8d75d28b",
+   "word": "медведь",
+   "mask": "м_две_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_042ed9be48482d1a",
+   "word": "медуза",
+   "mask": "м_ду_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a254524f0182f439",
+   "word": "олень",
+   "mask": "о_е_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e2545a2031f56e83",
+   "word": "пингвин",
+   "mask": "п_нгв_н",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_77317fa9a51ba2be",
+   "word": "свинья",
+   "mask": "с_ин_я",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a167cd26f2745637",
+   "word": "синица",
+   "mask": "с_ни_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_37521abf675e143e",
+   "word": "собака",
+   "mask": "с_ба_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b63ab82a219b61fd",
+   "word": "сорока",
+   "mask": "с_р_ка",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ebf0b19740b8f80d",
+   "word": "страус",
+   "mask": "с_ра_с",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bf3bc3612862f36f",
+   "word": "сурок",
+   "mask": "с_р_к",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5347199afc9876c3",
+   "word": "суслик",
+   "mask": "с_сл_к",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6b1cd3fede456620",
+   "word": "тюлень",
+   "mask": "т_ле_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a535d046bd2f15ac",
+   "word": "улитка",
+   "mask": "у_ит_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0d01763636fe84b2",
+   "word": "филин",
+   "mask": "ф_л_н",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_02a09b3e41e9ec56",
+   "word": "хомяк",
+   "mask": "х__як",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3c7ba1791967c886",
+   "word": "цапля",
+   "mask": "ц_п_я",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0dc02e4043b47e5c",
+   "word": "чайка",
+   "mask": "ч_й_а",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e7b5c6eac510a00c",
+   "word": "шакал",
+   "mask": "ш_к_л",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_00ea23e175f6a48f",
+   "word": "шмель",
+   "mask": "ш_е_ь",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a881adfaaaac692b",
+   "word": "альпака",
+   "mask": "а___а_а",
+   "category": "Животные",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_6fca4de0ba14fb74",
+   "word": "вомбат",
+   "mask": "в__б_т",
+   "category": "Животные",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_cb285463b546302d",
+   "word": "ехидна",
+   "mask": "е__д_а",
+   "category": "Животные",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_24c2e27f76a0e367",
+   "word": "антилопа",
+   "mask": "а__и_о_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5964fbfd17c4ff8e",
+   "word": "бегемот",
+   "mask": "б_г_м_т",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e6cc82a31d273209",
+   "word": "богомол",
+   "mask": "б_г_м_л",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_eb35c1bbd47106d8",
+   "word": "броненосец",
+   "mask": "б_о_е_о_ец",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_dd2a8aec3c4a17e7",
+   "word": "верблюд",
+   "mask": "в_р_л_д",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_449570aff94ff154",
+   "word": "воробей",
+   "mask": "в_р_б_й",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_db11af8d2307e795",
+   "word": "горилла",
+   "mask": "г_р_л_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_204a770e282f59bb",
+   "word": "дельфин",
+   "mask": "д_л_ф_н",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ece2478fe29654ed",
+   "word": "дикобраз",
+   "mask": "д__о_р_з",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fd2a96763189a8b4",
+   "word": "журавль",
+   "mask": "ж_р_в_ь",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b8fae36518f0f800",
+   "word": "кальмар",
+   "mask": "к_л_м_р",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d4d07411d8ca9b7c",
+   "word": "кенгуру",
+   "mask": "к_н_у_у",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d6671d7d7cba1b06",
+   "word": "косатка",
+   "mask": "к_с_т_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_76e7db6af588a5d9",
+   "word": "креветка",
+   "mask": "к__в_т_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_75c490457f0e9d1b",
+   "word": "кузнечик",
+   "mask": "к__н_ч_к",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_460f6ef04cbc5f13",
+   "word": "кукушка",
+   "mask": "к_к_ш_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_caf82c74664458db",
+   "word": "ласточка",
+   "mask": "л__т_ч_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9a2ba761572e95bc",
+   "word": "ленивец",
+   "mask": "л_н_в_ц",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9f4cb6481d10f516",
+   "word": "лягушка",
+   "mask": "л_г_ш_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d2755c2ef378372",
+   "word": "мартышка",
+   "mask": "м__т_ш_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_95e69d9f2666adec",
+   "word": "муравей",
+   "mask": "м_р_в_й",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3cfdc08a9f1ce92b",
+   "word": "муравьед",
+   "mask": "м__а_ь_д",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6ad073a61d5695d4",
+   "word": "носорог",
+   "mask": "н_с_р_г",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_cad14888f15b2337",
+   "word": "орангутан",
+   "mask": "о_а_г_т_н",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5298f54150c2dde4",
+   "word": "осьминог",
+   "mask": "о__м_н_г",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3c84dd3e2223b1a1",
+   "word": "пантера",
+   "mask": "п_н_е_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c2f8fbb485f12a5b",
+   "word": "пеликан",
+   "mask": "п_л_к_н",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_166a4e39e9a85402",
+   "word": "попугай",
+   "mask": "п_п_г_й",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_81e10a3969b4cf89",
+   "word": "саламандра",
+   "mask": "с_л_м_н_ра",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8be99da15982f4c2",
+   "word": "сверчок",
+   "mask": "с_е_ч_к",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_bdfe4b6dcaea7561",
+   "word": "снегирь",
+   "mask": "с_е_и_ь",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_581ba6e1fb59b748",
+   "word": "соловей",
+   "mask": "с_л_в_й",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_edadbdc41a9370a3",
+   "word": "стрекоза",
+   "mask": "с__е_о_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e21cdb501f0a5ac6",
+   "word": "утконос",
+   "mask": "у_к_н_с",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_64e0edfcad005bca",
+   "word": "фламинго",
+   "mask": "ф__м_н_о",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d72a599508db32c",
+   "word": "хамелеон",
+   "mask": "х__е_е_н",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_43a0b335241d4041",
+   "word": "черепаха",
+   "mask": "ч__е_а_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_56b750b19be2c311",
+   "word": "шимпанзе",
+   "mask": "ш__п_н_е",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e55cd75a9adb55b0",
+   "word": "шиншилла",
+   "mask": "ш__ш_л_а",
+   "category": "Животные",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b8d9308874e97888",
+   "word": "алмаз",
+   "mask": "а_м_з",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_546acb656cf17016",
+   "word": "афиша",
+   "mask": "а_и_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_46c9df4f0d31bcfa",
+   "word": "басня",
+   "mask": "б_с_я",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8ec9a33fbb240929",
+   "word": "бубен",
+   "mask": "б_б_н",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_58bca8cc50d3875d",
+   "word": "вакуум",
+   "mask": "в_ку_м",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_153ed445e3c2932c",
+   "word": "витраж",
+   "mask": "в_тр_ж",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_26731bfa991bc534",
+   "word": "гелий",
+   "mask": "г_л_й",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bef5068d2eca46b8",
+   "word": "гитара",
+   "mask": "г_та_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_780c32075ef56fd9",
+   "word": "гуашь",
+   "mask": "г_а_ь",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c9c9bde5946f735f",
+   "word": "диалог",
+   "mask": "д_ал_г",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9def68ddd2733716",
+   "word": "дробь",
+   "mask": "д_о_ь",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7378e7a08410fd77",
+   "word": "катет",
+   "mask": "к_т_т",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2176fdc3b82dbfa5",
+   "word": "линза",
+   "mask": "л_н_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_267fa306cca28e48",
+   "word": "опера",
+   "mask": "о_е_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_774d5e4dd61133b5",
+   "word": "призма",
+   "mask": "п_из_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bba9ad1530a144d6",
+   "word": "пролог",
+   "mask": "п_ол_г",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3fe7a14cf9806f03",
+   "word": "протон",
+   "mask": "п_от_н",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1211ad69522a0a66",
+   "word": "роман",
+   "mask": "р_м_н",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1d08684522ac446a",
+   "word": "сонет",
+   "mask": "с_н_т",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1a233ed574bf30cd",
+   "word": "спектр",
+   "mask": "с_ек_р",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_707ed7ec3769faed",
+   "word": "строфа",
+   "mask": "с_р_фа",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2778777782d367b2",
+   "word": "трение",
+   "mask": "т_ен_е",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2fa8aed25c8775b2",
+   "word": "флейта",
+   "mask": "ф_ей_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_31c4815e95a003b0",
+   "word": "фотон",
+   "mask": "ф_т_н",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b8a70191e0a4265a",
+   "word": "фреска",
+   "mask": "ф_ес_а",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e7f183354d0ff6ed",
+   "word": "эпилог",
+   "mask": "э_ил_г",
+   "category": "Наука и культура",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2b8def9506aeeb1d",
+   "word": "аплодисменты",
+   "mask": "а___д__м_н_ы",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_909c2c19846f106a",
+   "word": "барельеф",
+   "mask": "б___л__ф",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_8c1d27b12a88183a",
+   "word": "гипотенуза",
+   "mask": "г___т__у_а",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_31d192b629960298",
+   "word": "гобой",
+   "mask": "г_б_й",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_2ce87a44b538c05a",
+   "word": "диэлектрик",
+   "mask": "д___е__р_к",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_5efa84090d499102",
+   "word": "изотоп",
+   "mask": "и__т_п",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_475a54b05ef96df5",
+   "word": "калейдоскоп",
+   "mask": "к___й___к_п",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1cd307785c6c90b3",
+   "word": "катализатор",
+   "mask": "к___л___т_р",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_60d36af21a232a51",
+   "word": "кларнет",
+   "mask": "к___н_т",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_72b780f6e1ad4efb",
+   "word": "конденсатор",
+   "mask": "к___е___т_р",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f890a92cdbaa61e7",
+   "word": "конденсация",
+   "mask": "к___е___ц_я",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_e6074f32f47906b4",
+   "word": "натюрморт",
+   "mask": "н___р_о_т",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_0cd3608029653951",
+   "word": "парабола",
+   "mask": "п___б__а",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_02fc5741d33a422f",
+   "word": "предохранитель",
+   "mask": "п___о__а_и_е_ь",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_9a6b46fee5f2c183",
+   "word": "резонанс",
+   "mask": "р___н__с",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_a033fae2ae3aedda",
+   "word": "сопротивление",
+   "mask": "с___о___л_н_е",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_c0f14a8e22f3f501",
+   "word": "транзистор",
+   "mask": "т___з__т_р",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1021c5d44b018516",
+   "word": "треугольник",
+   "mask": "т___г___н_к",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f942268ebca356d6",
+   "word": "эксперимент",
+   "mask": "э___е___е_т",
+   "category": "Наука и культура",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f4f7f371a60b2cb0",
+   "word": "акварель",
+   "mask": "а__а_е_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_52392feccbce07ac",
+   "word": "аккордеон",
+   "mask": "а_к_р_е_н",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b888b1bf9ff1b49f",
+   "word": "аксиома",
+   "mask": "а_с_о_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d373f3418e64a18c",
+   "word": "антология",
+   "mask": "а_т_л_г_я",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_96d4f2ef2cf2f7f4",
+   "word": "антракт",
+   "mask": "а_т_а_т",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_85ceb8dfeb86e2ef",
+   "word": "барабан",
+   "mask": "б_р_б_н",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e278b67e550f133e",
+   "word": "виолончель",
+   "mask": "в_о_о_ч_ль",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b59ad8b2ac626eda",
+   "word": "водород",
+   "mask": "в_д_р_д",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d1c15f1e71d6fc69",
+   "word": "галерея",
+   "mask": "г_л_р_я",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_88a04a5bd3fcc275",
+   "word": "гармонь",
+   "mask": "г_р_о_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0f6f91383aa50ca1",
+   "word": "гипотеза",
+   "mask": "г__о_е_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0f0ab2c3c421fbc4",
+   "word": "гравюра",
+   "mask": "г_а_ю_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_eb77f06f560b14ff",
+   "word": "давление",
+   "mask": "д__л_н_е",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d305808da683f567",
+   "word": "декорация",
+   "mask": "д_к_р_ц_я",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0dd4405d8d72de31",
+   "word": "диаметр",
+   "mask": "д_а_е_р",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ae4bec6346b495da",
+   "word": "занавес",
+   "mask": "з_н_в_с",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_733176e5df054311",
+   "word": "инерция",
+   "mask": "и_е_ц_я",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d4705b9204ff26b4",
+   "word": "испарение",
+   "mask": "и_п_р_н_е",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_84bfbbe0b7d2d2e2",
+   "word": "квадрат",
+   "mask": "к_а_р_т",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_35a7f28d80ec68fb",
+   "word": "кипение",
+   "mask": "к_п_н_е",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c0b14bf047655894",
+   "word": "кислород",
+   "mask": "к__л_р_д",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_40bd35b3e5914270",
+   "word": "контрабас",
+   "mask": "к_н_р_б_с",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_701f7b4e537cb3e1",
+   "word": "метафора",
+   "mask": "м__а_о_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ca97c7a6255b5133",
+   "word": "микроскоп",
+   "mask": "м_к_о_к_п",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_12a5e7ea6acc7b4a",
+   "word": "молекула",
+   "mask": "м__е_у_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_07c7d719685a934c",
+   "word": "монолог",
+   "mask": "м_н_л_г",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6e58289497898658",
+   "word": "мощность",
+   "mask": "м__н_с_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5a0b56223a123f1f",
+   "word": "напряжение",
+   "mask": "н_п_я_е_ие",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4e262c3d98955f40",
+   "word": "нейтрон",
+   "mask": "н_й_р_н",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e0f61a540c2f87e3",
+   "word": "новелла",
+   "mask": "н_в_л_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a5d4d67450b3d73d",
+   "word": "оркестр",
+   "mask": "о_к_с_р",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_289df09a78053075",
+   "word": "пастель",
+   "mask": "п_с_е_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ca82a8ce9718b04b",
+   "word": "периметр",
+   "mask": "п__и_е_р",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_38ca508353c3702e",
+   "word": "перископ",
+   "mask": "п__и_к_п",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_99053bfd46744e32",
+   "word": "пирамида",
+   "mask": "п__а_и_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f33b92e839a481bc",
+   "word": "плавление",
+   "mask": "п_а_л_н_е",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f5280ee47bfe5307",
+   "word": "плотность",
+   "mask": "п_о_н_с_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e483366a645185f5",
+   "word": "портрет",
+   "mask": "п_р_р_т",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f8a8a884b06187d8",
+   "word": "премьера",
+   "mask": "п__м_е_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_900565be1d98e6de",
+   "word": "проводник",
+   "mask": "п_о_о_н_к",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e10ba7eef51759ef",
+   "word": "процент",
+   "mask": "п_о_е_т",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_934ce636519f2f88",
+   "word": "саксофон",
+   "mask": "с__с_ф_н",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f11d141ad652d0ea",
+   "word": "синтезатор",
+   "mask": "с_н_е_а_ор",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3fdd95be92a65eb4",
+   "word": "скорость",
+   "mask": "с__р_с_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d5316f2ed6c11e92",
+   "word": "спектакль",
+   "mask": "с_е_т_к_ь",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5bc38222239ae336",
+   "word": "сценарий",
+   "mask": "с__н_р_й",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3912eb6de07d9cab",
+   "word": "теорема",
+   "mask": "т_о_е_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a008d97c7f4a40ae",
+   "word": "трапеция",
+   "mask": "т__п_ц_я",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_63e5d32e4b078fce",
+   "word": "углерод",
+   "mask": "у_л_р_д",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a3be0a96247b1ac3",
+   "word": "формула",
+   "mask": "ф_р_у_а",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1720ef53102988c4",
+   "word": "фортепиано",
+   "mask": "ф_р_е_и_но",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6a8cfe889443e9eb",
+   "word": "цилиндр",
+   "mask": "ц_л_н_р",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8b6f7e4f4d81ecb3",
+   "word": "экспонат",
+   "mask": "э__п_н_т",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c17bfd3ca00ebef2",
+   "word": "электролит",
+   "mask": "э_е_т_о_ит",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a72f781b473fc990",
+   "word": "элемент",
+   "mask": "э_е_е_т",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a4189d180efc81ae",
+   "word": "энергия",
+   "mask": "э_е_г_я",
+   "category": "Наука и культура",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ba4d0c13fe34fdb2",
+   "word": "бархан",
+   "mask": "б_рх_н",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_af3092fecc2fed05",
+   "word": "болото",
+   "mask": "б_ло_о",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_225b97886dabab2c",
+   "word": "бухта",
+   "mask": "б_х_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f8185e5205649eec",
+   "word": "вулкан",
+   "mask": "в_лк_н",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fe28983c9c8e310c",
+   "word": "гейзер",
+   "mask": "г_йз_р",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_56d8262ec408cd16",
+   "word": "глобус",
+   "mask": "г_об_с",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a8ba0927d05fa708",
+   "word": "гранит",
+   "mask": "г_а_ит",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_995c4330d46d1cb9",
+   "word": "гроза",
+   "mask": "г_о_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_014eb854290b7d74",
+   "word": "дельта",
+   "mask": "д_ль_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_97244d401b783466",
+   "word": "долина",
+   "mask": "д_ли_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7c2b542e46f74731",
+   "word": "жемчуг",
+   "mask": "ж_мч_г",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_25ddf09453e87b13",
+   "word": "залив",
+   "mask": "з_л_в",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a2cc455aa2923bd6",
+   "word": "засуха",
+   "mask": "з_су_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b1223e886104e744",
+   "word": "исток",
+   "mask": "и_т_к",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d01d80da383913fb",
+   "word": "каньон",
+   "mask": "к_нь_н",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4ccb6ffcbc09c95b",
+   "word": "кварц",
+   "mask": "к_а_ц",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_16565638c189d630",
+   "word": "компас",
+   "mask": "к_мп_с",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_485e983fa9baeef3",
+   "word": "коралл",
+   "mask": "к_ра_л",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bf1145a25e4f936e",
+   "word": "кратер",
+   "mask": "к_ат_р",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ef81a39f9ebdfbfa",
+   "word": "лавина",
+   "mask": "л_ви_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ecd49b2dd3be5546",
+   "word": "лагуна",
+   "mask": "л_гу_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_76104d26c23bebb7",
+   "word": "ледник",
+   "mask": "л_дн_к",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_660edf48b4a74af9",
+   "word": "ливень",
+   "mask": "л_ве_ь",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fdb9e80927148ea6",
+   "word": "магнит",
+   "mask": "м_гн_т",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8b6d658fda5bde25",
+   "word": "метель",
+   "mask": "м_те_ь",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6a8cb0d03f65f96f",
+   "word": "мрамор",
+   "mask": "м_ам_р",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_48557dd669807a1c",
+   "word": "оазис",
+   "mask": "о_з_с",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3830c570cb2a6002",
+   "word": "облако",
+   "mask": "о_ла_о",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e92e62fc406bd546",
+   "word": "овраг",
+   "mask": "о_р_г",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_14340af2b9e472c7",
+   "word": "озеро",
+   "mask": "о_е_о",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a1e379a2b42fd33c",
+   "word": "океан",
+   "mask": "о_е_н",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_eddb8fecff6b4519",
+   "word": "остров",
+   "mask": "о_тр_в",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5a1516cb4c8ee1b3",
+   "word": "пещера",
+   "mask": "п_ще_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3a9d4223359616d8",
+   "word": "плато",
+   "mask": "п_а_о",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2f6f5b357b05d73d",
+   "word": "поляна",
+   "mask": "п_ля_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_742f72f7294a9dba",
+   "word": "пролив",
+   "mask": "п_ол_в",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d410ec42946334ee",
+   "word": "радуга",
+   "mask": "р_ду_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2831fd8d53769df2",
+   "word": "родник",
+   "mask": "р_дн_к",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_11c848b2790f94b2",
+   "word": "ручей",
+   "mask": "р_ч_й",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7e79816cae6393d8",
+   "word": "скала",
+   "mask": "с_а_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_054438f7e100c254",
+   "word": "смерч",
+   "mask": "с_е_ч",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0a05b02829e3f908",
+   "word": "степь",
+   "mask": "с_е_ь",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5dd0df6eef57eb66",
+   "word": "сугроб",
+   "mask": "с_гр_б",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d330bc6049253a3c",
+   "word": "тайга",
+   "mask": "т_й_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b6e41463e07a926e",
+   "word": "туман",
+   "mask": "т_м_н",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ae8c2fda586cc32c",
+   "word": "тундра",
+   "mask": "т_нд_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1d96d53b79693f97",
+   "word": "ураган",
+   "mask": "у_аг_н",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2049a9c4cf50f4be",
+   "word": "устье",
+   "mask": "у_т_е",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_49ce87e151ea9e14",
+   "word": "ущелье",
+   "mask": "у_ел_е",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bd433225abd2f814",
+   "word": "цунами",
+   "mask": "ц_на_и",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_269accb671ce7995",
+   "word": "широта",
+   "mask": "ш_ро_а",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c1ce977a65a2c23d",
+   "word": "янтарь",
+   "mask": "я_та_ь",
+   "category": "Природа и география",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f9c5dd13c38157eb",
+   "word": "архипелаг",
+   "mask": "а___п_л_г",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_bc3c6452617fb5d5",
+   "word": "землетрясение",
+   "mask": "з___е___с_н_е",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_ca345cde3db7de2f",
+   "word": "известняк",
+   "mask": "и___с_н_к",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_d2637d1edb3a82aa",
+   "word": "меридиан",
+   "mask": "м___д__н",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1cf975a3daffbbc1",
+   "word": "муссон",
+   "mask": "м__с_н",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_33b505720d180d2b",
+   "word": "обсидиан",
+   "mask": "о___д__н",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_d9e1ffd5eedceac4",
+   "word": "перешеек",
+   "mask": "п___ш__к",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_b07085e824c242a6",
+   "word": "сталагмит",
+   "mask": "с___а_м_т",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_55a5959c9024cc16",
+   "word": "сталактит",
+   "mask": "с___а_т_т",
+   "category": "Природа и география",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f0963a569282d8b8",
+   "word": "айсберг",
+   "mask": "а_с_е_г",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_748e8d917789bdf5",
+   "word": "атмосфера",
+   "mask": "а_м_с_е_а",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4327ed979e449bb8",
+   "word": "базальт",
+   "mask": "б_з_л_т",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a844d5566ffcc3ca",
+   "word": "водопад",
+   "mask": "в_д_п_д",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b30df97c95f67f2c",
+   "word": "гололёд",
+   "mask": "г_л_л_д",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8ce7c68f91f7eedf",
+   "word": "горизонт",
+   "mask": "г__и_о_т",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_588739bda982d67e",
+   "word": "джунгли",
+   "mask": "д_у_г_и",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fe7d6923ce624aa6",
+   "word": "долгота",
+   "mask": "д_л_о_а",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_77057708d24ef553",
+   "word": "заморозок",
+   "mask": "з_м_р_з_к",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ee1447f2f9840813",
+   "word": "лесопарк",
+   "mask": "л__о_а_к",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6686d656f10f2221",
+   "word": "материк",
+   "mask": "м_т_р_к",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3eaccc165c09345b",
+   "word": "наводнение",
+   "mask": "н_в_д_е_ие",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f69f556561589e94",
+   "word": "оползень",
+   "mask": "о__л_е_ь",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7396b60d470361d7",
+   "word": "оттепель",
+   "mask": "о__е_е_ь",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ddaab3c78b40533d",
+   "word": "паводок",
+   "mask": "п_в_д_к",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f4f0194d3ce3b9aa",
+   "word": "полуостров",
+   "mask": "п_л_о_т_ов",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_918e6b761d361512",
+   "word": "пустыня",
+   "mask": "п_с_ы_я",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2adf6d8a68429a3d",
+   "word": "равнина",
+   "mask": "р_в_и_а",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b6306041d6bcf9e4",
+   "word": "саванна",
+   "mask": "с_в_н_а",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_44e733db6b8a2765",
+   "word": "снегопад",
+   "mask": "с__г_п_д",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_985d13ec25933f2c",
+   "word": "сосулька",
+   "mask": "с__у_ь_а",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6a5cd36b1ce14bfa",
+   "word": "экватор",
+   "mask": "э_в_т_р",
+   "category": "Природа и география",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_779e91b8fea507c3",
+   "word": "банкир",
+   "mask": "б_нк_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f5888a07bab5aa2c",
+   "word": "биолог",
+   "mask": "б_ол_г",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d4e3e2aca0fb164f",
+   "word": "блогер",
+   "mask": "б_ог_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b4c6f69f64c55cab",
+   "word": "геолог",
+   "mask": "г_ол_г",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_27e2cba60d2a7ed8",
+   "word": "гример",
+   "mask": "г_им_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_67a6fc95ec4cd0e8",
+   "word": "зоолог",
+   "mask": "з_ол_г",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d7bdee9cf6d472b",
+   "word": "кассир",
+   "mask": "к_сс_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ca232373b5dd7376",
+   "word": "курьер",
+   "mask": "к_рь_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_584fde753435775a",
+   "word": "моряк",
+   "mask": "м_р_к",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6c4ec3e0b0b87cdb",
+   "word": "пекарь",
+   "mask": "п_ка_ь",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b5d243a06f7fd5ea",
+   "word": "пилот",
+   "mask": "п_л_т",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a1822b856b7e6d61",
+   "word": "повар",
+   "mask": "п_в_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d4e5cb6b4294e57b",
+   "word": "фермер",
+   "mask": "ф_рм_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_59312dea9202ea13",
+   "word": "физик",
+   "mask": "ф_з_к",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_200b66f8c3f2407d",
+   "word": "химик",
+   "mask": "х__ик",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_80bf1a73a5b13448",
+   "word": "хирург",
+   "mask": "х_ру_г",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_148a12fc53f99368",
+   "word": "эколог",
+   "mask": "э_ол_г",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_27be21ed780956c6",
+   "word": "ювелир",
+   "mask": "ю_ел_р",
+   "category": "Профессии и общество",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_1ab0159f60d24aee",
+   "word": "агроном",
+   "mask": "а___н_м",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_2d322e350da1040b",
+   "word": "адвокат",
+   "mask": "а___к_т",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_b69a3cbb31ee365c",
+   "word": "археолог",
+   "mask": "а___о__г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f62dcde2a33d4ab0",
+   "word": "архивариус",
+   "mask": "а___в__и_с",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_d5d80910a3affa24",
+   "word": "библиотекарь",
+   "mask": "б___и__е_а_ь",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_a769142584e245a8",
+   "word": "воспитатель",
+   "mask": "в___и___е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_325f14083b5bf5d8",
+   "word": "дерматолог",
+   "mask": "д___а__л_г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_45cca97a005c2983",
+   "word": "кардиолог",
+   "mask": "к___и_л_г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_42fd67a7eba2e72b",
+   "word": "конструктор",
+   "mask": "к___т___т_р",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_03b9b19594627a74",
+   "word": "консультант",
+   "mask": "к___у___а_т",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_6350060dd881fc32",
+   "word": "метеоролог",
+   "mask": "м___о__л_г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_8e9ff14a94a4b9ab",
+   "word": "невролог",
+   "mask": "н___о__г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_09b0bbd8db270bb6",
+   "word": "нотариус",
+   "mask": "н___р__с",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_2ae7b1795e8b2e0d",
+   "word": "орнитолог",
+   "mask": "о___т_л_г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_72ff287661cd6295",
+   "word": "полицейский",
+   "mask": "п___ц___к_й",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_ea8fb7afccf6a586",
+   "word": "преподаватель",
+   "mask": "п___о___а_е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_870e494d11cbf4b7",
+   "word": "программист",
+   "mask": "п___р___и_т",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_d0a1dc3a9d05f8a0",
+   "word": "реставратор",
+   "mask": "р___а___т_р",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_ad48ecdf62e309f2",
+   "word": "следователь",
+   "mask": "с___о___е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_5ff0692418dcde77",
+   "word": "стюардесса",
+   "mask": "с___р__с_а",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_55e1ccb5311cd151",
+   "word": "тестировщик",
+   "mask": "т___и___щ_к",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_8739918705050102",
+   "word": "фармацевт",
+   "mask": "ф___а_е_т",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_0316aeb3445d51f1",
+   "word": "энтомолог",
+   "mask": "э___м_л_г",
+   "category": "Профессии и общество",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_62cbd365399848be",
+   "word": "аналитик",
+   "mask": "а__л_т_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3bf8d5b7b9cdeac5",
+   "word": "архитектор",
+   "mask": "а_х_т_к_ор",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d428c85ea7c6e4b2",
+   "word": "астроном",
+   "mask": "а__р_н_м",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a10fcd67d1295068",
+   "word": "аудитор",
+   "mask": "а_д_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_883241127f8ae3ba",
+   "word": "бариста",
+   "mask": "б_р_с_а",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_68ce951434453ee8",
+   "word": "ботаник",
+   "mask": "б_т_н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_abb199d1a6c88202",
+   "word": "бухгалтер",
+   "mask": "б_х_а_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9b2de5e96e3490a2",
+   "word": "ветеринар",
+   "mask": "в_т_р_н_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4646ff5fde98f739",
+   "word": "визажист",
+   "mask": "в__а_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f2832358adfde88a",
+   "word": "водитель",
+   "mask": "в__и_е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c7f463aac4c0df84",
+   "word": "дизайнер",
+   "mask": "д__а_н_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_cf7c4a1297cb7a83",
+   "word": "директор",
+   "mask": "д__е_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fc678793456b5539",
+   "word": "дирижёр",
+   "mask": "д_р_ж_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e3c332bf38eb0d58",
+   "word": "диспетчер",
+   "mask": "д_с_е_ч_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f2e1116c1228f66b",
+   "word": "инженер",
+   "mask": "и_ж_н_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_102835243dc0cb27",
+   "word": "историк",
+   "mask": "и_т_р_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_74dae44e468508a5",
+   "word": "каменщик",
+   "mask": "к__е_щ_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_bc81ebc6adc93ed9",
+   "word": "композитор",
+   "mask": "к_м_о_и_ор",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d14e16c8859f3b9b",
+   "word": "кондитер",
+   "mask": "к__д_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3740e38b8cbfc0eb",
+   "word": "корректор",
+   "mask": "к_р_е_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3d7ac13c749ea223",
+   "word": "космонавт",
+   "mask": "к_с_о_а_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0c57e3fcdf6c0389",
+   "word": "лаборант",
+   "mask": "л__о_а_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ad95b105e3818248",
+   "word": "логопед",
+   "mask": "л_г_п_д",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f1598ca3aa19e855",
+   "word": "маркетолог",
+   "mask": "м_р_е_о_ог",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fc1b3b72f0904c0b",
+   "word": "математик",
+   "mask": "м_т_м_т_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c2fdace6a17d5876",
+   "word": "машинист",
+   "mask": "м__и_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_11bc9c9fbb9c00d9",
+   "word": "менеджер",
+   "mask": "м__е_ж_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_bcb42f14df5b05ef",
+   "word": "механик",
+   "mask": "м_х_н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_192aba700292559b",
+   "word": "музыкант",
+   "mask": "м__ы_а_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_48ec04240c092b0c",
+   "word": "окулист",
+   "mask": "о_у_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_023adf9b79fe91f1",
+   "word": "оператор",
+   "mask": "о__р_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_67d0aa8b4e683343",
+   "word": "официант",
+   "mask": "о__ц_а_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3292a961a1b55154",
+   "word": "парикмахер",
+   "mask": "п_р_к_а_ер",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6891a2b09ad9b893",
+   "word": "педиатр",
+   "mask": "п_д_а_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0efe2f20388bf09a",
+   "word": "переводчик",
+   "mask": "п_р_в_д_ик",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_31e8e8dae2061fa2",
+   "word": "плиточник",
+   "mask": "п_и_о_н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8b52ed2ceafdd1cc",
+   "word": "плотник",
+   "mask": "п_о_н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_25c2e7de5ef31df2",
+   "word": "пожарный",
+   "mask": "п__а_н_й",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f7384af21dbff4dd",
+   "word": "портной",
+   "mask": "п_р_н_й",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4ec16e2ce34e4067",
+   "word": "почтальон",
+   "mask": "п_ч_а_ь_н",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9576485792e1a2ef",
+   "word": "продавец",
+   "mask": "п__д_в_ц",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f9e42edb25cdea0e",
+   "word": "психолог",
+   "mask": "п__х_л_г",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_981259ff78ed319d",
+   "word": "редактор",
+   "mask": "р__а_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_460c15ecfeaaad3f",
+   "word": "режиссёр",
+   "mask": "р__и_с_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_61289bf3821bd1fc",
+   "word": "репортёр",
+   "mask": "р__о_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c26302fab7172f8e",
+   "word": "садовник",
+   "mask": "с_д__н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_992cb31f99f19358",
+   "word": "сантехник",
+   "mask": "с_н_е_н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c51bd1663e0da7a6",
+   "word": "сапожник",
+   "mask": "с_п__н_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2fcfdc2afd11a58a",
+   "word": "сварщик",
+   "mask": "с_а_щ_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d8e1e91f2976b23e",
+   "word": "скульптор",
+   "mask": "с_у_ь_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_46bf2b474cecc07e",
+   "word": "спасатель",
+   "mask": "с_а_а_е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_49655bd28b0f7af1",
+   "word": "стоматолог",
+   "mask": "с_о_а_о_ог",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f604849203afe8be",
+   "word": "строитель",
+   "mask": "с_р_и_е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f960f921d2fe7b5e",
+   "word": "сценарист",
+   "mask": "с_е_а_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_15466bd4cd299524",
+   "word": "терапевт",
+   "mask": "т__а_е_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_cc31da657fe64e1a",
+   "word": "учитель",
+   "mask": "у_и_е_ь",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4269d7461f4627e6",
+   "word": "финансист",
+   "mask": "ф_н_н_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f2b0419d39a3be92",
+   "word": "флорист",
+   "mask": "ф_о_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b3243dff12d57da7",
+   "word": "фотограф",
+   "mask": "ф__о_р_ф",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2730f1488dccdbfa",
+   "word": "часовщик",
+   "mask": "ч__о_щ_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_699ec700de42a091",
+   "word": "штукатур",
+   "mask": "ш__к_т_р",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_28b6d8b275f74ac8",
+   "word": "штурман",
+   "mask": "ш_у_м_н",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_73cae20e640640f3",
+   "word": "экономист",
+   "mask": "э_о_о_и_т",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ebcac3d41716ecd9",
+   "word": "электрик",
+   "mask": "э__к_р_к",
+   "category": "Профессии и общество",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e2c5cde478f696c1",
+   "word": "агава",
+   "mask": "а_а_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_604ee954f1bf8d63",
+   "word": "астра",
+   "mask": "а_т_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d53c29a5294f40c",
+   "word": "бамбук",
+   "mask": "б_мб_к",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_172b795898b54a33",
+   "word": "берёза",
+   "mask": "б_ре_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b23d2f3c3ed2e43a",
+   "word": "грабли",
+   "mask": "г_аб_и",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9c9721bd61f48bb0",
+   "word": "грядка",
+   "mask": "г_яд_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d9562ef32c811921",
+   "word": "жасмин",
+   "mask": "ж_см_н",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5f7b953ebffc39fb",
+   "word": "желудь",
+   "mask": "ж_лу_ь",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_272c3dcf8b24f5f8",
+   "word": "кактус",
+   "mask": "к_кт_с",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d71511b6ec5f4b8",
+   "word": "камыш",
+   "mask": "к_м_ш",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a3daf17b98361bda",
+   "word": "каштан",
+   "mask": "к_шт_н",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5bde7d3889c4a165",
+   "word": "клевер",
+   "mask": "к_ев_р",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_fd16be6b5561d593",
+   "word": "кожура",
+   "mask": "к_жу_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_07cc8f89bece35e4",
+   "word": "крона",
+   "mask": "к_о_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bddc40a9d0f71e72",
+   "word": "лейка",
+   "mask": "л_й_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_faa342c93d2a7c1b",
+   "word": "лилия",
+   "mask": "л_л_я",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d238e1f3455fd44d",
+   "word": "лопата",
+   "mask": "л_па_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_758e9147dd78feeb",
+   "word": "лопух",
+   "mask": "л_п_х",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9494872f43cbb088",
+   "word": "лотос",
+   "mask": "л_т_с",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_27bedb8212fe6426",
+   "word": "мотыга",
+   "mask": "м_ты_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3133700a98b0a2bd",
+   "word": "осина",
+   "mask": "о_и_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b887ffe8621808fc",
+   "word": "пальма",
+   "mask": "п_л_ма",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_cb8ab03c82388646",
+   "word": "парник",
+   "mask": "п_рн_к",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_07cbf3b6b674aceb",
+   "word": "пихта",
+   "mask": "п_х_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c4983656a9da6e7b",
+   "word": "полынь",
+   "mask": "п_лы_ь",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ea26a8311a8472b4",
+   "word": "просо",
+   "mask": "п_о_о",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_32bd3823e912c8ea",
+   "word": "пыльца",
+   "mask": "п_л_ца",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8881db50afa03c27",
+   "word": "росток",
+   "mask": "р_ст_к",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_73be6bcbc291144b",
+   "word": "рябина",
+   "mask": "р_би_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8456b91fd59ec123",
+   "word": "сирень",
+   "mask": "с_ре_ь",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a2fe7af38b4af5e4",
+   "word": "сосна",
+   "mask": "с_с_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0db31f4b2b672d47",
+   "word": "ствол",
+   "mask": "с_в_л",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f9d0941860b9504a",
+   "word": "тимьян",
+   "mask": "т_мь_н",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0f3e70959f405688",
+   "word": "тополь",
+   "mask": "т_по_ь",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_868417509e741fb0",
+   "word": "фиалка",
+   "mask": "ф_ал_а",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e96f893e54fa01b1",
+   "word": "фикус",
+   "mask": "ф_к_с",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_11ff4eed6249d4c3",
+   "word": "шалфей",
+   "mask": "ш_лф_й",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5f7bd6ca0a9ba0be",
+   "word": "ясень",
+   "mask": "я_е_ь",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c2c2835b5415c1a8",
+   "word": "ячмень",
+   "mask": "я_ме_ь",
+   "category": "Растения и сад",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_208da2e8a16c8669",
+   "word": "гиацинт",
+   "mask": "г___и_т",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_04db0e83ef0655c6",
+   "word": "гладиолус",
+   "mask": "г___и_л_с",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_4c431b02aba802cc",
+   "word": "корневище",
+   "mask": "к___е_и_е",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_95d43376ce317963",
+   "word": "крокус",
+   "mask": "к__к_с",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_bd53138a079b17c5",
+   "word": "лиственница",
+   "mask": "л___в___и_а",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1d677b191d6d9898",
+   "word": "можжевельник",
+   "mask": "м___е__л_н_к",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_bb39feece59856c6",
+   "word": "пестик",
+   "mask": "п__т_к",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_ec001b566a24ca05",
+   "word": "подсолнечник",
+   "mask": "п___о__е_н_к",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_90ff71f469240130",
+   "word": "сорго",
+   "mask": "с_р_о",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_58fd3b6543603fb6",
+   "word": "тычинка",
+   "mask": "т___н_а",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_8ab0374fac549a8a",
+   "word": "хлопчатник",
+   "mask": "х___ч__н_к",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_d07010f5043a784b",
+   "word": "хризантема",
+   "mask": "х___а__е_а",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_6eae225824ffc888",
+   "word": "чертополох",
+   "mask": "ч___о__л_х",
+   "category": "Растения и сад",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_8b8f4cc49b3ffb61",
+   "word": "базилик",
+   "mask": "б_з_л_к",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1f0fa3ff01d584ff",
+   "word": "василёк",
+   "mask": "в_с_л_к",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ad122906e5e25008",
+   "word": "водоросль",
+   "mask": "в_д_р_с_ь",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_46e900df9188047c",
+   "word": "гвоздика",
+   "mask": "г__з_и_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_99bc0a45a7689c4c",
+   "word": "георгин",
+   "mask": "г_о_г_н",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_863553aa3e0f1646",
+   "word": "дубрава",
+   "mask": "д_б_а_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_609887071b98d7bc",
+   "word": "кипарис",
+   "mask": "к_п_р_с",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_31ae7e5b5b4f6b81",
+   "word": "клубень",
+   "mask": "к_у_е_ь",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_31e2080744444bfd",
+   "word": "компост",
+   "mask": "к_м_о_т",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3a3dcfd271c7985e",
+   "word": "крапива",
+   "mask": "к_а_и_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_26d4ea1f5035b8cf",
+   "word": "кувшинка",
+   "mask": "к__ш_н_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_931a6825bab5c223",
+   "word": "лаванда",
+   "mask": "л_в_н_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0e6faa1ac975c08e",
+   "word": "лишайник",
+   "mask": "л__а_н_к",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1a0099257885ac40",
+   "word": "мелисса",
+   "mask": "м_л_с_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9eadeb53afa9b8a6",
+   "word": "монстера",
+   "mask": "м__с_е_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_015ff11690906a9a",
+   "word": "нарцисс",
+   "mask": "н_р_и_с",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b196b1753beafded",
+   "word": "одуванчик",
+   "mask": "о_у_а_ч_к",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3163c92e5fdfeb72",
+   "word": "орхидея",
+   "mask": "о_х_д_я",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_69efbe571f3a2d6f",
+   "word": "папоротник",
+   "mask": "п_п_р_т_ик",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f33a0c89e469bce6",
+   "word": "подорожник",
+   "mask": "п_д_р_ж_ик",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d3195f05d8191d06",
+   "word": "подснежник",
+   "mask": "п_д_н_ж_ик",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ef004a411dc76368",
+   "word": "пшеница",
+   "mask": "п_е_и_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_cbeda9253e671708",
+   "word": "рассада",
+   "mask": "р_с_а_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_666ad978f7ca84b9",
+   "word": "розмарин",
+   "mask": "р__м_р_н",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3dd474c9638d1a55",
+   "word": "ромашка",
+   "mask": "р_м_ш_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a855722c7ecc8eec",
+   "word": "саженец",
+   "mask": "с_ж_н_ц",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0cd344689362bc59",
+   "word": "сахарница",
+   "mask": "с_х_р_и_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_31c03b97b95780d2",
+   "word": "секатор",
+   "mask": "с_к_т_р",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_eb3ccadf520ac848",
+   "word": "семечко",
+   "mask": "с_м_ч_о",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d69ab502a0e646f2",
+   "word": "скорлупа",
+   "mask": "с__р_у_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_993449afc4924ce0",
+   "word": "теплица",
+   "mask": "т_п_и_а",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9f6f9b60a363717e",
+   "word": "тростник",
+   "mask": "т__с_н_к",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_df8890570ae20d48",
+   "word": "тюльпан",
+   "mask": "т_л_п_н",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f4d1108e9aff30b0",
+   "word": "черенок",
+   "mask": "ч_р_н_к",
+   "category": "Растения и сад",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7699d7883eaf1b4e",
+   "word": "баскетбол",
+   "mask": "б_ск_тб_л",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d704deb6f3fcf88a",
+   "word": "борьба",
+   "mask": "б_рь_а",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5acb522760c597e3",
+   "word": "брусья",
+   "mask": "б_ус_я",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_915fa3dae599260f",
+   "word": "волан",
+   "mask": "в_л_н",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_61782e45449ae019",
+   "word": "волейбол",
+   "mask": "в_лейб_л",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4108ce440c264add",
+   "word": "гольф",
+   "mask": "г_л_ф",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7f8d8b1d4431d7c8",
+   "word": "гребля",
+   "mask": "г_еб_я",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6693f119f79bb481",
+   "word": "дартс",
+   "mask": "д_р_с",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d7416fdd44f89222",
+   "word": "дзюдо",
+   "mask": "д_ю_о",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e98cb928084fe8a4",
+   "word": "домино",
+   "mask": "д_ми_о",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f44ce1dbbe555ada",
+   "word": "каратэ",
+   "mask": "к_ра_э",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b2c1ff9a8e3b8256",
+   "word": "квест",
+   "mask": "к_е_т",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4d3e9b8e6a68fde2",
+   "word": "клюшка",
+   "mask": "к_юш_а",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_893752bd8b250dd1",
+   "word": "крикет",
+   "mask": "к_ик_т",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ceef0934fe53e50f",
+   "word": "кубок",
+   "mask": "к_б_к",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a0f01265a69441ba",
+   "word": "медаль",
+   "mask": "м_да_ь",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bc4ab0b0d04a9ec3",
+   "word": "нарды",
+   "mask": "н_р_ы",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_00f935711f28ccb7",
+   "word": "офсайд",
+   "mask": "о_са_д",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_18bfb75253b42732",
+   "word": "ребус",
+   "mask": "р_б_с",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9013586f362a0be0",
+   "word": "регби",
+   "mask": "р_г_и",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_40040b09170ad969",
+   "word": "рекорд",
+   "mask": "р_ко_д",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_72dba835e89db0fc",
+   "word": "самбо",
+   "mask": "с_м_о",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_35280428fbc8098b",
+   "word": "сквош",
+   "mask": "с_в_ш",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_52e1c9a795ec6802",
+   "word": "спринт",
+   "mask": "с_ри_т",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e3d28e36d5c8aa5f",
+   "word": "судоку",
+   "mask": "с_до_у",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_28b747f91737fe9d",
+   "word": "судья",
+   "mask": "с_д_я",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_831381434d9fdeb3",
+   "word": "табло",
+   "mask": "т_б_о",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4863d801ff714c6e",
+   "word": "теннис",
+   "mask": "т_нн_с",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2ee0ce5da9374eb5",
+   "word": "тренер",
+   "mask": "т_ен_р",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9cf5a018086465b8",
+   "word": "турник",
+   "mask": "т_рн_к",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8d33607e03013063",
+   "word": "турнир",
+   "mask": "т_рн_р",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7b4246c8d52c95f3",
+   "word": "финал",
+   "mask": "ф_н_л",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5a1a4dff4688c23e",
+   "word": "футбол",
+   "mask": "ф_тб_л",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bc64f5d09c3a1f74",
+   "word": "хоккей",
+   "mask": "х_кк_й",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_07e7fd5490d3f3bf",
+   "word": "шайба",
+   "mask": "ш_й_а",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_810ceb7c341c7189",
+   "word": "штанга",
+   "mask": "ш_ан_а",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_03b77ecc3a8e16d1",
+   "word": "эмоция",
+   "mask": "э_оц_я",
+   "category": "Спорт и игры",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d60664afe14f5704",
+   "word": "виндсёрфинг",
+   "mask": "в___с___и_г",
+   "category": "Спорт и игры",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_6c0a9fb36b3fffa0",
+   "word": "головоломка",
+   "mask": "г___в___м_а",
+   "category": "Спорт и игры",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_03a908b5d15f09a5",
+   "word": "кикбоксинг",
+   "mask": "к___о__и_г",
+   "category": "Спорт и игры",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_5c0134041b96132b",
+   "word": "матчмейкинг",
+   "mask": "м___м___и_г",
+   "category": "Спорт и игры",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_14363a45f749c5cd",
+   "word": "тхэквондо",
+   "mask": "т___в_н_о",
+   "category": "Спорт и игры",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_d094b2498dab5e68",
+   "word": "акробатика",
+   "mask": "а_р_б_т_ка",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e5ac8d4726f53b85",
+   "word": "аптечка",
+   "mask": "а_т_ч_а",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a28e1b3a073d7027",
+   "word": "аэрдроп",
+   "mask": "а_р_р_п",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2769499dd9d8618a",
+   "word": "бадминтон",
+   "mask": "б_д_и_т_н",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9bea1d855a80fc68",
+   "word": "бейсбол",
+   "mask": "б_й_б_л",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0a5341cba0217a15",
+   "word": "биатлон",
+   "mask": "б_а_л_н",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b3eb78b381bcec3e",
+   "word": "бильярд",
+   "mask": "б_л_я_д",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0e2d7e5d1b17b3cf",
+   "word": "болельщик",
+   "mask": "б_л_л_щ_к",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_21ea72d98eaf9fac",
+   "word": "боулинг",
+   "mask": "б_у_и_г",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f8a02a771eea1dd0",
+   "word": "бронежилет",
+   "mask": "б_о_е_и_ет",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1ac377127683d3bd",
+   "word": "гандбол",
+   "mask": "г_н_б_л",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d0e69ad39f0e48f0",
+   "word": "гантель",
+   "mask": "г_н_е_ь",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_44086d5e9693a669",
+   "word": "гимнастика",
+   "mask": "г_м_а_т_ка",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_55f2a2d3989ed19b",
+   "word": "голкипер",
+   "mask": "г__к_п_р",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8c73e91e7272a55e",
+   "word": "дриблинг",
+   "mask": "д__б_и_г",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6a636aa400ff35a3",
+   "word": "защитник",
+   "mask": "з__и_н_к",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c50adb998e5a120f",
+   "word": "инвентарь",
+   "mask": "и_в_н_а_ь",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_97427efbd356c426",
+   "word": "капитан",
+   "mask": "к_п_т_н",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_84ef8362468fb285",
+   "word": "каякинг",
+   "mask": "к_я_и_г",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6d9c32e4618c5cc5",
+   "word": "киберспорт",
+   "mask": "к_б_р_п_рт",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_24ab2fefabee1364",
+   "word": "команда",
+   "mask": "к_м_н_а",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f70aba73af23d22e",
+   "word": "кроссворд",
+   "mask": "к_о_с_о_д",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d16ee2b28b0fe821",
+   "word": "лабиринт",
+   "mask": "л__и_и_т",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3a75eccf8b204a7a",
+   "word": "локация",
+   "mask": "л_к_ц_я",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_85cd240a3c493db0",
+   "word": "марафон",
+   "mask": "м_р_ф_н",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_28d5a90bfb22cfe7",
+   "word": "наколенник",
+   "mask": "н_к_л_н_ик",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0f8ce98b89c1ff8f",
+   "word": "налокотник",
+   "mask": "н_л_к_т_ик",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f252edc3aac970f7",
+   "word": "нападающий",
+   "mask": "н_п_д_ю_ий",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9f6004cbf31a6540",
+   "word": "ныряние",
+   "mask": "н_р_н_е",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c27a7af12170ff9a",
+   "word": "парашют",
+   "mask": "п_р_ш_т",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_83687ca0114b25d2",
+   "word": "пасьянс",
+   "mask": "п_с_я_с",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_32430710d51e1514",
+   "word": "патроны",
+   "mask": "п_т_о_ы",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_09da359f79850a0a",
+   "word": "пенальти",
+   "mask": "п__а_ь_и",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1fd8dbff19fa06b8",
+   "word": "плавание",
+   "mask": "п__в_н_е",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_aa4686bb866d4051",
+   "word": "плейофф",
+   "mask": "п_е_о_ф",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d75ea21bd2ad60f1",
+   "word": "полуфинал",
+   "mask": "п_л_ф_н_л",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e04fb6e39cf508aa",
+   "word": "пьедестал",
+   "mask": "п_е_е_т_л",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a9caf6f1815f817c",
+   "word": "ракетка",
+   "mask": "р_к_т_а",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_66e4c6f6fc337041",
+   "word": "самокат",
+   "mask": "с_м_к_т",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4646fde2d5321832",
+   "word": "секундомер",
+   "mask": "с_к_н_о_ер",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0655fc1d7de61612",
+   "word": "сёрфинг",
+   "mask": "с_р_и_г",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_58a35615d2c51281",
+   "word": "скакалка",
+   "mask": "с__к_л_а",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_43a83a32076f3fd4",
+   "word": "скамейка",
+   "mask": "с__м_й_а",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0ffee2ed4a36ee0e",
+   "word": "скейтборд",
+   "mask": "с_е_т_о_д",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7c8666c5ef77cde7",
+   "word": "сноуборд",
+   "mask": "с__у_о_д",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f21bafcbce1ca9ed",
+   "word": "стадион",
+   "mask": "с_а_и_н",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_74c899cd9d2beaf4",
+   "word": "тренажёр",
+   "mask": "т__н_ж_р",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_999bcf807cd1ad13",
+   "word": "триатлон",
+   "mask": "т__а_л_н",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_866d4f1ac43c14fd",
+   "word": "фехтование",
+   "mask": "ф_х_о_а_ие",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c128cddb4e7c4882",
+   "word": "чемпионат",
+   "mask": "ч_м_и_н_т",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_16d30c84a0479228",
+   "word": "шахматы",
+   "mask": "ш_х_а_ы",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fbba868374997532",
+   "word": "эстафета",
+   "mask": "э__а_е_а",
+   "category": "Спорт и игры",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_24d5b179909048f9",
+   "word": "аватар",
+   "mask": "а_ат_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e8d84648dd93f10e",
+   "word": "архив",
+   "mask": "а_х_в",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9ca59bf10677f281",
+   "word": "бэкап",
+   "mask": "б_к_п",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_63f2d6c0e253994d",
+   "word": "ветка",
+   "mask": "в_т_а",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d24ae574731ffb9e",
+   "word": "домен",
+   "mask": "д_м_н",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a99a13e1c10ecd60",
+   "word": "иконка",
+   "mask": "и_он_а",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_824a33fcadb3de6b",
+   "word": "кабель",
+   "mask": "к_бе_ь",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_176aa9144a0279dc",
+   "word": "капча",
+   "mask": "к_п_а",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_784b63244439c6fa",
+   "word": "клавиатура",
+   "mask": "к_ав_ат_ра",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9037309affcc6b13",
+   "word": "клиент",
+   "mask": "к_ие_т",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ab3747b4273318c7",
+   "word": "коммит",
+   "mask": "к_мм_т",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7af828655f70c6ab",
+   "word": "компьютер",
+   "mask": "к_мп_ют_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_2b4ab8bdde3aa2d7",
+   "word": "кулер",
+   "mask": "к_л_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8489f21c4e5a11c2",
+   "word": "курсор",
+   "mask": "к_рс_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dcb52159e5eed5cc",
+   "word": "логин",
+   "mask": "л_г_н",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5dd82d53a730ad5a",
+   "word": "массив",
+   "mask": "м_сс_в",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f75b966aecc6bff7",
+   "word": "модем",
+   "mask": "м_д_м",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8983e8ebf8c344d7",
+   "word": "наушники",
+   "mask": "н_ушни_и",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_26a51e500557ccd9",
+   "word": "ноутбук",
+   "mask": "н_утб_к",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_af6dd051abe0a1ac",
+   "word": "пакет",
+   "mask": "п_к_т",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e79be879a7cd9ec6",
+   "word": "пароль",
+   "mask": "п_ро_ь",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e52d5017397c4aaa",
+   "word": "плагин",
+   "mask": "п_аг_н",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_caf262b80368b71a",
+   "word": "разъём",
+   "mask": "р_зъ_м",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_568af45ff1dcba56",
+   "word": "репост",
+   "mask": "р_по_т",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c65d20a8e6ae1ce7",
+   "word": "роутер",
+   "mask": "р_ут_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dffc444dae2326e5",
+   "word": "сервер",
+   "mask": "с_рв_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_38071d2c8ffad2ac",
+   "word": "сканер",
+   "mask": "с_ан_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5c58fbb14ba06014",
+   "word": "снимок",
+   "mask": "с_им_к",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f27a2660ab0a9493",
+   "word": "ссылка",
+   "mask": "с_ыл_а",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_61586ec35beacb9d",
+   "word": "стикер",
+   "mask": "с_ик_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_10c020f4d94a6c43",
+   "word": "тачпад",
+   "mask": "т_чп_д",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_a73696181791e6ef",
+   "word": "фильтр",
+   "mask": "ф_ль_р",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_5bbcc1d81daffea2",
+   "word": "фишинг",
+   "mask": "ф_ши_г",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9718074d4c095a5c",
+   "word": "флешка",
+   "mask": "ф_еш_а",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_d3fca653edeabcd8",
+   "word": "форум",
+   "mask": "ф_р_м",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_56a66e813bcdd9b8",
+   "word": "хештег",
+   "mask": "х_шт_г",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_6f5dcc9b45cabcb0",
+   "word": "эмодзи",
+   "mask": "э_од_и",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_77f6d93144edde61",
+   "word": "ярлык",
+   "mask": "я_л_к",
+   "category": "Технологии и интернет",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_80b7bb7976a96254",
+   "word": "автоматизация",
+   "mask": "а___м___з_ц_я",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_3fcaf195cf1403e9",
+   "word": "администратор",
+   "mask": "а___н___р_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_b045aea59aaaaaba",
+   "word": "аккумулятор",
+   "mask": "а___м___т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_f4a36a5cad4d6320",
+   "word": "балансировщик",
+   "mask": "б___н___о_щ_к",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_3a288d7720954a2a",
+   "word": "биометрия",
+   "mask": "б___е_р_я",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_5b664e5658ba130a",
+   "word": "виртуализация",
+   "mask": "в___у___з_ц_я",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1b821cc52002ab4c",
+   "word": "дешифратор",
+   "mask": "д___ф__т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_745383d2a35107f7",
+   "word": "интерпретатор",
+   "mask": "и___р___т_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_ac9431d680efc86c",
+   "word": "итерация",
+   "mask": "и___а__я",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d7577e540d1f1bc",
+   "word": "комментарий",
+   "mask": "к___е___р_й",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_8250f393a314ca09",
+   "word": "компилятор",
+   "mask": "к___и__т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_39f1eaf46b864de2",
+   "word": "логирование",
+   "mask": "л___р___н_е",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_c843a04916d9ffc2",
+   "word": "рекурсия",
+   "mask": "р___р__я",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_16dd49690e972914",
+   "word": "репозиторий",
+   "mask": "р___з___р_й",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_7cdc37d8d9ee082d",
+   "word": "термопаста",
+   "mask": "т___о__с_а",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_230360a71db775e9",
+   "word": "уведомление",
+   "mask": "у___о___н_е",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_c1d043bbd4096b09",
+   "word": "хеширование",
+   "mask": "х___р___н_е",
+   "category": "Технологии и интернет",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_84ac39151bd5fbd0",
+   "word": "адаптер",
+   "mask": "а_а_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ef683ea3e50b8669",
+   "word": "алгоритм",
+   "mask": "а__о_и_м",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_054790adb0b30d30",
+   "word": "антивирус",
+   "mask": "а_т_в_р_с",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_79b9ab13c4df136b",
+   "word": "библиотека",
+   "mask": "б_б_и_т_ка",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c831505837ec1835",
+   "word": "браузер",
+   "mask": "б_а_з_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_cc092a83a54417ad",
+   "word": "вебкамера",
+   "mask": "в_б_а_е_а",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_03ef0efae9fceecf",
+   "word": "видеокарта",
+   "mask": "в_д_о_а_та",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_13ec4c6b98a27e4d",
+   "word": "вкладка",
+   "mask": "в_л_д_а",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d9c29328258e455e",
+   "word": "геймпад",
+   "mask": "г_й_п_д",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9d43d919ae83a927",
+   "word": "джойстик",
+   "mask": "д__й_т_к",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7d069a033fe75b42",
+   "word": "кластер",
+   "mask": "к_а_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6233dbc057a529cb",
+   "word": "консоль",
+   "mask": "к_н_о_ь",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_6eba2b899c74c035",
+   "word": "контейнер",
+   "mask": "к_н_е_н_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ec21cd1ae038d597",
+   "word": "мессенджер",
+   "mask": "м_с_е_д_ер",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7ba8832ee0e18ca9",
+   "word": "микрофон",
+   "mask": "м__р_ф_н",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_121e3ebc178d46bb",
+   "word": "модератор",
+   "mask": "м_д_р_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fd5dd00a5fa60925",
+   "word": "монитор",
+   "mask": "м_н_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8795aa3229e85c62",
+   "word": "накопитель",
+   "mask": "н_к_п_т_ль",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e97d5667ab6b84da",
+   "word": "никнейм",
+   "mask": "н_к_е_м",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e3e2a785dc7e2168",
+   "word": "отладчик",
+   "mask": "о__а_ч_к",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9ba31b403a82994b",
+   "word": "переменная",
+   "mask": "п_р_м_н_ая",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_83a5b19d1cc70fc7",
+   "word": "пиксель",
+   "mask": "п_к_е_ь",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_56ad74e4037792a0",
+   "word": "планшет",
+   "mask": "п_а_ш_т",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_972b849bd2750114",
+   "word": "поисковик",
+   "mask": "п_и_к_в_к",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_598f6b3d9cbaa8b6",
+   "word": "принтер",
+   "mask": "п_и_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e33656be14f70f20",
+   "word": "проектор",
+   "mask": "п__е_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_27ec421123d7baf2",
+   "word": "протокол",
+   "mask": "п__т_к_л",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3b3a96308834344b",
+   "word": "процессор",
+   "mask": "п_о_е_с_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_22dbd55ead883d55",
+   "word": "радиатор",
+   "mask": "р__и_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b0f412f657fde77d",
+   "word": "репитер",
+   "mask": "р_п_т_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_13f4f164086183a8",
+   "word": "слияние",
+   "mask": "с_и_н_е",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_61e95475c4b987a1",
+   "word": "словарь",
+   "mask": "с_о_а_ь",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ba6b459cb7f7f98e",
+   "word": "смартфон",
+   "mask": "с__р_ф_н",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_f426affec2220a86",
+   "word": "спойлер",
+   "mask": "с_о_л_р",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d1fdd19cf5b64677",
+   "word": "терминал",
+   "mask": "т__м_н_л",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_5b7acc77a746b7c3",
+   "word": "фаервол",
+   "mask": "ф_е_в_л",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_70ab5604bcc10b82",
+   "word": "фреймворк",
+   "mask": "ф_е_м_о_к",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_336806996c09104f",
+   "word": "функция",
+   "mask": "ф_н_ц_я",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fe9f72ddba5d3ae1",
+   "word": "шифрование",
+   "mask": "ш_ф_о_а_ие",
+   "category": "Технологии и интернет",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_1648fb24566f3826",
+   "word": "автобус",
+   "mask": "а_тоб_с",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_90deb96746dcf176",
+   "word": "ангар",
+   "mask": "а_г_р",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7e034430601cb897",
+   "word": "багаж",
+   "mask": "б_г_ж",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e2d744df470b9ed0",
+   "word": "бампер",
+   "mask": "б_мп_р",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_95ccbbe7e68cfac4",
+   "word": "билет",
+   "mask": "б_л_т",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_3c3e18456ba9f8da",
+   "word": "бордюр",
+   "mask": "б_рд_р",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_862a330687f80c36",
+   "word": "вагон",
+   "mask": "в_г_н",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_cb9298c1e3a7c52d",
+   "word": "велосипед",
+   "mask": "в_ло_ип_д",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_89fa8fd65dc1ec6e",
+   "word": "вертолёт",
+   "mask": "в_ртол_т",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_c8c414ecca4e8b08",
+   "word": "вокзал",
+   "mask": "в_кз_л",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9607348e9549ad78",
+   "word": "гараж",
+   "mask": "г_р_ж",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8852c4fb3e3d0f03",
+   "word": "капот",
+   "mask": "к_п_т",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_e04cb31d9206948f",
+   "word": "каток",
+   "mask": "к_т_к",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_432df9315257f243",
+   "word": "колесо",
+   "mask": "к_ле_о",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8bbf509c21b7858a",
+   "word": "лодка",
+   "mask": "л_д_а",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ae093e1c57d41fed",
+   "word": "метро",
+   "mask": "м_т_о",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_55602e9dde3042e0",
+   "word": "мопед",
+   "mask": "м_п_д",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_bd0b97c8095b8657",
+   "word": "паром",
+   "mask": "п_р_м",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_4e1ef942e49540c6",
+   "word": "педаль",
+   "mask": "п_да_ь",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_88b4c87b62398eb6",
+   "word": "перрон",
+   "mask": "п_рр_н",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_0ccfbd3bf79ae993",
+   "word": "планёр",
+   "mask": "п_ан_р",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_298437f0d66061db",
+   "word": "поезд",
+   "mask": "п_е_д",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7891d2b6d7cbc29e",
+   "word": "прицеп",
+   "mask": "п_иц_п",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_7486830413b982c5",
+   "word": "ракета",
+   "mask": "р_ке_а",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_970098b8177defdb",
+   "word": "самолёт",
+   "mask": "с_мол_т",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_9131902c3a93765a",
+   "word": "светофор",
+   "mask": "с_етоф_р",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_eeddd294e51c5cbb",
+   "word": "сервис",
+   "mask": "с_рв_с",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_130dec3fbf5aa32b",
+   "word": "скутер",
+   "mask": "с_ут_р",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_b1428c6c859ec530",
+   "word": "тормоз",
+   "mask": "т_рм_з",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_dd685164b928a875",
+   "word": "трамвай",
+   "mask": "т_амв_й",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_f1d8674f28cc0e9b",
+   "word": "тягач",
+   "mask": "т_г_ч",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_72d42a882e1b57a6",
+   "word": "фургон",
+   "mask": "ф_рг_н",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_8a408760b714effc",
+   "word": "шаттл",
+   "mask": "ш_т_л",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_104b98b0e705ab51",
+   "word": "шоссе",
+   "mask": "ш_с_е",
+   "category": "Транспорт и город",
+   "difficulty": "easy",
+   "enabled": true
+  },
+  {
+   "id": "ml_ae211a5f028fe9f9",
+   "word": "амортизатор",
+   "mask": "а___т___т_р",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_00e08072aee508fc",
+   "word": "аэростат",
+   "mask": "а___с__т",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_9328606fbc8e8096",
+   "word": "батискаф",
+   "mask": "б___с__ф",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_62430317d8530a56",
+   "word": "бетономешалка",
+   "mask": "б___н___ш_л_а",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1b0c28895d48244d",
+   "word": "виадук",
+   "mask": "в__д_к",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1f9eeb62a757e945",
+   "word": "дирижабль",
+   "mask": "д___ж_б_ь",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_9026f2368653e314",
+   "word": "одометр",
+   "mask": "о___е_р",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_dfef9c7d178fecd3",
+   "word": "перекрёсток",
+   "mask": "п___к___т_к",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_ae4e1d60d1712eb5",
+   "word": "тахометр",
+   "mask": "т___м__р",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_eb59c7b8d3adc764",
+   "word": "экскаватор",
+   "mask": "э___а__т_р",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_1a15eb263f6ae5fd",
+   "word": "электровоз",
+   "mask": "э___т__в_з",
+   "category": "Транспорт и город",
+   "difficulty": "hard",
+   "enabled": true
+  },
+  {
+   "id": "ml_e902aef24f5777df",
+   "word": "автомобиль",
+   "mask": "а_т_м_б_ль",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3c5e450f0513098d",
+   "word": "акваланг",
+   "mask": "а__а_а_г",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_c179db7be0d45c23",
+   "word": "аэродром",
+   "mask": "а__о_р_м",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_fdb70548f3cb6d97",
+   "word": "аэропорт",
+   "mask": "а__о_о_т",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3d43cd5359a16794",
+   "word": "багажник",
+   "mask": "б__а_н_к",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_be5818dba2bfdcda",
+   "word": "бульдозер",
+   "mask": "б_л_д_з_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_53b1f6c835a37b75",
+   "word": "высадка",
+   "mask": "в_с_д_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_489812f0880f483b",
+   "word": "грузовик",
+   "mask": "г__з_в_к",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9e6a46d2076970fa",
+   "word": "двигатель",
+   "mask": "д_и_а_е_ь",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_68c90973aa5f3d0d",
+   "word": "дворник",
+   "mask": "д_о_н_к",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_bf9762ec5e073943",
+   "word": "заправка",
+   "mask": "з__р_в_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9972e115ea8cf697",
+   "word": "комбайн",
+   "mask": "к_м_а_н",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_afb779eba17918cf",
+   "word": "ледокол",
+   "mask": "л_д_к_л",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_24b35f26ff18728e",
+   "word": "локомотив",
+   "mask": "л_к_м_т_в",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9bcf75ee18b3abc2",
+   "word": "магистраль",
+   "mask": "м_г_с_р_ль",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_33b84a365460be82",
+   "word": "маршрут",
+   "mask": "м_р_р_т",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e0c58e8677334619",
+   "word": "мотоцикл",
+   "mask": "м__о_и_л",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9b09d9f3057b6acd",
+   "word": "навигатор",
+   "mask": "н_в_г_т_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_0a3351f9d1de5d8a",
+   "word": "обочина",
+   "mask": "о_о_и_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d65ff3c5b7ccd14f",
+   "word": "остановка",
+   "mask": "о_т_н_в_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_8618022176dd206c",
+   "word": "парковка",
+   "mask": "п__к_в_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d0248901b2bedb67",
+   "word": "пароход",
+   "mask": "п__о_од",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4bc4e6cfa40e689e",
+   "word": "парусник",
+   "mask": "п__у_н_к",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_bbd8443b38ebd213",
+   "word": "переход",
+   "mask": "п__е_од",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9da62481986baa8e",
+   "word": "платформа",
+   "mask": "п_а_ф_р_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_953fdee8eb4601b4",
+   "word": "погрузчик",
+   "mask": "п_г_у_ч_к",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_86fa6ee3ce10bcde",
+   "word": "подвеска",
+   "mask": "п__в_с_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_96ae6a2d81809fca",
+   "word": "покрышка",
+   "mask": "п_к__ш_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_3cbe57fc67606c3c",
+   "word": "посадка",
+   "mask": "п_с_д_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_b4dead4216c633c8",
+   "word": "развязка",
+   "mask": "р__в_з_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d86b1a99430d63ae",
+   "word": "расписание",
+   "mask": "р_с_и_а_ие",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_df7de94f4f92c0fa",
+   "word": "редуктор",
+   "mask": "р__у_т_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a8342a12a85bef23",
+   "word": "спидометр",
+   "mask": "с_и_о_е_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_a60b4583fb3a5098",
+   "word": "спутник",
+   "mask": "с_у_н_к",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_363677c0315f87d4",
+   "word": "сцепление",
+   "mask": "с_е_л_н_е",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_ab015a22197f7536",
+   "word": "тепловоз",
+   "mask": "т__л_в_з",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_9c419ce9852263ec",
+   "word": "тоннель",
+   "mask": "т_н_е_ь",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_d0012b8c174d460a",
+   "word": "трактор",
+   "mask": "т_а_т_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_7edabc2bfb02fd0f",
+   "word": "троллейбус",
+   "mask": "т_о_л_й_ус",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2cb55cc30859940b",
+   "word": "тротуар",
+   "mask": "т_о_у_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_461b2f43c4951209",
+   "word": "турникет",
+   "mask": "т__н_к_т",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_4a94a47f70bfa23b",
+   "word": "шлагбаум",
+   "mask": "ш__г_а_м",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_2180ede5c04b5b83",
+   "word": "эвакуатор",
+   "mask": "э_а_у_т_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_257dc8b02c94c34b",
+   "word": "электричка",
+   "mask": "э_е_т_и_ка",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_dc787625b7e158f1",
+   "word": "эскалатор",
+   "mask": "э_к_л_т_р",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  },
+  {
+   "id": "ml_e4eca1db069af2d5",
+   "word": "эстакада",
+   "mask": "э__а_а_а",
+   "category": "Транспорт и город",
+   "difficulty": "medium",
+   "enabled": true
+  }
+ ]
+}
