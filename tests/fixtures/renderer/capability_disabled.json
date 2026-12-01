@@ -1,0 +1,24 @@
+{
+  "ephemeral": false,
+  "flags": [],
+  "hints": [
+    "Открыть драфт — функция недоступна на этом сервере"
+  ],
+  "view": {
+    "texts": [
+      "> ### Турнирный хаб",
+      "Составы и этапы\n\n-# Открыть драфт — функция недоступна на этом сервере"
+    ],
+    "buttons": [
+      {
+        "label": "Открыть драфт",
+        "custom_id": "hub:tournament:draft",
+        "style": "primary",
+        "disabled": true,
+        "url": null
+      }
+    ],
+    "selects": [],
+    "separators": 1
+  }
+}

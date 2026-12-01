@@ -1,0 +1,22 @@
+{
+  "ephemeral": true,
+  "flags": [],
+  "hints": [],
+  "view": {
+    "texts": [
+      "> ### Внимание",
+      "Стоимость: 500 • Твой баланс: 380 • Не хватает 120"
+    ],
+    "buttons": [
+      {
+        "label": "К наградам",
+        "custom_id": "phub:rewards:open",
+        "style": "primary",
+        "disabled": false,
+        "url": null
+      }
+    ],
+    "selects": [],
+    "separators": 1
+  }
+}

@@ -90,6 +90,40 @@ def inline_field(label: str, value: object) -> str:
     return f"{label}: **{value}**"
 
 
+def plural(n: int | float, one: str, few: str, many: str) -> str:
+    """Русская плюрализация: plural(5, 'день', 'дня', 'дней') -> 'дней'.
+
+    Работает для целых n 0..∞ (дробные приводятся к целой части).
+    """
+    n = int(abs(n))
+    if 11 <= n % 100 <= 14:
+        return many
+    mod10 = n % 10
+    if mod10 == 1:
+        return one
+    if 2 <= mod10 <= 4:
+        return few
+    return many
+
+
+def format_duration(seconds: float | int) -> str:
+    """Длительность компактно: '2 ч 15 мин', '45 сек', '1 д 3 ч'."""
+    s = max(0, int(seconds))
+    days, rem = divmod(s, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes, secs = divmod(rem, 60)
+    parts: list[str] = []
+    if days:
+        parts.append(f"{days} {plural(days, 'день', 'дня', 'дней')}")
+    if hours:
+        parts.append(f"{hours} {plural(hours, 'час', 'часа', 'часов')}")
+    if minutes and not days:
+        parts.append(f"{minutes} {plural(minutes, 'минута', 'минуты', 'минут')}")
+    if secs and not days and not hours:
+        parts.append(f"{secs} {plural(secs, 'секунда', 'секунды', 'секунд')}")
+    return " ".join(parts) if parts else "0 сек"
+
+
 def progress_bar(current: int, total: int, length: int = 10) -> str:
     """Текстовый прогресс-бар '████░░░░░░ 4/10'."""
     if total <= 0:
