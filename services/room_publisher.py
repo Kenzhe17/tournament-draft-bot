@@ -397,11 +397,49 @@ class RoomIdBtn(discord.ui.DynamicItem[discord.ui.Button],
         gid, cid = int(m.group("gid")), int(m.group("cid"))
         tid, phase = m.group("tid"), m.group("phase")
         idx = int(m.group("idx"))
+        # Привязка к гильдии/каналу interaction — persistent
+        # custom_id не должен работать кросс-гильденно (F-03).
+        igid = getattr(interaction, "guild_id", None)
+        if igid is None or int(igid) != gid:
+            await interaction.response.send_message(
+                "Вы не являетесь участником этого турнира.",
+                ephemeral=True)
+            return
+        icid = getattr(interaction, "channel_id", None)
+        if icid is not None and int(icid) != cid:
+            await interaction.response.send_message(
+                "Кнопка устарела.", ephemeral=True)
+            return
         key = f"{tid}:{phase}:{idx}"
         room = room_store.get_active_room(gid, cid, key)
         if not room or not room.get("room_id"):
             await interaction.response.send_message(
                 "Данные комнаты не найдены.", ephemeral=True)
+            return
+        # Доступ только участникам турнира или его организаторам —
+        # ID приватной комнаты не должен читаться посторонними.
+        try:
+            from storage.json_store import store as json_store
+            from utils.permissions import can_manage_tournament
+            t = json_store.get(gid, cid)
+        except Exception:  # noqa: BLE001
+            t = None
+        allowed = False
+        if t is not None:
+            if interaction.guild is not None and can_manage_tournament(
+                    interaction.user, interaction.guild, t):
+                allowed = True
+            else:
+                try:
+                    allowed = (
+                        t.get_player_team_index(interaction.user.id)
+                        is not None)
+                except Exception:  # noqa: BLE001
+                    allowed = False
+        if not allowed:
+            await interaction.response.send_message(
+                "Вы не являетесь участником этого турнира.",
+                ephemeral=True)
             return
         # Отвечаем ТОЛЬКО значением — удобно копировать.
         await interaction.response.send_message(

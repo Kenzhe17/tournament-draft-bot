@@ -1749,6 +1749,22 @@ class MovePlayerButton(discord.ui.Button):
             view2.add_item(circle_select)
             
             async def circle_callback(interaction: discord.Interaction):
+                # Повторная авторизация внутри ephemeral-выбора:
+                # права могли быть отозваны после показа панели (F-08).
+                from utils.permissions import (
+                    can_manage_channel_tournament)
+                if not can_manage_channel_tournament(
+                        interaction.user, interaction.guild,
+                        self.channel_id):
+                    try:
+                        await interaction.response.send_message(
+                            replace_emojis(
+                                "Это действие доступно только "
+                                "организаторам."),
+                            ephemeral=True)
+                    except discord.NotFound:
+                        pass
+                    return
                 target_circle = circle_select.values[0]
                 
                 await interaction.response.defer()
@@ -3146,6 +3162,17 @@ class LimitToggleButton(discord.ui.Button):
         self.channel_id = channel_id
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        # Guild binding: persistent custom_id не должен работать
+        # в другой гильдии (F-08).
+        if (getattr(interaction, "guild_id", None) is None
+                or int(interaction.guild_id) != self.guild_id):
+            try:
+                await interaction.response.send_message(
+                    replace_emojis("Эта панель принадлежит другому серверу."),
+                    ephemeral=True)
+            except discord.NotFound:
+                pass
+            return
         tournament = store.get(self.guild_id, self.channel_id)
         if not tournament:
             try:
@@ -3153,6 +3180,19 @@ class LimitToggleButton(discord.ui.Button):
                     replace_emojis("Нет активного турнира."),
                     ephemeral=True
                 )
+            except discord.NotFound:
+                pass
+            return
+        # Повторная авторизация: права могли быть отозваны после
+        # публикации панели (F-08).
+        from utils.permissions import can_manage_channel_tournament
+        if not can_manage_channel_tournament(
+                interaction.user, interaction.guild, self.channel_id):
+            try:
+                await interaction.response.send_message(
+                    replace_emojis(
+                        "Изменять лимиты могут только организаторы."),
+                    ephemeral=True)
             except discord.NotFound:
                 pass
             return

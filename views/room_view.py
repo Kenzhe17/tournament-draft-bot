@@ -513,6 +513,14 @@ class RoomDataButton(discord.ui.Button):
         self.channel_id = channel_id
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        # Привязка к гильдии из custom_id — persistent view не
+        # должен обслуживать interaction из другой гильдии (F-03).
+        igid = getattr(interaction, "guild_id", None)
+        if igid is None or int(igid) != self.guild_id:
+            await interaction.response.send_message(
+                "Эта панель принадлежит другому серверу.",
+                ephemeral=True)
+            return
         tournament = _load_tournament(self.guild_id, self.channel_id)
         if tournament is None:
             await interaction.response.send_message(

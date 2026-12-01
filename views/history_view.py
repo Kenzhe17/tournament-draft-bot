@@ -9,6 +9,36 @@ from storage.match_history_store import match_history_store
 from models.match_history import MatchHistory
 
 
+async def _viewer_allowed(interaction: discord.Interaction,
+                          view) -> bool:
+    """Навигация по истории — только автору карточки или staff.
+
+    Кнопки «Назад/Вперёд» не имеют custom_id и живут в памяти
+    процесса, но сообщение публичное: без проверки любой участник
+    канала мог листать чужую историю (permissions audit F-08).
+    """
+    if view is None or not hasattr(view, 'user_id'):
+        return False
+    if interaction.user.id == view.user_id:
+        return True
+    try:
+        from utils.permissions import is_admin_check
+        member = interaction.user
+        guild = interaction.guild
+        if isinstance(member, discord.Member) and guild is not None \
+                and is_admin_check(member, guild):
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        await interaction.response.send_message(
+            "Эта история принадлежит другому игроку.",
+            ephemeral=True)
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 class HistoryView(discord.ui.View):
     """View для навигации по истории матчей."""
 
@@ -70,6 +100,8 @@ class PrevButton(discord.ui.Button):
         """Перейти назад."""
         # Get the parent view
         parent_view = self.view
+        if not await _viewer_allowed(interaction, parent_view):
+            return
         if parent_view and hasattr(parent_view, 'current_page'):
             if parent_view.current_page > 0:
                 parent_view.current_page -= 1
@@ -95,6 +127,8 @@ class NextButton(discord.ui.Button):
         """Перейти вперед."""
         # Get the parent view
         parent_view = self.view
+        if not await _viewer_allowed(interaction, parent_view):
+            return
         if parent_view and hasattr(parent_view, 'current_page'):
             if parent_view.current_page < parent_view.total_pages - 1:
                 parent_view.current_page += 1
