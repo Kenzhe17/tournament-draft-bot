@@ -48,6 +48,22 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Per-user locks для денежных/экономических команд: повторное
+# нажатие сериализуется и видит уже записанное состояние
+# (защита от double credit/debit внутри процесса).
+_action_locks: dict[tuple[int, int], asyncio.Lock] = {}
+_action_locks_guard = asyncio.Lock()
+
+
+async def _action_lock(guild_id: int, user_id: int) -> asyncio.Lock:
+    key = (int(guild_id), int(user_id))
+    async with _action_locks_guard:
+        lock = _action_locks.get(key)
+        if lock is None:
+            lock = _action_locks[key] = asyncio.Lock()
+        return lock
+
+
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
 # остаются валидными для уже созданных турниров и /mmsquad.
@@ -941,27 +957,50 @@ class TournamentCog(commands.Cog):
         # Defer ДО PG-чтений баланса — медленный pool не должен
         # приводить к 10062 Unknown interaction.
         await interaction.response.defer()
-        from storage.user_balance_store import user_balance_store
-        from storage.user_bank_store import user_bank_store
-        from config import get_emoji
+        from services.response_renderer import (
+            UiError,
+            error_result,
+            render_result,
+            respond,
+        )
+        from utils.design.formatters import money
 
-        cash = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        safe = await user_bank_store.get_bank_balance(interaction.guild_id, interaction.user.id)
+        guild_id = interaction.guild_id
+        user_id = interaction.user.id
+        try:
+            cash = await user_balance_store.get_balance(guild_id, user_id)
+            safe = await user_bank_store.get_bank_balance(guild_id, user_id)
+        except Exception:
+            logger.exception(
+                "balance read failed guild=%s user=%s", guild_id, user_id
+            )
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="balance_read_failed",
+                        text="Не удалось загрузить баланс. Попробуй ещё раз.",
+                        retryable=True,
+                    )
+                ),
+            )
+            return
         total = cash + safe
 
-        embed = discord.Embed(
-            title=f"**БАЛАНС ПОЛЬЗОВАТЕЛЯ | /balance**",
-            description=f" **Пользователь:** {interaction.user.mention}\n\n **Наличные:** **`{cash:,}`** {get_emoji('money')}\n **В сейфе:** **`{safe:,}`** {get_emoji('money')}\n **Всего:** **`{total:,}`** {get_emoji('money')}\n\n *Используйте `/daily` для получения награды.*",
-            color=discord.Color.from_rgb(69, 69, 69)
+        await respond(
+            interaction,
+            render_result(
+                title="Баланс",
+                body=[
+                    f"Наличные: {money(cash)}",
+                    f"В сейфе: {money(safe)}",
+                    f"Всего: {money(total)}",
+                ],
+                kind="info",
+                footer="Награда дня — `/daily`",
+                ephemeral=False,
+            ),
         )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-        try:
-            await interaction.followup.send(
-                view=compose(embed), ephemeral=False,
-                allowed_mentions=discord.AllowedMentions.none())
-        except (discord.NotFound, discord.DiscordServerError):
-            pass
 
     @server_group.command(name="check2fa", description="Найти роли и каналы, из-за которых просит 2FA")
     @app_commands.checks.has_permissions(administrator=True)
@@ -2776,89 +2815,140 @@ class TournamentCog(commands.Cog):
     async def daily(self, interaction: discord.Interaction) -> None:
         """Получить ежедневный бонус с серией."""
         from storage.db import get_pool
-        from storage.user_balance_store import user_balance_store
+        from services.response_renderer import (
+            UiError,
+            error_result,
+            render_result,
+            respond,
+        )
+        from utils.design.formatters import dt, money, plural
 
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            # Get last claim time and streak
-            record = await conn.fetchrow(
-                "SELECT last_claim, last_streak_date, streak FROM bonus_cooldowns WHERE guild_id = $1 AND user_id = $2",
-                guild_id, user_id
-            )
+        # ACK до PG-операций — медленный pool не должен давать 10062.
+        await interaction.response.defer()
 
-            now = datetime.now()
-            cooldown_hours = 12
-            today = now.date()
-
-            if record and record["last_claim"]:
-                last_claim = record["last_claim"]
-                time_passed = now - last_claim
-
-                if time_passed < timedelta(hours=cooldown_hours):
-                    # Calculate remaining time
-                    remaining = timedelta(hours=cooldown_hours) - time_passed
-                    hours = int(remaining.total_seconds() // 3600)
-                    minutes = int((remaining.total_seconds() % 3600) // 60)
-
-                    await interaction.response.send_message(
-                        replace_emojis(f"• Вы уже получили бонус!\nСледующий бонус: <t:{int((last_claim + timedelta(hours=cooldown_hours)).timestamp())}:R>"),
-                        ephemeral=True
+        # Per-user lock: повторное нажатие ждёт завершения первой
+        # операции и видит свежий last_claim → cooldown-ответ,
+        # двойного начисления не будет.
+        lock = await _action_lock(guild_id, user_id)
+        async with lock:
+            try:
+                pool = await get_pool()
+                async with pool.acquire() as conn:
+                    # Get last claim time and streak
+                    record = await conn.fetchrow(
+                        "SELECT last_claim, last_streak_date, streak FROM bonus_cooldowns WHERE guild_id = $1 AND user_id = $2",
+                        guild_id, user_id
                     )
-                    return
 
-            # Calculate streak
-            streak = 1
-            if record and record["last_streak_date"]:
-                last_streak_date = record["last_streak_date"]
-                last_claim_date = record["last_claim"].date()
+                    now = datetime.now()
+                    cooldown_hours = 12
+                    today = now.date()
 
-                # If claimed yesterday, increment streak
-                if (today - last_streak_date).days == 1:
-                    streak = (record["streak"] or 0) + 1
-                # If claimed today but it's been 12+ hours, don't increment
-                elif last_claim_date == today:
-                    streak = record["streak"] or 1
-                # If streak was broken, reset to 1
-                else:
+                    if record and record["last_claim"]:
+                        last_claim = record["last_claim"]
+                        time_passed = now - last_claim
+
+                        if time_passed < timedelta(hours=cooldown_hours):
+                            # Calculate remaining time
+                            next_ts = int(
+                                (last_claim + timedelta(hours=cooldown_hours)).timestamp()
+                            )
+                            await respond(
+                                interaction,
+                                error_result(
+                                    UiError(
+                                        code="daily_cooldown",
+                                        text=(
+                                            "Награда уже получена.\n"
+                                            f"Следующая — {dt(next_ts)}"
+                                        ),
+                                        severity="info",
+                                    ),
+                                    ephemeral=True,
+                                ),
+                            )
+                            return
+
+                    # Calculate streak
                     streak = 1
+                    if record and record["last_streak_date"]:
+                        last_streak_date = record["last_streak_date"]
+                        last_claim_date = record["last_claim"].date()
 
-            # Calculate reward: 100 on day 1, +10 for each additional day
-            # Day 1: 100, Day 2: 110, Day 3: 120, Day 10: 190, Day 11: 200, etc.
-            reward = 100 + (streak - 1) * 10
+                        # If claimed yesterday, increment streak
+                        if (today - last_streak_date).days == 1:
+                            streak = (record["streak"] or 0) + 1
+                        # If claimed today but it's been 12+ hours, don't increment
+                        elif last_claim_date == today:
+                            streak = record["streak"] or 1
+                        # If streak was broken, reset to 1
+                        else:
+                            streak = 1
 
-            # Cap reward at 500
-            reward = min(reward, 500)
+                    # Calculate reward: 100 on day 1, +10 for each additional day
+                    # Day 1: 100, Day 2: 110, Day 3: 120, Day 10: 190, Day 11: 200, etc.
+                    reward = 100 + (streak - 1) * 10
 
-            # Give the bonus
-            await user_balance_store.add_balance(guild_id, user_id, reward)
+                    # Cap reward at 500
+                    reward = min(reward, 500)
 
-            # Update last claim time and streak
-            await conn.execute(
-                """
-                INSERT INTO bonus_cooldowns (guild_id, user_id, last_claim, last_streak_date, streak)
-                VALUES ($1, $2, $3, $4, $5)
-                ON CONFLICT (guild_id, user_id)
-                DO UPDATE SET last_claim = $3, last_streak_date = $4, streak = $5
-                """,
-                guild_id, user_id, now, today, streak
-            )
+                    # Give the bonus
+                    await user_balance_store.add_balance(guild_id, user_id, reward)
 
-            # Fire emoji for streaks
-            fire_emoji = "🔥" if streak >= 3 else ""
+                    # Update last claim time and streak
+                    await conn.execute(
+                        """
+                        INSERT INTO bonus_cooldowns (guild_id, user_id, last_claim, last_streak_date, streak)
+                        VALUES ($1, $2, $3, $4, $5)
+                        ON CONFLICT (guild_id, user_id)
+                        DO UPDATE SET last_claim = $3, last_streak_date = $4, streak = $5
+                        """,
+                        guild_id, user_id, now, today, streak
+                    )
 
-            embed = discord.Embed(
-                title=f"ЕЖЕДНЕВНАЯ НАГРАДА | /daily",
-                description=f" {interaction.user.mention}\n\n**Ваша награда:**\n Получено: {reward} {get_emoji('money')}\n Серия заходов: {streak} дней {fire_emoji}\n\nВозвращайтесь через 12 часов, чтобы получить следующую награду!",
-                color=discord.Color.from_rgb(69, 69, 69)
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-            await interaction.response.send_message(
-                view=compose(embed), ephemeral=False,
-                allowed_mentions=discord.AllowedMentions.none())
+                new_balance = await user_balance_store.get_balance(
+                    guild_id, user_id
+                )
+                next_ts = int(
+                    (now + timedelta(hours=cooldown_hours)).timestamp()
+                )
+                fire = " 🔥" if streak >= 3 else ""
+                await respond(
+                    interaction,
+                    render_result(
+                        title="Ежедневная награда",
+                        body=[
+                            f"Получено: {money(reward)}",
+                            f"Серия: **{streak}** "
+                            f"{plural(streak, 'день', 'дня', 'дней')}{fire}",
+                        ],
+                        fields=[("Баланс", money(new_balance))],
+                        kind="success",
+                        footer=f"Следующая награда — {dt(next_ts)}",
+                        ephemeral=False,
+                    ),
+                )
+            except Exception:
+                logger.exception(
+                    "daily failed guild=%s user=%s", guild_id, user_id
+                )
+                await respond(
+                    interaction,
+                    error_result(
+                        UiError(
+                            code="daily_failed",
+                            text=(
+                                "Не удалось подтвердить получение награды. "
+                                "Проверь баланс через `/economy balance` — "
+                                "если награда не пришла, повтори попытку."
+                            ),
+                            retryable=True,
+                        )
+                    ),
+                )
 
     @server_group.command(name="role", description="Настроить сообщение для управления ролью организатора (только для админов)")
     async def role(self, interaction: discord.Interaction) -> None:
