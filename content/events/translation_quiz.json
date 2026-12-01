@@ -1,0 +1,7399 @@
+{
+ "schema_version": 1,
+ "content_version": "1.0.0",
+ "locale": "multi",
+ "game": "translation_quiz",
+ "entries": [
+  {
+   "id": "tq_en_ru_0001_water",
+   "direction": "en_ru",
+   "prompt": "water",
+   "answer": "вода",
+   "accepted": [
+    "вода"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0002_bread",
+   "direction": "en_ru",
+   "prompt": "bread",
+   "answer": "хлеб",
+   "accepted": [
+    "хлеб"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0003_milk",
+   "direction": "en_ru",
+   "prompt": "milk",
+   "answer": "молоко",
+   "accepted": [
+    "молоко"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0004_cheese",
+   "direction": "en_ru",
+   "prompt": "cheese",
+   "answer": "сыр",
+   "accepted": [
+    "сыр"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0005_apple",
+   "direction": "en_ru",
+   "prompt": "apple",
+   "answer": "яблоко",
+   "accepted": [
+    "яблоко"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0006_egg",
+   "direction": "en_ru",
+   "prompt": "egg",
+   "answer": "яйцо",
+   "accepted": [
+    "яйцо"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0007_sugar",
+   "direction": "en_ru",
+   "prompt": "sugar",
+   "answer": "сахар",
+   "accepted": [
+    "сахар"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0008_tea",
+   "direction": "en_ru",
+   "prompt": "tea",
+   "answer": "чай",
+   "accepted": [
+    "чай"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0009_coffee",
+   "direction": "en_ru",
+   "prompt": "coffee",
+   "answer": "кофе",
+   "accepted": [
+    "кофе"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0010_sun",
+   "direction": "en_ru",
+   "prompt": "sun",
+   "answer": "солнце",
+   "accepted": [
+    "солнце"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0011_moon",
+   "direction": "en_ru",
+   "prompt": "moon",
+   "answer": "луна",
+   "accepted": [
+    "луна"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0012_star",
+   "direction": "en_ru",
+   "prompt": "star",
+   "answer": "звезда",
+   "accepted": [
+    "звезда"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0013_rain",
+   "direction": "en_ru",
+   "prompt": "rain",
+   "answer": "дождь",
+   "accepted": [
+    "дождь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0014_snow",
+   "direction": "en_ru",
+   "prompt": "snow",
+   "answer": "снег",
+   "accepted": [
+    "снег"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0015_wind",
+   "direction": "en_ru",
+   "prompt": "wind",
+   "answer": "ветер",
+   "accepted": [
+    "ветер"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0016_fire",
+   "direction": "en_ru",
+   "prompt": "fire",
+   "answer": "огонь",
+   "accepted": [
+    "огонь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0017_house",
+   "direction": "en_ru",
+   "prompt": "house",
+   "answer": "дом",
+   "accepted": [
+    "дом"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0018_door",
+   "direction": "en_ru",
+   "prompt": "door",
+   "answer": "дверь",
+   "accepted": [
+    "дверь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0019_window",
+   "direction": "en_ru",
+   "prompt": "window",
+   "answer": "окно",
+   "accepted": [
+    "окно"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0020_table",
+   "direction": "en_ru",
+   "prompt": "table",
+   "answer": "стол",
+   "accepted": [
+    "стол"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0021_chair",
+   "direction": "en_ru",
+   "prompt": "chair",
+   "answer": "стул",
+   "accepted": [
+    "стул"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0022_book",
+   "direction": "en_ru",
+   "prompt": "book",
+   "answer": "книга",
+   "accepted": [
+    "книга"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0023_dog",
+   "direction": "en_ru",
+   "prompt": "dog",
+   "answer": "собака",
+   "accepted": [
+    "собака",
+    "пёс"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0024_cat",
+   "direction": "en_ru",
+   "prompt": "cat",
+   "answer": "кошка",
+   "accepted": [
+    "кошка",
+    "кот"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0025_bird",
+   "direction": "en_ru",
+   "prompt": "bird",
+   "answer": "птица",
+   "accepted": [
+    "птица"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0026_fish",
+   "direction": "en_ru",
+   "prompt": "fish",
+   "answer": "рыба",
+   "accepted": [
+    "рыба"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0027_horse",
+   "direction": "en_ru",
+   "prompt": "horse",
+   "answer": "лошадь",
+   "accepted": [
+    "лошадь",
+    "конь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0028_run",
+   "direction": "en_ru",
+   "prompt": "run",
+   "answer": "бежать",
+   "accepted": [
+    "бежать",
+    "бегать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0029_walk",
+   "direction": "en_ru",
+   "prompt": "walk",
+   "answer": "идти",
+   "accepted": [
+    "идти",
+    "ходить",
+    "шагать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "пешком"
+  },
+  {
+   "id": "tq_en_ru_0030_eat",
+   "direction": "en_ru",
+   "prompt": "eat",
+   "answer": "есть",
+   "accepted": [
+    "есть",
+    "кушать",
+    "питаться"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "принимать пищу"
+  },
+  {
+   "id": "tq_en_ru_0031_drink",
+   "direction": "en_ru",
+   "prompt": "drink",
+   "answer": "пить",
+   "accepted": [
+    "пить"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0032_read",
+   "direction": "en_ru",
+   "prompt": "read",
+   "answer": "читать",
+   "accepted": [
+    "читать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0033_write",
+   "direction": "en_ru",
+   "prompt": "write",
+   "answer": "писать",
+   "accepted": [
+    "писать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0034_speak",
+   "direction": "en_ru",
+   "prompt": "speak",
+   "answer": "говорить",
+   "accepted": [
+    "говорить",
+    "разговаривать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0035_see",
+   "direction": "en_ru",
+   "prompt": "see",
+   "answer": "видеть",
+   "accepted": [
+    "видеть",
+    "смотреть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0036_hear",
+   "direction": "en_ru",
+   "prompt": "hear",
+   "answer": "слышать",
+   "accepted": [
+    "слышать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0037_sleep",
+   "direction": "en_ru",
+   "prompt": "sleep",
+   "answer": "спать",
+   "accepted": [
+    "спать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0038_play",
+   "direction": "en_ru",
+   "prompt": "play",
+   "answer": "играть",
+   "accepted": [
+    "играть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0039_work",
+   "direction": "en_ru",
+   "prompt": "work",
+   "answer": "работать",
+   "accepted": [
+    "работать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0040_buy",
+   "direction": "en_ru",
+   "prompt": "buy",
+   "answer": "покупать",
+   "accepted": [
+    "покупать",
+    "купить"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0041_sell",
+   "direction": "en_ru",
+   "prompt": "sell",
+   "answer": "продавать",
+   "accepted": [
+    "продавать",
+    "продать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0042_give",
+   "direction": "en_ru",
+   "prompt": "give",
+   "answer": "давать",
+   "accepted": [
+    "давать",
+    "дать",
+    "подарить"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0043_take",
+   "direction": "en_ru",
+   "prompt": "take",
+   "answer": "брать",
+   "accepted": [
+    "брать",
+    "взять"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "в руки"
+  },
+  {
+   "id": "tq_en_ru_0044_come",
+   "direction": "en_ru",
+   "prompt": "come",
+   "answer": "приходить",
+   "accepted": [
+    "приходить",
+    "прийти"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0045_want",
+   "direction": "en_ru",
+   "prompt": "want",
+   "answer": "хотеть",
+   "accepted": [
+    "хотеть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0046_know",
+   "direction": "en_ru",
+   "prompt": "know",
+   "answer": "знать",
+   "accepted": [
+    "знать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0047_think",
+   "direction": "en_ru",
+   "prompt": "think",
+   "answer": "думать",
+   "accepted": [
+    "думать",
+    "полагать",
+    "считать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0048_help",
+   "direction": "en_ru",
+   "prompt": "help",
+   "answer": "помогать",
+   "accepted": [
+    "помогать",
+    "помочь"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0049_live",
+   "direction": "en_ru",
+   "prompt": "live",
+   "answer": "жить",
+   "accepted": [
+    "жить",
+    "проживать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0050_learn",
+   "direction": "en_ru",
+   "prompt": "learn",
+   "answer": "учиться",
+   "accepted": [
+    "учиться",
+    "изучать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0051_begin",
+   "direction": "en_ru",
+   "prompt": "begin",
+   "answer": "начинать",
+   "accepted": [
+    "начинать",
+    "начать",
+    "приступать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0052_open",
+   "direction": "en_ru",
+   "prompt": "open",
+   "answer": "открывать",
+   "accepted": [
+    "открывать",
+    "открыть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0053_close",
+   "direction": "en_ru",
+   "prompt": "close",
+   "answer": "закрывать",
+   "accepted": [
+    "закрывать",
+    "закрыть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0054_build",
+   "direction": "en_ru",
+   "prompt": "build",
+   "answer": "строить",
+   "accepted": [
+    "строить",
+    "построить"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0055_fall",
+   "direction": "en_ru",
+   "prompt": "fall",
+   "answer": "падать",
+   "accepted": [
+    "падать",
+    "упасть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0056_fly",
+   "direction": "en_ru",
+   "prompt": "fly",
+   "answer": "летать",
+   "accepted": [
+    "летать",
+    "лететь"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0057_swim",
+   "direction": "en_ru",
+   "prompt": "swim",
+   "answer": "плавать",
+   "accepted": [
+    "плавать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0058_sit",
+   "direction": "en_ru",
+   "prompt": "sit",
+   "answer": "сидеть",
+   "accepted": [
+    "сидеть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0059_wait",
+   "direction": "en_ru",
+   "prompt": "wait",
+   "answer": "ждать",
+   "accepted": [
+    "ждать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0060_remember",
+   "direction": "en_ru",
+   "prompt": "remember",
+   "answer": "помнить",
+   "accepted": [
+    "помнить",
+    "вспоминать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0061_choose",
+   "direction": "en_ru",
+   "prompt": "choose",
+   "answer": "выбирать",
+   "accepted": [
+    "выбирать",
+    "выбрать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0062_magazine",
+   "direction": "en_ru",
+   "prompt": "magazine",
+   "answer": "журнал",
+   "accepted": [
+    "журнал",
+    "журнальчик"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "периодическое издание",
+   "explanation": "magazine = журнал (периодическое издание); магазин = shop/store."
+  },
+  {
+   "id": "tq_en_ru_0063_artist",
+   "direction": "en_ru",
+   "prompt": "artist",
+   "answer": "художник",
+   "accepted": [
+    "художник"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "изобразительное искусство",
+   "explanation": "artist в значении «мастер изобразительного искусства» = художник; артист — исполнитель."
+  },
+  {
+   "id": "tq_en_ru_0064_unless",
+   "direction": "en_ru",
+   "prompt": "unless",
+   "answer": "если не",
+   "accepted": [
+    "если не",
+    "разве что не"
+   ],
+   "pos": "conj",
+   "difficulty": "hard",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "unless = «если не / кроме случая, когда»; не путать с «разве что» = at most."
+  },
+  {
+   "id": "tq_en_ru_0065_actually",
+   "direction": "en_ru",
+   "prompt": "actually",
+   "answer": "на самом деле",
+   "accepted": [
+    "на самом деле",
+    "фактически"
+   ],
+   "pos": "adv",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "actually = «на самом деле»; актуально = relevant/topical."
+  },
+  {
+   "id": "tq_en_ru_0066_eventually",
+   "direction": "en_ru",
+   "prompt": "eventually",
+   "answer": "в конце концов",
+   "accepted": [
+    "в конце концов",
+    "в итоге",
+    "со временем"
+   ],
+   "pos": "adv",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "eventually = «в итоге, со временем»; не «эвентуально»."
+  },
+  {
+   "id": "tq_en_ru_0067_fabric",
+   "direction": "en_ru",
+   "prompt": "fabric",
+   "answer": "ткань",
+   "accepted": [
+    "ткань"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "материал для одежды",
+   "explanation": "fabric = ткань; фабрика = factory."
+  },
+  {
+   "id": "tq_en_ru_0068_genial",
+   "direction": "en_ru",
+   "prompt": "genial",
+   "answer": "сердечный",
+   "accepted": [
+    "сердечный",
+    "любезный"
+   ],
+   "pos": "adj",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "доброжелательный",
+   "explanation": "genial = «сердечный, любезный»; гениальный = ingenious/brilliant."
+  },
+  {
+   "id": "tq_en_ru_0069_decade",
+   "direction": "en_ru",
+   "prompt": "decade",
+   "answer": "десятилетие",
+   "accepted": [
+    "десятилетие"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "decade = десятилетие (10 лет); декада = 10 дней."
+  },
+  {
+   "id": "tq_en_ru_0070_curious",
+   "direction": "en_ru",
+   "prompt": "curious",
+   "answer": "любопытный",
+   "accepted": [
+    "любопытный"
+   ],
+   "pos": "adj",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "curious = любопытный/любознательный; курьёзный = comical/odd."
+  },
+  {
+   "id": "tq_en_ru_0071_fault",
+   "direction": "en_ru",
+   "prompt": "fault",
+   "answer": "вина",
+   "accepted": [
+    "вина",
+    "промах",
+    "недостаток"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "ошибка, изъян",
+   "explanation": "fault = вина/недостаток/разлом; контекст «ошибка» → вина/промах."
+  },
+  {
+   "id": "tq_en_ru_0072_novel",
+   "direction": "en_ru",
+   "prompt": "novel",
+   "answer": "роман",
+   "accepted": [
+    "роман"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "художественная книга",
+   "explanation": "novel = роман (книга); новелла = novelette/short story."
+  },
+  {
+   "id": "tq_en_ru_0073_knight",
+   "direction": "en_ru",
+   "prompt": "knight",
+   "answer": "рыцарь",
+   "accepted": [
+    "рыцарь"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_en_ru_0074_debt",
+   "direction": "en_ru",
+   "prompt": "debt",
+   "answer": "долг",
+   "accepted": [
+    "долг"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "финансовый",
+   "explanation": "debt = долг (денежный); дебет = debit (бухгалтерия)."
+  },
+  {
+   "id": "tq_ru_en_0001_x",
+   "direction": "ru_en",
+   "prompt": "дом",
+   "answer": "house",
+   "accepted": [
+    "house",
+    "home"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0002_x",
+   "direction": "ru_en",
+   "prompt": "вода",
+   "answer": "water",
+   "accepted": [
+    "water"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0003_x",
+   "direction": "ru_en",
+   "prompt": "хлеб",
+   "answer": "bread",
+   "accepted": [
+    "bread"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0004_x",
+   "direction": "ru_en",
+   "prompt": "молоко",
+   "answer": "milk",
+   "accepted": [
+    "milk"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0005_x",
+   "direction": "ru_en",
+   "prompt": "сыр",
+   "answer": "cheese",
+   "accepted": [
+    "cheese"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0006_x",
+   "direction": "ru_en",
+   "prompt": "яблоко",
+   "answer": "apple",
+   "accepted": [
+    "apple"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0007_x",
+   "direction": "ru_en",
+   "prompt": "яйцо",
+   "answer": "egg",
+   "accepted": [
+    "egg"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0008_x",
+   "direction": "ru_en",
+   "prompt": "сахар",
+   "answer": "sugar",
+   "accepted": [
+    "sugar"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0009_x",
+   "direction": "ru_en",
+   "prompt": "чай",
+   "answer": "tea",
+   "accepted": [
+    "tea"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0010_x",
+   "direction": "ru_en",
+   "prompt": "кофе",
+   "answer": "coffee",
+   "accepted": [
+    "coffee"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0011_x",
+   "direction": "ru_en",
+   "prompt": "солнце",
+   "answer": "sun",
+   "accepted": [
+    "sun"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0012_x",
+   "direction": "ru_en",
+   "prompt": "луна",
+   "answer": "moon",
+   "accepted": [
+    "moon"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0013_x",
+   "direction": "ru_en",
+   "prompt": "звезда",
+   "answer": "star",
+   "accepted": [
+    "star"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0014_x",
+   "direction": "ru_en",
+   "prompt": "дождь",
+   "answer": "rain",
+   "accepted": [
+    "rain"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0015_x",
+   "direction": "ru_en",
+   "prompt": "снег",
+   "answer": "snow",
+   "accepted": [
+    "snow"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0016_x",
+   "direction": "ru_en",
+   "prompt": "ветер",
+   "answer": "wind",
+   "accepted": [
+    "wind"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0017_x",
+   "direction": "ru_en",
+   "prompt": "огонь",
+   "answer": "fire",
+   "accepted": [
+    "fire"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0018_x",
+   "direction": "ru_en",
+   "prompt": "дверь",
+   "answer": "door",
+   "accepted": [
+    "door"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0019_x",
+   "direction": "ru_en",
+   "prompt": "окно",
+   "answer": "window",
+   "accepted": [
+    "window"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0020_x",
+   "direction": "ru_en",
+   "prompt": "стол",
+   "answer": "table",
+   "accepted": [
+    "table"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0021_x",
+   "direction": "ru_en",
+   "prompt": "стул",
+   "answer": "chair",
+   "accepted": [
+    "chair"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0022_x",
+   "direction": "ru_en",
+   "prompt": "книга",
+   "answer": "book",
+   "accepted": [
+    "book"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0023_x",
+   "direction": "ru_en",
+   "prompt": "ручка",
+   "answer": "pen",
+   "accepted": [
+    "pen",
+    "pencil"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "пишущий предмет",
+   "explanation": "ручка (предмет для письма) = pen/pencil; handle = ручка/рукоятка."
+  },
+  {
+   "id": "tq_ru_en_0024_x",
+   "direction": "ru_en",
+   "prompt": "собака",
+   "answer": "dog",
+   "accepted": [
+    "dog"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0025_x",
+   "direction": "ru_en",
+   "prompt": "кошка",
+   "answer": "cat",
+   "accepted": [
+    "cat"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0026_x",
+   "direction": "ru_en",
+   "prompt": "птица",
+   "answer": "bird",
+   "accepted": [
+    "bird"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0027_x",
+   "direction": "ru_en",
+   "prompt": "рыба",
+   "answer": "fish",
+   "accepted": [
+    "fish"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0028_x",
+   "direction": "ru_en",
+   "prompt": "лошадь",
+   "answer": "horse",
+   "accepted": [
+    "horse",
+    "pony"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0029_x",
+   "direction": "ru_en",
+   "prompt": "корова",
+   "answer": "cow",
+   "accepted": [
+    "cow"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0030_x",
+   "direction": "ru_en",
+   "prompt": "нога",
+   "answer": "leg",
+   "accepted": [
+    "leg",
+    "foot"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0031_x",
+   "direction": "ru_en",
+   "prompt": "голова",
+   "answer": "head",
+   "accepted": [
+    "head"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0032_x",
+   "direction": "ru_en",
+   "prompt": "глаз",
+   "answer": "eye",
+   "accepted": [
+    "eye"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0033_x",
+   "direction": "ru_en",
+   "prompt": "сердце",
+   "answer": "heart",
+   "accepted": [
+    "heart"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0034_x",
+   "direction": "ru_en",
+   "prompt": "школа",
+   "answer": "school",
+   "accepted": [
+    "school"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0035_x",
+   "direction": "ru_en",
+   "prompt": "учитель",
+   "answer": "teacher",
+   "accepted": [
+    "teacher"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0036_x",
+   "direction": "ru_en",
+   "prompt": "врач",
+   "answer": "doctor",
+   "accepted": [
+    "doctor",
+    "physician"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0037_x",
+   "direction": "ru_en",
+   "prompt": "машина",
+   "answer": "car",
+   "accepted": [
+    "car",
+    "automobile",
+    "auto"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "транспорт"
+  },
+  {
+   "id": "tq_ru_en_0038_x",
+   "direction": "ru_en",
+   "prompt": "автобус",
+   "answer": "bus",
+   "accepted": [
+    "bus"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0039_x",
+   "direction": "ru_en",
+   "prompt": "поезд",
+   "answer": "train",
+   "accepted": [
+    "train"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0040_x",
+   "direction": "ru_en",
+   "prompt": "самолёт",
+   "answer": "plane",
+   "accepted": [
+    "plane",
+    "airplane"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0041_x",
+   "direction": "ru_en",
+   "prompt": "дорога",
+   "answer": "road",
+   "accepted": [
+    "road"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0042_x",
+   "direction": "ru_en",
+   "prompt": "город",
+   "answer": "city",
+   "accepted": [
+    "city",
+    "town"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0043_x",
+   "direction": "ru_en",
+   "prompt": "страна",
+   "answer": "country",
+   "accepted": [
+    "country"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0044_x",
+   "direction": "ru_en",
+   "prompt": "деньги",
+   "answer": "money",
+   "accepted": [
+    "money"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0045_x",
+   "direction": "ru_en",
+   "prompt": "время",
+   "answer": "time",
+   "accepted": [
+    "time"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0046_x",
+   "direction": "ru_en",
+   "prompt": "день",
+   "answer": "day",
+   "accepted": [
+    "day"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0047_x",
+   "direction": "ru_en",
+   "prompt": "ночь",
+   "answer": "night",
+   "accepted": [
+    "night"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0048_x",
+   "direction": "ru_en",
+   "prompt": "год",
+   "answer": "year",
+   "accepted": [
+    "year"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0049_x",
+   "direction": "ru_en",
+   "prompt": "имя",
+   "answer": "name",
+   "accepted": [
+    "name"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0050_x",
+   "direction": "ru_en",
+   "prompt": "слово",
+   "answer": "word",
+   "accepted": [
+    "word"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0051_x",
+   "direction": "ru_en",
+   "prompt": "язык",
+   "answer": "language",
+   "accepted": [
+    "language"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0052_x",
+   "direction": "ru_en",
+   "prompt": "вопрос",
+   "answer": "question",
+   "accepted": [
+    "question"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0053_x",
+   "direction": "ru_en",
+   "prompt": "ответ",
+   "answer": "answer",
+   "accepted": [
+    "answer"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0054_x",
+   "direction": "ru_en",
+   "prompt": "музыка",
+   "answer": "music",
+   "accepted": [
+    "music"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0055_x",
+   "direction": "ru_en",
+   "prompt": "фильм",
+   "answer": "film",
+   "accepted": [
+    "film",
+    "movie"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0056_x",
+   "direction": "ru_en",
+   "prompt": "цвет",
+   "answer": "color",
+   "accepted": [
+    "color",
+    "colour"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0057_x",
+   "direction": "ru_en",
+   "prompt": "число",
+   "answer": "number",
+   "accepted": [
+    "number"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0058_x",
+   "direction": "ru_en",
+   "prompt": "место",
+   "answer": "place",
+   "accepted": [
+    "place"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0059_x",
+   "direction": "ru_en",
+   "prompt": "вещь",
+   "answer": "thing",
+   "accepted": [
+    "thing"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0060_x",
+   "direction": "ru_en",
+   "prompt": "работать",
+   "answer": "work",
+   "accepted": [
+    "work"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0061_x",
+   "direction": "ru_en",
+   "prompt": "читать",
+   "answer": "read",
+   "accepted": [
+    "read"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0062_x",
+   "direction": "ru_en",
+   "prompt": "писать",
+   "answer": "write",
+   "accepted": [
+    "write"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0063_x",
+   "direction": "ru_en",
+   "prompt": "говорить",
+   "answer": "speak",
+   "accepted": [
+    "speak",
+    "talk"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0064_x",
+   "direction": "ru_en",
+   "prompt": "видеть",
+   "answer": "see",
+   "accepted": [
+    "see"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0065_x",
+   "direction": "ru_en",
+   "prompt": "слышать",
+   "answer": "hear",
+   "accepted": [
+    "hear"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0066_x",
+   "direction": "ru_en",
+   "prompt": "спать",
+   "answer": "sleep",
+   "accepted": [
+    "sleep"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0067_x",
+   "direction": "ru_en",
+   "prompt": "журнал",
+   "answer": "magazine",
+   "accepted": [
+    "magazine"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "периодическое издание",
+   "explanation": "журнал (издание) = magazine; journal = дневник/научный журнал."
+  },
+  {
+   "id": "tq_ru_en_0068_x",
+   "direction": "ru_en",
+   "prompt": "фамилия",
+   "answer": "surname",
+   "accepted": [
+    "surname",
+    "last name",
+    "family name"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "фамилия = surname; family = семья."
+  },
+  {
+   "id": "tq_ru_en_0069_x",
+   "direction": "ru_en",
+   "prompt": "магазин",
+   "answer": "shop",
+   "accepted": [
+    "shop",
+    "store"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "explanation": "магазин = shop/store; magazine = журнал."
+  },
+  {
+   "id": "tq_ru_en_0070_x",
+   "direction": "ru_en",
+   "prompt": "артист",
+   "answer": "performer",
+   "accepted": [
+    "performer",
+    "entertainer"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "сцена",
+   "explanation": "артист (исполнитель) = performer; художник = artist."
+  },
+  {
+   "id": "tq_ru_en_0071_x",
+   "direction": "ru_en",
+   "prompt": "привет",
+   "answer": "hello",
+   "accepted": [
+    "hello",
+    "hi"
+   ],
+   "pos": "interj",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0072_x",
+   "direction": "ru_en",
+   "prompt": "спасибо",
+   "answer": "thank you",
+   "accepted": [
+    "thank you",
+    "thanks"
+   ],
+   "pos": "interj",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0073_x",
+   "direction": "ru_en",
+   "prompt": "пожалуйста",
+   "answer": "please",
+   "accepted": [
+    "please"
+   ],
+   "pos": "interj",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0074_x",
+   "direction": "ru_en",
+   "prompt": "извините",
+   "answer": "sorry",
+   "accepted": [
+    "sorry",
+    "excuse me"
+   ],
+   "pos": "interj",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0075_x",
+   "direction": "ru_en",
+   "prompt": "добро пожаловать",
+   "answer": "welcome",
+   "accepted": [
+    "welcome"
+   ],
+   "pos": "phrase",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_en_0076_x",
+   "direction": "ru_en",
+   "prompt": "до свидания",
+   "answer": "goodbye",
+   "accepted": [
+    "goodbye",
+    "bye"
+   ],
+   "pos": "phrase",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0001_x",
+   "direction": "kk_ru",
+   "prompt": "бір",
+   "answer": "один",
+   "accepted": [
+    "один"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0002_x",
+   "direction": "kk_ru",
+   "prompt": "екі",
+   "answer": "два",
+   "accepted": [
+    "два"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0003_x",
+   "direction": "kk_ru",
+   "prompt": "үш",
+   "answer": "три",
+   "accepted": [
+    "три"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0004_x",
+   "direction": "kk_ru",
+   "prompt": "төрт",
+   "answer": "четыре",
+   "accepted": [
+    "четыре"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0005_x",
+   "direction": "kk_ru",
+   "prompt": "бес",
+   "answer": "пять",
+   "accepted": [
+    "пять"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0006_x",
+   "direction": "kk_ru",
+   "prompt": "алты",
+   "answer": "шесть",
+   "accepted": [
+    "шесть"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0007_x",
+   "direction": "kk_ru",
+   "prompt": "жеті",
+   "answer": "семь",
+   "accepted": [
+    "семь"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0008_x",
+   "direction": "kk_ru",
+   "prompt": "сегіз",
+   "answer": "восемь",
+   "accepted": [
+    "восемь"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0009_x",
+   "direction": "kk_ru",
+   "prompt": "тоғыз",
+   "answer": "девять",
+   "accepted": [
+    "девять"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0010_x",
+   "direction": "kk_ru",
+   "prompt": "он",
+   "answer": "десять",
+   "accepted": [
+    "десять"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0011_x",
+   "direction": "kk_ru",
+   "prompt": "нөл",
+   "answer": "ноль",
+   "accepted": [
+    "ноль"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0012_x",
+   "direction": "kk_ru",
+   "prompt": "үй",
+   "answer": "дом",
+   "accepted": [
+    "дом"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0013_x",
+   "direction": "kk_ru",
+   "prompt": "су",
+   "answer": "вода",
+   "accepted": [
+    "вода"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0014_x",
+   "direction": "kk_ru",
+   "prompt": "жыл",
+   "answer": "год",
+   "accepted": [
+    "год"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0015_x",
+   "direction": "kk_ru",
+   "prompt": "апта",
+   "answer": "неделя",
+   "accepted": [
+    "неделя"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0016_x",
+   "direction": "kk_ru",
+   "prompt": "түн",
+   "answer": "ночь",
+   "accepted": [
+    "ночь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0017_x",
+   "direction": "kk_ru",
+   "prompt": "кеш",
+   "answer": "вечер",
+   "accepted": [
+    "вечер"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0018_x",
+   "direction": "kk_ru",
+   "prompt": "таңертең",
+   "answer": "утро",
+   "accepted": [
+    "утро"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0019_x",
+   "direction": "kk_ru",
+   "prompt": "кеше",
+   "answer": "вчера",
+   "accepted": [
+    "вчера"
+   ],
+   "pos": "adv",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0020_x",
+   "direction": "kk_ru",
+   "prompt": "бүгін",
+   "answer": "сегодня",
+   "accepted": [
+    "сегодня"
+   ],
+   "pos": "adv",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0021_x",
+   "direction": "kk_ru",
+   "prompt": "ертең",
+   "answer": "завтра",
+   "accepted": [
+    "завтра"
+   ],
+   "pos": "adv",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0022_x",
+   "direction": "kk_ru",
+   "prompt": "ел",
+   "answer": "страна",
+   "accepted": [
+    "страна"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0023_x",
+   "direction": "kk_ru",
+   "prompt": "қала",
+   "answer": "город",
+   "accepted": [
+    "город"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0024_x",
+   "direction": "kk_ru",
+   "prompt": "ауыл",
+   "answer": "село",
+   "accepted": [
+    "село",
+    "деревня"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0025_x",
+   "direction": "kk_ru",
+   "prompt": "көше",
+   "answer": "улица",
+   "accepted": [
+    "улица"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0026_x",
+   "direction": "kk_ru",
+   "prompt": "жол",
+   "answer": "дорога",
+   "accepted": [
+    "дорога",
+    "путь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0027_x",
+   "direction": "kk_ru",
+   "prompt": "ит",
+   "answer": "собака",
+   "accepted": [
+    "собака",
+    "пёс"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0028_x",
+   "direction": "kk_ru",
+   "prompt": "мысық",
+   "answer": "кошка",
+   "accepted": [
+    "кошка",
+    "кот"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0029_x",
+   "direction": "kk_ru",
+   "prompt": "жылқы",
+   "answer": "лошадь",
+   "accepted": [
+    "лошадь",
+    "конь"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0030_x",
+   "direction": "kk_ru",
+   "prompt": "сиыр",
+   "answer": "корова",
+   "accepted": [
+    "корова"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0031_x",
+   "direction": "kk_ru",
+   "prompt": "қой",
+   "answer": "овца",
+   "accepted": [
+    "овца"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0032_x",
+   "direction": "kk_ru",
+   "prompt": "бал",
+   "answer": "мёд",
+   "accepted": [
+    "мёд"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0033_x",
+   "direction": "kk_ru",
+   "prompt": "қонақ",
+   "answer": "гость",
+   "accepted": [
+    "гость"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0034_x",
+   "direction": "kk_ru",
+   "prompt": "бару",
+   "answer": "идти",
+   "accepted": [
+    "идти",
+    "ехать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0035_x",
+   "direction": "kk_ru",
+   "prompt": "келу",
+   "answer": "приходить",
+   "accepted": [
+    "приходить",
+    "прийти"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0036_x",
+   "direction": "kk_ru",
+   "prompt": "істеу",
+   "answer": "делать",
+   "accepted": [
+    "делать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0037_x",
+   "direction": "kk_ru",
+   "prompt": "білу",
+   "answer": "знать",
+   "accepted": [
+    "знать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0038_x",
+   "direction": "kk_ru",
+   "prompt": "көру",
+   "answer": "видеть",
+   "accepted": [
+    "видеть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0039_x",
+   "direction": "kk_ru",
+   "prompt": "есту",
+   "answer": "слышать",
+   "accepted": [
+    "слышать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0040_x",
+   "direction": "kk_ru",
+   "prompt": "жазу",
+   "answer": "писать",
+   "accepted": [
+    "писать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0041_x",
+   "direction": "kk_ru",
+   "prompt": "оку",
+   "answer": "читать",
+   "accepted": [
+    "читать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0042_x",
+   "direction": "kk_ru",
+   "prompt": "жеу",
+   "answer": "есть",
+   "accepted": [
+    "есть",
+    "кушать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "принимать пищу"
+  },
+  {
+   "id": "tq_kk_ru_0043_x",
+   "direction": "kk_ru",
+   "prompt": "ішу",
+   "answer": "пить",
+   "accepted": [
+    "пить"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0044_x",
+   "direction": "kk_ru",
+   "prompt": "беру",
+   "answer": "давать",
+   "accepted": [
+    "давать",
+    "дать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0045_x",
+   "direction": "kk_ru",
+   "prompt": "алу",
+   "answer": "брать",
+   "accepted": [
+    "брать",
+    "взять"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "в руки"
+  },
+  {
+   "id": "tq_kk_ru_0046_x",
+   "direction": "kk_ru",
+   "prompt": "ашу",
+   "answer": "открывать",
+   "accepted": [
+    "открывать",
+    "открыть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0047_x",
+   "direction": "kk_ru",
+   "prompt": "жабу",
+   "answer": "закрывать",
+   "accepted": [
+    "закрывать",
+    "закрыть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0048_x",
+   "direction": "kk_ru",
+   "prompt": "ұшу",
+   "answer": "летать",
+   "accepted": [
+    "летать",
+    "лететь"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0049_x",
+   "direction": "kk_ru",
+   "prompt": "жүзу",
+   "answer": "плавать",
+   "accepted": [
+    "плавать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0050_x",
+   "direction": "kk_ru",
+   "prompt": "ойнау",
+   "answer": "играть",
+   "accepted": [
+    "играть"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0051_x",
+   "direction": "kk_ru",
+   "prompt": "ұйықтау",
+   "answer": "спать",
+   "accepted": [
+    "спать"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0052_x",
+   "direction": "kk_ru",
+   "prompt": "жақсы",
+   "answer": "хороший",
+   "accepted": [
+    "хороший",
+    "добрый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0053_x",
+   "direction": "kk_ru",
+   "prompt": "жаман",
+   "answer": "плохой",
+   "accepted": [
+    "плохой"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0054_x",
+   "direction": "kk_ru",
+   "prompt": "үлкен",
+   "answer": "большой",
+   "accepted": [
+    "большой"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0055_x",
+   "direction": "kk_ru",
+   "prompt": "кіші",
+   "answer": "маленький",
+   "accepted": [
+    "маленький"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0056_x",
+   "direction": "kk_ru",
+   "prompt": "жаңа",
+   "answer": "новый",
+   "accepted": [
+    "новый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0057_x",
+   "direction": "kk_ru",
+   "prompt": "ескі",
+   "answer": "старый",
+   "accepted": [
+    "старый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0058_x",
+   "direction": "kk_ru",
+   "prompt": "ақ",
+   "answer": "белый",
+   "accepted": [
+    "белый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0059_x",
+   "direction": "kk_ru",
+   "prompt": "қара",
+   "answer": "чёрный",
+   "accepted": [
+    "чёрный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0060_x",
+   "direction": "kk_ru",
+   "prompt": "қызыл",
+   "answer": "красный",
+   "accepted": [
+    "красный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0061_x",
+   "direction": "kk_ru",
+   "prompt": "сары",
+   "answer": "жёлтый",
+   "accepted": [
+    "жёлтый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0062_x",
+   "direction": "kk_ru",
+   "prompt": "көк",
+   "answer": "синий",
+   "accepted": [
+    "синий",
+    "голубой"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0063_x",
+   "direction": "kk_ru",
+   "prompt": "жасыл",
+   "answer": "зелёный",
+   "accepted": [
+    "зелёный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0064_x",
+   "direction": "kk_ru",
+   "prompt": "қоңыр",
+   "answer": "коричневый",
+   "accepted": [
+    "коричневый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0065_x",
+   "direction": "kk_ru",
+   "prompt": "сұр",
+   "answer": "серый",
+   "accepted": [
+    "серый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0066_x",
+   "direction": "kk_ru",
+   "prompt": "бай",
+   "answer": "богатый",
+   "accepted": [
+    "богатый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0067_x",
+   "direction": "kk_ru",
+   "prompt": "кедей",
+   "answer": "бедный",
+   "accepted": [
+    "бедный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0068_x",
+   "direction": "kk_ru",
+   "prompt": "тез",
+   "answer": "быстрый",
+   "accepted": [
+    "быстрый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0069_x",
+   "direction": "kk_ru",
+   "prompt": "баяу",
+   "answer": "медленный",
+   "accepted": [
+    "медленный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0070_x",
+   "direction": "kk_ru",
+   "prompt": "ұзақ",
+   "answer": "длинный",
+   "accepted": [
+    "длинный",
+    "долгий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0071_x",
+   "direction": "kk_ru",
+   "prompt": "қысқа",
+   "answer": "короткий",
+   "accepted": [
+    "короткий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0072_x",
+   "direction": "kk_ru",
+   "prompt": "биік",
+   "answer": "высокий",
+   "accepted": [
+    "высокий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0073_x",
+   "direction": "kk_ru",
+   "prompt": "төмен",
+   "answer": "низкий",
+   "accepted": [
+    "низкий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0074_x",
+   "direction": "kk_ru",
+   "prompt": "қалың",
+   "answer": "толстый",
+   "accepted": [
+    "толстый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0075_x",
+   "direction": "kk_ru",
+   "prompt": "жұқа",
+   "answer": "тонкий",
+   "accepted": [
+    "тонкий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0076_x",
+   "direction": "kk_ru",
+   "prompt": "жеңіл",
+   "answer": "лёгкий",
+   "accepted": [
+    "лёгкий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0077_x",
+   "direction": "kk_ru",
+   "prompt": "ауыр",
+   "answer": "тяжёлый",
+   "accepted": [
+    "тяжёлый",
+    "трудный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0078_x",
+   "direction": "kk_ru",
+   "prompt": "ыстық",
+   "answer": "горячий",
+   "accepted": [
+    "горячий"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0079_x",
+   "direction": "kk_ru",
+   "prompt": "суық",
+   "answer": "холодный",
+   "accepted": [
+    "холодный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0080_x",
+   "direction": "kk_ru",
+   "prompt": "таза",
+   "answer": "чистый",
+   "accepted": [
+    "чистый"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0081_x",
+   "direction": "kk_ru",
+   "prompt": "лас",
+   "answer": "грязный",
+   "accepted": [
+    "грязный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0082_x",
+   "direction": "kk_ru",
+   "prompt": "тұзды",
+   "answer": "солёный",
+   "accepted": [
+    "солёный"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0083_x",
+   "direction": "kk_ru",
+   "prompt": "ащы",
+   "answer": "горький",
+   "accepted": [
+    "горький"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0084_x",
+   "direction": "kk_ru",
+   "prompt": "жас",
+   "answer": "молодой",
+   "accepted": [
+    "молодой"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0085_x",
+   "direction": "kk_ru",
+   "prompt": "кітап",
+   "answer": "книга",
+   "accepted": [
+    "книга"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0086_x",
+   "direction": "kk_ru",
+   "prompt": "қағаз",
+   "answer": "бумага",
+   "accepted": [
+    "бумага"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0087_x",
+   "direction": "kk_ru",
+   "prompt": "қалам",
+   "answer": "ручка",
+   "accepted": [
+    "ручка",
+    "карандаш"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "пишущий предмет",
+   "explanation": "қалам = пишущий инструмент → ручка/карандаш."
+  },
+  {
+   "id": "tq_kk_ru_0088_x",
+   "direction": "kk_ru",
+   "prompt": "дәптер",
+   "answer": "тетрадь",
+   "accepted": [
+    "тетрадь"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0089_x",
+   "direction": "kk_ru",
+   "prompt": "мектеп",
+   "answer": "школа",
+   "accepted": [
+    "школа"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0090_x",
+   "direction": "kk_ru",
+   "prompt": "мұғалім",
+   "answer": "учитель",
+   "accepted": [
+    "учитель"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0091_x",
+   "direction": "kk_ru",
+   "prompt": "оқушы",
+   "answer": "ученик",
+   "accepted": [
+    "ученик",
+    "студент"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0092_x",
+   "direction": "kk_ru",
+   "prompt": "дәрігер",
+   "answer": "врач",
+   "accepted": [
+    "врач"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0093_x",
+   "direction": "kk_ru",
+   "prompt": "жүргізуші",
+   "answer": "водитель",
+   "accepted": [
+    "водитель"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0094_x",
+   "direction": "kk_ru",
+   "prompt": "ғалым",
+   "answer": "учёный",
+   "accepted": [
+    "учёный"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0095_x",
+   "direction": "kk_ru",
+   "prompt": "тарих",
+   "answer": "история",
+   "accepted": [
+    "история"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0096_x",
+   "direction": "kk_ru",
+   "prompt": "тіл",
+   "answer": "язык",
+   "accepted": [
+    "язык"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0097_x",
+   "direction": "kk_ru",
+   "prompt": "сөз",
+   "answer": "слово",
+   "accepted": [
+    "слово"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0098_x",
+   "direction": "kk_ru",
+   "prompt": "есім",
+   "answer": "имя",
+   "accepted": [
+    "имя"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0099_x",
+   "direction": "kk_ru",
+   "prompt": "сұрақ",
+   "answer": "вопрос",
+   "accepted": [
+    "вопрос"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0100_x",
+   "direction": "kk_ru",
+   "prompt": "жауап",
+   "answer": "ответ",
+   "accepted": [
+    "ответ"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0101_x",
+   "direction": "kk_ru",
+   "prompt": "ой",
+   "answer": "идея",
+   "accepted": [
+    "идея",
+    "мысль"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0102_x",
+   "direction": "kk_ru",
+   "prompt": "махаббат",
+   "answer": "любовь",
+   "accepted": [
+    "любовь"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0103_x",
+   "direction": "kk_ru",
+   "prompt": "достық",
+   "answer": "дружба",
+   "accepted": [
+    "дружба"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0104_x",
+   "direction": "kk_ru",
+   "prompt": "соғыс",
+   "answer": "война",
+   "accepted": [
+    "война"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0105_x",
+   "direction": "kk_ru",
+   "prompt": "бостандық",
+   "answer": "свобода",
+   "accepted": [
+    "свобода"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0106_x",
+   "direction": "kk_ru",
+   "prompt": "әділет",
+   "answer": "справедливость",
+   "accepted": [
+    "справедливость",
+    "правосудие"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0107_x",
+   "direction": "kk_ru",
+   "prompt": "ақпарат",
+   "answer": "информация",
+   "accepted": [
+    "информация"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0108_x",
+   "direction": "kk_ru",
+   "prompt": "білім",
+   "answer": "знание",
+   "accepted": [
+    "знание",
+    "образование"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0109_x",
+   "direction": "kk_ru",
+   "prompt": "өнер",
+   "answer": "искусство",
+   "accepted": [
+    "искусство"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0110_x",
+   "direction": "kk_ru",
+   "prompt": "жаңалық",
+   "answer": "новость",
+   "accepted": [
+    "новость",
+    "новости"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0111_x",
+   "direction": "kk_ru",
+   "prompt": "саясат",
+   "answer": "политика",
+   "accepted": [
+    "политика"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0112_x",
+   "direction": "kk_ru",
+   "prompt": "денсаулық",
+   "answer": "здоровье",
+   "accepted": [
+    "здоровье"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0113_x",
+   "direction": "kk_ru",
+   "prompt": "ауру",
+   "answer": "болезнь",
+   "accepted": [
+    "болезнь"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0114_x",
+   "direction": "kk_ru",
+   "prompt": "дәрі",
+   "answer": "лекарство",
+   "accepted": [
+    "лекарство",
+    "лекарства"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0115_x",
+   "direction": "kk_ru",
+   "prompt": "аурухана",
+   "answer": "больница",
+   "accepted": [
+    "больница"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0116_x",
+   "direction": "kk_ru",
+   "prompt": "дәріхана",
+   "answer": "аптека",
+   "accepted": [
+    "аптека"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0117_x",
+   "direction": "kk_ru",
+   "prompt": "пошта",
+   "answer": "почта",
+   "accepted": [
+    "почта"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0118_x",
+   "direction": "kk_ru",
+   "prompt": "ақша",
+   "answer": "деньги",
+   "accepted": [
+    "деньги"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0119_x",
+   "direction": "kk_ru",
+   "prompt": "сауда",
+   "answer": "торговля",
+   "accepted": [
+    "торговля"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0120_x",
+   "direction": "kk_ru",
+   "prompt": "нарық",
+   "answer": "рынок",
+   "accepted": [
+    "рынок"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0121_x",
+   "direction": "kk_ru",
+   "prompt": "тауар",
+   "answer": "товар",
+   "accepted": [
+    "товар"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0122_x",
+   "direction": "kk_ru",
+   "prompt": "баға",
+   "answer": "цена",
+   "accepted": [
+    "цена"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0123_x",
+   "direction": "kk_ru",
+   "prompt": "жалақы",
+   "answer": "зарплата",
+   "accepted": [
+    "зарплата"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0124_x",
+   "direction": "kk_ru",
+   "prompt": "салық",
+   "answer": "налог",
+   "accepted": [
+    "налог",
+    "налоги"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0125_x",
+   "direction": "kk_ru",
+   "prompt": "несие",
+   "answer": "кредит",
+   "accepted": [
+    "кредит"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0126_x",
+   "direction": "kk_ru",
+   "prompt": "қарыз",
+   "answer": "долг",
+   "accepted": [
+    "долг"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0127_x",
+   "direction": "kk_ru",
+   "prompt": "көмек",
+   "answer": "помощь",
+   "accepted": [
+    "помощь"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0128_x",
+   "direction": "kk_ru",
+   "prompt": "сыйлық",
+   "answer": "подарок",
+   "accepted": [
+    "подарок",
+    "подарки"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0129_x",
+   "direction": "kk_ru",
+   "prompt": "жүлде",
+   "answer": "приз",
+   "accepted": [
+    "приз"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0130_x",
+   "direction": "kk_ru",
+   "prompt": "күн",
+   "answer": "день",
+   "accepted": [
+    "день"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "время суток (не солнце)",
+   "explanation": "күн = и «день», и «солнце»; контекст «время суток» → день."
+  },
+  {
+   "id": "tq_kk_ru_0131_x",
+   "direction": "kk_ru",
+   "prompt": "ай",
+   "answer": "месяц",
+   "accepted": [
+    "месяц"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "время (не луна)",
+   "explanation": "ай = и «месяц», и «луна»; контекст «время» → месяц."
+  },
+  {
+   "id": "tq_kk_ru_0132_x",
+   "direction": "kk_ru",
+   "prompt": "қаз",
+   "answer": "гусь",
+   "accepted": [
+    "гусь"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "птица",
+   "explanation": "қаз = гусь; қазақ = казах (человек)."
+  },
+  {
+   "id": "tq_kk_ru_0133_x",
+   "direction": "kk_ru",
+   "prompt": "ер",
+   "answer": "мужчина",
+   "accepted": [
+    "мужчина",
+    "муж"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0134_x",
+   "direction": "kk_ru",
+   "prompt": "темір",
+   "answer": "железо",
+   "accepted": [
+    "железо"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "металл"
+  },
+  {
+   "id": "tq_kk_ru_0135_x",
+   "direction": "kk_ru",
+   "prompt": "қол",
+   "answer": "рука",
+   "accepted": [
+    "рука"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0136_x",
+   "direction": "kk_ru",
+   "prompt": "көз",
+   "answer": "глаз",
+   "accepted": [
+    "глаз"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0137_x",
+   "direction": "kk_ru",
+   "prompt": "бас",
+   "answer": "голова",
+   "accepted": [
+    "голова"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0138_x",
+   "direction": "kk_ru",
+   "prompt": "тіс",
+   "answer": "зуб",
+   "accepted": [
+    "зуб"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_kk_ru_0139_x",
+   "direction": "kk_ru",
+   "prompt": "ауыз",
+   "answer": "рот",
+   "accepted": [
+    "рот"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0001_x",
+   "direction": "ru_kk",
+   "prompt": "один",
+   "answer": "бір",
+   "accepted": [
+    "бір"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0002_x",
+   "direction": "ru_kk",
+   "prompt": "два",
+   "answer": "екі",
+   "accepted": [
+    "екі"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0003_x",
+   "direction": "ru_kk",
+   "prompt": "три",
+   "answer": "үш",
+   "accepted": [
+    "үш"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0004_x",
+   "direction": "ru_kk",
+   "prompt": "четыре",
+   "answer": "төрт",
+   "accepted": [
+    "төрт"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0005_x",
+   "direction": "ru_kk",
+   "prompt": "пять",
+   "answer": "бес",
+   "accepted": [
+    "бес"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0006_x",
+   "direction": "ru_kk",
+   "prompt": "шесть",
+   "answer": "алты",
+   "accepted": [
+    "алты"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0007_x",
+   "direction": "ru_kk",
+   "prompt": "семь",
+   "answer": "жеті",
+   "accepted": [
+    "жеті"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0008_x",
+   "direction": "ru_kk",
+   "prompt": "восемь",
+   "answer": "сегіз",
+   "accepted": [
+    "сегіз"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0009_x",
+   "direction": "ru_kk",
+   "prompt": "девять",
+   "answer": "тоғыз",
+   "accepted": [
+    "тоғыз"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0010_x",
+   "direction": "ru_kk",
+   "prompt": "десять",
+   "answer": "он",
+   "accepted": [
+    "он"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0011_x",
+   "direction": "ru_kk",
+   "prompt": "ноль",
+   "answer": "нөл",
+   "accepted": [
+    "нөл"
+   ],
+   "pos": "num",
+   "difficulty": "easy",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0012_x",
+   "direction": "ru_kk",
+   "prompt": "дом",
+   "answer": "үй",
+   "accepted": [
+    "үй"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0013_x",
+   "direction": "ru_kk",
+   "prompt": "вода",
+   "answer": "су",
+   "accepted": [
+    "су"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0014_x",
+   "direction": "ru_kk",
+   "prompt": "год",
+   "answer": "жыл",
+   "accepted": [
+    "жыл"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0015_x",
+   "direction": "ru_kk",
+   "prompt": "неделя",
+   "answer": "апта",
+   "accepted": [
+    "апта"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0016_x",
+   "direction": "ru_kk",
+   "prompt": "ночь",
+   "answer": "түн",
+   "accepted": [
+    "түн"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0017_x",
+   "direction": "ru_kk",
+   "prompt": "вечер",
+   "answer": "кеш",
+   "accepted": [
+    "кеш"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0018_x",
+   "direction": "ru_kk",
+   "prompt": "утро",
+   "answer": "таңертең",
+   "accepted": [
+    "таңертең"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0019_x",
+   "direction": "ru_kk",
+   "prompt": "вчера",
+   "answer": "кеше",
+   "accepted": [
+    "кеше"
+   ],
+   "pos": "adv",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0020_x",
+   "direction": "ru_kk",
+   "prompt": "сегодня",
+   "answer": "бүгін",
+   "accepted": [
+    "бүгін"
+   ],
+   "pos": "adv",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0021_x",
+   "direction": "ru_kk",
+   "prompt": "завтра",
+   "answer": "ертең",
+   "accepted": [
+    "ертең"
+   ],
+   "pos": "adv",
+   "difficulty": "easy",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0022_x",
+   "direction": "ru_kk",
+   "prompt": "страна",
+   "answer": "ел",
+   "accepted": [
+    "ел"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0023_x",
+   "direction": "ru_kk",
+   "prompt": "город",
+   "answer": "қала",
+   "accepted": [
+    "қала"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0024_x",
+   "direction": "ru_kk",
+   "prompt": "село",
+   "answer": "ауыл",
+   "accepted": [
+    "ауыл"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0025_x",
+   "direction": "ru_kk",
+   "prompt": "улица",
+   "answer": "көше",
+   "accepted": [
+    "көше"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0026_x",
+   "direction": "ru_kk",
+   "prompt": "дорога",
+   "answer": "жол",
+   "accepted": [
+    "жол"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0027_x",
+   "direction": "ru_kk",
+   "prompt": "собака",
+   "answer": "ит",
+   "accepted": [
+    "ит"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0028_x",
+   "direction": "ru_kk",
+   "prompt": "кошка",
+   "answer": "мысық",
+   "accepted": [
+    "мысық"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0029_x",
+   "direction": "ru_kk",
+   "prompt": "лошадь",
+   "answer": "жылқы",
+   "accepted": [
+    "жылқы"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0030_x",
+   "direction": "ru_kk",
+   "prompt": "корова",
+   "answer": "сиыр",
+   "accepted": [
+    "сиыр"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0031_x",
+   "direction": "ru_kk",
+   "prompt": "овца",
+   "answer": "қой",
+   "accepted": [
+    "қой"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0032_x",
+   "direction": "ru_kk",
+   "prompt": "мёд",
+   "answer": "бал",
+   "accepted": [
+    "бал"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0033_x",
+   "direction": "ru_kk",
+   "prompt": "гость",
+   "answer": "қонақ",
+   "accepted": [
+    "қонақ"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0034_x",
+   "direction": "ru_kk",
+   "prompt": "идти",
+   "answer": "бару",
+   "accepted": [
+    "бару"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0035_x",
+   "direction": "ru_kk",
+   "prompt": "приходить",
+   "answer": "келу",
+   "accepted": [
+    "келу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0036_x",
+   "direction": "ru_kk",
+   "prompt": "делать",
+   "answer": "істеу",
+   "accepted": [
+    "істеу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0037_x",
+   "direction": "ru_kk",
+   "prompt": "знать",
+   "answer": "білу",
+   "accepted": [
+    "білу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0038_x",
+   "direction": "ru_kk",
+   "prompt": "видеть",
+   "answer": "көру",
+   "accepted": [
+    "көру"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0039_x",
+   "direction": "ru_kk",
+   "prompt": "слышать",
+   "answer": "есту",
+   "accepted": [
+    "есту"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0040_x",
+   "direction": "ru_kk",
+   "prompt": "писать",
+   "answer": "жазу",
+   "accepted": [
+    "жазу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0041_x",
+   "direction": "ru_kk",
+   "prompt": "читать",
+   "answer": "оку",
+   "accepted": [
+    "оку"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0042_x",
+   "direction": "ru_kk",
+   "prompt": "есть",
+   "answer": "жеу",
+   "accepted": [
+    "жеу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "принимать пищу"
+  },
+  {
+   "id": "tq_ru_kk_0043_x",
+   "direction": "ru_kk",
+   "prompt": "пить",
+   "answer": "ішу",
+   "accepted": [
+    "ішу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0044_x",
+   "direction": "ru_kk",
+   "prompt": "давать",
+   "answer": "беру",
+   "accepted": [
+    "беру"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0045_x",
+   "direction": "ru_kk",
+   "prompt": "брать",
+   "answer": "алу",
+   "accepted": [
+    "алу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "в руки"
+  },
+  {
+   "id": "tq_ru_kk_0046_x",
+   "direction": "ru_kk",
+   "prompt": "открывать",
+   "answer": "ашу",
+   "accepted": [
+    "ашу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0047_x",
+   "direction": "ru_kk",
+   "prompt": "закрывать",
+   "answer": "жабу",
+   "accepted": [
+    "жабу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0048_x",
+   "direction": "ru_kk",
+   "prompt": "летать",
+   "answer": "ұшу",
+   "accepted": [
+    "ұшу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0049_x",
+   "direction": "ru_kk",
+   "prompt": "плавать",
+   "answer": "жүзу",
+   "accepted": [
+    "жүзу"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0050_x",
+   "direction": "ru_kk",
+   "prompt": "играть",
+   "answer": "ойнау",
+   "accepted": [
+    "ойнау"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0051_x",
+   "direction": "ru_kk",
+   "prompt": "спать",
+   "answer": "ұйықтау",
+   "accepted": [
+    "ұйықтау"
+   ],
+   "pos": "verb",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0052_x",
+   "direction": "ru_kk",
+   "prompt": "хороший",
+   "answer": "жақсы",
+   "accepted": [
+    "жақсы"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0053_x",
+   "direction": "ru_kk",
+   "prompt": "плохой",
+   "answer": "жаман",
+   "accepted": [
+    "жаман"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0054_x",
+   "direction": "ru_kk",
+   "prompt": "большой",
+   "answer": "үлкен",
+   "accepted": [
+    "үлкен"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0055_x",
+   "direction": "ru_kk",
+   "prompt": "маленький",
+   "answer": "кіші",
+   "accepted": [
+    "кіші"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0056_x",
+   "direction": "ru_kk",
+   "prompt": "новый",
+   "answer": "жаңа",
+   "accepted": [
+    "жаңа"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0057_x",
+   "direction": "ru_kk",
+   "prompt": "старый",
+   "answer": "ескі",
+   "accepted": [
+    "ескі"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0058_x",
+   "direction": "ru_kk",
+   "prompt": "белый",
+   "answer": "ақ",
+   "accepted": [
+    "ақ"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0059_x",
+   "direction": "ru_kk",
+   "prompt": "чёрный",
+   "answer": "қара",
+   "accepted": [
+    "қара"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0060_x",
+   "direction": "ru_kk",
+   "prompt": "красный",
+   "answer": "қызыл",
+   "accepted": [
+    "қызыл"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0061_x",
+   "direction": "ru_kk",
+   "prompt": "жёлтый",
+   "answer": "сары",
+   "accepted": [
+    "сары"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0062_x",
+   "direction": "ru_kk",
+   "prompt": "синий",
+   "answer": "көк",
+   "accepted": [
+    "көк"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0063_x",
+   "direction": "ru_kk",
+   "prompt": "зелёный",
+   "answer": "жасыл",
+   "accepted": [
+    "жасыл"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0064_x",
+   "direction": "ru_kk",
+   "prompt": "коричневый",
+   "answer": "қоңыр",
+   "accepted": [
+    "қоңыр"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0065_x",
+   "direction": "ru_kk",
+   "prompt": "серый",
+   "answer": "сұр",
+   "accepted": [
+    "сұр"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0066_x",
+   "direction": "ru_kk",
+   "prompt": "богатый",
+   "answer": "бай",
+   "accepted": [
+    "бай"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0067_x",
+   "direction": "ru_kk",
+   "prompt": "бедный",
+   "answer": "кедей",
+   "accepted": [
+    "кедей"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0068_x",
+   "direction": "ru_kk",
+   "prompt": "быстрый",
+   "answer": "тез",
+   "accepted": [
+    "тез"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0069_x",
+   "direction": "ru_kk",
+   "prompt": "медленный",
+   "answer": "баяу",
+   "accepted": [
+    "баяу"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0070_x",
+   "direction": "ru_kk",
+   "prompt": "длинный",
+   "answer": "ұзақ",
+   "accepted": [
+    "ұзақ"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0071_x",
+   "direction": "ru_kk",
+   "prompt": "короткий",
+   "answer": "қысқа",
+   "accepted": [
+    "қысқа"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0072_x",
+   "direction": "ru_kk",
+   "prompt": "высокий",
+   "answer": "биік",
+   "accepted": [
+    "биік"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0073_x",
+   "direction": "ru_kk",
+   "prompt": "низкий",
+   "answer": "төмен",
+   "accepted": [
+    "төмен"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0074_x",
+   "direction": "ru_kk",
+   "prompt": "толстый",
+   "answer": "қалың",
+   "accepted": [
+    "қалың"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0075_x",
+   "direction": "ru_kk",
+   "prompt": "тонкий",
+   "answer": "жұқа",
+   "accepted": [
+    "жұқа"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0076_x",
+   "direction": "ru_kk",
+   "prompt": "лёгкий",
+   "answer": "жеңіл",
+   "accepted": [
+    "жеңіл"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0077_x",
+   "direction": "ru_kk",
+   "prompt": "тяжёлый",
+   "answer": "ауыр",
+   "accepted": [
+    "ауыр"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0078_x",
+   "direction": "ru_kk",
+   "prompt": "горячий",
+   "answer": "ыстық",
+   "accepted": [
+    "ыстық"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0079_x",
+   "direction": "ru_kk",
+   "prompt": "холодный",
+   "answer": "суық",
+   "accepted": [
+    "суық"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0080_x",
+   "direction": "ru_kk",
+   "prompt": "чистый",
+   "answer": "таза",
+   "accepted": [
+    "таза"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0081_x",
+   "direction": "ru_kk",
+   "prompt": "грязный",
+   "answer": "лас",
+   "accepted": [
+    "лас"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0082_x",
+   "direction": "ru_kk",
+   "prompt": "солёный",
+   "answer": "тұзды",
+   "accepted": [
+    "тұзды"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0083_x",
+   "direction": "ru_kk",
+   "prompt": "горький",
+   "answer": "ащы",
+   "accepted": [
+    "ащы"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "food",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0084_x",
+   "direction": "ru_kk",
+   "prompt": "молодой",
+   "answer": "жас",
+   "accepted": [
+    "жас"
+   ],
+   "pos": "adj",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0085_x",
+   "direction": "ru_kk",
+   "prompt": "книга",
+   "answer": "кітап",
+   "accepted": [
+    "кітап"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0086_x",
+   "direction": "ru_kk",
+   "prompt": "бумага",
+   "answer": "қағаз",
+   "accepted": [
+    "қағаз"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0087_x",
+   "direction": "ru_kk",
+   "prompt": "ручка",
+   "answer": "қалам",
+   "accepted": [
+    "қалам"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "пишущий предмет",
+   "explanation": "қалам = пишущий инструмент → ручка/карандаш."
+  },
+  {
+   "id": "tq_ru_kk_0088_x",
+   "direction": "ru_kk",
+   "prompt": "тетрадь",
+   "answer": "дәптер",
+   "accepted": [
+    "дәптер"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0089_x",
+   "direction": "ru_kk",
+   "prompt": "школа",
+   "answer": "мектеп",
+   "accepted": [
+    "мектеп"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0090_x",
+   "direction": "ru_kk",
+   "prompt": "учитель",
+   "answer": "мұғалім",
+   "accepted": [
+    "мұғалім"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0091_x",
+   "direction": "ru_kk",
+   "prompt": "ученик",
+   "answer": "оқушы",
+   "accepted": [
+    "оқушы"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0092_x",
+   "direction": "ru_kk",
+   "prompt": "врач",
+   "answer": "дәрігер",
+   "accepted": [
+    "дәрігер"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0093_x",
+   "direction": "ru_kk",
+   "prompt": "водитель",
+   "answer": "жүргізуші",
+   "accepted": [
+    "жүргізуші"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0094_x",
+   "direction": "ru_kk",
+   "prompt": "учёный",
+   "answer": "ғалым",
+   "accepted": [
+    "ғалым"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0095_x",
+   "direction": "ru_kk",
+   "prompt": "история",
+   "answer": "тарих",
+   "accepted": [
+    "тарих"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0096_x",
+   "direction": "ru_kk",
+   "prompt": "язык",
+   "answer": "тіл",
+   "accepted": [
+    "тіл"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0097_x",
+   "direction": "ru_kk",
+   "prompt": "слово",
+   "answer": "сөз",
+   "accepted": [
+    "сөз"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0098_x",
+   "direction": "ru_kk",
+   "prompt": "имя",
+   "answer": "есім",
+   "accepted": [
+    "есім"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0099_x",
+   "direction": "ru_kk",
+   "prompt": "вопрос",
+   "answer": "сұрақ",
+   "accepted": [
+    "сұрақ"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0100_x",
+   "direction": "ru_kk",
+   "prompt": "ответ",
+   "answer": "жауап",
+   "accepted": [
+    "жауап"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "grammar",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0101_x",
+   "direction": "ru_kk",
+   "prompt": "идея",
+   "answer": "ой",
+   "accepted": [
+    "ой"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0102_x",
+   "direction": "ru_kk",
+   "prompt": "любовь",
+   "answer": "махаббат",
+   "accepted": [
+    "махаббат"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0103_x",
+   "direction": "ru_kk",
+   "prompt": "дружба",
+   "answer": "достық",
+   "accepted": [
+    "достық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0104_x",
+   "direction": "ru_kk",
+   "prompt": "война",
+   "answer": "соғыс",
+   "accepted": [
+    "соғыс"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0105_x",
+   "direction": "ru_kk",
+   "prompt": "свобода",
+   "answer": "бостандық",
+   "accepted": [
+    "бостандық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0106_x",
+   "direction": "ru_kk",
+   "prompt": "справедливость",
+   "answer": "әділет",
+   "accepted": [
+    "әділет"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0107_x",
+   "direction": "ru_kk",
+   "prompt": "информация",
+   "answer": "ақпарат",
+   "accepted": [
+    "ақпарат"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0108_x",
+   "direction": "ru_kk",
+   "prompt": "знание",
+   "answer": "білім",
+   "accepted": [
+    "білім"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0109_x",
+   "direction": "ru_kk",
+   "prompt": "искусство",
+   "answer": "өнер",
+   "accepted": [
+    "өнер"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0110_x",
+   "direction": "ru_kk",
+   "prompt": "новость",
+   "answer": "жаңалық",
+   "accepted": [
+    "жаңалық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0111_x",
+   "direction": "ru_kk",
+   "prompt": "политика",
+   "answer": "саясат",
+   "accepted": [
+    "саясат"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0112_x",
+   "direction": "ru_kk",
+   "prompt": "здоровье",
+   "answer": "денсаулық",
+   "accepted": [
+    "денсаулық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0113_x",
+   "direction": "ru_kk",
+   "prompt": "болезнь",
+   "answer": "ауру",
+   "accepted": [
+    "ауру"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0114_x",
+   "direction": "ru_kk",
+   "prompt": "лекарство",
+   "answer": "дәрі",
+   "accepted": [
+    "дәрі"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0115_x",
+   "direction": "ru_kk",
+   "prompt": "больница",
+   "answer": "аурухана",
+   "accepted": [
+    "аурухана"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0116_x",
+   "direction": "ru_kk",
+   "prompt": "аптека",
+   "answer": "дәріхана",
+   "accepted": [
+    "дәріхана"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0117_x",
+   "direction": "ru_kk",
+   "prompt": "почта",
+   "answer": "пошта",
+   "accepted": [
+    "пошта"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0118_x",
+   "direction": "ru_kk",
+   "prompt": "деньги",
+   "answer": "ақша",
+   "accepted": [
+    "ақша"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0119_x",
+   "direction": "ru_kk",
+   "prompt": "торговля",
+   "answer": "сауда",
+   "accepted": [
+    "сауда"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0120_x",
+   "direction": "ru_kk",
+   "prompt": "рынок",
+   "answer": "нарық",
+   "accepted": [
+    "нарық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "travel",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0121_x",
+   "direction": "ru_kk",
+   "prompt": "товар",
+   "answer": "тауар",
+   "accepted": [
+    "тауар"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0122_x",
+   "direction": "ru_kk",
+   "prompt": "цена",
+   "answer": "баға",
+   "accepted": [
+    "баға"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0123_x",
+   "direction": "ru_kk",
+   "prompt": "зарплата",
+   "answer": "жалақы",
+   "accepted": [
+    "жалақы"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0124_x",
+   "direction": "ru_kk",
+   "prompt": "налог",
+   "answer": "салық",
+   "accepted": [
+    "салық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0125_x",
+   "direction": "ru_kk",
+   "prompt": "кредит",
+   "answer": "несие",
+   "accepted": [
+    "несие"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0126_x",
+   "direction": "ru_kk",
+   "prompt": "долг",
+   "answer": "қарыз",
+   "accepted": [
+    "қарыз"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0127_x",
+   "direction": "ru_kk",
+   "prompt": "помощь",
+   "answer": "көмек",
+   "accepted": [
+    "көмек"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0128_x",
+   "direction": "ru_kk",
+   "prompt": "подарок",
+   "answer": "сыйлық",
+   "accepted": [
+    "сыйлық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0129_x",
+   "direction": "ru_kk",
+   "prompt": "приз",
+   "answer": "жүлде",
+   "accepted": [
+    "жүлде"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0130_x",
+   "direction": "ru_kk",
+   "prompt": "день",
+   "answer": "күн",
+   "accepted": [
+    "күн"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "время суток (не солнце)",
+   "explanation": "күн = и «день», и «солнце»; контекст «время суток» → день."
+  },
+  {
+   "id": "tq_ru_kk_0131_x",
+   "direction": "ru_kk",
+   "prompt": "месяц",
+   "answer": "ай",
+   "accepted": [
+    "ай"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "время (не луна)",
+   "explanation": "ай = и «месяц», и «луна»; контекст «время» → месяц."
+  },
+  {
+   "id": "tq_ru_kk_0132_x",
+   "direction": "ru_kk",
+   "prompt": "гусь",
+   "answer": "қаз",
+   "accepted": [
+    "қаз"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "птица",
+   "explanation": "қаз = гусь; қазақ = казах (человек)."
+  },
+  {
+   "id": "tq_ru_kk_0133_x",
+   "direction": "ru_kk",
+   "prompt": "мужчина",
+   "answer": "ер",
+   "accepted": [
+    "ер"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "people",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0134_x",
+   "direction": "ru_kk",
+   "prompt": "железо",
+   "answer": "темір",
+   "accepted": [
+    "темір"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "science",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "металл"
+  },
+  {
+   "id": "tq_ru_kk_0135_x",
+   "direction": "ru_kk",
+   "prompt": "рука",
+   "answer": "қол",
+   "accepted": [
+    "қол"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0136_x",
+   "direction": "ru_kk",
+   "prompt": "глаз",
+   "answer": "көз",
+   "accepted": [
+    "көз"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0137_x",
+   "direction": "ru_kk",
+   "prompt": "голова",
+   "answer": "бас",
+   "accepted": [
+    "бас"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0138_x",
+   "direction": "ru_kk",
+   "prompt": "зуб",
+   "answer": "тіс",
+   "accepted": [
+    "тіс"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0139_x",
+   "direction": "ru_kk",
+   "prompt": "рот",
+   "answer": "ауыз",
+   "accepted": [
+    "ауыз"
+   ],
+   "pos": "noun",
+   "difficulty": "hard",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0140_x",
+   "direction": "ru_kk",
+   "prompt": "солнце",
+   "answer": "күн",
+   "accepted": [
+    "күн"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "небесное тело",
+   "explanation": "күн = и «солнце», и «день»; контекст «небесное тело» → күн."
+  },
+  {
+   "id": "tq_ru_kk_0141_x",
+   "direction": "ru_kk",
+   "prompt": "луна",
+   "answer": "ай",
+   "accepted": [
+    "ай"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "nature",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "спутник Земли",
+   "explanation": "ай = и «луна», и «месяц»; контекст «спутник» → ай."
+  },
+  {
+   "id": "tq_ru_kk_0142_x",
+   "direction": "ru_kk",
+   "prompt": "рассвет",
+   "answer": "таң",
+   "accepted": [
+    "таң"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "abstract",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0143_x",
+   "direction": "ru_kk",
+   "prompt": "белка",
+   "answer": "тиін",
+   "accepted": [
+    "тиін"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0144_x",
+   "direction": "ru_kk",
+   "prompt": "медведь",
+   "answer": "аю",
+   "accepted": [
+    "аю"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ],
+   "context": "род. п.: аюдан"
+  },
+  {
+   "id": "tq_ru_kk_0145_x",
+   "direction": "ru_kk",
+   "prompt": "волк",
+   "answer": "қасқыр",
+   "accepted": [
+    "қасқыр"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0146_x",
+   "direction": "ru_kk",
+   "prompt": "лиса",
+   "answer": "түлкі",
+   "accepted": [
+    "түлкі"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0147_x",
+   "direction": "ru_kk",
+   "prompt": "заяц",
+   "answer": "қоян",
+   "accepted": [
+    "қоян"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0148_x",
+   "direction": "ru_kk",
+   "prompt": "мышь",
+   "answer": "тышқан",
+   "accepted": [
+    "тышқан"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0149_x",
+   "direction": "ru_kk",
+   "prompt": "кот",
+   "answer": "мысық",
+   "accepted": [
+    "мысық"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0150_x",
+   "direction": "ru_kk",
+   "prompt": "пёс",
+   "answer": "ит",
+   "accepted": [
+    "ит"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0151_x",
+   "direction": "ru_kk",
+   "prompt": "конь",
+   "answer": "жылқы",
+   "accepted": [
+    "жылқы"
+   ],
+   "pos": "noun",
+   "difficulty": "easy",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0152_x",
+   "direction": "ru_kk",
+   "prompt": "свинья",
+   "answer": "шошқа",
+   "accepted": [
+    "шошқа"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0153_x",
+   "direction": "ru_kk",
+   "prompt": "коза",
+   "answer": "ешкі",
+   "accepted": [
+    "ешкі"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0154_x",
+   "direction": "ru_kk",
+   "prompt": "утка",
+   "answer": "үйрек",
+   "accepted": [
+    "үйрек"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0155_x",
+   "direction": "ru_kk",
+   "prompt": "курица",
+   "answer": "тауық",
+   "accepted": [
+    "тауық"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0156_x",
+   "direction": "ru_kk",
+   "prompt": "петух",
+   "answer": "қораз",
+   "accepted": [
+    "қораз"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "animals",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0157_x",
+   "direction": "ru_kk",
+   "prompt": "волосы",
+   "answer": "шаш",
+   "accepted": [
+    "шаш"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0158_x",
+   "direction": "ru_kk",
+   "prompt": "палец",
+   "answer": "саусақ",
+   "accepted": [
+    "саусақ"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0159_x",
+   "direction": "ru_kk",
+   "prompt": "ухо",
+   "answer": "құлақ",
+   "accepted": [
+    "құлақ"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0160_x",
+   "direction": "ru_kk",
+   "prompt": "сердце",
+   "answer": "жүрек",
+   "accepted": [
+    "жүрек"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0161_x",
+   "direction": "ru_kk",
+   "prompt": "мозг",
+   "answer": "ми",
+   "accepted": [
+    "ми"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0162_x",
+   "direction": "ru_kk",
+   "prompt": "тело",
+   "answer": "дене",
+   "accepted": [
+    "дене"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0163_x",
+   "direction": "ru_kk",
+   "prompt": "лицо",
+   "answer": "жүз",
+   "accepted": [
+    "жүз"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  },
+  {
+   "id": "tq_ru_kk_0164_x",
+   "direction": "ru_kk",
+   "prompt": "шея",
+   "answer": "мойын",
+   "accepted": [
+    "мойын"
+   ],
+   "pos": "noun",
+   "difficulty": "medium",
+   "category": "everyday",
+   "enabled": true,
+   "source_refs": [
+    "editorial-curation"
+   ]
+  }
+ ]
+}
