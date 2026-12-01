@@ -1,0 +1,2151 @@
+{
+  "schema_version": 1,
+  "game": "flag_quiz",
+  "assets": {
+    "flag_ad": {
+      "file": "e954607160abc536.png",
+      "mime": "image/png",
+      "bytes": 3661,
+      "sha256": "e954607160abc536615a9d017f20f49ea4646176663be8b78eea3ff6c11147a3",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ad.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ae": {
+      "file": "e994b473d43d9ff3.png",
+      "mime": "image/png",
+      "bytes": 233,
+      "sha256": "e994b473d43d9ff3a0f57ff5aee33e1f6f14a8cff9744afb1d01a41f4ac482fb",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ae.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_af": {
+      "file": "258457226db521a6.png",
+      "mime": "image/png",
+      "bytes": 9978,
+      "sha256": "258457226db521a691fdfbf1ee99c40617afd7e1df17d2b933bb506465df3dbb",
+      "rights": {
+        "source": "https://flagcdn.com/w320/af.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ag": {
+      "file": "316ed72eb4bf4a15.png",
+      "mime": "image/png",
+      "bytes": 2325,
+      "sha256": "316ed72eb4bf4a158ea9e15def861bc437c78bee1376c6369e12e439fe599f4f",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ag.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_al": {
+      "file": "b05d983a25d34fcf.png",
+      "mime": "image/png",
+      "bytes": 3044,
+      "sha256": "b05d983a25d34fcfe889af7215dc455952224a820ebbe5550816b7739f21eb41",
+      "rights": {
+        "source": "https://flagcdn.com/w320/al.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_am": {
+      "file": "fae27a837e1d6b60.png",
+      "mime": "image/png",
+      "bytes": 198,
+      "sha256": "fae27a837e1d6b6051165758893ef20ad7a84fee204b256dac9ee24ee6549a2f",
+      "rights": {
+        "source": "https://flagcdn.com/w320/am.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ao": {
+      "file": "6dba47759ac48633.png",
+      "mime": "image/png",
+      "bytes": 1581,
+      "sha256": "6dba47759ac486336e502d6f95cdc899335217fbb2d89d4aa32779b743dc7d63",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ao.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ar": {
+      "file": "87eacda2733a09ea.png",
+      "mime": "image/png",
+      "bytes": 1578,
+      "sha256": "87eacda2733a09ea105b232fd6f7e60d7d9b86986b96e5bc014aaa9224e2b25c",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ar.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_at": {
+      "file": "857597f405c46666.png",
+      "mime": "image/png",
+      "bytes": 118,
+      "sha256": "857597f405c4666612b0c65f03489000942e4aaa33aeb3188d80348a8618d3d8",
+      "rights": {
+        "source": "https://flagcdn.com/w320/at.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_au": {
+      "file": "1fc19c0e59a71588.png",
+      "mime": "image/png",
+      "bytes": 1618,
+      "sha256": "1fc19c0e59a7158894e1836da6e6ee545ea4f35f2cf748bee771f1bc3a0e00ce",
+      "rights": {
+        "source": "https://flagcdn.com/w320/au.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_az": {
+      "file": "60f67759cbfb7865.png",
+      "mime": "image/png",
+      "bytes": 706,
+      "sha256": "60f67759cbfb7865eee977e1fccbd9f80bf70fbd50bcaf5715bdef0b426136d1",
+      "rights": {
+        "source": "https://flagcdn.com/w320/az.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ba": {
+      "file": "3bed86392d555a53.png",
+      "mime": "image/png",
+      "bytes": 1197,
+      "sha256": "3bed86392d555a53864a099e9fcb64ca219395373a40350501d438dc856f313d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ba.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bb": {
+      "file": "c447887288e0caa1.png",
+      "mime": "image/png",
+      "bytes": 998,
+      "sha256": "c447887288e0caa1281ee0bfa09fe356c8fc33b3cd6f05b7b4267a94add68d45",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bb.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bd": {
+      "file": "3a432a8b63f4a8db.png",
+      "mime": "image/png",
+      "bytes": 705,
+      "sha256": "3a432a8b63f4a8db9ed1f9a76d73f352127995fc85ef1611a2a26888a679f68e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bd.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_be": {
+      "file": "08f0b3d860476a15.png",
+      "mime": "image/png",
+      "bytes": 292,
+      "sha256": "08f0b3d860476a151ce275cfad1b2066327af09d2b9d186b3a1c7316a2cc59fb",
+      "rights": {
+        "source": "https://flagcdn.com/w320/be.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bf": {
+      "file": "0a62181b0b906bf5.png",
+      "mime": "image/png",
+      "bytes": 598,
+      "sha256": "0a62181b0b906bf5625728098095516c89fff4295cb9c68fb91fb0437e640459",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bf.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bg": {
+      "file": "ed339369c007db47.png",
+      "mime": "image/png",
+      "bytes": 151,
+      "sha256": "ed339369c007db474b651cb409a72dfd5ba5341fc235a9f205057596e9325ef7",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bh": {
+      "file": "9a46617816567a55.png",
+      "mime": "image/png",
+      "bytes": 827,
+      "sha256": "9a46617816567a55ba4af1a4a63f4404f6638617f3b3ee1e86785cbad819510c",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bh.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bi": {
+      "file": "929148d2e1965bde.png",
+      "mime": "image/png",
+      "bytes": 1841,
+      "sha256": "929148d2e1965bde0f4f886ea75e85f92c754cff95c90dcfda3062396ac5a642",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bi.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bj": {
+      "file": "f0e14d86c3180290.png",
+      "mime": "image/png",
+      "bytes": 176,
+      "sha256": "f0e14d86c318029086624a2f73716dabe80dd3f5b0294137a18e5456923f817a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bj.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bn": {
+      "file": "e0189f00aa6f274a.png",
+      "mime": "image/png",
+      "bytes": 3402,
+      "sha256": "e0189f00aa6f274a71cd4333059231ba07a8c374830a4168442fdf72db350836",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bo": {
+      "file": "672eeaeee60756ea.png",
+      "mime": "image/png",
+      "bytes": 3978,
+      "sha256": "672eeaeee60756eaf507a12d3e162cb44b383e5c9dcde924d066c24b65863067",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bo.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_br": {
+      "file": "76f921bcec127a82.png",
+      "mime": "image/png",
+      "bytes": 2619,
+      "sha256": "76f921bcec127a82ac23e7d46eabbe4780c32cbd5447574f984b7e2115ef9750",
+      "rights": {
+        "source": "https://flagcdn.com/w320/br.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bs": {
+      "file": "c463dc5dc8d08a3c.png",
+      "mime": "image/png",
+      "bytes": 735,
+      "sha256": "c463dc5dc8d08a3c29a2e4e4f4db3e03eae79d554a8d1e404052b63c3105478d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bs.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bt": {
+      "file": "3621170e660f8672.png",
+      "mime": "image/png",
+      "bytes": 8230,
+      "sha256": "3621170e660f8672f43f4e1ff0566cff30510401b7a76b0020fc7346feae6757",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bt.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bw": {
+      "file": "76237084b58bbc78.png",
+      "mime": "image/png",
+      "bytes": 199,
+      "sha256": "76237084b58bbc787138064efdc1c2bcc0d7726ae54e4bf3b7971109157b534e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_by": {
+      "file": "8c3a9c08592d182e.png",
+      "mime": "image/png",
+      "bytes": 1717,
+      "sha256": "8c3a9c08592d182e3942fd81d15172d74967951caa2bd5056e8d4e936f403170",
+      "rights": {
+        "source": "https://flagcdn.com/w320/by.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_bz": {
+      "file": "8c256036a97c7736.png",
+      "mime": "image/png",
+      "bytes": 6797,
+      "sha256": "8c256036a97c77365a20af5fe0457aa0498f3c97f6f0eaa96359308d0741d4f9",
+      "rights": {
+        "source": "https://flagcdn.com/w320/bz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ca": {
+      "file": "85490776a6998e47.png",
+      "mime": "image/png",
+      "bytes": 1317,
+      "sha256": "85490776a6998e472e5928719f44ab6e352f5ead15508b6995c931b17053b95a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ca.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cd": {
+      "file": "3e7cdb496f97bb4e.png",
+      "mime": "image/png",
+      "bytes": 1486,
+      "sha256": "3e7cdb496f97bb4e60e520ba482380491a17ab93e7b128f292189305990e5c55",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cd.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cf": {
+      "file": "38f49b8c18c1256a.png",
+      "mime": "image/png",
+      "bytes": 622,
+      "sha256": "38f49b8c18c1256a56f90ec7109cd96cc5cc4cc1ca0f3c7bfef76b42a001e71f",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cf.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cg": {
+      "file": "6a1c164d6d21c528.png",
+      "mime": "image/png",
+      "bytes": 950,
+      "sha256": "6a1c164d6d21c528358687eff89c0504fc3ad2b9c4a52db6dc941568e8474de0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ch": {
+      "file": "5af6c932b78ce18b.png",
+      "mime": "image/png",
+      "bytes": 154,
+      "sha256": "5af6c932b78ce18b0253f516f8f3c74a0e333287e6848e7afc055104065d0693",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ch.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ci": {
+      "file": "146c21d73511b358.png",
+      "mime": "image/png",
+      "bytes": 252,
+      "sha256": "146c21d73511b3581837ec4fd18e6b7d2290e059096ce21f38aed0f79602e290",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ci.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cl": {
+      "file": "7a53172c6a054812.png",
+      "mime": "image/png",
+      "bytes": 561,
+      "sha256": "7a53172c6a054812f58c753d941eda3750bff9cbb383d94de401086899455861",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cl.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cm": {
+      "file": "4f7d72fa71899ebf.png",
+      "mime": "image/png",
+      "bytes": 637,
+      "sha256": "4f7d72fa71899ebfdd8246a6915def2e8b6af672be4f31b2b0d0c80be9d16f4f",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cn": {
+      "file": "19d4b9084307aed2.png",
+      "mime": "image/png",
+      "bytes": 934,
+      "sha256": "19d4b9084307aed2400bdc6c6ab33929c78b5f7cd3b4075758ed9efd0208402c",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_co": {
+      "file": "40753493477508d1.png",
+      "mime": "image/png",
+      "bytes": 231,
+      "sha256": "40753493477508d19ca6323845ce0caf30a8504b4305766e7cf7143a167e2660",
+      "rights": {
+        "source": "https://flagcdn.com/w320/co.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cr": {
+      "file": "36ae69f4ee58d934.png",
+      "mime": "image/png",
+      "bytes": 1665,
+      "sha256": "36ae69f4ee58d934011d526820a860e96b1d110e01c33a7978a23e7554e1eaac",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cu": {
+      "file": "8fe09641cbe379ee.png",
+      "mime": "image/png",
+      "bytes": 1059,
+      "sha256": "8fe09641cbe379eeea7dc21608b0d67f620f8c6d44d82d8afc02158d986ee911",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cu.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cv": {
+      "file": "5a2200d55da0dad7.png",
+      "mime": "image/png",
+      "bytes": 854,
+      "sha256": "5a2200d55da0dad7b4d0ad8e09477565eeb6e7dd68a53708d79aaa8ba2032413",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cv.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cy": {
+      "file": "c99a530b206eb755.png",
+      "mime": "image/png",
+      "bytes": 2010,
+      "sha256": "c99a530b206eb7557e441221f97347f227fef89fb58d749fee5c3fd0df89a1cd",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cy.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_cz": {
+      "file": "bf03e38ae17c8cb6.png",
+      "mime": "image/png",
+      "bytes": 940,
+      "sha256": "bf03e38ae17c8cb68a37a15412d27d82685d9e97156b49e26b1380a554a6a9c5",
+      "rights": {
+        "source": "https://flagcdn.com/w320/cz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_de": {
+      "file": "7fc1961f8730109e.png",
+      "mime": "image/png",
+      "bytes": 151,
+      "sha256": "7fc1961f8730109eebd4569961349dbd39081e3b256007bceda3e5074198b988",
+      "rights": {
+        "source": "https://flagcdn.com/w320/de.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_dj": {
+      "file": "0e8c7ec79c14dffc.png",
+      "mime": "image/png",
+      "bytes": 1474,
+      "sha256": "0e8c7ec79c14dffc479c9292399d9d5b76f679e03eb1a4f092657e9e3f99bfeb",
+      "rights": {
+        "source": "https://flagcdn.com/w320/dj.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_dk": {
+      "file": "c2d1f782feb85e9f.png",
+      "mime": "image/png",
+      "bytes": 292,
+      "sha256": "c2d1f782feb85e9f3a91d02e2518284e523e8d66fe711161ae0eae32051bd17e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/dk.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_dm": {
+      "file": "ff9e738aad3d931b.png",
+      "mime": "image/png",
+      "bytes": 1715,
+      "sha256": "ff9e738aad3d931bdecf8421a8fcf05fe0ad33497dbffb584c0ae179e924bf69",
+      "rights": {
+        "source": "https://flagcdn.com/w320/dm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_do": {
+      "file": "c86f19f5885d5403.png",
+      "mime": "image/png",
+      "bytes": 1658,
+      "sha256": "c86f19f5885d5403b52ee2efaf4064b6a3633cd819d21a00a14d80bbff1076e1",
+      "rights": {
+        "source": "https://flagcdn.com/w320/do.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_dz": {
+      "file": "bb712bea6757af04.png",
+      "mime": "image/png",
+      "bytes": 989,
+      "sha256": "bb712bea6757af0414d80c54aa2336610047c6a7450515713a3895515d873b98",
+      "rights": {
+        "source": "https://flagcdn.com/w320/dz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ec": {
+      "file": "743dae5ece485c1f.png",
+      "mime": "image/png",
+      "bytes": 5052,
+      "sha256": "743dae5ece485c1f4e6d03d1756ab0eb26ddf07947a2a4068e2620912b3dc446",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ec.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ee": {
+      "file": "2253b34cdf1ae595.png",
+      "mime": "image/png",
+      "bytes": 153,
+      "sha256": "2253b34cdf1ae595320f2a1c7347a3cf3ad5ff4fdcff7fcdd6febc9e845a6bbe",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ee.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_eg": {
+      "file": "f722de4a5082c41f.png",
+      "mime": "image/png",
+      "bytes": 1198,
+      "sha256": "f722de4a5082c41f52d74ca00542035c6f463143b9c6901eabd19d807c1fdc6a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/eg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_er": {
+      "file": "893ee3f921c41b40.png",
+      "mime": "image/png",
+      "bytes": 2447,
+      "sha256": "893ee3f921c41b4016cf604efc84e2516fbddf55ef8625f2e454444c61f2cb62",
+      "rights": {
+        "source": "https://flagcdn.com/w320/er.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_es": {
+      "file": "e0433d505c347dd3.png",
+      "mime": "image/png",
+      "bytes": 3281,
+      "sha256": "e0433d505c347dd38f7f538a88fd7729b3e81925a3fe5869de961e2cc45fd178",
+      "rights": {
+        "source": "https://flagcdn.com/w320/es.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_et": {
+      "file": "e8528fff6d7625f5.png",
+      "mime": "image/png",
+      "bytes": 1887,
+      "sha256": "e8528fff6d7625f53337a8f0ea254d94cd052047b01b42743bc7ef4c9f5834d1",
+      "rights": {
+        "source": "https://flagcdn.com/w320/et.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_fi": {
+      "file": "e109f87f56b559b3.png",
+      "mime": "image/png",
+      "bytes": 240,
+      "sha256": "e109f87f56b559b3d4497be214e902a702b4a656852029fa89820d9c249021dc",
+      "rights": {
+        "source": "https://flagcdn.com/w320/fi.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_fj": {
+      "file": "f54d3a4579ccd611.png",
+      "mime": "image/png",
+      "bytes": 3250,
+      "sha256": "f54d3a4579ccd61199dece5c6d30ebcf66aa2bc1f530049770cd76a852fef05a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/fj.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_fm": {
+      "file": "6f8b43f1521b5d17.png",
+      "mime": "image/png",
+      "bytes": 676,
+      "sha256": "6f8b43f1521b5d17b6a002fb5e2fda0b5e01dc4273dd57751ba1f8994fb5250f",
+      "rights": {
+        "source": "https://flagcdn.com/w320/fm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_fr": {
+      "file": "d1bdc5f08a3d7290.png",
+      "mime": "image/png",
+      "bytes": 254,
+      "sha256": "d1bdc5f08a3d7290376cfc0dcd33c9604e1b5e5cbea3143cdc02da85fddf22f5",
+      "rights": {
+        "source": "https://flagcdn.com/w320/fr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ga": {
+      "file": "643f05c0c535edf5.png",
+      "mime": "image/png",
+      "bytes": 161,
+      "sha256": "643f05c0c535edf5421cea976da3e2791bfd7ae62c55f9e224fde8bb5fe11bec",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ga.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gb": {
+      "file": "04cfcfb1f7bd3de0.png",
+      "mime": "image/png",
+      "bytes": 980,
+      "sha256": "04cfcfb1f7bd3de068b5ba5ed7686fa68919a9f070ae5b5664124a51a3f3cd85",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gb.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gd": {
+      "file": "2f9a6659dcc13db4.png",
+      "mime": "image/png",
+      "bytes": 1950,
+      "sha256": "2f9a6659dcc13db435780cbb2da798189fa26a749ea5b2293e46a65dcb8c0feb",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gd.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ge": {
+      "file": "338c009d10cfa656.png",
+      "mime": "image/png",
+      "bytes": 1046,
+      "sha256": "338c009d10cfa656e82eca6a91b7a7319030338ed12913cef03ddec450c1f346",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ge.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gh": {
+      "file": "3c2bcb239412b65f.png",
+      "mime": "image/png",
+      "bytes": 625,
+      "sha256": "3c2bcb239412b65fe32e5753b240d9c54010b7578ec88496d73cc0297a23ce0a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gh.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gm": {
+      "file": "451bcce6f7b33b70.png",
+      "mime": "image/png",
+      "bytes": 248,
+      "sha256": "451bcce6f7b33b703edb13604e42294926f438724eae7c8a5a6fcf2e905677ae",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gn": {
+      "file": "c06a799150afac60.png",
+      "mime": "image/png",
+      "bytes": 253,
+      "sha256": "c06a799150afac602ff20493b8b22210a565ec35b8e75b7c9ff1b9bccf9c13dc",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gq": {
+      "file": "485efa8df3fcc929.png",
+      "mime": "image/png",
+      "bytes": 1923,
+      "sha256": "485efa8df3fcc929b7ee7dce22b2dd328100d6cf8ef97f5c6d3853d69ad6c39d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gq.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gr": {
+      "file": "76e348051d4252b0.png",
+      "mime": "image/png",
+      "bytes": 306,
+      "sha256": "76e348051d4252b06feebb816ba386169600a77fbeff1724645efcd2fa364b46",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gt": {
+      "file": "382d230bfa2a09f6.png",
+      "mime": "image/png",
+      "bytes": 2518,
+      "sha256": "382d230bfa2a09f6860e2cb326f8caa9b6a0de2891e1afd95e72e3b56fe8bdf4",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gt.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gw": {
+      "file": "bcdf999a320f2aae.png",
+      "mime": "image/png",
+      "bytes": 519,
+      "sha256": "bcdf999a320f2aae43a0e784e3393d9735a13e0bca5d926a37702e225787ea02",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_gy": {
+      "file": "de9f48897ade916c.png",
+      "mime": "image/png",
+      "bytes": 1438,
+      "sha256": "de9f48897ade916c766d65cb96778da4fdc960c8951bca40ce3f86b50b0ff6f1",
+      "rights": {
+        "source": "https://flagcdn.com/w320/gy.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_hn": {
+      "file": "55bbaeaa7e01dcb1.png",
+      "mime": "image/png",
+      "bytes": 595,
+      "sha256": "55bbaeaa7e01dcb16cc51944dcd12d008d4ab585a0eeb894463ad29b376d3f23",
+      "rights": {
+        "source": "https://flagcdn.com/w320/hn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_hr": {
+      "file": "7cf079b3e2222623.png",
+      "mime": "image/png",
+      "bytes": 1810,
+      "sha256": "7cf079b3e22226235dd467117f136049f60c6509a8b4cdf6c3c0716e60070bf3",
+      "rights": {
+        "source": "https://flagcdn.com/w320/hr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ht": {
+      "file": "f3d54109852b11e0.png",
+      "mime": "image/png",
+      "bytes": 4481,
+      "sha256": "f3d54109852b11e0b8ea4fdf74d0f7bf14d92348a9e3a6ae8ee2a0a970e40799",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ht.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_hu": {
+      "file": "64f56ea9db403a24.png",
+      "mime": "image/png",
+      "bytes": 199,
+      "sha256": "64f56ea9db403a24f7dd98ea02c4532230339db42a0bbb79a74074af28101bc0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/hu.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_id": {
+      "file": "d2ac1a39ad2d7298.png",
+      "mime": "image/png",
+      "bytes": 146,
+      "sha256": "d2ac1a39ad2d72980fb895ad188b2b40b5287819dd9b3b0feed78311daefa262",
+      "rights": {
+        "source": "https://flagcdn.com/w320/id.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ie": {
+      "file": "55b2d7ca353fa719.png",
+      "mime": "image/png",
+      "bytes": 219,
+      "sha256": "55b2d7ca353fa71962b7be1c230bd7e567fb1ad06d15baa6e849290007639a75",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ie.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_il": {
+      "file": "7eceedb3e274ed48.png",
+      "mime": "image/png",
+      "bytes": 893,
+      "sha256": "7eceedb3e274ed48f38686c24ed5b95e5c42f9b5f99800324a2b9be962c6cbf9",
+      "rights": {
+        "source": "https://flagcdn.com/w320/il.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_in": {
+      "file": "104118179650eb6a.png",
+      "mime": "image/png",
+      "bytes": 1190,
+      "sha256": "104118179650eb6a3217c8a70513ae76e45b8eef4e88ea0a5c68a90e13ab2172",
+      "rights": {
+        "source": "https://flagcdn.com/w320/in.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_iq": {
+      "file": "52970d9a4fb22aa9.png",
+      "mime": "image/png",
+      "bytes": 789,
+      "sha256": "52970d9a4fb22aa9a474e8a2016421638fe8c582fb8a1034a899993d73737955",
+      "rights": {
+        "source": "https://flagcdn.com/w320/iq.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ir": {
+      "file": "eb4dbedf0f3efc14.png",
+      "mime": "image/png",
+      "bytes": 2090,
+      "sha256": "eb4dbedf0f3efc149deef8ac62b2a084d602bfae986150fe4fb79876899b6c12",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ir.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_is": {
+      "file": "49e20da9b264d971.png",
+      "mime": "image/png",
+      "bytes": 330,
+      "sha256": "49e20da9b264d9719bfb766876fe4322837ecc35bb2e737742055a380d9dc697",
+      "rights": {
+        "source": "https://flagcdn.com/w320/is.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_it": {
+      "file": "d50c6434f7f34424.png",
+      "mime": "image/png",
+      "bytes": 253,
+      "sha256": "d50c6434f7f34424dd524d3535cea21725ed72ea66c706d964f0643e91c17227",
+      "rights": {
+        "source": "https://flagcdn.com/w320/it.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_jm": {
+      "file": "e0eec4728090a5da.png",
+      "mime": "image/png",
+      "bytes": 972,
+      "sha256": "e0eec4728090a5dab5ad39c2d9ecb13ef286dc53012e8f5a2c08b1f686cba5c9",
+      "rights": {
+        "source": "https://flagcdn.com/w320/jm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_jo": {
+      "file": "dbe362d340778960.png",
+      "mime": "image/png",
+      "bytes": 658,
+      "sha256": "dbe362d340778960ec61f1e17995be3988971baf7967da243fdd0f170c6d19f2",
+      "rights": {
+        "source": "https://flagcdn.com/w320/jo.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_jp": {
+      "file": "d70de87c9b178bf7.png",
+      "mime": "image/png",
+      "bytes": 932,
+      "sha256": "d70de87c9b178bf7a4ce09478eb8375df20bafa16d50e34b837f471f2daff8e6",
+      "rights": {
+        "source": "https://flagcdn.com/w320/jp.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ke": {
+      "file": "613b6c13837260b8.png",
+      "mime": "image/png",
+      "bytes": 1966,
+      "sha256": "613b6c13837260b85aa891106ae4f424974c438a836734a15b80fd2a26fa90a0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ke.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kg": {
+      "file": "fbab65c54e7b848e.png",
+      "mime": "image/png",
+      "bytes": 3894,
+      "sha256": "fbab65c54e7b848e0345ee0ae2ecc14ff75dd81e723e180cbede2fea4923ad24",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kh": {
+      "file": "3eb3d658681ee24d.png",
+      "mime": "image/png",
+      "bytes": 2613,
+      "sha256": "3eb3d658681ee24d618ec60236bac39ce85f876c106d11de166198ad056c094d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kh.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ki": {
+      "file": "77f9388b9b75a389.png",
+      "mime": "image/png",
+      "bytes": 3711,
+      "sha256": "77f9388b9b75a389946383bc42d3bb45782db433b442c9ea7d796befbb7c6cbf",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ki.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_km": {
+      "file": "5e715743c44a1a74.png",
+      "mime": "image/png",
+      "bytes": 1587,
+      "sha256": "5e715743c44a1a74379649d397ca02a4d0c96064c7a1df9aebab29a90f9146a9",
+      "rights": {
+        "source": "https://flagcdn.com/w320/km.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kn": {
+      "file": "5f33c184bc8c37ea.png",
+      "mime": "image/png",
+      "bytes": 2098,
+      "sha256": "5f33c184bc8c37ea9da424cbcffb68d73596aea096b4b6251a43e08ac9fccb84",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kp": {
+      "file": "b7729a010b8de3c0.png",
+      "mime": "image/png",
+      "bytes": 966,
+      "sha256": "b7729a010b8de3c0b53b68c09dc1703dae2e5dba3078d0000a933f5c670a50b0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kp.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kr": {
+      "file": "64b71f98601acaa3.png",
+      "mime": "image/png",
+      "bytes": 2456,
+      "sha256": "64b71f98601acaa3537ff862a443d9741e68cf143849f2adbae413777a685a07",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kw": {
+      "file": "5a662b1581c275b6.png",
+      "mime": "image/png",
+      "bytes": 527,
+      "sha256": "5a662b1581c275b6f3127e0f5618345ae71c79da47d8404c9f888fc263f07b14",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_kz": {
+      "file": "954b6e51aca27b39.png",
+      "mime": "image/png",
+      "bytes": 2960,
+      "sha256": "954b6e51aca27b39f204f5aa6bfae3f86ef4ba16525833144bcf7e06d1873b95",
+      "rights": {
+        "source": "https://flagcdn.com/w320/kz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_la": {
+      "file": "8d816818bebf50e3.png",
+      "mime": "image/png",
+      "bytes": 666,
+      "sha256": "8d816818bebf50e318119150c5e69853bf03543918c9b1f7209e7b12b103e1dd",
+      "rights": {
+        "source": "https://flagcdn.com/w320/la.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lb": {
+      "file": "73dfa0e4af9272fb.png",
+      "mime": "image/png",
+      "bytes": 1481,
+      "sha256": "73dfa0e4af9272fb7a688c0ebe83c70d3a3762e2b6e8a8a1178a47bc21f9bbf0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lb.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lc": {
+      "file": "6294510c3bfe2cca.png",
+      "mime": "image/png",
+      "bytes": 1552,
+      "sha256": "6294510c3bfe2ccab2f0d306316c73eb324aaf64cd8272e77be1827d4fbe6141",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lc.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_li": {
+      "file": "3562b85042f4ffd5.png",
+      "mime": "image/png",
+      "bytes": 1336,
+      "sha256": "3562b85042f4ffd512e45be83582543004f196d5303f37cb49fa59511be9c227",
+      "rights": {
+        "source": "https://flagcdn.com/w320/li.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lk": {
+      "file": "37f59d49802b94a9.png",
+      "mime": "image/png",
+      "bytes": 3493,
+      "sha256": "37f59d49802b94a9fc63dba0f74b23e2a8caeff1969bdd0af6526861aee5c28b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lk.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lr": {
+      "file": "498255872f347bf4.png",
+      "mime": "image/png",
+      "bytes": 606,
+      "sha256": "498255872f347bf41e63ca83f4323bb16ebb68b71ca1cedc99b9ce2129ac6af0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ls": {
+      "file": "2402a1b5012c8a34.png",
+      "mime": "image/png",
+      "bytes": 1065,
+      "sha256": "2402a1b5012c8a34947c9ab117b71bb47ed587e5726b9ae789a3994dc50513e5",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ls.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lt": {
+      "file": "1146487ae5c3467f.png",
+      "mime": "image/png",
+      "bytes": 151,
+      "sha256": "1146487ae5c3467f355d9f6199ab155a6dba17dc228dfd4fb2e84128616ee415",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lt.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lu": {
+      "file": "03725d27d72ac1dc.png",
+      "mime": "image/png",
+      "bytes": 151,
+      "sha256": "03725d27d72ac1dcbe03dde0fe35f97e26f9b8883b41bf3b92d051c98b603ac4",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lu.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_lv": {
+      "file": "0cc124f49c3d28fb.png",
+      "mime": "image/png",
+      "bytes": 112,
+      "sha256": "0cc124f49c3d28fb02ae46cece1cb2643d51dc406f7f37c5f4911447d87317b0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/lv.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ly": {
+      "file": "577b5112cb17eb3c.png",
+      "mime": "image/png",
+      "bytes": 579,
+      "sha256": "577b5112cb17eb3c36066c0cb77ba16a7983ceba4be39872fcd2c7ea9c5dd701",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ly.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ma": {
+      "file": "0a1f00f3766c4828.png",
+      "mime": "image/png",
+      "bytes": 928,
+      "sha256": "0a1f00f3766c48289f8a5117e06053a16b8af7b4d2d45656b7ea402bd41379e0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ma.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mc": {
+      "file": "6ba9d9b3d362b300.png",
+      "mime": "image/png",
+      "bytes": 124,
+      "sha256": "6ba9d9b3d362b300d03239099f1b07db73a0dd55888766f0acb116b01ffd135f",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mc.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_md": {
+      "file": "56fa6191a71cc860.png",
+      "mime": "image/png",
+      "bytes": 2600,
+      "sha256": "56fa6191a71cc860faf7f1bb29d0f36b281731e5e045ce4e6d2229a1e5a1015e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/md.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_me": {
+      "file": "00e0b38b72d3de4b.png",
+      "mime": "image/png",
+      "bytes": 3618,
+      "sha256": "00e0b38b72d3de4b5f8deaf38f4bc18d2d7b47fe105d51d2edfcb392d944791b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/me.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mg": {
+      "file": "b4d42e0bb0a0bfba.png",
+      "mime": "image/png",
+      "bytes": 266,
+      "sha256": "b4d42e0bb0a0bfba6b038c9c0b9f8f7b99b7a5fb38120fff67a2194d8c572d61",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mh": {
+      "file": "cfa4d5ae2af50bc9.png",
+      "mime": "image/png",
+      "bytes": 2699,
+      "sha256": "cfa4d5ae2af50bc92277db45a700bc37eca1562ad95d98878bc519b42c20bf2b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mh.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mk": {
+      "file": "a60665a66bedb362.png",
+      "mime": "image/png",
+      "bytes": 1613,
+      "sha256": "a60665a66bedb3624350df77a6985feda9cde54308b5c4842f385f8701337b5d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mk.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ml": {
+      "file": "228ce5b2b5f94e6e.png",
+      "mime": "image/png",
+      "bytes": 253,
+      "sha256": "228ce5b2b5f94e6e924e2cebcd00f902995e80c99b766a0832e1537076d70512",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ml.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mm": {
+      "file": "dd488c567d44f011.png",
+      "mime": "image/png",
+      "bytes": 1315,
+      "sha256": "dd488c567d44f011ae5430400afa922a6be6da667bb9c97a7f322bb852b654d0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mn": {
+      "file": "cb20e58f41c6d406.png",
+      "mime": "image/png",
+      "bytes": 796,
+      "sha256": "cb20e58f41c6d40657424a86b348bd0b561c1ea07a25502de832267a9e63c254",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mr": {
+      "file": "140c78fe336898b0.png",
+      "mime": "image/png",
+      "bytes": 1002,
+      "sha256": "140c78fe336898b088ad87245dc06770fe2dd1c341b62500bccc35180c467377",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mt": {
+      "file": "88f0879821d92b51.png",
+      "mime": "image/png",
+      "bytes": 1073,
+      "sha256": "88f0879821d92b51b7bc0202c315a230bb02796ff15c36b20348718fc7714aac",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mt.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mu": {
+      "file": "88297cf562db49d8.png",
+      "mime": "image/png",
+      "bytes": 245,
+      "sha256": "88297cf562db49d8f8f62eac293b5aed03d1157a813fbc19f5b0ec9d1dca57be",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mu.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mv": {
+      "file": "c59855c32b200c9b.png",
+      "mime": "image/png",
+      "bytes": 577,
+      "sha256": "c59855c32b200c9b8e4aeabbbf219a6398aed1242e39f114cd4059285e50894e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mv.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mw": {
+      "file": "dec186a942bb2fcf.png",
+      "mime": "image/png",
+      "bytes": 1467,
+      "sha256": "dec186a942bb2fcf8beb443fbaec1592f342f4e0bf1003fe79c677b8162211a6",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mx": {
+      "file": "7861fd85478121bc.png",
+      "mime": "image/png",
+      "bytes": 3428,
+      "sha256": "7861fd85478121bc9fbffd71e7493ac48b598dfdcdd27cbe5cf05d6e69d6c6f4",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mx.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_my": {
+      "file": "42fb1c832e2282bb.png",
+      "mime": "image/png",
+      "bytes": 1139,
+      "sha256": "42fb1c832e2282bb6173b2bb0acac66218e15c271f7729cafc9b5dba7c7a937d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/my.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_mz": {
+      "file": "efc81923db02f532.png",
+      "mime": "image/png",
+      "bytes": 2298,
+      "sha256": "efc81923db02f5320a2a47b809d037e1630fb52198b09dff5efc280d70b80358",
+      "rights": {
+        "source": "https://flagcdn.com/w320/mz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_na": {
+      "file": "8cc79b7f0c50ca64.png",
+      "mime": "image/png",
+      "bytes": 1896,
+      "sha256": "8cc79b7f0c50ca646a8e80eecfd0dfde06df5c0137c8693f6be49def996e8031",
+      "rights": {
+        "source": "https://flagcdn.com/w320/na.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ne": {
+      "file": "57dd0bd7b0d69b74.png",
+      "mime": "image/png",
+      "bytes": 645,
+      "sha256": "57dd0bd7b0d69b7405a0ead4b756f1f4e4324ddb4276698a34741f20767a23ed",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ne.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ng": {
+      "file": "1a2bb3e3a4ef452c.png",
+      "mime": "image/png",
+      "bytes": 157,
+      "sha256": "1a2bb3e3a4ef452c6211d2b03a31c56d3c5e852ccce689e732505f772adf20e6",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ng.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ni": {
+      "file": "d7cfe40c8ea591db.png",
+      "mime": "image/png",
+      "bytes": 1481,
+      "sha256": "d7cfe40c8ea591dbf66e1a20b07927addbee1a4bdd7026063c1c8665e0feaf93",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ni.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_nl": {
+      "file": "e55319d1fb32c47f.png",
+      "mime": "image/png",
+      "bytes": 153,
+      "sha256": "e55319d1fb32c47f7183cd94b8b9399dffda1b4e4dc25b000d88c59937aa076e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/nl.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_no": {
+      "file": "22a09e44d8121d2a.png",
+      "mime": "image/png",
+      "bytes": 323,
+      "sha256": "22a09e44d8121d2ab152b714d1ecef35da50d5c878f9e3f501699e691cb22aca",
+      "rights": {
+        "source": "https://flagcdn.com/w320/no.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_np": {
+      "file": "9a5663252e37e93c.png",
+      "mime": "image/png",
+      "bytes": 3611,
+      "sha256": "9a5663252e37e93cfda170c71cc88714b7ef9873f7dca5d63acc0acc6a1b0c7d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/np.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_nr": {
+      "file": "5b054aab12bdbba1.png",
+      "mime": "image/png",
+      "bytes": 651,
+      "sha256": "5b054aab12bdbba1bf3f84e2977075c890f27457b9f35f96d02e117c06954773",
+      "rights": {
+        "source": "https://flagcdn.com/w320/nr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_nz": {
+      "file": "198aec3bc9943a34.png",
+      "mime": "image/png",
+      "bytes": 1564,
+      "sha256": "198aec3bc9943a34e9b91d834c143a579a5e2d39c3f06faef02297340272263a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/nz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_om": {
+      "file": "d47d2dd407d80b00.png",
+      "mime": "image/png",
+      "bytes": 831,
+      "sha256": "d47d2dd407d80b00b802277a1446a310cb17fed4cf487dce5eff5e56925b9bfc",
+      "rights": {
+        "source": "https://flagcdn.com/w320/om.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pa": {
+      "file": "a0f3bb1e8c7fe7b3.png",
+      "mime": "image/png",
+      "bytes": 1123,
+      "sha256": "a0f3bb1e8c7fe7b3ba394e40841b10c4ee6e285503af9ae6a658073cb45ce868",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pa.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pe": {
+      "file": "be8e0220fb734dd7.png",
+      "mime": "image/png",
+      "bytes": 172,
+      "sha256": "be8e0220fb734dd74557584007745a046d27bede3bbb252eee23705bac33ae8a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pe.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pg": {
+      "file": "f000db3b5f386ed0.png",
+      "mime": "image/png",
+      "bytes": 2772,
+      "sha256": "f000db3b5f386ed08eab4a5a518b05a3c7c308b6ace4ad5d772230731a2c8945",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ph": {
+      "file": "67c121dcb8132f81.png",
+      "mime": "image/png",
+      "bytes": 1665,
+      "sha256": "67c121dcb8132f817053422535b4dbeb2d3a135ca60b3280589113b71dc35983",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ph.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pk": {
+      "file": "cd047675bbd7b2e1.png",
+      "mime": "image/png",
+      "bytes": 1281,
+      "sha256": "cd047675bbd7b2e1a30125b110ae860cba81c61d7af9329a3e93a188b7b8df19",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pk.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pl": {
+      "file": "c5703c9d89f1d042.png",
+      "mime": "image/png",
+      "bytes": 119,
+      "sha256": "c5703c9d89f1d04249636445d6a5b7304f53138c226219f4f4e43dae6d88ee77",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pl.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ps": {
+      "file": "5626dfa96998c4db.png",
+      "mime": "image/png",
+      "bytes": 689,
+      "sha256": "5626dfa96998c4dbe6c2d9d1aa5c8a9a131682e9e8b4d60bb8ed22e5cc3cb62e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ps.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pt": {
+      "file": "4793b497c24e2cb3.png",
+      "mime": "image/png",
+      "bytes": 4848,
+      "sha256": "4793b497c24e2cb32e725a77656f2d9a4c1812216503bf56cf14c3b9a1ecf872",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pt.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_pw": {
+      "file": "98dd58e606a0da74.png",
+      "mime": "image/png",
+      "bytes": 738,
+      "sha256": "98dd58e606a0da7457d5df2a6675299daa7a87746d29c658f62b0b0ba95ad9a6",
+      "rights": {
+        "source": "https://flagcdn.com/w320/pw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_py": {
+      "file": "82da6faf7281772e.png",
+      "mime": "image/png",
+      "bytes": 1190,
+      "sha256": "82da6faf7281772e7029a42c5e22e72f03a814287487bad6d281ac0619f616d2",
+      "rights": {
+        "source": "https://flagcdn.com/w320/py.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_qa": {
+      "file": "df8a86cabdec4947.png",
+      "mime": "image/png",
+      "bytes": 307,
+      "sha256": "df8a86cabdec4947f34dbe913aa2a82e3832220b2a07e6a136d7a69fadb648c3",
+      "rights": {
+        "source": "https://flagcdn.com/w320/qa.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ro": {
+      "file": "4e90076936377a38.png",
+      "mime": "image/png",
+      "bytes": 253,
+      "sha256": "4e90076936377a380d0746ed0f505d428db6f23aeba5843556f09f0662229bf4",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ro.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_rs": {
+      "file": "ea302324f2b3f389.png",
+      "mime": "image/png",
+      "bytes": 6204,
+      "sha256": "ea302324f2b3f389eae1c8ac389c5602b0bed41cf9122b9e2c2a46f97f6c6859",
+      "rights": {
+        "source": "https://flagcdn.com/w320/rs.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ru": {
+      "file": "9b62fec0e9ba57e5.png",
+      "mime": "image/png",
+      "bytes": 153,
+      "sha256": "9b62fec0e9ba57e5ab292881684834415ec74c202066ec1c59f5dce30b049fb1",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ru.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_rw": {
+      "file": "19b87d7d10105103.png",
+      "mime": "image/png",
+      "bytes": 1180,
+      "sha256": "19b87d7d101051039f6b639451dc33f6573baf08e3f2afd51f2127161784cb00",
+      "rights": {
+        "source": "https://flagcdn.com/w320/rw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sa": {
+      "file": "471e93e6e2be4e1d.png",
+      "mime": "image/png",
+      "bytes": 3003,
+      "sha256": "471e93e6e2be4e1d77cd1dc0103b5edab2e3bbbd09c5ec2a44fbd8f890d7d628",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sa.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sb": {
+      "file": "a9bd5cc58955c2a4.png",
+      "mime": "image/png",
+      "bytes": 1446,
+      "sha256": "a9bd5cc58955c2a4b554999623d3ae695e98afd65f37e3f05ad861f5606cafaa",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sb.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sc": {
+      "file": "5dc11c237d0d83d6.png",
+      "mime": "image/png",
+      "bytes": 1411,
+      "sha256": "5dc11c237d0d83d6d486fe9d6b2bc0e2310f5abafa6c03473f0af298f32aecd2",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sc.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sd": {
+      "file": "d96eab0fed022393.png",
+      "mime": "image/png",
+      "bytes": 744,
+      "sha256": "d96eab0fed022393fedc13c68c17d38e8dbe9681e59012771e5452f53f696b51",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sd.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_se": {
+      "file": "475c1e628d62b218.png",
+      "mime": "image/png",
+      "bytes": 138,
+      "sha256": "475c1e628d62b218b10b7581fec823056789c1d9daf6c01d6e54796fc9256887",
+      "rights": {
+        "source": "https://flagcdn.com/w320/se.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sg": {
+      "file": "da851f78cfbb456c.png",
+      "mime": "image/png",
+      "bytes": 974,
+      "sha256": "da851f78cfbb456cb8167ea09ae37640a0fb2b46afb7d2c32583d5e8e7ab4e89",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_si": {
+      "file": "860baae079d5de98.png",
+      "mime": "image/png",
+      "bytes": 930,
+      "sha256": "860baae079d5de987aac730733180138f041c5be94d88d816249e7cb4ff9b588",
+      "rights": {
+        "source": "https://flagcdn.com/w320/si.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sk": {
+      "file": "2fa0eb5df144cb10.png",
+      "mime": "image/png",
+      "bytes": 1366,
+      "sha256": "2fa0eb5df144cb10540d5db77a496ed43b94f2c017a3835e6df5d68e927fed8c",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sk.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sl": {
+      "file": "55aaeaf251b68322.png",
+      "mime": "image/png",
+      "bytes": 153,
+      "sha256": "55aaeaf251b68322fe09b40e2730a71aa6348b4b8b199c3806e1e440d6caed6b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sl.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sm": {
+      "file": "5689ab83a288be1d.png",
+      "mime": "image/png",
+      "bytes": 7872,
+      "sha256": "5689ab83a288be1d005bf03c645877b075cc8deb8eddd2ebfd2a45f03f30cfa7",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sn": {
+      "file": "19e19258374674dc.png",
+      "mime": "image/png",
+      "bytes": 681,
+      "sha256": "19e19258374674dc157e742b998d91e852c8de801b583e7ed5a7072b509adff7",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_so": {
+      "file": "08866846f04d5b8d.png",
+      "mime": "image/png",
+      "bytes": 664,
+      "sha256": "08866846f04d5b8d8475a2a6f0f94715eafb3e75e127c52a8de9f483244b37ce",
+      "rights": {
+        "source": "https://flagcdn.com/w320/so.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sr": {
+      "file": "63f3c50aede1a50e.png",
+      "mime": "image/png",
+      "bytes": 686,
+      "sha256": "63f3c50aede1a50e127d689644cbd086781396eb4e04c38a460edb9d0e82c533",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ss": {
+      "file": "8955d0cefa196fb8.png",
+      "mime": "image/png",
+      "bytes": 958,
+      "sha256": "8955d0cefa196fb898fa27d3d36bb46130654264df1302cc74c8b6689cf72632",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ss.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_st": {
+      "file": "562b237f0f4ad2ea.png",
+      "mime": "image/png",
+      "bytes": 1077,
+      "sha256": "562b237f0f4ad2eab4e70bacfd0a7178314bbe0848a254da394d781b1124d2b7",
+      "rights": {
+        "source": "https://flagcdn.com/w320/st.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sv": {
+      "file": "495be4c363126809.png",
+      "mime": "image/png",
+      "bytes": 2363,
+      "sha256": "495be4c363126809e371d4766158b998cb3d7b8aa2b7ac1c05627a53cafe7d8b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sv.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sy": {
+      "file": "1c80b64927b93dca.png",
+      "mime": "image/png",
+      "bytes": 743,
+      "sha256": "1c80b64927b93dcae0d2f834a02f0a3e2618d25215c7e5a5c1a0f161ce851ecf",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sy.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_sz": {
+      "file": "012d9aa5c2ebd503.png",
+      "mime": "image/png",
+      "bytes": 2591,
+      "sha256": "012d9aa5c2ebd50321f2b5497216ec1b1bf602c228b636d851e9efe4c29355bb",
+      "rights": {
+        "source": "https://flagcdn.com/w320/sz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_td": {
+      "file": "f8ff7f1510631f80.png",
+      "mime": "image/png",
+      "bytes": 253,
+      "sha256": "f8ff7f1510631f80ba577c2d2ed7684b0ca9dcd359c90d36a65eae3fe668f93a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/td.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tg": {
+      "file": "060e099675b2c457.png",
+      "mime": "image/png",
+      "bytes": 845,
+      "sha256": "060e099675b2c457df98f52ef5615398919c952c5b4ca6f05d5c0d4a969736a4",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tg.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_th": {
+      "file": "3f8d89e49397e7fe.png",
+      "mime": "image/png",
+      "bytes": 172,
+      "sha256": "3f8d89e49397e7feabda4ad18d090c90a66caf9c2f9fd5851c149170d46f36ca",
+      "rights": {
+        "source": "https://flagcdn.com/w320/th.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tj": {
+      "file": "e456408ab5fbd543.png",
+      "mime": "image/png",
+      "bytes": 755,
+      "sha256": "e456408ab5fbd54346cb5ea382126e3d214d57955bf3319b6ec15024c756eb0c",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tj.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tl": {
+      "file": "013e6feae30917ee.png",
+      "mime": "image/png",
+      "bytes": 1305,
+      "sha256": "013e6feae30917eee00e3db320c2e4ab0c67810b1d6ade593dc46f846a5f47b8",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tl.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tm": {
+      "file": "a08891d22521c006.png",
+      "mime": "image/png",
+      "bytes": 7750,
+      "sha256": "a08891d22521c006530644f7b03d369039a9bf69dbf6e117f699994899b00292",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tn": {
+      "file": "f3c57d875c5bf33a.png",
+      "mime": "image/png",
+      "bytes": 1128,
+      "sha256": "f3c57d875c5bf33ae8ebceb9a28700a9397ffba58f1eea5807cd7b7d3bd59f8d",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_to": {
+      "file": "1bb2af7362f2e5eb.png",
+      "mime": "image/png",
+      "bytes": 163,
+      "sha256": "1bb2af7362f2e5eba006dfc79feda3e02a3fb22f1faaabf93fbf2bc3f245e53a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/to.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tr": {
+      "file": "e50ad4feb4f7d0f0.png",
+      "mime": "image/png",
+      "bytes": 947,
+      "sha256": "e50ad4feb4f7d0f03348415bec20ccf61049d3d08968ae175d1c7cb5d98f3a3a",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tr.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tt": {
+      "file": "6059c57cd606cfc0.png",
+      "mime": "image/png",
+      "bytes": 1236,
+      "sha256": "6059c57cd606cfc00effa872ec4e63903482d22d6fb19d6fc2d5a1c8a37dfdfa",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tt.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tv": {
+      "file": "1799c713a2b7cb52.png",
+      "mime": "image/png",
+      "bytes": 1820,
+      "sha256": "1799c713a2b7cb52b2db9b5b0e43e7ccd34c93d2309f3b0a0f9b24828716e793",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tv.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_tz": {
+      "file": "5f1ba542cf0ae3fb.png",
+      "mime": "image/png",
+      "bytes": 1191,
+      "sha256": "5f1ba542cf0ae3fb3927b31116a28a8706947e2cb262f6ef5d8598ca9323dc4b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/tz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ua": {
+      "file": "b7f4d28611b207b8.png",
+      "mime": "image/png",
+      "bytes": 146,
+      "sha256": "b7f4d28611b207b8e713540c104a7f127c1936eb03c1b9cb38de70938ace274b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ua.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ug": {
+      "file": "3b477fd8aa51001c.png",
+      "mime": "image/png",
+      "bytes": 1457,
+      "sha256": "3b477fd8aa51001cb6a9009abb4cc9530fb1536a5fd1d934ce8394ace6488e64",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ug.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_us": {
+      "file": "dcd9384ffc761b24.png",
+      "mime": "image/png",
+      "bytes": 1180,
+      "sha256": "dcd9384ffc761b248e03e7f148e7aea8f662570b6f6db02e27a643c02adf72da",
+      "rights": {
+        "source": "https://flagcdn.com/w320/us.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_uy": {
+      "file": "8426ee6ef53a5566.png",
+      "mime": "image/png",
+      "bytes": 2186,
+      "sha256": "8426ee6ef53a556657950d4b1e3077c79a5f98832585dc3c6f2f1434fa6a99f4",
+      "rights": {
+        "source": "https://flagcdn.com/w320/uy.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_uz": {
+      "file": "74a9b211ccd1a24f.png",
+      "mime": "image/png",
+      "bytes": 566,
+      "sha256": "74a9b211ccd1a24f5b051fb07fbf674d959762e766318146eba11ffc5bff7502",
+      "rights": {
+        "source": "https://flagcdn.com/w320/uz.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_va": {
+      "file": "3e7ac92f9922c1f3.png",
+      "mime": "image/png",
+      "bytes": 7003,
+      "sha256": "3e7ac92f9922c1f3fd5284813e1904e1f803d16cc22f77ec8030b9c3f8efa9a8",
+      "rights": {
+        "source": "https://flagcdn.com/w320/va.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_vc": {
+      "file": "cc4d00048edec815.png",
+      "mime": "image/png",
+      "bytes": 1087,
+      "sha256": "cc4d00048edec815bb32f4aeb35b25bfdb7c4e3af71bc400c3cf151e8e8c736b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/vc.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ve": {
+      "file": "35b149ba7917df51.png",
+      "mime": "image/png",
+      "bytes": 906,
+      "sha256": "35b149ba7917df5108b441fff8b501ac8a5863ad7ad4cc719699745cb1306993",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ve.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_vn": {
+      "file": "6fce5aa6eecb39d8.png",
+      "mime": "image/png",
+      "bytes": 826,
+      "sha256": "6fce5aa6eecb39d8e02f82cef2f7c05134fceccc7243bed1514714933f57d6ec",
+      "rights": {
+        "source": "https://flagcdn.com/w320/vn.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_vu": {
+      "file": "97ab4889aae2a144.png",
+      "mime": "image/png",
+      "bytes": 1682,
+      "sha256": "97ab4889aae2a14485f413f6681dc7da29b27ab8f1c33f5feeb5004f158205d2",
+      "rights": {
+        "source": "https://flagcdn.com/w320/vu.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ws": {
+      "file": "dc0bd9c3bb17dc13.png",
+      "mime": "image/png",
+      "bytes": 699,
+      "sha256": "dc0bd9c3bb17dc13eda55838138b491b658b3f173e9f483a39feecddda98e4a0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ws.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_ye": {
+      "file": "4ba719abbc6adde7.png",
+      "mime": "image/png",
+      "bytes": 153,
+      "sha256": "4ba719abbc6adde7532cd3088b4600609b80ddf61de7842899a9ed6b298e69e0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/ye.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_za": {
+      "file": "8b58481ccfbd2de3.png",
+      "mime": "image/png",
+      "bytes": 982,
+      "sha256": "8b58481ccfbd2de3af3d096b2ec8e2c9ed407b9b6ce81ff64c24f37b6fbdac4b",
+      "rights": {
+        "source": "https://flagcdn.com/w320/za.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_zm": {
+      "file": "c4f0f5d7122ac411.png",
+      "mime": "image/png",
+      "bytes": 1062,
+      "sha256": "c4f0f5d7122ac4115346c95ca4207c710fd427921990252f26b60fdf468fd18e",
+      "rights": {
+        "source": "https://flagcdn.com/w320/zm.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    },
+    "flag_zw": {
+      "file": "d0e113e1dce60631.png",
+      "mime": "image/png",
+      "bytes": 1548,
+      "sha256": "d0e113e1dce6063172ca40a29d2c6d8b352a232dd6a34cd5fffc853725e424e0",
+      "rights": {
+        "source": "https://flagcdn.com/w320/zw.png",
+        "license": "Public domain (Flagpedia / Wikimedia Commons flag images)",
+        "upstream": "https://flagpedia.net"
+      }
+    }
+  }
+}

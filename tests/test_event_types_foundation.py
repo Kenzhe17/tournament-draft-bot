@@ -163,14 +163,16 @@ def test_extension_disabled_by_default():
 async def test_all_supported_ids_and_autocomplete():
     from services import event_games
     from cogs.coin_drop import _event_game_type_autocomplete
-    # 12 legacy + 0 ext.
+    event_types.discover()
+    baseline_ext = len(event_types.extension_ids())
     ids = event_types.all_supported_ids()
-    assert len(ids) == len(event_games.GAME_ORDER) == 12
-    # Регистрируем 15 extension → 27 id > лимита Discord 25.
+    assert len(ids) == len(event_games.GAME_ORDER) + baseline_ext
+    # Регистрируем 15 extension → total > лимита Discord 25.
     for i in range(15):
         event_types.register(_spec(f"zz_ext_{i:02d}"))
     ids = event_types.all_supported_ids()
-    assert len(ids) == 27
+    assert len(ids) == len(event_games.GAME_ORDER) + baseline_ext + 15
+    assert len(ids) > 25
     inter = SimpleNamespace()
     choices = await _event_game_type_autocomplete(inter, "")
     assert len(choices) <= 25

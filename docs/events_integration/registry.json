@@ -5,7 +5,7 @@
   "coordination_branch": "coordination/events-expansion",
   "production_base": "origin/feat/classic-riz3-cv2",
   "foundation_branch": "feat/events-expansion-foundation",
-  "foundation_sha": null,
+  "foundation_sha": "1573723027cbb69def2479a82aff30b00a133adb",
   "contract_path": "docs/EVENT_EXTENSION_CONTRACT.md",
   "audit_branches": {
     "content": "audit/events-content",
@@ -41,11 +41,14 @@
       "media_dir": "content/events/media/anime_frame",
       "test_glob": "tests/test_event_anime_frame*.py",
       "pr": null,
-      "head_sha": null,
+      "head_sha": "913539b83d13f178a402d12a12eb7aa31d6e403a",
       "content_audit": "pending",
       "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 pending",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 2,
@@ -63,11 +66,14 @@
       "media_dir": "content/events/media/movie_frame",
       "test_glob": "tests/test_event_movie_frame*.py",
       "pr": null,
-      "head_sha": null,
+      "head_sha": "400aeea47ed700a08bbc69c5cc5af88698fe803a",
       "content_audit": "pending",
       "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 pending",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 3,
@@ -173,11 +179,14 @@
       "media_dir": "content/events/media/flag_quiz",
       "test_glob": "tests/test_event_flag_quiz*.py",
       "pr": null,
-      "head_sha": null,
+      "head_sha": "75bc7ff6",
       "content_audit": "pending",
       "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 pending",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 8,
@@ -415,11 +424,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_missing_letters*.py",
       "pr": null,
-      "head_sha": null,
+      "head_sha": "6ab451db",
       "content_audit": "pending",
       "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 pending",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 19,
