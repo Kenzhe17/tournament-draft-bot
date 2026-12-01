@@ -15,7 +15,11 @@
     "legacy_games": 12,
     "new_games": 23,
     "supported_games": 35,
-    "discord_choice_limit": 25
+    "discord_choice_limit": 25,
+    "integrated_extensions": 22,
+    "blocked_extensions": 1,
+    "registered_types_target": 35,
+    "registered_types_current": 34
   },
   "legacy_disabled_default": [
     "speed",
@@ -41,12 +45,12 @@
       "media_dir": "content/events/media/anime_frame",
       "test_glob": "tests/test_event_anime_frame*.py",
       "pr": null,
-      "head_sha": "913539b83d13f178a402d12a12eb7aa31d6e403a",
-      "content_audit": "pending",
-      "runtime_audit": "pending",
+      "head_sha": "8087c07d23f8a94b19afaa83ef42056704927a60",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
       "integration_status": "integrated",
       "blockers": [
-        "auditor 25/26 pending",
+        "auditor 25/26 P1 content notes open",
         "E2E Discord smoke pending"
       ]
     },
@@ -67,11 +71,11 @@
       "test_glob": "tests/test_event_movie_frame*.py",
       "pr": null,
       "head_sha": "400aeea47ed700a08bbc69c5cc5af88698fe803a",
-      "content_audit": "pending",
-      "runtime_audit": "pending",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
       "integration_status": "integrated",
       "blockers": [
-        "auditor 25/26 pending",
+        "auditor 25/26 P1 content notes open",
         "E2E Discord smoke pending"
       ]
     },
@@ -91,11 +95,14 @@
       "media_dir": "content/events/media/cartoon_frame",
       "test_glob": "tests/test_event_cartoon_frame*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "7995fee2a5dcf09394c75345713ef77b7b45c539",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 4,
@@ -107,17 +114,21 @@
       "content_kind": "catalog",
       "media_required": false,
       "content_target": "300 entries / >=60 per media type",
-      "expected_branch": "feat/event-plot-guess",
+      "expected_branch": "feat/event-plot-guess-v2",
       "spec_path": "services/event_types/plot_guess.py",
       "catalog_path": "content/events/plot_guess.json",
       "media_dir": null,
       "test_glob": "tests/test_event_plot_guess*.py",
       "pr": null,
-      "head_sha": null,
+      "head_sha": "cda95e37ae66e5f4c0c928c032adbdad4931ad39",
       "content_audit": "pending",
       "runtime_audit": "pending",
       "integration_status": "blocked",
-      "blockers": []
+      "blockers": [
+        "no contract GameSpec/catalog/media found in sprint-2 branches",
+        "worktree feat/event-plot-guess-v2 points at integration HEAD cda95e37",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 5,
@@ -135,11 +146,14 @@
       "media_dir": "content/events/media/character_guess",
       "test_glob": "tests/test_event_character_guess*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "b9660ce59e4bb910e8ded378a9a773c07639ed97",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 6,
@@ -157,11 +171,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_emoji_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "af63f79007da0006f4e0edc19e8267148bc6aa5f",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 7,
@@ -179,12 +196,12 @@
       "media_dir": "content/events/media/flag_quiz",
       "test_glob": "tests/test_event_flag_quiz*.py",
       "pr": null,
-      "head_sha": "75bc7ff6",
-      "content_audit": "pending",
-      "runtime_audit": "pending",
+      "head_sha": "75bc7ff68baa66ba2e247f5e5f5a46035e030087",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
       "integration_status": "integrated",
       "blockers": [
-        "auditor 25/26 pending",
+        "auditor 25/26 P1 content notes open",
         "E2E Discord smoke pending"
       ]
     },
@@ -204,11 +221,14 @@
       "media_dir": "content/events/media/geo_guess",
       "test_glob": "tests/test_event_geo_guess*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "cff4b28f9c532230c5327eb32b492eb9ad63abec",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 9,
@@ -226,11 +246,14 @@
       "media_dir": "content/events/media/outline_quiz",
       "test_glob": "tests/test_event_outline_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "537147bcbad8e80f6fdeec949917cab3d73a3b46",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 10,
@@ -248,11 +271,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_freefire_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "33d9b94d5ddb92999829a5cbd8cb87b50e53f4e4",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 11,
@@ -270,11 +296,14 @@
       "media_dir": "content/events/media/game_guess",
       "test_glob": "tests/test_event_game_guess*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "1557820578fdfefcc7692a36ba2ddc1a25ff298a",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 12,
@@ -286,17 +315,20 @@
       "content_kind": "catalog",
       "media_required": true,
       "content_target": "150 entries / >=30 per category",
-      "expected_branch": "feat/event-logo-quiz",
+      "expected_branch": "feat/event-logo-quiz-contract",
       "spec_path": "services/event_types/logo_quiz.py",
       "catalog_path": "content/events/logo_quiz.json",
       "media_dir": "content/events/media/logo_quiz",
       "test_glob": "tests/test_event_logo_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "de096e9408ee9b10b922a036c59c8c315e69c503",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 13,
@@ -308,17 +340,20 @@
       "content_kind": "procedural",
       "media_required": false,
       "content_target": "12+ generator families / >=10k seed checks",
-      "expected_branch": "feat/event-pattern-quiz",
+      "expected_branch": "feat/event-pattern-quiz-v2",
       "spec_path": "services/event_types/pattern_quiz.py",
       "catalog_path": null,
       "media_dir": null,
       "test_glob": "tests/test_event_pattern_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "f2f5ffb2e1f3e42c716edc1bf93eccfcc2fa5f35",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 14,
@@ -330,17 +365,20 @@
       "content_kind": "catalog",
       "media_required": false,
       "content_target": "200 entries",
-      "expected_branch": "feat/event-odd-one-out",
+      "expected_branch": "feat/event-odd-one-out-v2",
       "spec_path": "services/event_types/odd_one_out.py",
       "catalog_path": "content/events/odd_one_out.json",
       "media_dir": null,
       "test_glob": "tests/test_event_odd_one_out*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "c684dd27525a75d2043b8bc258f9258a8a5cbc23",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 15,
@@ -358,11 +396,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_true_false*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "087a5d99d057374a99c043e219e534eee9477ec5",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 16,
@@ -380,11 +421,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_memory_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "ec82273344cdf673778a2637c36dc6327dc59bb9",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 17,
@@ -396,17 +440,20 @@
       "content_kind": "catalog",
       "media_required": false,
       "content_target": "300 entries",
-      "expected_branch": "feat/event-association-quiz",
+      "expected_branch": "feat/event-association-quiz-v2",
       "spec_path": "services/event_types/association_quiz.py",
       "catalog_path": "content/events/association_quiz.json",
       "media_dir": null,
       "test_glob": "tests/test_event_association_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "ef0d040ae93052dd7c0bb9ea26e846e210748463",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 18,
@@ -424,12 +471,12 @@
       "media_dir": null,
       "test_glob": "tests/test_event_missing_letters*.py",
       "pr": null,
-      "head_sha": "6ab451db",
-      "content_audit": "pending",
-      "runtime_audit": "pending",
+      "head_sha": "6ab451db1a7b77f2a3de688fb1913790eadf353e",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
       "integration_status": "integrated",
       "blockers": [
-        "auditor 25/26 pending",
+        "auditor 25/26 P1 content notes open",
         "E2E Discord smoke pending"
       ]
     },
@@ -449,11 +496,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_speed_typing*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "99533dd24cd3f8f569a443d33f7a0f4a32292168",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 20,
@@ -471,11 +521,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_word_chain*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "70319ba870b64e1ad0f098bbbc001bd84ffeda68",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 21,
@@ -493,11 +546,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_translation_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "fd7435a7159d6c8344ebfdba85c4b70fbba9278c",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 22,
@@ -515,11 +571,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_riddle_quiz*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "9b3c9c7c4c3c89aa9d99f02c6c1632528dfb8253",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     },
     {
       "session": 23,
@@ -537,11 +596,14 @@
       "media_dir": null,
       "test_glob": "tests/test_event_closest_guess*.py",
       "pr": null,
-      "head_sha": null,
-      "content_audit": "pending",
-      "runtime_audit": "pending",
-      "integration_status": "blocked",
-      "blockers": []
+      "head_sha": "82612d19a72ee2799f716f639b7cb462844c4991",
+      "content_audit": "sprint2-reviewed-p1-open",
+      "runtime_audit": "sprint2-pending",
+      "integration_status": "integrated",
+      "blockers": [
+        "auditor 25/26 P1 content notes open",
+        "E2E Discord smoke pending"
+      ]
     }
   ]
 }

@@ -87,7 +87,7 @@ def test_spec_registered_contract():
     assert spec.slowmode is True and spec.item_prize is True
     assert spec.catalog is not None and spec.media is not None
     assert event_types.is_extension("flag_quiz")
-    assert event_types.media_game_ids() == ("flag_quiz",)
+    assert "flag_quiz" in event_types.media_game_ids()
     assert "flag_quiz" in event_types.catalog_game_ids()
     assert event_content.is_catalog_game("flag_quiz")
     assert "flag_quiz" in event_content.catalog_games()

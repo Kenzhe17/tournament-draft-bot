@@ -123,7 +123,7 @@
         "wikipedia:ja:となりのトトロ"
       ],
       "explanation": "Фильм Ghibli 1988 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -152,7 +152,7 @@
         "wikipedia:ja:となりのトトロ"
       ],
       "explanation": "Фильм Ghibli 1988 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -181,7 +181,7 @@
         "wikipedia:ja:もののけ姫"
       ],
       "explanation": "Фильм Ghibli 1997 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -210,7 +210,7 @@
         "wikipedia:ja:もののけ姫"
       ],
       "explanation": "Фильм Ghibli 1997 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -240,7 +240,7 @@
         "wikipedia:ja:ハウルの動く城"
       ],
       "explanation": "Фильм Ghibli 2004 года; варианты «Какла»/«Хаул».",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -270,7 +270,7 @@
         "wikipedia:ja:ハウルの動く城"
       ],
       "explanation": "Фильм Ghibli 2004 года; варианты «Какла»/«Хаул».",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -301,7 +301,7 @@
         "wikipedia:ja:魔女の宅急便"
       ],
       "explanation": "Фильм Ghibli 1989 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -332,7 +332,7 @@
         "wikipedia:ja:魔女の宅急便"
       ],
       "explanation": "Фильм Ghibli 1989 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -361,7 +361,7 @@
         "wikipedia:ja:崖の上のポニョ"
       ],
       "explanation": "Фильм Ghibli 2008 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -390,7 +390,7 @@
         "wikipedia:ja:崖の上のポニョ"
       ],
       "explanation": "Фильм Ghibli 2008 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -419,7 +419,7 @@
         "wikipedia:ja:借りぐらしのアリエッティ"
       ],
       "explanation": "Фильм Ghibli 2010 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -448,7 +448,7 @@
         "wikipedia:ja:借りぐらしのアリエッティ"
       ],
       "explanation": "Фильм Ghibli 2010 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -477,7 +477,7 @@
         "wikipedia:ja:かぐや姫の物語"
       ],
       "explanation": "Фильм Ghibli 2013 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -505,7 +505,7 @@
         "wikipedia:ja:風立ちぬ"
       ],
       "explanation": "Фильм Миядзаки 2013 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -533,7 +533,7 @@
         "wikipedia:ja:火垂るの墓"
       ],
       "explanation": "Фильм Такахаты 1988 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -561,7 +561,7 @@
         "wikipedia:ja:バケモノの子"
       ],
       "explanation": "Фильм Мамору Хосоды 2015 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -588,7 +588,7 @@
         "wikipedia:ja:サマーウォーズ"
       ],
       "explanation": "Фильм Кон 2009 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -616,7 +616,7 @@
         "wikipedia:ja:東京ゴッドファーザーズ"
       ],
       "explanation": "Фильм Сатоси Кон 2003 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -644,7 +644,7 @@
         "wikipedia:ja:パプリカ"
       ],
       "explanation": "Фильм Сатоси Кон 2006 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -670,7 +670,7 @@
         "wikipedia:ja:パーフェクトブルー"
       ],
       "explanation": "Фильм Кон 1997 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -697,7 +697,7 @@
         "wikipedia:ja:千年女優"
       ],
       "explanation": "Фильм Сатоси Кон 2001 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -726,7 +726,7 @@
         "wikipedia:ja:秒速5センチメートル"
       ],
       "explanation": "Фильм Синъяра Кондо 2007 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -753,7 +753,7 @@
         "wikipedia:ja:言の葉の庭"
       ],
       "explanation": "Фильм Макото Синкая 2013 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -781,7 +781,7 @@
         "wikipedia:ja:おおかみこども"
       ],
       "explanation": "Фильм Мамору Хосоды 2012 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -808,7 +808,7 @@
         "wikipedia:ja:未来のミライ"
       ],
       "explanation": "Фильм Мамору Хосоды 2018 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -836,7 +836,7 @@
         "wikipedia:ja:天気の子"
       ],
       "explanation": "Фильм Макото Синкая 2019 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -864,7 +864,7 @@
         "wikipedia:ja:天気の子"
       ],
       "explanation": "Фильм Макото Синкая 2019 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -893,7 +893,7 @@
         "wikipedia:ja:すずめの戸締まり"
       ],
       "explanation": "Фильм Макото Синкая 2022 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -922,7 +922,7 @@
         "wikipedia:ja:すずめの戸締まり"
       ],
       "explanation": "Фильм Макото Синкая 2022 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -950,7 +950,7 @@
         "wikipedia:ja:竜とそばかすの姫"
       ],
       "explanation": "Фильм Хосоды 2021 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -978,7 +978,7 @@
         "wikipedia:ja:竜とそばかすの姫"
       ],
       "explanation": "Фильм Хосоды 2021 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1101,7 +1101,7 @@
         "wikipedia:ja:聲の形"
       ],
       "explanation": "Фильм Кётаро Кисигахары 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1131,7 +1131,7 @@
         "wikipedia:ja:聲の形"
       ],
       "explanation": "Фильм Кётаро Кисигахары 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1161,7 +1161,7 @@
         "wikipedia:ja:思い、憶えてろ"
       ],
       "explanation": "Фильм Синъити Noshiro 2018 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1191,7 +1191,7 @@
         "wikipedia:ja:思い、憶えてろ"
       ],
       "explanation": "Фильм Синъити Noshiro 2018 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1218,7 +1218,7 @@
         "wikipedia:ja:アキラ"
       ],
       "explanation": "Фильм Кацухиро Отомо 1988 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1245,7 +1245,7 @@
         "wikipedia:ja:アキラ"
       ],
       "explanation": "Фильм Кацухиро Отомо 1988 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1273,7 +1273,7 @@
         "wikipedia:ja:攻殻機動隊"
       ],
       "explanation": "Фильм Мамору Осии 1995 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1301,7 +1301,7 @@
         "wikipedia:ja:攻殻機動隊"
       ],
       "explanation": "Фильм Мамору Осии 1995 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1330,7 +1330,7 @@
         "wikipedia:ja:四月は君の嘘"
       ],
       "explanation": "Фильм Синъити Noshiro 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1359,7 +1359,7 @@
         "wikipedia:ja:四月は君の嘘"
       ],
       "explanation": "Фильм Синъити Noshiro 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1386,7 +1386,7 @@
         "wikipedia:ja:プロメア"
       ],
       "explanation": "Фильм Хироёки Имаяси 2019 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1413,7 +1413,7 @@
         "wikipedia:ja:プロメア"
       ],
       "explanation": "Фильм Хироёки Имаяси 2019 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1441,7 +1441,7 @@
         "wikipedia:ja:デビルマン クライシーベイビー"
       ],
       "explanation": "Сериал Netflix 2018 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1469,7 +1469,7 @@
         "wikipedia:ja:デビルマン クライシーベイビー"
       ],
       "explanation": "Сериал Netflix 2018 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1495,7 +1495,7 @@
         "wikipedia:ja:サイバーパンク エッジランナーズ"
       ],
       "explanation": "Аниме-сериал Netflix 2022 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1521,7 +1521,7 @@
         "wikipedia:ja:サイバーパンク エッジランナーズ"
       ],
       "explanation": "Аниме-сериал Netflix 2022 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1549,7 +1549,7 @@
         "wikipedia:ja:コクリコ坂から"
       ],
       "explanation": "Фильм Горо Миядзаки 2011 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1577,7 +1577,7 @@
         "wikipedia:ja:おもひでぽろぽろ"
       ],
       "explanation": "Фильм Такахаты 1991 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1606,7 +1606,7 @@
         "wikipedia:ja:耳をすませば"
       ],
       "explanation": "Фильм Ёсиаки Кавои 1995 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1634,7 +1634,7 @@
         "wikipedia:ja:星を追う子ども"
       ],
       "explanation": "Фильм Мамору Хосоды 2011 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1662,7 +1662,7 @@
         "wikipedia:ja:アーヤと魔女"
       ],
       "explanation": "Фильм Ghibli 2020 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1691,7 +1691,7 @@
         "wikipedia:ja:エヴァンゲリオン新劇場版"
       ],
       "explanation": "Финальный фильм Neon Genesis Evangelion, 1997.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1720,7 +1720,7 @@
         "wikipedia:ja:エヴァンゲリオン新劇場版"
       ],
       "explanation": "Финальный фильм Neon Genesis Evangelion, 1997.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1847,7 +1847,7 @@
         "wikipedia:ja:ドラゴンボール"
       ],
       "explanation": "Сериал Toei 1986–1989.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -1875,7 +1875,7 @@
         "wikipedia:ja:ドラゴンボール"
       ],
       "explanation": "Сериал Toei 1986–1989.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2092,7 +2092,7 @@
         "wikipedia:ja:BORUTO -ボルト-"
       ],
       "explanation": "Сиквел-сериал Pierrot 2017 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2120,7 +2120,7 @@
         "wikipedia:ja:BORUTO -ボルト-"
       ],
       "explanation": "Сиквел-сериал Pierrot 2017 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2533,7 +2533,7 @@
         "wikipedia:ja:ソードアート・オンライン"
       ],
       "explanation": "Сериал A-1 Pictures 2012–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2561,7 +2561,7 @@
         "wikipedia:ja:ソードアート・オンライン"
       ],
       "explanation": "Сериал A-1 Pictures 2012–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2589,7 +2589,7 @@
         "wikipedia:ja:リゼロから始める異世界生活"
       ],
       "explanation": "Сериал White Fox 2016–2025.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2617,7 +2617,7 @@
         "wikipedia:ja:リゼロから始める異世界生活"
       ],
       "explanation": "Сериал White Fox 2016–2025.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2647,7 +2647,7 @@
         "wikipedia:ja:鋼の錬金術師"
       ],
       "explanation": "Сериал Bones 2009–2010 (Братство).",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2677,7 +2677,7 @@
         "wikipedia:ja:鋼の錬金術師"
       ],
       "explanation": "Сериал Bones 2009–2010 (Братство).",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2704,7 +2704,7 @@
         "wikipedia:ja:HUNTER×HUNTER"
       ],
       "explanation": "Сериал Madhouse 2011–2014.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2731,7 +2731,7 @@
         "wikipedia:ja:HUNTER×HUNTER"
       ],
       "explanation": "Сериал Madhouse 2011–2014.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2759,7 +2759,7 @@
         "wikipedia:ja:ワンパンマン"
       ],
       "explanation": "Сериал Madhouse/J.C.Staff 2015–2019.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2787,7 +2787,7 @@
         "wikipedia:ja:ワンパンマン"
       ],
       "explanation": "Сериал Madhouse/J.C.Staff 2015–2019.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2816,7 +2816,7 @@
         "wikipedia:ja:モブサイコ100"
       ],
       "explanation": "Сериал Bones 2016–2022.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2845,7 +2845,7 @@
         "wikipedia:ja:モブサイコ100"
       ],
       "explanation": "Сериал Bones 2016–2022.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2935,7 +2935,7 @@
         "wikipedia:ja:スパイファミリー"
       ],
       "explanation": "Сериал Wit/CLoverWorks 2022–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2963,7 +2963,7 @@
         "wikipedia:ja:スパイファミリー"
       ],
       "explanation": "Сериал Wit/CLoverWorks 2022–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -2993,7 +2993,7 @@
         "wikipedia:ja:葬送のフリーレン"
       ],
       "explanation": "Сериал Madhouse 2023–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3023,7 +3023,7 @@
         "wikipedia:ja:葬送のフリーレン"
       ],
       "explanation": "Сериал Madhouse 2023–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3051,7 +3051,7 @@
         "wikipedia:ja:ヴィンランド・サガ"
       ],
       "explanation": "Сериал Wit/MAPPA 2019–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3079,7 +3079,7 @@
         "wikipedia:ja:ヴィンランド・サガ"
       ],
       "explanation": "Сериал Wit/MAPPA 2019–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3107,7 +3107,7 @@
         "wikipedia:ja:ヴァイオレット・エヴァーガーデン"
       ],
       "explanation": "Сериал Kyoto Animation 2018.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3135,7 +3135,7 @@
         "wikipedia:ja:ヴァイオレット・エヴァーガーデン"
       ],
       "explanation": "Сериал Kyoto Animation 2018.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3162,7 +3162,7 @@
         "wikipedia:ja:カウボーイビバップ"
       ],
       "explanation": "Сериал Sunrise 1998–1999.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3189,7 +3189,7 @@
         "wikipedia:ja:カウボーイビバップ"
       ],
       "explanation": "Сериал Sunrise 1998–1999.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3218,7 +3218,7 @@
         "wikipedia:ja:新世紀エヴァンゲリオン"
       ],
       "explanation": "Сериал Gainax 1995–1996.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3247,7 +3247,7 @@
         "wikipedia:ja:新世紀エヴァンゲリオン"
       ],
       "explanation": "Сериал Gainax 1995–1996.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3274,7 +3274,7 @@
         "wikipedia:ja:ベルセルク"
       ],
       "explanation": "Сериал OLM 1997–1998.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3301,7 +3301,7 @@
         "wikipedia:ja:ベルセルク"
       ],
       "explanation": "Сериал OLM 1997–1998.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3330,7 +3330,7 @@
         "wikipedia:ja:幽☆遊☆白書"
       ],
       "explanation": "Сериал Pierrot 1992–1995.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3359,7 +3359,7 @@
         "wikipedia:ja:るろうに剣心"
       ],
       "explanation": "Сериал studio Deen 1996–1998.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3387,7 +3387,7 @@
         "wikipedia:ja:犬夜叉"
       ],
       "explanation": "Сериал Sunrise 2000–2004.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3415,7 +3415,7 @@
         "wikipedia:ja:犬夜叉"
       ],
       "explanation": "Сериал Sunrise 2000–2004.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3443,7 +3443,7 @@
         "wikipedia:ja:犬夜叉"
       ],
       "explanation": "Сериал Sunrise 2000–2004.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3472,7 +3472,7 @@
         "wikipedia:ja:らんま1/2"
       ],
       "explanation": "Сериал studio Deen/NHK 1989–1997.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3501,7 +3501,7 @@
         "wikipedia:ja:カードキャプターさくら"
       ],
       "explanation": "Сериал Madhouse 1998–2000.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3530,7 +3530,7 @@
         "wikipedia:ja:カードキャプターさくら"
       ],
       "explanation": "Сериал Madhouse 1998–2000.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3655,7 +3655,7 @@
         "wikipedia:ja:ハイキュー!!"
       ],
       "explanation": "Сериал Production I.G 2014–2020.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3682,7 +3682,7 @@
         "wikipedia:ja:スラムダンク"
       ],
       "explanation": "Сериал Toei 1993–1996.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3710,7 +3710,7 @@
         "wikipedia:ja:黒子のバスケ"
       ],
       "explanation": "Сериал DLE 2012–2015.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3737,7 +3737,7 @@
         "wikipedia:ja:キャプテン翼"
       ],
       "explanation": "Сериал 1983–1986.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3766,7 +3766,7 @@
         "wikipedia:ja:名探偵コナン"
       ],
       "explanation": "Сериал TMS с 1996 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3794,7 +3794,7 @@
         "wikipedia:ja:ブラッククローバー"
       ],
       "explanation": "Сериал Pierrot 2017–2021.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3821,7 +3821,7 @@
         "wikipedia:ja:FAIRY TAIL"
       ],
       "explanation": "Сериал Bridge 2009–2019.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3850,7 +3850,7 @@
         "wikipedia:ja:東京喰種トーキョーグール"
       ],
       "explanation": "Сериал Pierrot 2014–2018.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3878,7 +3878,7 @@
         "wikipedia:ja:東京リベンジャーズ"
       ],
       "explanation": "Сериал Liden Films 2021–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3907,7 +3907,7 @@
         "wikipedia:ja:ジョジョの奇妙な冒険"
       ],
       "explanation": "Сериал David Production 2012–2022.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3935,7 +3935,7 @@
         "wikipedia:ja:シュタインズ・ゲート"
       ],
       "explanation": "Сериал White Fox 2011.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3964,7 +3964,7 @@
         "wikipedia:ja:メイドインアビス"
       ],
       "explanation": "Сериал Kinema Citrus 2017.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -3992,7 +3992,7 @@
         "wikipedia:ja:【推しの子】"
       ],
       "explanation": "Сериал Doga Kobo 2023–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4019,7 +4019,7 @@
         "wikipedia:ja:ダンダダン"
       ],
       "explanation": "Сериал Science SARU 2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4048,7 +4048,7 @@
         "wikipedia:ja:俺だけレベルアップな件"
       ],
       "explanation": "Аниме A-1 Pictures 2024 (по манхве).",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4077,7 +4077,7 @@
         "wikipedia:ja:薬屋のひとりごと"
       ],
       "explanation": "Сериал TOHO 2023–2025.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4105,7 +4105,7 @@
         "wikipedia:ja:86―エイティシックス―"
       ],
       "explanation": "Сериал A-1 Pictures 2021–2022.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4133,7 +4133,7 @@
         "wikipedia:ja:ぼっち・ざ・ろっく！"
       ],
       "explanation": "Сериал CloverWorks 2022–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4159,7 +4159,7 @@
         "wikipedia:ja:けいおん！"
       ],
       "explanation": "Сериал Kyoto Animation 2009–2010.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4187,7 +4187,7 @@
         "wikipedia:ja:サムライチャンプルー"
       ],
       "explanation": "Сериал Manglobe 2004–2005.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4214,7 +4214,7 @@
         "wikipedia:ja:MONSTER"
       ],
       "explanation": "Сериал Madhouse 2004–2005.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4240,7 +4240,7 @@
         "wikipedia:ja:銀魂"
       ],
       "explanation": "Сериал Sunrise 2006–2018.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4267,7 +4267,7 @@
         "wikipedia:ja:ブリーチ"
       ],
       "explanation": "Сериал Pierrot 2004–2012.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4294,7 +4294,7 @@
         "wikipedia:ja:ノラガミ"
       ],
       "explanation": "Сериал Bones 2014–2015.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4324,7 +4324,7 @@
         "wikipedia:ja:食戟のソーマ"
       ],
       "explanation": "Сериал J.C.Staff/MADHOUSE 2015–2020.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
@@ -4353,7 +4353,7 @@
         "wikipedia:ja:暗殺教室"
       ],
       "explanation": "Сериал Lerche 2015–2019.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "pending_license",
       "asset": null,
       "media": {
