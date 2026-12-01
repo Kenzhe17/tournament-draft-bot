@@ -166,11 +166,16 @@ async def test_all_supported_ids_and_autocomplete():
     # 12 legacy + 0 ext.
     ids = event_types.all_supported_ids()
     assert len(ids) == len(event_games.GAME_ORDER) == 12
-    # Регистрируем 15 extension → 27 id > лимита Discord 25.
+    # Регистрируем 15 extension → минимум 27 id > лимита Discord 25.
+    # discover() может добавить реальные game-модули ветки — считаем
+    # относительно, не привязываясь к точному числу extension-игр.
     for i in range(15):
         event_types.register(_spec(f"zz_ext_{i:02d}"))
+    event_types.discover()
     ids = event_types.all_supported_ids()
-    assert len(ids) == 27
+    assert len(ids) >= 27
+    assert set(event_games.GAME_ORDER) | {
+        f"zz_ext_{i:02d}" for i in range(15)} <= set(ids)
     inter = SimpleNamespace()
     choices = await _event_game_type_autocomplete(inter, "")
     assert len(choices) <= 25
