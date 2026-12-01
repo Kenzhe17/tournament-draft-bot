@@ -92,15 +92,19 @@ async def _whoami_private_notice(interaction: "discord.Interaction",
                                  text: str) -> None:
     """Приватное уведомление поверх публичного ACK.
 
-    Публичный defer показал «thinking»-заглушку — удаляем её и
-    отправляем ephemeral followup. Удаление best-effort: при сбое
-    остаётся заглушка, но приватное сообщение всё равно доходит.
+    Публичный defer показал «thinking»-заглушку — сначала удаляем
+    её, и только при подтверждённом удалении отправляем ephemeral
+    followup. Если delete не подтверждён, followup НЕ отправляем:
+    после незавершённого публичного defer приватное сообщение рядом
+    с висячей заглушкой вводит в заблуждение — случай логируем.
     """
     try:
         await interaction.delete_original_response()
     except Exception:
-        logger.debug("whoami: thinking-заглушка не удалена",
-                     exc_info=True)
+        logger.warning(
+            "whoami: thinking-заглушка не удалена — приватное "
+            "уведомление пропущено", exc_info=True)
+        return
     try:
         await interaction.followup.send(
             content=replace_emojis(text), ephemeral=True)

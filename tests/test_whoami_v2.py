@@ -336,7 +336,7 @@ class _FakeChannel:
 
 class _FakeInteraction:
     def __init__(self, user_id=USER, guild_id=GUILD, channel=None,
-                 edit_exc=None):
+                 edit_exc=None, delete_exc=None):
         self.user = SimpleNamespace(id=user_id)
         self.guild_id = guild_id
         self.channel = channel if channel is not None else _FakeChannel()
@@ -345,6 +345,7 @@ class _FakeInteraction:
         self.original_edits = []   # edit_original_response kwargs
         self.original_deleted = 0
         self._edit_exc = edit_exc
+        self._delete_exc = delete_exc
 
     async def edit_original_response(self, **kw):
         if self._edit_exc is not None:
@@ -353,6 +354,8 @@ class _FakeInteraction:
         return SimpleNamespace(id=1)
 
     async def delete_original_response(self):
+        if self._delete_exc is not None:
+            raise self._delete_exc
         self.original_deleted += 1
 
 
@@ -562,6 +565,25 @@ async def test_handler_missing_guild_private_only_no_defer(monkeypatch):
     assert kw.get("ephemeral") is True
     assert "только на сервере" in content
     assert inter.channel.sent == [] and inter.followup.sends == []
+
+
+@pytest.mark.asyncio
+async def test_handler_unconfirmed_thinking_delete_skips_followup(
+        monkeypatch):
+    """Регрессия: delete_original_response (thinking) упал →
+    ephemeral followup НЕ отправляется. Висячая публичная
+    заглушка + приватное сообщение = противоречивый UX."""
+    until = datetime.now() + timedelta(hours=2)
+    inter = _FakeInteraction(
+        delete_exc=ConnectionError("delete failed"),
+    )
+    fake_store = _FakeWhoamiStore(claim={"cooldown_until": until})
+    await _run_whoami(inter, monkeypatch, fake_store)
+
+    assert inter.original_deleted == 0        # delete не подтверждён
+    assert inter.followup.sends == []         # followup НЕ ушёл
+    assert inter.original_edits == []         # карточки нет
+    assert inter.channel.sent == []
 
 
 @pytest.mark.asyncio
