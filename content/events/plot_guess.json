@@ -1,0 +1,766 @@
+{
+ "schema_version": 1,
+ "content_version": "kz-2026-12-01.1",
+ "game": "plot_guess",
+ "locale": "ru",
+ "sources": {
+  "src_wikipedia_films": {
+   "url": "https://ru.wikipedia.org/wiki/Список_фильмов",
+   "publisher": "Wikipedia (RU)",
+   "license": "CC BY-SA; used only as factual reference for editorial synopsis",
+   "accessed_at": "2026-12-01",
+   "version": "kz-audience-2026-12-01"
+  },
+  "src_wikipedia_series": {
+   "url": "https://ru.wikipedia.org/wiki/Список_телесериалов",
+   "publisher": "Wikipedia (RU)",
+   "license": "CC BY-SA; used only as factual reference for editorial synopsis",
+   "accessed_at": "2026-12-01",
+   "version": "kz-audience-2026-12-01"
+  },
+  "src_wikipedia_anime": {
+   "url": "https://ru.wikipedia.org/wiki/Список_аниме_сериалов",
+   "publisher": "Wikipedia (RU)",
+   "license": "CC BY-SA; used only as factual reference for editorial synopsis",
+   "accessed_at": "2026-12-01",
+   "version": "kz-audience-2026-12-01"
+  },
+  "src_wikipedia_cartoons": {
+   "url": "https://ru.wikipedia.org/wiki/Список_мультфильмов",
+   "publisher": "Wikipedia (RU)",
+   "license": "CC BY-SA; used only as factual reference for editorial synopsis",
+   "accessed_at": "2026-12-01",
+   "version": "kz-audience-2026-12-01"
+  },
+  "src_wikipedia_games": {
+   "url": "https://ru.wikipedia.org/wiki/Список_компьютерных_игр",
+   "publisher": "Wikipedia (RU)",
+   "license": "CC BY-SA; used only as factual reference for editorial synopsis",
+   "accessed_at": "2026-12-01",
+   "version": "kz-audience-2026-12-01"
+  },
+  "src_imdb": {
+   "url": "https://www.imdb.com/",
+   "publisher": "IMDb",
+   "license": "Factual metadata reference only; no media assets copied",
+   "accessed_at": "2026-12-01",
+   "version": "kz-audience-2026-12-01"
+  }
+ },
+ "audience": "kz_14_22",
+ "entries": [
+  {
+   "id": "pg_1e15d9ce19aaeebb",
+   "work_id": "film_titanic",
+   "question": "Влюблённые из разных сословий знакомятся на первом и последнем рейсе гигантского «непотопляемого» лайнера, который столкнулся с айсбергом.",
+   "answer": "Титаник",
+   "accepted": [
+    "Титаник",
+    "Titanic",
+    "Титаник (фильм)"
+   ],
+   "category": "film",
+   "difficulty": "easy",
+   "year": 1997,
+   "explanation": "Романтическая драма Кэмерона о «Титанике» — лидере кассовых сборов на десятилетия.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_films",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_ba72b8763e765fcd",
+   "work_id": "film_inception",
+   "question": "Вор, похищающий секреты из снов, получает задание внедриться в сознание наследника и внедрить идею — он уже не может отличить сон от реальности.",
+   "answer": "Начало",
+   "accepted": [
+    "Начало",
+    "Inception",
+    "Инсепшн",
+    "Начало (фильм)"
+   ],
+   "category": "film",
+   "difficulty": "easy",
+   "year": 2010,
+   "explanation": "Сноррисоновский триллер Нолана о сне внутри сна — культовый фильм 2010-х.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_films",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_a2d2a4b8e6b5d758",
+   "work_id": "film_interstellar",
+   "question": "Пилот и учёный прорваны сквозь кротовую нору у чёрной дыры, чтобы найти новый дом для человечества, пока на Земле время идёт быстрее.",
+   "answer": "Интерстеллар",
+   "accepted": [
+    "Интерстеллар",
+    "Interstellar",
+    "Интерстеллар (фильм)"
+   ],
+   "category": "film",
+   "difficulty": "easy",
+   "year": 2014,
+   "explanation": "Космическая эпопея Нолана и Хэнкса о любви и времени.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_films",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_1b40d8e849f7b069",
+   "work_id": "film_spider-man-no-way-home",
+   "question": "Три версии Человека-паука из параллельных реальностей объединяются, чтобы остановить злодея, стирающего героев из существования.",
+   "answer": "Человек-паук: Возвращение домой",
+   "accepted": [
+    "Человек-паук: Возвращение домой",
+    "Spider-Man: No Way Home",
+    "Человек-паук 3",
+    "No Way Home"
+   ],
+   "category": "film",
+   "difficulty": "easy",
+   "year": 2021,
+   "explanation": "Третий фильм серии MCU про Человека-паука с Томом Холландом — событие для фанатов всех поколений.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_films",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_1be3e582a9c476dc",
+   "work_id": "film_avatar",
+   "question": "Сотрудник корпорации, управляющей редким минералом на Пандоре, переходит на сторону местных синих гуманоидов и влюбляется в их принцессу.",
+   "answer": "Аватар",
+   "accepted": [
+    "Аватар",
+    "Avatar",
+    "Аватар (фильм)"
+   ],
+   "category": "film",
+   "difficulty": "easy",
+   "year": 2009,
+   "explanation": "Кэмерон, 2009: первый фильм-кинособытие века.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_films",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_9743bff079bd28a0",
+   "work_id": "film_f7",
+   "question": "Команда гонщиков мстит преступному синдикату за гибель их друга, а в финале уходит из города в горы на гонку по крышам — самой известной сцене серии.",
+   "answer": "Форсаж 7",
+   "accepted": [
+    "Форсаж 7",
+    "Fast & Furious 7",
+    "Fast and Furious 7",
+    "Форсаж: Судьба",
+    "Fast & Furious 7 (2015)"
+   ],
+   "category": "film",
+   "difficulty": "medium",
+   "year": 2015,
+   "explanation": "Седьмой фильм франшизы «Форсаж» с Полом Уокером и висячим прыжком со скалы.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_films",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_2fad9ca23269ff27",
+   "work_id": "series_squid-game",
+   "question": "Сотни должников соглашаются на смертельные детские игры с огромными призами, но проигравший выбывает и расстреливается.",
+   "answer": "Игра в кальмара",
+   "accepted": [
+    "Игра в кальмара",
+    "Squid Game",
+    "Кальмар",
+    "Squid Game (сериал)"
+   ],
+   "category": "series",
+   "difficulty": "easy",
+   "year": 2021,
+   "explanation": "Корейский сериал Netflix 2021 года — мировой феномен и самый обсуждаемый сериал десятилетия.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_series",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_a8b4ca1d340b6072",
+   "work_id": "series_stranger-things",
+   "question": "Мальчик бесследно пропадает в Upside Down — мире, где живут демонические твари, и его друзья, полиция и правительство вынуждены его искать.",
+   "answer": "Стрэнджер Тинс",
+   "accepted": [
+    "Стрэнджер Тинс",
+    "Stranger Things",
+    "Очень странные дела",
+    "Stranger Things (сериал)"
+   ],
+   "category": "series",
+   "difficulty": "easy",
+   "year": 2016,
+   "explanation": "Сериал братьев Даффер про 1980-е, Демогоблина и Wifi-роутер как оружие.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_series",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_41f9671672d9cee5",
+   "work_id": "series_money-heist",
+   "question": "Гениальный профессор вербует восемь незнакомцев ограбить Королевский монетный двор, пряча лица красными костюмами и масками Дали.",
+   "answer": "Бумажный дом",
+   "accepted": [
+    "Бумажный дом",
+    "Money Heist",
+    "La casa de papel",
+    "Бумажный дом (сериал)"
+   ],
+   "category": "series",
+   "difficulty": "medium",
+   "year": 2017,
+   "explanation": "Испанский сериал Netflix о Профессоре, Берлине и ограблении Монетного двора.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_series",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_d2d68dc38810472e",
+   "work_id": "series_wednesday",
+   "question": "Готическая школьница из семьи Аддамс расследует серию убийств в Nevermore Academy, скрывая свою сверхъестественную силу.",
+   "answer": "Уэнсдей",
+   "accepted": [
+    "Уэнсдей",
+    "Wednesday",
+    "Wednesday Addams",
+    "Уэнсдей Аддамс"
+   ],
+   "category": "series",
+   "difficulty": "medium",
+   "year": 2022,
+   "explanation": "Спин-офф «Семейки Аддамс» от Тима Бартона с Дженной Ортегой — хит Netflix 2022 года.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_series",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_ea63420ec568d117",
+   "work_id": "series_last-of-us",
+   "question": "Двадцать лет спустя после грибковой эпидемии, превратившей людей в зомби, контрабандист доставляет девочку через разорённую Америку к общине выживших.",
+   "answer": "Последний из нас",
+   "accepted": [
+    "Последний из нас",
+    "The Last of Us",
+    "The Last of Us (сериал)"
+   ],
+   "category": "series",
+   "difficulty": "medium",
+   "year": 2023,
+   "explanation": "Сериал по легендарной игре Naughty Dog — одна из самых дорогих и обсуждаемых новинок HBO.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_series",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_1831b5b036117601",
+   "work_id": "series_slovo-patsana",
+   "question": "Подростки Казани 1980-х проходят путь от дворовых тусовок до воровских банд, пока город переживает перестройку и меняются законы.",
+   "answer": "Слово пацана. Кровь на асфальте",
+   "accepted": [
+    "Слово пацана. Кровь на асфальте",
+    "Слово пацана",
+    "Слово пацана. Кровь на асфальте (сериал)",
+    "Кровь на асфальте"
+   ],
+   "category": "series",
+   "difficulty": "hard",
+   "year": 2023,
+   "explanation": "Сериал по одноимённому фильму Жоры Крыжовникова — культовый хит 2023 года для русскоязычной аудитории.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_series",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_b44dd73d01e15378",
+   "work_id": "anime_naruto",
+   "question": "Парень с лисой внутри тела мечтает стать Хокаге — лидером своей деревни, и идёт к цели через тайные искусства и дружбу.",
+   "answer": "Наруто",
+   "accepted": [
+    "Наруто",
+    "Naruto",
+    "Наруто Удзумаки",
+    "Наруто (аниме)"
+   ],
+   "category": "anime",
+   "difficulty": "easy",
+   "year": 2002,
+   "explanation": "Кисимото, 2002: одно из самых влиятельных сёнэн-ранобэ/аниме века.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_anime",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_26ae8de642100303",
+   "work_id": "anime_one-piece",
+   "question": "Резиновый пират с соломенной шляпой собирает команду и отправляется в море за легендарным королевским сокровищем.",
+   "answer": "Ван-Пис",
+   "accepted": [
+    "Ван-Пис",
+    "One Piece",
+    "Ванпис",
+    "One Piece (аниме)"
+   ],
+   "category": "anime",
+   "difficulty": "easy",
+   "year": 1997,
+   "explanation": "Ода, 1997: самый продаваемый манга-сериал в истории.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_anime",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_92e76f1ff3f3dbf3",
+   "work_id": "anime_pokemon",
+   "question": "Мальчик из города Паллет становится тренером и путешествует по миру, собирая магических существ и сражаясь в лиге чемпионов.",
+   "answer": "Покемон",
+   "accepted": [
+    "Покемон",
+    "Pokémon",
+    "Покемоны",
+    "Покемон (аниме)"
+   ],
+   "category": "anime",
+   "difficulty": "easy",
+   "year": 1997,
+   "explanation": "Аниме-франшиза, с которой выросли миллионы — от Ash Ketchum до Pokémon GO.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_anime",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_203fb859991b03fe",
+   "work_id": "anime_jjk",
+   "question": "Слабый студент, проглотивший проклятый палец, обнаруживает мир магов и сражается с проклятиями особого ранга ради друзей.",
+   "answer": "Магическая битва",
+   "accepted": [
+    "Магическая битва",
+    "Jujutsu Kaisen",
+    "Джудзюцу Кайсен",
+    "JJK"
+   ],
+   "category": "anime",
+   "difficulty": "easy",
+   "year": 2020,
+   "explanation": "Аниме 2020 года по манге Акутами — новый эталон тёмного сёнэн-боевика.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_anime",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_b2762c814cdc71a8",
+   "work_id": "anime_death-note",
+   "question": "Гениальный студент находит тетрадь бога смерти: записанное в ней имя умирает через 40 секунд — и он использует её против преступников.",
+   "answer": "Тетрадь смерти",
+   "accepted": [
+    "Тетрадь смерти",
+    "Death Note",
+    "Death Note (аниме)"
+   ],
+   "category": "anime",
+   "difficulty": "medium",
+   "year": 2006,
+   "explanation": "Оба и Обата, 2006: психологический триллер о гениальном противостоянии.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_anime",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_e72cccf590c4b461",
+   "work_id": "anime_ghost-in-the-shell",
+   "question": "Кибернетический хакер раскрывает заговор, связанный с искусственным интеллектом и памятью людей, в нео-Токио будущего.",
+   "answer": "Призрак в доспехах",
+   "accepted": [
+    "Призрак в доспехах",
+    "Ghost in the Shell",
+    "Ghost in the Shell (фильм)"
+   ],
+   "category": "anime",
+   "difficulty": "hard",
+   "year": 1995,
+   "explanation": "Классика Осиі 1995 года — определившая жанр киберпанк-аниме.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_anime",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_caa19a352992bee8",
+   "work_id": "cartoon_lion-king",
+   "question": "Львёнок, изгнанный из королевства, вырастает в пустыне под песню «Круг жизни» и возвращается свергнуть дядю-узурпатора.",
+   "answer": "Король Лев",
+   "accepted": [
+    "Король Лев",
+    "The Lion King",
+    "Арыстан патшасы",
+    "Король Лев (мультфильм)"
+   ],
+   "category": "cartoon",
+   "difficulty": "easy",
+   "year": 1994,
+   "explanation": "Анимационная классика Disney 1994 года — самый кассовый мультфильм эпохи.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_cartoons",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_ef984ab11375c59e",
+   "work_id": "cartoon_frozen",
+   "question": "Сестра с ледяными силами случайно замораживает королевство вечной зимой — и должна научиться управлять чувствами, чтобы всё спасти.",
+   "answer": "Холодное сердце",
+   "accepted": [
+    "Холодное сердце",
+    "Frozen",
+    "Мұз жүрек",
+    "Холодное сердце (мультфильм)"
+   ],
+   "category": "cartoon",
+   "difficulty": "easy",
+   "year": 2013,
+   "explanation": "Диснеевский хит 2013 года с песней «Let It Go» — хитом всех дискотек.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_cartoons",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_2f980aef2673b757",
+   "work_id": "cartoon_despicable-me",
+   "question": "Бывший злодей, вынужденный воспитывать трёх сирот, пытается украсть луну, но они переписывают его планы добротой.",
+   "answer": "Гадкий я",
+   "accepted": [
+    "Гадкий я",
+    "Despicable Me",
+    "Гадкий я (мультфильм)",
+    "Despicable Me 1"
+   ],
+   "category": "cartoon",
+   "difficulty": "easy",
+   "year": 2010,
+   "explanation": "Illumination 2010 года — начало франшизы о Миньонах.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_cartoons",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_a182cb339807e777",
+   "work_id": "cartoon_shrek",
+   "question": "Огр, живущий в болоте, вынужден сопровождать принцессу к дракону и заодно спасти болото от жадных сказочных персонажей.",
+   "answer": "Шрек",
+   "accepted": [
+    "Шрек",
+    "Shrek",
+    "Шрек (мультфильм)"
+   ],
+   "category": "cartoon",
+   "difficulty": "medium",
+   "year": 2001,
+   "explanation": "DreamWorks 2001 года — перевернувший жанр ожидавших сказок.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_cartoons",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_7112fef73661f784",
+   "work_id": "cartoon_toy-story",
+   "question": "Любимый ковбой-игрушка становится ревнивым и самоуверенным, когда новый космический рейнджер затмевает его славу перед детьми.",
+   "answer": "История игрушек",
+   "accepted": [
+    "История игрушек",
+    "Toy Story",
+    "История игрушек 1",
+    "Toy Story 1"
+   ],
+   "category": "cartoon",
+   "difficulty": "medium",
+   "year": 1995,
+   "explanation": "Первый полностью компьютерный полнометраж Pixar — начало целой эры анимации.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_cartoons",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_8b6e3496b3291fb2",
+   "work_id": "game_minecraft",
+   "question": "Песочница, где игроки добывают блоки, строят бесконечные миры и сражаются с криперами в процедурно генерируемой вселенной.",
+   "answer": "Minecraft",
+   "accepted": [
+    "Minecraft",
+    "Майнкрафт",
+    "Minecraft (игра)"
+   ],
+   "category": "game",
+   "difficulty": "easy",
+   "year": 2011,
+   "explanation": "Игра-бестселлер всех времён: только в Minecraft играли сотни миллионов человек.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_d5c217c1ccaf4872",
+   "work_id": "game_brawl-stars",
+   "question": "Мобильная арена с быстрыми боями 3 на 3 и героями со спецспособностями — один из самых популярных мобильных шутеров в мире.",
+   "answer": "Brawl Stars",
+   "accepted": [
+    "Brawl Stars",
+    "Бравл Старс",
+    "Бравл"
+   ],
+   "category": "game",
+   "difficulty": "easy",
+   "year": 2018,
+   "explanation": "Суперъячейка от Supercell — игроки в СНГ знают её по турнирам и стримам.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_d50530b1c1e1c36a",
+   "work_id": "game_mlbb",
+   "question": "Мобильная MOBA с героями-легендами, где две команды по пять игроков уничтожают вражеский кристалл на трёх линиях.",
+   "answer": "Mobile Legends: Bang Bang",
+   "accepted": [
+    "Mobile Legends: Bang Bang",
+    "Mobile Legends",
+    "MLBB",
+    "Мобайл Легендс"
+   ],
+   "category": "game",
+   "difficulty": "easy",
+   "year": 2016,
+   "explanation": "Одна из самых играемых мобильных игр планеты — MOBA-легенда Юго-Восточной Азии и СНГ.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_4965074673a3fc05",
+   "work_id": "game_roblox",
+   "question": "Платформа, где миллионы игроков создают и запускают собственные игры — от симуляторов до ролевых миров и хорроров.",
+   "answer": "Roblox",
+   "accepted": [
+    "Roblox",
+    "Роблокс",
+    "Роблокс (игра)"
+   ],
+   "category": "game",
+   "difficulty": "easy",
+   "year": 2006,
+   "explanation": "Платформа UGC, на которой выросло целое поколение геймеров.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_a33caa1d1737320d",
+   "work_id": "game_gta-v",
+   "question": "Три преступника — уставший грабитель, молодой наркоман и ветеран — планируют дерзкие ограбления в вымышленном Лос-Сантосе.",
+   "answer": "Grand Theft Auto V",
+   "accepted": [
+    "Grand Theft Auto V",
+    "GTA V",
+    "ГТА 5",
+    "ГТА",
+    "GTA5",
+    "Гранд Тефт Авто"
+   ],
+   "category": "game",
+   "difficulty": "medium",
+   "year": 2013,
+   "explanation": "Криминальная сага Rockstar о Треворе, Майкле и Фрэнке — одна из самых продаваемых игр в истории.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_a4a3a5801ed5dc80",
+   "work_id": "game_among-us",
+   "question": "Космический экипаж чинит корабль, но среди них скрывается предатель — его нужно вычислить голосованием, пока тревога не убила всех.",
+   "answer": "Among Us",
+   "accepted": [
+    "Among Us",
+    "Амонг Ас",
+    "Амонг",
+    "Амонг Ас (игра)"
+   ],
+   "category": "game",
+   "difficulty": "medium",
+   "year": 2018,
+   "explanation": "Инди-хит InnerSloth, взорвавший чаты и мемы в 2020–2021 годах.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "pg_b971de3221ca2e7f",
+   "work_id": "game_dota-2",
+   "question": "Культовая MOBA от Valve: пять игроков каждой команды уничтожают вражеский трон, прокачивая героя по трём линиям и лесу.",
+   "answer": "Dota 2",
+   "accepted": [
+    "Dota 2",
+    "Дота 2",
+    "Defense of the Ancients 2",
+    "Дота"
+   ],
+   "category": "game",
+   "difficulty": "hard",
+   "year": 2013,
+   "explanation": "Десятилетиями удерживает статус самой сложной и любимой MOBA у киберспортивной аудитории.",
+   "enabled": true,
+   "source_refs": [
+    "src_wikipedia_games",
+    "src_imdb"
+   ],
+   "source_version": "kz-audience-2026-12-01",
+   "origin": "editorial",
+   "review_status": "editorial_reviewed"
+  }
+ ]
+}
