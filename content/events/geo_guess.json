@@ -1,0 +1,3737 @@
+{
+  "schema_version": 1,
+  "content_version": "2026-11-30.1",
+  "locale": "ru",
+  "game": "geo_guess",
+  "source_note": "GeoGuess draft catalog: place names/aliases are editorial; media assets are intentionally absent until licensed, EXIF-stripped photos with verified geolocation are added. Disabled entries must not be enabled without media rights.",
+  "entries": [
+    {
+      "id": "geo_ee4e576aa8b45748",
+      "mode": "country",
+      "answer": "Россия",
+      "accepted": [
+        "Россия",
+        "Russia",
+        "Ресей",
+        "Rossiya",
+        "Russian Federation"
+      ],
+      "country_code": "RU",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "Крупнейшая страна мира",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3fc0a74eae6ecfc5",
+      "mode": "country",
+      "answer": "Казахстан",
+      "accepted": [
+        "Казахстан",
+        "Kazakhstan",
+        "Қазақстан",
+        "Qazaqstan"
+      ],
+      "country_code": "KZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "Крупнейшая страна Центральной Азии",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_801b570880b72f2a",
+      "mode": "country",
+      "answer": "Украина",
+      "accepted": [
+        "Украина",
+        "Ukraine",
+        "Україна",
+        "Ukraina"
+      ],
+      "country_code": "UA",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1439406006533096",
+      "mode": "country",
+      "answer": "Беларусь",
+      "accepted": [
+        "Беларусь",
+        "Belarus",
+        "Byelorussia"
+      ],
+      "country_code": "BY",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1d43a75747834bf5",
+      "mode": "country",
+      "answer": "Узбекистан",
+      "accepted": [
+        "Узбекистан",
+        "Uzbekistan",
+        "Ўзбекистон",
+        "O‘zbekiston"
+      ],
+      "country_code": "UZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_4dd059d1d92e18e0",
+      "mode": "country",
+      "answer": "Кыргызстан",
+      "accepted": [
+        "Кыргызстан",
+        "Kyrgyzstan",
+        "Кыргызская Республика"
+      ],
+      "country_code": "KG",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_05d7099a38be2f57",
+      "mode": "country",
+      "answer": "Таджикистан",
+      "accepted": [
+        "Таджикистан",
+        "Tajikistan",
+        "Тоҷикистон",
+        "Tojikiston"
+      ],
+      "country_code": "TJ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3f0cc7838a22ac90",
+      "mode": "country",
+      "answer": "Туркменистан",
+      "accepted": [
+        "Туркменистан",
+        "Turkmenistan",
+        "Turkmenia"
+      ],
+      "country_code": "TM",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6dc44fc06333d56c",
+      "mode": "country",
+      "answer": "Азербайджан",
+      "accepted": [
+        "Азербайджан",
+        "Azerbaijan",
+        "Azərbaycan",
+        "Azarbaycan"
+      ],
+      "country_code": "AZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_0a6b9cdbe578a235",
+      "mode": "country",
+      "answer": "Армения",
+      "accepted": [
+        "Армения",
+        "Armenia",
+        "Հայաստան",
+        "Hayastan"
+      ],
+      "country_code": "AM",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_fcde2dc5afc7348a",
+      "mode": "country",
+      "answer": "Грузия",
+      "accepted": [
+        "Грузия",
+        "Georgia",
+        "საქართველო",
+        "Sakartvelo"
+      ],
+      "country_code": "GE",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_d2a64e81c91e4caf",
+      "mode": "country",
+      "answer": "Молдова",
+      "accepted": [
+        "Молдова",
+        "Moldova",
+        "Молдавия",
+        "Moldavia"
+      ],
+      "country_code": "MD",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_30f2923c5f1417cb",
+      "mode": "city",
+      "answer": "Астана",
+      "accepted": [
+        "Астана",
+        "Astana",
+        "Нур-Султан",
+        "Nur-Sultan",
+        "Нұр-Сұлтан"
+      ],
+      "country_code": "KZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Казахстана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_b3e95462783d0b63",
+      "mode": "city",
+      "answer": "Алматы",
+      "accepted": [
+        "Алматы",
+        "Almaty",
+        "Алма-Ата",
+        "Alma-Ata"
+      ],
+      "country_code": "KZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Бывшая столица Казахстана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_72b9c34e529348bb",
+      "mode": "city",
+      "answer": "Шымкент",
+      "accepted": [
+        "Шымкент",
+        "Shymkent"
+      ],
+      "country_code": "KZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_a119db9f312192d8",
+      "mode": "city",
+      "answer": "Караганда",
+      "accepted": [
+        "Караганда",
+        "Karaganda",
+        "Қарағанды",
+        "Qaraghandy"
+      ],
+      "country_code": "KZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Промышленный город в центре Казахстана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_7b74af9a4fcad027",
+      "mode": "city",
+      "answer": "Москва",
+      "accepted": [
+        "Москва",
+        "Moscow",
+        "Мәскеу",
+        "Maskau"
+      ],
+      "country_code": "RU",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица России",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_8678ce2828512467",
+      "mode": "city",
+      "answer": "Санкт-Петербург",
+      "accepted": [
+        "Санкт-Петербург",
+        "Saint Petersburg",
+        "St Petersburg",
+        "Питер",
+        "СПб",
+        "Peterburg"
+      ],
+      "country_code": "RU",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_767b43b2ad3925f8",
+      "mode": "city",
+      "answer": "Новосибирск",
+      "accepted": [
+        "Новосибирск",
+        "Novosibirsk"
+      ],
+      "country_code": "RU",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9a465dde1da59325",
+      "mode": "city",
+      "answer": "Казань",
+      "accepted": [
+        "Казань",
+        "Kazan"
+      ],
+      "country_code": "RU",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_37a31b5749ace932",
+      "mode": "city",
+      "answer": "Екатеринбург",
+      "accepted": [
+        "Екатеринбург",
+        "Yekaterinburg",
+        "Ekaterinburg"
+      ],
+      "country_code": "RU",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9925613d3e341ec3",
+      "mode": "city",
+      "answer": "Киев",
+      "accepted": [
+        "Киев",
+        "Kyiv",
+        "Kiev",
+        "Київ"
+      ],
+      "country_code": "UA",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Украины",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_847c14da5fd24dad",
+      "mode": "city",
+      "answer": "Харьков",
+      "accepted": [
+        "Харьков",
+        "Kharkiv",
+        "Харків"
+      ],
+      "country_code": "UA",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_4c80cd8838db6152",
+      "mode": "city",
+      "answer": "Одесса",
+      "accepted": [
+        "Одесса",
+        "Odesa",
+        "Odessa",
+        "Одеса"
+      ],
+      "country_code": "UA",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_2150959f3d72c19c",
+      "mode": "city",
+      "answer": "Минск",
+      "accepted": [
+        "Минск",
+        "Minsk",
+        "Мінск"
+      ],
+      "country_code": "BY",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Беларуси",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_41b0e24403d5e1c7",
+      "mode": "city",
+      "answer": "Брест",
+      "accepted": [
+        "Брест",
+        "Brest",
+        "Брэст"
+      ],
+      "country_code": "BY",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_c590e0561d0ea59c",
+      "mode": "city",
+      "answer": "Ташкент",
+      "accepted": [
+        "Ташкент",
+        "Tashkent",
+        "Тошкент"
+      ],
+      "country_code": "UZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Узбекистана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_a591f4846f1b9d95",
+      "mode": "city",
+      "answer": "Самарканд",
+      "accepted": [
+        "Самарканд",
+        "Samarkand",
+        "Samarqand",
+        "Самарқанд"
+      ],
+      "country_code": "UZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_26009d9e5ae802a4",
+      "mode": "city",
+      "answer": "Бухара",
+      "accepted": [
+        "Бухара",
+        "Bukhara",
+        "Buxoro",
+        "Бухоро"
+      ],
+      "country_code": "UZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_5369bb2e030b7540",
+      "mode": "city",
+      "answer": "Бишкек",
+      "accepted": [
+        "Бишкек",
+        "Bishkek",
+        "Фрунзе",
+        "Frunze"
+      ],
+      "country_code": "KG",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Кыргызстана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_55683b122207cf58",
+      "mode": "city",
+      "answer": "Ош",
+      "accepted": [
+        "Ош",
+        "Osh"
+      ],
+      "country_code": "KG",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_76fd65613e1062dc",
+      "mode": "city",
+      "answer": "Душанбе",
+      "accepted": [
+        "Душанбе",
+        "Dushanbe"
+      ],
+      "country_code": "TJ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Таджикистана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_ef2c0e7b21e70726",
+      "mode": "city",
+      "answer": "Ашхабад",
+      "accepted": [
+        "Ашхабад",
+        "Ashgabat",
+        "Ashabat"
+      ],
+      "country_code": "TM",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Туркменистана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6ad548e5a3e43b07",
+      "mode": "city",
+      "answer": "Баку",
+      "accepted": [
+        "Баку",
+        "Baku",
+        "Бакау"
+      ],
+      "country_code": "AZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Азербайджана",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_c4289b1ff5960e7f",
+      "mode": "city",
+      "answer": "Гянджа",
+      "accepted": [
+        "Гянджа",
+        "Ganja",
+        "Gəncə"
+      ],
+      "country_code": "AZ",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_602f01ca83101a46",
+      "mode": "city",
+      "answer": "Ереван",
+      "accepted": [
+        "Ереван",
+        "Yerevan",
+        "Երևան"
+      ],
+      "country_code": "AM",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Армении",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f0845697107be77f",
+      "mode": "city",
+      "answer": "Гюмри",
+      "accepted": [
+        "Гюмри",
+        "Gyumri",
+        "Кумайри"
+      ],
+      "country_code": "AM",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_039c2af234681f88",
+      "mode": "city",
+      "answer": "Тбилиси",
+      "accepted": [
+        "Тбилиси",
+        "Tbilisi",
+        "თბილისი"
+      ],
+      "country_code": "GE",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Грузии",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9674cd770818498b",
+      "mode": "city",
+      "answer": "Батуми",
+      "accepted": [
+        "Батуми",
+        "Batumi",
+        "ბათუმი"
+      ],
+      "country_code": "GE",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_c9e9b4dce9cdef8f",
+      "mode": "city",
+      "answer": "Кишинёв",
+      "accepted": [
+        "Кишинёв",
+        "Chișinău",
+        "Chisinau",
+        "Кишинэу"
+      ],
+      "country_code": "MD",
+      "region": "cis",
+      "category": "cis",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Молдовы",
+      "explanation": "Город региона «СНГ».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9538ad65fc74e52e",
+      "mode": "country",
+      "answer": "Франция",
+      "accepted": [
+        "Франция",
+        "France",
+        "Frankreich",
+        "Francia"
+      ],
+      "country_code": "FR",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_b72fe681bdec438b",
+      "mode": "country",
+      "answer": "Германия",
+      "accepted": [
+        "Германия",
+        "Germany",
+        "Deutschland"
+      ],
+      "country_code": "DE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_47b884eb8df0f255",
+      "mode": "country",
+      "answer": "Италия",
+      "accepted": [
+        "Италия",
+        "Italy",
+        "Italia"
+      ],
+      "country_code": "IT",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_811e2f89ef8adbc0",
+      "mode": "country",
+      "answer": "Испания",
+      "accepted": [
+        "Испания",
+        "Spain",
+        "España"
+      ],
+      "country_code": "ES",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_eec984f51915299d",
+      "mode": "country",
+      "answer": "Португалия",
+      "accepted": [
+        "Португалия",
+        "Portugal"
+      ],
+      "country_code": "PT",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_49da53893885b4ec",
+      "mode": "country",
+      "answer": "Великобритания",
+      "accepted": [
+        "Великобритания",
+        "United Kingdom",
+        "UK",
+        "Britain"
+      ],
+      "country_code": "GB",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_fc9296edf1fe1e93",
+      "mode": "country",
+      "answer": "Ирландия",
+      "accepted": [
+        "Ирландия",
+        "Ireland",
+        "Éire"
+      ],
+      "country_code": "IE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9dd31eafa1198cfb",
+      "mode": "country",
+      "answer": "Нидерланды",
+      "accepted": [
+        "Нидерланды",
+        "Netherlands",
+        "Holland",
+        "Nederland",
+        "Нідерланди"
+      ],
+      "country_code": "NL",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_7e5d57a4cefb195e",
+      "mode": "country",
+      "answer": "Бельгия",
+      "accepted": [
+        "Бельгия",
+        "Belgium",
+        "België",
+        "Belgique"
+      ],
+      "country_code": "BE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_bf4c086721c62be9",
+      "mode": "country",
+      "answer": "Швейцария",
+      "accepted": [
+        "Швейцария",
+        "Switzerland",
+        "Schweiz",
+        "Suisse",
+        "Svizzera"
+      ],
+      "country_code": "CH",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9e3d025d6e091b0e",
+      "mode": "country",
+      "answer": "Австрия",
+      "accepted": [
+        "Австрия",
+        "Austria",
+        "Österreich"
+      ],
+      "country_code": "AT",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_d08de9ef0a3cf8b0",
+      "mode": "country",
+      "answer": "Швеция",
+      "accepted": [
+        "Швеция",
+        "Sweden",
+        "Sverige"
+      ],
+      "country_code": "SE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f54aab87403cad2c",
+      "mode": "country",
+      "answer": "Норвегия",
+      "accepted": [
+        "Норвегия",
+        "Norway",
+        "Norge",
+        "Norvegia"
+      ],
+      "country_code": "NO",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_2da80d2e7e649cba",
+      "mode": "country",
+      "answer": "Дания",
+      "accepted": [
+        "Дания",
+        "Denmark",
+        "Danmark"
+      ],
+      "country_code": "DK",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3d67382fa050483a",
+      "mode": "country",
+      "answer": "Финляндия",
+      "accepted": [
+        "Финляндия",
+        "Finland",
+        "Suomi"
+      ],
+      "country_code": "FI",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_54532794da3ee9b7",
+      "mode": "country",
+      "answer": "Исландия",
+      "accepted": [
+        "Исландия",
+        "Iceland",
+        "Ísland"
+      ],
+      "country_code": "IS",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9aafa2a561ce9731",
+      "mode": "country",
+      "answer": "Польша",
+      "accepted": [
+        "Польша",
+        "Poland",
+        "Polska"
+      ],
+      "country_code": "PL",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_70213393fbedd5fd",
+      "mode": "country",
+      "answer": "Чехия",
+      "accepted": [
+        "Чехия",
+        "Czechia",
+        "Czech Republic",
+        "Česko"
+      ],
+      "country_code": "CZ",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3ea72f131aa1cdd0",
+      "mode": "country",
+      "answer": "Румыния",
+      "accepted": [
+        "Румыния",
+        "Romania",
+        "România"
+      ],
+      "country_code": "RO",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1516651a08f1b634",
+      "mode": "country",
+      "answer": "Греция",
+      "accepted": [
+        "Греция",
+        "Greece",
+        "Ellada",
+        "Hellas"
+      ],
+      "country_code": "GR",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_337459d30cffd0a0",
+      "mode": "city",
+      "answer": "Париж",
+      "accepted": [
+        "Париж",
+        "Paris"
+      ],
+      "country_code": "FR",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Франции",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f8f06730cf280758",
+      "mode": "city",
+      "answer": "Лондон",
+      "accepted": [
+        "Лондон",
+        "London",
+        "Лёндон"
+      ],
+      "country_code": "GB",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Великобритании",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_13f8e972f1343879",
+      "mode": "city",
+      "answer": "Берлин",
+      "accepted": [
+        "Берлин",
+        "Berlin"
+      ],
+      "country_code": "DE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Германии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6036f6e22e1768ca",
+      "mode": "city",
+      "answer": "Рим",
+      "accepted": [
+        "Рим",
+        "Rome",
+        "Roma"
+      ],
+      "country_code": "IT",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Италии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_e0422977280f44be",
+      "mode": "city",
+      "answer": "Мадрид",
+      "accepted": [
+        "Мадрид",
+        "Madrid"
+      ],
+      "country_code": "ES",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Испании",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9e471d7276467d8f",
+      "mode": "city",
+      "answer": "Барселона",
+      "accepted": [
+        "Барселона",
+        "Barcelona"
+      ],
+      "country_code": "ES",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6baee2f3c262e7e3",
+      "mode": "city",
+      "answer": "Лиссабон",
+      "accepted": [
+        "Лиссабон",
+        "Lisbon",
+        "Lisboa"
+      ],
+      "country_code": "PT",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Португалии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_4688bdb1c3e9aed5",
+      "mode": "city",
+      "answer": "Амстердам",
+      "accepted": [
+        "Амстердам",
+        "Amsterdam"
+      ],
+      "country_code": "NL",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Нидерландов",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_2ca2a18fa0c33b8a",
+      "mode": "city",
+      "answer": "Вена",
+      "accepted": [
+        "Вена",
+        "Vienna",
+        "Wien"
+      ],
+      "country_code": "AT",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Австрии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_c7af1f17f0a072cd",
+      "mode": "city",
+      "answer": "Прага",
+      "accepted": [
+        "Прага",
+        "Prague",
+        "Praha"
+      ],
+      "country_code": "CZ",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Чехии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_fd578ffc4ca48356",
+      "mode": "city",
+      "answer": "Варшава",
+      "accepted": [
+        "Варшава",
+        "Warsaw"
+      ],
+      "country_code": "PL",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Польши",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_ce3a8b230cf7e124",
+      "mode": "city",
+      "answer": "Стокгольм",
+      "accepted": [
+        "Стокгольм",
+        "Stockholm"
+      ],
+      "country_code": "SE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Швеции",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_8c965bbd88a92837",
+      "mode": "city",
+      "answer": "Афины",
+      "accepted": [
+        "Афины",
+        "Athens",
+        "Athina"
+      ],
+      "country_code": "GR",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Греции",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_758048173d15635a",
+      "mode": "city",
+      "answer": "Дублин",
+      "accepted": [
+        "Дублин",
+        "Dublin"
+      ],
+      "country_code": "IE",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Ирландии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_55b4e308446b3932",
+      "mode": "city",
+      "answer": "Хельсинки",
+      "accepted": [
+        "Хельсинки",
+        "Helsinki"
+      ],
+      "country_code": "FI",
+      "region": "europe",
+      "category": "europe",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Финляндии",
+      "explanation": "Город региона «Европа».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_103302140a3dd4e7",
+      "mode": "country",
+      "answer": "Япония",
+      "accepted": [
+        "Япония",
+        "Japan",
+        "Nippon",
+        "Nihon"
+      ],
+      "country_code": "JP",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_01dac2469487a757",
+      "mode": "country",
+      "answer": "Китай",
+      "accepted": [
+        "Китай",
+        "China",
+        "Zhongguo"
+      ],
+      "country_code": "CN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_49f61703d289ebe2",
+      "mode": "country",
+      "answer": "Индия",
+      "accepted": [
+        "Индия",
+        "India",
+        "Bharat"
+      ],
+      "country_code": "IN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_c77f7f52daadfefc",
+      "mode": "country",
+      "answer": "Таиланд",
+      "accepted": [
+        "Таиланд",
+        "Thailand"
+      ],
+      "country_code": "TH",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_4045b99f21d0cb5a",
+      "mode": "country",
+      "answer": "Вьетнам",
+      "accepted": [
+        "Вьетнам",
+        "Vietnam",
+        "Viet Nam"
+      ],
+      "country_code": "VN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_00af5936792fc30c",
+      "mode": "country",
+      "answer": "Южная Корея",
+      "accepted": [
+        "Южная Корея",
+        "South Korea",
+        "Republic of Korea"
+      ],
+      "country_code": "KR",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_b8d8a2f4adfdbc24",
+      "mode": "country",
+      "answer": "Индонезия",
+      "accepted": [
+        "Индонезия",
+        "Indonesia"
+      ],
+      "country_code": "ID",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_a366db1cd27ccc9c",
+      "mode": "country",
+      "answer": "Филиппины",
+      "accepted": [
+        "Филиппины",
+        "Philippines"
+      ],
+      "country_code": "PH",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_21a95bdf8e866218",
+      "mode": "country",
+      "answer": "Малайзия",
+      "accepted": [
+        "Малайзия",
+        "Malaysia"
+      ],
+      "country_code": "MY",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_a892746cb1a5be8d",
+      "mode": "country",
+      "answer": "Сингапур",
+      "accepted": [
+        "Сингапур",
+        "Singapore"
+      ],
+      "country_code": "SG",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_75c7c5867e697b58",
+      "mode": "country",
+      "answer": "Бангладеш",
+      "accepted": [
+        "Бангладеш",
+        "Bangladesh"
+      ],
+      "country_code": "BD",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_b56032f62d7758b6",
+      "mode": "country",
+      "answer": "Шри-Ланка",
+      "accepted": [
+        "Шри-Ланка",
+        "Sri Lanka"
+      ],
+      "country_code": "LK",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_5852a4a55608590a",
+      "mode": "country",
+      "answer": "Непал",
+      "accepted": [
+        "Непал",
+        "Nepal"
+      ],
+      "country_code": "NP",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_ed9e4c9a464ac69e",
+      "mode": "country",
+      "answer": "Пакистан",
+      "accepted": [
+        "Пакистан",
+        "Pakistan"
+      ],
+      "country_code": "PK",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_d85b6fa0dd39eb45",
+      "mode": "country",
+      "answer": "Иран",
+      "accepted": [
+        "Иран",
+        "Iran",
+        "Persia"
+      ],
+      "country_code": "IR",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_47ab1921bcae4597",
+      "mode": "country",
+      "answer": "Турция",
+      "accepted": [
+        "Турция",
+        "Turkey",
+        "Türkiye"
+      ],
+      "country_code": "TR",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1151551ec1ca333e",
+      "mode": "city",
+      "answer": "Токио",
+      "accepted": [
+        "Токио",
+        "Tokyo"
+      ],
+      "country_code": "JP",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Японии",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_e4d131d87f2de3a3",
+      "mode": "city",
+      "answer": "Пекин",
+      "accepted": [
+        "Пекин",
+        "Beijing"
+      ],
+      "country_code": "CN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Китая",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_7a93246316262fcc",
+      "mode": "city",
+      "answer": "Шанхай",
+      "accepted": [
+        "Шанхай",
+        "Shanghai"
+      ],
+      "country_code": "CN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f01f630d7c8fed5c",
+      "mode": "city",
+      "answer": "Дели",
+      "accepted": [
+        "Дели",
+        "Delhi"
+      ],
+      "country_code": "IN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Индии",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6617cb64738519e6",
+      "mode": "city",
+      "answer": "Бангкок",
+      "accepted": [
+        "Бангкок",
+        "Bangkok"
+      ],
+      "country_code": "TH",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Таиланда",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1bccd4e32e562d05",
+      "mode": "city",
+      "answer": "Ханой",
+      "accepted": [
+        "Ханой",
+        "Hanoi"
+      ],
+      "country_code": "VN",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Вьетнама",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_791f40f6fc70cc72",
+      "mode": "city",
+      "answer": "Сеул",
+      "accepted": [
+        "Сеул",
+        "Seoul"
+      ],
+      "country_code": "KR",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Южной Кореи",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f8320fbf26a417dc",
+      "mode": "city",
+      "answer": "Джакарта",
+      "accepted": [
+        "Джакарта",
+        "Jakarta"
+      ],
+      "country_code": "ID",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Индонезии",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6391c859c0fe466c",
+      "mode": "city",
+      "answer": "Манила",
+      "accepted": [
+        "Манила",
+        "Manila"
+      ],
+      "country_code": "PH",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Филиппин",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_18972891655325b7",
+      "mode": "city",
+      "answer": "Куала-Лумпур",
+      "accepted": [
+        "Куала-Лумпур",
+        "Kuala Lumpur"
+      ],
+      "country_code": "MY",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Малайзии",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_09bcfaa0292b7955",
+      "mode": "city",
+      "answer": "Катманду",
+      "accepted": [
+        "Катманду",
+        "Kathmandu"
+      ],
+      "country_code": "NP",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Непала",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_977665417391e46a",
+      "mode": "city",
+      "answer": "Коломбо",
+      "accepted": [
+        "Коломбо",
+        "Colombo"
+      ],
+      "country_code": "LK",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Шри-Ланки",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_47734d28046ad474",
+      "mode": "city",
+      "answer": "Карачи",
+      "accepted": [
+        "Карачи",
+        "Karachi"
+      ],
+      "country_code": "PK",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Пакистана",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_44c6857b7d86cbfe",
+      "mode": "city",
+      "answer": "Тегеран",
+      "accepted": [
+        "Тегеран",
+        "Tehran",
+        "Teheran"
+      ],
+      "country_code": "IR",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Ирана",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_13208bf960cdc289",
+      "mode": "city",
+      "answer": "Стамбул",
+      "accepted": [
+        "Стамбул",
+        "Istanbul",
+        "Constantinople",
+        "Константинополь"
+      ],
+      "country_code": "TR",
+      "region": "asia",
+      "category": "asia",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Турции",
+      "explanation": "Город региона «Азия».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_739e74c768d53174",
+      "mode": "country",
+      "answer": "Египет",
+      "accepted": [
+        "Египет",
+        "Egypt",
+        "Misr"
+      ],
+      "country_code": "EG",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_bf1c356e4220c30e",
+      "mode": "country",
+      "answer": "Марокко",
+      "accepted": [
+        "Марокко",
+        "Morocco"
+      ],
+      "country_code": "MA",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_42b01528927fa3ff",
+      "mode": "country",
+      "answer": "Алжир",
+      "accepted": [
+        "Алжир",
+        "Algeria",
+        "Alger"
+      ],
+      "country_code": "DZ",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_207c823f84aa5c16",
+      "mode": "country",
+      "answer": "Тунис",
+      "accepted": [
+        "Тунис",
+        "Tunisia"
+      ],
+      "country_code": "TN",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f1cdd1e4b73bfa7f",
+      "mode": "country",
+      "answer": "Эфиопия",
+      "accepted": [
+        "Эфиопия",
+        "Ethiopia"
+      ],
+      "country_code": "ET",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3e92466ea3fa2f06",
+      "mode": "country",
+      "answer": "Кения",
+      "accepted": [
+        "Кения",
+        "Kenya"
+      ],
+      "country_code": "KE",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_5ba8bd23096eeafd",
+      "mode": "country",
+      "answer": "Нигерия",
+      "accepted": [
+        "Нигерия",
+        "Nigeria"
+      ],
+      "country_code": "NG",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_6a18c61700933841",
+      "mode": "country",
+      "answer": "Южная Африка",
+      "accepted": [
+        "Южная Африка",
+        "South Africa"
+      ],
+      "country_code": "ZA",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3827b4f677d75055",
+      "mode": "city",
+      "answer": "Каир",
+      "accepted": [
+        "Каир",
+        "Cairo"
+      ],
+      "country_code": "EG",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Египта",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_b4c5853a701997e5",
+      "mode": "city",
+      "answer": "Марракеш",
+      "accepted": [
+        "Марракеш",
+        "Marrakech",
+        "Marakesh"
+      ],
+      "country_code": "MA",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_9c3d176051f79f38",
+      "mode": "city",
+      "answer": "Касабланка",
+      "accepted": [
+        "Касабланка",
+        "Casablanca"
+      ],
+      "country_code": "MA",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Марокко",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_81c7f7cbecb86f94",
+      "mode": "city",
+      "answer": "Аддис-Абеба",
+      "accepted": [
+        "Аддис-Абеба",
+        "Addis Ababa",
+        "AddisAbeba"
+      ],
+      "country_code": "ET",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Эфиопии",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_08d156016149b875",
+      "mode": "city",
+      "answer": "Найроби",
+      "accepted": [
+        "Найроби",
+        "Nairobi"
+      ],
+      "country_code": "KE",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Кении",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_e8d9a870fd9a1b00",
+      "mode": "city",
+      "answer": "Лагос",
+      "accepted": [
+        "Лагос",
+        "Lagos"
+      ],
+      "country_code": "NG",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Бывшая столица Нигерии",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_af0f8d313e873764",
+      "mode": "city",
+      "answer": "Йоханнесбург",
+      "accepted": [
+        "Йоханнесбург",
+        "Johannesburg",
+        "Jozi"
+      ],
+      "country_code": "ZA",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город ЮАР",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_988529a7b5ccb832",
+      "mode": "city",
+      "answer": "Кейптаун",
+      "accepted": [
+        "Кейптаун",
+        "Cape Town",
+        "Kaapstad"
+      ],
+      "country_code": "ZA",
+      "region": "africa",
+      "category": "africa",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Парламентская столица ЮАР",
+      "explanation": "Город региона «Африка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_84bb47e28637e677",
+      "mode": "country",
+      "answer": "США",
+      "accepted": [
+        "США",
+        "United States",
+        "USA",
+        "US",
+        "Соединённые Штаты",
+        "Соединённые Штаты Америки"
+      ],
+      "country_code": "US",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_d2a769280b2c7a9a",
+      "mode": "country",
+      "answer": "Канада",
+      "accepted": [
+        "Канада",
+        "Canada"
+      ],
+      "country_code": "CA",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_b654580a34ad3b85",
+      "mode": "country",
+      "answer": "Мексика",
+      "accepted": [
+        "Мексика",
+        "Mexico"
+      ],
+      "country_code": "MX",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_64a0704188062c69",
+      "mode": "country",
+      "answer": "Куба",
+      "accepted": [
+        "Куба",
+        "Cuba"
+      ],
+      "country_code": "CU",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_4548a5b91feeb140",
+      "mode": "country",
+      "answer": "Ямайка",
+      "accepted": [
+        "Ямайка",
+        "Jamaica"
+      ],
+      "country_code": "JM",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_8369c83d5829aacb",
+      "mode": "country",
+      "answer": "Панама",
+      "accepted": [
+        "Панама",
+        "Panama"
+      ],
+      "country_code": "PA",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_ae494ce3a6c626fe",
+      "mode": "city",
+      "answer": "Нью-Йорк",
+      "accepted": [
+        "Нью-Йорк",
+        "New York",
+        "NYC",
+        "New York City",
+        "Нью-Йорк Сити"
+      ],
+      "country_code": "US",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город США",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1cce138f30d8ade3",
+      "mode": "city",
+      "answer": "Лос-Анджелес",
+      "accepted": [
+        "Лос-Анджелес",
+        "Los Angeles",
+        "LA"
+      ],
+      "country_code": "US",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Калифорнии",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_8405924685379dd5",
+      "mode": "city",
+      "answer": "Чикаго",
+      "accepted": [
+        "Чикаго",
+        "Chicago"
+      ],
+      "country_code": "US",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_4cdb86de502ba649",
+      "mode": "city",
+      "answer": "Торонто",
+      "accepted": [
+        "Торонто",
+        "Toronto"
+      ],
+      "country_code": "CA",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Канады",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_1ed09c4c853678d0",
+      "mode": "city",
+      "answer": "Ванкувер",
+      "accepted": [
+        "Ванкувер",
+        "Vancouver"
+      ],
+      "country_code": "CA",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупный портовый город Канады",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_a8fcfd2e4e43da7f",
+      "mode": "city",
+      "answer": "Мехико",
+      "accepted": [
+        "Мехико",
+        "Mexico City",
+        "Ciudad de México",
+        "Мехико Сити"
+      ],
+      "country_code": "MX",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Мексики",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_e1c4b3dc54b854eb",
+      "mode": "city",
+      "answer": "Гавана",
+      "accepted": [
+        "Гавана",
+        "Havana",
+        "La Habana"
+      ],
+      "country_code": "CU",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Кубы",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_76be2a28d95fe7a5",
+      "mode": "city",
+      "answer": "Панама-Сити",
+      "accepted": [
+        "Панама-Сити",
+        "Panama City",
+        "Ciudad de Panamá"
+      ],
+      "country_code": "PA",
+      "region": "north_america",
+      "category": "north_america",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Панамы",
+      "explanation": "Город региона «Северная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_373f12d241bd40d4",
+      "mode": "country",
+      "answer": "Бразилия",
+      "accepted": [
+        "Бразилия",
+        "Brazil",
+        "Brasil"
+      ],
+      "country_code": "BR",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_3203b80a7e194c79",
+      "mode": "country",
+      "answer": "Аргентина",
+      "accepted": [
+        "Аргентина",
+        "Argentina"
+      ],
+      "country_code": "AR",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_ab9bbd5a1099b512",
+      "mode": "country",
+      "answer": "Чили",
+      "accepted": [
+        "Чили",
+        "Chile"
+      ],
+      "country_code": "CL",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_cf6a67607dcd502e",
+      "mode": "country",
+      "answer": "Перу",
+      "accepted": [
+        "Перу",
+        "Peru"
+      ],
+      "country_code": "PE",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_be3c75341499743e",
+      "mode": "country",
+      "answer": "Колумбия",
+      "accepted": [
+        "Колумбия",
+        "Colombia"
+      ],
+      "country_code": "CO",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_11bec9f8050683c0",
+      "mode": "city",
+      "answer": "Сан-Паулу",
+      "accepted": [
+        "Сан-Паулу",
+        "São Paulo",
+        "Sao Paulo"
+      ],
+      "country_code": "BR",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Бразилии",
+      "explanation": "Город региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_09eeca23ab8b1b48",
+      "mode": "city",
+      "answer": "Буэнос-Айрес",
+      "accepted": [
+        "Буэнос-Айрес",
+        "Buenos Aires"
+      ],
+      "country_code": "AR",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Аргентины",
+      "explanation": "Город региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_f7df9758de6a00e6",
+      "mode": "city",
+      "answer": "Сантьяго",
+      "accepted": [
+        "Сантьяго",
+        "Santiago",
+        "Santiago de Chile"
+      ],
+      "country_code": "CL",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Чили",
+      "explanation": "Город региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_eece21e11925d5e7",
+      "mode": "city",
+      "answer": "Лима",
+      "accepted": [
+        "Лима",
+        "Lima"
+      ],
+      "country_code": "PE",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Перу",
+      "explanation": "Город региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_70baf1dc7853da2c",
+      "mode": "city",
+      "answer": "Богота",
+      "accepted": [
+        "Богота",
+        "Bogotá",
+        "Bogota"
+      ],
+      "country_code": "CO",
+      "region": "south_america",
+      "category": "south_america",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Столица Колумбии",
+      "explanation": "Город региона «Южная Америка».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_65de683df4e6e005",
+      "mode": "country",
+      "answer": "Австралия",
+      "accepted": [
+        "Австралия",
+        "Australia"
+      ],
+      "country_code": "AU",
+      "region": "oceania",
+      "category": "oceania",
+      "difficulty": "easy",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Океания».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_2464344350121bf6",
+      "mode": "country",
+      "answer": "Новая Зеландия",
+      "accepted": [
+        "Новая Зеландия",
+        "New Zealand",
+        "Aotearoa"
+      ],
+      "country_code": "NZ",
+      "region": "oceania",
+      "category": "oceania",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте страну по фотографии места.",
+      "hint": "",
+      "explanation": "Страну региона «Океания».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_eff2dfe664fb9f74",
+      "mode": "city",
+      "answer": "Сидней",
+      "accepted": [
+        "Сидней",
+        "Sydney"
+      ],
+      "country_code": "AU",
+      "region": "oceania",
+      "category": "oceania",
+      "difficulty": "medium",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Австралии",
+      "explanation": "Город региона «Океания».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "geo_7ddccb00b7e649d8",
+      "mode": "city",
+      "answer": "Окленд",
+      "accepted": [
+        "Окленд",
+        "Auckland"
+      ],
+      "country_code": "NZ",
+      "region": "oceania",
+      "category": "oceania",
+      "difficulty": "hard",
+      "enabled": false,
+      "media_status": "missing",
+      "media": null,
+      "question": "Угадайте город по фотографии места.",
+      "hint": "Крупнейший город Новой Зеландии",
+      "explanation": "Город региона «Океания».",
+      "source_refs": [
+        "editorial_geo_guess_v1"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "game": "geo_guess",
+  "content_version": "2026-11-30.1",
+  "status": "pending_no_verified_assets",
+  "entries_requiring_media": 150,
+  "playable_entries": 0,
+  "policy": {
+    "allowed_licenses": ["cc0", "public_domain", "cc_by", "cc_by_sa", "owner_permission"],
+    "required_flags": ["geolocation_verified", "rights_confirmed", "exif_stripped"],
+    "forbidden_sources": ["google_street_view", "random_search_result_without_rights"],
+    "privacy": ["no_private_addresses", "no_identifiable_people_as_target", "no_coordinates_in_public_payload", "no_exif_in_runtime_asset"],
+    "filename_rule": "asset_id/path must be opaque and must not contain answer or aliases"
+  },
+  "assets": []
+}
