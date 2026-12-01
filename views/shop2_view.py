@@ -25,6 +25,12 @@ from storage.rep_balance_store import (
     rep_price_for_item,
 )
 from storage.user_balance_store import user_balance_store
+from services.response_renderer import (
+    UiError,
+    error_result,
+    render_result,
+    respond,
+)
 from utils.design import colors
 from utils.design.layouts import DesignView, edit_card
 
@@ -170,16 +176,17 @@ async def _require_owner(interaction: discord.Interaction) -> bool:
     ):
         return True
     try:
-        if not interaction.response.is_done():
-            await interaction.response.send_message(
-                "Управление каталогом доступно только владельцу бота.",
+        await respond(
+            interaction,
+            error_result(
+                UiError(
+                    code="shop_admin_denied",
+                    text="Управление каталогом доступно только владельцу бота.",
+                    severity="warning",
+                ),
                 ephemeral=True,
-            )
-        else:
-            await interaction.followup.send(
-                "Управление каталогом доступно только владельцу бота.",
-                ephemeral=True,
-            )
+            ),
+        )
     except Exception:
         pass
     return False
@@ -287,8 +294,16 @@ class _AdminButton(discord.ui.Button):
         if not _is_admin(
             interaction.user, getattr(interaction, "guild_id", None)
         ):
-            await interaction.response.send_message(
-                "Нет прав.", ephemeral=True
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="shop_admin_denied",
+                        text="Нет прав на управление каталогом.",
+                        severity="warning",
+                    ),
+                    ephemeral=True,
+                ),
             )
             return
         await edit_card(interaction, await build_admin_view(
@@ -411,8 +426,16 @@ class _ItemSelect(discord.ui.Select):
             return
         item = shop_store.get_item(self.values[0])
         if item is None:
-            await interaction.response.send_message(
-                "Товар не найден.", ephemeral=True
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="item_not_found",
+                        text="Товар не найден — обнови каталог и повтори.",
+                        severity="warning",
+                    ),
+                    ephemeral=True,
+                ),
             )
             return
         back = self.back or (
@@ -717,9 +740,18 @@ class _CardButton(discord.ui.Button):
             await edit_card(interaction, await build_item_card_view(
                 gid, uid, item, back=self.back
             ))
-            await interaction.followup.send(
-                "Добавлено в избранное." if added else "Убрано из избранного.",
-                ephemeral=True,
+            await respond(
+                interaction,
+                render_result(
+                    title="Избранное",
+                    body=[
+                        "Добавлено в избранное."
+                        if added
+                        else "Убрано из избранного."
+                    ],
+                    kind="success" if added else "info",
+                    ephemeral=True,
+                ),
             )
             return
         if self.action == "buy_ask":
@@ -773,8 +805,32 @@ async def _do_purchase(
         view.container.add_item(row)
         await edit_card(interaction, view)
     else:
-        view = DesignView(title="ПОКУПКА", accent=colors.ERROR)
+        view = DesignView(
+            title="ПОКУПКА",
+            accent=colors.WARNING if result.insufficient else colors.ERROR,
+        )
         view.text(result.message)
+        if result.insufficient and result.item is not None:
+            # Контекст для игрока: стоимость, текущий баланс, дефицит.
+            rep_price = result.rep_price or rep_price_for_item(result.item)
+            balance = await user_balance_store.get_balance(gid, uid)
+            rep_bal = 0
+            try:
+                rep_bal = await rep_balance_store.get_balance(gid, uid)
+            except Exception:
+                rep_bal = 0
+            view.sep()
+            view.text(
+                "**Детали**\n"
+                f"Стоимость: {_money(result.item.price)} монет + **{rep_price}** REP\n"
+                f"Твой баланс: {_money(balance)} монет · REP: {rep_bal}"
+            )
+            if balance < result.item.price:
+                view.text(
+                    f"Не хватает **{_money(result.item.price - balance)}** монет"
+                )
+            elif rep_bal < rep_price:
+                view.text(f"Не хватает **{rep_price - rep_bal}** REP")
         row = discord.ui.ActionRow()
         b = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)
 
@@ -784,6 +840,15 @@ async def _do_purchase(
             ))
         b.callback = _cb2
         row.add_item(b)
+        if result.insufficient:
+            b2 = discord.ui.Button(
+                label="К каталогу", style=discord.ButtonStyle.primary
+            )
+
+            async def _cb3(i):
+                await edit_card(i, await build_main_view(gid, uid))
+            b2.callback = _cb3
+            row.add_item(b2)
         view.container.add_item(row)
         await edit_card(interaction, view)
 
@@ -805,7 +870,15 @@ async def _do_equip(
     await edit_card(interaction, await build_item_card_view(
         gid, uid, item, back=back
     ))
-    await interaction.followup.send(msg, ephemeral=True)
+    await respond(
+        interaction,
+        render_result(
+            title="Экипировка",
+            body=[msg],
+            kind="success" if msg in ("Экипировано.", "Снято с экипировки.") else "warning",
+            ephemeral=True,
+        ),
+    )
 
 
 async def _do_activate(
@@ -835,7 +908,15 @@ async def _do_activate(
     await edit_card(interaction, await build_item_card_view(
         gid, uid, item, back=back
     ))
-    await interaction.followup.send(msg, ephemeral=True)
+    await respond(
+        interaction,
+        render_result(
+            title="Цветовая роль",
+            body=[msg],
+            kind="success" if ok else "warning",
+            ephemeral=True,
+        ),
+    )
 
 
 async def build_item_card_view(
@@ -928,8 +1009,16 @@ async def _open_wardrobe(interaction: discord.Interaction) -> None:
             view=compose(embed, view), ephemeral=True
         )
     except Exception:
-        await interaction.response.send_message(
-            "Гардероб временно недоступен.", ephemeral=True
+        await respond(
+            interaction,
+            error_result(
+                UiError(
+                    code="wardrobe_unavailable",
+                    text="Гардероб временно недоступен. Попробуй позже.",
+                    retryable=True,
+                ),
+                ephemeral=True,
+            ),
         )
 
 
@@ -1388,8 +1477,16 @@ async def _case_card(
             except Exception:
                 open_btn._busy = False
                 if not i.response.is_done():
-                    await i.response.send_message(
-                        "Ошибка открытия кейса.", ephemeral=True
+                    await respond(
+                        i,
+                        error_result(
+                            UiError(
+                                code="case_open_failed",
+                                text="Ошибка открытия кейса. Попробуй ещё раз.",
+                                retryable=True,
+                            ),
+                            ephemeral=True,
+                        ),
                     )
         open_btn.callback = _open
         row.add_item(open_btn)

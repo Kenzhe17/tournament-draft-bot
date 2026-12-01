@@ -13,6 +13,11 @@ from models.shop_item import ShopItem
 from storage.shop_ops_store import shop_ops_store
 from storage.shop_store import inventory_store, shop_store
 from storage.user_balance_store import user_balance_store
+from services.response_renderer import (
+    UiError,
+    error_result,
+    respond,
+)
 from utils.design import colors
 from utils.design.layouts import DesignView, edit_card
 
@@ -198,8 +203,16 @@ async def build_collection_view(
         async def _sel_cb(interaction):
             item = shop_store.get_item(sel.values[0])
             if item is None:
-                await interaction.response.send_message(
-                    "Предмет не найден.", ephemeral=True
+                await respond(
+                    interaction,
+                    error_result(
+                        UiError(
+                            code="item_not_found",
+                            text="Предмет не найден — возможно, он был удалён из каталога.",
+                            severity="warning",
+                        ),
+                        ephemeral=True,
+                    ),
                 )
                 return
             from views.shop2_view import build_item_card_view
