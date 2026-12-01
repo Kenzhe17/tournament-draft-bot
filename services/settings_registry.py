@@ -392,6 +392,28 @@ _reg(key="events.content_history_kz_disabled_categories", type="json",
      permission="settings.manage",
      description="Отключённые категории каталога "
                  "«Қазақстан тарихы» (JSON-массив)")
+# ------------------------------------------------------------------
+# Extension-фреймворк (EVENTS EXPANSION): новые типы выключены
+# по умолчанию — попадают в выбор только при явном перечислении
+# в extension_enabled_types (per-guild rollout). generic
+# difficulty/category tuning для extension-каталогов —
+# {"<game_id>": {...}} мапы, чтобы не плодить 23×2 ключа.
+# ------------------------------------------------------------------
+_reg(key="events.extension_enabled_types", type="json", default=[],
+     module="events", scope="both", permission="settings.manage",
+     description="Явно включённые extension-типы событий "
+                 "(JSON-массив game_id; новые типы по умолчанию "
+                 "выключены до rollout)")
+_reg(key="events.catalog_difficulty_weights", type="json",
+     default={}, module="events", scope="both",
+     permission="settings.manage",
+     description="Веса сложности extension-каталогов: "
+                 "{game_id: {easy|medium|hard: int}}")
+_reg(key="events.catalog_disabled_categories", type="json",
+     default={}, module="events", scope="both",
+     permission="settings.manage",
+     description="Отключённые категории extension-каталогов: "
+                 "{game_id: [category, ...]}")
 
 # ------------------------------------------------------------------
 # Валидация значений по реестру.

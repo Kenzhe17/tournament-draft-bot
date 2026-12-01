@@ -30,13 +30,31 @@ from control_center.auth import (
     require_perm,
     verify_csrf,
 )
-from services import event_content
+from services import event_content, event_types
 from storage import admin_config_store
 from storage.event_content_store import event_content_store
 
 router = APIRouter(prefix="/api/event-content", tags=["event-content"])
 
+# Legacy-каталоги (word/krokodil/history_kz). Extension-типы с
+# spec.catalog добавляются динамически — _catalog_games().
 GAMES = event_content.GAMES
+
+_SECRET_FIELD_HINTS = ("answer", "accepted", "word", "secret",
+                       "solution", "clue")
+
+
+def _catalog_games() -> tuple[str, ...]:
+    """Все каталожные типы: legacy + extension (discover())."""
+    try:
+        event_types.discover()
+    except Exception:  # noqa: BLE001
+        pass
+    return event_content.catalog_games()
+
+
+def _is_extension_catalog(game: str) -> bool:
+    return game not in GAMES
 
 
 async def _require_owner(user: PanelUser = Depends(current_user)
@@ -59,7 +77,7 @@ async def _require_owner(user: PanelUser = Depends(current_user)
 
 
 def _game(game: str) -> str:
-    if game not in GAMES:
+    if game not in _catalog_games():
         raise HTTPException(404, f"unknown game {game!r}")
     return game
 
@@ -91,6 +109,7 @@ async def _audit(user: PanelUser, action: str, game: str,
 
 
 class EntryBody(BaseModel):
+    model_config = {"extra": "allow"}
     id: str | None = Field(default=None, max_length=100)
     # word
     word: str | None = Field(default=None, max_length=50)
@@ -121,7 +140,7 @@ async def list_games(
 ) -> dict[str, Any]:
     """Сводка по каталогам: версии, счётчики, bundled-fallback."""
     out = []
-    for game in GAMES:
+    for game in _catalog_games():
         stats = await event_content_store.catalog_stats(game)
         bundled_n = len(event_content.bundled_entries(game))
         out.append({**stats, "bundled_entries": bundled_n,
@@ -191,9 +210,9 @@ async def upsert_entry(
     except ValueError as exc:
         raise _validation_http(exc) from exc
     await _audit(user, f"event_content.{op}", game, eid,
-                 new={k: v for k, v in entry.items()
-                      if k not in ("clue", "answer", "accepted",
-                                   "word")})
+                 new={k: ("***" if any(h in k for h in
+                                       _SECRET_FIELD_HINTS) else v)
+                      for k, v in entry.items()})
     return {"id": eid, "status": op}
 
 
@@ -215,9 +234,17 @@ async def patch_entry(
         allowed.add("word")
     elif game == "krokodil":
         allowed.update({"clue", "word", "answer", "accepted"})
-    else:
+    elif game == event_content.HISTORY_GAME:
         allowed.update({"question", "answer", "accepted",
                         "explanation", "source_refs"})
+    else:
+        # Extension-каталог: редактируемые поля объявляет
+        # spec.catalog (entry_fields + required_fields).
+        spec = event_types.get_spec(game)
+        cat = spec.catalog if spec is not None else None
+        if cat is not None:
+            allowed.update(cat.entry_fields)
+            allowed.update(cat.required_fields)
     patch = {k: v for k, v in body.items() if k in allowed}
     if not patch:
         raise HTTPException(422, "nothing to update")
@@ -238,8 +265,8 @@ async def patch_entry(
     except ValueError as exc:
         raise _validation_http(exc) from exc
     await _audit(user, "event_content.updated", game, entry_id,
-                 new={k: ("***" if k in ("answer", "accepted",
-                                         "word") else v)
+                 new={k: ("***" if any(h in k for h in
+                                       _SECRET_FIELD_HINTS) else v)
                       for k, v in patch.items()})
     return {"id": entry_id, "status": "updated"}
 
@@ -350,6 +377,17 @@ async def cycle_state(
 
 
 def _entry_from_body(body: EntryBody, game: str) -> dict[str, Any]:
+    if _is_extension_catalog(game):
+        # Extension-каталог: запись — произвольный dict;
+        # редактируемые поля задаёт spec.catalog валидатором.
+        entry = {k: v for k, v in body.model_dump().items()
+                 if v is not None}
+        entry.setdefault("category", "")
+        entry.setdefault("difficulty", "easy")
+        entry["enabled"] = bool(body.enabled)
+        if not entry.get("id"):
+            entry.pop("id", None)  # store сгенерирует uuid
+        return entry
     entry: dict[str, Any] = {
         "id": body.id or "",
         "category": body.category,

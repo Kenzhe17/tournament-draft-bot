@@ -119,7 +119,17 @@ def select_prize(guild_id: int | None,
     (пустой каталог для item + нулевые веса остальных).
     """
     weights = settings.get("reward_weights") or {}
-    if game == "growing":
+    no_item = game == "growing"
+    if not no_item:
+        # Extension-игра с capability item_prize=False — только
+        # числовые типы (как growing).
+        try:
+            from services import event_types
+            _spec = event_types.get_spec(game)
+            no_item = _spec is not None and not _spec.item_prize
+        except Exception:
+            no_item = False
+    if no_item:
         # Только числовые типы; item-вес исключается и веса
         # перенормируются на coins/xp/rep.
         candidates = [t for t in ("coins", "xp", "rep")]

@@ -45,7 +45,8 @@ from discord.ext import commands
 
 from config import BOT_OWNER_ID, NOTIFICATION_CHANNEL_ID, DATA_DIR
 from services import (event_card_ui, event_config, event_content,
-                      event_games, event_rewards)
+                      event_games, event_media, event_rewards,
+                      event_types)
 from services.activity_tracker import ActivityGate
 from storage.drop_reward_store import drop_reward_store
 from storage.drop_pending_store import DropPendingStore, drop_pending_store
@@ -353,8 +354,51 @@ def _chat_mode(config: dict[str, Any] | None) -> bool:
 
 
 def _is_chat_session(session: "_EventSession") -> bool:
-    return (session.game in _CHAT_ANSWER_GAMES
-            and _chat_mode(session.config))
+    """Чат-ивент: legacy chat-игры в chat-режиме ИЛИ любой
+    extension-тип с input_mode=chat_first_correct (slowmode и
+    ответы сообщениями — контракт v1)."""
+    if session.game in _CHAT_ANSWER_GAMES and _chat_mode(
+            session.config):
+        return True
+    spec = event_types.get_spec(session.game)
+    return spec is not None and spec.input_mode == \
+        event_types.InputMode.CHAT_FIRST_CORRECT
+
+
+def _compute_outcome(game: str, config: dict[str, Any] | None,
+                     actions: dict[str, Any],
+                     prize: dict[str, Any] | None,
+                     now: float) -> dict[str, Any]:
+    """Итог события: extension → spec.compute_outcome
+    (публичный контракт), legacy → event_games.compute_outcome.
+    Один и тот же код работает и в settle-пути, и в
+    after-the-fact пересчёте."""
+    spec = event_types.get_spec(game)
+    if spec is not None:
+        return event_types.spec_compute_outcome(
+            spec, config or {}, actions or {},
+            prize, now)
+    return event_games.compute_outcome(
+        game, config or {}, actions or {}, prize, now)
+
+
+async def _event_game_type_autocomplete(
+        interaction: discord.Interaction,
+        current: str) -> list[app_commands.Choice]:
+    """Подсказка типов событий для /forcedrop.
+
+    Статических choices недостаточно: 12 legacy + 23 extension
+    id = 35 > лимита Discord (25 статических options).
+    Autocomplete фильтрует подстрокой и отдаёт максимум 25 —
+    покрывает и будущие расширения реестра."""
+    event_types.discover()
+    ids = list(event_types.all_supported_ids())
+    cur = (current or "").strip().lower()
+    if cur:
+        ids = [g for g in ids if cur in g]
+    ids.sort(key=lambda g: (0 if g.startswith(cur) else 1, g))
+    return [app_commands.Choice(name=g, value=g)
+            for g in ids[:25]]
 
 
 def _strict_int(text: str) -> int | None:
@@ -421,12 +465,18 @@ def _chat_attempt_shaped(game: str, text: str) -> bool:
         return bool(_KROK_ATTEMPT_RE.match(t))
     if game == "history_kz":
         return len(t) <= 100 and bool(_HIST_ATTEMPT_RE.match(t))
+    spec = event_types.get_spec(game)
+    if spec is not None:
+        return event_types.spec_attempt_shaped(spec, t)
     return False
 
 
 def _reveal_answer(session: "_EventSession") -> str | None:
     """Ответ для финальной карточки — показывается ТОЛЬКО после
     завершения события (в публичной карточке до финиша его нет)."""
+    spec = event_types.get_spec(session.game)
+    if spec is not None:
+        return event_types.spec_reveal(spec, session.config or {})
     if session.game not in ("word", "krokodil", "guess_number",
                             "quick_math", "history_kz"):
         return None
@@ -475,6 +525,14 @@ _GAME_ACTIONS: dict[str, set[str]] = {
 def _action_allowed(game: str, action: str) -> bool:
     """Допустимость действия для типа события (защита от
     поддельных/устаревших custom_id)."""
+    spec = event_types.get_spec(game)
+    if spec is not None:
+        # "answer" — служебное действие открытия модалки для
+        # private_guess; оно не обязано быть в spec.actions.
+        if action == "answer" and spec.input_mode == \
+                event_types.InputMode.PRIVATE_GUESS:
+            return True
+        return event_types.spec_action_allowed(spec, action)
     allowed = _GAME_ACTIONS.get(game)
     if not allowed:
         return False
@@ -499,7 +557,12 @@ class EventAnswerModal(discord.ui.Modal):
 
     def __init__(self, cog: "CoinDropCog", event_id: str,
                  game: str):
-        super().__init__(title=_MODAL_TITLES.get(game, "Ответ"))
+        title = _MODAL_TITLES.get(game)
+        if title is None:
+            spec = event_types.get_spec(game)
+            title = (spec.ui.modal_title or spec.title
+                     if spec is not None else None) or "Ответ"
+        super().__init__(title=title)
         self.cog = cog
         self.event_id = event_id
         self.game = game
@@ -602,7 +665,7 @@ class CoinDropCog(commands.Cog):
             from services import event_content
             store = self._content_store()
             await store.ensure_schema()
-            for game in event_content.GAMES:
+            for game in event_content.catalog_games():
                 entries = event_content.bundled_entries(game)
                 if entries:
                     await store.seed_bundled(
@@ -625,6 +688,16 @@ class CoinDropCog(commands.Cog):
             ckey = f"content_{game}_disabled_categories"
             weights = settings.get(wkey)
             cats = settings.get(ckey)
+            # Extension-каталоги: per-game ключи не регистрируются
+            # (их 23×2) — tuning через generic мапы
+            # events.catalog_{difficulty_weights,
+            # disabled_categories}[game].
+            if weights is None:
+                weights = (settings.get(
+                    "catalog_difficulty_weights") or {}).get(game)
+            if cats is None:
+                cats = (settings.get(
+                    "catalog_disabled_categories") or {}).get(game)
             return await store.pick(
                 game, guild_id=str(guild_id), event_id=event_id,
                 difficulty_weights=(weights
@@ -766,6 +839,17 @@ class CoinDropCog(commands.Cog):
             games = event_games.enabled_games(
                 settings.get("disabled_types"),
                 settings.get("type_weights"))
+            # Extension-типы (EVENTS EXPANSION): только явный
+            # per-guild rollout (events.extension_enabled_types)
+            # и не в disabled_types; веса применяет pick_game.
+            # Новые типы по умолчанию НЕ выбираются.
+            event_types.discover()
+            ext = event_types.eligible_extensions(
+                settings.get("disabled_types"),
+                settings.get("extension_enabled_types"))
+            if ext:
+                have = set(games)
+                games = games + [g for g in ext if g not in have]
             if force_type:
                 games = [g for g in games if g == force_type]
                 if not games:
@@ -778,12 +862,15 @@ class CoinDropCog(commands.Cog):
             prize = None
             game = None
             content = None
+            cfg = None
             event_id = uuid.uuid4().hex[:8]
             # До len(games) попыток: тип без возможности оплаты
             # (item без каталога и т.п.) пропускается до публикации.
             # Каталожные типы дополнительно требуют запись —
             # пустой/невалидный каталог делает тип недоступным
-            # без падения бота.
+            # без падения бота. Extension-типы: spec.make_config
+            # и fail-closed media-проверка — тоже внутри цикла,
+            # чтобы сбой подготовки исключал тип, а не ронял запуск.
             for _ in range(len(games)):
                 game = event_games.pick_game(
                     games, settings.get("type_weights"), rng,
@@ -796,26 +883,53 @@ class CoinDropCog(commands.Cog):
                     games = [g for g in games if g != game]
                     continue
                 content = None
-                if game in event_content.GAMES:
-                    content = await self._pick_content(
-                        game, gid, settings, event_id)
-                    if content is None:
+                ext_spec = event_types.get_spec(game)
+                if ext_spec is not None:
+                    if ext_spec.catalog is not None:
+                        content = await self._pick_content(
+                            game, gid, settings, event_id)
+                        if content is None:
+                            games = [g for g in games if g != game]
+                            continue
+                    try:
+                        cfg = ext_spec.make_config(
+                            prize, settings, rng, content=content)
+                    except Exception:
+                        logger.exception(
+                            "ext make_config failed game=%s", game)
+                        cfg = None
+                    if not isinstance(cfg, dict):
                         games = [g for g in games if g != game]
                         continue
+                    bad_assets = event_media.verify_config_assets(
+                        game, cfg, content)
+                    if bad_assets:
+                        logger.warning(
+                            "ext media missing game=%s assets=%s",
+                            game, bad_assets)
+                        try:
+                            await self._content_store() \
+                                .release_event(event_id)
+                        except Exception:
+                            pass
+                        games = [g for g in games if g != game]
+                        continue
+                else:
+                    if event_content.is_catalog_game(game):
+                        content = await self._pick_content(
+                            game, gid, settings, event_id)
+                        if content is None:
+                            games = [g for g in games if g != game]
+                            continue
                 chosen = game
                 break
             if chosen is None or prize is None:
                 return "no_prize"
             game = chosen
-
-            cfg = event_games.make_config(game, prize, settings, rng,
-                                          content=content)
-            if game in _CHAT_ANSWER_GAMES:
-                # Чат-режим: ответы сообщениями в канал +
-                # slowmode. Флаг durable в config — старые
-                # активные события тех же типов остаются
-                # модальными.
-                cfg["answer_mode"] = "chat"
+            ext_spec = event_types.get_spec(game)
+            if ext_spec is None:
+                cfg = event_games.make_config(
+                    game, prize, settings, rng, content=content)
             start_ts = time.time()
             cfg["started_ts"] = start_ts
             # Кулдаун фиксируется в config: при сбое между
@@ -823,11 +937,30 @@ class CoinDropCog(commands.Cog):
             # восстановлен на finish тем же окном.
             cfg["cooldown_s"] = int(
                 settings.get("cooldown_minutes", 15)) * 60
-            deadline_ts = event_games.public_deadline(
-                game, cfg, start_ts)
-            close_ts = event_games.close_deadline(
-                game, cfg, start_ts, deadline_ts)
-            if game in _CHAT_ANSWER_GAMES:
+            chat_input = game in _CHAT_ANSWER_GAMES or (
+                ext_spec is not None and ext_spec.input_mode ==
+                event_types.InputMode.CHAT_FIRST_CORRECT)
+            if chat_input:
+                # Чат-режим: ответы сообщениями в канал +
+                # slowmode. Флаг durable в config — старые
+                # активные события тех же типов остаются
+                # модальными.
+                cfg["answer_mode"] = "chat"
+            if ext_spec is not None:
+                # Extension-дедлайны: spec.public_deadline/
+                # close_deadline (секунды от start_ts).
+                dur = event_types.spec_public_deadline(
+                    ext_spec, cfg)
+                deadline_ts = start_ts + (
+                    dur if dur is not None else ext_spec.duration)
+                cd = event_types.spec_close_deadline(ext_spec, cfg)
+                close_ts = start_ts + cd if cd is not None else None
+            else:
+                deadline_ts = event_games.public_deadline(
+                    game, cfg, start_ts)
+                close_ts = event_games.close_deadline(
+                    game, cfg, start_ts, deadline_ts)
+            if chat_input:
                 # Дедлайн в PG — с запасом на публикацию:
                 # после send он пересчитывается от фактического
                 # времени появления карточки (set_deadlines),
@@ -893,8 +1026,12 @@ class CoinDropCog(commands.Cog):
             self._unregister_session(session)
             return "finished"
         try:
-            msg = await channel.send(
-                view=event_card_ui.active_view(session))
+            send_kwargs: dict[str, Any] = {
+                "view": event_card_ui.active_view(session)}
+            files = self._session_files(session)
+            if files:
+                send_kwargs["files"] = files
+            msg = await channel.send(**send_kwargs)
         except Exception:
             logger.exception("event card send failed id=%s", event_id)
             session._publish_event.set()
@@ -1001,9 +1138,7 @@ class CoinDropCog(commands.Cog):
         delay = max(0.0, session.end_ts - time.time())
         session.task = asyncio.get_running_loop().create_task(
             self._finish_at(session, delay))
-        if game == "growing":
-            session.refresher = asyncio.get_running_loop().create_task(
-                self._growing_refresher(session))
+        self._start_refresher(session)
         logger.info("event started id=%s guild=%s channel=%s game=%s "
                     "prize=%s", event_id, gid, cid, game,
                     prize.get("type"))
@@ -1020,6 +1155,44 @@ class CoinDropCog(commands.Cog):
             raise
         except Exception:
             logger.exception("event finish task failed id=%s",
+                             session.event_id)
+
+    def _start_refresher(self, session: _EventSession) -> None:
+        """Периодическая/фазовая перерисовка карточки.
+
+        growing — непрерывная (троттлинг _CARD_EDIT_MIN_INTERVAL);
+        extension-игры — только в точках phase_boundaries
+        (timed_phases), без per-second edits."""
+        if session.game == "growing":
+            session.refresher = asyncio.get_running_loop() \
+                .create_task(self._growing_refresher(session))
+            return
+        spec = event_types.get_spec(session.game)
+        if spec is None or spec.phase_boundaries is None:
+            return
+        bounds = event_types.spec_phase_boundaries(
+            spec, session.config or {})
+        if bounds:
+            session.refresher = asyncio.get_running_loop() \
+                .create_task(self._phase_refresher(session, bounds))
+
+    async def _phase_refresher(self, session: _EventSession,
+                               bounds: list[float]) -> None:
+        """Перерисовка карточки в фазовых точках extension-игры
+        (смещения секунд от start_ts)."""
+        try:
+            start = session.start_ts or time.time()
+            for off in bounds:
+                delay = start + off - time.time()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                if session.finished:
+                    return
+                await self._refresh_card(session, force=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("phase refresher failed id=%s",
                              session.event_id)
 
     async def _growing_refresher(self, session: _EventSession) -> None:
@@ -1118,6 +1291,60 @@ class CoinDropCog(commands.Cog):
         async with session.card_lock:
             await self._refresh_card_locked(session, force=force)
 
+    # ------------------------------------------------ media assets
+
+    @staticmethod
+    def _session_files(session: _EventSession
+                       ) -> list[discord.File]:
+        """Discord-вложения медиа extension-игры.
+
+        Источник asset id — только ``config["media"]``
+        (slot→asset_id), который ``make_config`` обязан
+        собрать по контракту ``spec.media``. Fail-closed
+        проверка уже пройдена на prepare; здесь битый или
+        пропавший файл просто пропускается — вложение не
+        должно ронять карточку."""
+        spec = event_types.get_spec(session.game)
+        if spec is None or spec.media is None:
+            return []
+        cfg_media = (session.config or {}).get("media")
+        ids: list[str] = []
+        if isinstance(cfg_media, dict):
+            ids.extend(str(v) for v in cfg_media.values() if v)
+        elif isinstance(cfg_media, (list, tuple)):
+            ids.extend(str(v) for v in cfg_media if v)
+        files: list[discord.File] = []
+        for aid in dict.fromkeys(ids):
+            ref = event_media.resolve(session.game, aid)
+            if ref is None:
+                continue
+            try:
+                files.append(discord.File(
+                    str(ref.path), filename=ref.filename))
+            except Exception:
+                logger.warning("media file open failed game=%s "
+                               "asset=%s", session.game, aid)
+            if len(files) >= 10:
+                break
+        return files
+
+    @classmethod
+    def _edit_attachments(cls, session: _EventSession,
+                          msg) -> list:
+        """attachments для msg.edit карточки.
+
+        Не-media игра — ``[]`` (как раньше: снять legacy-поля).
+        Media-игра: существующие вложения сохраняем объектами
+        Attachment (без повторной загрузки), при их отсутствии
+        подкладываем файлы сессии."""
+        spec = event_types.get_spec(session.game)
+        if spec is None or spec.media is None:
+            return []
+        existing = list(getattr(msg, "attachments", None) or [])
+        if existing:
+            return existing
+        return cls._session_files(session)
+
     async def _refresh_card_locked(self, session: _EventSession,
                                    force: bool) -> None:
         now = time.time()
@@ -1134,7 +1361,8 @@ class CoinDropCog(commands.Cog):
             # LayoutView discord.py требует снять прежние поля —
             # иначе старый embed останется рядом с V2-компонентами.
             await msg.edit(
-                content=None, embeds=[], attachments=[],
+                content=None, embeds=[],
+                attachments=self._edit_attachments(session, msg),
                 view=event_card_ui.active_view(session, now))
         except discord.HTTPException:
             logger.warning("event card refresh failed id=%s",
@@ -1589,6 +1817,22 @@ class CoinDropCog(commands.Cog):
             now = time.time()
             if session.finished or now >= session.end_ts:
                 return
+            ext_spec = event_types.get_spec(session.game)
+            if ext_spec is not None:
+                # Extension chat_first_correct: чистый валидатор
+                # spec.validate_action(kind="chat"); winner/patch
+                # определяет сама игра.
+                ctx = event_types.ActionContext(
+                    game_id=ext_spec.game_id,
+                    event_id=session.event_id,
+                    guild_id=session.guild_id,
+                    channel_id=session.channel_id,
+                    user_id=int(message.author.id), kind="chat",
+                    action=None, text=text, now=now,
+                    config=session.config, actions=session.actions,
+                    prize=session.prize, rng=self._rng)
+                await self._extension_dispatch(session, ext_spec, ctx)
+                return
             if "winner" in session.actions:
                 return
             if not self._chat_answer_correct(session, text):
@@ -1921,7 +2165,7 @@ class CoinDropCog(commands.Cog):
             if t is not None and t is not current:
                 t.cancel()
         now = time.time()
-        outcome = event_games.compute_outcome(
+        outcome = _compute_outcome(
             session.game, session.config, session.actions,
             session.prize, now)
         await self._settle_and_finish(session, outcome, reason)
@@ -1954,7 +2198,7 @@ class CoinDropCog(commands.Cog):
             holder: dict[str, Any] = {}
 
             def _outcome_builder(row: dict[str, Any]) -> dict[str, Any]:
-                computed = event_games.compute_outcome(
+                computed = _compute_outcome(
                     str(row.get("game_type") or session.game),
                     _json_field(row, "config") or session.config,
                     _json_field(row, "actions")
@@ -2014,11 +2258,21 @@ class CoinDropCog(commands.Cog):
             # Фиксация обязательства ДО закрытия события:
             # crash между grant и finish → свипер доведёт
             # (grant_key идемпотентен).
-            prize = dict(session.prize)
-            if outcome.get("payout") is not None:
-                prize["amount"] = int(outcome["payout"])
+            # Extension-игры могут вернуть outcome["payouts"]
+            # {uid: amount} — персональные суммы; иначе единый
+            # outcome["payout"] для всех победителей.
+            payout_map = outcome.get("payouts")
+            if not isinstance(payout_map, dict):
+                payout_map = {}
+            base_payout = outcome.get("payout")
             results = []
             for uid in winners:
+                prize = dict(session.prize)
+                per = payout_map.get(uid, payout_map.get(str(uid)))
+                if per is None:
+                    per = base_payout
+                if per is not None:
+                    prize["amount"] = int(per)
                 try:
                     res = await grant_event_reward(
                         self, session.guild_id, uid, prize,
@@ -2222,7 +2476,8 @@ class CoinDropCog(commands.Cog):
                 # безопасно — прежние content/embeds/attachments
                 # снимаем явно (для уже-V2 сообщений это no-op).
                 await msg.edit(
-                    content=None, embeds=[], attachments=[],
+                    content=None, embeds=[],
+                    attachments=self._edit_attachments(session, msg),
                     view=view,
                     allowed_mentions=discord.AllowedMentions(
                         users=True, roles=False, everyone=False))
@@ -2270,9 +2525,7 @@ class CoinDropCog(commands.Cog):
             else:
                 session.task = asyncio.get_running_loop().create_task(
                     self._finish_at(session, delay))
-            if session.game == "growing":
-                session.refresher = asyncio.get_running_loop() \
-                    .create_task(self._growing_refresher(session))
+            self._start_refresher(session)
 
         if interaction.user.bot:
             return
@@ -2325,7 +2578,109 @@ class CoinDropCog(commands.Cog):
 
     @staticmethod
     def _modal_game(game: str) -> str | None:
-        return game if game in _MODAL_TITLES else None
+        """Игра принимает ответ модалкой: legacy modal-игры и
+        extension input_mode=private_guess (заголовок — из
+        spec.ui.modal_title/title)."""
+        if game in _MODAL_TITLES:
+            return game
+        spec = event_types.get_spec(game)
+        if spec is not None and spec.input_mode == \
+                event_types.InputMode.PRIVATE_GUESS:
+            return game
+        return None
+
+    # ------------------------------------------- extension games
+
+    async def _extension_dispatch(self, session: _EventSession,
+                                  spec, ctx,
+                                  *, persist=None,
+                                  respond=None) -> None:
+        """Общий контур spec.validate_action → persist →
+        finish → respond для ВСЕХ extension input_mode.
+
+        ``persist`` — замыкание _apply_action/_handle_modal_answer
+        (патчит actions через PG-гард); для chat-пути None —
+        patch_actions вызывается напрямую. ``respond`` —
+        эфемерный ответ (None для chat: молча)."""
+        try:
+            verdict = spec.validate_action(ctx)
+        except Exception:
+            logger.exception(
+                "validate_action failed game=%s id=%s",
+                spec.game_id, session.event_id)
+            if respond is not None:
+                await respond(
+                    "Временная ошибка — попробуйте ещё раз.")
+            return
+        if verdict is None:
+            return
+        if not verdict.ok:
+            if verdict.deny and respond is not None:
+                await respond(verdict.deny)
+            return
+        patch = dict(verdict.patch or {})
+        if patch:
+            if persist is not None:
+                ok = await persist(
+                    patch, list(verdict.must_absent or ()))
+            else:
+                try:
+                    ok = await event_store.patch_actions(
+                        session.event_id, patch,
+                        must_absent=list(
+                            verdict.must_absent or ()))
+                except Exception:
+                    logger.warning("patch_actions failed id=%s",
+                                   session.event_id)
+                    ok = False
+                if ok:
+                    session.actions.update(patch)
+            if not ok:
+                if respond is not None:
+                    await respond(
+                        "Временная ошибка — попробуйте ещё раз.")
+                return
+        if verdict.finish:
+            await self._finish_event(
+                session, verdict.finish, locked=True)
+        elif verdict.refresh and patch:
+            await self._refresh_card(session)
+        if verdict.ack and respond is not None:
+            await respond(verdict.ack)
+
+    async def _apply_extension_action(
+            self, session: _EventSession,
+            interaction: discord.Interaction, action: str,
+            spec, persist, ack, deny) -> None:
+        """Button-действие extension-игры (button_choice,
+        timed_phases и др. не-chat режимы)."""
+        ctx = event_types.ActionContext(
+            game_id=spec.game_id, event_id=session.event_id,
+            guild_id=session.guild_id,
+            channel_id=session.channel_id,
+            user_id=interaction.user.id, kind="button",
+            action=action, text=None, now=time.time(),
+            config=session.config, actions=session.actions,
+            prize=session.prize, rng=self._rng)
+        await self._extension_dispatch(
+            session, spec, ctx, persist=persist, respond=ack)
+
+    async def _handle_extension_guess(
+            self, session: _EventSession,
+            interaction: discord.Interaction, text: str,
+            spec, persist, deny) -> None:
+        """Ответ модалкой extension-игры (input_mode
+        private_guess)."""
+        ctx = event_types.ActionContext(
+            game_id=spec.game_id, event_id=session.event_id,
+            guild_id=session.guild_id,
+            channel_id=session.channel_id,
+            user_id=interaction.user.id, kind="guess",
+            action="answer", text=text, now=time.time(),
+            config=session.config, actions=session.actions,
+            prize=session.prize, rng=self._rng)
+        await self._extension_dispatch(
+            session, spec, ctx, persist=persist, respond=deny)
 
     async def _apply_action(self, session: _EventSession,
                             interaction: discord.Interaction,
@@ -2364,6 +2719,15 @@ class CoinDropCog(commands.Cog):
 
         async def _deny(text: str) -> None:
             await _ack(text)
+
+        # Extension-игра: действие/патч/finish — по контракту
+        # spec.validate_action; legacy-ветки ниже её не видят.
+        ext_spec = event_types.get_spec(game)
+        if ext_spec is not None:
+            await self._apply_extension_action(
+                session, interaction, action, ext_spec,
+                _persist, _ack, _deny)
+            return
 
         if game == "speed" and action == "claim":
             if "winner" in actions:
@@ -2494,8 +2858,9 @@ class CoinDropCog(commands.Cog):
             session = _EventSession.from_row(row)
             self._register_session(session)
         # Валидация: модалка должна соответствовать событию,
-        # его каналу и типу игры.
-        if session.game != game or game not in _MODAL_TITLES:
+        # его каналу и типу игры. _modal_game покрывает и
+        # extension input_mode=private_guess.
+        if session.game != game or self._modal_game(game) is None:
             await interaction.response.send_message(
                 "Модалка не относится к этому событию.",
                 ephemeral=True)
@@ -2546,6 +2911,16 @@ class CoinDropCog(commands.Cog):
                     await interaction.followup.send(msg, ephemeral=True)
                 except Exception:
                     pass
+
+            # Extension input_mode=private_guess: вердикт и
+            # winner/patch — целиком контракт spec
+            # (validate_action), legacy-логика ниже не видит.
+            ext_spec = event_types.get_spec(session.game)
+            if ext_spec is not None:
+                await self._handle_extension_guess(
+                    session, interaction, text, ext_spec,
+                    _persist, _deny)
+                return
 
             if "winner" in actions:
                 await _deny("Победитель уже найден — событие завершено.")
@@ -2651,10 +3026,7 @@ class CoinDropCog(commands.Cog):
                     session.task = \
                         asyncio.get_running_loop().create_task(
                             self._finish_at(session, delay))
-                    if session.game == "growing":
-                        session.refresher = \
-                            asyncio.get_running_loop().create_task(
-                                self._growing_refresher(session))
+                    self._start_refresher(session)
                 logger.info("event restored id=%s game=%s "
                             "ends_in=%.0fs", session.event_id,
                             session.game, max(0.0, delay))
@@ -3146,9 +3518,8 @@ class CoinDropCog(commands.Cog):
                     "(только владелец бота; активное событие не "
                     "обходит)")
     @app_commands.describe(game_type="Тип события (пусто — случайный)")
-    @app_commands.choices(game_type=[
-        app_commands.Choice(name=g, value=g)
-        for g in event_games.GAME_ORDER])
+    @app_commands.autocomplete(
+        game_type=_event_game_type_autocomplete)
     @is_bot_owner()
     async def force_drop(self, interaction: discord.Interaction,
                          game_type: str | None = None):
