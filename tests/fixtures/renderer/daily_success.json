@@ -1,0 +1,22 @@
+{
+  "ephemeral": true,
+  "flags": [],
+  "hints": [],
+  "view": {
+    "texts": [
+      "> ### Ежедневная награда",
+      "Получено: **300** 🪙\nСерия: **3** дня 🔥\n**Баланс:** 1 500 🪙\n\n-# Следующая награда — <t:1735689600:R>"
+    ],
+    "buttons": [
+      {
+        "label": "Мой профиль",
+        "custom_id": "phub:profile:open",
+        "style": "primary",
+        "disabled": false,
+        "url": null
+      }
+    ],
+    "selects": [],
+    "separators": 1
+  }
+}
