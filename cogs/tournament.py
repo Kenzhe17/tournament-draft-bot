@@ -48,20 +48,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Per-user locks для денежных/экономических команд: повторное
-# нажатие сериализуется и видит уже записанное состояние
-# (защита от double credit/debit внутри процесса).
-_action_locks: dict[tuple[int, int], asyncio.Lock] = {}
-_action_locks_guard = asyncio.Lock()
-
-
-async def _action_lock(guild_id: int, user_id: int) -> asyncio.Lock:
-    key = (int(guild_id), int(user_id))
-    async with _action_locks_guard:
-        lock = _action_locks.get(key)
-        if lock is None:
-            lock = _action_locks[key] = asyncio.Lock()
-        return lock
+# Денежные операции сериализуются на уровне PostgreSQL
+# (advisory locks / FOR UPDATE внутри транзакций store'ов) —
+# per-process asyncio.Lock не является гарантией атомарности.
 
 
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
@@ -2813,8 +2802,13 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="daily", description="Получить ежедневный бонус (лимит 500 монет)")
     async def daily(self, interaction: discord.Interaction) -> None:
-        """Получить ежедневный бонус с серией."""
-        from storage.db import get_pool
+        """Получить ежедневный бонус с серией.
+
+        Атомарность — в storage.daily_bonus.claim_daily_bonus:
+        кредит и cooldown в одной PG-транзакции, advisory lock
+        сериализует конкурентные claim'ы между процессами.
+        """
+        from storage.daily_bonus import claim_daily_bonus
         from services.response_renderer import (
             UiError,
             error_result,
@@ -2826,129 +2820,77 @@ class TournamentCog(commands.Cog):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        # ACK до PG-операций — медленный pool не должен давать 10062.
-        await interaction.response.defer()
+        # Приватный ACK: публичный успех публикуется отдельным
+        # публичным followup; cooldown-ответ — ephemeral. Публичный
+        # defer не используется, чтобы cooldown-ветка не оставляла
+        # «висящее» thinking-сообщение в канале.
+        await interaction.response.defer(ephemeral=True)
 
-        # Per-user lock: повторное нажатие ждёт завершения первой
-        # операции и видит свежий last_claim → cooldown-ответ,
-        # двойного начисления не будет.
-        lock = await _action_lock(guild_id, user_id)
-        async with lock:
-            try:
-                pool = await get_pool()
-                async with pool.acquire() as conn:
-                    # Get last claim time and streak
-                    record = await conn.fetchrow(
-                        "SELECT last_claim, last_streak_date, streak FROM bonus_cooldowns WHERE guild_id = $1 AND user_id = $2",
-                        guild_id, user_id
+        try:
+            claim = await claim_daily_bonus(guild_id, user_id)
+        except Exception:
+            logger.exception(
+                "daily failed guild=%s user=%s", guild_id, user_id
+            )
+            # Исход неизвестен: не предлагаем «просто повторить» —
+            # транзакция атомарна, но публикация могла оборваться.
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="daily_failed",
+                        text=(
+                            "Не удалось подтвердить получение награды. "
+                            "Проверь баланс через `/economy balance` — "
+                            "повторная попытка безопасна: кулдаун не "
+                            "позволит получить награду дважды."
+                        ),
+                        retryable=False,
                     )
+                ),
+            )
+            return
 
-                    now = datetime.now()
-                    cooldown_hours = 12
-                    today = now.date()
-
-                    if record and record["last_claim"]:
-                        last_claim = record["last_claim"]
-                        time_passed = now - last_claim
-
-                        if time_passed < timedelta(hours=cooldown_hours):
-                            # Calculate remaining time
-                            next_ts = int(
-                                (last_claim + timedelta(hours=cooldown_hours)).timestamp()
-                            )
-                            await respond(
-                                interaction,
-                                error_result(
-                                    UiError(
-                                        code="daily_cooldown",
-                                        text=(
-                                            "Награда уже получена.\n"
-                                            f"Следующая — {dt(next_ts)}"
-                                        ),
-                                        severity="info",
-                                    ),
-                                    ephemeral=True,
-                                ),
-                            )
-                            return
-
-                    # Calculate streak
-                    streak = 1
-                    if record and record["last_streak_date"]:
-                        last_streak_date = record["last_streak_date"]
-                        last_claim_date = record["last_claim"].date()
-
-                        # If claimed yesterday, increment streak
-                        if (today - last_streak_date).days == 1:
-                            streak = (record["streak"] or 0) + 1
-                        # If claimed today but it's been 12+ hours, don't increment
-                        elif last_claim_date == today:
-                            streak = record["streak"] or 1
-                        # If streak was broken, reset to 1
-                        else:
-                            streak = 1
-
-                    # Calculate reward: 100 on day 1, +10 for each additional day
-                    # Day 1: 100, Day 2: 110, Day 3: 120, Day 10: 190, Day 11: 200, etc.
-                    reward = 100 + (streak - 1) * 10
-
-                    # Cap reward at 500
-                    reward = min(reward, 500)
-
-                    # Give the bonus
-                    await user_balance_store.add_balance(guild_id, user_id, reward)
-
-                    # Update last claim time and streak
-                    await conn.execute(
-                        """
-                        INSERT INTO bonus_cooldowns (guild_id, user_id, last_claim, last_streak_date, streak)
-                        VALUES ($1, $2, $3, $4, $5)
-                        ON CONFLICT (guild_id, user_id)
-                        DO UPDATE SET last_claim = $3, last_streak_date = $4, streak = $5
-                        """,
-                        guild_id, user_id, now, today, streak
-                    )
-
-                new_balance = await user_balance_store.get_balance(
-                    guild_id, user_id
-                )
-                next_ts = int(
-                    (now + timedelta(hours=cooldown_hours)).timestamp()
-                )
-                fire = " 🔥" if streak >= 3 else ""
-                await respond(
-                    interaction,
-                    render_result(
-                        title="Ежедневная награда",
-                        body=[
-                            f"Получено: {money(reward)}",
-                            f"Серия: **{streak}** "
-                            f"{plural(streak, 'день', 'дня', 'дней')}{fire}",
-                        ],
-                        fields=[("Баланс", money(new_balance))],
-                        kind="success",
-                        footer=f"Следующая награда — {dt(next_ts)}",
-                        ephemeral=False,
+        if not claim.granted:
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="daily_cooldown",
+                        text=(
+                            "Награда уже получена.\n"
+                            f"Следующая — {dt(claim.next_available_ts)}"
+                        ),
+                        severity="info",
                     ),
-                )
-            except Exception:
-                logger.exception(
-                    "daily failed guild=%s user=%s", guild_id, user_id
-                )
-                await respond(
-                    interaction,
-                    error_result(
-                        UiError(
-                            code="daily_failed",
-                            text=(
-                                "Не удалось подтвердить получение награды. "
-                                "Проверь баланс через `/economy balance` — "
-                                "если награда не пришла, повтори попытку."
-                            ),
-                            retryable=True,
-                        )
-                    ),
-                )
+                    ephemeral=True,
+                ),
+            )
+            return
+
+        fire = " 🔥" if claim.streak >= 3 else ""
+        # Публичный успех: автор показан без пинга
+        # (allowed_mentions=none в RenderResult).
+        await respond(
+            interaction,
+            render_result(
+                title="Ежедневная награда",
+                body=[
+                    f"{interaction.user.mention}",
+                    "",
+                    f"Получено: {money(claim.reward)}",
+                    f"Серия: **{claim.streak}** "
+                    f"{plural(claim.streak, 'день', 'дня', 'дней')}{fire}",
+                ],
+                fields=[("Баланс", money(claim.balance))],
+                kind="success",
+                footer=(
+                    "Следующая награда — "
+                    f"{dt(claim.next_available_ts)}"
+                ),
+                ephemeral=False,
+            ),
+        )
 
     @server_group.command(name="role", description="Настроить сообщение для управления ролью организатора (только для админов)")
     async def role(self, interaction: discord.Interaction) -> None:
