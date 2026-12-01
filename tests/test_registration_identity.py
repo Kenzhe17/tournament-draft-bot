@@ -65,6 +65,7 @@ def _interaction(user, update_result=True):
             edit_message=AsyncMock(),
             send_modal=AsyncMock(),
             defer=AsyncMock(),
+            is_done=lambda: False,
         ),
         followup=SimpleNamespace(send=AsyncMock()),
     )
@@ -122,6 +123,20 @@ async def _join_circle(env, tournament, circle, user):
     btn = sv.CircleSelectButton(GID, CID, circle, f"Круг {circle}")
     await btn.callback(interaction)
     return interaction
+
+
+def _sent_texts(interaction):
+    """Тексты всех send_message-ответов (CV2 LayoutView → serialize)."""
+    from services.response_renderer import serialize_layout_view
+
+    out: list[str] = []
+    for c in interaction.response.send_message.call_args_list:
+        view = c.kwargs.get("view")
+        if view is not None:
+            out.extend(serialize_layout_view(view)["texts"])
+        elif c.args:
+            out.append(str(c.args[0]))
+    return out
 
 
 async def _join_pool(env, tournament, user):
@@ -188,8 +203,7 @@ async def test_same_user_same_circle_rejected(env):
     interaction = await _join_circle(env, t, 1, u)
 
     assert len(t.circle1) == 1
-    msg = interaction.response.send_message.call_args
-    assert "уже находитесь" in str(msg)
+    assert any("уже в этом круге" in x for x in _sent_texts(interaction))
 
 
 @pytest.mark.asyncio
@@ -278,8 +292,7 @@ async def test_pool_same_user_twice_rejected(env):
     interaction = await _join_pool(env, t, u)
 
     assert len(t.players_pool) == 1
-    msg = interaction.response.send_message.call_args
-    assert "уже участвуете" in str(msg)
+    assert any("уже участвуешь" in x for x in _sent_texts(interaction))
 
 
 # ------------------------------------------------------------ exit
@@ -365,9 +378,9 @@ async def test_join_warns_when_card_update_fails(env):
 
     # Игрок записан, но отправлено предупреждение об обновлении
     assert len(t.circle1) == 1
-    calls = interaction.response.send_message.call_args_list
-    texts = [str(c) for c in calls]
-    assert any("не удалось обновить" in x for x in texts)
+    assert any(
+        "не удалось обновить" in x for x in _sent_texts(interaction)
+    )
 
 
 # ------------------------------------------------------- model helpers
