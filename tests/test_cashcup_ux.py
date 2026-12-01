@@ -220,7 +220,7 @@ def test_register_br_uses_team_store_snapshot():
     src = open(cashcup.__file__, encoding="utf-8").read()
     idx = src.find("async def register_br_team")
     body = src[idx:idx + 3500]
-    assert "team_store.get_by_captain" in body
+    assert "team_store.get_captain_team" in body  # PG-authoritative (P0-01)
     assert "br_team_id" in body          # независимый снапшот
     assert "needs_ff" in body            # игроки подтверждают UID сами
     assert "_unique_player" in body

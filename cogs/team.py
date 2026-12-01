@@ -45,8 +45,12 @@ class TeamCog(commands.Cog):
                 replace_emojis("Команды работают только на сервере."),
                 ephemeral=True)
             return
-        team = team_store.get_by_member_in_guild(guild.id,
-                                                 interaction.user.id)
+        try:
+            team = await team_store.get_membership(
+                guild.id, interaction.user.id)
+        except Exception as exc:
+            await self._membership_error(interaction, exc)
+            return
         if team is None:
             await interaction.response.send_message(
                 replace_emojis("Вы не состоите в команде!"),
@@ -76,7 +80,12 @@ class TeamCog(commands.Cog):
             return
 
         if team_name:
-            team = team_store.get_by_name(guild.id, team_name)
+            try:
+                team = await team_store.resolve_by_name(
+                    guild.id, team_name)
+            except Exception as exc:
+                await self._membership_error(interaction, exc)
+                return
             if team is None:
                 await interaction.response.send_message(
                     replace_emojis(
@@ -84,8 +93,12 @@ class TeamCog(commands.Cog):
                     ephemeral=True)
                 return
         else:
-            team = team_store.get_by_member_in_guild(
-                guild.id, interaction.user.id)
+            try:
+                team = await team_store.get_membership(
+                    guild.id, interaction.user.id)
+            except Exception as exc:
+                await self._membership_error(interaction, exc)
+                return
             if team is None:
                 # Нет команды — открыть Squad Hub меню
                 from views.squad_hub_view import hub_menu_view
@@ -110,6 +123,26 @@ class TeamCog(commands.Cog):
         await interaction.followup.send(
             f"Карточка команды **{team.team_name}** обновлена.",
             ephemeral=True, allowed_mentions=_NO_MENTIONS)
+
+    @staticmethod
+    async def _membership_error(interaction: discord.Interaction,
+                                exc: Exception) -> None:
+        """Ошибка авторитетного чтения членства: никогда не
+        показываем «нет команды» при сбое PostgreSQL (P0-01)."""
+        from storage.team_store import TeamStoreError
+        code = getattr(exc, "code", "")
+        if code == "membership_conflict":
+            text = ("Обнаружена проблема с данными команды "
+                    "(дублирующее членство). Обратитесь к "
+                    "администратору.")
+        else:
+            text = ("Не удалось проверить членство в команде — "
+                    "попробуйте позже.")
+        try:
+            await interaction.response.send_message(
+                replace_emojis(text), ephemeral=True)
+        except Exception:
+            pass
 
     @team.command(name="admin", description="Администрирование команд")
     async def admin(self, interaction: discord.Interaction):

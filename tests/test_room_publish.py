@@ -308,6 +308,10 @@ def test_id_button_returns_room_id():
     class _IC:
         data = {"custom_id": "rcard:id:1:2:t1:semifinal:0"}
         response = _Resp()
+        guild_id = 1
+        channel_id = 2
+        guild = None
+        user = None
 
     import asyncio
     btn = RoomIdBtn("rcard:id:1:2:t1:semifinal:0")

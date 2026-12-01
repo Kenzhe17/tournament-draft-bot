@@ -681,14 +681,23 @@ def _panel_user(uid=1, gid=100, role="admin"):
 
 
 def test_settings_scoped_gid():
+    from fastapi import HTTPException
     from control_center.routers import settings_api
     owner = _panel_user(role="owner")
     admin = _panel_user(gid=100)
     # owner может указать любой guild
     assert settings_api._scoped_gid(owner, 999) == 999
-    # не-owner — только свой guild, чужой игнорируется
-    assert settings_api._scoped_gid(admin, 999) == 100
+    # не-owner: чужой guild_id → 403 (fail-closed, F-05);
+    # свой или отсутствующий → свой guild
+    with pytest.raises(HTTPException):
+        settings_api._scoped_gid(admin, 999)
+    assert settings_api._scoped_gid(admin, 100) == 100
     assert settings_api._scoped_gid(admin, None) == 100
+    # пользователь без guild-привязки ограничен guild 0
+    unbound = _panel_user(gid=0)
+    assert settings_api._scoped_gid(unbound, None) == 0
+    with pytest.raises(HTTPException):
+        settings_api._scoped_gid(unbound, 999)
 
 
 def test_ops_action_scoped_gid():

@@ -44,12 +44,16 @@ def _check_manage(user: PanelUser, d) -> None:
 
 
 def _scoped_gid(user: PanelUser, requested: int | None) -> int:
-    """Изоляция серверов: не-owner может работать только со
-    своим guild_id — чужой guild_id из query/body игнорируется
-    (как в ops_api)."""
-    if user.role == "owner" or not user.guild_id:
+    """Изоляция серверов: не-owner работает только со своим
+    guild_id — чужой guild_id из query/body отклоняется (F-05).
+    Пользователь без guild-привязки (guild_id=0) ограничен
+    guild 0 и не может читать настройки чужих серверов."""
+    if user.role == "owner":
         return int(requested or 0)
-    return user.guild_id
+    gid = int(user.guild_id or 0)
+    if requested and int(requested) != gid:
+        raise HTTPException(403, "guild scope violation")
+    return gid
 
 
 @router.get("")

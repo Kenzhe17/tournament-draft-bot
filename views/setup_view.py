@@ -10,6 +10,14 @@ from typing import TYPE_CHECKING
 
 import discord
 from utils.design import compose, text_card, smart_view
+from utils.design.formatters import money, plural
+
+from services.response_renderer import (
+    UiError,
+    error_result,
+    render_result,
+    respond,
+)
 
 from discord import app_commands
 from discord.ext import commands
@@ -36,6 +44,40 @@ async def safe_send_message(interaction: discord.Interaction, content: str, ephe
         pass
 
 logger = logging.getLogger(__name__)
+
+# Per-user locks на join/move: двойной клик не создаёт дубль записи —
+# второй callback ждёт завершения первого и видит обновлённое состояние.
+_join_locks: dict[tuple[int, int, int], asyncio.Lock] = {}
+
+
+def _join_lock(guild_id: int, channel_id: int, user_id: int) -> asyncio.Lock:
+    key = (int(guild_id), int(channel_id), int(user_id))
+    lock = _join_locks.get(key)
+    if lock is None:
+        lock = _join_locks[key] = asyncio.Lock()
+    return lock
+
+
+async def _send_result(interaction: discord.Interaction, result) -> None:
+    """respond() с тем же fail-soft поведением, что safe_send_message."""
+    try:
+        await respond(interaction, result)
+    except Exception:
+        logger.debug("result reply failed", exc_info=True)
+
+
+def _deny(
+    interaction: discord.Interaction,
+    text: str,
+    *,
+    code: str = "denied",
+    severity: str = "warning",
+    ephemeral: bool = True,
+):
+    return error_result(
+        UiError(code=code, text=text, severity=severity),
+        ephemeral=ephemeral,
+    )
 
 
 def has_guild_tag(user: discord.Member) -> bool:
@@ -186,12 +228,33 @@ class CircleSelectButton(discord.ui.Button):
         self.circle_name = circle_name
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        """Выбор круга при добавлении игрока. Защита от double-click."""
+        lock = _join_lock(self.guild_id, self.channel_id, interaction.user.id)
+        if lock.locked():
+            await _send_result(
+                interaction,
+                _deny(
+                    interaction,
+                    "Запрос уже обрабатывается — подожди секунду.",
+                    code="join_busy",
+                    severity="info",
+                ),
+            )
+            return
+        async with lock:
+            await self._callback_impl(interaction)
+
+    async def _callback_impl(self, interaction: discord.Interaction) -> None:
         try:
             tournament = store.get(self.guild_id, self.channel_id)
             if not tournament or tournament.phase != TournamentPhase.SETUP:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир не в фазе настройки."),
-                    ephemeral=True
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Турнир не в фазе настройки.",
+                        code="wrong_phase",
+                    ),
                 )
                 return
 
@@ -199,56 +262,82 @@ class CircleSelectButton(discord.ui.Button):
             try:
                 vac = await vac_service.check_vac(self.guild_id, interaction.user.id)
             except vac_service.VacCheckUnavailable:
-                await interaction.response.send_message(
-                    "Проверка VAC временно недоступна — повторите через минуту.",
-                    ephemeral=True,
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Проверка VAC временно недоступна — повтори через минуту.",
+                        code="vac_unavailable",
+                    ),
                 )
                 return
             if vac is not None:
                 ts = int(vac["expires_at"].timestamp())
-                await interaction.response.send_message(
-                    vac_service.vac_blocked_text(
-                        ts, reason=vac.get("reason"), level=vac.get("level")),
-                    ephemeral=True,
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        vac_service.vac_blocked_text(
+                            ts, reason=vac.get("reason"), level=vac.get("level")
+                        ),
+                        code="vac_blocked",
+                    ),
                 )
                 return
 
             # Check if registration is open
             if tournament.registration == RegistrationState.ISOLATED:
                 # Isolated mode - nobody can join
-                await interaction.response.send_message(
-                    f"Турнир изолирован, подождите пока Админ отменить действие.",
-                    ephemeral=True
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Турнир изолирован — подожди, пока организатор снядет ограничение.",
+                        code="registration_isolated",
+                    ),
                 )
                 return
             elif tournament.registration == RegistrationState.CLOSED:
                 # Allow users with guild tag to join if circle has space
                 if not has_guild_tag(interaction.user):
-                    await interaction.response.send_message(
-                        f"Регистрация закрыта. Участники с тегом r!z3 могут входить в круги со свободными местами.",
-                        ephemeral=True
+                    await _send_result(
+                        interaction,
+                        _deny(
+                            interaction,
+                            "Регистрация закрыта. Участники с тегом r!z3 могут входить в круги со свободными местами.",
+                            code="registration_closed",
+                        ),
                     )
                     return
-                
+
                 # Tag holders can only join circles with space
                 if self.circle != 4:
                     circle_list = getattr(tournament, f"circle{self.circle}")
                     limit = tournament.circle_limit(self.circle)
                     if len(circle_list) >= limit:
-                        await interaction.response.send_message(
-                            f"Этот круг заполнен. Участники с тегом r!z3 могут входить только в круги со свободными местами.",
-                            ephemeral=True
+                        await _send_result(
+                            interaction,
+                            _deny(
+                                interaction,
+                                "Этот круг заполнен. Участники с тегом r!z3 могут входить только в круги со свободными местами.",
+                                code="circle_full",
+                            ),
                         )
                         return
 
             # Check if circle is full (except circle4)
+            circle_limit = tournament.circle_limit(self.circle)
             if self.circle != 4:
                 circle_list = getattr(tournament, f"circle{self.circle}")
-                limit = tournament.circle_limit(self.circle)
-                if len(circle_list) >= limit:
-                    await interaction.response.send_message(
-                        f"Круг {self.circle} уже заполнен (максимум {limit} игрока).",
-                        ephemeral=True
+                if len(circle_list) >= circle_limit:
+                    await _send_result(
+                        interaction,
+                        _deny(
+                            interaction,
+                            f"Круг {self.circle} уже заполнен (максимум {circle_limit} "
+                            f"{plural(circle_limit, 'игрок', 'игрока', 'игроков')}).",
+                            code="circle_full",
+                        ),
                     )
                     return
 
@@ -273,9 +362,16 @@ class CircleSelectButton(discord.ui.Button):
             was_moved = False
             if existing_name is not None:
                 if location == self.circle:
-                    await interaction.response.send_message(
-                        replace_emojis("Вы уже находитесь в этом круге."),
-                        ephemeral=True
+                    await _send_result(
+                        interaction,
+                        error_result(
+                            UiError(
+                                code="already_in_circle",
+                                text="Ты уже в этом круге.",
+                                severity="info",
+                            ),
+                            ephemeral=True,
+                        ),
                     )
                     return
                 # Remove from old location by user_id
@@ -289,9 +385,13 @@ class CircleSelectButton(discord.ui.Button):
             # Add player with user_id
             success = tournament.add_player_to_circle(self.circle, player_name, user_id, store)
             if not success:
-                await interaction.response.send_message(
-                    replace_emojis("Вы уже участвуете в другом активном турнире."),
-                    ephemeral=True
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Ты уже участвуешь в другом активном турнире.",
+                        code="other_tournament",
+                    ),
                 )
                 return
 
@@ -309,19 +409,50 @@ class CircleSelectButton(discord.ui.Button):
             bot: TournamentBot = interaction.client  # type: ignore[assignment]
             updated = await bot.update_tournament_message(interaction.guild, tournament)
             if updated is False:
-                await safe_send_message(
+                await _send_result(
                     interaction,
-                    replace_emojis("Вы добавлены, но не удалось обновить карточку турнира. Сообщите организатору."),
-                    ephemeral=True
+                    _deny(
+                        interaction,
+                        "Ты добавлен, но не удалось обновить карточку турнира. Сообщи организатору.",
+                        code="card_update_failed",
+                    ),
                 )
                 return
 
-            message = f"Вы перемещены в {circle_names[self.circle]}!" if was_moved else f"Вы добавлены в {circle_names[self.circle]}!"
-
-            await safe_send_message(interaction, message, ephemeral=True)
+            circle_list = getattr(tournament, f"circle{self.circle}")
+            circle_limit = tournament.circle_limit(self.circle)
+            fill_line = (
+                f"В круге: **{len(circle_list)}**/{circle_limit}"
+                if circle_limit != float("inf")
+                else f"В круге: **{len(circle_list)}**"
+            )
+            title = (
+                f"Ты в {circle_names[self.circle]}!"
+                if not was_moved
+                else f"Ты перемещён в {circle_names[self.circle]}!"
+            )
+            await _send_result(
+                interaction,
+                render_result(
+                    title=title,
+                    body=[fill_line],
+                    kind="success",
+                    ephemeral=True,
+                ),
+            )
         except Exception as e:
             logger.error(f"Error in CircleSelectButton callback: {e}", exc_info=True)
-            await safe_send_message(interaction, replace_emojis("Произошла ошибка при добавлении игрока."), ephemeral=True)
+            await _send_result(
+                interaction,
+                error_result(
+                    UiError(
+                        code="join_failed",
+                        text="Не удалось подтвердить участие. Проверь карточку турнира и повтори, если не записался.",
+                        retryable=True,
+                    ),
+                    ephemeral=True,
+                ),
+            )
 
 
 class JoinPoolButton(discord.ui.Button):
@@ -340,12 +471,33 @@ class JoinPoolButton(discord.ui.Button):
         self.limit = limit
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        """Вход в players_pool (RANDOM). Защита от double-click."""
+        lock = _join_lock(self.guild_id, self.channel_id, interaction.user.id)
+        if lock.locked():
+            await _send_result(
+                interaction,
+                _deny(
+                    interaction,
+                    "Запрос уже обрабатывается — подожди секунду.",
+                    code="join_busy",
+                    severity="info",
+                ),
+            )
+            return
+        async with lock:
+            await self._callback_impl(interaction)
+
+    async def _callback_impl(self, interaction: discord.Interaction) -> None:
         try:
             tournament = store.get(self.guild_id, self.channel_id)
             if not tournament or tournament.phase != TournamentPhase.SETUP:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир не в фазе настройки."),
-                    ephemeral=True
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Турнир не в фазе настройки.",
+                        code="wrong_phase",
+                    ),
                 )
                 return
 
@@ -353,42 +505,65 @@ class JoinPoolButton(discord.ui.Button):
             try:
                 vac = await vac_service.check_vac(self.guild_id, interaction.user.id)
             except vac_service.VacCheckUnavailable:
-                await interaction.response.send_message(
-                    "Проверка VAC временно недоступна — повторите через минуту.",
-                    ephemeral=True,
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Проверка VAC временно недоступна — повтори через минуту.",
+                        code="vac_unavailable",
+                    ),
                 )
                 return
             if vac is not None:
                 ts = int(vac["expires_at"].timestamp())
-                await interaction.response.send_message(
-                    vac_service.vac_blocked_text(
-                        ts, reason=vac.get("reason"), level=vac.get("level")),
-                    ephemeral=True,
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        vac_service.vac_blocked_text(
+                            ts, reason=vac.get("reason"), level=vac.get("level")
+                        ),
+                        code="vac_blocked",
+                    ),
                 )
                 return
 
             # Check if registration is open
             if tournament.registration == RegistrationState.ISOLATED:
                 # Isolated mode - nobody can join
-                await interaction.response.send_message(
-                    f"Турнир изолирован, подождите пока Админ отменить действие.",
-                    ephemeral=True
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        "Турнир изолирован — подожди, пока организатор снядет ограничение.",
+                        code="registration_isolated",
+                    ),
                 )
                 return
             elif tournament.registration == RegistrationState.CLOSED:
                 # Allow users with guild tag to join if pool has space
                 if not has_guild_tag(interaction.user):
-                    await interaction.response.send_message(
-                        f"Регистрация закрыта. Участники с тегом r!z3 могут входить если есть свободные места.",
-                        ephemeral=True
+                    await _send_result(
+                        interaction,
+                        _deny(
+                            interaction,
+                            "Регистрация закрыта. Участники с тегом r!z3 могут входить, если есть свободные места.",
+                            code="registration_closed",
+                        ),
                     )
                     return
 
             # Check if pool is full
-            if len(tournament.players_pool) >= int(tournament.size.value):
-                await interaction.response.send_message(
-                    f"Турнир заполнен (максимум {tournament.size.value} игрока).",
-                    ephemeral=True
+            pool_size = int(tournament.size.value)
+            if len(tournament.players_pool) >= pool_size:
+                await _send_result(
+                    interaction,
+                    _deny(
+                        interaction,
+                        f"Турнир заполнен (максимум {pool_size} "
+                        f"{plural(pool_size, 'игрок', 'игрока', 'игроков')}).",
+                        code="tournament_full",
+                    ),
                 )
                 return
 
@@ -406,9 +581,16 @@ class JoinPoolButton(discord.ui.Button):
                     tournament.player_user_ids[display_name] = user_id
 
             if existing_name is not None:
-                await interaction.response.send_message(
-                    replace_emojis("Вы уже участвуете в турнире."),
-                    ephemeral=True
+                await _send_result(
+                    interaction,
+                    error_result(
+                        UiError(
+                            code="already_registered",
+                            text="Ты уже участвуешь в этом турнире.",
+                            severity="info",
+                        ),
+                        ephemeral=True,
+                    ),
                 )
                 return
 
@@ -417,9 +599,13 @@ class JoinPoolButton(discord.ui.Button):
             for other_tournament in all_tournaments:
                 if other_tournament.id != tournament.id:
                     if other_tournament.is_player_active(user_id):
-                        await interaction.response.send_message(
-                            replace_emojis("Вы уже участвуете в другом активном турнире."),
-                            ephemeral=True
+                        await _send_result(
+                            interaction,
+                            _deny(
+                                interaction,
+                                "Ты уже участвуешь в другом активном турнире.",
+                                code="other_tournament",
+                            ),
                         )
                         return
 
@@ -446,18 +632,42 @@ class JoinPoolButton(discord.ui.Button):
             bot = interaction.client
             updated = await bot.update_tournament_message(interaction.guild, tournament)
             if updated is False:
-                await safe_send_message(
+                await _send_result(
                     interaction,
-                    replace_emojis("Вы добавлены, но не удалось обновить карточку турнира. Сообщите организатору."),
-                    ephemeral=True
+                    _deny(
+                        interaction,
+                        "Ты добавлен, но не удалось обновить карточку турнира. Сообщи организатору.",
+                        code="card_update_failed",
+                    ),
                 )
                 return
 
             # Send response
-            await safe_send_message(interaction, replace_emojis("Вы добавлены в турнир!"), ephemeral=True)
+            await _send_result(
+                interaction,
+                render_result(
+                    title="Ты в турнире!",
+                    body=[
+                        "Ты добавлен в список участников.",
+                        f"Участников: **{len(tournament.players_pool)}**/{pool_size}",
+                    ],
+                    kind="success",
+                    ephemeral=True,
+                ),
+            )
         except Exception as e:
             logger.error(f"Error in JoinPoolButton callback: {e}", exc_info=True)
-            await safe_send_message(interaction, replace_emojis("Произошла ошибка при добавлении игрока."), ephemeral=True)
+            await _send_result(
+                interaction,
+                error_result(
+                    UiError(
+                        code="join_failed",
+                        text="Не удалось подтвердить участие. Проверь карточку турнира и повтори, если не записался.",
+                        retryable=True,
+                    ),
+                    ephemeral=True,
+                ),
+            )
 
 
 circle_names = {
@@ -1043,28 +1253,49 @@ class ExitButton(discord.ui.Button):
         self.channel_id = channel_id
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        """Выход из турнира. Тот же per-user lock, что и у join —
+        join+exit не должны гоняться между собой."""
+        lock = _join_lock(self.guild_id, self.channel_id, interaction.user.id)
+        if lock.locked():
+            await _send_result(
+                interaction,
+                _deny(
+                    interaction,
+                    "Запрос уже обрабатывается — подожди секунду.",
+                    code="join_busy",
+                    severity="info",
+                ),
+            )
+            return
+        async with lock:
+            await self._callback_impl(interaction)
+
+    async def _callback_impl(self, interaction: discord.Interaction) -> None:
         import logging
         logger = logging.getLogger(__name__)
 
         tournament = store.get(interaction.guild_id, interaction.channel_id)
         if not tournament:
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир не найден."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+            await _send_result(
+                interaction,
+                _deny(
+                    interaction,
+                    "Турнир не найден.",
+                    code="tournament_not_found",
+                    severity="info",
+                ),
+            )
             return
 
         if tournament.phase != TournamentPhase.SETUP:
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Турнир не в фазе настройки."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+            await _send_result(
+                interaction,
+                _deny(
+                    interaction,
+                    "Турнир не в фазе настройки.",
+                    code="wrong_phase",
+                ),
+            )
             return
 
         user_id = interaction.user.id
@@ -1086,13 +1317,17 @@ class ExitButton(discord.ui.Button):
 
         # Remove player by user_id (circles + players_pool).
         if not tournament.remove_player_uid(user_id):
-            try:
-                await interaction.response.send_message(
-                    replace_emojis("Вы не участвуете в турнире."),
-                    ephemeral=True
-                )
-            except discord.NotFound:
-                pass
+            await _send_result(
+                interaction,
+                error_result(
+                    UiError(
+                        code="not_registered",
+                        text="Ты не участвуешь в этом турнире.",
+                        severity="info",
+                    ),
+                    ephemeral=True,
+                ),
+            )
             return
 
         logger.info(f"ExitButton: user '{user_name}' (id={user_id}) successfully removed from tournament {tournament.id}")
@@ -1109,20 +1344,25 @@ class ExitButton(discord.ui.Button):
         bot: TournamentBot = interaction.client  # type: ignore[assignment]
         updated = await bot.update_tournament_message(interaction.guild, tournament)
         if updated is False:
-            await safe_send_message(
+            await _send_result(
                 interaction,
-                replace_emojis("Вы вышли, но не удалось обновить карточку турнира. Сообщите организатору."),
-                ephemeral=True
+                _deny(
+                    interaction,
+                    "Ты вышел, но не удалось обновить карточку турнира. Сообщи организатору.",
+                    code="card_update_failed",
+                ),
             )
             return
 
-        try:
-            await interaction.response.send_message(
-                replace_emojis("Вы вышли из турнира."),
-                ephemeral=True
-            )
-        except discord.NotFound:
-            pass
+        await _send_result(
+            interaction,
+            render_result(
+                title="Выход подтверждён",
+                body=["Ты вышел из турнира."],
+                kind="success",
+                ephemeral=True,
+            ),
+        )
         asyncio.create_task(_delete_ephemeral_later(interaction))
 
 
@@ -1509,6 +1749,22 @@ class MovePlayerButton(discord.ui.Button):
             view2.add_item(circle_select)
             
             async def circle_callback(interaction: discord.Interaction):
+                # Повторная авторизация внутри ephemeral-выбора:
+                # права могли быть отозваны после показа панели (F-08).
+                from utils.permissions import (
+                    can_manage_channel_tournament)
+                if not can_manage_channel_tournament(
+                        interaction.user, interaction.guild,
+                        self.channel_id):
+                    try:
+                        await interaction.response.send_message(
+                            replace_emojis(
+                                "Это действие доступно только "
+                                "организаторам."),
+                            ephemeral=True)
+                    except discord.NotFound:
+                        pass
+                    return
                 target_circle = circle_select.values[0]
                 
                 await interaction.response.defer()
@@ -2906,6 +3162,17 @@ class LimitToggleButton(discord.ui.Button):
         self.channel_id = channel_id
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        # Guild binding: persistent custom_id не должен работать
+        # в другой гильдии (F-08).
+        if (getattr(interaction, "guild_id", None) is None
+                or int(interaction.guild_id) != self.guild_id):
+            try:
+                await interaction.response.send_message(
+                    replace_emojis("Эта панель принадлежит другому серверу."),
+                    ephemeral=True)
+            except discord.NotFound:
+                pass
+            return
         tournament = store.get(self.guild_id, self.channel_id)
         if not tournament:
             try:
@@ -2913,6 +3180,19 @@ class LimitToggleButton(discord.ui.Button):
                     replace_emojis("Нет активного турнира."),
                     ephemeral=True
                 )
+            except discord.NotFound:
+                pass
+            return
+        # Повторная авторизация: права могли быть отозваны после
+        # публикации панели (F-08).
+        from utils.permissions import can_manage_channel_tournament
+        if not can_manage_channel_tournament(
+                interaction.user, interaction.guild, self.channel_id):
+            try:
+                await interaction.response.send_message(
+                    replace_emojis(
+                        "Изменять лимиты могут только организаторы."),
+                    ephemeral=True)
             except discord.NotFound:
                 pass
             return

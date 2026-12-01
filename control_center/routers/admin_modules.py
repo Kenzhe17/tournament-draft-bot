@@ -22,8 +22,12 @@ router = APIRouter(prefix="/api/admin", tags=["admin-modules"])
 
 
 def _gid(user: PanelUser, guild_id: int | None) -> int:
-    gid = guild_id or user.guild_id or 0
-    if user.role != "owner" and user.guild_id and gid != user.guild_id:
+    """Guild-скоупинг (F-05): owner — любой guild; не-owner —
+    только свой guild_id (0 → только guild 0, чужой gid → 403)."""
+    if user.role == "owner":
+        return int(guild_id or user.guild_id or 0)
+    gid = int(user.guild_id or 0)
+    if guild_id and int(guild_id) != gid:
         raise HTTPException(403, "guild scope violation")
     return gid
 

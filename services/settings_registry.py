@@ -87,6 +87,19 @@ for _key, _desc in [
         description=_desc, permission="feature_flags.manage",
     )
 
+# Experience 4.0 panels — default OFF (UI_CONTRACT F-1): включение
+# только через Control Center/SettingsService на тестовом guild.
+# Реальные consumers появятся в Session 05/06/07.
+_reg(key="feature.tournament_hub_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Турнирный хаб (Experience 4.0, Session 05)")
+_reg(key="feature.player_hub_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Игровой хаб игрока (Experience 4.0, Session 06)")
+_reg(key="feature.info_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Информационные панели (Experience 4.0, Session 07)")
+
 # ------------------------------------------------------------------
 # ELO / Skill Rating — зеркало utils/elo_config.py::ELO_CONFIG.
 # Применяется к новым расчётам; завершённые матчи не пересчитываются.

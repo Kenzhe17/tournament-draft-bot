@@ -180,6 +180,63 @@ async def _h_tournament_cancel(gid, params, actor):
             "tournament_id": str(tournament.id)}
 
 
+# Деструктивные guild-scoped действия: помимо membership actor'а
+# требуется актуальное admin-право в Discord (permissions audit F-07).
+_ADMIN_ACTIONS = {
+    "economy.adjust", "vac.issue", "vac.revoke",
+    "tournament.cancel", "tournament.set_registration",
+    "player.adjust_elo", "design.publish",
+}
+
+# Guild-scoped действия: перед исполнением проверяем guild
+# allowlist и то, что actor — реальный участник guild'а.
+# Деструктивное подмножество (_ADMIN_ACTIONS) дополнительно
+# требует актуального admin-права в Discord (F-07).
+_GUILD_SCOPED_ACTIONS = _ADMIN_ACTIONS | {
+    "moderation.case_status", "moderation.report_action",
+}
+
+
+async def _verify_actor(gid, action: str, actor_id) -> str | None:
+    """Bot-side defense-in-depth для admin_action_requests.
+
+    Авторизация на стороне панели не является достаточной: перед
+    исполнением guild-scoped действий проверяем guild allowlist
+    и актуальные права ``actor_id`` в Discord. Глобальные
+    resync/notify-действия и тестовые handler'ы не затрагиваются.
+    Возвращает текст отказа или None.
+    """
+    if action not in _GUILD_SCOPED_ACTIONS:
+        return None
+    if not gid or int(gid) <= 0:
+        return "guild_id required"
+    import config
+    if not config.guild_allowed(int(gid)):
+        return f"guild {gid} is not allowed"
+
+    bot = _bot
+    if bot is None or not actor_id:
+        return "cannot verify actor"
+    guild = bot.get_guild(int(gid))
+    if guild is None:
+        return f"guild {gid} not available to bot"
+    member = guild.get_member(int(actor_id))
+    if member is None:
+        try:
+            member = await guild.fetch_member(int(actor_id))
+        except Exception:
+            member = None
+    if member is None:
+        return "actor is not a guild member"
+    if action in _ADMIN_ACTIONS:
+        from utils.permissions import is_admin_check
+        # Права могли быть отозваны после создания заявки —
+        # перепроверяем на момент исполнения.
+        if not is_admin_check(member, guild):
+            return "actor lacks admin rights"
+    return None
+
+
 async def execute_pending_actions(limit: int = 10) -> int:
     """Claim and run pending admin action requests. Returns count run."""
     try:
@@ -203,6 +260,12 @@ async def execute_pending_actions(limit: int = 10) -> int:
             params = dict(row.get("parameters") or {})
             params["_action_id"] = str(row.get("id") or "")
             actor = row.get("actor_id")
+            denied = await _verify_actor(gid, action, actor)
+            if denied is not None:
+                await store.update_action_request(
+                    rid, status="failed",
+                    error=f"bot-side authz denied: {denied}")
+                continue
             result = await handler(gid, params, actor)
             await store.update_action_request(
                 rid, status="success", result=result)

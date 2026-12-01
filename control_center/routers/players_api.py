@@ -36,7 +36,7 @@ async def search_players(
 ) -> dict[str, Any]:
     """Поиск по нику (ILIKE) или Discord user_id (точное)."""
     gid = user.guild_id
-    if gid is None:
+    if not gid:
         raise HTTPException(400, "guild context required")
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -62,7 +62,7 @@ async def leaderboard(
     user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
 ) -> dict[str, Any]:
     gid = user.guild_id
-    if gid is None:
+    if not gid:
         raise HTTPException(400, "guild context required")
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -81,7 +81,7 @@ async def player_detail(
     user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
 ) -> dict[str, Any]:
     gid = user.guild_id
-    if gid is None:
+    if not gid:
         raise HTTPException(400, "guild context required")
     pool = await get_pool()
     async with pool.acquire() as conn:

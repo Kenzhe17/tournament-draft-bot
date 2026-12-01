@@ -31,12 +31,15 @@ async def list_audit(
     offset: int = Query(default=0, ge=0),
     user: PanelUser = Depends(require_perm(rbac.PERM_AUDIT_VIEW)),
 ) -> dict[str, Any]:
-    # Не-owners видят только свой guild (IDOR-защита).
+    # Не-owners видят только свой guild (IDOR-защита). Scoping
+    # применяется и при user.guild_id=0: grant-only пользователь
+    # без привязки к guild не может читать чужие guild'ы (F-05).
     gid = guild_id
-    if user.role != "owner" and user.guild_id:
-        if gid is not None and gid != user.guild_id:
+    if user.role != "owner":
+        scoped = int(user.guild_id or 0)
+        if gid is not None and gid != scoped:
             raise HTTPException(403, "guild scope violation")
-        gid = user.guild_id
+        gid = scoped
     rows = await store.list_audit(
         guild_id=gid, actor_id=actor_id, action=action,
         limit=limit, offset=offset,
@@ -102,12 +105,17 @@ async def create_action(
     needed = _action_perm(body.action)
     if needed and not user.can(needed):
         raise HTTPException(403, f"missing permission: {needed}")
-    gid = body.guild_id or user.guild_id or 0
-    # Не-owner не может отправлять действия от имени чужого guild.
-    if user.role != "owner" and user.guild_id:
-        if body.guild_id and body.guild_id != user.guild_id:
+    if user.role == "owner":
+        gid = int(body.guild_id or user.guild_id or 0)
+    else:
+        # guild берётся из сессии, не из body (F-05): grant-only
+        # пользователь без guild-привязки не может выбрать чужой
+        # guild_id для исполнения действия ботом.
+        gid = int(user.guild_id or 0)
+        if not gid:
+            raise HTTPException(403, "guild scope unresolved")
+        if body.guild_id and int(body.guild_id) != gid:
             raise HTTPException(403, "guild scope violation")
-        gid = user.guild_id
     row = await store.create_action_request(
         guild_id=gid,
         action=body.action,

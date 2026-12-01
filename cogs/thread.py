@@ -8,7 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs.games.game_state import clear_user_games
-from utils.permissions import is_org
+from utils.permissions import is_org_check
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,24 @@ class ThreadCog(commands.Cog):
             return
 
         thread = interaction.channel
+
+        # Authz ДО любых мутаций (permissions audit F-02): удаление
+        # треда и clear_user_games — только staff/организатор или
+        # владелец треда. UI не является авторизацией — проверка
+        # здесь, в обработчике.
+        member = interaction.user
+        if not (isinstance(member, discord.Member)
+                and interaction.guild is not None
+                and is_org_check(member, interaction.guild)):
+            is_thread_owner = (
+                getattr(thread, "owner_id", None) == user_id)
+            if not is_thread_owner:
+                await interaction.response.send_message(
+                    "Удалить этот тред может только его владелец "
+                    "или организатор.",
+                    ephemeral=True
+                )
+                return
 
         # Clear all active games for this user
         clear_user_games(user_id)

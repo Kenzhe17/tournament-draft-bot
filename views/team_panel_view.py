@@ -29,7 +29,8 @@ from models.team import (
 )
 from services import squad_service as svc
 from storage import squad_store
-from storage.team_store import team_store, TeamStoreError
+from storage.team_store import (
+    TeamStoreError, membership_error_text, team_store)
 from utils.design import colors
 from utils.design.components import btn, option, select
 from utils.design.layouts import DesignView
@@ -535,7 +536,13 @@ async def _send_invites_bulk(interaction: discord.Interaction,
                     or uid == interaction.user.id:
                 failed.append(str(uid))
                 continue
-            other = team_store.get_by_member_in_guild(guild.id, uid)
+            try:
+                other = await team_store.get_membership(guild.id, uid)
+            except TeamStoreError:
+                # Не удалось проверить членство цели — fail closed:
+                # приглашение не создаём (join-path тоже авторитетен).
+                failed.append(str(uid))
+                continue
             if other is not None and other.team_id != team.team_id:
                 failed.append(str(uid))
                 continue
@@ -928,11 +935,22 @@ async def _render_outgoing_invite_card(interaction: discord.Interaction,
                                        cached=None) -> None:
     """Карточка исходящего приглашения: данные + отзыв."""
     guild = interaction.guild
-    team = team_store.get_by_captain(interaction.user.id)
+    team_failed = False
+    try:
+        team = await team_store.get_captain_team(
+            interaction.user.id, guild_id=interaction.guild_id)
+    except TeamStoreError:
+        team, team_failed = None, True
     inv = await squad_store.get_invite(invite_id)
     if inv is None or not inv.is_pending or inv.is_expired:
         await interaction.response.send_message(
             "Приглашение недоступно или истекло.", ephemeral=True)
+        return
+    if team_failed:
+        await interaction.response.send_message(
+            membership_error_text(
+                TeamStoreError("membership_unknown")),
+            ephemeral=True)
         return
     if team is None or team.team_id != inv.team_id \
             or not team.is_captain(interaction.user.id):
@@ -1093,11 +1111,21 @@ async def _render_application_card(interaction: discord.Interaction,
                                    app_id: int,
                                    cached=None) -> None:
     guild = interaction.guild
-    team = team_store.get_by_captain(interaction.user.id)
+    team_failed = False
+    try:
+        team = await team_store.get_captain_team(
+            interaction.user.id, guild_id=interaction.guild_id)
+    except TeamStoreError:
+        team, team_failed = None, True
     app = await squad_store.get_application(app_id)
     if app is None or not app.is_pending or app.is_expired:
         await interaction.response.send_message(
             "Заявка недоступна или истекла.", ephemeral=True)
+        return
+    if team_failed:
+        await interaction.response.send_message(
+            membership_error_text(TeamStoreError("membership_unknown")),
+            ephemeral=True)
         return
     if team is None or team.team_id != app.team_id \
             or not team.is_captain(interaction.user.id):

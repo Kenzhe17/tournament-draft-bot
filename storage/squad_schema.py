@@ -139,11 +139,17 @@ _STATEMENTS = [
 ]
 
 
-async def _audit_legacy_teams(conn: "asyncpg.Connection") -> dict:
+async def _audit_legacy_teams(conn: "asyncpg.Connection",
+                             guild_id: int | None = None) -> dict:
     """Проверить существующие команды на конфликты ДО создания
     уникального индекса. Возвращает отчёт; при конфликтах уникальный
     индекс НЕ создаётся (безопасный план: ручное разрешение
-    администратором, автопереименование запрещено)."""
+    администратором, автопереименование запрещено).
+
+    ``guild_id`` — опциональный фильтр для owner-диагностики
+    (None = все сервера, как при миграции)."""
+    gid_clause = "WHERE guild_id = $1" if guild_id is not None else ""
+    gid_args = (int(guild_id),) if guild_id is not None else ()
     report: dict[str, Any] = {
         "duplicate_names": [],
         "oversized_teams": [],
@@ -151,12 +157,13 @@ async def _audit_legacy_teams(conn: "asyncpg.Connection") -> dict:
         "multi_team_members": [],
     }
     try:
-        rows = await conn.fetch("""
+        rows = await conn.fetch(f"""
             SELECT guild_id, lower(team_name) AS lname,
                    array_agg(team_id) AS ids, count(*) AS n
-            FROM teams GROUP BY guild_id, lower(team_name)
+            FROM teams {gid_clause}
+            GROUP BY guild_id, lower(team_name)
             HAVING count(*) > 1
-        """)
+        """, *gid_args)
         for r in rows:
             report["duplicate_names"].append({
                 "guild_id": int(r["guild_id"]),
@@ -166,7 +173,7 @@ async def _audit_legacy_teams(conn: "asyncpg.Connection") -> dict:
     try:
         rows = await conn.fetch(
             "SELECT team_id, guild_id, team_name, captain_id, members "
-            "FROM teams")
+            f"FROM teams {gid_clause}", *gid_args)
         seen: dict[tuple[int, int], str] = {}
         for r in rows:
             tid = r["team_id"]
