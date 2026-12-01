@@ -68,6 +68,23 @@ def _whoami_card(entry, spec) -> "discord.ui.LayoutView":
         content=f"{spec.label} · шанс {spec.probability_percent:g}%"))
     return DesignView(container=container, timeout=None)
 
+
+async def _whoami_refund_or_log(guild_id: int, user_id: int,
+                                claimed_at, reason: str) -> None:
+    """Refund кулдауна после подтверждённого отказа публикации.
+
+    Ошибка refund логируется, но не маскирует исходную ошибку —
+    пользователь всё равно получит приватный ответ.
+    """
+    from storage import whoami_store
+    try:
+        await whoami_store.refund_claim(guild_id, user_id, claimed_at)
+    except Exception:
+        logger.exception(
+            "whoami refund failed guild=%s user=%s reason=%s",
+            guild_id, user_id, reason)
+
+
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
 # остаются валидными для уже созданных турниров и /mmsquad.
@@ -2723,16 +2740,27 @@ class TournamentCog(commands.Cog):
 
         guild_id = interaction.guild_id
         user_id = interaction.user.id
+        channel = interaction.channel
 
-        # Ранний ACK: приватный defer. Публичная карточка уходит
-        # followup'ом, ответ на кулдаун — правкой этого сообщения.
+        # Ранний ACK: приватный defer. Публичная карточка публикуется
+        # через channel.send (не followup — followup после ephemeral
+        # defer может унаследовать приватность, а delete_original
+        # стёр бы результат). Кулдаун — правкой этого сообщения.
         await interaction.response.defer(ephemeral=True, thinking=True)
+
+        if guild_id is None or channel is None \
+                or not hasattr(channel, "send"):
+            await interaction.edit_original_response(
+                content=replace_emojis(
+                    "⚠️ /whoami работает только на сервере "
+                    "в текстовом канале."))
+            return
 
         try:
             catalog = get_catalog()
             recent = await whoami_store.recent_history(guild_id, user_id)
             entry = catalog.pick(_random.Random(), recent)
-            cooldown = await whoami_store.claim_and_record(
+            claim = await whoami_store.claim_and_record(
                 guild_id, user_id, entry.id)
         except Exception:
             logger.exception("whoami failed guild=%s user=%s",
@@ -2745,8 +2773,8 @@ class TournamentCog(commands.Cog):
                 pass
             return
 
-        if cooldown is not None:
-            until = cooldown["cooldown_until"]
+        if "cooldown_until" in claim:
+            until = claim["cooldown_until"]
             if until.tzinfo is None:
                 until = until.replace(tzinfo=_tz.utc)
             await interaction.edit_original_response(
@@ -2755,25 +2783,58 @@ class TournamentCog(commands.Cog):
                     f"Следующий вопрос: <t:{int(until.timestamp())}:R>"))
             return
 
+        # Публикация публичной карточки. Подтверждённый отказ
+        # (4xx/429 — Discord точно не опубликовал) → refund кулдауна.
+        # Неоднозначный исход (5xx/timeout/network) → кулдаун остаётся,
+        # автоматической повторной публикации нет (возможен дубль).
         spec = catalog.rarities[entry.rarity]
         view = _whoami_card(entry, spec)
         try:
-            await interaction.followup.send(
+            await channel.send(
                 view=view,
                 allowed_mentions=discord.AllowedMentions.none())
+        except discord.RateLimited:
+            # 429: discord.py отказался слать запрос — публикации
+            # точно не было → кулдаун возвращаем.
+            await _whoami_refund_or_log(
+                guild_id, user_id, claim["claimed_at"], "rate_limited")
+            await interaction.edit_original_response(
+                content=replace_emojis(
+                    "⚠️ Discord временно ограничил отправку. "
+                    "Кулдаун возвращён — попробуй ещё раз."))
+            return
+        except discord.HTTPException as exc:
+            status = getattr(exc, "status", 0) or 0
+            confirmed = 0 < status < 500
+            if confirmed:
+                await _whoami_refund_or_log(
+                    guild_id, user_id, claim["claimed_at"],
+                    f"http_{status}")
+            logger.warning(
+                "whoami publish failed guild=%s user=%s status=%s "
+                "confirmed=%s", guild_id, user_id, status, confirmed)
+            await interaction.edit_original_response(
+                content=replace_emojis(
+                    "⚠️ Не удалось опубликовать ответ. "
+                    + ("Кулдаун возвращён — попробуй ещё раз."
+                       if confirmed else
+                       "Кулдаун уже пошёл — повторно через 3 часа.")))
+            return
         except Exception:
-            logger.exception("whoami result send failed guild=%s user=%s",
-                             guild_id, user_id)
+            logger.exception(
+                "whoami publish uncertain guild=%s user=%s",
+                guild_id, user_id)
             try:
                 await interaction.edit_original_response(
                     content=replace_emojis(
-                        "⚠️ Ответ готов, но отправить не удалось. "
-                        "Кулдаун уже пошёл — попробуй позже."))
+                        "⚠️ Публикация ответа не подтверждена "
+                        "(сетевая ошибка). Кулдаун уже пошёл — "
+                        "повторно через 3 часа."))
             except Exception:
                 pass
             return
-        # Убрать приватный «thinking»-плейсхолдер — остаётся только
-        # публичная карточка.
+
+        # Публикация подтверждена — убираем приватный ACK.
         try:
             await interaction.delete_original_response()
         except Exception:

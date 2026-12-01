@@ -217,7 +217,7 @@ async def pg_pool(pg_uri, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_claim_records_history_and_cooldown(pg_pool):
-    assert await whoami_store.claim_and_record(GUILD, USER, "e1") is None
+    assert "claimed_at" in await whoami_store.claim_and_record(GUILD, USER, "e1")
     # повтор в кулдауне → cooldown_until ~now+3h
     res = await whoami_store.claim_and_record(GUILD, USER, "e2")
     assert res is not None
@@ -234,7 +234,7 @@ async def test_concurrent_claims_single_winner(pg_pool):
         whoami_store.claim_and_record(GUILD, USER + 1, f"e{i}")
         for i in range(10)
     ])
-    winners = [r for r in results if r is None]
+    winners = [r for r in results if "claimed_at" in r]
     assert len(winners) == 1
     # и в истории ровно одна запись победителя
     recent = await whoami_store.recent_history(GUILD, USER + 1)
@@ -253,8 +253,8 @@ async def test_history_trimmed_to_50(pg_pool):
                 " ON CONFLICT (guild_id, user_id) DO UPDATE"
                 " SET last_use = $3",
                 GUILD, uid, datetime.now() - timedelta(hours=4))
-        assert await whoami_store.claim_and_record(
-            GUILD, uid, f"e{i:03d}") is None
+        assert "claimed_at" in await whoami_store.claim_and_record(
+            GUILD, uid, f"e{i:03d}")
     recent = await whoami_store.recent_history(GUILD, uid, limit=100)
     assert len(recent) == 50
     # самые свежие 50 — e010..e059
@@ -267,7 +267,7 @@ async def test_cooldown_survives_restart(pg_pool):
     """Новый «процесс» (тот же pool — store stateless) видит
     действующий кулдаун."""
     uid = USER + 3
-    assert await whoami_store.claim_and_record(GUILD, uid, "x") is None
+    assert "claimed_at" in await whoami_store.claim_and_record(GUILD, uid, "x")
     res = await whoami_store.claim_and_record(GUILD, uid, "y")
     assert res is not None
     assert "cooldown_until" in res
@@ -294,4 +294,246 @@ async def test_expired_cooldown_allows_claim(pg_pool):
             "INSERT INTO whoami_cooldowns (guild_id, user_id, last_use)"
             " VALUES ($1,$2,$3)",
             GUILD, uid, datetime.now() - timedelta(hours=4))
-    assert await whoami_store.claim_and_record(GUILD, uid, "e") is None
+    assert "claimed_at" in await whoami_store.claim_and_record(GUILD, uid, "e")
+
+
+# ------------------------------------------------------------ handler
+
+from types import SimpleNamespace
+
+
+class _FakeResponse:
+    def __init__(self):
+        self.defer_calls = []
+
+    async def defer(self, **kw):
+        self.defer_calls.append(kw)
+
+
+class _FakeFollowup:
+    def __init__(self):
+        self.sends = []
+
+    async def send(self, *a, **kw):
+        self.sends.append((a, kw))
+
+
+class _FakeChannel:
+    def __init__(self, exc=None):
+        self.sent = []
+        self.exc = exc
+
+    async def send(self, *a, **kw):
+        if self.exc is not None:
+            raise self.exc
+        self.sent.append((a, kw))
+        return SimpleNamespace(id=1)
+
+
+class _FakeInteraction:
+    def __init__(self, user_id=USER, guild_id=GUILD, channel=None):
+        self.user = SimpleNamespace(id=user_id)
+        self.guild_id = guild_id
+        self.channel = channel if channel is not None else _FakeChannel()
+        self.response = _FakeResponse()
+        self.followup = _FakeFollowup()
+        self.original_deleted = False
+        self.original_edits = []
+
+    async def edit_original_response(self, *a, **kw):
+        self.original_edits.append((a, kw))
+
+    async def delete_original_response(self):
+        self.original_deleted = True
+
+
+class _FakeWhoamiStore:
+    """Подмена storage.whoami_store для handler-тестов (без PG)."""
+
+    def __init__(self, claim=None, exc=None):
+        self.claim = claim if claim is not None else {
+            "claimed_at": datetime(2026, 1, 1, 12, 0, 0)}
+        self.exc = exc
+        self.refunds = []
+        self.claim_calls = []
+        self.history_calls = []
+
+    async def recent_history(self, guild_id, user_id, limit=50):
+        self.history_calls.append((guild_id, user_id))
+        return []
+
+    async def claim_and_record(self, guild_id, user_id, entry_id):
+        self.claim_calls.append((guild_id, user_id, entry_id))
+        if self.exc is not None:
+            raise self.exc
+        return self.claim
+
+    async def refund_claim(self, guild_id, user_id, claimed_at):
+        self.refunds.append((guild_id, user_id, claimed_at))
+        return True
+
+
+def _patch_whoami_store(monkeypatch, fake):
+    monkeypatch.setattr(whoami_store, "recent_history", fake.recent_history)
+    monkeypatch.setattr(whoami_store, "claim_and_record", fake.claim_and_record)
+    monkeypatch.setattr(whoami_store, "refund_claim", fake.refund_claim)
+
+
+async def _run_whoami(interaction, monkeypatch, fake_store=None):
+    import cogs.tournament as tmod
+    fake = fake_store or _FakeWhoamiStore()
+    _patch_whoami_store(monkeypatch, fake)
+    cog = tmod.TournamentCog(SimpleNamespace())
+    await cog.whoami.callback(cog, interaction)
+    return fake
+
+
+def _http_exc(status, code=50001, reason="err"):
+    import discord
+    resp = SimpleNamespace(status=status, reason=reason)
+    return discord.HTTPException(resp, {"code": code, "message": "m"})
+
+
+@pytest.mark.asyncio
+async def test_handler_publishes_public_card_via_channel_send(monkeypatch):
+    """Успех: публичная CV2-карточка через channel.send, приватный
+    ACK удаляется ПОСЛЕ подтверждённой публикации; followup не
+    используется (не наследует ephemeral)."""
+    inter = _FakeInteraction()
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert inter.response.defer_calls == [
+        {"ephemeral": True, "thinking": True}]
+    # ровно один публичный send с view + AllowedMentions.none
+    assert len(inter.channel.sent) == 1
+    kwargs = inter.channel.sent[0][1]
+    assert "view" in kwargs
+    import discord
+    am = kwargs["allowed_mentions"]
+    assert isinstance(am, discord.AllowedMentions)
+    assert not (am.everyone or am.users or am.roles
+                or am.replied_user)
+    # followup не трогали — нет пути наследования приватности
+    assert inter.followup.sends == []
+    # claim → publish → delete_original_response (именно в этом
+    # порядке: удаление только после подтверждённой публикации)
+    assert fake.claim_calls and not fake.refunds
+    assert inter.original_deleted is True
+    assert inter.original_edits == []
+
+
+@pytest.mark.asyncio
+async def test_handler_cooldown_is_private_only(monkeypatch):
+    """Кулдаун: только приватная правка ACK, публичных отправок нет."""
+    until = datetime.now() + timedelta(hours=2)
+    inter = _FakeInteraction()
+    fake_store = _FakeWhoamiStore(
+        claim={"cooldown_until": until})
+    await _run_whoami(inter, monkeypatch, fake_store)
+
+    assert inter.channel.sent == []
+    assert not fake_store.refunds
+    assert not inter.original_deleted
+    assert len(inter.original_edits) == 1
+    text = str(inter.original_edits[0])
+    assert "<t:" in text and ":R>" in text
+
+
+@pytest.mark.asyncio
+async def test_handler_confirmed_refusal_refunds_cooldown(monkeypatch):
+    """Discord 4xx — подтверждённый отказ: кулдаун возвращается,
+    приватный ACK получает предупреждение, delete не вызывается."""
+    inter = _FakeInteraction(channel=_FakeChannel(
+        exc=_http_exc(403, 50013, "Forbidden")))
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert len(fake.refunds) == 1
+    gid, uid, claimed_at = fake.refunds[0]
+    assert gid == GUILD and uid == USER
+    assert claimed_at == fake.claim["claimed_at"]
+    assert not inter.original_deleted
+    assert "Кулдаун возвращён" in str(inter.original_edits)
+
+
+@pytest.mark.asyncio
+async def test_handler_rate_limited_refunds_cooldown(monkeypatch):
+    """429: запрос не ушёл — публикации точно не было → refund."""
+    import discord
+    inter = _FakeInteraction(channel=_FakeChannel(
+        exc=discord.RateLimited(30.0)))
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert len(fake.refunds) == 1
+    assert not inter.original_deleted
+    assert "Кулдаун возвращён" in str(inter.original_edits)
+
+
+@pytest.mark.asyncio
+async def test_handler_ambiguous_error_keeps_cooldown(monkeypatch):
+    """5xx — исход неоднозначен: БЕЗ refund (возможен дубль при
+    повторе), кулдаун остаётся."""
+    inter = _FakeInteraction(channel=_FakeChannel(
+        exc=_http_exc(500, 0, "Internal")))
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert fake.refunds == []
+    assert not inter.original_deleted
+    assert "повторно через 3 часа" in str(inter.original_edits)
+
+
+@pytest.mark.asyncio
+async def test_handler_network_error_keeps_cooldown(monkeypatch):
+    """Generic network exception — неоднозначный исход, без refund."""
+    inter = _FakeInteraction(channel=_FakeChannel(
+        exc=ConnectionError("reset")))
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert fake.refunds == []
+    assert not inter.original_deleted
+    assert "не подтверждена" in str(inter.original_edits)
+
+
+@pytest.mark.asyncio
+async def test_handler_missing_guild_or_channel_private_only(monkeypatch):
+    """DM/нет канала: только приватное сообщение, store не трогаем."""
+    inter = _FakeInteraction(guild_id=None)
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert fake.history_calls == [] and fake.claim_calls == []
+    assert inter.channel.sent == []
+    assert len(inter.original_edits) == 1
+    assert "только на сервере" in str(inter.original_edits)
+
+
+@pytest.mark.asyncio
+async def test_refund_claim_restores_availability_and_keeps_history(
+        pg_pool):
+    """PG: refund удаляет кулдаун, история сохраняется (повторный
+    claim выбирает другой ответ — anti-repeat работает)."""
+    uid = USER + 6
+    claim = await whoami_store.claim_and_record(GUILD, uid, "e1")
+    assert "claimed_at" in claim
+    # без refund — кулдаун активен
+    res = await whoami_store.claim_and_record(GUILD, uid, "e2")
+    assert "cooldown_until" in res
+    # refund по claimed_at → доступ восстановлен
+    assert await whoami_store.refund_claim(
+        GUILD, uid, claim["claimed_at"]) is True
+    res2 = await whoami_store.claim_and_record(GUILD, uid, "e2")
+    assert "claimed_at" in res2
+    # история не потеряна: e1 осталась (anti-repeat не сброшен)
+    recent = await whoami_store.recent_history(GUILD, uid)
+    ids = [eid for eid, _ in recent]
+    assert "e1" in ids and "e2" in ids
+
+
+@pytest.mark.asyncio
+async def test_refund_claim_wrong_timestamp_is_noop(pg_pool):
+    """Refund с чужим/протухшим timestamp ничего не удаляет —
+    защита от refund не того claim'а."""
+    uid = USER + 7
+    claim = await whoami_store.claim_and_record(GUILD, uid, "e1")
+    wrong = claim["claimed_at"] - timedelta(seconds=5)
+    assert await whoami_store.refund_claim(GUILD, uid, wrong) is False
+    res = await whoami_store.claim_and_record(GUILD, uid, "e2")
+    assert "cooldown_until" in res

@@ -68,13 +68,18 @@ async def recent_history(guild_id: int, user_id: int,
 
 
 async def claim_and_record(guild_id: int, user_id: int,
-                           entry_id: str) -> dict[str, Any] | None:
+                           entry_id: str) -> dict[str, Any]:
     """Атомарно занять кулдаун и записать историю.
 
-    Возвращает ``{"cooldown_until": datetime}`` при активном
-    кулдауне (вызывать повторно нельзя) или ``None`` при успехе —
-    тогда ответ можно отправлять. При ошибке БД транзакция
-    откатывается целиком: кулдаун не «сгорает» без выдачи.
+    Возвращает:
+    - ``{"claimed_at": datetime}`` — кулдаун наш, ответ можно
+      публиковать. При подтверждённом отказе Discord в публикации
+      вызывайте ``refund_claim`` с этим timestamp.
+    - ``{"cooldown_until": datetime}`` — кулдаун активен, чужой
+      или наш предыдущий; публиковать нельзя.
+
+    При ошибке БД транзакция откатывается целиком: кулдаун не
+    «сгорает» без выдачи.
     """
     pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
@@ -124,4 +129,29 @@ async def claim_and_record(guild_id: int, user_id: int,
                 """,
             guild_id, user_id, HISTORY_LIMIT,
         )
-    return None
+    # Возвращаем значение ИЗ БД (RETURNING last_use), а не `now` —
+    # refund_claim сравнивает по точному timestamp.
+    return {"claimed_at": claimed["last_use"]}
+
+
+async def refund_claim(guild_id: int, user_id: int,
+                       claimed_at: datetime) -> bool:
+    """Вернуть кулдаун после ПОДТВЕРЖДЁННОГО отказа публикации.
+
+    Удаляет строку кулдауна только если last_use — ровно наш claim
+    (timestamp-guard делает refund безопасным при любом раскладе).
+    Запись whoami_history НЕ трогаем — anti-repeat продолжает
+    работать и для повторной попытки.
+
+    Неоднозначный сетевой исход (timeout/5xx) — refund НЕ вызывать:
+    без подтверждения публикации возможен дубль, кулдаун остаётся.
+    """
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        res = await conn.execute(
+            "DELETE FROM whoami_cooldowns"
+            " WHERE guild_id = $1 AND user_id = $2 AND last_use = $3",
+            guild_id, user_id, claimed_at,
+        )
+    # asyncpg возвращает 'DELETE N'
+    return res.endswith("1")
