@@ -1,85 +1,97 @@
-# Experience 4.0 — RELEASE_GATES (Session 00)
+# Experience 4.0 — RELEASE_GATES (Session 00, rev.2 — STRICT)
 
-Условия GO/NO-GO для вывода Experience 4.0 в production. Production =
-Railway `riz3-classic`/production/`core`, source branch
-`feat/classic-riz3-cv2`. Любое отклонение — NO-GO.
+Условия GO/NO-GO. Production = Railway `riz3-classic`/production/`core`,
+deploy source `feat/classic-riz3-cv2`. **Merge в production-ветку =
+production deployment — агентам запрещён; выполняет только владелец.**
 
-## GO — обязательные условия (все должны быть PASS)
+## Главный принцип (rev.2)
+
+**Отсутствие подтверждённого staging или обязательного E2E evidence =
+NO-GO.** Никаких обходов через «принятие риска владельцем» для
+критических проверок. Решение владельца может принять риск только
+для НЕкритических пунктов (косметика, P2).
+
+## GO — обязательные условия (все PASS)
 
 ### G1. Код и CI
-- [ ] Все PR сессий 01–08 влиты владельцем в `feat/classic-riz3-cv2`
-  (или явно принятые в integration-ветку с последующим merge-PR).
-- [ ] CI `reconstruction.yml` зелёный на финальном HEAD: полный pytest
-  suite + реальные PostgreSQL-тесты + panel build. Skipped-тесты
-  перечислены и объяснены в evidence.
-- [ ] Lint/build/smoke пройдены там, где применимо (panel build,
-  `python -m compileall`/import smoke по CI).
+- [ ] Все одобренные PR сессий влиты Session 08 в
+  `integration/experience4`; конфликтов нет.
+- [ ] CI `reconstruction.yml` зелёный на **точном integration HEAD**:
+  `python-and-postgres`, `panel-build`, `docker-smoke`, `docker-build`
+  (push-trigger на integration-ветке). Проверки на устаревшем SHA
+  сессии не засчитываются.
+- [ ] Полный pytest suite зелёный; skipped-тесты перечислены
+  и объяснены. Тесты не ослаблены/не отключены.
 
 ### G2. Безопасность и изоляция
-- [ ] Guild-изоляция: каждый новый handler проверяет `guild_id`
-  (allowlist `ALLOWED_GUILD_IDS`/`GUILD_ID`), custom_id парсится с
-  проверкой guild, чужие сообщения/данные недоступны.
-- [ ] Новые панели default OFF (`feature.*` flags, scope both,
-  default False); включение — только на тестовом guild по решению
-  владельца, по одной панели.
-- [ ] Миграции только additive (`CREATE TABLE IF NOT EXISTS`,
-  `ADD COLUMN IF NOT EXISTS`, записи в `db_migrations`-стиле);
-  rollback проверен на изолированной БД.
-- [ ] `AllowedMentions.none()` дефолт; нет новых пингов; секреты
-  не в коде/логах/fixtures.
+- [ ] Guild-изоляция во всех новых handlers: guild_id проверяется,
+  custom_id парсится с guild-check, чужие данные недоступны.
+- [ ] Новые панели default OFF + guild-allowlist; флаг проверяется
+  в каждом callback (UI_CONTRACT F-2); обход через старые
+  custom_id невозможен (F-3); деактивация карточек работает (F-4).
+- [ ] Миграции additive only; rollback без DROP проверен на
+  изолированной БД (UI_CONTRACT F-6).
+- [ ] `AllowedMentions.none()` дефолт; секреты не в коде/логах/
+  fixtures.
 
 ### G3. Сохранность существующего
-- [ ] Старые slash/prefix команды работают (регрессионный прогон
-  ключевых сценариев: classic 8/16/32, BR, Cash Cup, Ultimatum, MM,
-  VAC, профиль, магазин, события, voice).
-- [ ] Persistent views восстанавливаются после рестарта (evidence:
-  restart-resilience тест +, при наличии staging, реальный рестарт).
-- [ ] Нет изменений ELO/SR-формул, цен, правил режимов, VAC-доступа,
-  экономических транзакций, публичных ID/custom_id существующих команд.
+- [ ] Регрессия ключевых сценариев зелёная: classic 8/16/32,
+  BR, Cash Cup, Ultimatum, MM, VAC, профиль, магазин, события,
+  voice.
+- [ ] Persistent views восстанавливаются после рестарта
+  (restart-resilience тест + evidence).
+- [ ] Нет изменений ELO/SR, цен, правил режимов, VAC-доступа,
+  экономики, публичных ID/custom_id существующих команд.
 - [ ] Скрытые сущности (MM очереди и пр.) остаются скрытыми.
 
-### G4. Evidence
-- [ ] `docs/experience4/evidence/` (или эквивалент): скриншоты или
-  serialized fixtures каждой новой панели с указанием, что проверено
-  реально (unit/serialization/CI), честные NOT RUN там, где нет
-  staging.
-- [ ] P0-реестр закрыт или явно принят владельцем как риск.
+### G4. Staging / E2E evidence (ОБЯЗАТЕЛЬНО для GO)
+- [ ] Staging окружение подтверждено изолированным
+  (STAGING_VERIFICATION.md) И обновлено до проверяемого SHA.
+- [ ] Live-проверка на тестовом guild `1568311292329074798`:
+  каждая новая панель открыта реальным клиентом, callbacks
+  пройдены, флаг OFF/ON проверен, рестарт-restore проверен.
+- [ ] `docs/experience4/evidence/` содержит скриншоты/записи
+  реальных проверок с указанием SHA и окружения. Утверждения
+  «работает» без evidence — не принимаются.
+- [ ] P0-реестр закрыт полностью. Открытый P0 = NO-GO.
 
-## NO-GO — автоматические стоп-факторы
+## NO-GO — абсолютные стоп-факторы (не подлежат принятию риска)
 
-- N1. Нет подтверждённого тестового guild/окружения → live-проверки
-  не проводились → статус PARTIAL, не GO.
-- N2. Изменение production env/DB/Discord/токенов/ролей/каналов —
-  запрещено агентам; делает только владелец.
-- N3. Deploy из integration-ветки или любой ветки кроме
-  `feat/classic-riz3-cv2` — стоп.
-- N4. P0-дефект (потеря данных, обход прав, поломка активного
-  турнира/матча, невозможность rollback) — стоп до исправления.
-- N5. Тесты отключены/ослаблены ради зелёного CI.
-- N6. Конфликтующие правки общих файлов (bot.py setup_hook,
-  groups.py, settings_registry) без integration patch.
+- N1. Нет подтверждённого staging или E2E evidence → NO-GO.
+- N2. P0-дефект: потеря данных, обход прав/ACL, поломка активного
+  турнира/матча, невозможность rollback → NO-GO.
+- N3. Deploy/merge из integration-ветки или любой ветки кроме
+  `feat/classic-riz3-cv2`; merge в production-ветку агентом → стоп.
+- N4. Тесты отключены/ослаблены ради зелёного CI.
+- N5. Конфликтующие правки shared-файлов вне Session 08.
+- N6. Изменение production env/DB/Discord/токенов/ролей/каналов
+  агентом.
+- N7. Новые панели включены на production guild до GO.
 
-## Rollback-план (требования к каждой сессии)
+## Rollback-план (требования, проверяются до GO)
 
-- БД: только additive → rollback = деплой предыдущего SHA; новые
-  таблицы/колонки можно оставить (старый код их игнорирует) или
-  удалить отдельной additive-миграцией по решению владельца.
-- Persistent views: новые custom_id изолированы префиксом
-  (`hub:`, `phub:`, …) — при откате старые views продолжают работать;
-  новые кнопки на старых сообщениях могут стать мёртвыми —
-  фиксируется в known limitations, не удаляем чужие сообщения.
-- Флаги: `feature.*_enabled=False` отключает новые панели без
-  отката кода — предпочтительный первый шаг rollback.
-- Сообщения: новые панели не редактируют старые сообщения без
-  version-check (C-4); массовая замена — только по решению владельца.
+1. **Flags-first**: `feature.*_enabled=False` деактивирует новые
+   карточки без битых кнопок (UI_CONTRACT F-4/F-6) — проверено на
+   staging.
+2. **Binary rollback**: deploy предыдущего SHA `abe1509c`;
+   старый код игнорирует additive-таблицы/колонки.
+3. **Запрещено в rollback**: DROP TABLE/COLUMN, удаление чужих
+   сообщений, изменение существующих custom_id/message_id.
+4. **Persistent views**: новые custom_id изолированы префиксами —
+   при откате старые views работают; новые кнопки на старых
+   сообщениях → deactivated-ответ (F-3), не ошибки.
+5. Проверка rollback выполняется на staging до production GO.
 
 ## Условия по фазам
 
-- **Phase A (01–04)**: GO = документы + read-path APIs + renderer
-  контракты влиты, CI зелёный. Live не требуется.
-- **Phase B (05–07)**: GO = fixtures + serialization tests зелёные;
-  live-проверка на тестовом guild — после подтверждения staging.
-- **Phase C (08)**: GO = полная тест-матрица PASS/NOT RUN с
-  объяснениями, evidence checklist заполнен, P0 закрыт.
-- **Release**: GO = все G1–G4 + владелец подтвердил staging-evidence
-  или явно принял риск NOT RUN.
+- **Phase A (01–04)**: GO = docs + read-path APIs + renderer
+  контракты влиты в integration, CI зелёный на integration HEAD.
+  Live не требуется.
+- **Phase B (05–07)**: GO = fixtures + serialization tests
+  зелёные + staging обновлён до integration HEAD + базовые
+  live-проверки пройдены.
+- **Phase C (08)**: GO = полная тест-матрица PASS (NOT RUN только
+  для явно неприменимых), evidence полный, P0 закрыт, rollback
+  проверен на staging.
+- **Release**: GO = все G1–G4 PASS без исключений + владелец
+  выполняет merge PR и подтверждает deploy.

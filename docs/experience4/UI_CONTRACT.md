@@ -17,7 +17,7 @@
 | TextDisplay/Separator/Section, чанкование | `text_display`, `separator(large, visible)`, `section`, `chunk_text`, `CardBuilder` | `utils/design/containers.py` |
 | Палитра | `colors.py`: BG/PANEL/BRAND/TEXT*/DIVIDER/SUCCESS/ERROR/WARNING/INFO/ECONOMY/NEUTRAL + семантические алиасы; тематические TOURNAMENT/DRAFT/MATCH | `utils/design/colors.py` |
 | Отправка/редактирование карточек | `send_card`, `edit_card` | `layouts.py:401,420` |
-| Обёртка всех app-команд (автор/аватар/meta) | `meta.install()`, `meta.wrap_all_commands(tree)` | `utils/design/meta.py`, вызов в `bot/bot.py` setup_hook |
+| Обёртка всех app-команд (автор/аватар/meta) | `meta.install()`, `meta.wrap_all_commands(tree)` | `utils/design/meta.py`, вызов в `bot.py` (root) `setup_hook` |
 
 ## 2. Правила рендера (обязательные для 05/06/07)
 
@@ -137,7 +137,50 @@ LayoutView (children/custom_id/флаги) + golden-строки для ключ
 по образцу существующих `tests/test_event_card_ui.py`,
 `test_squad_compact_ui_30.py`. 08 собирает их в общую матрицу.
 
-## 4. Что НЕ входит в контракт
+## 4. Feature flags и rollback (rev.2 — обязательные требования)
+
+F-1. **Default OFF.** Каждый новый panel-kind имеет
+`feature.<name>_enabled` (`settings_registry.py`, scope `both`,
+default `False`) + guild-allowlist через `ALLOWED_GUILD_IDS` или
+guild-настройку. Включение — только на тестовом guild
+`1568311292329074798` до GO.
+
+F-2. **Проверка в каждом callback.** Флаг/capability проверяется
+в обработчике каждого button/select/modal — не только при рендере.
+Рендер может кэшироваться/переиспользоваться; callback —
+авторитетная точка. При отказе — ephemeral-ответ с причиной,
+не молчание и не ложный успех.
+
+F-3. **Защита от обхода через старые custom_id.** Dispatch новых
+элементов — только через `build_custom_id` с новыми префиксами
+(`hub:`/`phub:`/`info:`). Если флаг выключен — даже старые
+опубликованные сообщения с этими custom_id обязаны отдавать
+deactivated-ответ (F-4), а не выполнять действие. Существующие
+public custom_id не затрагиваются.
+
+F-4. **Деактивация опубликованных карточек.** При выключении флага
+карточки не удаляются и message_id не теряются: следующий
+callback/edit рендерит состояние «панель отключена» (через
+`error_view`/`warning_view` или dedicated disabled-card) —
+игрок не получает мёртвые кнопки. При включении — карточка
+возвращается к нормальному рендеру без пересоздания сообщения.
+
+F-5. **Сохранение идентификаторов.** `message_id`, `channel_id`,
+`custom_id` существующих сообщений не меняются и не
+перепривязываются без version-check (C-4 bindings, `version`
+increment). Массовая замена сообщений — только по решению
+владельца.
+
+F-6. **Rollback без потери данных.** Автоматический rollback =
+выключение флагов + deploy предыдущего SHA. **Запрещены**
+`DROP TABLE`/`DROP COLUMN`/любые деструктивные миграции в
+rollback-пути; новые таблицы/колонки additive и игнорируются
+старым кодом. Порядок безопасного отката: (1) flags OFF —
+карточки деактивируются без битых кнопок; (2) deploy prev SHA;
+(3) данные остаются. Удаление новых таблиц — отдельная
+additive-миграция по явному решению владельца, не автоматически.
+
+## 5. Что НЕ входит в контракт
 
 - Формулы ELO/SR, цены, правила режимов — вне UI-слоя.
 - Новые public custom_id без записи в реестр (DECISIONS D-4).

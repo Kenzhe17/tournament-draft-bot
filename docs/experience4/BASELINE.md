@@ -1,174 +1,201 @@
-# Experience 4.0 — BASELINE (Session 00)
+# Experience 4.0 — BASELINE (Session 00, rev.2)
 
-Дата среза: 2026-12-01. Все данные получены read-only: GitHub API (публичный
-доступ, без токена), `railway status --json`, `git fetch`. Мутаций в
-production не выполнялось.
+Дата среза: 2026-12-01. Все данные получены read-only: GitHub API,
+`railway status --json`, `railway variable list --json` (только
+сравнение хэшей/несекретные ключи; значения секретов не выводились
+и не сохранялись), `git fetch`. Мутаций в production не выполнялось.
 
 ## 1. Git / GitHub
 
 - Репозиторий: `Kenzhe17/tournament-draft-bot`.
-- Целевая рабочая ветка: `feat/classic-riz3-cv2`, remote HEAD
-  `abe1509c92fbcec0a3097a42637c22647266b616` (2026-11-30, merge PR #68).
-- `main` сильно отстаёт (`658f2c22`, 2026-11-13) — production-линией
-  является `feat/classic-riz3-cv2` через PR #12 → `main` (PR #12 всё ещё
-  открыт, head = `abe1509c`).
-- Локальная рабочая копия владельца занята веткой `feat/event-freefire-quiz`
-  (events-expansion, сессия 10) — координатор работает в отдельном worktree
-  `docs/experience-4-coordinator` от `origin/feat/classic-riz3-cv2`.
-  Чужие untracked-файлы в основной копии не тронуты.
+- Production-ветка (Railway deploy source): `feat/classic-riz3-cv2`,
+  remote HEAD `abe1509c92fbcec0a3097a42637c22647266b616`
+  (2026-11-30, merge PR #68).
+- **Integration-ветка Experience 4.0:** `integration/experience4`,
+  создана от проверенного baseline `abe1509c`, HEAD `2a41d63e`
+  (единственное отличие — CI-trigger коммит, см. §5). **Baseline SHA
+  для всех сессий: `abe1509c92fbcec0a3097a42637c22647266b616`.**
+- `main` — не production-линия (HEAD `658f2c22`, 2026-11-13; PR #12
+  `feat/classic-riz3-cv2 → main` открыт).
+- Локальная рабочая копия владельца занята `feat/event-freefire-quiz`
+  (events-expansion). Координатор работает в worktree
+  `docs/experience-4-coordinator`; integration — в `../tdb-int`.
+  Чужие worktrees/untracked-файлы не тронуты.
 
-### Открытые PR (16), релевантные Experience 4.0
+### Открытые PR (16), релевантные
 
-| PR | head → base | Название | mergeable | CI |
-|----|-------------|----------|-----------|----|
-| #77 | feat/event-game-guess → integration/events-expansion | events: game_guess | clean | n/a (вне workflow) |
-| #76 | feat/event-character-guess → integration/events-expansion | events: character_guess | clean | n/a |
-| #75 | fix/whoami-squad-hub-removal → feat/classic-riz3-cv2 | whoami без Squad Hub | clean | success (2026-12-01) |
-| #74 | chore/backup-rotation-rules → feat/classic-riz3-cv2 | backup volume rules | clean | success (2026-11-30) |
-| #12 | feat/classic-riz3-cv2 → main | r!z3 CLASSIC в main | clean | — |
-| #40 | fix/classic-tournament-nickname-cleanup → feat/classic-riz3-cv2 | очистка ников | — | старый, требует ревью |
-| #20 | feat/banner-remove-voice-cap → feat/classic-riz3-cv2 | баннер без voice-cap | — | старый |
-| #44, #18 | → main / feat/classic-riz3-cv2 | blackjack draft, club reconstruction draft | draft | — |
-| #4–#11 | → main | старые fix/perf PR (ноябрь) | — | вероятно устарели |
+| PR | head → base | Название | mergeable | CI | Диспозиция |
+|----|-------------|----------|-----------|----|-----------|
+| #78 | docs/experience-4-coordinator → feat/classic-riz3-cv2 | Session 00 docs + CI trigger | — | — | этот PR; НЕ мержить агентом |
+| #77 | feat/event-game-guess → integration/events-expansion | events game_guess | clean | n/a | events-expansion, ВНЕ 4.0 |
+| #76 | feat/event-character-guess → integration/events-expansion | events character_guess | clean | n/a | events-expansion, ВНЕ 4.0 |
+| #75 | fix/whoami-squad-hub-removal → feat/classic-riz3-cv2 | whoami без Squad Hub | clean | success | кандидат владельцу; не включать в 4.0 автоматически |
+| #74 | chore/backup-rotation-rules → feat/classic-riz3-cv2 | backup volume rules | clean | success | кандидат владельцу; не включать в 4.0 автоматически |
+| #12 | feat/classic-riz3-cv2 → main | classic → main | clean | — | вне scope |
+| #40 | fix/classic-tournament-nickname-cleanup → feat/classic-riz3-cv2 | очистка ников | — | — | Session 01 верифицирует актуальность |
+| #20 | feat/banner-remove-voice-cap → feat/classic-riz3-cv2 | баннер без voice-cap | — | — | Session 01 верифицирует |
+| #44, #18 | drafts | blackjack, club reconstruction | draft | — | не трогать |
+| #4–#11 | → main | старые fix/perf | — | — | не закрывать/не retarget автоматически; Session 01 проверяет patch-equivalence |
 
-Недавно влитые (проверено `merged_at`): #65 Profile 3.0, #66/#71 Squad Hub
-3.0, #67 CV2 separators profile, #68 journal hotfix, #69 BR Results 2.0,
-#70 Notify hotfix, #72 BR Room System 2.0, #73 control-center JSONB hotfix.
+Влитые (проверено `merged_at`): #65 Profile 3.0, #66/#71 Squad Hub 3.0,
+#67 CV2 separators, #68 journal hotfix, #69 BR Results 2.0, #70 Notify,
+#72 BR Room System 2.0, #73 control-center JSONB.
 
-CI: `.github/workflows/reconstruction.yml` срабатывает только на PR в
-`feat/classic-riz3-cv2`: pytest полный suite + реальные PostgreSQL-тесты
-(pgserver + service postgres:16) + build Control Center panel. На самом
-`abe1509c` check-runs нет — CI evidence существует только per-PR.
+Детальная карта — `OPEN_PR_DISPOSITION.md`.
 
-## 2. Railway (read-only)
+## 2. Runtime entrypoint и состав образа (P0-исправление)
 
-Два проекта в workspace «Nota Bene's Projects»:
+**Production entrypoint — корневой `bot.py`** (`python bot.py`,
+`Dockerfile` CMD и `nixpacks.toml [start] cmd`). Класс
+`TournamentBot` определён в корневом `bot.py` (L163), `setup_hook`
+L180, persistent views L540–620, `_register_view` L642,
+`build_view_for_tournament` L653, `on_ready` L1248.
 
-- **`riz3-classic`** (project `1775e7b0-…`), env `production`
-  (`62cbbdb6-…`) — единственный env, **staging-env в этом проекте нет**
-  (docs/control-center/STAGING.md описывает план, не реализованный).
-  Сервисы:
-  - `core` — бот, repo Kenzhe17/tournament-draft-bot, deployed
-    2026-11-30T14:43Z, commit `abe1509c` (= текущий HEAD feat/classic-riz3-cv2),
-    RUNNING, volume `core-volume` 112/500 MB.
-  - `Postgres` (postgres-ssl:18), `Redis` (8.2).
-- **`hopeful-purpose`** (`6c79a98d-…`), env `production` — de-facto staging:
-  сервис `tournament-draft-bot-bot` + `Postgres`, deployed 2026-11-29,
-  commit `3b50191a` ветки `staging/e2e-all` (предок `abe1509c`, отстаёт
-  на ~2 дня). Какой Discord-токен/guild использует — по read-only API
-  не проверить (секреты не читались). **Вопрос к владельцу:** это
-  тестовый бот на отдельном сервере или тот же токен?
+**Пакет `bot/` — LEGACY, в runtime-образ НЕ входит.** Dockerfile
+копирует только: `bot.py`, `config.py`, `cogs/`, `games/`,
+`services/`, `models/`, `storage/`, `utils/`, `views/`, `ultimatum/`,
+`control_center/`, `assets/`, `assets_ds_server/`, `content/`,
+`panel/dist` (сборка). Не копируются: `bot/` (legacy-пакет со своими
+cogs/models/storage), `dashboard/` (Next.js, vercel), `panel/` source,
+`tests/`, `tools/`, `scripts/`, `screens/`, `docs/`, `data/`,
+`deploy_backups/`, `logs/`, `calibration_output/`, `debug_output/`,
+корневые `test_*.py`, `requirements-dev.txt`, `docker-compose.yml`,
+`fly.toml`, `E2E_*.md` и пр.
 
-Вывод: staging-инфраструктура существует, но stale и с неподтверждённой
-изоляцией от production guild/токена. До GO любой live-проверки нужно
-подтверждение окружения.
+Следствия:
+- `bot/bot.py`, `bot/cogs/*`, `bot/models.py`, `bot/storage.py`,
+  `bot/draft_engine.py`, `bot/checks.py`, `bot/message_manager.py`,
+  `bot/embeds.py`, `bot/utils.py`, `bot/views/` — **не runtime**.
+  Реальные аналоги: `cogs/tournament.py` (+`views/draft_view.py`),
+  `utils/permissions.py`, `bot.py` (message_manager-функции внутри).
+- `import bot` в рантайме резолвится в legacy-пакет `bot/`
+  (пакет имеет приоритет над `bot.py`); `services/tournament_lifecycle.py:173`
+  `import bot as bot_module; bot_module.bot` → пакет не экспортирует
+  `bot` → fallback возвращает None (вероятно dead path — client всегда
+  передаётся). Зафиксировано как P2-находка, код не меняем.
+- TYPE_CHECKING-импорты `from bot import TournamentBot` в cogs —
+  безвредны (type-check only).
 
-## 3. Инвентаризация кода (feat/classic-riz3-cv2 @ abe1509c)
+## 3. Инвентаризация кода (runtime-слой, feat/classic-riz3-cv2 @ abe1509c)
 
 ### Команды
-
-- Slash: ~91 `@app_commands.command`/tree-декоратор в `cogs/` (tournament,
-  vac, voice_control, mod, reputation, emoji, cashcup, cashcup_test) +
+- Slash: ~91 `@app_commands.command`/tree-декоратор в `cogs/` +
   группы `cogs/groups.py`: `/player`, `/set`, `/economy`, `/games`,
-  `/crime`, `/admin`, `/server`, `/reputation`, `/tag`, `/info`, `/banner`
-  (подкоманд суммарно ~183). Глобальный `tree.sync()` + per-guild sync
-  для guild'ов из `player_stats` и `GUILD_ID`
-  (`bot.py` setup_hook, ~L481–511).
-- Prefix `!`: ~98 `@commands.command` — legacy-слой, продолжает
-  работать (`command_prefix="!"`, `bot.py:173`).
-- Классификация legacy/active/hidden не завершена — требуется Session 01.
+  `/crime`, `/admin`, `/server`, `/reputation`, `/tag`, `/info`,
+  `/banner` (~183 подкоманд суммарно). `tree.sync()` глобально +
+  per-guild (`bot.py` L481–511).
+- Prefix `!`: ~98 `@commands.command` — legacy-слой, работает
+  (`command_prefix="!"`, `bot.py:173`).
+- Классификация legacy/active/hidden — задача Session 01.
 
 ### Persistent views / кнопки
-
-Регистрация в `setup_hook` (`bot.py:540–620`): views активных турниров
-(`build_view_for_tournament`), BR card views (active+archive),
+Регистрация в `setup_hook` (`bot.py` L540–620): views активных
+турниров (`build_view_for_tournament`), BR card views (active+archive),
 `MmMatchTemplateView`, `MatchRulesView`, `RoomCardTemplateView`,
-`BrRoomTemplateView`, dynamic items `BRMapResultsBtn/NavBtn/SelBtn`,
-`BlackjackActionButton`, `ProfileStatsButton`, `AccessPanelView`,
-`AccessDmView`. Динамические `add_view` в cogs: cashcup, cashcup_public,
-cashcup_test, coin_drop (EventCardTemplateView), mm queue, team
-(SquadHubView, RecruitmentCardView), voice_control. После рестарта
-восстановление — через `custom_id` dispatch и перечитывание store'ов;
-единого реестра «message bindings» нет — `message_id` хранится
-разрозненно в ~19 storage-модулях.
+`BrRoomTemplateView`, dynamic items `BRMapResultsBtn/NavBtn/SelBtn`
+(L603), `BlackjackActionButton` (L391), `ProfileStatsButton` (L399),
+`AccessPanelView`, `AccessDmView`. Динамические `add_view` в cogs:
+cashcup, cashcup_public, cashcup_test, coin_drop
+(EventCardTemplateView), mm queue, team (SquadHubView,
+RecruitmentCardView), voice_control. После рестарта — восстановление
+через `custom_id` dispatch и перечитывание store'ов; единого реестра
+message bindings нет — `message_id` разрознен в ~19 storage-модулях.
 
 ### Настройки и флаги
-
-- `services/settings_registry.py` — ~81 `SettingDef`, в т.ч. feature-флаги
-  `feature.*` (tournaments, matchmaking, minigames, shop, ocr, welcome,
-  coin_drop, pet, betting, betting_odds) и блоки elo/rating/mm/economy.
-- `services/settings_service.py` — runtime-кэш с PG NOTIFY + poll,
-  `get/peek/set/rollback/history`. Потребители флагов
-  (`feature.*`) частично `consumers_pending` — флаг хранится, но
-  не все модули его читают. **Требуется аудит Session 01/02.**
+- `services/settings_registry.py` — ~81 `SettingDef`, feature-флаги
+  `feature.*` (tournaments, matchmaking, minigames, shop, ocr,
+  welcome, coin_drop, pet, betting, betting_odds) + блоки
+  elo/rating/mm/economy. Часть `consumers_pending=True`.
+- `services/settings_service.py` — runtime-кэш (PG NOTIFY + poll),
+  `get/peek/set/rollback/history`.
 - Env-флаги: `VOICE_CONTROL_ENABLED`, `ENABLE_PERF_METRICS`,
-  `ECONOMY_BRIDGE_TOKEN/PORT`, `ALLOWED_GUILD_IDS` (пусто = все гильдии),
-  `GUILD_ID`.
+  `ECONOMY_BRIDGE_*`, `MM_ENABLED`, `ALLOWED_GUILD_IDS`, `GUILD_ID`.
 - Control Center: FastAPI (`control_center/main.py`), routers:
   auth, system, settings, shop, games, ops, players, admin_modules,
-  blackjack, event_content. RBAC в `control_center/rbac.py`.
+  blackjack, event_content. RBAC — `control_center/rbac.py`.
 
 ### UI-слой
-
-- `utils/design/` — дизайн-система CV2 (colors/palette `#090516/#A83FFF…`,
+- `utils/design/` — дизайн-система CV2 (colors `#090516/#A83FFF…`,
   containers, components, layouts, formatters, meta, adapter).
-- `utils/design/meta.py::wrap_all_commands` оборачивает все app-команды;
-  `adapter.compose/smart_view` мигрирует legacy embeds → CV2 LayoutView.
-  ~88 файлов используют utils.design.
-- Нативные CV2 separators — принятый стандарт после PR #67/#71.
+- `meta.wrap_all_commands` оборачивает все app-команды (вызов в
+  `setup_hook`); `adapter.compose/smart_view` мигрирует legacy
+  embeds → CV2 LayoutView. ~88 файлов используют utils.design.
+- Нативные CV2 separators — стандарт после PR #67/#71.
 
 ### Хранилище
-
 - `storage/` — ~55 модулей; PG через asyncpg (`storage/db.py`,
-  `init_db` со множеством `CREATE TABLE IF NOT EXISTS` /
-  `ADD COLUMN IF NOT EXISTS`). Формального migration registry нет —
-  точечные миграции внутри `init_db` + `db_migrations` для одного
-  кейса (reset_betting_stats_2024). Per-store `ensure_schema()`.
-- JSON-сторы (tournaments.json и др.) с `.bak`/`.corrupt-*` recovery —
-  критический health-check в setup_hook.
+  `init_db` со множеством `IF NOT EXISTS`; точечный `db_migrations`
+  для reset_betting_stats_2024). Формального migration registry нет.
+- JSON-сторы с `.bak`/`.corrupt-*` recovery; health-check в
+  `setup_hook`.
 
-### Тесты
-
-- `tests/` — 136 файлов; PG-тесты на реальном pgserver-кластере
-  (`pytest.importorskip("pgserver")`), Discord-объекты — serialization
-  fixtures, без живого токена. `conftest.py` изолирует DATA_DIR.
-- CI: `python -m pytest -q` + panel build на PR → feat/classic-riz3-cv2.
+### Тесты и CI
+- `tests/` — 136 файлов; PG-тесты на реальном pgserver-кластере,
+  Discord-объекты — serialization fixtures, без живого токена.
+- CI `.github/workflows/reconstruction.yml`: `python-and-postgres`
+  (pytest + postgres:16 service), `panel-build`, `docker-smoke`,
+  `docker-build`. Триггеры: PR → `feat/classic-riz3-cv2` или
+  `integration/experience4`, push → `integration/experience4`,
+  `workflow_dispatch`. (Trigger-расширение — коммит `2a41d63e` на
+  integration-ветке и в PR #78.)
 
 ## 4. Критические сценарии — baseline
 
-| Сценарий | Код | Состояние |
+| Сценарий | Код (runtime) | Состояние |
 |---|---|---|
-| Classic 8/16/32 | `cogs/tournament.py`, `bot/draft_engine.py`, `storage/*tournament*` | active, JSON+PG гибрид; PR #40 (ники) открыт |
-| BR + BR Rooms + Results | `cogs/br.py`, `services/br_rooms.py`, `views/br_view.py`, `br_results_view.py` | active (#72/#69 влиты) |
+| Classic 8/16/32 | `cogs/tournament.py`, `views/draft_view.py`, `views/final_view.py`, `storage/*tournament*` | active, JSON+PG гибрид; PR #40 (ники) открыт |
+| BR + Rooms + Results | `cogs/br.py`, `services/br_rooms.py`, `views/br_view.py`, `br_results_view.py` | active (#72/#69 влиты) |
 | Cash Cup | `cogs/cashcup*.py`, `services/cashcup_*` | active; test-версия отдельная |
-| Ultimatum | `cogs/ultimatum.py`, `ultimatum/`, `storage/ultimatum_schema.sql` | active; hotfix #4 в main-линию |
-| MM hidden | `cogs/mm.py`, `views/mm_*`, `storage/mm_search_store.py` | active; deadlock-фиксы #6/#9/#11 в main-линию, на feat-ветке статус не сверен |
+| Ultimatum | `cogs/ultimatum.py`, `ultimatum/`, `storage/ultimatum_schema.sql` | active |
+| MM hidden | `cogs/mm.py`, `views/mm_*`, `storage/mm_search_store.py` | active; fix-ветки → main, эквивалентность не сверена |
 | VAC | `cogs/vac.py`, `services/vac_service.py`, `storage/vac_store.py` | active; hotfix `fix/vac-event-key-migration` существует |
 | Профили/команды | `views/profile_view.py`, `views/squad_*`, `services/squad_service.py`, `storage/team_store.py` | Profile 3.0 (#65), Squad Hub 3.0 (#66) влиты; PR #75 whoami открыт |
-| Магазин/daily | `cogs/shop*`, `sell`, `views/shop*_view.py`, `storage/shop_*` | active; hotfix `fix/shop-catalog-restore` существует |
-| События (spontaneous) | `cogs/coin_drop.py`, `services/event_*` | active; expansion идёт в `integration/events-expansion` |
+| Магазин/daily | `cogs/shop*`, `sell`, `views/shop*_view.py`, `storage/shop_*` | active |
+| События (spontaneous) | `cogs/coin_drop.py`, `services/event_*` | active; expansion — отдельный поток |
 | Voice | `cogs/voice_control.py`, `services/voice_control.py` | env-gated `VOICE_CONTROL_ENABLED` |
 
 Известные дефекты/риски (не подтверждены live-тестом):
-- Ошибка членства команды, наблюдавшаяся ранее — статус
-  воспроизводимости не проверен (нет staging-данных).
-- PR #75 whoami — открытый фикс, CI зелёный.
-- Ветки `fix/mm-vote-deadlock`, `fix/vote-deadlock-watchdog`,
-  `fix/discord-edit-debounce`, `fix/ocr-worker-rss`, `fix/rob-pet-bonuses-404`,
-  `fix/ultimatum-start-hang`, `fix/native-png-render` нацелены в `main`,
-  а не в `feat/classic-riz3-cv2` — **возможный разрыв исправлений** между
-  линиями, требует Session 01 сверки cherry-pick/эквивалентов.
+- Ошибка членства команды — воспроизводимость не проверена.
+- Fix-ветки `fix/mm-vote-deadlock`, `fix/vote-deadlock-watchdog`,
+  `fix/discord-edit-debounce`, `fix/ocr-worker-rss`,
+  `fix/rob-pet-bonuses-404`, `fix/ultimatum-start-hang`,
+  `fix/native-png-render` нацелены в `main`, не в
+  `feat/classic-riz3-cv2` — возможный разрыв исправлений;
+  Session 01 проверяет patch-equivalence, НЕ переносит автоматически.
+- `services/tournament_lifecycle.py` fallback `import bot` резолвится
+  в legacy-пакет → вероятно dead path (P2).
 
-## 5. Открытые вопросы к владельцу
+## 5. Staging / Railway (сводка; детали — STAGING_VERIFICATION.md)
 
-1. `hopeful-purpose` (staging/e2e-all) — отдельный Discord-бот/тестовый
-   guild? Можно ли использовать для live-проверок Experience 4.0?
-2. PR #74/#75 — мержить в `feat/classic-riz3-cv2` до старта сессий 05–07?
-   (рекомендация: да, они чистые и CI-green.)
-3. PR #76/#77 и весь events-expansion — исключены из Experience 4.0
-   по SESSION 00; подтвердить.
-4. Нужен ли единый Control Center staging (env `staging` в riz3-classic)
-   или достаточно hopeful-purpose?
-5. Production deploy сейчас = push/merge в `feat/classic-riz3-cv2`
-   (Railway следит за веткой) — подтвердить, что integration-ветка
-   Experience 4.0 ни в коем случае не должна быть source.
+- **Production**: `riz3-classic`/production/`core` @ `abe1509c`,
+  RUNNING, volume `core-volume` `/app/data` (112/500MB),
+  Postgres + Redis сервисы.
+- **Staging (de-facto)**: проект `hopeful-purpose`/production/
+  `tournament-draft-bot-bot` @ `3b50191a` (`staging/e2e-all`,
+  deployed 2026-11-29 — stale ~2 дня), Postgres сервис,
+  volume `…-volume` `/data`.
+- **Изоляция ПОДТВЕРЖДЕНА read-only**: DISCORD_TOKEN ≠ prod
+  (sha256-префиксы различны), DATABASE_URL ≠ prod (project-internal
+  `postgres.railway.internal`), GUILD_ID/ALLOWED_GUILD_IDS =
+  `1568311292329074798` (тестовый guild) vs prod
+  `1196165488565289012`, DATA_DIR `/data` + dedicated volume,
+  REDIS_URL отсутствует, channel/role IDs — тестового сервера.
+  Оговорки: bot username не запрашивался (требует токен); staging
+  ветка stale; набор env vars меньше (32 vs 131), часть фич off
+  (`MM_ENABLED=0`, `ECONOMY_BRIDGE_WRITES_ENABLED=0`).
+- Вывод: hopeful-purpose **допустим для live-проверок** после
+  обновления staging-ветки до проверенного SHA — при решении
+  владельца/Session 08. Новый staging env НЕ создаётся.
+
+## 6. Открытые вопросы к владельцу
+
+1. Обновить `staging/e2e-all` (или deploy integration-ветки) на
+   staging-сервисе перед live-проверками? Кто выполняет deploy —
+   только владелец.
+2. PR #74/#75 — мержить в `feat/classic-riz3-cv2` отдельным
+   решением? (не включать в integration/experience4 автоматически)
+3. Подтвердить: события-expansion (#76/#77) полностью вне 4.0.
+4. Старые PR в `main` (#4–#11, #40, #20, #18, #44) — оставить как
+   есть; Session 01 проверит эквивалентность патчей.
+5. Подтвердить auto-deploy: merge в `feat/classic-riz3-cv2` =
+   production deployment (Railway source branch).

@@ -1,7 +1,20 @@
-# Experience 4.0 — DEPENDENCIES (Session 00)
+# Experience 4.0 — DEPENDENCIES (Session 00, rev.2)
 
 Порядок работ и интерфейсы передачи. Источник: OWNERSHIP.md +
-UI_CONTRACT.md.
+UI_CONTRACT.md + SHARED_FILES.md.
+
+## Модель ветвления (rev.2)
+
+- **Baseline SHA (все сессии):** `abe1509c92fbcec0a3097a42637c22647266b616`.
+- **Integration branch:** `integration/experience4` @ `2a41d63e`
+  (= baseline + CI-trigger коммит). Сессии ответвляются от неё.
+- **PR target для сессий 01–08:** `integration/experience4`.
+- **Production deploy source:** `feat/classic-riz3-cv2` — merge в
+  неё = production deployment; агентам запрещён. Единый PR
+  integration→production открывает только Session 08 в конце.
+- **CI:** reconstruction.yml запускается на PR →
+  `integration/experience4` и на push в неё — проверки всегда на
+  точный HEAD кандидата, без merge и без deploy.
 
 ## Граф зависимостей
 
@@ -50,8 +63,11 @@ UI_CONTRACT.md.
 ### Фаза C — интеграция
 
 - **08**: тест-матрица готовится заранее (список сценариев ниже),
-  интегрирует одобренные PR в `integration/experience4`, собирает
-  evidence. Не мержит в `feat/classic-riz3-cv2` — это решает владелец.
+  применяет patch requests на shared files, интегрирует одобренные
+  PR сессий в `integration/experience4` (merge session-PR —
+  прерогатива 08), собирает evidence. Финальный единый PR
+  `integration/experience4 → feat/classic-riz3-cv2` открывает
+  только при выполнении RELEASE_GATES; merge — владелец.
 
 ## Тест-матрица (черновик для 08, уточняется по ходу)
 
@@ -66,14 +82,16 @@ UI_CONTRACT.md.
 
 ## Внешние зависимости / блокеры
 
-- **Staging**: hopeful-purpose (staging/e2e-all, stale) — live-проверки
-  только после подтверждения изоляции (вопрос владельцу №1).
-- **PR #74/#75**: независимы; мерж желателен до B-фазы, не блокер.
-- **Events-expansion**: параллельный поток, конфликты маловероятны
-  (другие файлы), но `bot/bot.py` setup_hook — общий hotspot;
-  integration patch только через 08.
+- **Staging**: hopeful-purpose — изоляция ПОДТВЕРЖДЕНА
+  (STAGING_VERIFICATION.md), но deployed commit `3b50191a` stale;
+  live-проверки только после обновления deploy владельцем/08.
+- **PR #74/#75**: независимы; только отдельное решение владельца в
+  `feat/classic-riz3-cv2`; в integration/experience4 не включать.
+- **Events-expansion**: полностью вне 4.0 (DECISIONS D-2);
+  `bot.py`(root) setup_hook — общий hotspot → patch requests через 08.
 - **Railway deploy source**: подтверждено — `core` service привязан к
   `feat/classic-riz3-cv2`; любая другая ветка в source = запрещена.
+  Merge в `feat/classic-riz3-cv2` = production deployment.
 
 ## Риски
 
@@ -83,5 +101,6 @@ UI_CONTRACT.md.
   правок `db.py` → правило D-3 (additive + db_migrations-style запись).
 - R3: `feature.*` consumers_pending — флаг может «включаться» без эффекта
   → 01 обязан составить consumer-map до GO.
-- R4: two Railway projects — риск тестов на prod guild → NO-GO без
-  подтверждения test guild.
+- R4: staging deployed commit stale (`3b50191a` vs baseline `abe1509c`)
+  → live-проверки нового функционала невозможны до обновления
+  deploy; unit/pgserver тесты не блокируются.
