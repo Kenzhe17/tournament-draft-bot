@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from services import anime_frame as af, event_media, event_types
+from services import event_media, event_types
+from services.event_types import anime_frame as af
 from services.event_types import ActionContext, ActionVerdict
 
 GAME = 'anime_frame'

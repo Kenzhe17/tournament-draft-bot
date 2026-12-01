@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib
 import logging
 import pkgutil
+import sys
 from typing import Iterable
 
 from services.event_types.spec import (
@@ -107,11 +108,21 @@ def discover() -> None:
         name = info.name.rsplit(".", 1)[-1]
         if name.startswith("_"):
             continue
-        try:
-            importlib.import_module(info.name)
-        except Exception:
-            logger.exception("event_types module %s import failed",
-                             info.name)
+        mod = sys.modules.get(info.name)
+        if mod is None:
+            try:
+                mod = importlib.import_module(info.name)
+            except Exception:
+                logger.exception("event_types module %s import failed",
+                                 info.name)
+                continue
+        spec = getattr(mod, "SPEC", None)
+        if isinstance(spec, GameSpec):
+            try:
+                register(spec)
+            except ValueError:
+                logger.exception("event_types module %s register failed",
+                                 info.name)
 
 
 def reset_for_tests() -> None:
