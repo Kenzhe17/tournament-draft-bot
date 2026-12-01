@@ -2,8 +2,8 @@
 
 Покрытие:
 - регистрация SPEC (chat_first_correct, 30 c, catalog без media);
-- bundled-каталог 250 оригинальных ребусов: валидность,
-  покрытие сложностей/категорий, редакционные поля;
+- bundled-каталог 30 оригинальных ребусов (KZ-reset): валидность,
+  покрытие 18/9/3 и категорий, work_id, редакционные поля;
 - валидатор: дубликаты answer/puzzle, коллизии accepted-алиасов
   между записями, emoji-перестановки, частичные каталоги
   (Control Center patch/import — без глобальных минимумов);
@@ -114,9 +114,9 @@ def test_bundled_catalog_valid_and_complete(catalog):
     assert catalog["game"] == "emoji_quiz"
     assert catalog["locale"] == "ru"
     assert catalog["schema_version"] == 1
-    assert catalog["content_version"] == "1.1.0"
+    assert catalog["content_version"] == "2.0.0"
     entries = catalog["entries"]
-    assert len(entries) == 250
+    assert len(entries) == 30
     # Контрактный валидатор — чистый; coverage — отдельный
     # editorial-гейт bundled-файла.
     assert eq.validate_catalog(catalog) == []
@@ -127,6 +127,11 @@ def test_bundled_catalog_valid_and_complete(catalog):
     diffs = {e["difficulty"] for e in entries}
     assert cats == set(eq.CATEGORIES)
     assert diffs == set(eq.DIFFICULTIES)
+    from collections import Counter
+    assert Counter(e["difficulty"] for e in entries) == \
+        {"easy": 18, "medium": 9, "hard": 3}
+    assert Counter(e["category"] for e in entries) == \
+        {"Кино": 8, "Аниме": 8, "Мультфильмы": 7, "Игры": 7}
     for e in entries:
         assert e["enabled"] is True
         assert e["answer"].strip()
@@ -136,8 +141,13 @@ def test_bundled_catalog_valid_and_complete(catalog):
         assert e["origin"] == "original_rebus"
         assert e["review_status"] == "editorial_reviewed"
         assert e["source_refs"]
+        # canonical work_id: уникален, префикс = категории.
+        assert eq._WORK_ID_RE.match(e["work_id"])
+        assert e["work_id"].startswith(
+            eq.WORK_PREFIX[e["category"]] + ":")
         units = eq._emoji_units(e["puzzle"])
         assert units is not None and 3 <= units <= 7
+    assert len({e["work_id"] for e in entries}) == 30
 
 
 def test_catalog_validator_rejects_bad(catalog):
@@ -178,6 +188,31 @@ def test_catalog_validator_rejects_bad(catalog):
     assert event_content.validate_catalog(bad5, "emoji_quiz")
 
 
+def test_work_id_validation(catalog):
+    """work_id обязателен, уникален, префикс = категории."""
+    base = json.loads(json.dumps(catalog))
+    # Без work_id — ошибка.
+    bad = json.loads(json.dumps(base))
+    del bad["entries"][0]["work_id"]
+    assert any("work_id" in err for err in
+               event_content.validate_catalog(bad, "emoji_quiz"))
+    # Невалидный формат — ошибка.
+    bad2 = json.loads(json.dumps(base))
+    bad2["entries"][0]["work_id"] = "Not A Work Id"
+    assert event_content.validate_catalog(bad2, "emoji_quiz")
+    # Префикс не соответствует категории — ошибка.
+    bad3 = json.loads(json.dumps(base))
+    e = bad3["entries"][0]
+    e["work_id"] = "anime:" + e["work_id"].split(":", 1)[1]
+    assert any("prefix" in err for err in
+               event_content.validate_catalog(bad3, "emoji_quiz"))
+    # Дубликат work_id между записями — ошибка.
+    bad4 = json.loads(json.dumps(base))
+    bad4["entries"][1]["work_id"] = bad4["entries"][0]["work_id"]
+    assert any("duplicate work_id" in err for err in
+               event_content.validate_catalog(bad4, "emoji_quiz"))
+
+
 def test_validator_allows_partial_catalog(catalog):
     """Control Center patch/import валидирует ЧАСТИЧНЫЕ наборы:
     одна запись не должна падать на глобальных минимумах
@@ -197,61 +232,71 @@ def test_validator_allows_partial_catalog(catalog):
 # ------------------------------------------------------------- hooks
 
 def test_make_config_and_public_payload_no_secret(entries):
-    cfg = _config(entries, "Титаник")
-    assert cfg["answer"] == "Титаник"
-    assert cfg["puzzle"] == "🚢🧊💔"
+    cfg = _config(entries, "Трансформеры")
+    assert cfg["answer"] == "Трансформеры"
+    assert cfg["puzzle"] == "🤖🚗⚡"
     assert cfg["content_category"] == "Кино"
+    assert cfg["work_id"] == "film:transformers"
     assert cfg["answer_mode"] == "chat"
-    assert "titanic" in cfg["answer_keys"]
-    assert "титаник" in cfg["answer_keys"]
+    assert "transformers" in cfg["answer_keys"]
+    assert "трансформеры" in cfg["answer_keys"]
     payload = eq.public_payload(cfg, now=time.time(),
                                 start_ts=time.time())
     blob = json.dumps(payload, ensure_ascii=False)
-    for secret in ("Титаник", "Titanic", "answer", "accepted",
-                   "answer_keys", "content_id", "explanation"):
+    for secret in ("Трансформеры", "Transformers", "answer",
+                   "accepted", "answer_keys", "content_id",
+                   "work_id", "explanation"):
         assert secret not in blob
-    assert payload["puzzle"] == "🚢🧊💔"
+    assert payload["puzzle"] == "🤖🚗⚡"
     assert "Кино" in (payload.get("hint") or "")
     # Битый/неполный content → fail-closed None.
     assert eq.make_config({}, {}, random.Random(1),
                           content=None) is None
     assert eq.make_config({}, {}, random.Random(1),
-                          content={"puzzle": "🚢🧊💔"}) is None
-    no_answer = dict(_entry(entries, "Титаник"))
+                          content={"puzzle": "🤖🚗⚡"}) is None
+    no_answer = dict(_entry(entries, "Трансформеры"))
     no_answer.pop("answer")
     assert eq.make_config({}, {}, random.Random(1),
                           content=no_answer) is None
 
 
 def test_validate_action_correct_and_race(entries):
-    cfg = _config(entries, "Титаник")
+    cfg = _config(entries, "Трансформеры")
     # RU/EN/регистр/пунктуация — через нормализацию и алиасы.
-    for text in ("Титаник", "titanic", "  ТИТАНИК! ", "Titanic."):
+    for text in ("Трансформеры", "transformers",
+                 "  ТРАНСФОРМЕРЫ! ", "Transformers."):
         v = eq.validate_action(_ctx(cfg, text, uid=42))
         assert v is not None and v.ok
         assert v.finish == "correct_answer"
         assert v.patch["winner"] == 42
         assert "winner" in v.must_absent
     # Строгость: неполный/ассоциативный ответ не засчитывается.
-    for bad in ("Титан", "корабль", "Титаник 2", "лед", ""):
+    for bad in ("Трансформер", "робот", "Трансформеры 2", "", ""):
         assert eq.validate_action(_ctx(cfg, bad)) is None
     # Не-chat kind — молча.
     assert eq.validate_action(
-        _ctx(cfg, "Титаник", kind="guess")) is None
+        _ctx(cfg, "Трансформеры", kind="guess")) is None
     # После победителя — новые попытки игнорируются.
     assert eq.validate_action(
-        _ctx(cfg, "Титаник", actions={"winner": 1})) is None
+        _ctx(cfg, "Трансформеры", actions={"winner": 1})) is None
 
 
 def test_validate_action_aliases_and_normalization(entries):
-    cfg = _config(entries, "В поисках Немо")
-    for good in ("в поисках немо", "FINDING NEMO", "В ПОИСКАХ НЕМО!"):
+    cfg = _config(entries, "Free Fire")
+    for good in ("фри файр", "FREEFIRE", "Free Fire!",
+                 "Фри-Файр"):
         assert eq.validate_action(_ctx(cfg, good)) is not None
-    assert eq.validate_action(_ctx(cfg, "Немо")) is None
-    # Re:Zero — пунктуация не влияет на нормализацию.
-    cfg2 = _config(entries, "Перерождение безработного")
-    assert eq.validate_action(_ctx(cfg2, "Re:Zero")) is not None
-    assert eq.validate_action(_ctx(cfg2, "rezero")) is not None
+    assert eq.validate_action(_ctx(cfg, "Fire")) is None
+    # Пунктуация/цифры не влияют на нормализацию.
+    cfg2 = _config(entries, "Дандадан")
+    for good in ("Dan Da Dan", "ДАНДАДАН", "dandadan"):
+        assert eq.validate_action(_ctx(cfg2, good)) is not None
+    assert eq.validate_action(_ctx(cfg2, "Dan")) is None
+    # 101 далматинец — цифровой ответ через keycap-пазл.
+    cfg3 = _config(entries, "101 далматинец")
+    for good in ("101 далматинец", "101 Dalmatians",
+                 "сто один далматинец"):
+        assert eq.validate_action(_ctx(cfg3, good)) is not None
 
 
 def test_normalization_and_attempt_shaped():
@@ -274,7 +319,7 @@ def test_normalization_and_attempt_shaped():
 
 
 def test_compute_outcome_reveal_result_extra(entries):
-    cfg = _config(entries, "Титаник")
+    cfg = _config(entries, "Трансформеры")
     out = eq.compute_outcome(cfg, {"winner": 42},
                              {"type": "coins", "amount": 250},
                              time.time())
@@ -289,13 +334,13 @@ def test_compute_outcome_reveal_result_extra(entries):
     assert none["winners"] == [] and none["reason"] == "timeout"
     # reveal — только ответ, без секретов сверх необходимого;
     # result_extra — категория/сложность + объяснение ребуса.
-    assert eq.reveal(cfg) == "Титаник"
+    assert eq.reveal(cfg) == "Трансформеры"
     extra = eq.result_extra(cfg, out)
     assert any("Кино" in line for line in extra)
     assert any("лёгкая" in line for line in extra)
-    assert any("сердце" in line for line in extra)
+    assert any("машины" in line for line in extra)
     # seed_fingerprint детерминирован.
-    e = _entry(entries, "Титаник")
+    e = _entry(entries, "Трансформеры")
     assert eq.seed_fingerprint(e) == eq.seed_fingerprint(dict(e))
 
 
@@ -372,7 +417,7 @@ async def test_chat_first_correct_dispatch(entries, monkeypatch):
     """chat-сообщение → spec.validate_action → patch_actions
     (must_absent) → finish → ровно один grant."""
     _no_event_db(monkeypatch)
-    cfg = _config(entries, "Титаник")
+    cfg = _config(entries, "Трансформеры")
     cog = _cog()
     s = _session("emoji_quiz", cfg)
     s.message = SimpleNamespace(edit=AsyncMock(),
@@ -385,7 +430,8 @@ async def test_chat_first_correct_dispatch(entries, monkeypatch):
                new=AsyncMock(return_value={"state": "f"})), \
          patch("cogs.coin_drop.grant_event_reward",
                new=AsyncMock(return_value="credited")) as grant:
-        await cog._handle_chat_answer(_chat_msg("Титаник", 42), s)
+        await cog._handle_chat_answer(
+            _chat_msg("Трансформеры", 42), s)
     assert s.actions.get("winner") == 42
     assert s.finished is True
     assert patcher.await_count == 1
@@ -399,7 +445,8 @@ async def test_chat_first_correct_dispatch(entries, monkeypatch):
     cog._register_session(s2)
     with patch("cogs.coin_drop.event_store.patch_actions",
                new=AsyncMock()) as patcher2:
-        await cog._handle_chat_answer(_chat_msg("Титаник 2", 43), s2)
+        await cog._handle_chat_answer(
+            _chat_msg("Трансформеры 2", 43), s2)
     assert patcher2.await_count == 0
     assert s2.finished is False
 
@@ -409,9 +456,9 @@ async def test_chat_attempt_shaped_gate():
     """attempt_shaped: название — попытка (не греет гейт),
     эмодзи-спам — обычное сообщение."""
     from cogs import coin_drop
-    assert coin_drop._chat_attempt_shaped("emoji_quiz", "Титаник")
-    assert coin_drop._chat_attempt_shaped("emoji_quiz", "Re:Zero")
-    assert not coin_drop._chat_attempt_shaped("emoji_quiz", "🚢🧊💔")
+    assert coin_drop._chat_attempt_shaped("emoji_quiz", "Трансформеры")
+    assert coin_drop._chat_attempt_shaped("emoji_quiz", "Dandadan")
+    assert not coin_drop._chat_attempt_shaped("emoji_quiz", "🤖🚗⚡")
     assert not coin_drop._chat_attempt_shaped("emoji_quiz", "12345")
 
 
@@ -433,7 +480,7 @@ async def test_emoji_quiz_catalog_pg(tmp_path):
         store = EventContentStore(pool)
         await store.ensure_schema()
         entries = event_content.bundled_entries("emoji_quiz")
-        assert len(entries) == 250
+        assert len(entries) == 30
         res = await store.seed_bundled(
             "emoji_quiz", entries, event_content.bundled_version(
                 "emoji_quiz"))
@@ -449,6 +496,7 @@ async def test_emoji_quiz_catalog_pg(tmp_path):
         # Импорт записи без emoji в puzzle — атомарный отказ.
         bad = {"id": "emoji_bad1", "enabled": True,
                "difficulty": "easy", "category": "Кино",
+               "work_id": "film:testland",
                "puzzle": "просто текст без эмодзи",
                "answer": "Тестленд", "accepted": ["Тестленд"],
                "explanation": "x", "source_refs": ["x"],

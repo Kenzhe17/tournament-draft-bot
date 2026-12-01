@@ -48,6 +48,12 @@ CATALOG_FILENAME = "emoji_quiz.json"
 
 DIFFICULTIES = ("easy", "medium", "hard")
 CATEGORIES = ("Кино", "Аниме", "Мультфильмы", "Игры")
+# Canonical work_id: "<kind>:<slug>" — стабильный идентификатор
+# произведения для Auto Content Engine и дедупликации.
+# Префикс обязан соответствовать категории записи.
+WORK_PREFIX = {"Кино": "film", "Аниме": "anime",
+               "Мультфильмы": "cartoon", "Игры": "game"}
+_WORK_ID_RE = re.compile(r"^[a-z]+:[a-z0-9][a-z0-9_-]{1,60}$")
 
 _ID_RE = re.compile(r"^emoji_[a-z0-9_]{3,64}$")
 _TAG_RE = re.compile(r"[<@`]")
@@ -220,6 +226,7 @@ def validate_catalog(data: Any) -> list[str]:
     seen_puzzles: set[str] = set()
     seen_answers: set[str] = set()
     seen_sequences: dict[str, str] = {}
+    seen_work_ids: set[str] = set()
     global_acc: dict[str, str] = {}
 
     for idx, entry in enumerate(entries):
@@ -262,6 +269,18 @@ def validate_catalog(data: Any) -> list[str]:
         category = entry.get("category")
         if category not in CATEGORIES:
             errors.append(f"{tag}: invalid category {category!r}")
+        work_id = entry.get("work_id")
+        if not isinstance(work_id, str) or \
+                not _WORK_ID_RE.match(work_id):
+            errors.append(f"{tag}: invalid work_id {work_id!r}")
+        elif category in WORK_PREFIX and \
+                not work_id.startswith(WORK_PREFIX[category] + ":"):
+            errors.append(
+                f"{tag}: work_id {work_id!r} prefix != category")
+        elif work_id in seen_work_ids:
+            errors.append(f"{tag}: duplicate work_id {work_id!r}")
+        else:
+            seen_work_ids.add(work_id)
         difficulty = entry.get("difficulty")
         if difficulty not in DIFFICULTIES:
             errors.append(f"{tag}: invalid difficulty {difficulty!r}")
@@ -357,10 +376,12 @@ def _coverage_errors(data: Any) -> list[str]:
         if e.get("category") in cat_counts:
             cat_counts[e["category"]] += 1
     errors: list[str] = []
-    if counts["easy"] < 60 or counts["medium"] < 80 or \
-            counts["hard"] < 50:
+    # Floors для bundled-файла (~30 записей, KZ-reset редакция):
+    # фактическое распределение 18/9/3 и ≥7 на категорию.
+    if counts["easy"] < 15 or counts["medium"] < 8 or \
+            counts["hard"] < 2:
         errors.append(f"catalog: difficulty coverage {counts}")
-    if min(cat_counts.values()) < 50:
+    if min(cat_counts.values()) < 5:
         errors.append(f"catalog: category coverage {cat_counts}")
     return errors
 
@@ -461,6 +482,7 @@ def make_config(prize: Mapping[str, Any], settings: Mapping[str, Any],
         "content_id": str(entry.get("id") or ""),
         "content_difficulty": str(entry.get("difficulty") or ""),
         "content_category": str(entry.get("category") or ""),
+        "work_id": str(entry.get("work_id") or ""),
         "puzzle": puzzle,
         "answer": answer,
         "accepted": [str(a) for a in accepted],
@@ -576,8 +598,9 @@ _CATALOG = CatalogSpec(
     bundled=bundled_catalog,
     bundled_version=bundled_version,
     entry_fields=("puzzle", "answer", "accepted", "explanation",
-                  "source_refs"),
-    required_fields=("puzzle", "answer", "accepted", "explanation"),
+                  "source_refs", "work_id"),
+    required_fields=("puzzle", "answer", "accepted", "explanation",
+                     "work_id"),
     locale=LOCALE,
 )
 
