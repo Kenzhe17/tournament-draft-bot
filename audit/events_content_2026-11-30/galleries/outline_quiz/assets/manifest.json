@@ -1,0 +1,2063 @@
+{
+  "schema_version": 1,
+  "game": "outline_quiz",
+  "assets": {
+    "outline_643049d9356f2085": {
+      "file": "6079177bb8f1d896.png",
+      "mime": "image/png",
+      "bytes": 31301,
+      "sha256": "6079177bb8f1d896a8ad54da1dc54a890a965f0a06c30aa031637549b84e7928",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_1b472e4907600d65": {
+      "file": "cea6ceca84f7f55b.png",
+      "mime": "image/png",
+      "bytes": 23408,
+      "sha256": "cea6ceca84f7f55b7bbdf057a16276a751020af54844c9d5bd2d735b3c7e8a63",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7a904d1c9c28884f": {
+      "file": "1a801445d7274084.png",
+      "mime": "image/png",
+      "bytes": 35439,
+      "sha256": "1a801445d7274084ef110d2af56aa259349dfc86a8a52dc9ba2fcb1200e97c1a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_69e35324d00a6247": {
+      "file": "1117c236f6deb901.png",
+      "mime": "image/png",
+      "bytes": 19404,
+      "sha256": "1117c236f6deb9013e4f62a417e6c11a2df17ec3d9e3bdfd366c514fd2b3c092",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b12c0481e33963d3": {
+      "file": "d193ba61c0b6485e.png",
+      "mime": "image/png",
+      "bytes": 23810,
+      "sha256": "d193ba61c0b6485ed992d720d7367674544ada0b00cec96a3e03bc16399fe668",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_db7a0312da940492": {
+      "file": "ba4c9ddab1150dfb.png",
+      "mime": "image/png",
+      "bytes": 23233,
+      "sha256": "ba4c9ddab1150dfb6efa9c7d5930739e7aa44de58cd6d58eee3535a552933b8d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_200961bc66ffa50f": {
+      "file": "77226d52c96b21d9.png",
+      "mime": "image/png",
+      "bytes": 15884,
+      "sha256": "77226d52c96b21d98976fc5890f269acd793c3fa1c62f887be759a717385a8fa",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_da0fa92646ee654c": {
+      "file": "3a27996c58f5377e.png",
+      "mime": "image/png",
+      "bytes": 25780,
+      "sha256": "3a27996c58f5377ef50dd1582b70d8b6409260edf459c714fffb4ac40474ba5d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_2efe0994d1d36b34": {
+      "file": "a26284308571900a.png",
+      "mime": "image/png",
+      "bytes": 28052,
+      "sha256": "a26284308571900af29eb2420f839aaa7862211c2aa8c1e03bbc9ac91dea615b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_bc19cb4c38f6483c": {
+      "file": "e2fc62904f94977a.png",
+      "mime": "image/png",
+      "bytes": 26422,
+      "sha256": "e2fc62904f94977a22510cb567e4bba701042cc80a58a112856801aa5c018a95",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_fcc7c27c8399ea80": {
+      "file": "b85a927237385a44.png",
+      "mime": "image/png",
+      "bytes": 28015,
+      "sha256": "b85a927237385a44b4fb69d30c60271e5951fa85c412cd4fa250237c6d42ae81",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_9c0363c5e53e90e8": {
+      "file": "1c423c964adc37e2.png",
+      "mime": "image/png",
+      "bytes": 40238,
+      "sha256": "1c423c964adc37e23e1d7565540fbe77a3d3a64e40b3830381732b892faddcbb",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_5b45879c166439c0": {
+      "file": "687d4cfe9e2140b5.png",
+      "mime": "image/png",
+      "bytes": 16030,
+      "sha256": "687d4cfe9e2140b56ebb49ff1b8a892522fff8c6093c24299ec3e8372eceedbc",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3bdce7a05992c6ce": {
+      "file": "44f21d3924e1d15d.png",
+      "mime": "image/png",
+      "bytes": 13815,
+      "sha256": "44f21d3924e1d15dde2ff6ae44a18ba98f6a991eb4ba4946d5b8be4291a2e667",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_1a64ec1defed99ca": {
+      "file": "f5d470f139c724f6.png",
+      "mime": "image/png",
+      "bytes": 28462,
+      "sha256": "f5d470f139c724f6656a00deed5e325656043921c0c65d46f3f28f013badc548",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e198e7e2c897f8d1": {
+      "file": "3b4788d8d34980fe.png",
+      "mime": "image/png",
+      "bytes": 18700,
+      "sha256": "3b4788d8d34980fede9b5a2ca90970a757b4a209005407c3a6e31f78aba56d21",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_bb4b0754549fc9c4": {
+      "file": "723c658b9a4dff5a.png",
+      "mime": "image/png",
+      "bytes": 27688,
+      "sha256": "723c658b9a4dff5aeb61011517fce4381d150e12e3d3cfe32771150f8e889c29",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3484865dd8f0e1cd": {
+      "file": "f299041742b0ed57.png",
+      "mime": "image/png",
+      "bytes": 17453,
+      "sha256": "f299041742b0ed576f281a21a4d55dbeeb82b974bae178edd0210a59ee56b81a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a49a748af8f47838": {
+      "file": "cb863f5a63192eaa.png",
+      "mime": "image/png",
+      "bytes": 24024,
+      "sha256": "cb863f5a63192eaa3e91bbdc156ec63c44448ea3fc52043a2bb169075f562d6e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0194aa6fa8a84655": {
+      "file": "60c0e73822281544.png",
+      "mime": "image/png",
+      "bytes": 26847,
+      "sha256": "60c0e7382228154421e181cdfa7e7abb47304438ea308854bad94b5aafb2beca",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6435d797ed9c0393": {
+      "file": "0f4c553837529f63.png",
+      "mime": "image/png",
+      "bytes": 27008,
+      "sha256": "0f4c553837529f6380ecd2a199162ce02fd64e353fa786e3ae000aa034cebb40",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ded9d1b1d1265030": {
+      "file": "4f479a0b18d0caeb.png",
+      "mime": "image/png",
+      "bytes": 21129,
+      "sha256": "4f479a0b18d0caeb6a768702e003af0f58f5171ce83ccfb72ed1483bc27fae2f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0106bb7bcf3bc5cf": {
+      "file": "87bdaad362e2e86e.png",
+      "mime": "image/png",
+      "bytes": 35508,
+      "sha256": "87bdaad362e2e86eddd61ce87b63889a5d94814de42a82e41f54a22db4ba2ee8",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_25d350cb24385cf1": {
+      "file": "fe2d755147f6e7d6.png",
+      "mime": "image/png",
+      "bytes": 22434,
+      "sha256": "fe2d755147f6e7d69d4fe0ecfdedd0b24b2e7fc9aec3873107c99a878e6f7b74",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_52fc8017a20d871a": {
+      "file": "6cbfbba520268779.png",
+      "mime": "image/png",
+      "bytes": 23579,
+      "sha256": "6cbfbba520268779014069c282e137d9e9553c2137f1249455cf60bfab42110f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_f6914e111d5b5929": {
+      "file": "c5df7802c26c13b7.png",
+      "mime": "image/png",
+      "bytes": 20669,
+      "sha256": "c5df7802c26c13b77dd738ebdebebef5c46ee018235fdd1659bf7677f093580c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b2b680bf8305409e": {
+      "file": "2be2ca8995865f05.png",
+      "mime": "image/png",
+      "bytes": 19027,
+      "sha256": "2be2ca8995865f05dca6203ccc2b3e433b172d1da9c148778a1fea030601ea8f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_37486f276603451b": {
+      "file": "912ed367ef08fbfc.png",
+      "mime": "image/png",
+      "bytes": 18675,
+      "sha256": "912ed367ef08fbfcb0b911bfb2b5a277520544708ac29156f7da8ef3a9681c9d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4c6ab4223276b472": {
+      "file": "7267db6efdf769a5.png",
+      "mime": "image/png",
+      "bytes": 42003,
+      "sha256": "7267db6efdf769a5e68e1f39a83ab0fac5cd3bdad63f84cd5fbc40526628bf8a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6995c4aac84087b0": {
+      "file": "49ca23e39b2207ea.png",
+      "mime": "image/png",
+      "bytes": 21637,
+      "sha256": "49ca23e39b2207ea0c18e8a82decae1fbb135aec46388c835dd48b5291aa1e3c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cd10984c6439211b": {
+      "file": "c75bfc5d08e012cc.png",
+      "mime": "image/png",
+      "bytes": 35393,
+      "sha256": "c75bfc5d08e012cc1968a023bdc58655423cd9719ef7a9103d04df2940064106",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cd5197fb43ba52bb": {
+      "file": "627350fd12c30110.png",
+      "mime": "image/png",
+      "bytes": 15341,
+      "sha256": "627350fd12c301105158c2935cf9c44260f706451fbeb886db6a90a7ed6489a0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c3cc5cd8c021a6d5": {
+      "file": "25608f67d04cdc71.png",
+      "mime": "image/png",
+      "bytes": 29652,
+      "sha256": "25608f67d04cdc710920125cbe2e6760594e8d154fccb6dca4bc0e00609d891f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_57e8318afb7f5943": {
+      "file": "e19d66693d21be6d.png",
+      "mime": "image/png",
+      "bytes": 30935,
+      "sha256": "e19d66693d21be6de7f1efdc5a7905517300f7682f1b4f571f1ff33d5332b8b1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_42fe8e574c094e2d": {
+      "file": "6ffff17ffa2c43f2.png",
+      "mime": "image/png",
+      "bytes": 29071,
+      "sha256": "6ffff17ffa2c43f2f31ed3b859c8405f2b0c78b4881c396656f8a9582fe4ff71",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c95798a58e0ae3fb": {
+      "file": "05cacc230fe01933.png",
+      "mime": "image/png",
+      "bytes": 25003,
+      "sha256": "05cacc230fe019331b885a778ee3f2d4994c6e4f60ceb03b742219c48362047d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7beb70646f2da419": {
+      "file": "a59247953132f8fe.png",
+      "mime": "image/png",
+      "bytes": 17147,
+      "sha256": "a59247953132f8fef2920e401bc1261bb070ec9bdcc1e377cb6b56a40f979c4b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b841db9a6b8029b2": {
+      "file": "1140c116f7410747.png",
+      "mime": "image/png",
+      "bytes": 21924,
+      "sha256": "1140c116f7410747eea60d2757c36c12fa4b7bdfb8e88435de33708667832903",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0568093fea339cb7": {
+      "file": "6c3f2a68997464f8.png",
+      "mime": "image/png",
+      "bytes": 20393,
+      "sha256": "6c3f2a68997464f80e5da2b8dd8a0d31370a5eceb009a5d5c7270f5f8e41f73a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4e7c257a5ae4de84": {
+      "file": "df77f42ba33896a5.png",
+      "mime": "image/png",
+      "bytes": 28260,
+      "sha256": "df77f42ba33896a55e04dee8fa27a4434f1cda463bd91c1884dd87345a52c593",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a40ac16b6df7305c": {
+      "file": "08a27a70ba0741b1.png",
+      "mime": "image/png",
+      "bytes": 25897,
+      "sha256": "08a27a70ba0741b105cc9c480a5a3bb4578dd794083cbdbdb91908cb323b51db",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c8546b7d219e1224": {
+      "file": "66c0f3c5ebc054ca.png",
+      "mime": "image/png",
+      "bytes": 34793,
+      "sha256": "66c0f3c5ebc054ca46ce613557a6b485b8fe62dc4343139cef1edff17dc1d4e4",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_14293180e82e0b4b": {
+      "file": "636aeddc3e5c191a.png",
+      "mime": "image/png",
+      "bytes": 22846,
+      "sha256": "636aeddc3e5c191ab21d151043b850e5845bd52630481a63c0d8a0a1294b0b86",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e4f006e8acd20ed4": {
+      "file": "70749dce782403c2.png",
+      "mime": "image/png",
+      "bytes": 16443,
+      "sha256": "70749dce782403c25595741c0a1bd15179dbffcf71c92fbad8204428815fc41e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7f8281bc53ef7ffe": {
+      "file": "655aa86fe4400fb4.png",
+      "mime": "image/png",
+      "bytes": 67878,
+      "sha256": "655aa86fe4400fb47bdb5b67496f6565b99c6205cdd2200c20c4b92edb276049",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_f01e0108ab11b186": {
+      "file": "061d9fdc88ee7fca.png",
+      "mime": "image/png",
+      "bytes": 20698,
+      "sha256": "061d9fdc88ee7fcacd1d52b5384bd67a902e2f78f5188e51f80dc90d5f2f7464",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_57cdb2f5c94556bc": {
+      "file": "7b75c52d4da0fc81.png",
+      "mime": "image/png",
+      "bytes": 38533,
+      "sha256": "7b75c52d4da0fc812ffab7c113142ae5b754dfd6563536982ab6f673c1fe7f16",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_46424cd0eacc230c": {
+      "file": "8e9926d7732aef63.png",
+      "mime": "image/png",
+      "bytes": 29398,
+      "sha256": "8e9926d7732aef6380da8c535419165216ca569afb3cd3e5fd2e3fbba1380360",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_8147676449b64669": {
+      "file": "538faea9de693e66.png",
+      "mime": "image/png",
+      "bytes": 24682,
+      "sha256": "538faea9de693e667744159a735a4a76e7d7dd592413d7318a672dafb6718caa",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_f3d82678a8e04c7c": {
+      "file": "d81640429d6cf594.png",
+      "mime": "image/png",
+      "bytes": 13376,
+      "sha256": "d81640429d6cf59458779e7d32354f03d3abc5f2d9709f6d446622f226701b7c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3cdfc8ccaacc5b2a": {
+      "file": "f52dd6964e17449b.png",
+      "mime": "image/png",
+      "bytes": 22126,
+      "sha256": "f52dd6964e17449b19fb8cd42aea814ae9b26a93a1fd2678fa93ff00bcc4dc4b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_96f83f9d0d0bea19": {
+      "file": "f115e836a55fa4d6.png",
+      "mime": "image/png",
+      "bytes": 21509,
+      "sha256": "f115e836a55fa4d64e8afb6883ae166e28c08ab2c8a1e379c2e9d60753a8754b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_2706de63126b66a4": {
+      "file": "e4eb5e5d5dfc62b0.png",
+      "mime": "image/png",
+      "bytes": 26080,
+      "sha256": "e4eb5e5d5dfc62b0a24e68ab88aab77abfb1aee79c6fd2290a1102188e49298b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a82fc5b160548b8b": {
+      "file": "e40804aa638366e0.png",
+      "mime": "image/png",
+      "bytes": 22664,
+      "sha256": "e40804aa638366e0397f82a4e8b0278d6d6e98b9b80d7b498ce73191b0870814",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e468cafde7f3cfec": {
+      "file": "0e07f1b2ba9b3536.png",
+      "mime": "image/png",
+      "bytes": 38066,
+      "sha256": "0e07f1b2ba9b3536efa3f215973ee86de41198c5b4d9ccbd574fe75f1bc15938",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_5472ebc06714635c": {
+      "file": "2f1ea78ae5fed1e9.png",
+      "mime": "image/png",
+      "bytes": 48059,
+      "sha256": "2f1ea78ae5fed1e931a12f51231c6078f8f4ab3bd00f5cc7834bfab8c30e3d9a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cad3e1df42de4aeb": {
+      "file": "4e6e7b2459af74e0.png",
+      "mime": "image/png",
+      "bytes": 22883,
+      "sha256": "4e6e7b2459af74e087af46010d2192d15bddd062dc9e96fe110e05d98053464e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4969dbe813658aa0": {
+      "file": "33965245472dacd6.png",
+      "mime": "image/png",
+      "bytes": 24832,
+      "sha256": "33965245472dacd66fce7ff370e487862a57256228cd3cd66bd707fbcbb2b6ed",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0149f98c4a5df5bc": {
+      "file": "78fc5315641091a0.png",
+      "mime": "image/png",
+      "bytes": 30270,
+      "sha256": "78fc5315641091a079695816c5e2ec5090941de633c651c943aab984febd45c9",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4f4395e117b093df": {
+      "file": "ce9ce9b059c67982.png",
+      "mime": "image/png",
+      "bytes": 37098,
+      "sha256": "ce9ce9b059c679825c8e20f814b9ec9352dcf7e1897ec3f7d58fabba526ae5c1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b6881bc10239f708": {
+      "file": "de9d25598e583a81.png",
+      "mime": "image/png",
+      "bytes": 39090,
+      "sha256": "de9d25598e583a814756861cb76418ce098e81b660132863f8957eb5b68d2ebd",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_22a4f3184e0198c6": {
+      "file": "f652a0b4162b42d2.png",
+      "mime": "image/png",
+      "bytes": 21494,
+      "sha256": "f652a0b4162b42d25e8b8adc7a2e2204a009338aa1021cb05b1e2c753e61edce",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_91c9a8d766aea9c9": {
+      "file": "63be1c2dbf05eaed.png",
+      "mime": "image/png",
+      "bytes": 39712,
+      "sha256": "63be1c2dbf05eaed5cec6ad22a587afb269fe270d67db77d0b9d18ad87fa0f12",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e48d6551022632fc": {
+      "file": "9e9512892b5f8cf5.png",
+      "mime": "image/png",
+      "bytes": 19422,
+      "sha256": "9e9512892b5f8cf53388da0ecbac1f20cf16b86cc7f0a741ae69ecf060a12b3b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_d0a8e3e27552086c": {
+      "file": "5c7bd05cc098993e.png",
+      "mime": "image/png",
+      "bytes": 18479,
+      "sha256": "5c7bd05cc098993e9b65be71876545e24ce966c71398832e98643891f7d5538f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b665da456346e15f": {
+      "file": "7cd105cedbb8c9a1.png",
+      "mime": "image/png",
+      "bytes": 28306,
+      "sha256": "7cd105cedbb8c9a13d4270daa79c4f82102544a82e20bf9a3c29749dc792d719",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_fb966f7febfdb361": {
+      "file": "6036916ddc53315a.png",
+      "mime": "image/png",
+      "bytes": 27969,
+      "sha256": "6036916ddc53315a3a2653484498dffe3b442ae26b3648c5568129ca8903acee",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c2fa294ba88b1f1d": {
+      "file": "2bb82d761a3af366.png",
+      "mime": "image/png",
+      "bytes": 24499,
+      "sha256": "2bb82d761a3af3665a21e88c1eb27326b63932506a319a1cf435037307e1557d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_658141154ca1ff9e": {
+      "file": "8af7125b6d319166.png",
+      "mime": "image/png",
+      "bytes": 103685,
+      "sha256": "8af7125b6d319166064ae4eb9cf128145242931bc3f37b8cf20d539266401418",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_1d6fe683f87900f5": {
+      "file": "b5df52a539d591c8.png",
+      "mime": "image/png",
+      "bytes": 17200,
+      "sha256": "b5df52a539d591c87d90b5fe0318e029865cb9432fc2044a37cba79bbbe53c84",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_426dbe5f57ca58ec": {
+      "file": "43765b1fb219dac4.png",
+      "mime": "image/png",
+      "bytes": 20830,
+      "sha256": "43765b1fb219dac446dab1aef41b2be4ed65211a111ecc8c5abb002ed51d5e8e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e36e26d0ff6093ee": {
+      "file": "7380bb243ad6ce78.png",
+      "mime": "image/png",
+      "bytes": 16566,
+      "sha256": "7380bb243ad6ce780ed19b5ab274b66e122fa5b122b7b3a9eebdebd557f3c1a6",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c8391d0c25096464": {
+      "file": "a46d68e2def72651.png",
+      "mime": "image/png",
+      "bytes": 26143,
+      "sha256": "a46d68e2def72651016aaa979c9cbfbc1cda4d5d120a8fd767ffd00c908d60b3",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4b82da71996dd65f": {
+      "file": "7390d51b4915411b.png",
+      "mime": "image/png",
+      "bytes": 2550,
+      "sha256": "7390d51b4915411bd5e54e5f15092a3b79a0e66a3b0e9eb0ed1861f84d62dee3",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ad647cc2d2750a93": {
+      "file": "0b4e6cfae2caa9e7.png",
+      "mime": "image/png",
+      "bytes": 32902,
+      "sha256": "0b4e6cfae2caa9e797a1281d4fc75149ff7309ea2f3e4c9a3937b3e69af86e19",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_30a3c470ca486d43": {
+      "file": "2228d7848ed7e5c6.png",
+      "mime": "image/png",
+      "bytes": 29400,
+      "sha256": "2228d7848ed7e5c6504a84112c4f2a9442e5be9de31c2acb50963faa0cfdaab6",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_206af01b8ee0d451": {
+      "file": "c2d095063bd75c15.png",
+      "mime": "image/png",
+      "bytes": 15318,
+      "sha256": "c2d095063bd75c15fe8f031483ebd7e290275918f23d019b438b483881a38a78",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_25f7d77c55ec24dd": {
+      "file": "bd4778a5d3fa0f23.png",
+      "mime": "image/png",
+      "bytes": 30017,
+      "sha256": "bd4778a5d3fa0f23e88eb24d7184bb29796dafb6169cca1cac198d9dc45559f9",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0e34839aeec8e993": {
+      "file": "49b1c2452869ebda.png",
+      "mime": "image/png",
+      "bytes": 29567,
+      "sha256": "49b1c2452869ebdaa114b6d0a96fca6ac84431752604cbe24a71022cdc59b66b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6f9c6e7a3cbbb73a": {
+      "file": "513f688b3b0b4c93.png",
+      "mime": "image/png",
+      "bytes": 21494,
+      "sha256": "513f688b3b0b4c931474c5e2581e5ad03955cde88add45bcf7a825563b938e78",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_47fc4f716198022f": {
+      "file": "f5850148b1d945b8.png",
+      "mime": "image/png",
+      "bytes": 22699,
+      "sha256": "f5850148b1d945b846bff86812d1aa49504dcecd1fcf3508411976aaab703037",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_284959dc82bd102a": {
+      "file": "39d2fb6b9dcef6b0.png",
+      "mime": "image/png",
+      "bytes": 31185,
+      "sha256": "39d2fb6b9dcef6b0ca1b1cc01e027db64f03dd0084786d220d6af9aa7858fb32",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cd4f26ce3ba586d5": {
+      "file": "96bd427c3e751c0c.png",
+      "mime": "image/png",
+      "bytes": 23559,
+      "sha256": "96bd427c3e751c0c4512eadc0debea4d3bfcb9a5ffd2612fc4d1ba11bfd46bf8",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_128c25d0b086b768": {
+      "file": "8c1b8b878902f040.png",
+      "mime": "image/png",
+      "bytes": 22263,
+      "sha256": "8c1b8b878902f040d95c098ff3d53304e2c56d7b35b374f8db33e3b2f1c6204c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_f64facb3035ea47f": {
+      "file": "5a51861596b18546.png",
+      "mime": "image/png",
+      "bytes": 24812,
+      "sha256": "5a51861596b18546f2614f012d0bb4a1b5b99f5e024ce2bf86f762b5f05eb0b3",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b6e0060d75e94f48": {
+      "file": "0cc84c99b5d84c73.png",
+      "mime": "image/png",
+      "bytes": 21165,
+      "sha256": "0cc84c99b5d84c73107ee13d01f600a44ec9fa30e79f117f476b5a74deeb76b8",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_09dbc956b801ba4d": {
+      "file": "46072a11855280b8.png",
+      "mime": "image/png",
+      "bytes": 22927,
+      "sha256": "46072a11855280b8c235317861f926d61e516dd0e8b0ca5441bf50a5b36cfbb1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_d57f965b3deb57ac": {
+      "file": "d5d5df7d20253655.png",
+      "mime": "image/png",
+      "bytes": 23395,
+      "sha256": "d5d5df7d202536554fb776d9950e10cde97058f713a1cf3dc52a001cfb24ec2a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_5caffb33c898428f": {
+      "file": "be56795fbde57069.png",
+      "mime": "image/png",
+      "bytes": 11965,
+      "sha256": "be56795fbde570695cbc0d6b004ef6d92aa80eca8d0d24df2eca3ac7bdaeba45",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ea95e3bf2768ed5e": {
+      "file": "000046c15d0a9397.png",
+      "mime": "image/png",
+      "bytes": 19886,
+      "sha256": "000046c15d0a9397f5ed09c07509962a188d3552eccfd8b05f011c612c1f9b5a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_780f83963fb78760": {
+      "file": "f2b07ef7263499c1.png",
+      "mime": "image/png",
+      "bytes": 16773,
+      "sha256": "f2b07ef7263499c1d84e1ac399ade7ab31550983f76d3e768d750db94efa216f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_90182eede9307f5e": {
+      "file": "3ce14a40851d9454.png",
+      "mime": "image/png",
+      "bytes": 17804,
+      "sha256": "3ce14a40851d9454637e04b4f6be938bfe4eba1123cdc4c4b23e63813435f9ca",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7c9c4e7ba6fca273": {
+      "file": "c5a8d13fc1bfe153.png",
+      "mime": "image/png",
+      "bytes": 21423,
+      "sha256": "c5a8d13fc1bfe15363ba6bb28f33ab3b1603b6a7085516e4c04b56055af913ff",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4bb97c6d8b20279d": {
+      "file": "85cc88d87b98f227.png",
+      "mime": "image/png",
+      "bytes": 22250,
+      "sha256": "85cc88d87b98f2275ca08af9fc0f7ce3760ae7c5f4c1ae610daed33939c16021",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_d7a1ab9b08dc10c7": {
+      "file": "b1dceca7f1c4c1fc.png",
+      "mime": "image/png",
+      "bytes": 20929,
+      "sha256": "b1dceca7f1c4c1fc5887de5abb20146b7039764d32aa0b07a73cc62e1b8f7c41",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_69f3d5a2ea041cd4": {
+      "file": "b955f73737c72238.png",
+      "mime": "image/png",
+      "bytes": 24540,
+      "sha256": "b955f73737c7223805e597e78365fdd9c0763405057d9f49612964b713b32e2f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ada6e388c654c023": {
+      "file": "eae033d3ae42274e.png",
+      "mime": "image/png",
+      "bytes": 4319,
+      "sha256": "eae033d3ae42274e2f87694c62083cfe6cdeb1240eeba24c7d34dad7d91f97d2",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_f63f8c885f76502e": {
+      "file": "f5f376b95b93aa39.png",
+      "mime": "image/png",
+      "bytes": 13143,
+      "sha256": "f5f376b95b93aa391bc3054e9847c3c3729ce60c70164fcb6e8f610c45f4445f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_eb4b22b7596e77e1": {
+      "file": "59e2336d3407fe05.png",
+      "mime": "image/png",
+      "bytes": 23916,
+      "sha256": "59e2336d3407fe0578e1bcef10b93113b7f76851d26db7699dff2c54006515ea",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e461859c26979740": {
+      "file": "04d0487566caee86.png",
+      "mime": "image/png",
+      "bytes": 3617,
+      "sha256": "04d0487566caee86d9895d5fbc31778548542acff00972a8f78b81b740f5b746",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_752a14db0c6255e2": {
+      "file": "7735158ee69185bb.png",
+      "mime": "image/png",
+      "bytes": 30874,
+      "sha256": "7735158ee69185bb36afe50806f9c2942d980c3fc17fb0c36fda4c9119094a26",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7ebf26547cf52527": {
+      "file": "4f1f7443be7dd825.png",
+      "mime": "image/png",
+      "bytes": 1781,
+      "sha256": "4f1f7443be7dd825eb9de0a626fe2105b18603eb5fd5b9fb9e7c914ba6e5c216",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b2238e0c86e294c0": {
+      "file": "786d06f9ea2a4709.png",
+      "mime": "image/png",
+      "bytes": 26481,
+      "sha256": "786d06f9ea2a4709b161828d07515d6e6419234af3b474424b6fbab508f659bc",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_75c3cfafbe502229": {
+      "file": "da082f9f553c2a86.png",
+      "mime": "image/png",
+      "bytes": 23421,
+      "sha256": "da082f9f553c2a8687f2a5dc1696be7ebb6e8c98696c60fc5fed212a5c329bf0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_21d2275bd1feb8de": {
+      "file": "67ff025764e9bb4a.png",
+      "mime": "image/png",
+      "bytes": 22136,
+      "sha256": "67ff025764e9bb4ad8e6ed01fe3828426fd68014491571b15b53cf10e2f312e7",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0607f8ecd0eb9f9a": {
+      "file": "aabbff9d21617d26.png",
+      "mime": "image/png",
+      "bytes": 29283,
+      "sha256": "aabbff9d21617d262bb56d72c234f3a7eeaaee39694f13033d520b0c0f1aebd9",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a0d3fafcab75ba11": {
+      "file": "0b370dbc3af2b56b.png",
+      "mime": "image/png",
+      "bytes": 17450,
+      "sha256": "0b370dbc3af2b56b93752f2ca4ffb6a358fb81729e4a7ae449e5bae7579b63eb",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3e103c8c01852fff": {
+      "file": "14f0e916ed7be8db.png",
+      "mime": "image/png",
+      "bytes": 21788,
+      "sha256": "14f0e916ed7be8dbdfa782a780aae1605829de3af1c05ddc41cb248b31154f2c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cfc5a2ba181763d3": {
+      "file": "41d64761cc162163.png",
+      "mime": "image/png",
+      "bytes": 21486,
+      "sha256": "41d64761cc162163be32f0d664d69375463354855ef583c72b56e89c15af11ed",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_29569420341723d2": {
+      "file": "b0e28278db32fc15.png",
+      "mime": "image/png",
+      "bytes": 25849,
+      "sha256": "b0e28278db32fc15526e21b5dae11b42480323126f6d71a2ae42b97cab2c3f7a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7ea87f43283d94c1": {
+      "file": "bebe7185231b7e7f.png",
+      "mime": "image/png",
+      "bytes": 33095,
+      "sha256": "bebe7185231b7e7f93566cab4eb9ec8b90331b1d1f677991967866ac184f4d84",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ae23b1049d504d44": {
+      "file": "86cd3b722fb51f7c.png",
+      "mime": "image/png",
+      "bytes": 28405,
+      "sha256": "86cd3b722fb51f7cd50634b9d9638eb56ee36be47da0eefabdf682928e70749d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_2eff76ce97af5f95": {
+      "file": "3022e3590b828bbb.png",
+      "mime": "image/png",
+      "bytes": 24120,
+      "sha256": "3022e3590b828bbb514b40baa7936667e713caab39baf4e863b1770af5a2cb66",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a7ce4e75838f3b53": {
+      "file": "ff8ce0cef548d45e.png",
+      "mime": "image/png",
+      "bytes": 22679,
+      "sha256": "ff8ce0cef548d45e72ac58423c755cf38f7a7f9fe8216a847405a59475be3ab4",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c1b7a0f1580dadeb": {
+      "file": "5635d291aa3f3d3b.png",
+      "mime": "image/png",
+      "bytes": 23578,
+      "sha256": "5635d291aa3f3d3b0e93212f6d202720a67562072c567c0c3f005dff9e1c1332",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cc0cd922896f80be": {
+      "file": "571ee652c0121d76.png",
+      "mime": "image/png",
+      "bytes": 30793,
+      "sha256": "571ee652c0121d76cc99a2e77e7ee57549da0d338a6d1358871418c6f3b00c6c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7aeb60923d7ca22f": {
+      "file": "aa3fa753ca2f57a0.png",
+      "mime": "image/png",
+      "bytes": 2741,
+      "sha256": "aa3fa753ca2f57a0dca8927eeea135cab3df62849d0169c9849a3aae2075712c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4fdd2d9881dc4104": {
+      "file": "c629aa777e5ab118.png",
+      "mime": "image/png",
+      "bytes": 30105,
+      "sha256": "c629aa777e5ab1188dc5b38e3d0c552b600405af97fde359ea0362d36b6a9fcb",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_5646adf3dcea1d3a": {
+      "file": "51a87e4a7953feee.png",
+      "mime": "image/png",
+      "bytes": 36690,
+      "sha256": "51a87e4a7953feee3fbe557bcd4a9c4c28236ccf6b0f6fd74943643d0eaba8b4",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6f39c90ab524801d": {
+      "file": "7054a12f95a565af.png",
+      "mime": "image/png",
+      "bytes": 24655,
+      "sha256": "7054a12f95a565afb08d8e7b974672b176d485b6d1a279bfcd02c29f041faf73",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_411ae463ea631098": {
+      "file": "18a0a9ed4ead7f68.png",
+      "mime": "image/png",
+      "bytes": 27731,
+      "sha256": "18a0a9ed4ead7f68adf5e8a8678cff84910b84824e14ece1d5b48f56116dd5eb",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_5131779a5dc7aa02": {
+      "file": "5b9be844e58f15af.png",
+      "mime": "image/png",
+      "bytes": 28703,
+      "sha256": "5b9be844e58f15af85fb2aafa58217217a188a2f37f85b93bd9a300b2ad971ab",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_21acfef635d064ec": {
+      "file": "4bfa91a4d2205cd4.png",
+      "mime": "image/png",
+      "bytes": 23812,
+      "sha256": "4bfa91a4d2205cd4b99b47e80d30ee6eff80a2554604c37d92020337b4d530cf",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c3d70c72026d4329": {
+      "file": "19380ea11b5da19d.png",
+      "mime": "image/png",
+      "bytes": 29330,
+      "sha256": "19380ea11b5da19deb81abd14c1f32087359a88c9c1a6613c5a707eb11699a4f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3d12d2b4a8801c1f": {
+      "file": "3b7b41d1fcdffa56.png",
+      "mime": "image/png",
+      "bytes": 48974,
+      "sha256": "3b7b41d1fcdffa561ea3bc92110bb4eea28f3df6244bc9dcb29e58330946a5d1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ecab8f3300dace11": {
+      "file": "d3b8ff09140c1636.png",
+      "mime": "image/png",
+      "bytes": 23099,
+      "sha256": "d3b8ff09140c1636ef0423806225fc214996e9218fd5deabcb256e4ead6652f1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_8dbd15db234e9b44": {
+      "file": "fbbb0fee32c26302.png",
+      "mime": "image/png",
+      "bytes": 24555,
+      "sha256": "fbbb0fee32c26302085c7cd948414b1c3efe88a96efa03c2d0423e3c398a47fe",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7c81fdbe2a201ebc": {
+      "file": "ea308bb3f6258524.png",
+      "mime": "image/png",
+      "bytes": 27327,
+      "sha256": "ea308bb3f6258524a41383cfcda33d42e62ccf905b6c86a4a7fe6712941d03d6",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6afba8832308664b": {
+      "file": "4662045c7e6d2ee9.png",
+      "mime": "image/png",
+      "bytes": 19468,
+      "sha256": "4662045c7e6d2ee97273ee070002f7447fa65e9e82fa036e0e0078e2ed398c8f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_d9c17813735ee63f": {
+      "file": "233e2316c0e0f30b.png",
+      "mime": "image/png",
+      "bytes": 13862,
+      "sha256": "233e2316c0e0f30b4b4b3f03df3d57776bf76cd939860c8ad24214d07022551d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_434c147ed620f02c": {
+      "file": "62f0239a4a5e9ef9.png",
+      "mime": "image/png",
+      "bytes": 15510,
+      "sha256": "62f0239a4a5e9ef9686864af97f0a4a548b54a0db0d8a911fc110067b468b569",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_01ef12cc7f799d00": {
+      "file": "705d283bb5630463.png",
+      "mime": "image/png",
+      "bytes": 7674,
+      "sha256": "705d283bb5630463094050d86943560c2973860e9598f33902ee1a6fdd6e13b1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_0e5e8144141161c6": {
+      "file": "5d0dbaf9ae698099.png",
+      "mime": "image/png",
+      "bytes": 23521,
+      "sha256": "5d0dbaf9ae6980992345a9f081c64052392bbc8d8b87869a5944efcc3b0787e4",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_069f45fd207a4ad9": {
+      "file": "831d9b7e62810822.png",
+      "mime": "image/png",
+      "bytes": 29929,
+      "sha256": "831d9b7e6281082252d8b9904990be4a77aba40a44e9d839c65cd42a30ddba12",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_394bbc3d6bce107d": {
+      "file": "bdc042cdec6c0550.png",
+      "mime": "image/png",
+      "bytes": 20290,
+      "sha256": "bdc042cdec6c05509cffa7dd3f6b622a8566c12ad1726deeb804bb11f6ea356e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_5c2cc3d87ed2c9e0": {
+      "file": "004fd00707a9640b.png",
+      "mime": "image/png",
+      "bytes": 15623,
+      "sha256": "004fd00707a9640bd0d52193ae94cc0c6038c1a320d200eaab3121c975063d59",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_497b1f0e9261e863": {
+      "file": "a1d70fccc0aa1ae2.png",
+      "mime": "image/png",
+      "bytes": 26673,
+      "sha256": "a1d70fccc0aa1ae2374bbac8116c26d45e2a0984b1b0440814754d6929d83c19",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_f397817afc3790d6": {
+      "file": "a2a83fdbe4fc29de.png",
+      "mime": "image/png",
+      "bytes": 10530,
+      "sha256": "a2a83fdbe4fc29de9474565056e2a612a748601a933d439d3b992580d5d342b0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a3931d1591f0ca02": {
+      "file": "ef3fa39948a68fd7.png",
+      "mime": "image/png",
+      "bytes": 19289,
+      "sha256": "ef3fa39948a68fd76e06fc171b51e377d242ef15748ff8930f7e21b62f8c1fbd",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_41b689d14519e769": {
+      "file": "2e4e50fa06d43e6d.png",
+      "mime": "image/png",
+      "bytes": 14304,
+      "sha256": "2e4e50fa06d43e6d0936a78de9a246d3ce3d92f54bca025df1f4e0a3e90b653a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_756b304d8501a55c": {
+      "file": "3b9065290258c67d.png",
+      "mime": "image/png",
+      "bytes": 29880,
+      "sha256": "3b9065290258c67da387476df84f69d00127b85e63bb8d4d3b50d9bdab3dcb30",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_65874555628c17ce": {
+      "file": "12784245f2becee1.png",
+      "mime": "image/png",
+      "bytes": 13323,
+      "sha256": "12784245f2becee1d4c769543cf8512a64abf0ea195654bae8a56180535950aa",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_562687a1694451db": {
+      "file": "7285a38405a6895e.png",
+      "mime": "image/png",
+      "bytes": 23561,
+      "sha256": "7285a38405a6895ef63b3cba85a0b00ad2e89c6b50640e0ba179b8d29d0871c0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_7fa60260a19ada83": {
+      "file": "25ae9e0a760456f8.png",
+      "mime": "image/png",
+      "bytes": 19937,
+      "sha256": "25ae9e0a760456f8ca865ad95d6a711fb07a868fa17973076b8d3ee8d77612f2",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6386a7aab312f84d": {
+      "file": "1239996c2efc3275.png",
+      "mime": "image/png",
+      "bytes": 24063,
+      "sha256": "1239996c2efc3275a55c48f8214023797a508ae8fe81bbac9e058e0fdfcd6590",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6e1be6d6176d4cd1": {
+      "file": "5076ce695f0be810.png",
+      "mime": "image/png",
+      "bytes": 20047,
+      "sha256": "5076ce695f0be810aca2374fccd8278e99317cab6dc76632abdde40d3a586810",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_1394e2da6d7a2139": {
+      "file": "c294c745ca78da74.png",
+      "mime": "image/png",
+      "bytes": 16932,
+      "sha256": "c294c745ca78da74bb3659ae096531e5c012114578cce7e4289a32362bee1235",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cbe365b5709744bf": {
+      "file": "ff4e8a3d8a0658f3.png",
+      "mime": "image/png",
+      "bytes": 20390,
+      "sha256": "ff4e8a3d8a0658f365465a124448746de24c7b34271e25e2dca513be7d99f061",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_4094e21ab6120e7e": {
+      "file": "c352d2b397a7cbe4.png",
+      "mime": "image/png",
+      "bytes": 25970,
+      "sha256": "c352d2b397a7cbe41a03fc8e8969d658b428476b879aeb53648580049224bc4c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_87facdf704db0291": {
+      "file": "bbe726945b54a6e4.png",
+      "mime": "image/png",
+      "bytes": 28159,
+      "sha256": "bbe726945b54a6e4334a5c6a22e442233bd196d62434e531483a2395832df4bc",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_bfd080c7a0744a35": {
+      "file": "ea8bb60f25159acb.png",
+      "mime": "image/png",
+      "bytes": 33092,
+      "sha256": "ea8bb60f25159acbd462d73f42211352d6116fab50b3a3378aba9d82b44ddb06",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_71d771983f379c58": {
+      "file": "76e7aea7e3631d26.png",
+      "mime": "image/png",
+      "bytes": 31086,
+      "sha256": "76e7aea7e3631d26ea0905c180d4c3f68720758c807433380f96f2ce06d171c8",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cbea088b5facf196": {
+      "file": "50de3d3a80a69e7c.png",
+      "mime": "image/png",
+      "bytes": 25110,
+      "sha256": "50de3d3a80a69e7c0a82a33b79af2bf8902d28958d1202a7da75903d6fdabd9a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_9b3b4777895bca4a": {
+      "file": "de0e7b153063733c.png",
+      "mime": "image/png",
+      "bytes": 16799,
+      "sha256": "de0e7b153063733c8a4ec8b47526c75f26763e904d259df2bd199a0c73f8f1b0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c1fd9e36d432e57c": {
+      "file": "17e9a56a44932403.png",
+      "mime": "image/png",
+      "bytes": 5315,
+      "sha256": "17e9a56a449324037bcab7a6266d42231bfab4d5dc728aa92034b353569d778e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_449a447e1d592127": {
+      "file": "87e66efca506be6f.png",
+      "mime": "image/png",
+      "bytes": 15849,
+      "sha256": "87e66efca506be6f2e2bdeaf97955df4c76faf0b2f521e779dd44fbd9fe2132e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_9721eb0a9338f5cf": {
+      "file": "3d32558cb7fa2d7f.png",
+      "mime": "image/png",
+      "bytes": 23250,
+      "sha256": "3d32558cb7fa2d7fe812104bc85dfd92ecf3229b2d46b71c71859659638b5d9b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_1d9d86d1f8be190e": {
+      "file": "e02c48463fc0fce7.png",
+      "mime": "image/png",
+      "bytes": 28219,
+      "sha256": "e02c48463fc0fce78bc3106d2421460f457746b0b7d4bc893836eadeea1f7659",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_28a9b2b7fdb58e6a": {
+      "file": "8e0193fe9f6936ab.png",
+      "mime": "image/png",
+      "bytes": 27472,
+      "sha256": "8e0193fe9f6936ab461cf40903332c505dd19fa00341b14b71986ca5af8ac1a0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e999df9b8319b364": {
+      "file": "d5447c6a42c0c6a7.png",
+      "mime": "image/png",
+      "bytes": 21546,
+      "sha256": "d5447c6a42c0c6a7cb96dbf3a945992465edabea507a4208c15a432276cdb3d1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b60edd53a12da02a": {
+      "file": "20cf92cffa60007d.png",
+      "mime": "image/png",
+      "bytes": 26112,
+      "sha256": "20cf92cffa60007d02a01bd01e1f2caf5215e5bdcc2d584dfb304fda4810ffee",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_8e10537c6f40e466": {
+      "file": "fe71c25ef4f97de1.png",
+      "mime": "image/png",
+      "bytes": 28928,
+      "sha256": "fe71c25ef4f97de122735c2eddb755f30320c5edb36c24edfec057aa3f239695",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_acc92648ce067453": {
+      "file": "7064ae7c8d149b63.png",
+      "mime": "image/png",
+      "bytes": 23785,
+      "sha256": "7064ae7c8d149b635fd6d989cffad3e7ac3afd97bd848a98bddf72a0c8b60579",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_711feeb4bc053165": {
+      "file": "20870dc8be279e34.png",
+      "mime": "image/png",
+      "bytes": 12785,
+      "sha256": "20870dc8be279e3415cd9bb60021b4a02acdd30198196c011d5037ce1234b2f3",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3a3fec45cee59d95": {
+      "file": "41f29d64d526efbf.png",
+      "mime": "image/png",
+      "bytes": 51370,
+      "sha256": "41f29d64d526efbf9161baaacc348385e64e3d5ab764ea5ed3fe30b03277a12a",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c08e4fe927237347": {
+      "file": "8cd4f3428d3f6599.png",
+      "mime": "image/png",
+      "bytes": 26760,
+      "sha256": "8cd4f3428d3f659924d272ba0140d27bce2b6fea1a3a520a92cf5c11549c6e5b",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_11c84971573ad684": {
+      "file": "e3fe2817b09aa520.png",
+      "mime": "image/png",
+      "bytes": 34450,
+      "sha256": "e3fe2817b09aa5209fdb768f5267d3f77493a8a8d1ce8c2c6df5b35acf3ca24d",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6a1ab9bffa781ffc": {
+      "file": "c6f92ee89ad86b3a.png",
+      "mime": "image/png",
+      "bytes": 46383,
+      "sha256": "c6f92ee89ad86b3a528919953ead34cf589a763d086c6287b5445c23fe10156e",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_628d5817c6b565ac": {
+      "file": "ebdc0747808f1599.png",
+      "mime": "image/png",
+      "bytes": 22968,
+      "sha256": "ebdc0747808f1599118bb52bbf3af096d30ffce05786edb62f77d05af3e59088",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e7d1775263ae34c7": {
+      "file": "674106ee652e60e3.png",
+      "mime": "image/png",
+      "bytes": 20014,
+      "sha256": "674106ee652e60e3be42633017469a0454476ad93fc7b1bcc8aa00d6e315a8d1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3398068dcfa3cc95": {
+      "file": "47b2ad89347b3c14.png",
+      "mime": "image/png",
+      "bytes": 24494,
+      "sha256": "47b2ad89347b3c14c8e4b487b44bb4b87148021f8e67820e1da02098de24922f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_ab1341f5700047fe": {
+      "file": "d887a34bb33eebcd.png",
+      "mime": "image/png",
+      "bytes": 24579,
+      "sha256": "d887a34bb33eebcd542afee1a7d52b59d89cc70130bf478dd43ab2dc5281b8f7",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_1ba65faa6e657201": {
+      "file": "fe6767fa4d73af3d.png",
+      "mime": "image/png",
+      "bytes": 27771,
+      "sha256": "fe6767fa4d73af3d112f3d95add868e5bb4e962b0fd93d7f6f1d70b66084a0bc",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_c350fe979a96c9f6": {
+      "file": "1ce562c39338071a.png",
+      "mime": "image/png",
+      "bytes": 26924,
+      "sha256": "1ce562c39338071a4e8e810eae166e3f1d5a612e81a917f1857c76cc3dd2dd2c",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_8436bb5561fff4b3": {
+      "file": "8eaeec3620d121cf.png",
+      "mime": "image/png",
+      "bytes": 25648,
+      "sha256": "8eaeec3620d121cffe7645eaabfee89d7d27c18fcf25e2b9fab5594954624642",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_8a227a7dd6484d03": {
+      "file": "b7ccdad8c4617691.png",
+      "mime": "image/png",
+      "bytes": 21101,
+      "sha256": "b7ccdad8c4617691d24d9fa67dc913fc7368c70b96e2339d1b352f3c620a7904",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_cf22b3ea6a1e8761": {
+      "file": "8ea158468175f3a6.png",
+      "mime": "image/png",
+      "bytes": 16300,
+      "sha256": "8ea158468175f3a6063daf79912b588746d0c42fe98d14ac9efc3bcdff4e1635",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_a653b0aabe62c53b": {
+      "file": "0da68c1cf66c34ef.png",
+      "mime": "image/png",
+      "bytes": 11876,
+      "sha256": "0da68c1cf66c34eff7f1e8a333a424f6166d9a4849d100aa7ada8944ac331f45",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_eabe49d6a901e7e0": {
+      "file": "7289038d3e737e6d.png",
+      "mime": "image/png",
+      "bytes": 26319,
+      "sha256": "7289038d3e737e6de40d2ceed33752fbec75402fc036307007831f39866307d8",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_338e8e6cd5541ecc": {
+      "file": "6accbf8606a0ed9f.png",
+      "mime": "image/png",
+      "bytes": 16353,
+      "sha256": "6accbf8606a0ed9fd7e8e95022ab8a8dfa30df422ac03d19ef8d1b14ba5be316",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6f6573d5e87384cc": {
+      "file": "cc34df90590945d9.png",
+      "mime": "image/png",
+      "bytes": 29687,
+      "sha256": "cc34df90590945d9ab7ec55927ce338f3e817a15762513bdbdfc0642e22bf6d1",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_b535d1dbc38e3315": {
+      "file": "796295c516586858.png",
+      "mime": "image/png",
+      "bytes": 21655,
+      "sha256": "796295c5165868588b12d4c15841e42e7a95fe875dde213fc90f493afab924f0",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_fd60c61fcca71352": {
+      "file": "b90ec1abea2a1fa4.png",
+      "mime": "image/png",
+      "bytes": 18524,
+      "sha256": "b90ec1abea2a1fa4a913f077f90d88a53bf698d091b9bbd53fb907570ed7f7f7",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_6dc74f6c7815ea8a": {
+      "file": "3e1d92192774e5f6.png",
+      "mime": "image/png",
+      "bytes": 29224,
+      "sha256": "3e1d92192774e5f6d81c21bc85cb27fb57a9c5b5867a7838e97c45abc696b042",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_e2e6a79b12cbbcd4": {
+      "file": "f273e2f0a01d983a.png",
+      "mime": "image/png",
+      "bytes": 24024,
+      "sha256": "f273e2f0a01d983aa3b13d241aac9e768722699a73d15006b5ff846e3203b682",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_3c1f1cb49e88f629": {
+      "file": "a75de18e04be5519.png",
+      "mime": "image/png",
+      "bytes": 15001,
+      "sha256": "a75de18e04be55197f24d30b5b73d1ab050702204dfa8c0bc5da406291f6542f",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    },
+    "outline_52b9e39477bebc9d": {
+      "file": "b6f65e3032e40d58.png",
+      "mime": "image/png",
+      "bytes": 32529,
+      "sha256": "b6f65e3032e40d58e9b424abb4914f3e0eea8fb7da7d38e7f26910e2eef1b2d5",
+      "rights": {
+        "source": "Natural Earth 1:50m admin-0 map units (public domain) — rendered silhouette",
+        "license": "Public domain (Natural Earth)",
+        "upstream": "https://www.naturalearthdata.com"
+      }
+    }
+  }
+}

@@ -532,3 +532,81 @@ merged `content/events/` plus a cross-catalog duplicate pass (the validator's
 per-file checks do not dedupe *across* files — a follow-up `--scan-all` mode or
 manual diff of normalized answers/prompts across games is required; noted as a
 tooling gap, P2).
+
+---
+
+## 6. Phase 2 — full 23-event content audit (2026-12-01, Quality Gate 2.0)
+
+Scope: every event branch re-audited at its **current tip** (origin preferred, local
+fallback). Catalogs extracted read-only; no developer branch was modified.
+Automated pass: `tools/audit/audit_event_catalog.py` per catalog + manifest
+hash verification (sha256+bytes) for all committed media. Visual acceptance is
+delegated to the owner via the generated galleries — automated tests alone do
+not yield PASS.
+
+**Deliverables**: `galleries/index.html` + per-game `index.html` (24
+stratified-by-difficulty items each, question → click-to-reveal answer +
+accepted variants + explanation + source/license) and `contact_sheet.jpg`
+for every media game (anime_frame, cartoon_frame, flag_quiz, logo_quiz,
+movie_frame, outline_quiz). Generator: `tools/audit/build_galleries.py`.
+Galleries total ~41 MB (movie frames dominate).
+
+### 6.1 Per-game verdicts
+
+| # | Game | SHA audited | Catalog | Verdict | Key evidence |
+|---|------|-------------|---------|---------|--------------|
+| 1 | memory_quiz | c7d7a077 | none (code-driven) | **BLOCKED** | module PASS (phase 1); no `content/events` catalog exists — nothing to gate |
+| 2 | pattern_quiz | 4e622232 / v2 f2f5ffb2 | none | **BLOCKED** | module PASS (phase 1); no catalog on either branch |
+| 3 | cartoon_frame | 7995fee2 (v1+v2 identical content) | 120 | **NEEDS_FIX** | all 120 `media_status=fixture_ready`, `asset.kind=fixture_png` — synthetic placeholders, **zero real cartoon frames**; v1 had correctly disabled all (0 rights), v2 re-enabled fixtures. Rights unresolved |
+| 4 | association_quiz | abbf4413 / v2 ef0d040a | 300 | **NEEDS_FIX** | difficulty 100/100/100 vs target 50/35/15; ~45 % word overlap with other word games (A-09 integrator decision) |
+| 5 | missing_letters | 6ab451db | 920 | **BLOCKED** | P0: not self-contained (imports uncommitted foundation); P1: no provenance; mask defects ё/е; 100 % words ⊂ words_ru |
+| 6 | speed_typing | b0b06be8 (origin; local f7326e5a unpushed drift) | 336 | **NEEDS_FIX→PASS pending rebase** | staging catalog clean; kk entries correctly disabled; needs rebase onto committed foundation like all games |
+| 7 | character_guess | b9660ce5 | 250 | **NEEDS_FIX** | good clues; medium share 60 % vs 35 % target (P2 rebalance) |
+| 8 | odd_one_out | 48711a49 | 238 | **PASS (content)** | 0 structural errors, shuffle verified, difficulty near target |
+| 9 | true_false | af60742c | 250 | **PASS (content)** | facts spot-verified phase 1; real sources manifest |
+| 10 | closest_guess | 82612d19 | 348 | **NEEDS_FIX** | best provenance (source+as_of+bounds); hard share 40 % vs 15 % |
+| 11 | emoji_quiz | 385a1367 | 250 | **PASS (content)** | 250 unique rebuses, clean metadata |
+| 12 | word_chain | 6e8306db | 5000 | **NEEDS_FIX** | P1: «чечня/дрянь/террор/сосок» in CC BY-SA dictionary — must be filtered; difficulty 30/40/30 |
+| 13 | anime_frame | 8087c07d | 150 | **NEEDS_FIX** | catalog strong (150 works, RU/EN/JA accepted, wiki sources); **only 32 playable, all synthetic fixtures** — 118 `pending_license`; enabled correctly limited to fixture_ready. Real frames required |
+| 14 | flag_quiz | 75bc7ff6 | 195 | **NEEDS_FIX** | media verified: 195/195 sha256+bytes OK (flagcdn, PD claim — spot-check advised); P1: locale `multi` not in enum, no catalog-level provenance |
+| 15 | freefire_quiz | 7bc3c657 | 416 | **PASS (content)** | official-API provenance per entry, versioned (`official-api-2026-11-30`); perfect CIS/Free Fire fit; difficulty 47/40/13 ≈ target |
+| 16 | game_guess | cda95e37 | none | **BLOCKED** | branch has zero own commits — content not submitted |
+| 17 | geo_guess | abd8b5bc | 150 | **BLOCKED** | 0 playable, `pending_no_verified_assets`, 0 media files — fail-closed correct; needs real geo imagery with rights |
+| 18 | logo_quiz | de096e94 (contract branch) | 175 | **PASS (content)** | 175 logos committed, manifest 175/175 hash-verified; sources simpleicons/Wikimedia incl. NAVI/FlyQuest/AESF — strong esports/CIS fit |
+| 19 | movie_frame | 400aeea4 | 160 | **NEEDS_FIX** | 160 real Wikimedia frames, 160/160 hash-verified, per-entry license labels; validator "P0 duplicate prompts" = **false positive** (generic per-film prompt, 2 frames/film by design — downgraded to P2 note); difficulty easy 15 %/hard 39 % skew; ~10 dark frames flagged for visual check in contact sheet |
+| 20 | odd_one_out_v2 | cda95e37 | — | n/a | integration copy, no own content |
+| 21 | outline_quiz | uncommitted (worktree only) | 187 | **BLOCKED** | catalog + 188 Natural Earth silhouette PNGs + manifest exist only uncommitted in `tdb-outline-quil`; P1 no provenance, near-dup answers (e.g. region variants), difficulty 31/46/23 |
+| 22 | pattern_quiz_v2 | f2f5ffb2 | none | **BLOCKED** | no catalog (same as #2) |
+| 23 | plot_guess | cda95e37 / -v2 | none | **BLOCKED** | content not submitted on any branch |
+| 24 | riddle_quiz | 9b3c9c7c | 250 | **NEEDS_FIX** | easy share 69 % vs 50 %; several artificial items («Какое число больше: -10 или -2?» is arithmetic, not a riddle; awkward explanations) |
+| 25 | translation_quiz | cda95e37 | none | **BLOCKED** | only untracked `services/translation_quiz.py` — no catalog |
+
+(23 events + 2 v2/contract duplicates counted separately where they carry own content.)
+
+### 6.2 Systemic findings (new this phase)
+
+- **A-11 Fixture-media pattern**: anime_frame and cartoon_frame ship synthetic
+  placeholder images (`fixture_png`/`project-original`) as playable content.
+  anime_frame gates correctly (enabled=fixture_ready only, 32); cartoon_frame-v2
+  enables all 120 fixtures. Neither satisfies "real recognizable frames" —
+  both NEEDS_FIX until licensed real frames exist. Recommend contract clarify
+  that `fixture_*` assets are dev-only and must never be `enabled` in a
+  release catalog.
+- **A-12 Validator false positive**: media-guess games use a generic prompt
+  per item ("Угадайте город по фотографии", "Кадр из фильма …") — exact/near
+  duplicate *prompt* is expected; dedupe must key on (prompt+answer+media),
+  not prompt alone. movie_frame's 77 "P0" and geo_guess's 148 "P0" are this
+  artifact, not real defects. Validator needs a `--media-game` mode.
+- **A-13 Uncommitted-content risk**: outline_quiz (full catalog+media) and
+  logo_quiz media sit uncommitted or on a differently-named contract branch —
+  audit by branch tip alone would miss them. Integration agent must reconcile
+  branch naming (`feat/event-logo-quiz` vs `-contract`).
+- **A-14 Not-submitted games**: game_guess, plot_guess, translation_quiz,
+  pattern/memory catalogs — 5 of 23 events have no submittable content yet.
+
+### 6.3 Gate 2.0 status
+
+No event receives unconditional PASS: every PASS above is **content-level**
+(interestingness, facts, aliases, sources, media integrity) and still requires
+owner visual review of the galleries/contact sheets, foundation-SHA
+integration, and explicit owner activation approval. Production untouched.
