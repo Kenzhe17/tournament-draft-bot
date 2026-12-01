@@ -187,7 +187,7 @@ def test_normalization_edges():
     assert not cf.answer_matches('Shrek', ['Шрек'])
     assert cf.answer_matches('shrek', ['Шрек', 'Shrek'])
     # все принятые алиасы каталога матчатся
-    for e in _catalog()['entries'][:20]:
+    for e in _catalog()['entries']:
         for a in e['accepted']:
             assert cf.answer_matches(a, e['accepted']), \
                 (e['id'], a)
@@ -231,7 +231,7 @@ def test_catalog_spec_bundled_and_validate():
     bundled = spec.catalog.bundled()
     assert bundled is not None
     assert bundled['game'] == GAME
-    assert len(bundled['entries']) == 120
+    assert len(bundled['entries']) == 30
     assert spec.catalog.validate(bundled) == []
     assert spec.catalog.bundled_version()
     pseudo = {'schema_version': 1, 'content_version': 'x',
@@ -243,16 +243,16 @@ def test_catalog_spec_bundled_and_validate():
 def test_catalog_volume_and_diversity():
     data = _catalog()
     stats = cf.catalog_stats(data)
-    assert stats['tasks'] == 120
-    assert stats['works'] == 60
-    assert stats['by_format'] == {'movie': 86, 'tv': 34}
-    assert set(stats['by_technique']) == \
+    assert stats['tasks'] == 30
+    assert stats['works'] == 30
+    assert stats['by_format'] == {'movie': 16, 'tv': 14}
+    assert set(stats['by_technique']) <= \
         {'2d', '3d', 'stop_motion', 'other'}
-    assert stats['by_media_status'] == {'fixture_ready': 120}
-    # 2 кадра на произведение
-    from collections import Counter
-    c = Counter(e['work_id'] for e in data['entries'])
-    assert all(v == 2 for v in c.values())
+    assert stats['by_media_status'] == {'pending_license': 30}
+    assert stats['by_difficulty'] == {'easy': 18, 'medium': 9,
+                                       'hard': 3}
+    # 1 кадр на произведение
+    assert len({e['work_id'] for e in data['entries']}) == 30
 
 
 def test_catalog_unique_answers_across_works():
@@ -291,41 +291,31 @@ def test_catalog_invalid_mutations():
 
 # ---------------------------------------------------------------- media
 
-def test_media_manifest_and_resolve():
+def test_media_manifest_absent_fail_closed():
+    """KZ reset: реальные кадры не загружены — manifest
+    отсутствует, bundled_manifest → None, все записи имеют
+    битые media-ref и исключаются engine'ом."""
     spec = _spec()
-    manifest = event_media.bundled_manifest(GAME)
-    assert manifest is not None
-    assert manifest['game'] == GAME
-    assets = event_media.manifest_assets(manifest)
-    assert len(assets) == 120
-    entry = _entry()
-    aid = entry['media']['frame']
-    ref = event_media.resolve(GAME, aid)
-    assert ref is not None and ref.mime == 'image/png'
-    assert event_media.verify_entry_assets(GAME, entry) == []
-    # checksum целостность: resolve перепроверяет sha256
-    assert event_media.verify_config_assets(
-        GAME, spec.make_config({}, {}, random.Random(1),
-                               content=entry), entry) == []
-
-
-def test_fixture_rights_honest():
-    manifest = event_media.bundled_manifest(GAME)
-    assets = event_media.manifest_assets(manifest)
-    for aid, meta in assets.items():
-        rights = meta['rights']
-        assert 'fixture' in rights['license'].lower() or \
-            'placeholder' in rights['license'].lower()
-        assert 'NOT the actual' in rights['license']
+    assert event_media.bundled_manifest(GAME) is None
+    assert spec.media is not None
+    data = _catalog()
+    for e in data['entries']:
+        assert e['media_status'] == 'pending_license'
+        bad = event_media.verify_entry_assets(GAME, e)
+        assert bad, e['id']
 
 
 def test_pending_entries_fail_closed():
-    """Синтетическая pending_license запись имеет битую
-    media-ссылку — engine исключит её при prepare."""
+    """pending_license запись без manifest → битая media-
+    ссылка — engine исключит её при prepare."""
     pend = _entry(media_status='pending_license', asset=None,
                   media={'frame': 'cf_pending_x_0'})
     assert event_media.verify_entry_assets(GAME, pend) == \
         ['cf_pending_x_0']
+    cfg = _spec().make_config({}, {}, random.Random(1),
+                              content=pend)
+    assert event_media.verify_config_assets(GAME, cfg,
+                                            pend)
 
 
 if __name__ == '__main__':
