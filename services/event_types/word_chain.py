@@ -1,16 +1,23 @@
-"""Цепочка слов — автономный модуль Spontaneous Event ``word_chain``.
+"""word_chain — «Цепочка слов» (Слова, 45 с, serial_moves).
 
-Механика: 45 секунд, коллективная цепочка существительных, победитель —
-по наибольшему числу валидных ходов. Модуль не зависит от Discord/PG:
-сериализуемое состояние лежит в ``actions`` события, а атомарность
-обеспечивается уникальными ключами ``wc:m:<seq>`` / ``wc:msg:<id>`` и
-``must_absent``-гардами ``event_store.patch_actions``.
+Extension-модуль EVENT EXTENSION CONTRACT v1. Автономен:
+без Discord/PG/сети на верхнем уровне; вся проверка — чистые
+функции. Ответ — одно русское существительное в чат, начинающееся
+с последней пригодной буквы предыдущего слова (ь/ъ/ы в конце
+пропускаются, ё=е). Ходы сериализуются плоскими ключами
+``wc:m:<seq>`` в ``actions`` — состояние восстанавливается из
+config+actions после рестарта, гонки разруливает PG
+must_absent-гард. Победитель — наибольшее число валидных ходов;
+ничья → первый достигший финального максимума; нет ходов или
+тупик словаря → без победителя (тупик завершает событие раньше).
 
-Правила букв:
-- ё приводится к е (NFKC + casefold);
-- завершающие ``ь``, ``ъ``, ``ы`` пропускаются до последней
-  пригодной буквы (``весы`` → требуется ``с``);
-- иначе требуется строго первая буква нормализованного слова.
+Каталог ``content/events/word_chain.json`` — shared-словарь
+(5000 существительных, OpenRussian CC BY-SA 4.0), а не
+«один вопрос на событие»: engine-каталог выбирает ОДНУ запись,
+поэтому ``content`` используется как seed стартового слова
+(с учётом difficulty-весов и disabled-категорий настроек), а
+рабочий словарь собирается из bundled-каталога при make_config
+и фиксируется снимком в ``config.allowed_words``.
 """
 
 from __future__ import annotations
@@ -25,41 +32,42 @@ import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
+
+from services.event_types import register
+from services.event_types.spec import (
+    ActionContext,
+    ActionVerdict,
+    CatalogSpec,
+    GameSpec,
+    InputMode,
+    UiSpec,
+)
 
 logger = logging.getLogger(__name__)
 
 GAME_ID = "word_chain"
 TITLE = "Цепочка слов"
-DURATION_SECONDS = 45
+CATEGORY = "Слова"
+DURATION = 45.0
+LOCALE = "ru"
+CATALOG_FILENAME = "word_chain.json"
 RULES_VERSION = 1
 MIN_DICTIONARY_WORDS = 3000
 MOVE_PREFIX = "wc:m:"
-MESSAGE_PREFIX = "wc:msg:"
 TRAILING_SKIP = "ьыъ"
 _WORD_RE = re.compile(r"^[а-я]+$")
 _ID_RE = re.compile(r"^wc_[a-f0-9]{16}$")
 DIFFICULTIES = ("easy", "medium", "hard")
 DEFAULT_DIFFICULTY_WEIGHTS = {"easy": 40, "medium": 45, "hard": 15}
+DEFAULT_DICTIONY_WEIGHTS = {"easy": 40, "medium": 45, "hard": 15}
 MIN_MOVE_INTERVAL_S = 1.0
 MAX_CHAIN_MOVES = 60
-CATALOG_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "content" / "events" / "word_chain_ru.json"
-)
 
 
-class CatalogValidationError(ValueError):
-    def __init__(self, errors: list[str]):
-        super().__init__("; ".join(errors[:20]))
-        self.errors = errors
-
-
-# ------------------------------------------------------------------
-# Каталог словаря
-# ------------------------------------------------------------------
+# ------------------------------------------------------------ нормализация
 
 def normalize_word(text: Any) -> str | None:
     """Каноническая форма слова: NFKC, casefold, ё→е, только буквы.
@@ -91,8 +99,18 @@ def chain_letter(word: Any) -> str | None:
     return w[-1] if w else None
 
 
-def validate_catalog(data: Any, *, min_entries: int = 1) -> list[str]:
-    """Структурная проверка bundled/рабочего каталога словаря."""
+def attempt_shaped(text: str) -> bool:
+    """Сообщение похоже на попытку-слово: одно кириллическое
+    слово 2–30 букв. Фразы/цифры/эмодзи — обычный чат."""
+    return normalize_word(text) is not None
+
+
+# ------------------------------------------------------------- каталог
+
+def validate_catalog(data: Any, *,
+                     min_entries: int = MIN_DICTIONARY_WORDS
+                     ) -> list[str]:
+    """Структурная проверка каталога-словаря. [] = валиден."""
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["catalog is not an object"]
@@ -102,7 +120,7 @@ def validate_catalog(data: Any, *, min_entries: int = 1) -> list[str]:
             errors.append(f"missing root key {key}")
     if data.get("game") != GAME_ID:
         errors.append(f"game mismatch: {data.get('game')!r}")
-    if data.get("locale") != "ru":
+    if data.get("locale") != LOCALE:
         errors.append("locale must be 'ru'")
     if data.get("schema_version") != 1:
         errors.append("schema_version must be 1")
@@ -161,29 +179,36 @@ def validate_catalog(data: Any, *, min_entries: int = 1) -> list[str]:
     return errors
 
 
-def _import_file(filename: str):
+def _import_catalog_file():
+    """importlib.resources → filesystem fallback (как
+    services/event_content._import_file)."""
     from importlib import resources
     try:
-        return resources.files("content.events").joinpath(filename).open(
-            "r", encoding="utf-8")
+        return resources.files("content.events") \
+            .joinpath(CATALOG_FILENAME).open("r", encoding="utf-8")
     except (ModuleNotFoundError, FileNotFoundError, TypeError):
-        return CATALOG_PATH.open("r", encoding="utf-8")
+        base = Path(__file__).resolve().parents[2] \
+            / "content" / "events" / CATALOG_FILENAME
+        return base.open("r", encoding="utf-8")
 
 
-@lru_cache(maxsize=1)
-def bundled_catalog() -> dict[str, Any] | None:
-    """Bundled RU-словарь или None при ошибке/невалидности."""
+@cache
+def _load_bundled() -> dict[str, Any] | None:
     try:
-        with _import_file(CATALOG_PATH.name) as fh:
+        with _import_catalog_file() as fh:
             data = json.load(fh)
     except Exception:
         logger.exception("word_chain catalog load failed")
         return None
-    errors = validate_catalog(data, min_entries=MIN_DICTIONARY_WORDS)
+    errors = validate_catalog(data)
     if errors:
         logger.error("word_chain catalog invalid: %s", errors[:10])
         return None
     return data
+
+
+def bundled_catalog() -> dict[str, Any] | None:
+    return _load_bundled()
 
 
 def bundled_entries() -> list[dict[str, Any]]:
@@ -193,7 +218,8 @@ def bundled_entries() -> list[dict[str, Any]]:
 
 
 def bundled_version() -> str:
-    return str((bundled_catalog() or {}).get("content_version") or "")
+    data = bundled_catalog()
+    return str((data or {}).get("content_version") or "")
 
 
 def catalog_entries(data: Mapping[str, Any] | None) -> list[dict[str, Any]]:
@@ -208,7 +234,7 @@ def selectable_entries(
     *,
     disabled_categories: Iterable[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Enabled-записи минус отключённые Control Center категории."""
+    """Enabled-записи минус отключённые категории."""
     disabled = {str(c) for c in (disabled_categories or [])}
     out: list[dict[str, Any]] = []
     for e in entries:
@@ -277,22 +303,35 @@ class WordChainDictionary:
         return hashlib.sha256(payload).hexdigest()
 
 
-# ------------------------------------------------------------------
-# Состояние цепочки и сериализация в actions
-# ------------------------------------------------------------------
+@lru_cache(maxsize=4)
+def _dictionary_cached(fingerprint: str,
+                       words: tuple[str, ...]) -> WordChainDictionary:
+    """Словарь из снимка config.allowed_words (кэш по
+    fingerprint+snapshot — события короткие, записей мало)."""
+    return WordChainDictionary(words)
+
+
+def dictionary_from_config(config: Mapping[str, Any]
+                           ) -> WordChainDictionary:
+    words = config.get("allowed_words") or config.get("dictionary") or []
+    if not isinstance(words, (list, tuple)):
+        raise TypeError("word_chain config.allowed_words must be list")
+    fp = str(config.get("dictionary_fingerprint") or "")
+    return _dictionary_cached(fp, tuple(words))
+
+
+# ------------------------------------------------------------- состояние
 
 @dataclass(frozen=True)
 class ChainMove:
     seq: int
     user_id: int
     word: str
-    message_id: int | None
     ts: float
 
     def to_dict(self) -> dict[str, Any]:
         return {"seq": self.seq, "user_id": self.user_id,
-                "word": self.word, "message_id": self.message_id,
-                "ts": self.ts}
+                "word": self.word, "ts": self.ts}
 
     @classmethod
     def from_dict(cls, seq: int, data: Any) -> ChainMove | None:
@@ -301,15 +340,12 @@ class ChainMove:
         try:
             uid = int(data.get("user_id"))
             word = normalize_word(data.get("word"))
-            mid = data.get("message_id")
-            message_id = int(mid) if mid is not None else None
             ts = float(data.get("ts") or 0.0)
         except (TypeError, ValueError):
             return None
         if word is None or uid <= 0 or seq <= 0:
             return None
-        return cls(seq=seq, user_id=uid, word=word,
-                   message_id=message_id, ts=ts)
+        return cls(seq=seq, user_id=uid, word=word, ts=ts)
 
 
 @dataclass(frozen=True)
@@ -333,11 +369,6 @@ class WordChainState:
     @property
     def used_words(self) -> frozenset[str]:
         return frozenset([self.start_word] + [m.word for m in self.moves])
-
-    @property
-    def used_message_ids(self) -> frozenset[int]:
-        return frozenset(m.message_id for m in self.moves
-                         if m.message_id is not None)
 
     @property
     def scores(self) -> Counter[int]:
@@ -366,18 +397,6 @@ class WordChainState:
                                  r["user_id"]))
         return rows[:limit]
 
-    def public_state(self, *, recent_limit: int = 5) -> dict[str, Any]:
-        """Публичный снимок для карточки: без словаря/конфига."""
-        return {
-            "required_letter": self.required_letter,
-            "last_word": self.last_word,
-            "move_count": len(self.moves),
-            "player_count": len(self.scores),
-            "leaderboard": self.leaderboard(limit=5),
-            "recent_words": [m.word for m in self.moves[-recent_limit:]],
-            "dead_end": self.is_dead_end,
-        }
-
 
 def moves_from_actions(actions: Mapping[str, Any]
                        ) -> tuple[ChainMove, ...]:
@@ -399,31 +418,6 @@ def moves_from_actions(actions: Mapping[str, Any]
     return tuple(out)
 
 
-def initial_state(dictionary: WordChainDictionary,
-                  start_word: str) -> WordChainState:
-    word = normalize_word(start_word)
-    if word is None or word not in dictionary.words:
-        raise ValueError(f"invalid start word {start_word!r}")
-    return WordChainState(dictionary=dictionary, start_word=word)
-
-
-def state_from_config(config: Mapping[str, Any],
-                      actions: Mapping[str, Any] | None = None
-                      ) -> WordChainState:
-    """Восстановить состояние из durable config+actions события."""
-    words = config.get("allowed_words") or config.get("dictionary") or []
-    if not isinstance(words, list):
-        raise TypeError("word_chain config.allowed_words must be list")
-    dictionary = WordChainDictionary(words)
-    start = normalize_word(config.get("start_word"))
-    if start is None or start not in dictionary.words:
-        raise ValueError("word_chain config.start_word is invalid")
-    moves = moves_from_actions(actions or {})
-    _validate_move_history(dictionary, start, moves)
-    return WordChainState(dictionary=dictionary, start_word=start,
-                          moves=moves)
-
-
 def _validate_move_history(
     dictionary: WordChainDictionary,
     start_word: str,
@@ -431,7 +425,6 @@ def _validate_move_history(
 ) -> None:
     """Fail closed на повреждённых/подменённых actions."""
     used = {start_word}
-    used_messages: set[int] = set()
     last_word = start_word
     last_user: int | None = None
     for idx, move in enumerate(moves, start=1):
@@ -446,26 +439,26 @@ def _validate_move_history(
             raise ValueError(f"word_chain move repeats word {move.word!r}")
         if move.user_id == last_user:
             raise ValueError("word_chain move repeats last player")
-        if move.message_id is not None:
-            if move.message_id in used_messages:
-                raise ValueError("word_chain move repeats message_id")
-            used_messages.add(move.message_id)
         used.add(move.word)
         last_word = move.word
         last_user = move.user_id
 
 
-def dictionary_from_config(config: Mapping[str, Any]
-                           ) -> WordChainDictionary:
-    words = config.get("allowed_words") or config.get("dictionary") or []
-    if not isinstance(words, list):
-        raise TypeError("word_chain config.allowed_words must be list")
-    return WordChainDictionary(words)
+def state_from_config(config: Mapping[str, Any],
+                      actions: Mapping[str, Any] | None = None
+                      ) -> WordChainState:
+    """Восстановить состояние из durable config+actions события."""
+    dictionary = dictionary_from_config(config)
+    start = normalize_word(config.get("start_word"))
+    if start is None or start not in dictionary.words:
+        raise ValueError("word_chain config.start_word is invalid")
+    moves = moves_from_actions(actions or {})
+    _validate_move_history(dictionary, start, moves)
+    return WordChainState(dictionary=dictionary, start_word=start,
+                          moves=moves)
 
 
-# ------------------------------------------------------------------
-# Выбор стартового слова и конфиг события
-# ------------------------------------------------------------------
+# ------------------------------------------------------------- выбор хода
 
 def _entry_weight(entry: Mapping[str, Any],
                   weights: Mapping[str, Any] | None) -> float:
@@ -497,7 +490,8 @@ def choose_start_word(
     else:
         candidates = [dict(e) for e in entries
                       if isinstance(e, Mapping)
-                      and normalize_word(e.get("word")) in dictionary.words]
+                      and normalize_word(e.get("word"))
+                      in dictionary.words]
 
     viable: list[tuple[str, float]] = []
     for e in candidates:
@@ -520,56 +514,6 @@ def choose_start_word(
     return chosen
 
 
-def make_config(
-    catalog_data: Mapping[str, Any] | dict[str, Any] | None,
-    rng: random.Random,
-    *,
-    settings: Mapping[str, Any] | None = None,
-) -> dict[str, Any] | None:
-    """Подготовить durable config события до публикации карточки.
-
-    В config фиксируется снимок разрешённого словаря: изменение
-    каталога/настроек категорий в середине игры не меняет правила.
-    """
-    entries = catalog_entries(catalog_data)
-    settings = settings or {}
-    disabled_categories = settings.get(
-        "content_word_chain_disabled_categories")
-    if not isinstance(disabled_categories, list):
-        disabled_categories = settings.get(
-            "word_chain_disabled_categories")
-    eligible = selectable_entries(
-        entries, disabled_categories=disabled_categories)
-    if not eligible:
-        return None
-    try:
-        dictionary = WordChainDictionary.from_entries(eligible)
-    except ValueError:
-        return None
-    weights = settings.get("content_word_chain_difficulty_weights")
-    if not isinstance(weights, dict):
-        weights = settings.get("word_chain_difficulty_weights")
-    start = choose_start_word(
-        dictionary, rng, entries=eligible,
-        difficulty_weights=weights if isinstance(weights, dict)
-        else DEFAULT_DIFFICULTY_WEIGHTS)
-    if start is None:
-        return None
-    return {
-        "rules_version": RULES_VERSION,
-        "start_word": start,
-        "allowed_words": dictionary.snapshot(),
-        "dictionary_fingerprint": dictionary.fingerprint(),
-        "content_version": str(
-            (catalog_data or {}).get("content_version") or ""),
-        "answer_mode": "chat",
-    }
-
-
-# ------------------------------------------------------------------
-# Проверка хода и атомарный patch
-# ------------------------------------------------------------------
-
 @dataclass(frozen=True)
 class MoveResult:
     accepted: bool
@@ -585,18 +529,14 @@ def evaluate_move(
     *,
     user_id: int,
     text: Any,
-    message_id: int | None = None,
-    ts: float | None = None,
     now: float | None = None,
-    min_interval_s: float = MIN_MOVE_INTERVAL_S,
-    max_moves: int = MAX_CHAIN_MOVES,
 ) -> MoveResult:
     """Проверить один ход. Чистая функция: без I/O и без мутаций.
 
     Принятый ход возвращает ``patch`` для одного PG-merge и
     ``absent_keys`` для must_absent-гарда. Повторный вызов на том
     же state даст тот же seq — конкурентный patch будет отклонён
-    БД, после чего обработчик обязан перечитать actions.
+    БД, после чего engine перечитает actions.
     """
     word = normalize_word(text)
     if word is None:
@@ -610,42 +550,184 @@ def evaluate_move(
         return MoveResult(False, "duplicate_word")
     if state.last_user_id == int(user_id):
         return MoveResult(False, "same_player")
-    if message_id is not None and int(message_id) in state.used_message_ids:
-        return MoveResult(False, "duplicate_message")
-    if len(state.moves) >= max_moves:
+    if len(state.moves) >= MAX_CHAIN_MOVES:
         return MoveResult(False, "move_limit")
     now = time.time() if now is None else float(now)
-    ts = now if ts is None else float(ts)
     if state.moves:
         elapsed = max(0.0, now - state.moves[-1].ts)
-        if elapsed < min_interval_s:
+        if elapsed < MIN_MOVE_INTERVAL_S:
             return MoveResult(False, "too_fast")
-    seq = (max((m.seq for m in state.moves), default=0) + 1)
+    seq = max((m.seq for m in state.moves), default=0) + 1
     move = ChainMove(seq=seq, user_id=int(user_id), word=word,
-                     message_id=(int(message_id)
-                                 if message_id is not None else None),
-                     ts=ts)
+                     ts=now)
     new_state = replace(state, moves=state.moves + (move,))
     patch: dict[str, Any] = {f"{MOVE_PREFIX}{seq}": move.to_dict()}
-    absent = [f"{MOVE_PREFIX}{seq}"]
-    if move.message_id is not None:
-        key = f"{MESSAGE_PREFIX}{move.message_id}"
-        patch[key] = 1
-        absent.append(key)
     return MoveResult(True, "ok", state=new_state, move=move,
-                      patch=patch, absent_keys=tuple(absent))
+                      patch=patch, absent_keys=(f"{MOVE_PREFIX}{seq}",))
 
 
-def compute_outcome(state: WordChainState,
-                    *,
-                    payout: int | None = None,
-                    prize_type: str | None = None) -> dict[str, Any]:
+# ---------------------------------------------------------------- хуки
+
+def _settings_map(settings: Mapping[str, Any], key: str
+                  ) -> dict[str, Any]:
+    val = (settings or {}).get(key)
+    return dict(val) if isinstance(val, dict) else {}
+
+
+def make_config(prize: Mapping[str, Any],
+                settings: Mapping[str, Any], rng,
+                *, content: Mapping[str, Any] | None = None
+                ) -> dict[str, Any] | None:
+    """Скрытая конфигурация ДО публикации карточки.
+
+    Снимок словаря фиксируется в ``config.allowed_words`` —
+    изменение bundled/настроек в середине игры не меняет правила.
+    ``content`` — единственная запись, выбранная engine-каталогом:
+    используется как seed стартового слова (с учётом фильтров
+    pick); словарь — весь bundled-каталог минус disabled-
+    категории из настроек.
+    """
+    settings = settings or {}
+    cats = _settings_map(settings, "catalog_disabled_categories") \
+        .get(GAME_ID)
+    weights = _settings_map(settings, "catalog_difficulty_weights") \
+        .get(GAME_ID)
+    if not isinstance(cats, list):
+        cats = None
+    if not isinstance(weights, dict):
+        weights = DEFAULT_DIFFICULTY_WEIGHTS
+
+    entries = selectable_entries(
+        bundled_entries(), disabled_categories=cats)
+    if len(entries) < MIN_DICTIONARY_WORDS:
+        return None
+    try:
+        dictionary = WordChainDictionary.from_entries(entries)
+    except ValueError:
+        return None
+
+    start: str | None = None
+    start_entry: Mapping[str, Any] | None = None
+    content_word = normalize_word((content or {}).get("word"))
+    if content_word in dictionary.words:
+        letter = chain_letter(content_word)
+        if letter and dictionary.continuations(letter,
+                                               {content_word}):
+            start = content_word
+            start_entry = content
+    if start is None:
+        start = choose_start_word(
+            dictionary, rng, entries=entries,
+            difficulty_weights=weights)
+    if start is None:
+        return None
+    if start_entry is None:
+        for e in entries:
+            if normalize_word(e.get("word")) == start:
+                start_entry = e
+                break
+
+    return {
+        "rules_version": RULES_VERSION,
+        "start_word": start,
+        "allowed_words": dictionary.snapshot(),
+        "dictionary_fingerprint": dictionary.fingerprint(),
+        "content_version": bundled_version(),
+        "content_id": str((start_entry or {}).get("id") or ""),
+        "start_difficulty": str(
+            (start_entry or {}).get("difficulty") or ""),
+        "start_category": str(
+            (start_entry or {}).get("category") or ""),
+    }
+
+
+def public_payload(config: Mapping[str, Any], *, now=None,
+                   start_ts=None) -> dict[str, Any]:
+    """Публичная часть карточки: стартовое слово и требуемая
+    буква. Словарь/config-секреты сюда НЕ попадают; живое
+    состояние цепочки контракт v1 в payload не передаёт —
+    цепочка видна по сообщениям игроков в чате."""
+    cfg = config or {}
+    start = normalize_word(cfg.get("start_word")) or ""
+    letter = chain_letter(start)
+    n_words = len(cfg.get("allowed_words") or [])
+    puzzle = ""
+    if start:
+        puzzle = (f"**{start}**\n\n"
+                  f"🔤 Продолжите словом на букву "
+                  f"**{(letter or '?').upper()}**")
+    return {
+        "puzzle": puzzle,
+        "hint": ("Одно существительное в чат. Нельзя повторять "
+                 "слова и ходить дважды подряд. ь/ъ/ы в конце "
+                 "слова пропускаются, ё = е."),
+        "status": "Цепочка началась — пишите слова в чат",
+        "counter": f"📖 Словарь: {n_words} слов"
+                   if n_words else "",
+        "rows": [],
+        "hide_rule": False,
+    }
+
+
+def validate_action(ctx: ActionContext) -> ActionVerdict | None:
+    """serial_moves: ход цепочки по сообщению в чат (kind=chat;
+    kind=move оставлен для будущего transport).
+
+    Невалидные попытки молча отклоняются (для chat deny/ack
+    игнорируются движком). Принятый ход — один ключ
+    ``wc:m:<seq>`` с must_absent-гардом; dead-end завершает
+    событие досрочно."""
+    if ctx.kind not in ("chat", "move"):
+        return None
+    try:
+        state = state_from_config(ctx.config or {}, ctx.actions or {})
+    except Exception:
+        logger.exception("word_chain state rebuild failed")
+        return ActionVerdict(ok=False)
+    text = ctx.text if ctx.text is not None else ctx.action
+    result = evaluate_move(state, user_id=ctx.user_id, text=text,
+                           now=ctx.now)
+    if not result.accepted or result.patch is None:
+        return ActionVerdict(ok=False)
+    new_state = result.state
+    finish = None
+    if new_state is not None and new_state.is_dead_end:
+        finish = "dead_end"
+    return ActionVerdict(
+        ok=True,
+        patch=result.patch,
+        must_absent=result.absent_keys,
+        finish=finish,
+        refresh=True,
+        ack=None,
+    )
+
+
+def _payout(prize: Mapping[str, Any] | None) -> int | None:
+    prize = prize or {}
+    if prize.get("type") == "item":
+        return None
+    try:
+        return int(prize.get("amount") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def compute_outcome(config: Mapping[str, Any],
+                    actions: Mapping[str, Any],
+                    prize: Mapping[str, Any],
+                    now: float) -> dict[str, Any]:
     """Итог цепочки: максимум ходов; при равенстве — кто раньше
-    достиг финального максимума (меньший seq последнего хода)."""
+    достиг финального максимума (меньший seq последнего хода).
+    Тупик словаря и таймаут дают одинаковый подсчёт; без ходов —
+    победителя нет."""
     none = {"winners": [], "reason": "no_winner", "payout": None,
-            "detail": "нет ходов", "stats": {"moves": 0,
-                                             "players": 0,
-                                             "top_score": 0}}
+            "detail": "нет ходов"}
+    try:
+        state = state_from_config(config or {}, actions or {})
+    except Exception:
+        logger.exception("word_chain outcome rebuild failed")
+        return none
     if not state.moves:
         return none
     scores = state.scores
@@ -659,15 +741,87 @@ def compute_outcome(state: WordChainState,
             last_seq[m.user_id] = m.seq
     winner = min(leaders, key=lambda uid: (last_seq.get(uid, 10**9),
                                            uid))
+    reason = "dead_end" if state.is_dead_end else "time_up"
     return {
         "winners": [winner],
-        "reason": "most_moves",
-        "payout": payout,
+        "reason": reason,
+        "payout": _payout(prize),
         "detail": f"рекорд: {top}",
         "stats": {
             "moves": len(state.moves),
             "players": len(scores),
             "top_score": top,
-            "prize_type": prize_type,
         },
     }
+
+
+def reveal(config: Mapping[str, Any]) -> str | None:
+    """Стартовое слово цепочки — показывается только после
+    завершения (итоговая цепочка живёт в actions, а reveal
+    получает только config)."""
+    start = normalize_word((config or {}).get("start_word"))
+    return f"Стартовое слово: {start}" if start else None
+
+
+def result_extra(config: Mapping[str, Any],
+                 outcome: Mapping[str, Any]) -> list[str]:
+    """Доп. строки финальной карточки (движение/игроки/рекорд)."""
+    stats = (outcome or {}).get("stats") or {}
+    out: list[str] = []
+    if stats.get("moves") is not None:
+        out.append(f"Ходов: {stats.get('moves')}")
+    if stats.get("players") is not None:
+        out.append(f"Игроков: {stats.get('players')}")
+    if stats.get("top_score") is not None:
+        out.append(f"Рекорд: {stats.get('top_score')}")
+    cat = str((config or {}).get("start_category") or "").strip()
+    diff = str((config or {}).get("start_difficulty") or "").strip()
+    if cat:
+        out.append(f"Старт: {cat}")
+    if diff:
+        out.append(f"Сложность старта: {diff}")
+    return out[:8]
+
+
+def seed_fingerprint(entry: Mapping[str, Any]) -> str:
+    """Стабильный fingerprint записи (id+word+difficulty)."""
+    raw = "|".join(str(entry.get(k) or "") for k in
+                   ("id", "word", "difficulty"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+SPEC = GameSpec(
+    game_id=GAME_ID,
+    title=TITLE,
+    category=CATEGORY,
+    duration=DURATION,
+    input_mode=InputMode.SERIAL_MOVES,
+    difficulty="medium",
+    ui=UiSpec(
+        icon="🔗",
+        title=TITLE,
+        accent=0x58D68D,
+        rule=("Существительное на последнюю пригодную букву "
+              "предыдущего слова."),
+        chat_hint=("Пишите одно слово в чат — цепочка "
+                   "продолжается! ь/ъ/ы пропускаются, ё=е."),
+    ),
+    catalog=CatalogSpec(
+        validate=validate_catalog,
+        bundled=bundled_catalog,
+        bundled_version=bundled_version,
+        entry_fields=("word", "category"),
+        required_fields=("word", "category"),
+        locale=LOCALE,
+    ),
+    make_config=make_config,
+    public_payload=public_payload,
+    validate_action=validate_action,
+    compute_outcome=compute_outcome,
+    reveal=reveal,
+    attempt_shaped=attempt_shaped,
+    result_extra=result_extra,
+    seed_fingerprint=seed_fingerprint,
+)
+
+register(SPEC)
