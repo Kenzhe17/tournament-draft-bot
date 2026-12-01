@@ -8,6 +8,7 @@ validate_action/compute_outcome/reveal, отсутствие утечки
 from __future__ import annotations
 
 import random
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
@@ -65,6 +66,61 @@ def test_bundled_catalog_valid_and_large():
     assert len({e["id"] for e in entries}) == len(entries)
     assert len({e["word"] for e in entries}) == len(entries)
     assert ml.validate_catalog(data) == []
+
+
+def test_bundled_masks_show_true_display_letters():
+    """Регрессия P1: сохранённые буквы маски обязаны совпадать
+    с отображаемым словом, включая 'ё' (не 'е')."""
+    entries = [e for e in _catalog()["entries"] if e.get("enabled")]
+    assert entries
+    for e in entries:
+        word, mask = e["word"], e["mask"]
+        assert len(mask) == len(word)
+        for pos, (mch, wch) in enumerate(zip(mask, word)):
+            if mch != "_":
+                assert mch == wch, (
+                    f"{e['id']}: mask shows {mch!r} but word has "
+                    f"{wch!r} at pos {pos} ({word!r})")
+
+
+def test_bundled_difficulty_quota_and_ratios():
+    """Регрессия P1: сложность не однотипная — ~50/35/15 и
+    скрытая доля соответствует уровню."""
+    entries = [e for e in _catalog()["entries"] if e.get("enabled")]
+    total = len(entries)
+    counts = Counter(e["difficulty"] for e in entries)
+    assert counts["easy"] / total == pytest.approx(0.50, abs=0.05)
+    assert counts["medium"] / total == pytest.approx(0.35, abs=0.05)
+    assert counts["hard"] / total == pytest.approx(0.15, abs=0.05)
+    bands = {"easy": (0.15, 0.50), "medium": (0.30, 0.70),
+             "hard": (0.55, 0.85)}
+    for e in entries:
+        r = ml._hidden_ratio(e["mask"])
+        lo, hi = bands[e["difficulty"]]
+        assert lo <= r <= hi, (e["id"], e["difficulty"], e["mask"])
+
+
+def test_bundled_provenance_and_independent_lexicon():
+    """Регрессия P1: источники задокументированы, каталог не
+    является 100% копией words_ru."""
+    data = _catalog()
+    prov = data.get("provenance")
+    assert isinstance(prov, dict)
+    assert "words_ru" in prov.get("sources", {})
+    assert "missing_letters_ru" in prov.get("sources", {})
+    entries = [e for e in data["entries"] if e.get("enabled")]
+    assert entries
+    for e in entries:
+        assert e.get("source_refs"), e["id"]
+        assert e.get("origin"), e["id"]
+        assert e.get("review_status"), e["id"]
+    derived = [e for e in entries
+               if "content/events/words_ru.json" in e["source_refs"]]
+    editorial = [e for e in entries
+                 if "editorial:missing_letters_ru" in e["source_refs"]]
+    assert derived and editorial
+    assert len(derived) < len(entries)
+    assert len(editorial) >= 50
 
 
 def _cat(entries):
