@@ -48,6 +48,26 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+
+def _whoami_card(entry, spec) -> "discord.ui.LayoutView":
+    """Компактная Components V2 карточка Whoami 2.0.
+
+    «КТО Я?» → название + описание → Separator → редкость и шанс.
+    Цветовой акцент Container'а = цвет редкости. Без кнопок,
+    изображений и лишних блоков.
+    """
+    from utils.design.layouts import DesignView
+
+    container = discord.ui.Container(accent_color=spec.color)
+    container.add_item(discord.ui.TextDisplay(content="### КТО Я?"))
+    container.add_item(discord.ui.TextDisplay(
+        content=f"**{entry.title}**\n{entry.description}"))
+    container.add_item(discord.ui.Separator(
+        spacing=discord.SeparatorSpacing.small))
+    container.add_item(discord.ui.TextDisplay(
+        content=f"{spec.label} · шанс {spec.probability_percent:g}%"))
+    return DesignView(container=container, timeout=None)
+
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
 # остаются валидными для уже созданных турниров и /mmsquad.
@@ -2693,84 +2713,71 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="whoami", description="Узнать кто ты на самом деле")
     async def whoami(self, interaction: discord.Interaction) -> None:
-        """Узнать кто ты на самом деле."""
-        from storage.db import get_pool
-        import random
-        from storage.whoami_responses import WHOAMI_RESPONSES
+        """Whoami 2.0: 2500 ответов, редкость по весам, anti-repeat 50,
+        кулдаун 3ч — атомарно в PostgreSQL. Components V2 карточка."""
+        import random as _random
+        from datetime import timezone as _tz
+
+        from storage import whoami_store
+        from storage.whoami_catalog import get_catalog
 
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            # Get last use time
-            record = await conn.fetchrow(
-                "SELECT last_use FROM whoami_cooldowns WHERE guild_id = $1 AND user_id = $2",
-                guild_id, user_id
-            )
+        # Ранний ACK: приватный defer. Публичная карточка уходит
+        # followup'ом, ответ на кулдаун — правкой этого сообщения.
+        await interaction.response.defer(ephemeral=True, thinking=True)
 
-            now = datetime.now()
-            cooldown_hours = 3
-
-            if record and record["last_use"]:
-                last_use = record["last_use"]
-                time_passed = now - last_use
-
-                if time_passed < timedelta(hours=cooldown_hours):
-                    # Calculate remaining time
-                    remaining = timedelta(hours=cooldown_hours) - time_passed
-                    hours = int(remaining.total_seconds() // 3600)
-                    minutes = int((remaining.total_seconds() % 3600) // 60)
-
-                    await interaction.response.send_message(
-                        replace_emojis(f"• Вы уже узнали кто ты!\nСледующий вопрос: <t:{int((last_use + timedelta(hours=cooldown_hours)).timestamp())}:R>"),
-                        ephemeral=True
-                    )
-                    return
-
-            # Get random response
-            response = random.choice(WHOAMI_RESPONSES)
-
-            # Update last use time
-            await conn.execute(
-                """
-                INSERT INTO whoami_cooldowns (guild_id, user_id, last_use)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (guild_id, user_id) DO UPDATE SET last_use = $3
-                """,
-                guild_id, user_id, now
-            )
-
-        embed = discord.Embed(
-            title=f"**Кто я?**",
-            description=f"  {response} ",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-
-        # Squad Hub: компактный блок команды / поиска команды
         try:
-            from storage.team_store import team_store
-            from storage import squad_store
-            team = team_store.get_by_member_in_guild(
-                guild_id, user_id)
-            if team is not None:
-                role = ("Капитан" if team.is_captain(user_id)
-                        else "Участник")
-                embed.add_field(
-                    name="Команда",
-                    value=f"**{team.team_name}** · {role}",
-                    inline=False)
-            else:
-                lfg = await squad_store.get_lfg(guild_id, user_id)
-                if lfg is not None and lfg.is_active:
-                    embed.add_field(
-                        name="Статус",
-                        value="**Ищу команду**",
-                        inline=False)
+            catalog = get_catalog()
+            recent = await whoami_store.recent_history(guild_id, user_id)
+            entry = catalog.pick(_random.Random(), recent)
+            cooldown = await whoami_store.claim_and_record(
+                guild_id, user_id, entry.id)
+        except Exception:
+            logger.exception("whoami failed guild=%s user=%s",
+                             guild_id, user_id)
+            try:
+                await interaction.edit_original_response(
+                    content=replace_emojis(
+                        "⚠️ Не получилось узнать кто ты. Попробуй позже."))
+            except Exception:
+                pass
+            return
+
+        if cooldown is not None:
+            until = cooldown["cooldown_until"]
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=_tz.utc)
+            await interaction.edit_original_response(
+                content=replace_emojis(
+                    "• Вы уже узнали кто ты!\n"
+                    f"Следующий вопрос: <t:{int(until.timestamp())}:R>"))
+            return
+
+        spec = catalog.rarities[entry.rarity]
+        view = _whoami_card(entry, spec)
+        try:
+            await interaction.followup.send(
+                view=view,
+                allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            logger.exception("whoami result send failed guild=%s user=%s",
+                             guild_id, user_id)
+            try:
+                await interaction.edit_original_response(
+                    content=replace_emojis(
+                        "⚠️ Ответ готов, но отправить не удалось. "
+                        "Кулдаун уже пошёл — попробуй позже."))
+            except Exception:
+                pass
+            return
+        # Убрать приватный «thinking»-плейсхолдер — остаётся только
+        # публичная карточка.
+        try:
+            await interaction.delete_original_response()
         except Exception:
             pass
-
-        await interaction.response.send_message( view=compose(embed))
 
     @app_commands.command(name="daily", description="Получить ежедневный бонус (лимит 500 монет)")
     async def daily(self, interaction: discord.Interaction) -> None:
