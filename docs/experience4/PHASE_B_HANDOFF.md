@@ -1,7 +1,9 @@
 # Experience 4.0 — PHASE_B_HANDOFF (Session 08, integrator)
 
 **Integration branch:** `integration/experience4`
-**Integration HEAD:** `949e2640afea5898f2511ad92af5d2baa2bdf006`
+**Integration HEAD (code):** `3148c2ad86552703b36415d55194c9fffc498198`
+(поверх — только test-expectation + этот документ; точный HEAD ветки:
+`git rev-parse integration/experience4`)
 **Production baseline:** `abe1509c92fbcec0a3097a42637c22647266b616`
 (`feat/classic-riz3-cv2`). **No merges to production were made.**
 
