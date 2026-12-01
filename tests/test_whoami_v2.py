@@ -305,55 +305,65 @@ from types import SimpleNamespace
 class _FakeResponse:
     def __init__(self):
         self.defer_calls = []
+        self.messages = []
 
     async def defer(self, **kw):
         self.defer_calls.append(kw)
+
+    async def send_message(self, content=None, **kw):
+        self.messages.append((content, kw))
 
 
 class _FakeFollowup:
     def __init__(self):
         self.sends = []
 
-    async def send(self, *a, **kw):
-        self.sends.append((a, kw))
+    async def send(self, content=None, **kw):
+        self.sends.append((content, kw))
 
 
 class _FakeChannel:
-    def __init__(self, exc=None):
+    """Канал больше не используется командой — send фиксируем,
+    чтобы тесты могли доказать, что channel.send не вызывается."""
+
+    def __init__(self):
         self.sent = []
-        self.exc = exc
 
     async def send(self, *a, **kw):
-        if self.exc is not None:
-            raise self.exc
         self.sent.append((a, kw))
         return SimpleNamespace(id=1)
 
 
 class _FakeInteraction:
-    def __init__(self, user_id=USER, guild_id=GUILD, channel=None):
+    def __init__(self, user_id=USER, guild_id=GUILD, channel=None,
+                 edit_exc=None):
         self.user = SimpleNamespace(id=user_id)
         self.guild_id = guild_id
         self.channel = channel if channel is not None else _FakeChannel()
         self.response = _FakeResponse()
         self.followup = _FakeFollowup()
-        self.original_deleted = False
-        self.original_edits = []
+        self.original_edits = []   # edit_original_response kwargs
+        self.original_deleted = 0
+        self._edit_exc = edit_exc
 
-    async def edit_original_response(self, *a, **kw):
-        self.original_edits.append((a, kw))
+    async def edit_original_response(self, **kw):
+        if self._edit_exc is not None:
+            raise self._edit_exc
+        self.original_edits.append(kw)
+        return SimpleNamespace(id=1)
 
     async def delete_original_response(self):
-        self.original_deleted = True
+        self.original_deleted += 1
 
 
 class _FakeWhoamiStore:
     """Подмена storage.whoami_store для handler-тестов (без PG)."""
 
-    def __init__(self, claim=None, exc=None):
+    def __init__(self, claim=None, exc=None, refund_result=True):
         self.claim = claim if claim is not None else {
             "claimed_at": datetime(2026, 1, 1, 12, 0, 0)}
         self.exc = exc
+        self.refund_result = refund_result
         self.refunds = []
         self.claim_calls = []
         self.history_calls = []
@@ -370,7 +380,7 @@ class _FakeWhoamiStore:
 
     async def refund_claim(self, guild_id, user_id, claimed_at):
         self.refunds.append((guild_id, user_id, claimed_at))
-        return True
+        return self.refund_result
 
 
 def _patch_whoami_store(monkeypatch, fake):
@@ -394,115 +404,164 @@ def _http_exc(status, code=50001, reason="err"):
     return discord.HTTPException(resp, {"code": code, "message": "m"})
 
 
+def _ephemeral_followups(inter):
+    return [s for s in inter.followup.sends
+            if s[1].get("ephemeral") is True]
+
+
 @pytest.mark.asyncio
-async def test_handler_publishes_public_card_via_channel_send(monkeypatch):
-    """Успех: публичная CV2-карточка через channel.send, приватный
-    ACK удаляется ПОСЛЕ подтверждённой публикации; followup не
-    используется (не наследует ephemeral)."""
+async def test_handler_card_is_public_original_response(monkeypatch):
+    """Успех: публичный defer → CV2-карточка правкой @original.
+
+    Нативная атрибуция «user used /whoami» сохраняется (карточка —
+    ответ на исходный interaction). channel.send и followup НЕ
+    используются; delete_original_response не вызывается — ACK сам
+    стал результатом, стирать нечего.
+    """
     inter = _FakeInteraction()
     fake = await _run_whoami(inter, monkeypatch)
 
-    assert inter.response.defer_calls == [
-        {"ephemeral": True, "thinking": True}]
-    # ровно один публичный send с view + AllowedMentions.none
-    assert len(inter.channel.sent) == 1
-    kwargs = inter.channel.sent[0][1]
-    assert "view" in kwargs
+    # публичный defer (без ephemeral) — своевременный ACK
+    assert inter.response.defer_calls == [{"thinking": True}]
+    assert inter.response.messages == []
+    # карточка — единственная правка @original, с view и mentions=none
+    assert len(inter.original_edits) == 1
+    kw = inter.original_edits[0]
+    assert "view" in kw and "content" not in kw
     import discord
-    am = kwargs["allowed_mentions"]
+    am = kw["allowed_mentions"]
     assert isinstance(am, discord.AllowedMentions)
-    assert not (am.everyone or am.users or am.roles
-                or am.replied_user)
-    # followup не трогали — нет пути наследования приватности
+    assert not (am.everyone or am.users or am.roles or am.replied_user)
+    # никаких обходных публикаций и удалений
+    assert inter.channel.sent == []
     assert inter.followup.sends == []
-    # claim → publish → delete_original_response (именно в этом
-    # порядке: удаление только после подтверждённой публикации)
+    assert inter.original_deleted == 0
     assert fake.claim_calls and not fake.refunds
-    assert inter.original_deleted is True
-    assert inter.original_edits == []
 
 
 @pytest.mark.asyncio
-async def test_handler_cooldown_is_private_only(monkeypatch):
-    """Кулдаун: только приватная правка ACK, публичных отправок нет."""
+async def test_handler_cooldown_private_notice_only(monkeypatch):
+    """Кулдаун: публичный thinking удаляется, приватный ephemeral
+    followup с relative timestamp. Карточки и channel.send нет."""
     until = datetime.now() + timedelta(hours=2)
     inter = _FakeInteraction()
-    fake_store = _FakeWhoamiStore(
-        claim={"cooldown_until": until})
+    fake_store = _FakeWhoamiStore(claim={"cooldown_until": until})
     await _run_whoami(inter, monkeypatch, fake_store)
 
-    assert inter.channel.sent == []
+    assert inter.original_edits == []          # карточки нет
+    assert inter.channel.sent == []            # channel.send нет
+    assert inter.original_deleted == 1         # thinking убран
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1
+    assert "<t:" in eph[0][0] and ":R>" in eph[0][0]
     assert not fake_store.refunds
-    assert not inter.original_deleted
-    assert len(inter.original_edits) == 1
-    text = str(inter.original_edits[0])
-    assert "<t:" in text and ":R>" in text
 
 
 @pytest.mark.asyncio
-async def test_handler_confirmed_refusal_refunds_cooldown(monkeypatch):
-    """Discord 4xx — подтверждённый отказ: кулдаун возвращается,
-    приватный ACK получает предупреждение, delete не вызывается."""
-    inter = _FakeInteraction(channel=_FakeChannel(
-        exc=_http_exc(403, 50013, "Forbidden")))
+async def test_handler_store_error_private_notice(monkeypatch):
+    """Ошибка PG: claim не состоялся → приватное «попробуй позже»,
+    кулдаун не тронут."""
+    inter = _FakeInteraction()
+    fake_store = _FakeWhoamiStore(exc=RuntimeError("pg down"))
+    await _run_whoami(inter, monkeypatch, fake_store)
+
+    assert inter.original_edits == []
+    assert inter.original_deleted == 1
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1 and "Попробуй позже" in eph[0][0]
+    assert fake_store.refunds == []
+
+
+@pytest.mark.asyncio
+async def test_handler_confirmed_refusal_refunds_and_notifies(
+        monkeypatch):
+    """Discord 4xx — подтверждённый отказ: refund + приватное
+    «Кулдаун возвращён», thinking убран, результат не удалялся."""
+    inter = _FakeInteraction(edit_exc=_http_exc(403, 50013, "Forbidden"))
     fake = await _run_whoami(inter, monkeypatch)
 
     assert len(fake.refunds) == 1
     gid, uid, claimed_at = fake.refunds[0]
     assert gid == GUILD and uid == USER
     assert claimed_at == fake.claim["claimed_at"]
-    assert not inter.original_deleted
-    assert "Кулдаун возвращён" in str(inter.original_edits)
+    assert inter.original_deleted == 1        # thinking, не результат
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1
+    assert "Кулдаун возвращён" in eph[0][0]
+
+
+@pytest.mark.asyncio
+async def test_handler_refund_failure_no_false_notice(monkeypatch):
+    """Refund не удалил строку → НЕ показываем ложное «кулдаун
+    возвращён» — говорим, что кулдаун уже пошёл."""
+    inter = _FakeInteraction(edit_exc=_http_exc(404, 10003, "Unknown"))
+    fake_store = _FakeWhoamiStore(refund_result=False)
+    await _run_whoami(inter, monkeypatch, fake_store)
+
+    assert len(fake_store.refunds) == 1
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1
+    assert "Кулдаун уже пошёл" in eph[0][0]
+    assert "возвращён" not in eph[0][0]
 
 
 @pytest.mark.asyncio
 async def test_handler_rate_limited_refunds_cooldown(monkeypatch):
     """429: запрос не ушёл — публикации точно не было → refund."""
     import discord
-    inter = _FakeInteraction(channel=_FakeChannel(
-        exc=discord.RateLimited(30.0)))
+    inter = _FakeInteraction(edit_exc=discord.RateLimited(30.0))
     fake = await _run_whoami(inter, monkeypatch)
 
     assert len(fake.refunds) == 1
-    assert not inter.original_deleted
-    assert "Кулдаун возвращён" in str(inter.original_edits)
+    assert inter.original_deleted == 1
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1 and "Кулдаун возвращён" in eph[0][0]
 
 
 @pytest.mark.asyncio
-async def test_handler_ambiguous_error_keeps_cooldown(monkeypatch):
-    """5xx — исход неоднозначен: БЕЗ refund (возможен дубль при
-    повторе), кулдаун остаётся."""
-    inter = _FakeInteraction(channel=_FakeChannel(
-        exc=_http_exc(500, 0, "Internal")))
+async def test_handler_ambiguous_error_keeps_result_and_cooldown(
+        monkeypatch):
+    """5xx — исход неоднозначен: БЕЗ refund, БЕЗ delete_original
+    (может стереть уже опубликованную карточку), только приватное
+    уточнение."""
+    inter = _FakeInteraction(edit_exc=_http_exc(500, 0, "Internal"))
     fake = await _run_whoami(inter, monkeypatch)
 
     assert fake.refunds == []
-    assert not inter.original_deleted
-    assert "повторно через 3 часа" in str(inter.original_edits)
+    assert inter.original_deleted == 0        # @original не трогаем
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1
+    assert "не подтверждена" in eph[0][0]
+    assert "повторно через 3 часа" in eph[0][0]
 
 
 @pytest.mark.asyncio
-async def test_handler_network_error_keeps_cooldown(monkeypatch):
-    """Generic network exception — неоднозначный исход, без refund."""
-    inter = _FakeInteraction(channel=_FakeChannel(
-        exc=ConnectionError("reset")))
+async def test_handler_network_error_keeps_result_and_cooldown(
+        monkeypatch):
+    """Generic network exception — тот же неоднозначный исход."""
+    inter = _FakeInteraction(edit_exc=ConnectionError("reset"))
     fake = await _run_whoami(inter, monkeypatch)
 
     assert fake.refunds == []
-    assert not inter.original_deleted
-    assert "не подтверждена" in str(inter.original_edits)
+    assert inter.original_deleted == 0
+    eph = _ephemeral_followups(inter)
+    assert len(eph) == 1 and "не подтверждена" in eph[0][0]
 
 
 @pytest.mark.asyncio
-async def test_handler_missing_guild_or_channel_private_only(monkeypatch):
-    """DM/нет канала: только приватное сообщение, store не трогаем."""
+async def test_handler_missing_guild_private_only_no_defer(monkeypatch):
+    """DM: приватный ответ ДО defer — публичного thinking нет,
+    store не вызывается."""
     inter = _FakeInteraction(guild_id=None)
     fake = await _run_whoami(inter, monkeypatch)
 
+    assert inter.response.defer_calls == []
     assert fake.history_calls == [] and fake.claim_calls == []
-    assert inter.channel.sent == []
-    assert len(inter.original_edits) == 1
-    assert "только на сервере" in str(inter.original_edits)
+    assert len(inter.response.messages) == 1
+    content, kw = inter.response.messages[0]
+    assert kw.get("ephemeral") is True
+    assert "только на сервере" in content
+    assert inter.channel.sent == [] and inter.followup.sends == []
 
 
 @pytest.mark.asyncio
@@ -537,3 +596,5 @@ async def test_refund_claim_wrong_timestamp_is_noop(pg_pool):
     assert await whoami_store.refund_claim(GUILD, uid, wrong) is False
     res = await whoami_store.claim_and_record(GUILD, uid, "e2")
     assert "cooldown_until" in res
+
+

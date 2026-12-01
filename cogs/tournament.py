@@ -70,19 +70,42 @@ def _whoami_card(entry, spec) -> "discord.ui.LayoutView":
 
 
 async def _whoami_refund_or_log(guild_id: int, user_id: int,
-                                claimed_at, reason: str) -> None:
+                                claimed_at, reason: str) -> bool:
     """Refund кулдауна после подтверждённого отказа публикации.
 
-    Ошибка refund логируется, но не маскирует исходную ошибку —
-    пользователь всё равно получит приватный ответ.
+    Возвращает True только если строка кулдауна реально удалена —
+    иначе пользователь не должен видеть ложное «кулдаун возвращён».
+    Ошибка refund логируется и считается неудачей.
     """
     from storage import whoami_store
     try:
-        await whoami_store.refund_claim(guild_id, user_id, claimed_at)
+        return await whoami_store.refund_claim(
+            guild_id, user_id, claimed_at)
     except Exception:
         logger.exception(
             "whoami refund failed guild=%s user=%s reason=%s",
             guild_id, user_id, reason)
+        return False
+
+
+async def _whoami_private_notice(interaction: "discord.Interaction",
+                                 text: str) -> None:
+    """Приватное уведомление поверх публичного ACK.
+
+    Публичный defer показал «thinking»-заглушку — удаляем её и
+    отправляем ephemeral followup. Удаление best-effort: при сбое
+    остаётся заглушка, но приватное сообщение всё равно доходит.
+    """
+    try:
+        await interaction.delete_original_response()
+    except Exception:
+        logger.debug("whoami: thinking-заглушка не удалена",
+                     exc_info=True)
+    try:
+        await interaction.followup.send(
+            content=replace_emojis(text), ephemeral=True)
+    except Exception:
+        logger.exception("whoami: приватное уведомление не отправлено")
 
 
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
@@ -2742,19 +2765,22 @@ class TournamentCog(commands.Cog):
         user_id = interaction.user.id
         channel = interaction.channel
 
-        # Ранний ACK: приватный defer. Публичная карточка публикуется
-        # через channel.send (не followup — followup после ephemeral
-        # defer может унаследовать приватность, а delete_original
-        # стёр бы результат). Кулдаун — правкой этого сообщения.
-        await interaction.response.defer(ephemeral=True, thinking=True)
-
-        if guild_id is None or channel is None \
-                or not hasattr(channel, "send"):
-            await interaction.edit_original_response(
-                content=replace_emojis(
+        # Контекст проверяем ДО ACK: приватный ответ без публичного
+        # «thinking»-фликера.
+        if guild_id is None or channel is None:
+            await interaction.response.send_message(
+                replace_emojis(
                     "⚠️ /whoami работает только на сервере "
-                    "в текстовом канале."))
+                    "в текстовом канале."),
+                ephemeral=True)
             return
+
+        # Публичный ACK: «user used /whoami» + thinking. Карточка
+        # результата публикуется правкой этого же @original —
+        # нативная атрибуция Discord сохраняется. followup и
+        # channel.send не используются: followup не несёт заголовок
+        # команды, а delete_original_response стёр бы результат.
+        await interaction.response.defer(thinking=True)
 
         try:
             catalog = get_catalog()
@@ -2765,80 +2791,98 @@ class TournamentCog(commands.Cog):
         except Exception:
             logger.exception("whoami failed guild=%s user=%s",
                              guild_id, user_id)
-            try:
-                await interaction.edit_original_response(
-                    content=replace_emojis(
-                        "⚠️ Не получилось узнать кто ты. Попробуй позже."))
-            except Exception:
-                pass
+            await _whoami_private_notice(
+                interaction,
+                "⚠️ Не получилось узнать кто ты. Попробуй позже.")
             return
 
         if "cooldown_until" in claim:
             until = claim["cooldown_until"]
             if until.tzinfo is None:
                 until = until.replace(tzinfo=_tz.utc)
-            await interaction.edit_original_response(
-                content=replace_emojis(
-                    "• Вы уже узнали кто ты!\n"
-                    f"Следующий вопрос: <t:{int(until.timestamp())}:R>"))
+            await _whoami_private_notice(
+                interaction,
+                "• Вы уже узнали кто ты!\n"
+                f"Следующий вопрос: <t:{int(until.timestamp())}:R>")
             return
 
-        # Публикация публичной карточки. Подтверждённый отказ
-        # (4xx/429 — Discord точно не опубликовал) → refund кулдауна.
-        # Неоднозначный исход (5xx/timeout/network) → кулдаун остаётся,
-        # автоматической повторной публикации нет (возможен дубль).
+        # Публикация = правка @original (публичный ответ на команду).
+        # Подтверждённый отказ (4xx/429 — Discord точно не применил)
+        # → refund кулдауна + приватное уведомление. Неоднозначный
+        # исход (5xx/timeout/network) → кулдаун остаётся, @original
+        # НЕ трогаем (может быть уже карточкой), авто-retry нет.
         spec = catalog.rarities[entry.rarity]
         view = _whoami_card(entry, spec)
         try:
-            await channel.send(
+            await interaction.edit_original_response(
                 view=view,
                 allowed_mentions=discord.AllowedMentions.none())
         except discord.RateLimited:
             # 429: discord.py отказался слать запрос — публикации
             # точно не было → кулдаун возвращаем.
-            await _whoami_refund_or_log(
+            refunded = await _whoami_refund_or_log(
                 guild_id, user_id, claim["claimed_at"], "rate_limited")
-            await interaction.edit_original_response(
-                content=replace_emojis(
-                    "⚠️ Discord временно ограничил отправку. "
-                    "Кулдаун возвращён — попробуй ещё раз."))
+            logger.warning(
+                "whoami publish rate_limited guild=%s user=%s "
+                "refunded=%s", guild_id, user_id, refunded)
+            await _whoami_private_notice(
+                interaction,
+                "⚠️ Discord временно ограничил отправку. "
+                + ("Кулдаун возвращён — попробуй ещё раз."
+                   if refunded else
+                   "Кулдаун уже пошёл — повторно через 3 часа."))
             return
         except discord.HTTPException as exc:
             status = getattr(exc, "status", 0) or 0
             confirmed = 0 < status < 500
+            refunded = False
             if confirmed:
-                await _whoami_refund_or_log(
+                refunded = await _whoami_refund_or_log(
                     guild_id, user_id, claim["claimed_at"],
                     f"http_{status}")
             logger.warning(
                 "whoami publish failed guild=%s user=%s status=%s "
-                "confirmed=%s", guild_id, user_id, status, confirmed)
-            await interaction.edit_original_response(
-                content=replace_emojis(
+                "confirmed=%s refunded=%s",
+                guild_id, user_id, status, confirmed, refunded)
+            if confirmed:
+                # @original точно остался «thinking» — убираем его
+                # и отвечаем приватно.
+                await _whoami_private_notice(
+                    interaction,
                     "⚠️ Не удалось опубликовать ответ. "
                     + ("Кулдаун возвращён — попробуй ещё раз."
-                       if confirmed else
-                       "Кулдаун уже пошёл — повторно через 3 часа.")))
+                       if refunded else
+                       "Кулдаун уже пошёл — повторно через 3 часа."))
+            else:
+                # 5xx — исход неоднозначен: @original может быть уже
+                # карточкой. Не удаляем, не переопределяем — только
+                # приватное уточнение.
+                try:
+                    await interaction.followup.send(
+                        content=replace_emojis(
+                            "⚠️ Публикация ответа не подтверждена "
+                            "(сетевая ошибка). Кулдаун уже пошёл — "
+                            "повторно через 3 часа."),
+                        ephemeral=True)
+                except Exception:
+                    pass
             return
         except Exception:
             logger.exception(
                 "whoami publish uncertain guild=%s user=%s",
                 guild_id, user_id)
             try:
-                await interaction.edit_original_response(
+                await interaction.followup.send(
                     content=replace_emojis(
                         "⚠️ Публикация ответа не подтверждена "
                         "(сетевая ошибка). Кулдаун уже пошёл — "
-                        "повторно через 3 часа."))
+                        "повторно через 3 часа."),
+                    ephemeral=True)
             except Exception:
                 pass
             return
-
-        # Публикация подтверждена — убираем приватный ACK.
-        try:
-            await interaction.delete_original_response()
-        except Exception:
-            pass
+        # Успех: @original теперь публичная CV2-карточка с нативным
+        # заголовком «user used /whoami». Делать больше нечего.
 
     @app_commands.command(name="daily", description="Получить ежедневный бонус (лимит 500 монет)")
     async def daily(self, interaction: discord.Interaction) -> None:
