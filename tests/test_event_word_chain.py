@@ -98,7 +98,7 @@ def test_chain_letter_trailing_skip():
 def test_bundled_catalog_valid_and_licensed():
     data = wc.bundled_catalog()
     assert data is not None
-    assert wc.bundled_version() == "wc_ru_openrussian_v1"
+    assert wc.bundled_version() == "wc_ru_openrussian_v2"
     assert wc.validate_catalog(data) == []
     entries = wc.bundled_entries()
     assert len(entries) >= 3000
@@ -135,6 +135,64 @@ def test_validate_catalog_rejects_bad():
     assert any("bad difficulty" in e for e in errors)
 
 
+# ------------------------------------------- dictionary hardening (P1)
+
+# Слова, удалённые при курировании v1→v2 — regression-сторож:
+# ни одно не должно вернуться в bundled-каталог.
+_REMOVED_PROPER_NAMES = frozenset(["австралия", "азия", "англия", "британия", "великобритания", "венгрия", "венера", "владивосток", "греция", "грузия", "днепр", "европа", "израиль", "иран", "испания", "италия", "кавказ", "казахстан", "канада", "коминтерн", "крым", "латвия", "ленинград", "литва", "лондон", "минск", "москва", "нева", "новосибирск", "одесса", "париж", "пекин", "петербург", "питер", "польша", "псков", "рим", "россия", "русь", "сеул", "тайвань", "таллинн", "турция", "украина", "урал", "финляндия", "чечня", "швейцария", "швеция", "эстония", "япония", "марс"])
+_REMOVED_CALENDAR = frozenset(["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь", "понедельник", "вторник", "четверг", "пятница", "суббота", "воскресенье"])
+_REMOVED_OTHER = frozenset(
+    ["аллах", "библия", "пасха",           # религия/праздник
+     "пять", "тридцать", "пятнадцать",     # числительные
+     "прочее", "остальное",               # местоимения
+     "жид", "стерва", "бомж"])            # сленг/оскорбления
+
+
+def test_dictionary_hardening_regression():
+    """P1: словарь v2 — только нарицательные существительные.
+
+    Проверяет, что курирование не откатилось: имена собственные,
+    месяцы/дни недели, религиозные имена, не-существительные и
+    оскорбительная лексика отсутствуют; объём ≥3000."""
+    data = wc.bundled_catalog()
+    assert data is not None
+    assert wc.bundled_version() == "wc_ru_openrussian_v2"
+    entries = wc.bundled_entries()
+    assert len(entries) >= 3000
+    words = {e["word"] for e in entries}
+    removed = _REMOVED_PROPER_NAMES | _REMOVED_CALENDAR | \
+        _REMOVED_OTHER
+    leaked = sorted(words & removed)
+    assert not leaked, f"курированные слова вернулись: {leaked}"
+    # Ни одно слово не содержит ё (нормализация ё→е).
+    assert not any("ё" in w for w in words)
+    # Каждое слово — валидная каноническая форма и даёт
+    # пригодную букву продолжения.
+    dictionary = wc.WordChainDictionary(words)
+    for w in words:
+        assert wc.normalize_word(w) == w
+        assert wc.chain_letter(w) is not None
+    # Ни одно слово не является мгновенным тупиком.
+    assert all(dictionary.continuations(
+        wc.chain_letter(w), {w}) for w in words)
+    # Покрытие букв: игра не упирается в пустой алфавит.
+    first_letters = {w[0] for w in words}
+    assert len(first_letters) >= 25
+
+
+def test_removed_words_actually_gone_from_json():
+    """Санити-чек самих удалённых записей в файле каталога."""
+    data = wc.bundled_catalog()
+    removed = _REMOVED_PROPER_NAMES | _REMOVED_CALENDAR | \
+        _REMOVED_OTHER
+    assert len(removed) == 81
+    prov = (data or {}).get("provenance") or {}
+    cur = prov.get("curation") or {}
+    assert cur.get("entries_after") == len(
+        (data or {}).get("entries") or [])
+    assert cur.get("removed_total") == 81
+
+
 # ------------------------------------------------------------- spec/registry
 
 def test_spec_contract_and_registry():
@@ -145,7 +203,7 @@ def test_spec_contract_and_registry():
     assert wc.SPEC.catalog.locale == "ru"
     assert wc.SPEC.catalog.bundled() is not None
     assert wc.SPEC.catalog.bundled_version() == \
-        "wc_ru_openrussian_v1"
+        "wc_ru_openrussian_v2"
     event_types.discover()
     spec = event_types.get_spec("word_chain")
     assert spec is wc.SPEC
@@ -167,7 +225,7 @@ def test_event_content_dispatch_catalog():
     entries = event_content.bundled_entries("word_chain")
     assert len(entries) >= 3000
     assert event_content.bundled_version("word_chain") == \
-        "wc_ru_openrussian_v1"
+        "wc_ru_openrussian_v2"
     assert event_content.validate_catalog(
         wc.bundled_catalog(), "word_chain") == []
 

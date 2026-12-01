@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "content_version": "wc_ru_openrussian_v1",
+ "content_version": "wc_ru_openrussian_v2",
  "locale": "ru",
  "game": "word_chain",
  "provenance": {
@@ -10,7 +10,21 @@
   "license": "CC BY-SA 4.0",
   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
   "attribution": "OpenRussian.org dictionary data, Badestrand/russian-dictionary (fork of jenh/russian-dictionary), CC BY-SA 4.0.",
-  "selection": "frequency-ordered nominative singular nouns; normalized ё→е; blocked unsafe/obscene subset; difficulty by rank; categories heuristic from English glosses"
+  "selection": "frequency-ordered nominative singular nouns; normalized ё→е; blocked unsafe/obscene subset; difficulty by rank; categories heuristic from English glosses",
+  "curation": {
+   "version": "wc_ru_openrussian_v2",
+   "method": "pymorphy3 proper-noun tagging (Name/Geox/Surn/Patr/Orgn) + explicit calendar/religion/non-noun/slur lists; lexicalized abbreviations (вуз, нэп, загс) and common-noun readings (среда, троица, дон, подчиненный, отдыхающий, наркоман, демонимы) retained",
+   "removed_total": 81,
+   "removed_by_reason": {
+    "proper_name": 52,
+    "not_a_noun": 5,
+    "calendar_name": 18,
+    "religion_holiday": 3,
+    "slur_or_insult": 3
+   },
+   "entries_before": 5000,
+   "entries_after": 4919
+  }
  },
  "entries": [
   {
@@ -350,23 +364,9 @@
    "enabled": true
   },
   {
-   "id": "wc_d393d418daab5951",
-   "word": "россия",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_c8c622d203c9d509",
    "word": "мать",
    "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_4ed0608556890f1d",
-   "word": "москва",
-   "category": "Животные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -486,13 +486,6 @@
    "id": "wc_99be740aac8327d4",
    "word": "лес",
    "category": "Растения и сад",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_abd18920076c974f",
-   "word": "пять",
-   "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -1722,13 +1715,6 @@
    "enabled": true
   },
   {
-   "id": "wc_12f9e74eadc60ccb",
-   "word": "тридцать",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_d9b952d06f43f6f5",
    "word": "борьба",
    "category": "Нейтральные существительные",
@@ -2310,13 +2296,6 @@
    "enabled": true
   },
   {
-   "id": "wc_d18eb15b50c23861",
-   "word": "петербург",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_e4b16ee4be9e8cde",
    "word": "сад",
    "category": "Растения и сад",
@@ -2383,13 +2362,6 @@
    "id": "wc_7e4ea4f3edc3024d",
    "word": "председатель",
    "category": "Природа и география",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_45107c9fd94e05f7",
-   "word": "прочее",
-   "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -3199,13 +3171,6 @@
    "enabled": true
   },
   {
-   "id": "wc_a5d4ef51f0fbf6be",
-   "word": "европа",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_b5e66ba5e9cc183f",
    "word": "тетя",
    "category": "Профессии и общество",
@@ -3815,13 +3780,6 @@
    "enabled": true
   },
   {
-   "id": "wc_24622601ff358dac",
-   "word": "пятнадцать",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_add92bb0e145f058",
    "word": "постель",
    "category": "Нейтральные существительные",
@@ -3852,13 +3810,6 @@
   {
    "id": "wc_43d7f72d9581cfc1",
    "word": "воспоминание",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_5a198801cbacc185",
-   "word": "ленинград",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -4076,13 +4027,6 @@
   {
    "id": "wc_9606e1fc5a76e222",
    "word": "дон",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_b83f9a24cdba066d",
-   "word": "остальное",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -4515,13 +4459,6 @@
    "enabled": true
   },
   {
-   "id": "wc_26eb96beb736b245",
-   "word": "август",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_6d9a040709d54abe",
    "word": "объект",
    "category": "Нейтральные существительные",
@@ -4676,13 +4613,6 @@
    "enabled": true
   },
   {
-   "id": "wc_9b582996454c3703",
-   "word": "париж",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_efc562bc9adb6865",
    "word": "записка",
    "category": "Нейтральные существительные",
@@ -4706,13 +4636,6 @@
   {
    "id": "wc_c20ac633579354d0",
    "word": "забор",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_4c398fabd3189206",
-   "word": "октябрь",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -5063,13 +4986,6 @@
   {
    "id": "wc_f70b0427ded473a8",
    "word": "пояс",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_2106f97f8f16ef29",
-   "word": "сентябрь",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -5652,13 +5568,6 @@
    "id": "wc_4cf0824e5b11f914",
    "word": "картошка",
    "category": "Еда и напитки",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_69a9b31e755187b4",
-   "word": "израиль",
-   "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -6384,13 +6293,6 @@
    "enabled": true
   },
   {
-   "id": "wc_9c3c4b067a6aa82d",
-   "word": "ноябрь",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_2b272d2ff96af6a0",
    "word": "эпоха",
    "category": "Нейтральные существительные",
@@ -6482,13 +6384,6 @@
    "enabled": true
   },
   {
-   "id": "wc_dc6a257c9eb6fd9e",
-   "word": "май",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_4a81a8320d58dc89",
    "word": "поддержка",
    "category": "Транспорт и город",
@@ -6498,13 +6393,6 @@
   {
    "id": "wc_2ba91fdab4a76ca8",
    "word": "дверца",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_a482f4090b0853b2",
-   "word": "чечня",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -6622,13 +6510,6 @@
    "enabled": true
   },
   {
-   "id": "wc_1082c11ceb1319a4",
-   "word": "декабрь",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_76497ceaa0a4b166",
    "word": "палата",
    "category": "Нейтральные существительные",
@@ -6674,13 +6555,6 @@
    "id": "wc_35d55fdec463c409",
    "word": "спутник",
    "category": "Технологии и интернет",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_b71098a8afb132a3",
-   "word": "июнь",
-   "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -6772,13 +6646,6 @@
    "id": "wc_4aeddf0d4db84aff",
    "word": "собственность",
    "category": "Транспорт и город",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_b737df2bc4a734c2",
-   "word": "март",
-   "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -7182,13 +7049,6 @@
    "enabled": true
   },
   {
-   "id": "wc_4a108d280dc8a37b",
-   "word": "июль",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_a7b906956557235f",
    "word": "фонд",
    "category": "Нейтральные существительные",
@@ -7331,13 +7191,6 @@
   {
    "id": "wc_a2d512498b475a49",
    "word": "стук",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_78c356aef2f71149",
-   "word": "январь",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -7962,13 +7815,6 @@
    "id": "wc_e66a2f5be711c4ea",
    "word": "режиссер",
    "category": "Профессии и общество",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_b960040913df77a5",
-   "word": "воскресенье",
-   "category": "Природа и география",
    "difficulty": "easy",
    "enabled": true
   },
@@ -8848,20 +8694,6 @@
    "enabled": true
   },
   {
-   "id": "wc_fba272c3bf6a0eca",
-   "word": "суббота",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_a79e04bc497b6958",
-   "word": "украина",
-   "category": "Природа и география",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_4c8fa8ef465c962c",
    "word": "мыло",
    "category": "Нейтральные существительные",
@@ -9163,13 +8995,6 @@
    "enabled": true
   },
   {
-   "id": "wc_25541ab9a691f21f",
-   "word": "англия",
-   "category": "Природа и география",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_3394d42a28cfadce",
    "word": "спасение",
    "category": "Нейтральные существительные",
@@ -9221,13 +9046,6 @@
   {
    "id": "wc_86e64f0ef860b97d",
    "word": "мебель",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_48d7918cb145bc43",
-   "word": "апрель",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -9354,13 +9172,6 @@
   {
    "id": "wc_8024d3898f9b8c45",
    "word": "челюсть",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_53b4faf4e38c140d",
-   "word": "италия",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -9954,13 +9765,6 @@
    "enabled": true
   },
   {
-   "id": "wc_1d198129438d33fd",
-   "word": "февраль",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
    "id": "wc_eca3c4eb17bcc828",
    "word": "капитал",
    "category": "Нейтральные существительные",
@@ -10173,13 +9977,6 @@
   {
    "id": "wc_a45e366b234b2c8c",
    "word": "прогулка",
-   "category": "Нейтральные существительные",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_075c9dc7c9e362dd",
-   "word": "япония",
    "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
@@ -10419,13 +10216,6 @@
    "id": "wc_cf50aea374392092",
    "word": "бокал",
    "category": "Еда и напитки",
-   "difficulty": "easy",
-   "enabled": true
-  },
-  {
-   "id": "wc_e47b51bd46c6be79",
-   "word": "лондон",
-   "category": "Нейтральные существительные",
    "difficulty": "easy",
    "enabled": true
   },
@@ -10845,13 +10635,6 @@
   {
    "id": "wc_34c621ff97bdb9e7",
    "word": "килограмм",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_96717a8787f4f7fe",
-   "word": "эстония",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -11508,13 +11291,6 @@
    "enabled": true
   },
   {
-   "id": "wc_81983b427aee5199",
-   "word": "одесса",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_c3d0359d29cd0c41",
    "word": "десятилетие",
    "category": "Нейтральные существительные",
@@ -11560,13 +11336,6 @@
    "id": "wc_90e9229dda645244",
    "word": "известие",
    "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_8143793bd14d4e54",
-   "word": "польша",
-   "category": "Природа и география",
    "difficulty": "medium",
    "enabled": true
   },
@@ -12656,13 +12425,6 @@
    "enabled": true
   },
   {
-   "id": "wc_21465eccacbbd63a",
-   "word": "понедельник",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_514b547ccee7cb61",
    "word": "мундир",
    "category": "Нейтральные существительные",
@@ -12903,13 +12665,6 @@
   {
    "id": "wc_b2d0fd95bc0d716a",
    "word": "постановление",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_e6313bceb1178ed9",
-   "word": "рим",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -13160,13 +12915,6 @@
    "enabled": true
   },
   {
-   "id": "wc_f8ca1bf3bc67ca89",
-   "word": "кавказ",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_7a983cf911ebcb51",
    "word": "кастрюля",
    "category": "Еда и напитки",
@@ -13260,13 +13008,6 @@
   {
    "id": "wc_3ad20ace23773573",
    "word": "ветерок",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_0b5bd125cd99491e",
-   "word": "питер",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -13930,13 +13671,6 @@
    "enabled": true
   },
   {
-   "id": "wc_09e84f8ec2136256",
-   "word": "пятница",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_d87cfe370f4f5989",
    "word": "сложность",
    "category": "Животные",
@@ -14108,13 +13842,6 @@
    "id": "wc_471424777a7c348d",
    "word": "блин",
    "category": "Еда и напитки",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_5a469da2a4d53d0a",
-   "word": "азия",
-   "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
   },
@@ -14360,13 +14087,6 @@
    "id": "wc_fef0878d447c6192",
    "word": "табуретка",
    "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_e30fa3bfa88be918",
-   "word": "финляндия",
-   "category": "Природа и география",
    "difficulty": "medium",
    "enabled": true
   },
@@ -14707,13 +14427,6 @@
    "enabled": true
   },
   {
-   "id": "wc_6f567231459bc6c4",
-   "word": "грузия",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_d9d872c0954cfcad",
    "word": "перекресток",
    "category": "Транспорт и город",
@@ -14912,13 +14625,6 @@
   {
    "id": "wc_251f07be8c4eeba1",
    "word": "мат",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_3003010390be3df9",
-   "word": "канада",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -15351,13 +15057,6 @@
    "enabled": true
   },
   {
-   "id": "wc_b4d7f6339b2fdb49",
-   "word": "испания",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_4903001d89238724",
    "word": "винт",
    "category": "Нейтральные существительные",
@@ -15479,13 +15178,6 @@
   {
    "id": "wc_5c0ae07784c9532b",
    "word": "роща",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_997d44c81bb0c250",
-   "word": "крым",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -15850,13 +15542,6 @@
   {
    "id": "wc_1413043c20f95a0a",
    "word": "барабан",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_91aa9db9bbd71179",
-   "word": "нева",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -16562,13 +16247,6 @@
    "enabled": true
   },
   {
-   "id": "wc_506d2af5f3bf095f",
-   "word": "швейцария",
-   "category": "Природа и география",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_06d016e1d0d505b0",
    "word": "квадрат",
    "category": "Нейтральные существительные",
@@ -16795,13 +16473,6 @@
   {
    "id": "wc_802eec619113e22c",
    "word": "лопатка",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_ea26ba6ef6828ffb",
-   "word": "австралия",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -17864,13 +17535,6 @@
    "enabled": true
   },
   {
-   "id": "wc_cb23e1b01d19e9e4",
-   "word": "русь",
-   "category": "Профессии и общество",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_e7ceda539aea9a93",
    "word": "застава",
    "category": "Нейтральные существительные",
@@ -18119,13 +17783,6 @@
    "id": "wc_ff5381dd80e41447",
    "word": "покров",
    "category": "Растения и сад",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_dd184ff53e4bdd9a",
-   "word": "греция",
-   "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
   },
@@ -18487,13 +18144,6 @@
    "enabled": true
   },
   {
-   "id": "wc_06c2043ff8afcc8b",
-   "word": "венера",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_e3bff8f2e1212edf",
    "word": "азарт",
    "category": "Нейтральные существительные",
@@ -18573,13 +18223,6 @@
   {
    "id": "wc_0d9fa7b448a432ae",
    "word": "варенье",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_76d36ede44bcfc3d",
-   "word": "турция",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -18907,13 +18550,6 @@
    "enabled": true
   },
   {
-   "id": "wc_1d61f58350f7a99d",
-   "word": "урал",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_1a5249a4e4258a29",
    "word": "материк",
    "category": "Еда и напитки",
@@ -18930,13 +18566,6 @@
   {
    "id": "wc_bde9754118eed3a4",
    "word": "путешественник",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_7d9ccfd00f3b23ec",
-   "word": "великобритания",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -20230,13 +19859,6 @@
    "enabled": true
   },
   {
-   "id": "wc_ea1ad4f77abfee7a",
-   "word": "казахстан",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_5cd952fbd2a53104",
    "word": "дистанция",
    "category": "Транспорт и город",
@@ -20786,13 +20408,6 @@
    "id": "wc_22ef2b07874f1fab",
    "word": "салат",
    "category": "Еда и напитки",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_c5e3b3c07b8566d3",
-   "word": "четверг",
-   "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
   },
@@ -21511,13 +21126,6 @@
    "enabled": true
   },
   {
-   "id": "wc_d71529662f0fd4c3",
-   "word": "швеция",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_00d4e38fdfbdcd14",
    "word": "низ",
    "category": "Нейтральные существительные",
@@ -21742,13 +21350,6 @@
    "enabled": true
   },
   {
-   "id": "wc_e910dde3d1719ef3",
-   "word": "вторник",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_18a53672e37ad4f0",
    "word": "рига",
    "category": "Нейтральные существительные",
@@ -21772,13 +21373,6 @@
   {
    "id": "wc_2d804a201906ba66",
    "word": "инвестор",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_d5a1f7975f681660",
-   "word": "библия",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -22505,13 +22099,6 @@
    "enabled": true
   },
   {
-   "id": "wc_5e0c77159a60a3ef",
-   "word": "днепр",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_c9b7205fce32197c",
    "word": "дуэль",
    "category": "Нейтральные существительные",
@@ -22563,20 +22150,6 @@
   {
    "id": "wc_a2940fe82cb9df75",
    "word": "наводчик",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_a4942284a4d1024f",
-   "word": "марс",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_640bc5ee9bcfb2f8",
-   "word": "аллах",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -22995,13 +22568,6 @@
    "enabled": true
   },
   {
-   "id": "wc_4d0bfae3cfe39a8a",
-   "word": "латвия",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
    "id": "wc_a14f8d604c9568ec",
    "word": "консультация",
    "category": "Нейтральные существительные",
@@ -23025,13 +22591,6 @@
   {
    "id": "wc_0bc9d4ffd3b90a05",
    "word": "строгость",
-   "category": "Нейтральные существительные",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_d78822682db719a1",
-   "word": "британия",
    "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
@@ -23383,13 +22942,6 @@
    "id": "wc_4d9489ac3dbb7e5e",
    "word": "воплощение",
    "category": "Транспорт и город",
-   "difficulty": "medium",
-   "enabled": true
-  },
-  {
-   "id": "wc_0fcc0656f798e17a",
-   "word": "литва",
-   "category": "Нейтральные существительные",
    "difficulty": "medium",
    "enabled": true
   },
@@ -24717,13 +24269,6 @@
    "enabled": true
   },
   {
-   "id": "wc_c56e96feb2707891",
-   "word": "владивосток",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_00ab98ed79011fd9",
    "word": "утрата",
    "category": "Нейтральные существительные",
@@ -25536,13 +25081,6 @@
    "enabled": true
   },
   {
-   "id": "wc_8f507c1e671af644",
-   "word": "венгрия",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_f4fa04fa1d0636b5",
    "word": "рецензия",
    "category": "Нейтральные существительные",
@@ -25714,13 +25252,6 @@
    "id": "wc_39bfcc04ca10caa3",
    "word": "завеса",
    "category": "Технологии и интернет",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_35bb44119620f774",
-   "word": "бомж",
-   "category": "Транспорт и город",
    "difficulty": "hard",
    "enabled": true
   },
@@ -25944,13 +25475,6 @@
   {
    "id": "wc_d6321b6dd0b3a918",
    "word": "джаз",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_77194b096e735852",
-   "word": "тайвань",
    "category": "Нейтральные существительные",
    "difficulty": "hard",
    "enabled": true
@@ -26201,13 +25725,6 @@
    "enabled": true
   },
   {
-   "id": "wc_d1589602e08854e8",
-   "word": "таллинн",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_cefddba1cdd9d9bc",
    "word": "нерешительность",
    "category": "Нейтральные существительные",
@@ -26393,13 +25910,6 @@
    "id": "wc_aba230f86ab98289",
    "word": "доцент",
    "category": "Животные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_570a1750c19f4411",
-   "word": "сеул",
-   "category": "Нейтральные существительные",
    "difficulty": "hard",
    "enabled": true
   },
@@ -26922,13 +26432,6 @@
    "enabled": true
   },
   {
-   "id": "wc_fa32ed42773d0c96",
-   "word": "минск",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_d8305491e38582cd",
    "word": "диверсант",
    "category": "Нейтральные существительные",
@@ -27323,13 +26826,6 @@
   {
    "id": "wc_63409be659a0da98",
    "word": "дань",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_cafc53da83283eca",
-   "word": "стерва",
    "category": "Нейтральные существительные",
    "difficulty": "hard",
    "enabled": true
@@ -28056,13 +27552,6 @@
    "enabled": true
   },
   {
-   "id": "wc_8c0bd568fc4e7b7d",
-   "word": "псков",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_108fbc031c0cdf66",
    "word": "дирижер",
    "category": "Нейтральные существительные",
@@ -28294,13 +27783,6 @@
    "enabled": true
   },
   {
-   "id": "wc_43aa53816900e29f",
-   "word": "жид",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_9bdd7b7d5e3297ce",
    "word": "червяк",
    "category": "Нейтральные существительные",
@@ -28492,13 +27974,6 @@
   {
    "id": "wc_bcbee9d2e77ef2a6",
    "word": "изменник",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_11b0bf2c11d231c5",
-   "word": "коминтерн",
    "category": "Нейтральные существительные",
    "difficulty": "hard",
    "enabled": true
@@ -29890,13 +29365,6 @@
    "enabled": true
   },
   {
-   "id": "wc_8537db4856563c2e",
-   "word": "пекин",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_abc11003f74fbba1",
    "word": "слизь",
    "category": "Нейтральные существительные",
@@ -30516,13 +29984,6 @@
    "id": "wc_2b539df4fed03c62",
    "word": "парашютист",
    "category": "Животные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_19bfd0b644bf74b6",
-   "word": "новосибирск",
-   "category": "Нейтральные существительные",
    "difficulty": "hard",
    "enabled": true
   },
@@ -34559,13 +34020,6 @@
    "enabled": true
   },
   {
-   "id": "wc_cfd583db09e82066",
-   "word": "пасха",
-   "category": "Нейтральные существительные",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
    "id": "wc_53f35915f14f6317",
    "word": "распорядок",
    "category": "Нейтральные существительные",
@@ -34863,13 +34317,6 @@
    "id": "wc_f9236d46222b0930",
    "word": "переработка",
    "category": "Профессии и общество",
-   "difficulty": "hard",
-   "enabled": true
-  },
-  {
-   "id": "wc_d22535b1dfde7a56",
-   "word": "иран",
-   "category": "Нейтральные существительные",
    "difficulty": "hard",
    "enabled": true
   },
