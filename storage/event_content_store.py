@@ -185,7 +185,7 @@ class EventContentStore:
         """Запись каталога (upsert по id; replace=True чистит
         записи без активных резерваций)."""
         from services import event_content
-        if game not in event_content.GAMES:
+        if not event_content.is_catalog_game(game):
             raise ValueError(f"unknown game {game!r}")
         now = datetime.now(UTC)
         inserted = updated = 0
@@ -439,7 +439,7 @@ class EventContentStore:
         транзакции (CRUD не обходит проверку дубликатов/
         анаграмм/формата). Возвращает (id, op)."""
         from services import event_content
-        if game not in event_content.GAMES:
+        if not event_content.is_catalog_game(game):
             raise ValueError(f"unknown game {game!r}")
         eid = entry.get("id")
         if not eid:
