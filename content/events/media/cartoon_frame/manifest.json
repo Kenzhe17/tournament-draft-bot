@@ -1,0 +1,1326 @@
+{
+  "schema_version": 1,
+  "game": "cartoon_frame",
+  "assets": {
+    "cf_art_snow-white_0": {
+      "file": "3066d848de640300.png",
+      "mime": "image/png",
+      "bytes": 1412,
+      "sha256": "3066d848de6403005681177d718dc65d1ceef17671cc5248742a31594f54f502",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_snow-white_1": {
+      "file": "53cd375b8e532796.png",
+      "mime": "image/png",
+      "bytes": 1978,
+      "sha256": "53cd375b8e53279620f1cdefa026f30624ada2688e88ab24987b084adc41b508",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_cinderella_0": {
+      "file": "a57a9666376cae1f.png",
+      "mime": "image/png",
+      "bytes": 1382,
+      "sha256": "a57a9666376cae1fbb825336acb904b45cfe414198f0f2f11c6ec8600b89a8b3",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_cinderella_1": {
+      "file": "6b36fb2ff77d2e5a.png",
+      "mime": "image/png",
+      "bytes": 2374,
+      "sha256": "6b36fb2ff77d2e5a378a9dad42d39b5be442d248f8be2673afc59092209e3bcb",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_sleeping-beauty_0": {
+      "file": "a476ecb82a103df9.png",
+      "mime": "image/png",
+      "bytes": 2587,
+      "sha256": "a476ecb82a103df9f58142be206cd6ec7060de12e0a7268e967f49f9266446af",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_sleeping-beauty_1": {
+      "file": "760eb5a1be071b3d.png",
+      "mime": "image/png",
+      "bytes": 1344,
+      "sha256": "760eb5a1be071b3da4c5f4e07a617984568b9e1adf751a5da71d616a3982edb2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_101-dalmatians_0": {
+      "file": "e66f038fe9455cfd.png",
+      "mime": "image/png",
+      "bytes": 1795,
+      "sha256": "e66f038fe9455cfd0341eb62360dbf7d3d1f3c806817569082c2bb04c0054339",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_101-dalmatians_1": {
+      "file": "f96a962354ac8266.png",
+      "mime": "image/png",
+      "bytes": 2740,
+      "sha256": "f96a962354ac82666a2c3b6bae6d0df44f80a20b2654e1d2ac0c9cd5184d9f2f",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_jungle-book_0": {
+      "file": "76184c27c1caf353.png",
+      "mime": "image/png",
+      "bytes": 2068,
+      "sha256": "76184c27c1caf353f17b0a5b0ac8fcc810ccc4bb76867584e0f21b768395bdee",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_jungle-book_1": {
+      "file": "525cc910d3123086.png",
+      "mime": "image/png",
+      "bytes": 1963,
+      "sha256": "525cc910d3123086f980823c995b685142542114dafc11b004a87dc2660ecc28",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_aristocats_0": {
+      "file": "55980094dc606ff9.png",
+      "mime": "image/png",
+      "bytes": 2508,
+      "sha256": "55980094dc606ff9d5e187c232c5e8111b06e40c03ac2ec08e7e587786f085db",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_aristocats_1": {
+      "file": "78434335ae45140e.png",
+      "mime": "image/png",
+      "bytes": 1949,
+      "sha256": "78434335ae45140e8ff08da2d327fffc05921fbd693fdf0d0419d6a6f989b3b8",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_winnie-the-pooh-disney_0": {
+      "file": "702622eb0a94a285.png",
+      "mime": "image/png",
+      "bytes": 1196,
+      "sha256": "702622eb0a94a285d3b3a66960998fbe769548c284e5e1f131c69c2a73dd5949",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_winnie-the-pooh-disney_1": {
+      "file": "a1ec24c559803d9e.png",
+      "mime": "image/png",
+      "bytes": 2381,
+      "sha256": "a1ec24c559803d9e23af9a20fc473594ee3617bffc63752c2a8cba7708bb2580",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_little-mermaid_0": {
+      "file": "850cda95bd506060.png",
+      "mime": "image/png",
+      "bytes": 2081,
+      "sha256": "850cda95bd5060608d398a39097b734a1645aa802b3b29d5cfba65d917228332",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_little-mermaid_1": {
+      "file": "999be73cb64213bf.png",
+      "mime": "image/png",
+      "bytes": 1617,
+      "sha256": "999be73cb64213bf454939822b26ab2e7103fe22a3949c50168c8a7c563d4050",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_beauty-beast_0": {
+      "file": "97bae0ef5fae7c9c.png",
+      "mime": "image/png",
+      "bytes": 1934,
+      "sha256": "97bae0ef5fae7c9cb4d28c4f9ccead396fc8e9b829edca7b4aa4f6dfd5d4afc0",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_beauty-beast_1": {
+      "file": "ab89b7a9c971c5a3.png",
+      "mime": "image/png",
+      "bytes": 2115,
+      "sha256": "ab89b7a9c971c5a36b46aa3259dced207c76ba690dac394edd00686f0a8c9462",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_aladdin_0": {
+      "file": "170f76553c363422.png",
+      "mime": "image/png",
+      "bytes": 2291,
+      "sha256": "170f76553c363422dba254867503bcdeb7600db6f96f974ac5a0f76b214816de",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_aladdin_1": {
+      "file": "d73e89a8cd80af19.png",
+      "mime": "image/png",
+      "bytes": 2286,
+      "sha256": "d73e89a8cd80af198d13778acfc137e0ffab5f080660e119ba7f543076d9f9d6",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_lion-king_0": {
+      "file": "7bf75b7de2b47179.png",
+      "mime": "image/png",
+      "bytes": 1699,
+      "sha256": "7bf75b7de2b4717993cb0513ad76674ab4c116ffbb8b558b78ce16d32f2f9e92",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_lion-king_1": {
+      "file": "2a07e9980c9e10f0.png",
+      "mime": "image/png",
+      "bytes": 1343,
+      "sha256": "2a07e9980c9e10f0d59228cf55eeeac82b194d615733b70dfc109e4ce3bf04e2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_mulan_0": {
+      "file": "ab2588624f615f83.png",
+      "mime": "image/png",
+      "bytes": 2416,
+      "sha256": "ab2588624f615f83e051967f0eb7e234119afe2a1f61f018431350392133b86f",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_mulan_1": {
+      "file": "0d68bfe7a7008373.png",
+      "mime": "image/png",
+      "bytes": 2261,
+      "sha256": "0d68bfe7a700837396f7b5fca747036ecbad86b98b36c345766896e17442231c",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_toy-story_0": {
+      "file": "a2231ca48fc3a122.png",
+      "mime": "image/png",
+      "bytes": 2000,
+      "sha256": "a2231ca48fc3a1220a40a1ffe5c3e0a44a20f76723faeb673947f0a487b444a8",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_toy-story_1": {
+      "file": "1e078b20a3a1a769.png",
+      "mime": "image/png",
+      "bytes": 2391,
+      "sha256": "1e078b20a3a1a769d5d9d73d62c4080dcb6a71ea550a5ac000e340125e09ba26",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_finding-nemo_0": {
+      "file": "647790da5f0c760c.png",
+      "mime": "image/png",
+      "bytes": 2223,
+      "sha256": "647790da5f0c760cba17734414b3fe41ba213117fdf93fafac5a3912d0f7e4e6",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_finding-nemo_1": {
+      "file": "6afe544e1f34a30f.png",
+      "mime": "image/png",
+      "bytes": 1788,
+      "sha256": "6afe544e1f34a30fbc35289e7974d3e6b5b6437a49355271165286bdecf7ee97",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_up_0": {
+      "file": "a69fb44c82a7c787.png",
+      "mime": "image/png",
+      "bytes": 2301,
+      "sha256": "a69fb44c82a7c78781041ce59152ae1636e80d14c48b14dc50e1f5e6a9db9c63",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_up_1": {
+      "file": "20c8584a099caf4e.png",
+      "mime": "image/png",
+      "bytes": 2175,
+      "sha256": "20c8584a099caf4e614ec1c73c3839e002022f09d0b48be155447b6fc1fa27dd",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_wall-e_0": {
+      "file": "b528af3382c68c3d.png",
+      "mime": "image/png",
+      "bytes": 2312,
+      "sha256": "b528af3382c68c3d5a68c2fbd1767af7aa55894ef7e5248981273156e12218f1",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_wall-e_1": {
+      "file": "595b0b3eb1111462.png",
+      "mime": "image/png",
+      "bytes": 1742,
+      "sha256": "595b0b3eb111146263a63bac5af167b3258e6bd5a09daf3ea7c42ceb5e9870e7",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_cars_0": {
+      "file": "2d6af0cebf8afc82.png",
+      "mime": "image/png",
+      "bytes": 1652,
+      "sha256": "2d6af0cebf8afc826f1e0e0312813397dab573419b6fec22064332fbe3df9163",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_cars_1": {
+      "file": "0f33d74311e2359c.png",
+      "mime": "image/png",
+      "bytes": 1642,
+      "sha256": "0f33d74311e2359cfe88e3464f2439fb14bd9ce1b7b03e24d450293781449282",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_frozen_0": {
+      "file": "353e096a86975e73.png",
+      "mime": "image/png",
+      "bytes": 1644,
+      "sha256": "353e096a86975e7374aebce9089504017d3b0249c59d1f434773b7ec85502173",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_frozen_1": {
+      "file": "2cf0e830d042ccbd.png",
+      "mime": "image/png",
+      "bytes": 1954,
+      "sha256": "2cf0e830d042ccbd2ddeb693428eed54650cd70b1ca832cfe033fb0cc4ae37b5",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_monsters-university_0": {
+      "file": "cb55823477196ab9.png",
+      "mime": "image/png",
+      "bytes": 1988,
+      "sha256": "cb55823477196ab950474b215f90acde9e804401575b4c882b17a31b8fcaee58",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_monsters-university_1": {
+      "file": "0e3b56993dfdf855.png",
+      "mime": "image/png",
+      "bytes": 2336,
+      "sha256": "0e3b56993dfdf8553155bd2f5e56b6736c66b277568e5e4e5d89f9065cadcd06",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_inside-out_0": {
+      "file": "8400c9c7295b1ec1.png",
+      "mime": "image/png",
+      "bytes": 2005,
+      "sha256": "8400c9c7295b1ec1c26968227dd16a21088fd02298d300a37515ba9f89013c9e",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_inside-out_1": {
+      "file": "cc80643dfc77cb56.png",
+      "mime": "image/png",
+      "bytes": 2381,
+      "sha256": "cc80643dfc77cb56d224b5a3d51075e1f11b6c7234db4d2e9fe12c4ac5c2b828",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_toy-story-3_0": {
+      "file": "73aedfd95e5d1d1e.png",
+      "mime": "image/png",
+      "bytes": 2251,
+      "sha256": "73aedfd95e5d1d1ef228d9c96627eb7c06a1af1f18a8e005b194bf0844861d9f",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_toy-story-3_1": {
+      "file": "0740bec84f762d24.png",
+      "mime": "image/png",
+      "bytes": 1989,
+      "sha256": "0740bec84f762d241d2e3f9384736e8a3f8d71c03a8ee36627cdff9713539b59",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_finding-dory_0": {
+      "file": "a8b13e6afc134dc6.png",
+      "mime": "image/png",
+      "bytes": 2562,
+      "sha256": "a8b13e6afc134dc61e23f9d83529fcc0b21327b895ba48930fe63d0cbac6d146",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_finding-dory_1": {
+      "file": "82c67645f578581a.png",
+      "mime": "image/png",
+      "bytes": 2064,
+      "sha256": "82c67645f578581a1156c299c3e12978c288463343c885e099ced15a11050769",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_zootopia_0": {
+      "file": "e41d5371166175e9.png",
+      "mime": "image/png",
+      "bytes": 2516,
+      "sha256": "e41d5371166175e91c2a21170bccaff1a7731fa86c6612712805880f13f63e9d",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_zootopia_1": {
+      "file": "3e1f1418abdcd34e.png",
+      "mime": "image/png",
+      "bytes": 1987,
+      "sha256": "3e1f1418abdcd34ef5fc4ddc30b9254d5c70846f2c497bc0b8b3795b1a9646e4",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_soul_0": {
+      "file": "85feaff6497cf4c7.png",
+      "mime": "image/png",
+      "bytes": 2166,
+      "sha256": "85feaff6497cf4c7079c02e71fbea174b9ccbb0fb988daaabcc696a7c18c625b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_soul_1": {
+      "file": "74c5913c1fc4604b.png",
+      "mime": "image/png",
+      "bytes": 1525,
+      "sha256": "74c5913c1fc4604b3b68b981fb6db826686ff47ccfc41c5f5041c2d77efa5764",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_shrek_0": {
+      "file": "5165774089902c9d.png",
+      "mime": "image/png",
+      "bytes": 1720,
+      "sha256": "5165774089902c9dc852c1192e18dcbb16583291991da113c428e38f29b6c9fd",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_shrek_1": {
+      "file": "dad54999561a2f7e.png",
+      "mime": "image/png",
+      "bytes": 1424,
+      "sha256": "dad54999561a2f7e9816892098228b75420e4ee9d1956ff963fd6eb046334636",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_madagascar_0": {
+      "file": "c164d80de2c67243.png",
+      "mime": "image/png",
+      "bytes": 2047,
+      "sha256": "c164d80de2c67243e1a1d780ee7f807e6a25f4f93da493a4c5c95112b4d44824",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_madagascar_1": {
+      "file": "030d6aa1bc417e4f.png",
+      "mime": "image/png",
+      "bytes": 1733,
+      "sha256": "030d6aa1bc417e4fc83c5553ca4ce2b758a571d4839bfff6bb9243b81473ee2a",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_kung-fu-panda_0": {
+      "file": "3bb7d6eddd202807.png",
+      "mime": "image/png",
+      "bytes": 2074,
+      "sha256": "3bb7d6eddd202807ce0d320bfe0fb33e747060e0be506a0d81d717dfcd10378e",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_kung-fu-panda_1": {
+      "file": "d9db81399fb435c4.png",
+      "mime": "image/png",
+      "bytes": 1450,
+      "sha256": "d9db81399fb435c4e6b104345645b1cf3af617b302e5599b68b95cf5dba06edc",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_how-to-train-your-dragon_0": {
+      "file": "4813eb1f79ec30b1.png",
+      "mime": "image/png",
+      "bytes": 2053,
+      "sha256": "4813eb1f79ec30b156b20633205f57dab2f76050b040a3f440213d3c9da025a1",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_how-to-train-your-dragon_1": {
+      "file": "0c29dc14b776059b.png",
+      "mime": "image/png",
+      "bytes": 1874,
+      "sha256": "0c29dc14b776059b3deb75fa0043ca6358e75c10327adbf85dfecfbae5704ec5",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_shark-tale_0": {
+      "file": "01a277d73664032a.png",
+      "mime": "image/png",
+      "bytes": 2163,
+      "sha256": "01a277d73664032ac53eb3f8ea8b99cd4a9e982d67e36d39dff9a4a07d08752c",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_shark-tale_1": {
+      "file": "b202cd35c2b2dd46.png",
+      "mime": "image/png",
+      "bytes": 2212,
+      "sha256": "b202cd35c2b2dd4619478721f45af439c0b04ea348b98ee57e91022d09679a77",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_over-the-hedge_0": {
+      "file": "53210d1e500d4859.png",
+      "mime": "image/png",
+      "bytes": 2718,
+      "sha256": "53210d1e500d485959c030c0fe82132771ee3713ecbcc5d1bef6a8cedaeda21d",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_over-the-hedge_1": {
+      "file": "466ac478b537c13d.png",
+      "mime": "image/png",
+      "bytes": 2023,
+      "sha256": "466ac478b537c13dd1a0e0fc417acc3570ed9631f7fc07ec2a5dffc064c3d32c",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_puss-in-boots_0": {
+      "file": "b86d93d9424c7b97.png",
+      "mime": "image/png",
+      "bytes": 2357,
+      "sha256": "b86d93d9424c7b979ed9bea87cb8b1d36bb34305770abf6b9b42c17cdf558204",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_puss-in-boots_1": {
+      "file": "8ea083913280daa7.png",
+      "mime": "image/png",
+      "bytes": 2438,
+      "sha256": "8ea083913280daa700ba54b9873edb310f130785e35bdfc6e4b931d55d52fa05",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_road-to-el-dorado_0": {
+      "file": "09cdfad2d4ba2e75.png",
+      "mime": "image/png",
+      "bytes": 2477,
+      "sha256": "09cdfad2d4ba2e757fd8e059ac020f06c1558d2b0f4d3f6d3af082a2cee5f49b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_road-to-el-dorado_1": {
+      "file": "0afa86eca6ce4ffd.png",
+      "mime": "image/png",
+      "bytes": 2733,
+      "sha256": "0afa86eca6ce4ffdf778a7a6f7b710b4fe4974679f7d924ed2731e6d421af30a",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_prince-of-egypt_0": {
+      "file": "a57c10d5cfc443ba.png",
+      "mime": "image/png",
+      "bytes": 1826,
+      "sha256": "a57c10d5cfc443ba289d19aefe6298e377cd157bf823f66acb81a4be627a5937",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_prince-of-egypt_1": {
+      "file": "9effed1c44d65e03.png",
+      "mime": "image/png",
+      "bytes": 2529,
+      "sha256": "9effed1c44d65e0324f69a3d604fdcdb8f0c8e7fce6d6d389255a0ad91d168f2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_spongebob_0": {
+      "file": "5ab468e10f0506cc.png",
+      "mime": "image/png",
+      "bytes": 2288,
+      "sha256": "5ab468e10f0506ccde4318dba4629bf1a4f05efbd3ff7fa385b23c9a2fe3ba06",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_spongebob_1": {
+      "file": "54d23c82468e5623.png",
+      "mime": "image/png",
+      "bytes": 2316,
+      "sha256": "54d23c82468e562341b3cc2f15de504f4c208b1c8e27ff817bceb61c842c8329",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_adventure-time_0": {
+      "file": "eaca1a6a343af7f9.png",
+      "mime": "image/png",
+      "bytes": 1877,
+      "sha256": "eaca1a6a343af7f9ef415dea7b9e2f2d6cb8f1228d2ffd7543a6a8a23663678c",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_adventure-time_1": {
+      "file": "773ddc7864307ce7.png",
+      "mime": "image/png",
+      "bytes": 2415,
+      "sha256": "773ddc7864307ce7f2752a4905a0d24591161baacbf077ab7b1a71dc9a7d256a",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_rick-and-morty_0": {
+      "file": "b4cba30f8b59096e.png",
+      "mime": "image/png",
+      "bytes": 2213,
+      "sha256": "b4cba30f8b59096ef0843a2f2354238627ccf020f779c6acf16f2aa346eca270",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_rick-and-morty_1": {
+      "file": "d8e5d89055f69f10.png",
+      "mime": "image/png",
+      "bytes": 1619,
+      "sha256": "d8e5d89055f69f10997f992a03bc0241154e13212bccb4b6a4304e643fe0fcd2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_family-guy_0": {
+      "file": "afd3e04d777fc697.png",
+      "mime": "image/png",
+      "bytes": 2228,
+      "sha256": "afd3e04d777fc69754a2ad06c7f169725b6615329aae9807cb8bef20f64762f1",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_family-guy_1": {
+      "file": "cfd4d5341674c16f.png",
+      "mime": "image/png",
+      "bytes": 1970,
+      "sha256": "cfd4d5341674c16fddc80a3a3222a5d196e0aa2f9db921b6fd4fc4fbd477d177",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_futurama_0": {
+      "file": "621b4e4fd3e8b8ef.png",
+      "mime": "image/png",
+      "bytes": 1520,
+      "sha256": "621b4e4fd3e8b8ef4b61ca4fd96ed99438ab4bd22e67373b816c649d27734df4",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_futurama_1": {
+      "file": "9c4588ba198f4c1d.png",
+      "mime": "image/png",
+      "bytes": 1689,
+      "sha256": "9c4588ba198f4c1d7b146aff7dce723164e07ce99375bea09b6699d26b677190",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_south-park_0": {
+      "file": "c12ad4c3bb9cb017.png",
+      "mime": "image/png",
+      "bytes": 2441,
+      "sha256": "c12ad4c3bb9cb017b324b29c8716bd96e0db858c7e2199d233a4999ad2195394",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_south-park_1": {
+      "file": "9c7f755bc11ad68d.png",
+      "mime": "image/png",
+      "bytes": 2117,
+      "sha256": "9c7f755bc11ad68dd157889e3751ff1690de878a41ef01b306f111c82a28033e",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_simpsons_0": {
+      "file": "e4392f75f09b755d.png",
+      "mime": "image/png",
+      "bytes": 2132,
+      "sha256": "e4392f75f09b755d4c7b95c178dc7d8d7ceeae5fddf9ab8d6bad018ffc6ee460",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_simpsons_1": {
+      "file": "ff81d498cc4df88d.png",
+      "mime": "image/png",
+      "bytes": 1411,
+      "sha256": "ff81d498cc4df88d197212c5e1daa15a188919a5e51708ce22dc791ca21ba0a7",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_mlp-fiendship_0": {
+      "file": "0a6eb3955a2afe8c.png",
+      "mime": "image/png",
+      "bytes": 1952,
+      "sha256": "0a6eb3955a2afe8c06a4cfda3f6254627d2ca98cc85ae9aedaac07c25600ba45",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_mlp-fiendship_1": {
+      "file": "4dfd2fa1b78f4319.png",
+      "mime": "image/png",
+      "bytes": 1577,
+      "sha256": "4dfd2fa1b78f431966643aedcac71e37ab47d86af514cdff74fbafb9d001d68b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_phineas-and-ferb_0": {
+      "file": "66f86a444e98a0b8.png",
+      "mime": "image/png",
+      "bytes": 2498,
+      "sha256": "66f86a444e98a0b8134adfc013c3a10fe6173b66fee794d31da54d77ee4b08d2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_phineas-and-ferb_1": {
+      "file": "906a0a3e55704982.png",
+      "mime": "image/png",
+      "bytes": 2589,
+      "sha256": "906a0a3e557049820254574bf19656bb7ad3e20484fe84391e4c20b6a26617ca",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_amazing-world-of-gumball_0": {
+      "file": "04b59c313f9fc5bb.png",
+      "mime": "image/png",
+      "bytes": 2023,
+      "sha256": "04b59c313f9fc5bb26d110666e29ab1584bc2d5c5838d592cf8561862d5ebe1d",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_amazing-world-of-gumball_1": {
+      "file": "0b46dd3361c106ab.png",
+      "mime": "image/png",
+      "bytes": 2247,
+      "sha256": "0b46dd3361c106ab50949d4c1cc85dbd51b7145c2e3a0eab0805a9cdb696596b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_nu-pogodi_0": {
+      "file": "10f0df888001d8ba.png",
+      "mime": "image/png",
+      "bytes": 2075,
+      "sha256": "10f0df888001d8ba4a7808d691181421479cb331fe94ab8bd8989e47787ea20c",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_nu-pogodi_1": {
+      "file": "96dd783422ffdc2c.png",
+      "mime": "image/png",
+      "bytes": 2227,
+      "sha256": "96dd783422ffdc2c3a867cb0d85ea6d03955f8d2ee6419f30882e2914075112b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_crocodile-gena_0": {
+      "file": "86fceb58b5176900.png",
+      "mime": "image/png",
+      "bytes": 2203,
+      "sha256": "86fceb58b5176900f0da4c53d19d4f3643b16305b29196f85f40e405f55c9e89",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_crocodile-gena_1": {
+      "file": "94c794f8cb33b99e.png",
+      "mime": "image/png",
+      "bytes": 1803,
+      "sha256": "94c794f8cb33b99e843b519baaf8c9913b0cff2e184b4f080cc0316aa30098dd",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_tryam-zdravstvuyte_0": {
+      "file": "f7631aa70366a794.png",
+      "mime": "image/png",
+      "bytes": 1968,
+      "sha256": "f7631aa70366a79496eb284a9c1054d305f872e7e10f379442ddf1329eaf4d47",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_tryam-zdravstvuyte_1": {
+      "file": "52a315bd861adbb3.png",
+      "mime": "image/png",
+      "bytes": 2332,
+      "sha256": "52a315bd861adbb39c4c912a54be57484dda5ec4e27ab91ce221958792fa606b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_kot-leopold_0": {
+      "file": "1cf724158d08a417.png",
+      "mime": "image/png",
+      "bytes": 1363,
+      "sha256": "1cf724158d08a417e2c3248cc69928ee3113769a25dcf03c82fc995aa5628eae",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_kot-leopold_1": {
+      "file": "40e1dd6b50fa45a7.png",
+      "mime": "image/png",
+      "bytes": 2271,
+      "sha256": "40e1dd6b50fa45a7173128ea1b044519fa6eb8b84cb844d91ebb482ea3261930",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_troe-iz-prostokvashino_0": {
+      "file": "05d6ca04e2fbcdff.png",
+      "mime": "image/png",
+      "bytes": 1597,
+      "sha256": "05d6ca04e2fbcdffeac1d08a33db6f307aa19859af6f3995ffb73c88af40f4b1",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_troe-iz-prostokvashino_1": {
+      "file": "eb56f904f246d7ca.png",
+      "mime": "image/png",
+      "bytes": 2035,
+      "sha256": "eb56f904f246d7ca398bb0b514fa02ede2701bba51880ad0b30d4b87ca30f9c7",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_masha-and-the-bear_0": {
+      "file": "4e24d72ea33944ed.png",
+      "mime": "image/png",
+      "bytes": 1766,
+      "sha256": "4e24d72ea33944ed4f77c8a3a2a8814e580c89bc8b6f2c42c02ad30bb35e46ba",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_masha-and-the-bear_1": {
+      "file": "69949f7a9909e0b9.png",
+      "mime": "image/png",
+      "bytes": 1727,
+      "sha256": "69949f7a9909e0b96c73238f603cf6716596727d0d1be464d45e7037f38c98b1",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_fixies_0": {
+      "file": "42ee26daa779880d.png",
+      "mime": "image/png",
+      "bytes": 1892,
+      "sha256": "42ee26daa779880d1eee0a9de97489cefc44d628512d49237c80d244fc2a7af2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_fixies_1": {
+      "file": "5cdf590cccc5b263.png",
+      "mime": "image/png",
+      "bytes": 2269,
+      "sha256": "5cdf590cccc5b2633482fd608011b136f2a63886b80f20cd6bb3bbb65e23c366",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_smeshariki_0": {
+      "file": "cfe6e7a990ca9135.png",
+      "mime": "image/png",
+      "bytes": 1995,
+      "sha256": "cfe6e7a990ca9135285bac83a15f09e6a146fcda43b07f348419fec75d3c47a9",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_smeshariki_1": {
+      "file": "04396254b7340db0.png",
+      "mime": "image/png",
+      "bytes": 1717,
+      "sha256": "04396254b7340db08a7df788d3f4c1e60f5dac108d21bb7732c212112ef6c886",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_luntik_0": {
+      "file": "ba452cd2f08b6831.png",
+      "mime": "image/png",
+      "bytes": 2111,
+      "sha256": "ba452cd2f08b68319288d9af7c07489b8f22eb0b9996da146f00aaa71efd1fc8",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_luntik_1": {
+      "file": "3eab31ed2ed1af87.png",
+      "mime": "image/png",
+      "bytes": 1890,
+      "sha256": "3eab31ed2ed1af870669869b0e1decda9b2a26d2422c2d602c914c910cc03492",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_barboshki_0": {
+      "file": "86681a3af975716c.png",
+      "mime": "image/png",
+      "bytes": 2148,
+      "sha256": "86681a3af975716c6ae55c39bef239c2fde821112d8076bf86d8a2d4064b70e7",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_barboshki_1": {
+      "file": "48774aa17a8404f0.png",
+      "mime": "image/png",
+      "bytes": 1065,
+      "sha256": "48774aa17a8404f0417dbed300433b900415085d95224f6272622a63f49597ca",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_belka-i-strelka_0": {
+      "file": "a33aced0d4f2cea8.png",
+      "mime": "image/png",
+      "bytes": 2573,
+      "sha256": "a33aced0d4f2cea8af9592cca2e8815f409d5e2dec8cb0e9666c7c50b2733c92",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_belka-i-strelka_1": {
+      "file": "704506c71ee23518.png",
+      "mime": "image/png",
+      "bytes": 2497,
+      "sha256": "704506c71ee23518cc52ea978d9526d338549263b79a4d327817bb5f89fffdba",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_wallace-and-gromit_0": {
+      "file": "c3db5052bf401831.png",
+      "mime": "image/png",
+      "bytes": 2176,
+      "sha256": "c3db5052bf4018311392b1657173c723f90987dc9ee06def6da020000790f063",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_wallace-and-gromit_1": {
+      "file": "513fd989c63420ee.png",
+      "mime": "image/png",
+      "bytes": 2398,
+      "sha256": "513fd989c63420ee767a581837f9551f30fec61111b2d166f0ff995d8c89f2eb",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_chicken-run_0": {
+      "file": "77a9e92362b5061f.png",
+      "mime": "image/png",
+      "bytes": 2504,
+      "sha256": "77a9e92362b5061f023ee30d75daa8dfb85653890ce464e09037ba1d2493a5d7",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_chicken-run_1": {
+      "file": "e0603211988f2fb0.png",
+      "mime": "image/png",
+      "bytes": 1713,
+      "sha256": "e0603211988f2fb07f8adaf9e3d272f5d596ab12c4ff1b7fb397ffa6459c94ab",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_shaun-the-sheep_0": {
+      "file": "4e09d37c502cb27a.png",
+      "mime": "image/png",
+      "bytes": 2172,
+      "sha256": "4e09d37c502cb27abb2bc183fe7a516c8f10e298feaa66c177c2b25bdbd32dc2",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_shaun-the-sheep_1": {
+      "file": "d4bb7ed450684736.png",
+      "mime": "image/png",
+      "bytes": 1701,
+      "sha256": "d4bb7ed450684736735858abf785e541be7b3bf446bb641ee77517b4cb45a88c",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_asterix-gaulois_0": {
+      "file": "0f33bcfa4a71f179.png",
+      "mime": "image/png",
+      "bytes": 2150,
+      "sha256": "0f33bcfa4a71f17952d2f029d7f972767d0a39fc78ab35188dda7c7f5fc98f39",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_asterix-gaulois_1": {
+      "file": "ffa1e942d61d9c9f.png",
+      "mime": "image/png",
+      "bytes": 2462,
+      "sha256": "ffa1e942d61d9c9f30a74daf7223410c07bb6d7580478f5c679e301d09a72a6b",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_lego-movie_0": {
+      "file": "b0ea28096e4b7de3.png",
+      "mime": "image/png",
+      "bytes": 2033,
+      "sha256": "b0ea28096e4b7de382783c33863ebbcdae37ccc33a41db860a2be951d9da435e",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_lego-movie_1": {
+      "file": "defac0eb92bd6861.png",
+      "mime": "image/png",
+      "bytes": 2454,
+      "sha256": "defac0eb92bd6861a66da629bc6111d92ded4d4af6adffee22214b2cfa78a942",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_ivan-tsarevich_0": {
+      "file": "cb0f8ceac9c911d8.png",
+      "mime": "image/png",
+      "bytes": 1721,
+      "sha256": "cb0f8ceac9c911d88211941162b1bbf5d6e675812300981862d055b2032a33e0",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    },
+    "cf_art_ivan-tsarevich_1": {
+      "file": "6167e4d85122c45c.png",
+      "mime": "image/png",
+      "bytes": 2143,
+      "sha256": "6167e4d85122c45c5e843d1eeda6c8fe1474313634d83492685f40636c51da2d",
+      "rights": {
+        "source": "project-original fixture generator (tools/build_cartoon_frame_catalog.py)",
+        "license": "project-original placeholder — NOT the actual film frame",
+        "owner": "r!z3 events"
+      }
+    }
+  }
+}
