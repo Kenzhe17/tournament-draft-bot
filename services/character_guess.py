@@ -26,7 +26,7 @@ DURATION = 30
 SLOWMODE = 5
 INPUT_MODE = "chat_message"
 SCHEMA_VERSION = 1
-CONTENT_VERSION = "2026-11-30.1"
+CONTENT_VERSION = "2026-12-01.1"
 LOCALE = "ru"
 
 MEDIA_TYPES = ("film", "series", "anime", "cartoon", "game")
@@ -65,6 +65,7 @@ CATALOG_PATH = (
     / "content" / "events" / "character_guess.json"
 )
 _ID_RE = re.compile(r"^cg_[a-f0-9]{16}$")
+_WORK_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,60}$")
 _UNSAFE_RE = re.compile(r"<@|@everyone|@here|```")
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 
@@ -239,6 +240,11 @@ def validate_catalog(data: Any) -> list[str]:
         elif e.get("category") != e.get("media_type"):
             errors.append(tag + ": category must equal media_type")
 
+        work_id = e.get("work_id")
+        if not isinstance(work_id, str) \
+                or not _WORK_ID_RE.fullmatch(work_id):
+            errors.append(tag + ": invalid work_id")
+
         if e.get("difficulty") not in DIFFICULTIES:
             errors.append(tag + ": invalid difficulty")
         else:
@@ -355,6 +361,7 @@ def make_config(entry: dict[str, Any]) -> dict[str, Any]:
         "content_difficulty": str(entry.get("difficulty") or ""),
         "content_category": str(entry.get("category") or ""),
         "content_character_key": str(entry.get("character_key") or ""),
+        "work_id": str(entry.get("work_id") or ""),
         "media_type": str(entry.get("media_type") or ""),
         "franchise": str(entry.get("franchise") or ""),
         "hint_type": str(entry.get("hint_type") or "text"),

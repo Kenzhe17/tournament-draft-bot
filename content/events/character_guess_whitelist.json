@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "game": "character_guess",
+  "locale": "ru",
+  "content_version": "2026-12-01.1",
+  "audience": "KZ 14-22 RU/KK Discord Free Fire community",
+  "works": [
+    {
+      "work_id": "super_mario",
+      "title": "Super Mario",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_super_mario"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "minecraft",
+      "title": "Minecraft",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_minecraft"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "brawl_stars",
+      "title": "Brawl Stars",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_brawl_stars"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "free_fire",
+      "title": "Free Fire",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_free_fire"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "dragon_ball",
+      "title": "Жемчуг дракона",
+      "media_type": "anime",
+      "entries": 1,
+      "canonical_sources": [
+        "official_dragon_ball"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "one_piece",
+      "title": "Ван Пис",
+      "media_type": "anime",
+      "entries": 2,
+      "canonical_sources": [
+        "official_one_piece"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "naruto",
+      "title": "Наруто",
+      "media_type": "anime",
+      "entries": 1,
+      "canonical_sources": [
+        "official_naruto"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "one_punch_man",
+      "title": "Ванпанчмен",
+      "media_type": "anime",
+      "entries": 1,
+      "canonical_sources": [
+        "official_one_punch_man"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "disney",
+      "title": "Disney",
+      "media_type": "cartoon",
+      "entries": 1,
+      "canonical_sources": [
+        "official_disney"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "spongebob",
+      "title": "Губка Боб",
+      "media_type": "cartoon",
+      "entries": 1,
+      "canonical_sources": [
+        "official_spongebob"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "scooby_doo",
+      "title": "Скуби-Ду",
+      "media_type": "cartoon",
+      "entries": 1,
+      "canonical_sources": [
+        "official_scooby_doo"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "the_simpsons",
+      "title": "Симпсоны",
+      "media_type": "cartoon",
+      "entries": 1,
+      "canonical_sources": [
+        "official_the_simpsons"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "looney_tunes",
+      "title": "Looney Tunes",
+      "media_type": "cartoon",
+      "entries": 1,
+      "canonical_sources": [
+        "official_looney_tunes"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "tom_and_jerry",
+      "title": "Том и Джерри",
+      "media_type": "cartoon",
+      "entries": 1,
+      "canonical_sources": [
+        "official_tom_and_jerry"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "harry_potter",
+      "title": "Гарри Поттер",
+      "media_type": "film",
+      "entries": 2,
+      "canonical_sources": [
+        "official_harry_potter"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "spider_man",
+      "title": "Человек-паук",
+      "media_type": "film",
+      "entries": 1,
+      "canonical_sources": [
+        "official_spider_man"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "star_wars",
+      "title": "Звёздные войны",
+      "media_type": "film",
+      "entries": 1,
+      "canonical_sources": [
+        "official_star_wars"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "demon_slayer",
+      "title": "Клинок, рассекающий демонов",
+      "media_type": "anime",
+      "entries": 1,
+      "canonical_sources": [
+        "official_demon_slayer"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "halo",
+      "title": "Halo",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_halo"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "tomb_raider",
+      "title": "Tomb Raider",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_tomb_raider"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "uncharted",
+      "title": "Uncharted",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_uncharted"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "the_witcher",
+      "title": "Ведьмак",
+      "media_type": "game",
+      "entries": 1,
+      "canonical_sources": [
+        "official_the_witcher"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "wednesday",
+      "title": "Уэнсдей",
+      "media_type": "series",
+      "entries": 1,
+      "canonical_sources": [
+        "official_wednesday"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "stranger_things",
+      "title": "Очень странные дела",
+      "media_type": "series",
+      "entries": 1,
+      "canonical_sources": [
+        "official_stranger_things"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "money_heist",
+      "title": "Бумажный дом",
+      "media_type": "series",
+      "entries": 1,
+      "canonical_sources": [
+        "official_money_heist"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "jujutsu_kaisen",
+      "title": "Магическая битва",
+      "media_type": "anime",
+      "entries": 1,
+      "canonical_sources": [
+        "official_jujutsu_kaisen"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "my_hero_academia",
+      "title": "Моя геройская академия",
+      "media_type": "anime",
+      "entries": 1,
+      "canonical_sources": [
+        "official_my_hero_academia"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    },
+    {
+      "work_id": "squid_game",
+      "title": "Игра в кальмара",
+      "media_type": "series",
+      "entries": 1,
+      "canonical_sources": [
+        "official_squid_game"
+      ],
+      "license_policy": "text_clues_only_until_licensed_media"
+    }
+  ]
+}

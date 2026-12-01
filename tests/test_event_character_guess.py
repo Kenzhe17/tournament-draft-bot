@@ -54,9 +54,11 @@ class CharacterGuessSpecTests(unittest.TestCase):
         self.assertEqual(self.spec.catalog.validate(self.catalog), [])
         self.assertEqual(self.spec.catalog.bundled_version(),
                          self.catalog["content_version"])
-        self.assertEqual(len(self.catalog["entries"]), 250)
+        self.assertEqual(len(self.catalog["entries"]), 30)
         stats = cg.catalog_stats()
-        self.assertEqual(stats["characters"], 125)
+        self.assertEqual(stats["characters"], 30)
+        self.assertEqual(stats["by_difficulty"],
+                         {"easy": 18, "medium": 9, "hard": 3})
 
     def test_make_config_and_public_payload_no_leak(self):
         cfg = self.cfg
@@ -75,7 +77,8 @@ class CharacterGuessSpecTests(unittest.TestCase):
         self.assertEqual(payload["rows"], [])
 
     def test_make_config_requires_catalog_fields(self):
-        for missing in ("answer", "accepted", "question", "franchise"):
+        for missing in ("answer", "accepted", "question", "franchise",
+                        "work_id"):
             bad = copy.deepcopy(self.entry)
             bad.pop(missing)
             with self.assertRaises(ValueError):

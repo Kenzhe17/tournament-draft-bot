@@ -13,8 +13,8 @@ class CharacterGuessCatalogTests(unittest.TestCase):
 
     def test_catalog_shape_and_volume(self):
         self.assertEqual(cg.validate_catalog(self.data), [])
-        self.assertEqual(len(self.entries), 250)
-        self.assertEqual(len({e["character_key"] for e in self.entries}), 125)
+        self.assertEqual(len(self.entries), 30)
+        self.assertEqual(len({e["character_key"] for e in self.entries}), 30)
         self.assertTrue(all(e["enabled"] for e in self.entries))
         self.assertEqual(
             {e["media_type"] for e in self.entries}, set(cg.MEDIA_TYPES))
@@ -27,9 +27,9 @@ class CharacterGuessCatalogTests(unittest.TestCase):
 
     def test_stats(self):
         stats = cg.catalog_stats()
-        self.assertEqual(stats["entries"], 250)
-        self.assertEqual(stats["characters"], 125)
-        self.assertEqual(sum(stats["by_media_type"].values()), 250)
+        self.assertEqual(stats["entries"], 30)
+        self.assertEqual(stats["characters"], 30)
+        self.assertEqual(sum(stats["by_media_type"].values()), 30)
 
     def test_all_accepted_answers(self):
         for entry in self.entries:
@@ -122,7 +122,7 @@ class CharacterGuessCatalogTests(unittest.TestCase):
         self.assertEqual(spec["duration_seconds"], 30)
         self.assertTrue(spec["capabilities"]["chat_answers"])
         self.assertFalse(spec["capabilities"]["media_assets"])
-        self.assertEqual(spec["content"]["bundled_entries"], 250)
+        self.assertEqual(spec["content"]["bundled_entries"], 30)
 
     def test_invalid_catalog_mutations(self):
         cases = []

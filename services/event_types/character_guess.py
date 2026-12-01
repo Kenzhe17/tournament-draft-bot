@@ -106,7 +106,7 @@ def make_config(prize: Mapping[str, Any], settings: Mapping[str, Any],
     отвергается (fail-closed)."""
     entry = dict(content or {})
     required = ("question", "answer", "accepted", "franchise",
-                "media_type", "hint_type")
+                "media_type", "hint_type", "work_id")
     missing = [k for k in required if entry.get(k) in (None, "", [])]
     if missing:
         raise ValueError(
@@ -234,9 +234,9 @@ SPEC = GameSpec(
         bundled=bundled_catalog,
         bundled_version=bundled_version,
         entry_fields=("answer", "accepted", "franchise", "media_type",
-                      "question", "hint_type", "explanation"),
+                      "work_id", "question", "hint_type", "explanation"),
         required_fields=("answer", "accepted", "franchise",
-                         "media_type", "question", "hint_type"),
+                         "media_type", "work_id", "question", "hint_type"),
         locale=LOCALE,
     ),
     make_config=make_config,

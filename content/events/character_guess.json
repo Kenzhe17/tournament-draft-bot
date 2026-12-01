@@ -1,2760 +1,105 @@
 {
   "schema_version": 1,
-  "content_version": "2026-11-30.1",
+  "content_version": "2026-12-01.1",
   "locale": "ru",
   "game": "character_guess",
   "entries": [
     {
-      "id": "cg_6f8e14f542ffcd87",
-      "character_key": "люк скайуокер|звездные войны",
-      "answer": "Люк Скайуокер",
+      "id": "cg_f56fc05edffb0b16",
+      "character_key": "марио|super mario",
+      "work_id": "super_mario",
+      "answer": "Марио",
       "accepted": [
-        "Люк Скайуокер",
-        "Luke Skywalker",
-        "Лукас Скайуокер",
-        "Люк"
+        "Марио",
+        "Mario"
       ],
-      "franchise": "Звёздные войны",
-      "media_type": "film",
-      "category": "film",
+      "franchise": "Super Mario",
+      "media_type": "game",
+      "category": "game",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Джедай с Татуина, сын сенатора и пасечницы.",
-      "explanation": "Канонический персонаж фильм «Звёздные войны».",
+      "question": "Сантехник в красной кепке, прыгающий по трубам и грибам.",
+      "explanation": "Канонический персонаж видеоигра «Super Mario».",
       "source_refs": [
-        "official_star_wars"
+        "work:super_mario"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_6cbbd813c7456695",
-      "character_key": "люк скайуокер|звездные войны",
-      "answer": "Люк Скайуокер",
+      "id": "cg_5c6912adeaac4901",
+      "character_key": "стив|minecraft",
+      "work_id": "minecraft",
+      "answer": "Стив",
       "accepted": [
-        "Люк Скайуокер",
-        "Luke Skywalker",
-        "Лукас Скайуокер",
-        "Люк"
+        "Стив",
+        "Steve"
       ],
-      "franchise": "Звёздные войны",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Ученик Йоды и приёмный сын старого рыцаря-джедая.",
-      "explanation": "Канонический персонаж фильм «Звёздные войны».",
-      "source_refs": [
-        "official_star_wars"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_7e90a56f1902f838",
-      "character_key": "лея органа|звездные войны",
-      "answer": "Лея Органа",
-      "accepted": [
-        "Лея Органа",
-        "Leia Organa",
-        "Принцесса Лея",
-        "Лея"
-      ],
-      "franchise": "Звёздные войны",
-      "media_type": "film",
-      "category": "film",
+      "franchise": "Minecraft",
+      "media_type": "game",
+      "category": "game",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Принцесса Алдераана, сестра-близнец будущего повелителя тьмы.",
-      "explanation": "Канонический персонаж фильм «Звёздные войны».",
+      "question": "Блоковый герой с киркой и квадратной голубой рубашкой.",
+      "explanation": "Канонический персонаж видеоигра «Minecraft».",
       "source_refs": [
-        "official_star_wars"
+        "work:minecraft"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_5154d894fbd38aeb",
-      "character_key": "лея органа|звездные войны",
-      "answer": "Лея Органа",
+      "id": "cg_5e6a03829c01704b",
+      "character_key": "шелли|brawl stars",
+      "work_id": "brawl_stars",
+      "answer": "Шелли",
       "accepted": [
-        "Лея Органа",
-        "Leia Organa",
-        "Принцесса Лея",
-        "Лея"
+        "Шелли",
+        "Shelly"
       ],
-      "franchise": "Звёздные войны",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лидер повстанцев, позже сенатор и мать наследника.",
-      "explanation": "Канонический персонаж фильм «Звёздные войны».",
-      "source_refs": [
-        "official_star_wars"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_349be0c357fe5d9c",
-      "character_key": "энакин скайуокер|звездные войны",
-      "answer": "Энакин Скайуокер",
-      "accepted": [
-        "Энакин Скайуокер",
-        "Anakin Skywalker",
-        "Анакин Скайуокер",
-        "Энакин"
-      ],
-      "franchise": "Звёздные войны",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Избранный джедай, проданный в рабство и падший в тёмную сторону.",
-      "explanation": "Канонический персонаж фильм «Звёздные войны».",
-      "source_refs": [
-        "official_star_wars"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_31ae50586650f2b5",
-      "character_key": "энакин скайуокер|звездные войны",
-      "answer": "Энакин Скайуокер",
-      "accepted": [
-        "Энакин Скайуокер",
-        "Anakin Skywalker",
-        "Анакин Скайуокер",
-        "Энакин"
-      ],
-      "franchise": "Звёздные войны",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Молодой герой с песчаных планет, ставший символом падения и искупления.",
-      "explanation": "Канонический персонаж фильм «Звёздные войны».",
-      "source_refs": [
-        "official_star_wars"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_19298f92bf6f5c06",
-      "character_key": "гарри поттер|гарри поттер",
-      "answer": "Гарри Поттер",
-      "accepted": [
-        "Гарри Поттер",
-        "Harry Potter",
-        "Поттер"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
+      "franchise": "Brawl Stars",
+      "media_type": "game",
+      "category": "game",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Очкастый мальчик со шрамом молнии, получивший письмо из Хогвартса.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
+      "question": "Ковбойша с дробовиком и минами из аркадного шутера.",
+      "explanation": "Канонический персонаж видеоигра «Brawl Stars».",
       "source_refs": [
-        "official_wizarding_world"
+        "work:brawl_stars"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_bfb8353200253e8e",
-      "character_key": "гарри поттер|гарри поттер",
-      "answer": "Гарри Поттер",
+      "id": "cg_06f1e5ea53d5bf9a",
+      "character_key": "алок|free fire",
+      "work_id": "free_fire",
+      "answer": "Алок",
       "accepted": [
-        "Гарри Поттер",
-        "Harry Potter",
-        "Поттер"
+        "Алок",
+        "Alok"
       ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
+      "franchise": "Free Fire",
+      "media_type": "game",
+      "category": "game",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Сын погибших волшебников, выбравший путь героя и дружбы.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
+      "question": "Герой королевской битвы, усиливающий команду звуком.",
+      "explanation": "Канонический персонаж видеоигра «Free Fire».",
       "source_refs": [
-        "official_wizarding_world"
+        "work:free_fire"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_1f65135d6c030ada",
-      "character_key": "гермиона грейнджер|гарри поттер",
-      "answer": "Гермиона Грейнджер",
-      "accepted": [
-        "Гермиона Грейнджер",
-        "Hermione Granger",
-        "Гермиона"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Эрудитка-мисс Грейнджер, чья память и логика спасали друзей не раз.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d95d932578ebea4b",
-      "character_key": "гермиона грейнджер|гарри поттер",
-      "answer": "Гермиона Грейнджер",
-      "accepted": [
-        "Гермиона Грейнджер",
-        "Hermione Granger",
-        "Гермиона"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Будущая профессор РАВНО, мастер заклинаний времени и политики.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_212685b400ad1d88",
-      "character_key": "рон уизли|гарри поттер",
-      "answer": "Рон Уизли",
-      "accepted": [
-        "Рон Уизли",
-        "Ron Weasley",
-        "Рон"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Рыжий друг Гарри, чья верность важнее магии.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b7936b37a4bfae83",
-      "character_key": "рон уизли|гарри поттер",
-      "answer": "Рон Уизли",
-      "accepted": [
-        "Рон Уизли",
-        "Ron Weasley",
-        "Рон"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Старший сын большого семейства Уизли и эксперт по шахматам.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_bef2e92c8ac9efc1",
-      "character_key": "альбус дамблдор|гарри поттер",
-      "answer": "Альбус Дамблдор",
-      "accepted": [
-        "Альбус Дамблдор",
-        "Albus Dumbledore",
-        "Дамблдор",
-        "Профессор Дамблдор"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Белокурый директор Хогвартса, самый могущественный волшебник своей эпохи.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_7eaa4f16d2836558",
-      "character_key": "альбус дамблдор|гарри поттер",
-      "answer": "Альбус Дамблдор",
-      "accepted": [
-        "Альбус Дамблдор",
-        "Albus Dumbledore",
-        "Дамблдор",
-        "Профессор Дамблдор"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Основатель ордена и хранитель камня воскрешения.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3610ac7c65039bd3",
-      "character_key": "северус снейп|гарри поттер",
-      "answer": "Северус Снейп",
-      "accepted": [
-        "Северус Снейп",
-        "Severus Snape",
-        "Снейп"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Зельевар и преподаватель зелий с репутацией врага Гарри.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a85d8276d93126ba",
-      "character_key": "северус снейп|гарри поттер",
-      "answer": "Северус Снейп",
-      "accepted": [
-        "Северус Снейп",
-        "Severus Snape",
-        "Снейп"
-      ],
-      "franchise": "Гарри Поттер",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Мастер зельеварения, чьи поступки десятилетиями читались двояко.",
-      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
-      "source_refs": [
-        "official_wizarding_world"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2571d46e9fe8d8e0",
-      "character_key": "гэндальф|властелин колец",
-      "answer": "Гэндальф",
-      "accepted": [
-        "Гэндальф",
-        "Gandalf",
-        "Митрандир",
-        "Гэндальф Серый",
-        "Gandalf the Grey"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Серый маг-странник, проводник хоббитов и враг огненного владыки.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_eed0ed3314389efb",
-      "character_key": "гэндальф|властелин колец",
-      "answer": "Гэндальф",
-      "accepted": [
-        "Гэндальф",
-        "Gandalf",
-        "Митрандир",
-        "Гэндальф Серый",
-        "Gandalf the Grey"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Майя в форме волшебника, вернувшийся к жизни после падения с моста.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_4e66c1f62a07a1f4",
-      "character_key": "фродо бэггинс|властелин колец",
-      "answer": "Фродо Бэггинс",
-      "accepted": [
-        "Фродо Бэггинс",
-        "Frodo Baggins",
-        "Фродо",
-        "Фродо Бэггин"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Хоббит с Кольцом, нёсшим его к огню Роковой горы.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_dc0f6c8699e74d18",
-      "character_key": "фродо бэггинс|властелин колец",
-      "answer": "Фродо Бэггинс",
-      "accepted": [
-        "Фродо Бэггинс",
-        "Frodo Baggins",
-        "Фродо",
-        "Фродо Бэггин"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Племянник Бильбо, добровольно взявший груз прошлого на плечи.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_05fc6d1bdace9b0b",
-      "character_key": "арагорн|властелин колец",
-      "answer": "Арагорн",
-      "accepted": [
-        "Арагорн",
-        "Aragorn",
-        "Страйдер",
-        "Aragorn II",
-        "Арагорн II"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Следопыт из Северян, позже коронованный король возвращённых людей.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2d35e87c1c9a75d7",
-      "character_key": "арагорн|властелин колец",
-      "answer": "Арагорн",
-      "accepted": [
-        "Арагорн",
-        "Aragorn",
-        "Страйдер",
-        "Aragorn II",
-        "Арагорн II"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наследник Исилдура, странствующий под именем Следопыта.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9b43518af2532ff2",
-      "character_key": "леголас|властелин колец",
-      "answer": "Леголас",
-      "accepted": [
-        "Леголас",
-        "Legolas",
-        "Леголас Гринлист"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Эльф-лучник из леса, чьи глаза видели врагов издалека.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b321b1e893df7ad7",
-      "character_key": "леголас|властелин колец",
-      "answer": "Леголас",
-      "accepted": [
-        "Леголас",
-        "Legolas",
-        "Леголас Гринлист"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сын Трандуила, верный спутник хранителя Кольца.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8c7ba268ee8f530c",
-      "character_key": "голлум|властелин колец",
-      "answer": "Голлум",
-      "accepted": [
-        "Голлум",
-        "Gollum",
-        "Смеагол",
-        "Sméagol"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Склочник из подземелий, одержимый Кольцом и разделённый надвое.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b870999c52f00434",
-      "character_key": "голлум|властелин колец",
-      "answer": "Голлум",
-      "accepted": [
-        "Голлум",
-        "Gollum",
-        "Смеагол",
-        "Sméagol"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывший хоббит, потерявший имя и ставший тенью Кольца.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b64a5126d9044546",
-      "character_key": "сэмвайз гэмджи|властелин колец",
-      "answer": "Сэмвайз Гэмджи",
-      "accepted": [
-        "Сэмвайз Гэмджи",
-        "Samwise Gamgee",
-        "Сэмвайз",
-        "Sam",
-        "Гэмджи"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Верный садовник, нёсший друга и Кольцо до самого конца.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ef02f4bda8a2c906",
-      "character_key": "сэмвайз гэмджи|властелин колец",
-      "answer": "Сэмвайз Гэмджи",
-      "accepted": [
-        "Сэмвайз Гэмджи",
-        "Samwise Gamgee",
-        "Сэмвайз",
-        "Sam",
-        "Гэмджи"
-      ],
-      "franchise": "Властелин колец",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Верный помощник Бэггинса, ставший свидетелем конца Третьей эпохи.",
-      "explanation": "Канонический персонаж фильм «Властелин колец».",
-      "source_refs": [
-        "official_lotr"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ecdda42d92ea19c1",
-      "character_key": "джеймс бонд|джеймс бонд",
-      "answer": "Джеймс Бонд",
-      "accepted": [
-        "Джеймс Бонд",
-        "James Bond",
-        "007",
-        "Бонд",
-        "Агент 007"
-      ],
-      "franchise": "Джеймс Бонд",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Британский агент с номером 00 и безупречным вкусом в автомобилях.",
-      "explanation": "Канонический персонаж фильм «Джеймс Бонд».",
-      "source_refs": [
-        "official_james_bond"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_bf240eb5c39f5efc",
-      "character_key": "джеймс бонд|джеймс бонд",
-      "answer": "Джеймс Бонд",
-      "accepted": [
-        "Джеймс Бонд",
-        "James Bond",
-        "007",
-        "Бонд",
-        "Агент 007"
-      ],
-      "franchise": "Джеймс Бонд",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Герой шпионских фильмов, чья лицензия на убийство не вызывает сомнений.",
-      "explanation": "Канонический персонаж фильм «Джеймс Бонд».",
-      "source_refs": [
-        "official_james_bond"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b2e3309b390f14b3",
-      "character_key": "индиана джонс|индиана джонс",
-      "answer": "Индиана Джонс",
-      "accepted": [
-        "Индиана Джонс",
-        "Indiana Jones",
-        "Генри Джонс"
-      ],
-      "franchise": "Индиана Джонс",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Археолог в шляпе и кнуте, ищущий реликвии и боящийся змей.",
-      "explanation": "Канонический персонаж фильм «Индиана Джонс».",
-      "source_refs": [
-        "official_indiana_jones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5fb14f2cf0acd05d",
-      "character_key": "индиана джонс|индиана джонс",
-      "answer": "Индиана Джонс",
-      "accepted": [
-        "Индиана Джонс",
-        "Indiana Jones",
-        "Генри Джонс"
-      ],
-      "franchise": "Индиана Джонс",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Герой приключений, прошедший путь от ларца с ковчегом до обелисков.",
-      "explanation": "Канонический персонаж фильм «Индиана Джонс».",
-      "source_refs": [
-        "official_indiana_jones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a06a0bffd4060dcf",
-      "character_key": "марти макфлай|назад в будущее",
-      "answer": "Марти Макфлай",
-      "accepted": [
-        "Марти Макфлай",
-        "Marty McFly",
-        "Марти"
-      ],
-      "franchise": "Назад в будущее",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Подросток из 1985 года, случайно попавший в 1955-й.",
-      "explanation": "Канонический персонаж фильм «Назад в будущее».",
-      "source_refs": [
-        "official_back_to_the_future"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_faa99c1fdb8829b2",
-      "character_key": "марти макфлай|назад в будущее",
-      "answer": "Марти Макфлай",
-      "accepted": [
-        "Марти Макфлай",
-        "Marty McFly",
-        "Марти"
-      ],
-      "franchise": "Назад в будущее",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Друг Эмметта Брауна и будущий отец Марлина.",
-      "explanation": "Канонический персонаж фильм «Назад в будущее».",
-      "source_refs": [
-        "official_back_to_the_future"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6d93b858db291226",
-      "character_key": "док браун|назад в будущее",
-      "answer": "Док Браун",
-      "accepted": [
-        "Док Браун",
-        "Doc Brown",
-        "Эмметт Браун",
-        "Эммет Браун"
-      ],
-      "franchise": "Назад в будущее",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Эксцентричный учёный, собравший машину времени из DeLorean.",
-      "explanation": "Канонический персонаж фильм «Назад в будущее».",
-      "source_refs": [
-        "official_back_to_the_future"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_32230f8aa63738c2",
-      "character_key": "док браун|назад в будущее",
-      "answer": "Док Браун",
-      "accepted": [
-        "Док Браун",
-        "Doc Brown",
-        "Эмметт Браун",
-        "Эммет Браун"
-      ],
-      "franchise": "Назад в будущее",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Вечный изобретатель, чья безумная логика спасала героев.",
-      "explanation": "Канонический персонаж фильм «Назад в будущее».",
-      "source_refs": [
-        "official_back_to_the_future"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8eb291e882ae7377",
-      "character_key": "нео|матрица",
-      "answer": "Нео",
-      "accepted": [
-        "Нео",
-        "Neo",
-        "Томас Андерсон",
-        "Thomas Anderson"
-      ],
-      "franchise": "Матрица",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Хакер, узнавший, что реальность — симуляция, и ставший Избранным.",
-      "explanation": "Канонический персонаж фильм «Матрица».",
-      "source_refs": [
-        "official_the_matrix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_98a0a442120bf6a9",
-      "character_key": "нео|матрица",
-      "answer": "Нео",
-      "accepted": [
-        "Нео",
-        "Neo",
-        "Томас Андерсон",
-        "Thomas Anderson"
-      ],
-      "franchise": "Матрица",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Клиент, выбравший красную таблетку и путь через Матрицу.",
-      "explanation": "Канонический персонаж фильм «Матрица».",
-      "source_refs": [
-        "official_the_matrix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e23c0b6c55b30982",
-      "character_key": "джон уик|джон уик",
-      "answer": "Джон Уик",
-      "accepted": [
-        "Джон Уик",
-        "John Wick",
-        "Джонни Уик"
-      ],
-      "franchise": "Джон Уик",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывший наёмник, вернувшийся за украденной собакой и старой кровью.",
-      "explanation": "Канонический персонаж фильм «Джон Уик».",
-      "source_refs": [
-        "official_john_wick"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_f81df56206d54e60",
-      "character_key": "джон уик|джон уик",
-      "answer": "Джон Уик",
-      "accepted": [
-        "Джон Уик",
-        "John Wick",
-        "Джонни Уик"
-      ],
-      "franchise": "Джон Уик",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Человек с четырьмя убийствами в базу и кодексом киллера.",
-      "explanation": "Канонический персонаж фильм «Джон Уик».",
-      "source_refs": [
-        "official_john_wick"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0146b2db5764979f",
-      "character_key": "рокки бальбоа|рокки",
-      "answer": "Рокки Бальбоа",
-      "accepted": [
-        "Рокки Бальбоа",
-        "Rocky Balboa",
-        "Рокки"
-      ],
-      "franchise": "Рокки",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Боксёр из Филадельфии, прошедший путь от статиста до чемпиона.",
-      "explanation": "Канонический персонаж фильм «Рокки».",
-      "source_refs": [
-        "official_rocky"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_1aa43159d84e857e",
-      "character_key": "рокки бальбоа|рокки",
-      "answer": "Рокки Бальбоа",
-      "accepted": [
-        "Рокки Бальбоа",
-        "Rocky Balboa",
-        "Рокки"
-      ],
-      "franchise": "Рокки",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сын Аппалучи, ставший символом упорства и самоуважения.",
-      "explanation": "Канонический персонаж фильм «Рокки».",
-      "source_refs": [
-        "official_rocky"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_539b148d15965a3c",
-      "character_key": "тайлер дерден|бойцовский клуб",
-      "answer": "Тайлер Дёрден",
-      "accepted": [
-        "Тайлер Дёрден",
-        "Tyler Durden"
-      ],
-      "franchise": "Бойцовский клуб",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Ночной клерк и скрытый голос, создавший подпольный бойцовский клуб.",
-      "explanation": "Канонический персонаж фильм «Бойцовский клуб».",
-      "source_refs": [
-        "official_fight_club"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_61a75674b4f9b93e",
-      "character_key": "тайлер дерден|бойцовский клуб",
-      "answer": "Тайлер Дёрден",
-      "accepted": [
-        "Тайлер Дёрден",
-        "Tyler Durden"
-      ],
-      "franchise": "Бойцовский клуб",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Анархист-авантюрист, с которым рассказчик делил одну жизнь.",
-      "explanation": "Канонический персонаж фильм «Бойцовский клуб».",
-      "source_refs": [
-        "official_fight_club"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_af93fe55cb66de4b",
-      "character_key": "патрик бейтман|американский психопат",
-      "answer": "Патрик Бейтман",
-      "accepted": [
-        "Патрик Бейтман",
-        "Patrick Bateman"
-      ],
-      "franchise": "Американский психопат",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Банкир с идеальной внешностью и скрытой тягой к хаосу.",
-      "explanation": "Канонический персонаж фильм «Американский психопат».",
-      "source_refs": [
-        "official_american_psycho"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5f88de49efdca25d",
-      "character_key": "патрик бейтман|американский психопат",
-      "answer": "Патрик Бейтман",
-      "accepted": [
-        "Патрик Бейтман",
-        "Patrick Bateman"
-      ],
-      "franchise": "Американский психопат",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Коллега по визиткам, чья двойная жизнь стала городской легендой.",
-      "explanation": "Канонический персонаж фильм «Американский психопат».",
-      "source_refs": [
-        "official_american_psycho"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_93e32867e2686bcd",
-      "character_key": "ганнибал лектер|молчание ягнят",
-      "answer": "Ганнибал Лектер",
-      "accepted": [
-        "Ганнибал Лектер",
-        "Hannibal Lecter",
-        "Ганнибал"
-      ],
-      "franchise": "Молчание ягнят",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Психиатр-каннибал, помогающий искать других серийных убийц.",
-      "explanation": "Канонический персонаж фильм «Молчание ягнят».",
-      "source_refs": [
-        "official_silence_of_the_lambs"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e94b8606398330dc",
-      "character_key": "ганнибал лектер|молчание ягнят",
-      "answer": "Ганнибал Лектер",
-      "accepted": [
-        "Ганнибал Лектер",
-        "Hannibal Lecter",
-        "Ганнибал"
-      ],
-      "franchise": "Молчание ягнят",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Д-р Лектер, эстет убийства и chess-master допросов.",
-      "explanation": "Канонический персонаж фильм «Молчание ягнят».",
-      "source_refs": [
-        "official_silence_of_the_lambs"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0aec24b4a9303934",
-      "character_key": "эллен рипли|чужой",
-      "answer": "Эллен Рипли",
-      "accepted": [
-        "Эллен Рипли",
-        "Ellen Ripley",
-        "Рипли"
-      ],
-      "franchise": "Чужой",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Офицер колонии, впервые столкнувшаяся с ксеноморфом.",
-      "explanation": "Канонический персонаж фильм «Чужой».",
-      "source_refs": [
-        "official_alien"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_df617c34418ae0f1",
-      "character_key": "эллен рипли|чужой",
-      "answer": "Эллен Рипли",
-      "accepted": [
-        "Эллен Рипли",
-        "Ellen Ripley",
-        "Рипли"
-      ],
-      "franchise": "Чужой",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Выжившая из Nostromo, ставшая защитницей человечества от чужих.",
-      "explanation": "Канонический персонаж фильм «Чужой».",
-      "source_refs": [
-        "official_alien"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e8e26388a52e5507",
-      "character_key": "сара коннор|терминатор",
-      "answer": "Сара Коннор",
-      "accepted": [
-        "Сара Коннор",
-        "Sarah Connor",
-        "Сара"
-      ],
-      "franchise": "Терминатор",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Женщина, преследуемая машиной времени и ставшая защитницей будущего.",
-      "explanation": "Канонический персонаж фильм «Терминатор».",
-      "source_refs": [
-        "official_terminator"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_c8bc0f950bb0fe23",
-      "character_key": "сара коннор|терминатор",
-      "answer": "Сара Коннор",
-      "accepted": [
-        "Сара Коннор",
-        "Sarah Connor",
-        "Сара"
-      ],
-      "franchise": "Терминатор",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Мать Джона Коннора, прошедшая путь от цели до лидера сопротивления.",
-      "explanation": "Канонический персонаж фильм «Терминатор».",
-      "source_refs": [
-        "official_terminator"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a6f8165a68b55722",
-      "character_key": "кэтнисс эвердин|голодные игры",
-      "answer": "Кэтнисс Эвердин",
-      "accepted": [
-        "Кэтнисс Эвердин",
-        "Katniss Everdeen",
-        "Кэтнисс"
-      ],
-      "franchise": "Голодные игры",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Охотница из Дистрикта 12, добровольно вставшая на арену.",
-      "explanation": "Канонический персонаж фильм «Голодные игры».",
-      "source_refs": [
-        "official_hunger_games"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_7784191d77fd1b30",
-      "character_key": "кэтнисс эвердин|голодные игры",
-      "answer": "Кэтнисс Эвердин",
-      "accepted": [
-        "Кэтнисс Эвердин",
-        "Katniss Everdeen",
-        "Кэтнисс"
-      ],
-      "franchise": "Голодные игры",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Символ rebellion, чья стрела и голос изменили Панем.",
-      "explanation": "Канонический персонаж фильм «Голодные игры».",
-      "source_refs": [
-        "official_hunger_games"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0518e613e1a08a42",
-      "character_key": "джек воробей|пираты карибского моря",
-      "answer": "Джек Воробей",
-      "accepted": [
-        "Джек Воробей",
-        "Jack Sparrow",
-        "Капитан Воробей"
-      ],
-      "franchise": "Пираты Карибского моря",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Пират со шрамом и суевериями, находящий способ вырваться из долга.",
-      "explanation": "Канонический персонаж фильм «Пираты Карибского моря».",
-      "source_refs": [
-        "official_pirates"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_38be48986df8c7b7",
-      "character_key": "джек воробей|пираты карибского моря",
-      "answer": "Джек Воробей",
-      "accepted": [
-        "Джек Воробей",
-        "Jack Sparrow",
-        "Капитан Воробей"
-      ],
-      "franchise": "Пираты Карибского моря",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Капитан Летучего голландца, чья удача граничит с безумием.",
-      "explanation": "Канонический персонаж фильм «Пираты Карибского моря».",
-      "source_refs": [
-        "official_pirates"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_860671c62d032753",
-      "character_key": "дороти гейл|волшебник страны оз",
-      "answer": "Дороти Гейл",
-      "accepted": [
-        "Дороти Гейл",
-        "Dorothy Gale",
-        "Дороти"
-      ],
-      "franchise": "Волшебник страны Оз",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Девочка из Канзаса, унесённая ураганом в страну Оз.",
-      "explanation": "Канонический персонаж фильм «Волшебник страны Оз».",
-      "source_refs": [
-        "official_wizard_of_oz"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b7afd3b61c83a3d2",
-      "character_key": "дороти гейл|волшебник страны оз",
-      "answer": "Дороти Гейл",
-      "accepted": [
-        "Дороти Гейл",
-        "Dorothy Gale",
-        "Дороти"
-      ],
-      "franchise": "Волшебник страны Оз",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Искательница дороги из жёлтого кирпича и домой.",
-      "explanation": "Канонический персонаж фильм «Волшебник страны Оз».",
-      "source_refs": [
-        "official_wizard_of_oz"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ebaa3b0c85d9605f",
-      "character_key": "уилл тернер|пираты карибского моря",
-      "answer": "Уилл Тёрнер",
-      "accepted": [
-        "Уилл Тёрнер",
-        "Will Turner",
-        "Уильям Тёрнер"
-      ],
-      "franchise": "Пираты Карибского моря",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Кузнец, влюблённый в дочь губернатора и приговорённый к смерти.",
-      "explanation": "Канонический персонаж фильм «Пираты Карибского моря».",
-      "source_refs": [
-        "official_pirates"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_986cf72d58bce573",
-      "character_key": "уилл тернер|пираты карибского моря",
-      "answer": "Уилл Тёрнер",
-      "accepted": [
-        "Уилл Тёрнер",
-        "Will Turner",
-        "Уильям Тёрнер"
-      ],
-      "franchise": "Пираты Карибского моря",
-      "media_type": "film",
-      "category": "film",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Будущий капитан, чья кровь открывала путь к Кёрку.",
-      "explanation": "Канонический персонаж фильм «Пираты Карибского моря».",
-      "source_refs": [
-        "official_pirates"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e0a54ea62c9ee6cb",
-      "character_key": "уолтер уайт|во все тяжкие",
-      "answer": "Уолтер Уайт",
-      "accepted": [
-        "Уолтер Уайт",
-        "Walter White",
-        "Хайзенберг",
-        "Heisenberg"
-      ],
-      "franchise": "Во все тяжкие",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Учитель химии, ставший производителем метамфетамина после диагноза.",
-      "explanation": "Канонический персонаж сериал «Во все тяжкие».",
-      "source_refs": [
-        "official_breaking_bad"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_fa6a0bfc6181fad6",
-      "character_key": "уолтер уайт|во все тяжкие",
-      "answer": "Уолтер Уайт",
-      "accepted": [
-        "Уолтер Уайт",
-        "Walter White",
-        "Хайзенберг",
-        "Heisenberg"
-      ],
-      "franchise": "Во все тяжкие",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Химик из Альбукерке, чьё имя стало синонимом падения и власти.",
-      "explanation": "Канонический персонаж сериал «Во все тяжкие».",
-      "source_refs": [
-        "official_breaking_bad"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_70949b36492b659f",
-      "character_key": "джесси пинкман|во все тяжкие",
-      "answer": "Джесси Пинкман",
-      "accepted": [
-        "Джесси Пинкман",
-        "Jesse Pinkman",
-        "Джесси"
-      ],
-      "franchise": "Во все тяжкие",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывший ученик Уолтера, партнёр по делу и человек с тяжёлой судьбой.",
-      "explanation": "Канонический персонаж сериал «Во все тяжкие».",
-      "source_refs": [
-        "official_breaking_bad"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_82ad7a5e51c6eead",
-      "character_key": "джесси пинкман|во все тяжкие",
-      "answer": "Джесси Пинкман",
-      "accepted": [
-        "Джесси Пинкман",
-        "Jesse Pinkman",
-        "Джесси"
-      ],
-      "franchise": "Во все тяжкие",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Молодой продавец, прошедший путь от улицы до свидетеля правды.",
-      "explanation": "Канонический персонаж сериал «Во все тяжкие».",
-      "source_refs": [
-        "official_breaking_bad"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_f6470ac216abae33",
-      "character_key": "сол гудман|во все тяжкие лучше звоните солу",
-      "answer": "Сол Гудман",
-      "accepted": [
-        "Сол Гудман",
-        "Saul Goodman",
-        "Джимми Макгилл",
-        "Jimmy McGill",
-        "Сол"
-      ],
-      "franchise": "Во все тяжкие / Лучше звоните Солу",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Адвокат по уголовным делам, позже скрывающийся под другим именем.",
-      "explanation": "Канонический персонаж сериал «Во все тяжкие / Лучше звоните Солу».",
-      "source_refs": [
-        "official_breaking_bad_saul"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_c09943c0eb0240e6",
-      "character_key": "сол гудман|во все тяжкие лучше звоните солу",
-      "answer": "Сол Гудман",
-      "accepted": [
-        "Сол Гудман",
-        "Saul Goodman",
-        "Джимми Макгилл",
-        "Jimmy McGill",
-        "Сол"
-      ],
-      "franchise": "Во все тяжкие / Лучше звоните Солу",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Гений рекламы и права, ставший юристом пустыни.",
-      "explanation": "Канонический персонаж сериал «Во все тяжкие / Лучше звоните Солу».",
-      "source_refs": [
-        "official_breaking_bad_saul"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_68cdf2b13cf439ce",
-      "character_key": "джон сноу|игра престолов",
-      "answer": "Джон Сноу",
-      "accepted": [
-        "Джон Сноу",
-        "Jon Snow"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бастард Севера, выросший от стражи до короля.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b68f864ac14384ac",
-      "character_key": "джон сноу|игра престолов",
-      "answer": "Джон Сноу",
-      "accepted": [
-        "Джон Сноу",
-        "Jon Snow"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наследник Старков и Таргариенов, прошедший через холод и огонь.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_cfb99fabc1f1fc9f",
-      "character_key": "дейенерис таргариен|игра престолов",
-      "answer": "Дейенерис Таргариен",
-      "accepted": [
-        "Дейенерис Таргариен",
-        "Daenerys Targaryen",
-        "Мать Драконов",
-        "Khaleesi"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Изгнанная принцесса, поднявшая драконов и идущая освобождать Вестерос.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_39a1cdf13b0705ca",
-      "character_key": "дейенерис таргариен|игра престолов",
-      "answer": "Дейенерис Таргариен",
-      "accepted": [
-        "Дейенерис Таргариен",
-        "Daenerys Targaryen",
-        "Мать Драконов",
-        "Khaleesi"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Дочь бури, ставшая матерью драконов и королевой.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_295d866c89ff92da",
-      "character_key": "тирион ланнистер|игра престолов",
-      "answer": "Тирион Ланнистер",
-      "accepted": [
-        "Тирион Ланнистер",
-        "Tyrion Lannister",
-        "Тирион"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Карлик с острым языком, стратег и любитель вина.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_39b5a2b0fa1d9392",
-      "character_key": "тирион ланнистер|игра престолов",
-      "answer": "Тирион Ланнистер",
-      "accepted": [
-        "Тирион Ланнистер",
-        "Tyrion Lannister",
-        "Тирион"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Младший сын Ланнистеров, чья мудрость дороже меча.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_108a208bf3244ceb",
-      "character_key": "арья старк|игра престолов",
-      "answer": "Арья Старк",
-      "accepted": [
-        "Арья Старк",
-        "Arya Stark",
-        "Арья"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Младшая дочь Неда, тренировавшаяся списком имён и ставшая безымянной.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5052c6f0837207f1",
-      "character_key": "арья старк|игра престолов",
-      "answer": "Арья Старк",
-      "accepted": [
-        "Арья Старк",
-        "Arya Stark",
-        "Арья"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Дочь Старков, прошедшая путь от принцессы к леди.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_144ece310d79f967",
-      "character_key": "серсея ланнистер|игра престолов",
-      "answer": "Серсея Ланнистер",
-      "accepted": [
-        "Серсея Ланнистер",
-        "Cersei Lannister",
-        "Серсея"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Королева-матерь, чья любовь к власти переписывает судьбу королевства.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_85617a6c7d047bc4",
-      "character_key": "серсея ланнистер|игра престолов",
-      "answer": "Серсея Ланнистер",
-      "accepted": [
-        "Серсея Ланнистер",
-        "Cersei Lannister",
-        "Серсея"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Жена короля, мать короля и главный игрок Красной крепости.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e7b8932e68a59e03",
-      "character_key": "нед старк|игра престолов",
-      "answer": "Нед Старк",
-      "accepted": [
-        "Нед Старк",
-        "Ned Stark",
-        "Эддард Старк",
-        "Эддард"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Честный лорд Севера, казнённый за правду о наследниках.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ab10d10b8587ca6f",
-      "character_key": "нед старк|игра престолов",
-      "answer": "Нед Старк",
-      "accepted": [
-        "Нед Старк",
-        "Ned Stark",
-        "Эддард Старк",
-        "Эддард"
-      ],
-      "franchise": "Игра престолов",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Отец Старков, чья честь стала дороже жизни.",
-      "explanation": "Канонический персонаж сериал «Игра престолов».",
-      "source_refs": [
-        "official_game_of_thrones"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5949bee3391a54e3",
-      "character_key": "дон дрейпер|безумцы",
-      "answer": "Дон Дрейпер",
-      "accepted": [
-        "Дон Дрейпер",
-        "Don Draper",
-        "Дик Уитмен"
-      ],
-      "franchise": "Безумцы",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Рекламный директор, скрывающий прошлое и ищущий смысл в идеальных кампаниях.",
-      "explanation": "Канонический персонаж сериал «Безумцы».",
-      "source_refs": [
-        "official_mad_men"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8e17804275693264",
-      "character_key": "дон дрейпер|безумцы",
-      "answer": "Дон Дрейпер",
-      "accepted": [
-        "Дон Дрейпер",
-        "Don Draper",
-        "Дик Уитмен"
-      ],
-      "franchise": "Безумцы",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Гений рекламы, чья двойная жизнь стала главным секретом.",
-      "explanation": "Канонический персонаж сериал «Безумцы».",
-      "source_refs": [
-        "official_mad_men"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_51dbff10771fb9f9",
-      "character_key": "шерлок холмс|шерлок",
-      "answer": "Шерлок Холмс",
-      "accepted": [
-        "Шерлок Холмс",
-        "Sherlock Holmes",
-        "Шерлок"
-      ],
-      "franchise": "Шерлок",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Частный детектив Бейкер-стрит, виртуоз дедукции и скрипача.",
-      "explanation": "Канонический персонаж сериал «Шерлок».",
-      "source_refs": [
-        "official_bbc_sherlock"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_440027d096695134",
-      "character_key": "шерлок холмс|шерлок",
-      "answer": "Шерлок Холмс",
-      "accepted": [
-        "Шерлок Холмс",
-        "Sherlock Holmes",
-        "Шерлок"
-      ],
-      "franchise": "Шерлок",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Консультант Scotland Yard, чья наблюдательность решает дела.",
-      "explanation": "Канонический персонаж сериал «Шерлок».",
-      "source_refs": [
-        "official_bbc_sherlock"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3a807ade0078bb05",
-      "character_key": "джон уотсон|шерлок",
-      "answer": "Джон Уотсон",
-      "accepted": [
-        "Джон Уотсон",
-        "John Watson",
-        "Ватсон"
-      ],
-      "franchise": "Шерлок",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Врач и летописец Холмса, честный спутник по Бейкер-стрит.",
-      "explanation": "Канонический персонаж сериал «Шерлок».",
-      "source_refs": [
-        "official_bbc_sherlock"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6c261aaa1318c18b",
-      "character_key": "джон уотсон|шерлок",
-      "answer": "Джон Уотсон",
-      "accepted": [
-        "Джон Уотсон",
-        "John Watson",
-        "Ватсон"
-      ],
-      "franchise": "Шерлок",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Военный врач, ставший другом и биографом великого детектива.",
-      "explanation": "Канонический персонаж сериал «Шерлок».",
-      "source_refs": [
-        "official_bbc_sherlock"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8c13b6deb3284e60",
-      "character_key": "одиннадцать|очень странные дела",
-      "answer": "Одиннадцать",
-      "accepted": [
-        "Одиннадцать",
-        "Eleven",
-        "Джейн Хантер"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Девочка с силой, ищущая брата и бежавшая из лаборатории Хокинса.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_cf96a9f103bf2f60",
-      "character_key": "одиннадцать|очень странные дела",
-      "answer": "Одиннадцать",
-      "accepted": [
-        "Одиннадцать",
-        "Eleven",
-        "Джейн Хантер"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Подопытная номер один, ставшая героиней маленького города.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_295b814ea7f451cf",
-      "character_key": "майк уилер|очень странные дела",
-      "answer": "Майк Уилер",
-      "accepted": [
-        "Майк Уилер",
-        "Mike Wheeler",
-        "Майк"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Верный друг Элевен и Дастина, усталый от взрослых и тайны.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b05961e9f7269042",
-      "character_key": "майк уилер|очень странные дела",
-      "answer": "Майк Уилер",
-      "accepted": [
-        "Майк Уилер",
-        "Mike Wheeler",
-        "Майк"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сын полицейского, чья смелость выросла вместе с друзьями.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_727674165201dfdb",
-      "character_key": "дастин хендерсон|очень странные дела",
-      "answer": "Дастин Хендерсон",
-      "accepted": [
-        "Дастин Хендерсон",
-        "Dustin Henderson",
-        "Дастин"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Эрудированный ребёнок с плакатом на стене, эксперт по крабожабам.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_db4bd5f26f1580b0",
-      "character_key": "дастин хендерсон|очень странные дела",
-      "answer": "Дастин Хендерсон",
-      "accepted": [
-        "Дастин Хендерсон",
-        "Dustin Henderson",
-        "Дастин"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Член партии, чья доброта и смекалка спасали кампанию.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a32e1f2f99030658",
-      "character_key": "стив харрингтон|очень странные дела",
-      "answer": "Стив Харрингтон",
-      "accepted": [
-        "Стив Харрингтон",
-        "Steve Harrington",
-        "Стив"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывшая звезда баскетбола и спасатель Хокинса от демодога.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8bb564185d5c66a9",
-      "character_key": "стив харрингтон|очень странные дела",
-      "answer": "Стив Харрингтон",
-      "accepted": [
-        "Стив Харрингтон",
-        "Steve Harrington",
-        "Стив"
-      ],
-      "franchise": "Очень странные дела",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лидер советников, выросший из хулигана в героя.",
-      "explanation": "Канонический персонаж сериал «Очень странные дела».",
-      "source_refs": [
-        "official_stranger_things"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_542f250aa57d5419",
-      "character_key": "тед мосби|как я встретил вашу маму",
-      "answer": "Тед Мосби",
-      "accepted": [
-        "Тед Мосби",
-        "Ted Mosby",
-        "Тед"
-      ],
-      "franchise": "Как я встретил вашу маму",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Рассказчик из будущего, прошедший путь от архитектора к отцу.",
-      "explanation": "Канонический персонаж сериал «Как я встретил вашу маму».",
-      "source_refs": [
-        "official_himym"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6011028cb026ed85",
-      "character_key": "тед мосби|как я встретил вашу маму",
-      "answer": "Тед Мосби",
-      "accepted": [
-        "Тед Мосби",
-        "Ted Mosby",
-        "Тед"
-      ],
-      "franchise": "Как я встретил вашу маму",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Друг Барни и Маршалла, искавший «ту самую» по всей карте.",
-      "explanation": "Канонический персонаж сериал «Как я встретил вашу маму».",
-      "source_refs": [
-        "official_himym"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_71fbb0d7441109b3",
-      "character_key": "барни стинсон|как я встретил вашу маму",
-      "answer": "Барни Стинсон",
-      "accepted": [
-        "Барни Стинсон",
-        "Barney Stinson",
-        "Барни"
-      ],
-      "franchise": "Как я встретил вашу маму",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Легендарный холостяк, сыгравший двести эпизодов и женившийся на Робин.",
-      "explanation": "Канонический персонаж сериал «Как я встретил вашу маму».",
-      "source_refs": [
-        "official_himym"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_7751022a35272f5d",
-      "character_key": "барни стинсон|как я встретил вашу маму",
-      "answer": "Барни Стинсон",
-      "accepted": [
-        "Барни Стинсон",
-        "Barney Stinson",
-        "Барни"
-      ],
-      "franchise": "Как я встретил вашу маму",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Известный как игрок, чья харизма скрывала верность.",
-      "explanation": "Канонический персонаж сериал «Как я встретил вашу маму».",
-      "source_refs": [
-        "official_himym"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_417a0fdb95b34279",
-      "character_key": "майкл скотт|офис",
-      "answer": "Майкл Скотт",
-      "accepted": [
-        "Майкл Скотт",
-        "Michael Scott",
-        "Майкл"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Неловкий менеджер филиала, чьи странные методы меняют офис навсегда.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d524156b72eec5fb",
-      "character_key": "майкл скотт|офис",
-      "answer": "Майкл Скотт",
-      "accepted": [
-        "Майкл Скотт",
-        "Michael Scott",
-        "Майкл"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывший продавец бумаги, ставший лицом Dunder Mifflin.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9a04c9f389fc2a33",
-      "character_key": "дуайт шрут|офис",
-      "answer": "Дуайт Шрут",
-      "accepted": [
-        "Дуайт Шрут",
-        "Dwight Schrute",
-        "Дуайт"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Секретарь и шутник, выросший до директора и клерка-героя.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_44d7cc88d5ed1414",
-      "character_key": "дуайт шрут|офис",
-      "answer": "Дуайт Шрут",
-      "accepted": [
-        "Дуайт Шрут",
-        "Dwight Schrute",
-        "Дуайт"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Помощник региона, чья преданность правилам граничит с абсурдом.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d6619bdc3b8fe49f",
-      "character_key": "пэм бисли|офис",
-      "answer": "Пэм Бисли",
-      "accepted": [
-        "Пэм Бисли",
-        "Pam Beesly",
-        "Пэм"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Администратор, выросшая до руководителя и нашедшая своё место в офисе.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_25133d4271693d8a",
-      "character_key": "пэм бисли|офис",
-      "answer": "Пэм Бисли",
-      "accepted": [
-        "Пэм Бисли",
-        "Pam Beesly",
-        "Пэм"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Художница-реалистка, ставшая директором и женой Димы.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_db069850f1c1ce30",
-      "character_key": "джим халперт|офис",
-      "answer": "Джим Халперт",
-      "accepted": [
-        "Джим Халперт",
-        "Jim Halpert",
-        "Джим"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Продавец с тайными шутками, женившийся на Пэм и ставший отцом.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3180a197e6485539",
-      "character_key": "джим халперт|офис",
-      "answer": "Джим Халперт",
-      "accepted": [
-        "Джим Халперт",
-        "Jim Halpert",
-        "Джим"
-      ],
-      "franchise": "Офис",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лучший продавец филиала и вечный оппонент Дуайта.",
-      "explanation": "Канонический персонаж сериал «Офис».",
-      "source_refs": [
-        "official_the_office_us"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_f783d596c7842cbd",
-      "character_key": "тони сопрано|клан сопрано",
-      "answer": "Тони Сопрано",
-      "accepted": [
-        "Тони Сопрано",
-        "Tony Soprano",
-        "Тони"
-      ],
-      "franchise": "Клан Сопрано",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Мафия-босс Нью-Джерси, балансирующий семью и психологию.",
-      "explanation": "Канонический персонаж сериал «Клан Сопрано».",
-      "source_refs": [
-        "official_sopranos"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2e8615c42079a87d",
-      "character_key": "тони сопрано|клан сопрано",
-      "answer": "Тони Сопрано",
-      "accepted": [
-        "Тони Сопрано",
-        "Tony Soprano",
-        "Тони"
-      ],
-      "franchise": "Клан Сопрано",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Глава преступного мира, впервые показавший мафию изнутри.",
-      "explanation": "Канонический персонаж сериал «Клан Сопрано».",
-      "source_refs": [
-        "official_sopranos"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_699f6090653c5da3",
-      "character_key": "вито корлеоне|крестный отец",
-      "answer": "Вито Корлеоне",
-      "accepted": [
-        "Вито Корлеоне",
-        "Vito Corleone"
-      ],
-      "franchise": "Крёстный отец",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сицилийский иммигрант, ставший мафиозным патриархом Нью-Йорка.",
-      "explanation": "Канонический персонаж сериал «Крёстный отец».",
-      "source_refs": [
-        "official_godfather"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_44a61781b300d0df",
-      "character_key": "вито корлеоне|крестный отец",
-      "answer": "Вито Корлеоне",
-      "accepted": [
-        "Вито Корлеоне",
-        "Vito Corleone"
-      ],
-      "franchise": "Крёстный отец",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Отец Майкла и дона семьи Корлеоне, чьё имя значит «Крёстный».",
-      "explanation": "Канонический персонаж сериал «Крёстный отец».",
-      "source_refs": [
-        "official_godfather"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_01a4b45b77cffd5b",
-      "character_key": "майкл корлеоне|крестный отец",
-      "answer": "Майкл Корлеоне",
-      "accepted": [
-        "Майкл Корлеоне",
-        "Michael Corleone",
-        "Майкл"
-      ],
-      "franchise": "Крёстный отец",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Младший сын Корлеоне, ставший наследником и позднее Доном.",
-      "explanation": "Канонический персонаж сериал «Крёстный отец».",
-      "source_refs": [
-        "official_godfather"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_1b888c99737501f8",
-      "character_key": "майкл корлеоне|крестный отец",
-      "answer": "Майкл Корлеоне",
-      "accepted": [
-        "Майкл Корлеоне",
-        "Michael Corleone",
-        "Майкл"
-      ],
-      "franchise": "Крёстный отец",
-      "media_type": "series",
-      "category": "series",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Герой войны, превратившийся в холодного лидера клана.",
-      "explanation": "Канонический персонаж сериал «Крёстный отец».",
-      "source_refs": [
-        "official_godfather"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_eb107ab24fbd7d70",
-      "character_key": "наруто удзумаки|наруто",
-      "answer": "Наруто Удзумаки",
-      "accepted": [
-        "Наруто Удзумаки",
-        "Naruto Uzumaki",
-        "Наруто"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Узумаки с лисим духом и мечтой стать хокаге.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d566821268b01402",
-      "character_key": "наруто удзумаки|наруто",
-      "answer": "Наруто Удзумаки",
-      "accepted": [
-        "Наруто Удзумаки",
-        "Naruto Uzumaki",
-        "Наруто"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Герой с рыжими волосами, чья дорога вела через гнев и дружбу.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_58b69be4df649a00",
-      "character_key": "саске учиха|наруто",
-      "answer": "Саске Учиха",
-      "accepted": [
-        "Саске Учиха",
-        "Sasuke Uchiha",
-        "Саске"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Месть-одержимый ютиха, ученик Какаши и соперник Наруто.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9f17d72fe92f6d51",
-      "character_key": "саске учиха|наруто",
-      "answer": "Саске Учиха",
-      "accepted": [
-        "Саске Учиха",
-        "Sasuke Uchiha",
-        "Саске"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Красноволосый ниндзя из клана Учиха, чья боль двигала им вперёд.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b537a67930a32103",
-      "character_key": "какати хатаке|наруто",
-      "answer": "Какати Хатаке",
-      "accepted": [
-        "Какати Хатаке",
-        "Kakashi Hatake",
-        "Какати"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Учитель Наруто, копирующий техники и скрывающий рану под маской.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d5c9665ce235569f",
-      "character_key": "какати хатаке|наруто",
-      "answer": "Какати Хатаке",
-      "accepted": [
-        "Какати Хатаке",
-        "Kakashi Hatake",
-        "Какати"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Копирующий ниндзя, чья бдительность и тоска по умершему другу легендарны.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e0af63ee836df01c",
-      "character_key": "итачи учиха|наруто",
-      "answer": "Итачи Учиха",
-      "accepted": [
-        "Итачи Учиха",
-        "Itachi Uchiha",
-        "Итачи"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Старший брат Саске, гений Sharingan и тайный страж Хокаге.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5fc2e779ce0b4018",
-      "character_key": "итачи учиха|наруто",
-      "answer": "Итачи Учиха",
-      "accepted": [
-        "Итачи Учиха",
-        "Itachi Uchiha",
-        "Итачи"
-      ],
-      "franchise": "Наруто",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Убитый брат, чья жертва десятилетиями читалась как предательство.",
-      "explanation": "Канонический персонаж аниме «Наруто».",
-      "source_refs": [
-        "official_naruto"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_7da4c6b789fe60db",
+      "id": "cg_3378fce4ddfc6d09",
       "character_key": "сон гоку|жемчуг дракона",
+      "work_id": "dragon_ball",
       "answer": "Сон Гоку",
       "accepted": [
         "Сон Гоку",
@@ -2768,1098 +113,58 @@
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Сайянин с хвостом, выросший от ребёнка с горы до защитника Земли.",
+      "question": "Сайянин-землянин, выросший в защитника планеты.",
       "explanation": "Канонический персонаж аниме «Жемчуг дракона».",
       "source_refs": [
-        "official_dragon_ball"
+        "work:dragon_ball"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_eb5e112f22d27877",
-      "character_key": "сон гоку|жемчуг дракона",
-      "answer": "Сон Гоку",
+      "id": "cg_bca623de63a0ae9b",
+      "character_key": "монки д луффи|ван пис",
+      "work_id": "one_piece",
+      "answer": "Монки Д. Луффи",
       "accepted": [
-        "Сон Гоку",
-        "Goku",
-        "Гоку",
-        "Kakarot"
+        "Монки Д. Луффи",
+        "Monkey D. Luffy",
+        "Луффи"
       ],
-      "franchise": "Жемчуг дракона",
+      "franchise": "Ван Пис",
       "media_type": "anime",
       "category": "anime",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Герой, чья сила росла вместе с добротой и аппетитом.",
-      "explanation": "Канонический персонаж аниме «Жемчуг дракона».",
-      "source_refs": [
-        "official_dragon_ball"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0db448dae7db457a",
-      "character_key": "вегета|жемчуг дракона",
-      "answer": "Вегета",
-      "accepted": [
-        "Вегета",
-        "Vegeta",
-        "Вегета Сайянин"
-      ],
-      "franchise": "Жемчуг дракона",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Принц почти-воина, соперник и позже союзник Сона Гоку.",
-      "explanation": "Канонический персонаж аниме «Жемчуг дракона».",
-      "source_refs": [
-        "official_dragon_ball"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8427edb35c3aeac4",
-      "character_key": "вегета|жемчуг дракона",
-      "answer": "Вегета",
-      "accepted": [
-        "Вегета",
-        "Vegeta",
-        "Вегета Сайянин"
-      ],
-      "franchise": "Жемчуг дракона",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наследник воина-элиты, чья гордость смягчилась ради семьи.",
-      "explanation": "Канонический персонаж аниме «Жемчуг дракона».",
-      "source_refs": [
-        "official_dragon_ball"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3a17c8d57829c57f",
-      "character_key": "крилин|жемчуг дракона",
-      "answer": "Крилин",
-      "accepted": [
-        "Крилин",
-        "Krillin"
-      ],
-      "franchise": "Жемчуг дракона",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Монах-ученик Гоку, ставший старшим наставником Z-воинов.",
-      "explanation": "Канонический персонаж аниме «Жемчуг дракона».",
-      "source_refs": [
-        "official_dragon_ball"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9fdf6a2a8b357592",
-      "character_key": "крилин|жемчуг дракона",
-      "answer": "Крилин",
-      "accepted": [
-        "Крилин",
-        "Krillin"
-      ],
-      "franchise": "Жемчуг дракона",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Короткий боец с большой черепахой и ещё большей храбростью.",
-      "explanation": "Канонический персонаж аниме «Жемчуг дракона».",
-      "source_refs": [
-        "official_dragon_ball"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9cdf305a5b7d4070",
-      "character_key": "монки д луффи|ван пис",
-      "answer": "Монки Д. Луффи",
-      "accepted": [
-        "Монки Д. Луффи",
-        "Monkey D. Luffy",
-        "Луффи"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Резиновый капитан соломенной шляпы, идущий за Королём пиратов.",
+      "question": "Капитан пиратов с резиновым телом и шляпой.",
       "explanation": "Канонический персонаж аниме «Ван Пис».",
       "source_refs": [
-        "official_one_piece"
+        "work:one_piece"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_12d7f2570c5fe7d6",
-      "character_key": "монки д луффи|ван пис",
-      "answer": "Монки Д. Луффи",
+      "id": "cg_dc41b43904eed4ad",
+      "character_key": "наруто удзумаки|наруто",
+      "work_id": "naruto",
+      "answer": "Наруто Удзумаки",
       "accepted": [
-        "Монки Д. Луффи",
-        "Monkey D. Luffy",
-        "Луффи"
+        "Наруто Удзумаки",
+        "Naruto Uzumaki",
+        "Наруто"
       ],
-      "franchise": "Ван Пис",
+      "franchise": "Наруто",
       "media_type": "anime",
       "category": "anime",
-      "difficulty": "hard",
+      "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Герой с улыбкой и резиновым телом, собирающий команду мечты.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
+      "question": "Ниндзя с лисим духом и мечтой стать хокаге.",
+      "explanation": "Канонический персонаж аниме «Наруто».",
       "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_789d1a790cec1f5c",
-      "character_key": "ророноа зоро|ван пис",
-      "answer": "Ророноа Зоро",
-      "accepted": [
-        "Ророноа Зоро",
-        "Roronoa Zoro",
-        "Зоро"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Мечник с тремя катанами, первый помощник капитана Луффи.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
-      "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_1d1c26291a39ceef",
-      "character_key": "ророноа зоро|ван пис",
-      "answer": "Ророноа Зоро",
-      "accepted": [
-        "Ророноа Зоро",
-        "Roronoa Zoro",
-        "Зоро"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Охотник за головами, чья цель — стать величайшим мечником.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
-      "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_cc42c7b22bf75391",
-      "character_key": "нами|ван пис",
-      "answer": "Нами",
-      "accepted": [
-        "Нами",
-        "Nami",
-        "Навигатор Нами"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Навигатор с картами и страстью к деньгам и мандаринам.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
-      "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_aa85ac5152a2f2d9",
-      "character_key": "нами|ван пис",
-      "answer": "Нами",
-      "accepted": [
-        "Нами",
-        "Nami",
-        "Навигатор Нами"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Кошатница Соломенной шляпы, чья любовь к свободе сильнее грозы.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
-      "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a841dee88310c65c",
-      "character_key": "санджи|ван пис",
-      "answer": "Санджи",
-      "accepted": [
-        "Санджи",
-        "Sanji",
-        "Санджи Винсмок"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Повар с «чёрной ногой» и добрым сердцем, защитник команды.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
-      "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_471a31444e241342",
-      "character_key": "санджи|ван пис",
-      "answer": "Санджи",
-      "accepted": [
-        "Санджи",
-        "Sanji",
-        "Санджи Винсмок"
-      ],
-      "franchise": "Ван Пис",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Кок команды, чья вежливость сочетается с безумной скоростью.",
-      "explanation": "Канонический персонаж аниме «Ван Пис».",
-      "source_refs": [
-        "official_one_piece"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_93d83afbdd0caf04",
-      "character_key": "леви аккерман|атака титанов",
-      "answer": "Леви Аккерман",
-      "accepted": [
-        "Леви Аккерман",
-        "Levi Ackerman",
-        "Леви",
-        "Капитан Леви"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Капитан разведкорпуса, самый быстрый боец человечества.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_c19ebba3cf13cd13",
-      "character_key": "леви аккерман|атака титанов",
-      "answer": "Леви Аккерман",
-      "accepted": [
-        "Леви Аккерман",
-        "Levi Ackerman",
-        "Леви",
-        "Капитан Леви"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Солдат с Х-образным шрамом, чья скорость решала судьбы.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ac3f688198bfa3e6",
-      "character_key": "эрен йегер|атака титанов",
-      "answer": "Эрен Йегер",
-      "accepted": [
-        "Эрен Йегер",
-        "Eren Yeager",
-        "Эрен"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Титан-преемник, клявшийся истребить титанов и ставший угрозой.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_349c75c2654a4ce0",
-      "character_key": "эрен йегер|атака титанов",
-      "answer": "Эрен Йегер",
-      "accepted": [
-        "Эрен Йегер",
-        "Eren Yeager",
-        "Эрен"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Мальчик из Шары, выросший в центр бури.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_560a14904444084f",
-      "character_key": "микаса аккерман|атака титанов",
-      "answer": "Микаса Аккерман",
-      "accepted": [
-        "Микаса Аккерман",
-        "Mikasa Ackerman",
-        "Микаса"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сильнейшая солдатка, выросшая рядом с Эреном и защищавшая его.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_537d38664245931d",
-      "character_key": "микаса аккерман|атака титанов",
-      "answer": "Микаса Аккерман",
-      "accepted": [
-        "Микаса Аккерман",
-        "Mikasa Ackerman",
-        "Микаса"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Дочь Аккермана, чья верность стала щитом человечества.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b0715dd60c3a5a31",
-      "character_key": "армин арлерт|атака титанов",
-      "answer": "Армин Арлерт",
-      "accepted": [
-        "Армин Арлерт",
-        "Armin Arlert",
-        "Армин"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Тактик разведкорпуса, выросший из слабого мальчика в командира.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b6bdeb71a0f63619",
-      "character_key": "армин арлерт|атака титанов",
-      "answer": "Армин Арлерт",
-      "accepted": [
-        "Армин Арлерт",
-        "Armin Arlert",
-        "Армин"
-      ],
-      "franchise": "Атака титанов",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Умный мечтатель, чья стратегия ломала стены и планы врага.",
-      "explanation": "Канонический персонаж аниме «Атака титанов».",
-      "source_refs": [
-        "official_attack_on_titan"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_1349b67199ab4e8e",
-      "character_key": "годжо сатору|магическая битва",
-      "answer": "Годжо Сатору",
-      "accepted": [
-        "Годжо Сатору",
-        "Gojo Satoru",
-        "Годжо"
-      ],
-      "franchise": "Магическая битва",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Самый сильный современный маг, закрывший оба глаза и стерегущий учеников.",
-      "explanation": "Канонический персонаж аниме «Магическая битва».",
-      "source_refs": [
-        "official_jjk"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9edf922906e80274",
-      "character_key": "годжо сатору|магическая битва",
-      "answer": "Годжо Сатору",
-      "accepted": [
-        "Годжо Сатору",
-        "Gojo Satoru",
-        "Годжо"
-      ],
-      "franchise": "Магическая битва",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наследник-limitless, чья безграничность была и даром, и тюрьмой.",
-      "explanation": "Канонический персонаж аниме «Магическая битва».",
-      "source_refs": [
-        "official_jjk"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3167250e7e68fe76",
-      "character_key": "мэгуми фусигуро|магическая битва",
-      "answer": "Мэгуми Фусигуро",
-      "accepted": [
-        "Мэгуми Фусигуро",
-        "Megumi Fushiguro",
-        "Мэгуми"
-      ],
-      "franchise": "Магическая битва",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Юки-маг с десятью тенями, ученик Годжо и лидер класса.",
-      "explanation": "Канонический персонаж аниме «Магическая битва».",
-      "source_refs": [
-        "official_jjk"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_24d89957941d31d8",
-      "character_key": "мэгуми фусигуро|магическая битва",
-      "answer": "Мэгуми Фусигуро",
-      "accepted": [
-        "Мэгуми Фусигуро",
-        "Megumi Fushiguro",
-        "Мэгуми"
-      ],
-      "franchise": "Магическая битва",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Двуликий маг, чья доброта скрывала цену силы.",
-      "explanation": "Канонический персонаж аниме «Магическая битва».",
-      "source_refs": [
-        "official_jjk"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_4ca686081a16e80a",
-      "character_key": "эдвард элрик|стальной алхимик",
-      "answer": "Эдвард Элрик",
-      "accepted": [
-        "Эдвард Элрик",
-        "Edward Elric",
-        "Эдвард"
-      ],
-      "franchise": "Стальной алхимик",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Алхимик с автоматической рукой, ищущий способ вернуть брата.",
-      "explanation": "Канонический персонаж аниме «Стальной алхимик».",
-      "source_refs": [
-        "official_fma"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9436a414fcaaa5d7",
-      "character_key": "эдвард элрик|стальной алхимик",
-      "answer": "Эдвард Элрик",
-      "accepted": [
-        "Эдвард Элрик",
-        "Edward Elric",
-        "Эдвард"
-      ],
-      "franchise": "Стальной алхимик",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Маленький маг с огромным честным словом и золотой печатью.",
-      "explanation": "Канонический персонаж аниме «Стальной алхимик».",
-      "source_refs": [
-        "official_fma"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0db6c5b3eced2cca",
-      "character_key": "альфонс элрик|стальной алхимик",
-      "answer": "Альфонс Элрик",
-      "accepted": [
-        "Альфонс Элрик",
-        "Alphonse Elric",
-        "Альфонс"
-      ],
-      "franchise": "Стальной алхимик",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Брат Эдварда в доспехах, у которого нет плоти, только душа.",
-      "explanation": "Канонический персонаж аниме «Стальной алхимик».",
-      "source_refs": [
-        "official_fma"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e897661869386350",
-      "character_key": "альфонс элрик|стальной алхимик",
-      "answer": "Альфонс Элрик",
-      "accepted": [
-        "Альфонс Элрик",
-        "Alphonse Elric",
-        "Альфонс"
-      ],
-      "franchise": "Стальной алхимик",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Душа в броне, помнящая боль потери тела и ценность жизни.",
-      "explanation": "Канонический персонаж аниме «Стальной алхимик».",
-      "source_refs": [
-        "official_fma"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a6fd5111e6bfb371",
-      "character_key": "рой мустанг|стальной алхимик",
-      "answer": "Рой Мустанг",
-      "accepted": [
-        "Рой Мустанг",
-        "Roy Mustang",
-        "Мустанг",
-        "Пожиратель огня"
-      ],
-      "franchise": "Стальной алхимик",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Солдат и стратег Amestris с пламенем в глазах.",
-      "explanation": "Канонический персонаж аниме «Стальной алхимик».",
-      "source_refs": [
-        "official_fma"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_30635867000407a8",
-      "character_key": "рой мустанг|стальной алхимик",
-      "answer": "Рой Мустанг",
-      "accepted": [
-        "Рой Мустанг",
-        "Roy Mustang",
-        "Мустанг",
-        "Пожиратель огня"
-      ],
-      "franchise": "Стальной алхимик",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Государственный алхимик, чья ярость горела за правду.",
-      "explanation": "Канонический персонаж аниме «Стальной алхимик».",
-      "source_refs": [
-        "official_fma"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_400dc8edd672e8a0",
-      "character_key": "лайт ягами|тетрадь смерти",
-      "answer": "Лайт Ягами",
-      "accepted": [
-        "Лайт Ягами",
-        "Light Yagami",
-        "Лайт"
-      ],
-      "franchise": "Тетрадь смерти",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Гениальный студент, нашедший тетрадь смерти и ставший богом новой эпохи.",
-      "explanation": "Канонический персонаж аниме «Тетрадь смерти».",
-      "source_refs": [
-        "official_death_note"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_93123c42b828776a",
-      "character_key": "лайт ягами|тетрадь смерти",
-      "answer": "Лайт Ягами",
-      "accepted": [
-        "Лайт Ягами",
-        "Light Yagami",
-        "Лайт"
-      ],
-      "franchise": "Тетрадь смерти",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Kira, чьё имя писало конец и начало справедливости.",
-      "explanation": "Канонический персонаж аниме «Тетрадь смерти».",
-      "source_refs": [
-        "official_death_note"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_70c062ed7a62caf3",
-      "character_key": "l|тетрадь смерти",
-      "answer": "L",
-      "accepted": [
-        "L",
-        "Л",
-        "L Lawliet",
-        "Лоулер",
-        "Эл"
-      ],
-      "franchise": "Тетрадь смерти",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сыщик-детектив в костюме и с яблоком, выслеживающий Kira.",
-      "explanation": "Канонический персонаж аниме «Тетрадь смерти».",
-      "source_refs": [
-        "official_death_note"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0f34c97befae7b3c",
-      "character_key": "l|тетрадь смерти",
-      "answer": "L",
-      "accepted": [
-        "L",
-        "Л",
-        "L Lawliet",
-        "Лоулер",
-        "Эл"
-      ],
-      "franchise": "Тетрадь смерти",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Незнакомец, чья логика была острее ножа.",
-      "explanation": "Канонический персонаж аниме «Тетрадь смерти».",
-      "source_refs": [
-        "official_death_note"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_be44e0783089cf0a",
-      "character_key": "спайк шпигель|ковбой бибоп",
-      "answer": "Спайк Шпигель",
-      "accepted": [
-        "Спайк Шпигель",
-        "Spike Spiegel",
-        "Спайк"
-      ],
-      "franchise": "Ковбой Бибоп",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Крутой охотник за головами с сигаретой и красным плащом.",
-      "explanation": "Канонический персонаж аниме «Ковбой Бибоп».",
-      "source_refs": [
-        "official_cowboy_bebop"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_642b50dec0d0fe39",
-      "character_key": "спайк шпигель|ковбой бибоп",
-      "answer": "Спайк Шпигель",
-      "accepted": [
-        "Спайк Шпигель",
-        "Spike Spiegel",
-        "Спайк"
-      ],
-      "franchise": "Ковбой Бибоп",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывший каубой Джет-блэка, чья беззаботность скрывала прошлое.",
-      "explanation": "Канонический персонаж аниме «Ковбой Бибоп».",
-      "source_refs": [
-        "official_cowboy_bebop"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_fd0e57e1438612ed",
-      "character_key": "ваш стампед|тригун",
-      "answer": "Ваш Стампед",
-      "accepted": [
-        "Ваш Стампед",
-        "Vash the Stampede",
-        "Ваш"
-      ],
-      "franchise": "Тригун",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Гуманоидный Тролль с красным плащом, идущий к Трастону.",
-      "explanation": "Канонический персонаж аниме «Тригун».",
-      "source_refs": [
-        "official_trigun"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ef5f50879d87b92a",
-      "character_key": "ваш стампед|тригун",
-      "answer": "Ваш Стампед",
-      "accepted": [
-        "Ваш Стампед",
-        "Vash the Stampede",
-        "Ваш"
-      ],
-      "franchise": "Тригун",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Брат-пирожок, чья улыбка могла скрывать пистолет.",
-      "explanation": "Канонический персонаж аниме «Тригун».",
-      "source_refs": [
-        "official_trigun"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_86b3579f152dcfcb",
-      "character_key": "гон фрикс|хантер х хантер",
-      "answer": "Гон Фрикс",
-      "accepted": [
-        "Гон Фрикс",
-        "Gon Freecss",
-        "Гон"
-      ],
-      "franchise": "Хантер х Хантер",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Парень с лицензией охотника, идущий к отцу и сильнейшим бойцам.",
-      "explanation": "Канонический персонаж аниме «Хантер х Хантер».",
-      "source_refs": [
-        "official_hxh"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6b2fe2564ccd975d",
-      "character_key": "гон фрикс|хантер х хантер",
-      "answer": "Гон Фрикс",
-      "accepted": [
-        "Гон Фрикс",
-        "Gon Freecss",
-        "Гон"
-      ],
-      "franchise": "Хантер х Хантер",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Зеленоокий новичок, чья жажда сильного противника стала легендой.",
-      "explanation": "Канонический персонаж аниме «Хантер х Хантер».",
-      "source_refs": [
-        "official_hxh"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2dcd6bd046f1f9d8",
-      "character_key": "киллуа зольдик|хантер х хантер",
-      "answer": "Киллуа Зольдик",
-      "accepted": [
-        "Киллуа Зольдик",
-        "Killua Zoldyck",
-        "Киллуа"
-      ],
-      "franchise": "Хантер х Хантер",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Ассасин из семьи Зольдыков, друг Гона и молчаливый боец.",
-      "explanation": "Канонический персонаж аниме «Хантер х Хантер».",
-      "source_refs": [
-        "official_hxh"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_1b863dedc2731187",
-      "character_key": "киллуа зольдик|хантер х хантер",
-      "answer": "Киллуа Зольдик",
-      "accepted": [
-        "Киллуа Зольдик",
-        "Killua Zoldyck",
-        "Киллуа"
-      ],
-      "franchise": "Хантер х Хантер",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Беглец из дома убийц, чья невинность столкнулась с наследием.",
-      "explanation": "Канонический персонаж аниме «Хантер х Хантер».",
-      "source_refs": [
-        "official_hxh"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_c7d3fbfeaa284827",
-      "character_key": "хисока мороу|хантер х хантер",
-      "answer": "Хисока Мороу",
-      "accepted": [
-        "Хисока Мороу",
-        "Hisoka Morow",
-        "Хисока"
-      ],
-      "franchise": "Хантер х Хантер",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Шутник-фокусник с бубенцами, охотник за головами и игрок.",
-      "explanation": "Канонический персонаж аниме «Хантер х Хантер».",
-      "source_refs": [
-        "official_hxh"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_f8e89f23c03acc84",
-      "character_key": "хисока мороу|хантер х хантер",
-      "answer": "Хисока Мороу",
-      "accepted": [
-        "Хисока Мороу",
-        "Hisoka Morow",
-        "Хисока"
-      ],
-      "franchise": "Хантер х Хантер",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Карточный убийца, чья красота и жестокость шли в паре.",
-      "explanation": "Канонический персонаж аниме «Хантер х Хантер».",
-      "source_refs": [
-        "official_hxh"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5fd25e43eccf3791",
-      "character_key": "моб|моб психо 100",
-      "answer": "Моб",
-      "accepted": [
-        "Моб",
-        "Mob",
-        "Шигэо Кагэяма"
-      ],
-      "franchise": "Моб Психо 100",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Подросток с невероятной силой, боящийся собственных эмоций.",
-      "explanation": "Канонический персонаж аниме «Моб Психо 100».",
-      "source_refs": [
-        "official_mob_psycho_100"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_f936eb1c735335da",
-      "character_key": "моб|моб психо 100",
-      "answer": "Моб",
-      "accepted": [
-        "Моб",
-        "Mob",
-        "Шигэо Кагэяма"
-      ],
-      "franchise": "Моб Психо 100",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Экспериментальный номер один, чья доброта учила его жить.",
-      "explanation": "Канонический персонаж аниме «Моб Психо 100».",
-      "source_refs": [
-        "official_mob_psycho_100"
+        "work:naruto"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
@@ -3867,6 +172,7 @@
     {
       "id": "cg_c24e8ee98c885120",
       "character_key": "сайтама|ванпанчмен",
+      "work_id": "one_punch_man",
       "answer": "Сайтама",
       "accepted": [
         "Сайтама",
@@ -3882,81 +188,15 @@
       "question": "Сверхсильный герой-корешок, тренирующийся по 100 отжиманий.",
       "explanation": "Канонический персонаж аниме «Ванпанчмен».",
       "source_refs": [
-        "official_one_punch_man"
+        "work:one_punch_man"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_414caab71efd86eb",
-      "character_key": "сайтама|ванпанчмен",
-      "answer": "Сайтама",
-      "accepted": [
-        "Сайтама",
-        "Saitama",
-        "Один"
-      ],
-      "franchise": "Ванпанчмен",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лысый спаситель, чьё поражение не наступало и скука стала врагом.",
-      "explanation": "Канонический персонаж аниме «Ванпанчмен».",
-      "source_refs": [
-        "official_one_punch_man"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ba4012f06a8b172c",
-      "character_key": "генос|ванпанчмен",
-      "answer": "Генос",
-      "accepted": [
-        "Генос",
-        "Genos"
-      ],
-      "franchise": "Ванпанчмен",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Киборг-ученик, ставший машиной-учителем и партнёром героя.",
-      "explanation": "Канонический персонаж аниме «Ванпанчмен».",
-      "source_refs": [
-        "official_one_punch_man"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8633dbbb10c5fbf1",
-      "character_key": "генос|ванпанчмен",
-      "answer": "Генос",
-      "accepted": [
-        "Генос",
-        "Genos"
-      ],
-      "franchise": "Ванпанчмен",
-      "media_type": "anime",
-      "category": "anime",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Кибер-воин, чья преданность Сайтаме проверялась болью.",
-      "explanation": "Канонический персонаж аниме «Ванпанчмен».",
-      "source_refs": [
-        "official_one_punch_man"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_e4e4e73e259c741d",
+      "id": "cg_21f59b1da083b41c",
       "character_key": "микки маус|disney",
+      "work_id": "disney",
       "answer": "Микки Маус",
       "accepted": [
         "Микки Маус",
@@ -3969,861 +209,10 @@
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Мышонок в шортах с белыми перчатками и бессмертной улыбкой.",
+      "question": "Мышонок в шортах с белыми перчатками и улыбкой.",
       "explanation": "Канонический персонаж мультфильм «Disney».",
       "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_4c9ca712887e3036",
-      "character_key": "микки маус|disney",
-      "answer": "Микки Маус",
-      "accepted": [
-        "Микки Маус",
-        "Mickey Mouse",
-        "Микки"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лицо студии, прошедший путь от пароходика до короля анимации.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3e520aef3a959976",
-      "character_key": "дональд дак|disney",
-      "answer": "Дональд Дак",
-      "accepted": [
-        "Дональд Дак",
-        "Donald Duck",
-        "Дональд"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Огромная белая утка в матроске, взбалмошная и вспыльчивая.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d3bcb20e41b43d23",
-      "character_key": "дональд дак|disney",
-      "answer": "Дональд Дак",
-      "accepted": [
-        "Дональд Дак",
-        "Donald Duck",
-        "Дональд"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Друг Микки, чьи нервы и кряканье стали легендой.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_83f52d542ab095a7",
-      "character_key": "гуфи|disney",
-      "answer": "Гуфи",
-      "accepted": [
-        "Гуфи",
-        "Goofy",
-        "Гуфи Дог"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Высокий неуклюжий пёс в свитере, чьё имя звучит как звонок.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_27ff5ca6e4b2be1b",
-      "character_key": "гуфи|disney",
-      "answer": "Гуфи",
-      "accepted": [
-        "Гуфи",
-        "Goofy",
-        "Гуфи Дог"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лучший друг Микки, чья доброта не знала границ.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_ecd9b07383bcc02d",
-      "character_key": "плуто|disney",
-      "answer": "Плуто",
-      "accepted": [
-        "Плуто",
-        "Pluto"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Верный пёс Микки, не умеющий говорить, но понимающий всё.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_35069c7d2a3a7beb",
-      "character_key": "плуто|disney",
-      "answer": "Плуто",
-      "accepted": [
-        "Плуто",
-        "Pluto"
-      ],
-      "franchise": "Disney",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Короткохвостый компаньон, всегда готовый к приключению.",
-      "explanation": "Канонический персонаж мультфильм «Disney».",
-      "source_refs": [
-        "official_disney"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_77b6e8d1184ef0d4",
-      "character_key": "багз банни|looney tunes",
-      "answer": "Багз Банни",
-      "accepted": [
-        "Багз Банни",
-        "Bugs Bunny",
-        "Банни",
-        "Кролик Банни"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Хвастливый кролик в сером костюме, говорящий «What's up, doc?».",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_7482b99db5a1ad95",
-      "character_key": "багз банни|looney tunes",
-      "answer": "Багз Банни",
-      "accepted": [
-        "Багз Банни",
-        "Bugs Bunny",
-        "Банни",
-        "Кролик Банни"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Король дыр и спокойствия, обыгрывающий всех соперников.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6ba9e4d928105336",
-      "character_key": "даффи дак|looney tunes",
-      "answer": "Даффи Дак",
-      "accepted": [
-        "Даффи Дак",
-        "Daffy Duck",
-        "Даффи"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Чёрная утка-антагонист, ревнующая к Микки и Багзу.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_281ee00e7f80e31b",
-      "character_key": "даффи дак|looney tunes",
-      "answer": "Даффи Дак",
-      "accepted": [
-        "Даффи Дак",
-        "Daffy Duck",
-        "Даффи"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лунтик без тормозов, чья жажда славы никогда не спала.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_31c248b4f6f75183",
-      "character_key": "порки пиг|looney tunes",
-      "answer": "Порки Пиг",
-      "accepted": [
-        "Порки Пиг",
-        "Porky Pig",
-        "Порки"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Толстый поросёнок с картавой речью и вечной спешкой.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6311583b46a88121",
-      "character_key": "порки пиг|looney tunes",
-      "answer": "Порки Пиг",
-      "accepted": [
-        "Порки Пиг",
-        "Porky Pig",
-        "Порки"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Старейший персонаж студии, чьи «That's all folks!» стали культовыми.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8109abb53e1b8915",
-      "character_key": "сильвестр|looney tunes",
-      "answer": "Сильвестр",
-      "accepted": [
-        "Сильвестр",
-        "Sylvester",
-        "Сильвестер"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Кот с бесконечным терпением, охотящийся на канарейку Твити.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3bde44854f088202",
-      "character_key": "сильвестр|looney tunes",
-      "answer": "Сильвестр",
-      "accepted": [
-        "Сильвестр",
-        "Sylvester",
-        "Сильвестер"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Чёрно-белый кот, чья решимость падала вместе с Твити.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_304bc961ab113bdd",
-      "character_key": "твити|looney tunes",
-      "answer": "Твити",
-      "accepted": [
-        "Твити",
-        "Tweety",
-        "Канарейка Твити"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Жёлтая канарейка в клетке, убежавшая от кота Сильвестра.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2cae83be13f2df8e",
-      "character_key": "твити|looney tunes",
-      "answer": "Твити",
-      "accepted": [
-        "Твити",
-        "Tweety",
-        "Канарейка Твити"
-      ],
-      "franchise": "Looney Tunes",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Маленькая птичка с большим характером и взглядом на жизнь.",
-      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
-      "source_refs": [
-        "official_warner_bros"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5b7de777396fc009",
-      "character_key": "скуби ду|scooby doo",
-      "answer": "Скуби-Ду",
-      "accepted": [
-        "Скуби-Ду",
-        "Scooby-Doo",
-        "Скуби"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Великий Dane с фразой «Zoinks!» и страстью к еде.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3d902d3722acf6d1",
-      "character_key": "скуби ду|scooby doo",
-      "answer": "Скуби-Ду",
-      "accepted": [
-        "Скуби-Ду",
-        "Scooby-Doo",
-        "Скуби"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Говорящий пес-детектив, чья трусость уступала только аппетиту.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_c06cc6ec0ae40eba",
-      "character_key": "шэгги роджерс|scooby doo",
-      "answer": "Шэгги Роджерс",
-      "accepted": [
-        "Шэгги Роджерс",
-        "Shaggy Rogers",
-        "Шэгги"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Двоюродный брат Скуби, всегда голодный и напуганный.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_31f8e3e8d8bc9e1b",
-      "character_key": "шэгги роджерс|scooby doo",
-      "answer": "Шэгги Роджерс",
-      "accepted": [
-        "Шэгги Роджерс",
-        "Shaggy Rogers",
-        "Шэгги"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Член Mystery Inc., чья логика и аппетит разгадывали больше всех.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_02d233dcd1af3996",
-      "character_key": "велма динкли|scooby doo",
-      "answer": "Велма Динкли",
-      "accepted": [
-        "Велма Динкли",
-        "Velma Dinkley",
-        "Велма"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Умная очкастая студентка, раскрывающая тайны с фразой «Jinkies!».",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d661ab2cb42a3b16",
-      "character_key": "велма динкли|scooby doo",
-      "answer": "Велма Динкли",
-      "accepted": [
-        "Велма Динкли",
-        "Velma Dinkley",
-        "Велма"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Мозг команды, чья интуиция и очки решали загадки.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_bcacb211e6fdf59a",
-      "character_key": "фред джонс|scooby doo",
-      "answer": "Фред Джонс",
-      "accepted": [
-        "Фред Джонс",
-        "Fred Jones",
-        "Фред"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Смущённый ловелас в белой майке, всегда заступающийся за Дафну.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_74316a4b1f4b0028",
-      "character_key": "фред джонс|scooby doo",
-      "answer": "Фред Джонс",
-      "accepted": [
-        "Фред Джонс",
-        "Fred Jones",
-        "Фред"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Лидер Mystery Inc., чья харизма и ловушки ловили монстров.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d3d69cdb56a9d03d",
-      "character_key": "дафна блейк|scooby doo",
-      "answer": "Дафна Блейк",
-      "accepted": [
-        "Дафна Блейк",
-        "Daphne Blake",
-        "Дафна"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Блондинка-подруга Фреда, влюблённая в тайны и монстров.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5ae00c0b0d8f3ecc",
-      "character_key": "дафна блейк|scooby doo",
-      "answer": "Дафна Блейк",
-      "accepted": [
-        "Дафна Блейк",
-        "Daphne Blake",
-        "Дафна"
-      ],
-      "franchise": "Scooby-Doo",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Член команды, чья смелость и стиль не отставали от загадок.",
-      "explanation": "Канонический персонаж мультфильм «Scooby-Doo».",
-      "source_refs": [
-        "official_scooby_doo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_01cb3a80dcebdc6a",
-      "character_key": "гомер симпсон|симпсоны",
-      "answer": "Гомер Симпсон",
-      "accepted": [
-        "Гомер Симпсон",
-        "Homer Simpson",
-        "Гомер"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Дурацкий отец из Спрингфилда, обожающий пиво и пончики.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_056baa02bfa3c39c",
-      "character_key": "гомер симпсон|симпсоны",
-      "answer": "Гомер Симпсон",
-      "accepted": [
-        "Гомер Симпсон",
-        "Homer Simpson",
-        "Гомер"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сотрудник АЭС, чья любовь к семье и еде вошла в историю.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_528206693eef6186",
-      "character_key": "мардж симпсон|симпсоны",
-      "answer": "Мардж Симпсон",
-      "accepted": [
-        "Мардж Симпсон",
-        "Marge Simpson",
-        "Мардж"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Высокая синяя мать Симпсонов с фирменной высокой причёской.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_738ab6bfc9dcc11d",
-      "character_key": "мардж симпсон|симпсоны",
-      "answer": "Мардж Симпсон",
-      "accepted": [
-        "Мардж Симпсон",
-        "Marge Simpson",
-        "Мардж"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Голос разума семьи, чьи мамины правила держали дом.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_732dc68817563e84",
-      "character_key": "барт симпсон|симпсоны",
-      "answer": "Барт Симпсон",
-      "accepted": [
-        "Барт Симпсон",
-        "Bart Simpson",
-        "Барт"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сын Гомера, автор скетчей и постоянный нарушитель правил.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6388326e74b9ec9b",
-      "character_key": "барт симпсон|симпсоны",
-      "answer": "Барт Симпсон",
-      "accepted": [
-        "Барт Симпсон",
-        "Bart Simpson",
-        "Барт"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Дитя Springfield Elementary, чья детская логика стала классикой.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_f94ec4b617999d34",
-      "character_key": "лиза симпсон|симпсоны",
-      "answer": "Лиза Симпсон",
-      "accepted": [
-        "Лиза Симпсон",
-        "Lisa Simpson",
-        "Лиза"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Младшая дочь Симпсонов, вундеркинд-барабанщица и вегетарианка.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_294b7661c93599ac",
-      "character_key": "лиза симпсон|симпсоны",
-      "answer": "Лиза Симпсон",
-      "accepted": [
-        "Лиза Симпсон",
-        "Lisa Simpson",
-        "Лиза"
-      ],
-      "franchise": "Симпсоны",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "easy",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Умнейшая Симпсон, чья совесть и барабаны были сильнее всех.",
-      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
-      "source_refs": [
-        "official_simpsons"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_555e628bdda56e4e",
-      "character_key": "питер гриффин|гриффины",
-      "answer": "Питер Гриффин",
-      "accepted": [
-        "Питер Гриффин",
-        "Peter Griffin",
-        "Питер"
-      ],
-      "franchise": "Гриффины",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Неуклюжий отец из Куахога, автор безумных планов.",
-      "explanation": "Канонический персонаж мультфильм «Гриффины».",
-      "source_refs": [
-        "official_family_guy"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a6e7d6f91eca8e4d",
-      "character_key": "питер гриффин|гриффины",
-      "answer": "Питер Гриффин",
-      "accepted": [
-        "Питер Гриффин",
-        "Peter Griffin",
-        "Питер"
-      ],
-      "franchise": "Гриффины",
-      "media_type": "cartoon",
-      "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Голова семьи Гриффинов, чья любопытность ломала реальность.",
-      "explanation": "Канонический персонаж мультфильм «Гриффины».",
-      "source_refs": [
-        "official_family_guy"
+        "work:disney"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
@@ -4831,6 +220,7 @@
     {
       "id": "cg_e5552909c45b4d59",
       "character_key": "спанч боб скверпатчс|губка боб",
+      "work_id": "spongebob",
       "answer": "Спанч Боб Скверпатчс",
       "accepted": [
         "Спанч Боб Скверпатчс",
@@ -4846,462 +236,261 @@
       "question": "Губка из Бикини-Боттом, повар и вечный оптимист.",
       "explanation": "Канонический персонаж мультфильм «Губка Боб».",
       "source_refs": [
-        "official_spongebob"
+        "work:spongebob"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_0a8d92b7804b3207",
-      "character_key": "спанч боб скверпатчс|губка боб",
-      "answer": "Спанч Боб Скверпатчс",
+      "id": "cg_06dfb125622942a6",
+      "character_key": "скуби ду|скуби ду",
+      "work_id": "scooby_doo",
+      "answer": "Скуби-Ду",
       "accepted": [
-        "Спанч Боб Скверпатчс",
-        "SpongeBob SquarePants",
-        "Спанч Боб"
+        "Скуби-Ду",
+        "Scooby-Doo",
+        "Скуби"
       ],
-      "franchise": "Губка Боб",
+      "franchise": "Скуби-Ду",
       "media_type": "cartoon",
       "category": "cartoon",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Житель ананасового подводного города, чья доброта спасала дни.",
-      "explanation": "Канонический персонаж мультфильм «Губка Боб».",
-      "source_refs": [
-        "official_spongebob"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_762596168e51c201",
-      "character_key": "марио|super mario",
-      "answer": "Марио",
-      "accepted": [
-        "Марио",
-        "Mario"
-      ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Сантехник в красной кепке, прыгавший за принцессей и звёздами.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
+      "question": "Говорящий пёс-детектив с фразой Zoinks.",
+      "explanation": "Канонический персонаж мультфильм «Скуби-Ду».",
       "source_refs": [
-        "official_nintendo"
+        "work:scooby_doo"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_c79dc44fe647aeea",
-      "character_key": "марио|super mario",
-      "answer": "Марио",
+      "id": "cg_b8447f0859db1875",
+      "character_key": "барт симпсон|симпсоны",
+      "work_id": "the_simpsons",
+      "answer": "Барт Симпсон",
       "accepted": [
-        "Марио",
-        "Mario"
+        "Барт Симпсон",
+        "Bart Simpson",
+        "Барт"
       ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Симпсоны",
+      "media_type": "cartoon",
+      "category": "cartoon",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Герой платформеров, чьи прыжки и грибы стали эталоном жанра.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
+      "question": "Сын Гомера, автор скетчей и нарушитель правил.",
+      "explanation": "Канонический персонаж мультфильм «Симпсоны».",
       "source_refs": [
-        "official_nintendo"
+        "work:the_simpsons"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_cc7c2e30c9e39638",
-      "character_key": "принцесса пич|super mario",
-      "answer": "Принцесса Пич",
+      "id": "cg_fbe3f6cddfc1525e",
+      "character_key": "багз банни|looney tunes",
+      "work_id": "looney_tunes",
+      "answer": "Багз Банни",
       "accepted": [
-        "Принцесса Пич",
-        "Princess Peach",
-        "Пич",
-        "Пич Тоадстул",
-        "Toadstool"
+        "Багз Банни",
+        "Bugs Bunny",
+        "Банни"
       ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Looney Tunes",
+      "media_type": "cartoon",
+      "category": "cartoon",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Принцесса Грибного королевства, похищаемая боузером снова и снова.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
+      "question": "Хвастливый кролик в сером костюме.",
+      "explanation": "Канонический персонаж мультфильм «Looney Tunes».",
       "source_refs": [
-        "official_nintendo"
+        "work:looney_tunes"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_b4311c65eece581f",
-      "character_key": "принцесса пич|super mario",
-      "answer": "Принцесса Пич",
+      "id": "cg_46421619347efb28",
+      "character_key": "том|том и джерри",
+      "work_id": "tom_and_jerry",
+      "answer": "Том",
       "accepted": [
-        "Принцесса Пич",
-        "Princess Peach",
-        "Пич",
-        "Пич Тоадстул",
-        "Toadstool"
+        "Том",
+        "Tom",
+        "Кот Том"
       ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Том и Джерри",
+      "media_type": "cartoon",
+      "category": "cartoon",
       "difficulty": "easy",
       "enabled": true,
       "hint_type": "text",
-      "question": "Наследница замка, чья доброта выдерживала сотни похищений.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
+      "question": "Озорной кот, вечно гоняющийся за мышью.",
+      "explanation": "Канонический персонаж мультфильм «Том и Джерри».",
       "source_refs": [
-        "official_nintendo"
+        "work:tom_and_jerry"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_e839ad48392e144e",
-      "character_key": "боузер|super mario",
-      "answer": "Боузер",
+      "id": "cg_a33c569ea02a058e",
+      "character_key": "гарри поттер|гарри поттер",
+      "work_id": "harry_potter",
+      "answer": "Гарри Поттер",
       "accepted": [
-        "Боузер",
-        "Bowser",
-        "Боузер Коопа",
-        "King Koopa"
+        "Гарри Поттер",
+        "Harry Potter",
+        "Поттер"
       ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Гарри Поттер",
+      "media_type": "film",
+      "category": "film",
+      "difficulty": "easy",
+      "enabled": true,
+      "hint_type": "text",
+      "question": "Очкастый мальчик со шрамом молнии из Хогвартса.",
+      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
+      "source_refs": [
+        "work:harry_potter"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "cg_d2166b0a6fa96436",
+      "character_key": "гермиона грейнджер|гарри поттер",
+      "work_id": "harry_potter",
+      "answer": "Гермиона Грейнджер",
+      "accepted": [
+        "Гермиона Грейнджер",
+        "Hermione Granger",
+        "Гермиона"
+      ],
+      "franchise": "Гарри Поттер",
+      "media_type": "film",
+      "category": "film",
+      "difficulty": "easy",
+      "enabled": true,
+      "hint_type": "text",
+      "question": "Эрудитка-мисс Грейнджер, чья память спасала друзей.",
+      "explanation": "Канонический персонаж фильм «Гарри Поттер».",
+      "source_refs": [
+        "work:harry_potter"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "cg_e95387e841af0088",
+      "character_key": "человек паук|человек паук",
+      "work_id": "spider_man",
+      "answer": "Человек-паук",
+      "accepted": [
+        "Человек-паук",
+        "Spider-Man",
+        "Питер Паркер"
+      ],
+      "franchise": "Человек-паук",
+      "media_type": "film",
+      "category": "film",
+      "difficulty": "easy",
+      "enabled": true,
+      "hint_type": "text",
+      "question": "Герой в красно-синем костюме на паутине.",
+      "explanation": "Канонический персонаж фильм «Человек-паук».",
+      "source_refs": [
+        "work:spider_man"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "cg_2f4814883435cce8",
+      "character_key": "люк скайуокер|звездные войны",
+      "work_id": "star_wars",
+      "answer": "Люк Скайуокер",
+      "accepted": [
+        "Люк Скайуокер",
+        "Luke Skywalker",
+        "Люк"
+      ],
+      "franchise": "Звёздные войны",
+      "media_type": "film",
+      "category": "film",
+      "difficulty": "easy",
+      "enabled": true,
+      "hint_type": "text",
+      "question": "Джедай с Татуина, ученик Йоды.",
+      "explanation": "Канонический персонаж фильм «Звёздные войны».",
+      "source_refs": [
+        "work:star_wars"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "cg_7abc1c3a6e8417ba",
+      "character_key": "ророноа зоро|ван пис",
+      "work_id": "one_piece",
+      "answer": "Ророноа Зоро",
+      "accepted": [
+        "Ророноа Зоро",
+        "Roronoa Zoro",
+        "Зоро"
+      ],
+      "franchise": "Ван Пис",
+      "media_type": "anime",
+      "category": "anime",
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Король куп, похищающий Пич и строящий замки из лавы.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
+      "question": "Мечник с тремя катанами в команде Луффи.",
+      "explanation": "Канонический персонаж аниме «Ван Пис».",
       "source_refs": [
-        "official_nintendo"
+        "work:one_piece"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_7cee58133e5572fd",
-      "character_key": "боузер|super mario",
-      "answer": "Боузер",
+      "id": "cg_fbe9f7c69de87604",
+      "character_key": "танджиро камадо|клинок рассекающий демонов",
+      "work_id": "demon_slayer",
+      "answer": "Танджиро Камадо",
       "accepted": [
-        "Боузер",
-        "Bowser",
-        "Боузер Коопа",
-        "King Koopa"
+        "Танджиро Камадо",
+        "Tanjiro Kamado",
+        "Танджиро"
       ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Клинок, рассекающий демонов",
+      "media_type": "anime",
+      "category": "anime",
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Антагонист Марио, чья любовь к замкам и принцессе была постоянна.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
+      "question": "Демоноборец с чёрным мечом и добрым сердцем.",
+      "explanation": "Канонический персонаж аниме «Клинок, рассекающий демонов».",
       "source_refs": [
-        "official_nintendo"
+        "work:demon_slayer"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_e669dd9c18402fff",
-      "character_key": "йоши|super mario",
-      "answer": "Йоши",
-      "accepted": [
-        "Йоши",
-        "Yoshi"
-      ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Зелёный динозаврик с седлом, выплёвывающий яйца и спасающий Марио.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_0aadc18eebee0a54",
-      "character_key": "йоши|super mario",
-      "answer": "Йоши",
-      "accepted": [
-        "Йоши",
-        "Yoshi"
-      ],
-      "franchise": "Super Mario",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Друг-напарник, чьи седло и яйцо меняли правила платформы.",
-      "explanation": "Канонический персонаж видеоигра «Super Mario».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9cae3bc0205aa3f3",
-      "character_key": "донки конг|donkey kong",
-      "answer": "Донки Конг",
-      "accepted": [
-        "Донки Конг",
-        "Donkey Kong",
-        "DK",
-        "Донки"
-      ],
-      "franchise": "Donkey Kong",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Гигантская обезьяна в галстуке, сбрасывающая бочки и мадам.",
-      "explanation": "Канонический персонаж видеоигра «Donkey Kong».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_42391570cf3af9ef",
-      "character_key": "донки конг|donkey kong",
-      "answer": "Донки Конг",
-      "accepted": [
-        "Донки Конг",
-        "Donkey Kong",
-        "DK",
-        "Донки"
-      ],
-      "franchise": "Donkey Kong",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Кинг-Конг Nintendo, чья мощь и семья стали культовыми.",
-      "explanation": "Канонический персонаж видеоигра «Donkey Kong».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_5b157519f3b7e870",
-      "character_key": "линк|the legend of zelda",
-      "answer": "Линк",
-      "accepted": [
-        "Линк",
-        "Link"
-      ],
-      "franchise": "The Legend of Zelda",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Герой с зелёной шапкой и мечом, выбранный хранить Трифорс.",
-      "explanation": "Канонический персонаж видеоигра «The Legend of Zelda».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_d0d0867efc46ef18",
-      "character_key": "линк|the legend of zelda",
-      "answer": "Линк",
-      "accepted": [
-        "Линк",
-        "Link"
-      ],
-      "franchise": "The Legend of Zelda",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Носитель Трифorce, чья смелость открывала каждую эпоху Хайрула.",
-      "explanation": "Канонический персонаж видеоигра «The Legend of Zelda».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_051a83a9ebda1f25",
-      "character_key": "зельда|the legend of zelda",
-      "answer": "Зельда",
-      "accepted": [
-        "Зельда",
-        "Zelda",
-        "Принцесса Зельда"
-      ],
-      "franchise": "The Legend of Zelda",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Принцесса Хайрула, хранительница Триад и исполнительница пророчества.",
-      "explanation": "Канонический персонаж видеоигра «The Legend of Zelda».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2cb5df4dc783abc5",
-      "character_key": "зельда|the legend of zelda",
-      "answer": "Зельда",
-      "accepted": [
-        "Зельда",
-        "Zelda",
-        "Принцесса Зельда"
-      ],
-      "franchise": "The Legend of Zelda",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наследница королевства, чья мудрость вела героев сквозь века.",
-      "explanation": "Канонический персонаж видеоигра «The Legend of Zelda».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_be078b78c42fdc0f",
-      "character_key": "ганондорф|the legend of zelda",
-      "answer": "Ганондорф",
-      "accepted": [
-        "Ганондорф",
-        "Ganondorf",
-        "Ганон",
-        "Ганондорф Драгонрот"
-      ],
-      "franchise": "The Legend of Zelda",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Король тьмы, стремящийся к Трифорсу и власти над Хайрулом.",
-      "explanation": "Канонический персонаж видеоигра «The Legend of Zelda».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_a2e2771ec9441f7f",
-      "character_key": "ганондорф|the legend of zelda",
-      "answer": "Ганондорф",
-      "accepted": [
-        "Ганондорф",
-        "Ganondorf",
-        "Ганон",
-        "Ганондорф Драгонрот"
-      ],
-      "franchise": "The Legend of Zelda",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Антагонист Хайрула, чьи перерождения возвращали угрозу.",
-      "explanation": "Канонический персонаж видеоигра «The Legend of Zelda».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b7b6f9662793b247",
-      "character_key": "самус аран|metroid",
-      "answer": "Самус Аран",
-      "accepted": [
-        "Самус Аран",
-        "Samus Aran",
-        "Самус"
-      ],
-      "franchise": "Metroid",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Охотница за головами в броне, скрывающая пол и цель до конца.",
-      "explanation": "Канонический персонаж видеоигра «Metroid».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_9460a6e13b5f4e77",
-      "character_key": "самус аран|metroid",
-      "answer": "Самус Аран",
-      "accepted": [
-        "Самус Аран",
-        "Samus Aran",
-        "Самус"
-      ],
-      "franchise": "Metroid",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бесстрашная воительница, чья броня открывала любой мир.",
-      "explanation": "Канонический персонаж видеоигра «Metroid».",
-      "source_refs": [
-        "official_nintendo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_97d1e48a8d6c0019",
+      "id": "cg_024865b2d5dc9ff9",
       "character_key": "мастер чиф|halo",
+      "work_id": "halo",
       "answer": "Мастер Чиф",
       "accepted": [
         "Мастер Чиф",
         "Master Chief",
         "Чиф",
-        "Джон-117",
-        "John-117"
+        "Джон-117"
       ],
       "franchise": "Halo",
       "media_type": "game",
@@ -5309,42 +498,18 @@
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Спартанец-119, молчаливый герой, спасающий человечество от Ковенанта.",
+      "question": "Спартанец-119, молчаливый защитник человечества.",
       "explanation": "Канонический персонаж видеоигра «Halo».",
       "source_refs": [
-        "official_xbox_halo"
+        "work:halo"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_00e9697f78f5acd7",
-      "character_key": "мастер чиф|halo",
-      "answer": "Мастер Чиф",
-      "accepted": [
-        "Мастер Чиф",
-        "Master Chief",
-        "Чиф",
-        "Джон-117",
-        "John-117"
-      ],
-      "franchise": "Halo",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Верховный командир спартанцев, чья броня стала символом надежды.",
-      "explanation": "Канонический персонаж видеоигра «Halo».",
-      "source_refs": [
-        "official_xbox_halo"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_aa47cab71a41ebc8",
+      "id": "cg_5775525a3ec5ba81",
       "character_key": "лара крофт|tomb raider",
+      "work_id": "tomb_raider",
       "answer": "Лара Крофт",
       "accepted": [
         "Лара Крофт",
@@ -5357,46 +522,23 @@
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Археологка-авантюристка, ищущая артефакты и выживающая в руинах.",
+      "question": "Археологка-авантюристка с двумя пистолетами.",
       "explanation": "Канонический персонаж видеоигра «Tomb Raider».",
       "source_refs": [
-        "official_tomb_raider"
+        "work:tomb_raider"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_eacd4acfdd2b59ad",
-      "character_key": "лара крофт|tomb raider",
-      "answer": "Лара Крофт",
-      "accepted": [
-        "Лара Крофт",
-        "Lara Croft",
-        "Лара"
-      ],
-      "franchise": "Tomb Raider",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наследница поместья Крофт, чьи прыжки через гробницы стали легендой.",
-      "explanation": "Канонический персонаж видеоигра «Tomb Raider».",
-      "source_refs": [
-        "official_tomb_raider"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_c4e64f4533224e9b",
+      "id": "cg_d8777fc3cc4ff865",
       "character_key": "натан дрейк|uncharted",
+      "work_id": "uncharted",
       "answer": "Натан Дрейк",
       "accepted": [
         "Натан Дрейк",
         "Nathan Drake",
-        "Нейт",
-        "Натан"
+        "Нейт"
       ],
       "franchise": "Uncharted",
       "media_type": "game",
@@ -5404,394 +546,180 @@
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Кладоискатель с браслетом и шутками, ищущий Эльдорадо и Этну.",
+      "question": "Кладоискатель с браслетом и шутками.",
       "explanation": "Канонический персонаж видеоигра «Uncharted».",
       "source_refs": [
-        "official_playstation"
+        "work:uncharted"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_3f6644a57b65c5c6",
-      "character_key": "натан дрейк|uncharted",
-      "answer": "Натан Дрейк",
-      "accepted": [
-        "Натан Дрейк",
-        "Nathan Drake",
-        "Нейт",
-        "Натан"
-      ],
-      "franchise": "Uncharted",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Современный Индиана, чья неуклюжая харизма вела к сокровищам.",
-      "explanation": "Канонический персонаж видеоигра «Uncharted».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_b5978303e5625a17",
-      "character_key": "кратос|god of war",
-      "answer": "Кратос",
-      "accepted": [
-        "Кратос",
-        "Kratos"
-      ],
-      "franchise": "God of War",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бывший бог войны, отец Атрея и убийца собственного пантеона.",
-      "explanation": "Канонический персонаж видеоигра «God of War».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_89b33169e80c1241",
-      "character_key": "кратос|god of war",
-      "answer": "Кратос",
-      "accepted": [
-        "Кратос",
-        "Kratos"
-      ],
-      "franchise": "God of War",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Призрак Спарты, чья месть сменилась отцовством.",
-      "explanation": "Канонический персонаж видеоигра «God of War».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_08cd3befdea457ea",
-      "character_key": "атрей|god of war",
-      "answer": "Атрей",
-      "accepted": [
-        "Атрей",
-        "Atreus",
-        "Атреус"
-      ],
-      "franchise": "God of War",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Сын Кратоса и Фрейи, лучник, выросший из мальчика в заложника судьбы.",
-      "explanation": "Канонический персонаж видеоигра «God of War».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_11e53e0fc6a1532b",
-      "character_key": "атрей|god of war",
-      "answer": "Атрей",
-      "accepted": [
-        "Атрей",
-        "Atreus",
-        "Атреус"
-      ],
-      "franchise": "God of War",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Бог-маг, чья юность изменила войну отца.",
-      "explanation": "Канонический персонаж видеоигра «God of War».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_1eabc614c301f6b0",
-      "character_key": "алой|horizon",
-      "answer": "Алой",
-      "accepted": [
-        "Алой",
-        "Aloy"
-      ],
-      "franchise": "Horizon",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Охотница из племени Нора, ищущая свой род и правду о машинах.",
-      "explanation": "Канонический персонаж видеоигра «Horizon».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_158d8635a1a2c6fc",
-      "character_key": "алой|horizon",
-      "answer": "Алой",
-      "accepted": [
-        "Алой",
-        "Aloy"
-      ],
-      "franchise": "Horizon",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Девушка из Embrace, чья стрела и лук связывали прошлое и будущее.",
-      "explanation": "Канонический персонаж видеоигра «Horizon».",
-      "source_refs": [
-        "official_playstation"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_3b4d7e10d89d3a54",
-      "character_key": "геральт из ривии|the witcher",
+      "id": "cg_7ca4f3cd1372001c",
+      "character_key": "геральт из ривии|ведьмак",
+      "work_id": "the_witcher",
       "answer": "Геральт из Ривии",
       "accepted": [
         "Геральт из Ривии",
         "Geralt of Rivia",
         "Геральт"
       ],
-      "franchise": "The Witcher",
+      "franchise": "Ведьмак",
       "media_type": "game",
       "category": "game",
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Ведьмак из Ривии, мутант с мечом, контрактом и скупым юмором.",
-      "explanation": "Канонический персонаж видеоигра «The Witcher».",
+      "question": "Ведьмак с мечом и контрактами на монстров.",
+      "explanation": "Канонический персонаж видеоигра «Ведьмак».",
       "source_refs": [
-        "official_cdpr"
+        "work:the_witcher"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_d6c5ad149bd2f454",
-      "character_key": "геральт из ривии|the witcher",
-      "answer": "Геральт из Ривии",
+      "id": "cg_38a103213f65c7c1",
+      "character_key": "уэнсдей аддамс|уэнсдей",
+      "work_id": "wednesday",
+      "answer": "Уэнсдей Аддамс",
       "accepted": [
-        "Геральт из Ривии",
-        "Geralt of Rivia",
-        "Геральт"
+        "Уэнсдей Аддамс",
+        "Wednesday Addams",
+        "Уэнсдей"
       ],
-      "franchise": "The Witcher",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Уэнсдей",
+      "media_type": "series",
+      "category": "series",
       "difficulty": "medium",
       "enabled": true,
       "hint_type": "text",
-      "question": "Охотник за монстрами, чьё «ведьмак» стало именем и клеймом.",
-      "explanation": "Канонический персонаж видеоигра «The Witcher».",
+      "question": "Дочь семейства Аддамс, любительница тайн.",
+      "explanation": "Канонический персонаж сериал «Уэнсдей».",
       "source_refs": [
-        "official_cdpr"
+        "work:wednesday"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_8bc0a3c3fc0684a2",
-      "character_key": "цири|the witcher",
-      "answer": "Цири",
+      "id": "cg_3ae87128fb4f6718",
+      "character_key": "одиннадцать|очень странные дела",
+      "work_id": "stranger_things",
+      "answer": "Одиннадцать",
       "accepted": [
-        "Цири",
-        "Ciri"
+        "Одиннадцать",
+        "Eleven",
+        "Джейн Хантер"
       ],
-      "franchise": "The Witcher",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Очень странные дела",
+      "media_type": "series",
+      "category": "series",
+      "difficulty": "medium",
+      "enabled": true,
+      "hint_type": "text",
+      "question": "Девочка с силой, бежавшая из лаборатории.",
+      "explanation": "Канонический персонаж сериал «Очень странные дела».",
+      "source_refs": [
+        "work:stranger_things"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "cg_80c5310a766b2114",
+      "character_key": "профессор|бумажный дом",
+      "work_id": "money_heist",
+      "answer": "Профессор",
+      "accepted": [
+        "Профессор",
+        "The Professor",
+        "Серхио"
+      ],
+      "franchise": "Бумажный дом",
+      "media_type": "series",
+      "category": "series",
+      "difficulty": "medium",
+      "enabled": true,
+      "hint_type": "text",
+      "question": "Мозг ограбления монетного двора в костюме.",
+      "explanation": "Канонический персонаж сериал «Бумажный дом».",
+      "source_refs": [
+        "work:money_heist"
+      ],
+      "origin": "original_adapted",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "cg_f52fedd82ed41548",
+      "character_key": "мэгуми фусигуро|магическая битва",
+      "work_id": "jujutsu_kaisen",
+      "answer": "Мэгуми Фусигуро",
+      "accepted": [
+        "Мэгуми Фусигуро",
+        "Megumi Fushiguro",
+        "Мэгуми"
+      ],
+      "franchise": "Магическая битва",
+      "media_type": "anime",
+      "category": "anime",
       "difficulty": "hard",
       "enabled": true,
       "hint_type": "text",
-      "question": "Девочка с даром порталов и времени, связанная с пророчеством Старшей Крови.",
-      "explanation": "Канонический персонаж видеоигра «The Witcher».",
+      "question": "Юки-маг с десятью тенями и двуликим характером.",
+      "explanation": "Канонический персонаж аниме «Магическая битва».",
       "source_refs": [
-        "official_cdpr"
+        "work:jujutsu_kaisen"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_46c825a4354f8401",
-      "character_key": "цири|the witcher",
-      "answer": "Цири",
+      "id": "cg_10446296aa783539",
+      "character_key": "изуку мидория|моя геройская академия",
+      "work_id": "my_hero_academia",
+      "answer": "Изуку Мидория",
       "accepted": [
-        "Цири",
-        "Ciri"
+        "Изуку Мидория",
+        "Izuku Midoriya",
+        "Деку",
+        "Мидория"
       ],
-      "franchise": "The Witcher",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Моя геройская академия",
+      "media_type": "anime",
+      "category": "anime",
       "difficulty": "hard",
       "enabled": true,
       "hint_type": "text",
-      "question": "Львица Цинтры, чья гибкость стала ключом к войне миров.",
-      "explanation": "Канонический персонаж видеоигра «The Witcher».",
+      "question": "Ученик с одним зелёным волосом и криком Deka.",
+      "explanation": "Канонический персонаж аниме «Моя геройская академия».",
       "source_refs": [
-        "official_cdpr"
+        "work:my_hero_academia"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
     },
     {
-      "id": "cg_957b3b10621d18ad",
-      "character_key": "клауд страйф|final fantasy vii",
-      "answer": "Клауд Страйф",
+      "id": "cg_a760673ef5d79c6c",
+      "character_key": "сон джун хо|игра в кальмара",
+      "work_id": "squid_game",
+      "answer": "Сон Джун-хо",
       "accepted": [
-        "Клауд Страйф",
-        "Cloud Strife",
-        "Клауд"
+        "Сон Джун-хо",
+        "Seong Gi-hun",
+        "Сон Джунхо",
+        "Игрок 456"
       ],
-      "franchise": "Final Fantasy VII",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Наёмник с огромным мечом, чья память и самость переплетены.",
-      "explanation": "Канонический персонаж видеоигра «Final Fantasy VII».",
-      "source_refs": [
-        "official_square_enix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_16efe8809e53e6d5",
-      "character_key": "клауд страйф|final fantasy vii",
-      "answer": "Клауд Страйф",
-      "accepted": [
-        "Клауд Страйф",
-        "Cloud Strife",
-        "Клауд"
-      ],
-      "franchise": "Final Fantasy VII",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Солдат-изгой Мидгара, чьё имя стало символом сопротивления.",
-      "explanation": "Канонический персонаж видеоигра «Final Fantasy VII».",
-      "source_refs": [
-        "official_square_enix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_30b138b7d90c6ab6",
-      "character_key": "тифа локхарт|final fantasy vii",
-      "answer": "Тифа Локхарт",
-      "accepted": [
-        "Тифа Локхарт",
-        "Tifa Lockhart",
-        "Тифа"
-      ],
-      "franchise": "Final Fantasy VII",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Барменка с силой в кулаках, хранительница истории членов партии.",
-      "explanation": "Канонический персонаж видеоигра «Final Fantasy VII».",
-      "source_refs": [
-        "official_square_enix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_8bebda713a32ed80",
-      "character_key": "тифа локхарт|final fantasy vii",
-      "answer": "Тифа Локхарт",
-      "accepted": [
-        "Тифа Локхарт",
-        "Tifa Lockhart",
-        "Тифа"
-      ],
-      "franchise": "Final Fantasy VII",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "medium",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Дочь владельца «Седьмого рая», чья доброта и кулаки были легендарны.",
-      "explanation": "Канонический персонаж видеоигра «Final Fantasy VII».",
-      "source_refs": [
-        "official_square_enix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_6affdd357d23f549",
-      "character_key": "сефирот|final fantasy vii",
-      "answer": "Сефирот",
-      "accepted": [
-        "Сефирот",
-        "Sephiroth"
-      ],
-      "franchise": "Final Fantasy VII",
-      "media_type": "game",
-      "category": "game",
+      "franchise": "Игра в кальмара",
+      "media_type": "series",
+      "category": "series",
       "difficulty": "hard",
       "enabled": true,
       "hint_type": "text",
-      "question": "Притягательный антагонист с длинным мечом и планом возрождения.",
-      "explanation": "Канонический персонаж видеоигра «Final Fantasy VII».",
+      "question": "Должник, попавший в детскую игру со смертельным итогом.",
+      "explanation": "Канонический персонаж сериал «Игра в кальмара».",
       "source_refs": [
-        "official_square_enix"
-      ],
-      "origin": "original_adapted",
-      "review_status": "editorial_reviewed"
-    },
-    {
-      "id": "cg_2b9f8ee6bb50932a",
-      "character_key": "сефирот|final fantasy vii",
-      "answer": "Сефирот",
-      "accepted": [
-        "Сефирот",
-        "Sephiroth"
-      ],
-      "franchise": "Final Fantasy VII",
-      "media_type": "game",
-      "category": "game",
-      "difficulty": "hard",
-      "enabled": true,
-      "hint_type": "text",
-      "question": "Герой-легенда, чьё падение стало причиной Катастрофы.",
-      "explanation": "Канонический персонаж видеоигра «Final Fantasy VII».",
-      "source_refs": [
-        "official_square_enix"
+        "work:squid_game"
       ],
       "origin": "original_adapted",
       "review_status": "editorial_reviewed"
