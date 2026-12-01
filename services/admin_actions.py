@@ -180,13 +180,6 @@ async def _h_tournament_cancel(gid, params, actor):
             "tournament_id": str(tournament.id)}
 
 
-# Действия без guild-данных и без деструктивного эффекта —
-# исполняются без Discord re-auth (resync/notify/heartbeat).
-_SAFE_ACTIONS = {
-    "settings.notify", "shop.resync_catalog", "games.resync",
-    "service.ping",
-}
-
 # Деструктивные guild-scoped действия: помимо membership actor'а
 # требуется актуальное admin-право в Discord (permissions audit F-07).
 _ADMIN_ACTIONS = {
@@ -195,15 +188,25 @@ _ADMIN_ACTIONS = {
     "player.adjust_elo", "design.publish",
 }
 
+# Guild-scoped действия: перед исполнением проверяем guild
+# allowlist и то, что actor — реальный участник guild'а.
+# Деструктивное подмножество (_ADMIN_ACTIONS) дополнительно
+# требует актуального admin-права в Discord (F-07).
+_GUILD_SCOPED_ACTIONS = _ADMIN_ACTIONS | {
+    "moderation.case_status", "moderation.report_action",
+}
+
 
 async def _verify_actor(gid, action: str, actor_id) -> str | None:
     """Bot-side defense-in-depth для admin_action_requests.
 
     Авторизация на стороне панели не является достаточной: перед
-    исполнением проверяем guild allowlist и актуальные права
-    ``actor_id`` в Discord. Возвращает текст отказа или None.
+    исполнением guild-scoped действий проверяем guild allowlist
+    и актуальные права ``actor_id`` в Discord. Глобальные
+    resync/notify-действия и тестовые handler'ы не затрагиваются.
+    Возвращает текст отказа или None.
     """
-    if action in _SAFE_ACTIONS:
+    if action not in _GUILD_SCOPED_ACTIONS:
         return None
     if not gid or int(gid) <= 0:
         return "guild_id required"
