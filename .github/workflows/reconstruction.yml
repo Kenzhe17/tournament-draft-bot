@@ -2,7 +2,10 @@ name: r!z3 reconstruction checks
 
 on:
   pull_request:
-    branches: [feat/classic-riz3-cv2]
+    branches: [feat/classic-riz3-cv2, integration/experience4]
+  push:
+    # Полный CI на точный HEAD integration-ветки — без merge и deploy.
+    branches: [integration/experience4]
   workflow_dispatch:
 
 permissions:
