@@ -112,6 +112,38 @@ async def _whoami_private_notice(interaction: "discord.Interaction",
         logger.exception("whoami: приватное уведомление не отправлено")
 
 
+async def _whoami_ambiguous_notice(interaction: "discord.Interaction",
+                                   guild_id: int, user_id: int,
+                                   text: str) -> None:
+    """Неоднозначный исход edit_original_response (5xx/timeout).
+
+    @original мог уже стать карточкой — сначала запрашиваем его
+    фактическое состояние:
+    - fetch не удался → ничего не трогаем и не сообщаем (риск
+      недопустим: stub может быть живой карточкой);
+    - flags.components_v2 / непустой content → карточка
+      опубликована, выходим молча;
+    - подтверждённо пустая «thinking»-заглушка → удаляем её и
+      отправляем приватное уведомление.
+    """
+    try:
+        orig = await interaction.original_response()
+    except Exception:
+        logger.warning(
+            "whoami: ambiguous publish, @original state unknown "
+            "guild=%s user=%s — nothing sent", guild_id, user_id,
+            exc_info=True)
+        return
+    flags = getattr(orig, "flags", None)
+    if getattr(flags, "components_v2", False) \
+            or getattr(orig, "content", None):
+        logger.info(
+            "whoami: ambiguous publish resolved — card is live "
+            "guild=%s user=%s", guild_id, user_id)
+        return
+    await _whoami_private_notice(interaction, text)
+
+
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
 # остаются валидными для уже созданных турниров и /mmsquad.
@@ -2859,31 +2891,22 @@ class TournamentCog(commands.Cog):
                        "Кулдаун уже пошёл — повторно через 3 часа."))
             else:
                 # 5xx — исход неоднозначен: @original может быть уже
-                # карточкой. Не удаляем, не переопределяем — только
-                # приватное уточнение.
-                try:
-                    await interaction.followup.send(
-                        content=replace_emojis(
-                            "⚠️ Публикация ответа не подтверждена "
-                            "(сетевая ошибка). Кулдаун уже пошёл — "
-                            "повторно через 3 часа."),
-                        ephemeral=True)
-                except Exception:
-                    pass
+                # карточкой. Сверяемся с фактическим состоянием.
+                await _whoami_ambiguous_notice(
+                    interaction, guild_id, user_id,
+                    "⚠️ Публикация ответа не подтверждена "
+                    "(сетевая ошибка). Кулдаун уже пошёл — "
+                    "повторно через 3 часа.")
             return
         except Exception:
             logger.exception(
                 "whoami publish uncertain guild=%s user=%s",
                 guild_id, user_id)
-            try:
-                await interaction.followup.send(
-                    content=replace_emojis(
-                        "⚠️ Публикация ответа не подтверждена "
-                        "(сетевая ошибка). Кулдаун уже пошёл — "
-                        "повторно через 3 часа."),
-                    ephemeral=True)
-            except Exception:
-                pass
+            await _whoami_ambiguous_notice(
+                interaction, guild_id, user_id,
+                "⚠️ Публикация ответа не подтверждена "
+                "(сетевая ошибка). Кулдаун уже пошёл — "
+                "повторно через 3 часа.")
             return
         # Успех: @original теперь публичная CV2-карточка с нативным
         # заголовком «user used /whoami». Делать больше нечего.

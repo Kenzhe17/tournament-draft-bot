@@ -336,7 +336,8 @@ class _FakeChannel:
 
 class _FakeInteraction:
     def __init__(self, user_id=USER, guild_id=GUILD, channel=None,
-                 edit_exc=None, delete_exc=None):
+                 edit_exc=None, delete_exc=None, orig=None,
+                 orig_exc=None):
         self.user = SimpleNamespace(id=user_id)
         self.guild_id = guild_id
         self.channel = channel if channel is not None else _FakeChannel()
@@ -346,6 +347,9 @@ class _FakeInteraction:
         self.original_deleted = 0
         self._edit_exc = edit_exc
         self._delete_exc = delete_exc
+        self._orig = orig
+        self._orig_exc = orig_exc
+        self.orig_fetches = 0
 
     async def edit_original_response(self, **kw):
         if self._edit_exc is not None:
@@ -357,6 +361,12 @@ class _FakeInteraction:
         if self._delete_exc is not None:
             raise self._delete_exc
         self.original_deleted += 1
+
+    async def original_response(self):
+        self.orig_fetches += 1
+        if self._orig_exc is not None:
+            raise self._orig_exc
+        return self._orig
 
 
 class _FakeWhoamiStore:
@@ -521,17 +531,30 @@ async def test_handler_rate_limited_refunds_cooldown(monkeypatch):
     assert len(eph) == 1 and "Кулдаун возвращён" in eph[0][0]
 
 
+def _orig_stub():
+    """Подтверждённо пустая «thinking»-заглушка @original."""
+    return SimpleNamespace(
+        flags=SimpleNamespace(components_v2=False), content="")
+
+
+def _orig_card():
+    """@original, уже ставший CV2-карточкой."""
+    return SimpleNamespace(
+        flags=SimpleNamespace(components_v2=True), content="")
+
+
 @pytest.mark.asyncio
-async def test_handler_ambiguous_error_keeps_result_and_cooldown(
+async def test_handler_ambiguous_error_stub_confirmed_notifies(
         monkeypatch):
-    """5xx — исход неоднозначен: БЕЗ refund, БЕЗ delete_original
-    (может стереть уже опубликованную карточку), только приватное
-    уточнение."""
-    inter = _FakeInteraction(edit_exc=_http_exc(500, 0, "Internal"))
+    """5xx + @original подтверждённо пустой → thinking удаляется,
+    приватное уведомление отправляется. Refund нет."""
+    inter = _FakeInteraction(edit_exc=_http_exc(500, 0, "Internal"),
+                             orig=_orig_stub())
     fake = await _run_whoami(inter, monkeypatch)
 
     assert fake.refunds == []
-    assert inter.original_deleted == 0        # @original не трогаем
+    assert inter.orig_fetches == 1
+    assert inter.original_deleted == 1
     eph = _ephemeral_followups(inter)
     assert len(eph) == 1
     assert "не подтверждена" in eph[0][0]
@@ -539,14 +562,45 @@ async def test_handler_ambiguous_error_keeps_result_and_cooldown(
 
 
 @pytest.mark.asyncio
-async def test_handler_network_error_keeps_result_and_cooldown(
+async def test_handler_ambiguous_error_card_live_stays_silent(
         monkeypatch):
-    """Generic network exception — тот же неоднозначный исход."""
-    inter = _FakeInteraction(edit_exc=ConnectionError("reset"))
+    """5xx, но @original уже карточка → НИЧЕГО не удаляем и не
+    шлём: результат жив, пользователь видит его."""
+    inter = _FakeInteraction(edit_exc=_http_exc(500, 0, "Internal"),
+                             orig=_orig_card())
     fake = await _run_whoami(inter, monkeypatch)
 
     assert fake.refunds == []
     assert inter.original_deleted == 0
+    assert inter.followup.sends == []
+    assert inter.original_edits == []
+
+
+@pytest.mark.asyncio
+async def test_handler_ambiguous_error_state_unknown_silent(
+        monkeypatch):
+    """5xx и fetch @original тоже упал → полная тишина: нельзя
+    отличить stub от карточки, ничего не трогаем."""
+    inter = _FakeInteraction(
+        edit_exc=_http_exc(500, 0, "Internal"),
+        orig_exc=ConnectionError("fetch failed"))
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert fake.refunds == []
+    assert inter.original_deleted == 0
+    assert inter.followup.sends == []
+
+
+@pytest.mark.asyncio
+async def test_handler_network_error_stub_confirmed_notifies(
+        monkeypatch):
+    """Generic network exception + пустой @original → как 5xx."""
+    inter = _FakeInteraction(edit_exc=ConnectionError("reset"),
+                             orig=_orig_stub())
+    fake = await _run_whoami(inter, monkeypatch)
+
+    assert fake.refunds == []
+    assert inter.original_deleted == 1
     eph = _ephemeral_followups(inter)
     assert len(eph) == 1 and "не подтверждена" in eph[0][0]
 
