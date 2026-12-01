@@ -468,15 +468,19 @@ async def ensure_panel_enabled(
     )
     if enabled:
         return True
-    if mode == "edit" and interaction.message is not None:
+    deactivated = deactivated_result(feature_key=feature_key)
+    can_edit = (
+        mode == "edit"
+        and interaction.message is not None
+        and not interaction.response.is_done()
+    )
+    if can_edit:
         try:
-            await interaction.response.edit_message(
-                view=deactivated_result(feature_key=feature_key).view
-            )
+            await interaction.response.edit_message(view=deactivated.view)
         except (discord.NotFound, discord.HTTPException):
-            await respond(interaction, deactivated_result(feature_key=feature_key))
+            await respond(interaction, deactivated)
     else:
-        await respond(interaction, deactivated_result(feature_key=feature_key))
+        await respond(interaction, deactivated)
     return False
 
 
