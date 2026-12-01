@@ -1,0 +1,6493 @@
+{
+  "schema_version": 1,
+  "content_version": "game_guess-1.0.0",
+  "locale": "ru",
+  "game": "game_guess",
+  "source_note": "Text-only prompts curated from public game facts; answers are official titles with RU/EN/common aliases. No screenshots bundled pending license review.",
+  "entries": [
+    {
+      "id": "gg_minecraft",
+      "game_key": "minecraft",
+      "answer": "Minecraft",
+      "accepted": [
+        "Minecraft",
+        "Майнкрафт",
+        "Minecraft Java Edition"
+      ],
+      "prompt": "Песочница из кубов: бесконечный мир, крафт, выживание и строительство.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "Minecraft",
+      "category": "Песочница",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Кубическая песочница Mojang/Microsoft.",
+      "source_refs": [
+        "wikipedia:en:Minecraft"
+      ]
+    },
+    {
+      "id": "gg_the_witcher_3_wild_hunt",
+      "game_key": "the_witcher_3_wild_hunt",
+      "answer": "The Witcher 3: Wild Hunt",
+      "accepted": [
+        "The Witcher 3: Wild Hunt",
+        "Ведьмак 3: Дикая Охота",
+        "The Witcher 3",
+        "Ведьмак 3",
+        "Witcher 3"
+      ],
+      "prompt": "RPG о белом охотнике на монстров, ветвящийся сюжет и открытый мир фэнтези.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "The Witcher",
+      "category": "RPG",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Финальная часть трилогии CD Projekt Red.",
+      "source_refs": [
+        "wikipedia:en:The_Witcher_3:_Wild_Hunt"
+      ]
+    },
+    {
+      "id": "gg_red_dead_redemption_2",
+      "game_key": "red_dead_redemption_2",
+      "answer": "Red Dead Redemption 2",
+      "accepted": [
+        "Red Dead Redemption 2",
+        "Red Dead Redemption II",
+        "RDR2",
+        "Ред Дед Редемпшн 2",
+        "Реддед 2"
+      ],
+      "prompt": "Открытый мир Дикого Запада: бандит, охота за головами и история мести.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Red Dead Redemption",
+      "category": "Экшен",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Вторая часть Rockstar про Артура Моргана.",
+      "source_refs": [
+        "wikipedia:en:Red_Dead_Redemption_2"
+      ]
+    },
+    {
+      "id": "gg_grand_theft_auto_v",
+      "game_key": "grand_theft_auto_v",
+      "answer": "Grand Theft Auto V",
+      "accepted": [
+        "Grand Theft Auto V",
+        "GTA V",
+        "GTA 5",
+        "Grand Theft Auto 5",
+        "ГТА V",
+        "ГТА 5",
+        "GTA5"
+      ],
+      "prompt": "Криминальная сага трёх главарей в вымышленном Лос-Сантосе; открытый мир и перестрелки.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "Grand Theft Auto",
+      "category": "Экшен",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Пятая часть GTA от Rockstar.",
+      "source_refs": [
+        "wikipedia:en:Grand_Theft_Auto_V"
+      ]
+    },
+    {
+      "id": "gg_cyberpunk_2077",
+      "game_key": "cyberpunk_2077",
+      "answer": "Cyberpunk 2077",
+      "accepted": [
+        "Cyberpunk 2077",
+        "Киберпанк 2077",
+        "Cyberpunk 2077: Phantom Liberty"
+      ],
+      "prompt": "Киберпанк-мегаполис Найт-Сити, наёмник и импланты; открытый мир после скандального запуска.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Cyberpunk",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "RPG от CD Projekt Red в Найт-Сити.",
+      "source_refs": [
+        "wikipedia:en:Cyberpunk_2077"
+      ]
+    },
+    {
+      "id": "gg_elden_ring",
+      "game_key": "elden_ring",
+      "answer": "Elden Ring",
+      "accepted": [
+        "Elden Ring",
+        "Элден Ринг",
+        "Eldenring"
+      ],
+      "prompt": "Тёмное фэнтези о Землях Междуземья и открытом мире, созданное с George R. R. Martin.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Elden Ring",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Souls-like от FromSoftware и BGS.",
+      "source_refs": [
+        "wikipedia:en:Elden_Ring"
+      ]
+    },
+    {
+      "id": "gg_baldurs_gate_3",
+      "game_key": "baldurs_gate_3",
+      "answer": "Baldur's Gate 3",
+      "accepted": [
+        "Baldur's Gate 3",
+        "Baldur's Gate III",
+        "Балдурс Гейт 3",
+        "BG3"
+      ],
+      "prompt": "Кооперативная RPG по D&D в мире Forgotten Realms: отряд, кости и тактические бои.",
+      "year": 2023,
+      "platform": "PC",
+      "series": "Baldur's Gate",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Larian в мире D&D.",
+      "source_refs": [
+        "wikipedia:en:Baldur's_Gate_3"
+      ]
+    },
+    {
+      "id": "gg_horizon_zero_dawn",
+      "game_key": "horizon_zero_dawn",
+      "answer": "Horizon Zero Dawn",
+      "accepted": [
+        "Horizon Zero Dawn",
+        "HZD",
+        "Хорайзен Зеро Дон",
+        "Горизонт: Зеро Дон"
+      ],
+      "prompt": "Постапокалиптическая Земля: охотница на механических зверей и племя Нора.",
+      "year": 2017,
+      "platform": "PlayStation",
+      "series": "Horizon",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Guerrilla про Алой.",
+      "source_refs": [
+        "wikipedia:en:Horizon_Zero_Dawn"
+      ]
+    },
+    {
+      "id": "gg_horizon_forbidden_west",
+      "game_key": "horizon_forbidden_west",
+      "answer": "Horizon Forbidden West",
+      "accepted": [
+        "Horizon Forbidden West",
+        "HFW",
+        "Хорайзен Форбидден Вест"
+      ],
+      "prompt": "Продолжение в отдалённых землях: парящие острова, гибриды и борьба с Тектонами.",
+      "year": 2022,
+      "platform": "PlayStation",
+      "series": "Horizon",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Guerrilla про Алой.",
+      "source_refs": [
+        "wikipedia:en:Horizon_Forbidden_West"
+      ]
+    },
+    {
+      "id": "gg_ghost_of_tsushima",
+      "game_key": "ghost_of_tsushima",
+      "answer": "Ghost of Tsushima",
+      "accepted": [
+        "Ghost of Tsushima",
+        "Призрак Цусимы",
+        "Ghost of Tsushima Director's Cut"
+      ],
+      "prompt": "Самурай на острове Цусима в 1274 году: честь, стелс и монгольское вторжение.",
+      "year": 2020,
+      "platform": "PlayStation",
+      "series": "Ghost of Tsushima",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Игра Sucker Punch про Дзина Сакаи.",
+      "source_refs": [
+        "wikipedia:en:Ghost_of_Tsushima"
+      ]
+    },
+    {
+      "id": "gg_marvels_spider_man",
+      "game_key": "marvels_spider_man",
+      "answer": "Marvel's Spider-Man",
+      "accepted": [
+        "Marvel's Spider-Man",
+        "Spider-Man",
+        "Marvel's Spider-Man Remastered"
+      ],
+      "prompt": "Паутина, трюки и гигантские злодеи в Нью-Йорке; история одержимого героя.",
+      "year": 2018,
+      "platform": "PlayStation",
+      "series": "Marvel's Spider-Man",
+      "category": "Экшен",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Spider-Man от Insomniac.",
+      "source_refs": [
+        "wikipedia:en:Marvel's_Spider-Man"
+      ]
+    },
+    {
+      "id": "gg_marvels_spider_man_miles_morales",
+      "game_key": "marvels_spider_man_miles_morales",
+      "answer": "Marvel's Spider-Man: Miles Morales",
+      "accepted": [
+        "Marvel's Spider-Man: Miles Morales",
+        "Spider-Man: Miles Morales",
+        "Miles Morales",
+        "Человек-паук: Майлз Моралес"
+      ],
+      "prompt": "Молодой паучий герой учится летать в Нью-Йорке; чёрная биомеханика и краски.",
+      "year": 2020,
+      "platform": "PlayStation",
+      "series": "Marvel's Spider-Man",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Спин-офф про Майлза Моралеса.",
+      "source_refs": [
+        "wikipedia:en:Marvel's_Spider-Man:_Miles_Morales"
+      ]
+    },
+    {
+      "id": "gg_marvels_spider_man_2",
+      "game_key": "marvels_spider_man_2",
+      "answer": "Marvel's Spider-Man 2",
+      "accepted": [
+        "Marvel's Spider-Man 2",
+        "Spider-Man 2",
+        "Человек-паук 2"
+      ],
+      "prompt": "Два паучьих героя против синьих тварей; Нью-Йорк, симбиоты и крюки.",
+      "year": 2023,
+      "platform": "PlayStation",
+      "series": "Marvel's Spider-Man",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Продолжение Insomniac про Питера и Майлза.",
+      "source_refs": [
+        "wikipedia:en:Marvel's_Spider-Man_2"
+      ]
+    },
+    {
+      "id": "gg_the_last_of_us",
+      "game_key": "the_last_of_us",
+      "answer": "The Last of Us",
+      "accepted": [
+        "The Last of Us",
+        "TLOU",
+        "Последние из нас",
+        "The Last of Us Remastered"
+      ],
+      "prompt": "Джои и Элли через постапокалиптическую Америку: грибы, зомби и доверие.",
+      "year": 2013,
+      "platform": "PlayStation",
+      "series": "The Last of Us",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Хит Naughty Dog про выживание.",
+      "source_refs": [
+        "wikipedia:en:The_Last_of_Us"
+      ]
+    },
+    {
+      "id": "gg_the_last_of_us_part_ii",
+      "game_key": "the_last_of_us_part_ii",
+      "answer": "The Last of Us Part II",
+      "accepted": [
+        "The Last of Us Part II",
+        "The Last of Us Part 2",
+        "TLOU2",
+        "The Last of Us Part II Remastered"
+      ],
+      "prompt": "Продолжение в Сиэтле: месть, мотоциклы и два полных прохождения.",
+      "year": 2020,
+      "platform": "PlayStation",
+      "series": "The Last of Us",
+      "category": "Экшен",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Вторая часть Naughty Dog.",
+      "source_refs": [
+        "wikipedia:en:The_Last_of_Us_Part_II"
+      ]
+    },
+    {
+      "id": "gg_uncharted_4",
+      "game_key": "uncharted_4",
+      "answer": "Uncharted 4: A Thief's End",
+      "accepted": [
+        "Uncharted 4: A Thief's End",
+        "Uncharted 4",
+        "A Thief's End",
+        "Анчартед 4"
+      ],
+      "prompt": "Натан Дрейк ищет клад брата в плавучем острове; побеги, выстрелы и юмор.",
+      "year": 2016,
+      "platform": "PlayStation",
+      "series": "Uncharted",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Финал приключений Нейтана Дрейка.",
+      "source_refs": [
+        "wikipedia:en:Uncharted_4:_A_Thief's_End"
+      ]
+    },
+    {
+      "id": "gg_death_stranding",
+      "game_key": "death_stranding",
+      "answer": "Death Stranding",
+      "accepted": [
+        "Death Stranding",
+        "Death Stranding Director's Cut",
+        "Детстраундинг"
+      ],
+      "prompt": "Курьер с мёртвой зоной соединяет Америку; пакет-песочница и BB.",
+      "year": 2019,
+      "platform": "PlayStation",
+      "series": "Death Stranding",
+      "category": "Приключения",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Игра Хидео Кодзимы про связь.",
+      "source_refs": [
+        "wikipedia:en:Death_Stranding"
+      ]
+    },
+    {
+      "id": "gg_metal_gear_solid_v",
+      "game_key": "metal_gear_solid_v",
+      "answer": "Metal Gear Solid V: The Phantom Pain",
+      "accepted": [
+        "Metal Gear Solid V: The Phantom Pain",
+        "Metal Gear Solid V",
+        "MGS5",
+        "MGS V",
+        "Метал Гир Солид 5"
+      ],
+      "prompt": "Босс в Афганистане и Африке; база-матери, сэндвичи и фантомная боль.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "Metal Gear",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Пятая часть стелс-серии Kojima Productions.",
+      "source_refs": [
+        "wikipedia:en:Metal_Gear_Solid_V:_The_Phantom_Pain"
+      ]
+    },
+    {
+      "id": "gg_resident_evil_village",
+      "game_key": "resident_evil_village",
+      "answer": "Resident Evil Village",
+      "accepted": [
+        "Resident Evil Village",
+        "Resident Evil 8",
+        "BIOHAZARD VILLAGE",
+        "Резидент Эвил Вилледж",
+        "Resident Evil VIII"
+      ],
+      "prompt": "Вызов к дома Леди Димитреску: девять чудовищ и семья Беннетов.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Resident Evil",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Восьмая часть Capcom про выживание.",
+      "source_refs": [
+        "wikipedia:en:Resident_Evil_Village"
+      ]
+    },
+    {
+      "id": "gg_resident_evil_7",
+      "game_key": "resident_evil_7",
+      "answer": "Resident Evil 7: Biohazard",
+      "accepted": [
+        "Resident Evil 7: Biohazard",
+        "Resident Evil 7",
+        "BIOHAZARD 7 resident evil",
+        "Resident Evil: Biohazard"
+      ],
+      "prompt": "Дома в Луизиане: Этан, Плесень и марширующие румяные твари.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "Resident Evil",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Седьмая часть в стиле first-person.",
+      "source_refs": [
+        "wikipedia:en:Resident_Evil_7:_Biohazard"
+      ]
+    },
+    {
+      "id": "gg_resident_evil_3",
+      "game_key": "resident_evil_3",
+      "answer": "Resident Evil 3",
+      "accepted": [
+        "Resident Evil 3",
+        "Resident Evil 3 (2020)",
+        "BIOHAZARD RE:3",
+        "Resident Evil 3 Remake"
+      ],
+      "prompt": "Немезис в Раккуне-Сити: Джилл Валентайн против невидимого охотника.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Resident Evil",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк третьей части Capcom.",
+      "source_refs": [
+        "wikipedia:en:Resident_Evil_3"
+      ]
+    },
+    {
+      "id": "gg_resident_evil_5",
+      "game_key": "resident_evil_5",
+      "answer": "Resident Evil 5",
+      "accepted": [
+        "Resident Evil 5",
+        "Resident Evil 5 (2009)",
+        "Resident Evil 5: Gold Edition",
+        "Resident Evil 5 Remastered"
+      ],
+      "prompt": "Крис и Шева в Африке: пушки, палачи и кибер-модификации.",
+      "year": 2009,
+      "platform": "Multiplatform",
+      "series": "Resident Evil",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Пятая часть серии про кооператив.",
+      "source_refs": [
+        "wikipedia:en:Resident_Evil_5"
+      ]
+    },
+    {
+      "id": "gg_doom_eternal",
+      "game_key": "doom_eternal",
+      "answer": "DOOM Eternal",
+      "accepted": [
+        "DOOM Eternal"
+      ],
+      "prompt": "Демоноборец в инопланетных мирах: цепная пила, крюки и адские орды.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "DOOM",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Продолжение id Software про Doom Slayer.",
+      "source_refs": [
+        "wikipedia:en:DOOM_Eternal"
+      ]
+    },
+    {
+      "id": "gg_half_life_2",
+      "game_key": "half_life_2",
+      "answer": "Half-Life 2",
+      "accepted": [
+        "Half-Life 2",
+        "Half-Life II",
+        "HL2",
+        "Халф Лайф 2"
+      ],
+      "prompt": "Гордон Фримен выходит из Комбайна: гравипушка, Alyx и Чёрная Лямбда.",
+      "year": 2004,
+      "platform": "PC",
+      "series": "Half-Life",
+      "category": "Шутер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Легендарный шутер Valve 2004 года.",
+      "source_refs": [
+        "wikipedia:en:Half-Life_2"
+      ]
+    },
+    {
+      "id": "gg_half_life_alyx",
+      "game_key": "half_life_alyx",
+      "answer": "Half-Life: Alyx",
+      "accepted": [
+        "Half-Life: Alyx",
+        "HL Alyx",
+        "Half-Life Alyx VR"
+      ],
+      "prompt": "VR-продолжение в City 17: Гордону нужны обе руки для гравипушки.",
+      "year": 2020,
+      "platform": "PC VR",
+      "series": "Half-Life",
+      "category": "VR",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "VR-игра Valve про Аликс.",
+      "source_refs": [
+        "wikipedia:en:Half-Life:_Alyx"
+      ]
+    },
+    {
+      "id": "gg_portal_2",
+      "game_key": "portal_2",
+      "answer": "Portal 2",
+      "accepted": [
+        "Portal 2",
+        "Portal II",
+        "Портал 2",
+        "Portal2"
+      ],
+      "prompt": "Тесты Aperture Science: портал-пушки, кубы и Глэдос учит физике.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "Portal",
+      "category": "Головоломка",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Вторая часть Valve про тесты.",
+      "source_refs": [
+        "wikipedia:en:Portal_2"
+      ]
+    },
+    {
+      "id": "gg_portal",
+      "game_key": "portal",
+      "answer": "Portal",
+      "accepted": [
+        "Portal",
+        "Portal (2007)",
+        "Портал"
+      ],
+      "prompt": "Первая история тестировщика в одиночной команде Aperture: разрезающий пространство проход.",
+      "year": 2007,
+      "platform": "PC",
+      "series": "Portal",
+      "category": "Головоломка",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Оригинальная игра Valve 2007 года.",
+      "source_refs": [
+        "wikipedia:en:Portal"
+      ]
+    },
+    {
+      "id": "gg_counter_strike_2",
+      "game_key": "counter_strike_2",
+      "answer": "Counter-Strike 2",
+      "accepted": [
+        "Counter-Strike 2",
+        "CS2",
+        "CS 2",
+        "Counter-Strike 2 (2023)"
+      ],
+      "prompt": "Тактический шутер террористов и спецназа: закуп, бомба и пыльные карты.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "Counter-Strike",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Современная версия Counter-Strike от Valve.",
+      "source_refs": [
+        "wikipedia:en:Counter-Strike_2"
+      ]
+    },
+    {
+      "id": "gg_dota_2",
+      "game_key": "dota_2",
+      "answer": "Dota 2",
+      "accepted": [
+        "Dota 2",
+        "Дота 2"
+      ],
+      "prompt": "Мобильная арена 5 на 5: керри, саппорты, рошан и финальный твинк.",
+      "year": 2013,
+      "platform": "PC",
+      "series": "Dota",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "MOBA от Valve на движке Source 2.",
+      "source_refs": [
+        "wikipedia:en:Dota_2"
+      ]
+    },
+    {
+      "id": "gg_league_of_legends",
+      "game_key": "league_of_legends",
+      "answer": "League of Legends",
+      "accepted": [
+        "League of Legends",
+        "LoL",
+        "Лига Легенд"
+      ],
+      "prompt": "MOBA с чемпионами, линиями и Nexus: сумеречный остров Runeterra.",
+      "year": 2009,
+      "platform": "PC",
+      "series": "League of Legends",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Культовая MOBA от Riot Games.",
+      "source_refs": [
+        "wikipedia:en:League_of_Legends"
+      ]
+    },
+    {
+      "id": "gg_overwatch_2",
+      "game_key": "overwatch_2",
+      "answer": "Overwatch 2",
+      "accepted": [
+        "Overwatch 2",
+        "OW2",
+        "Овервотч 2",
+        "Overwatch"
+      ],
+      "prompt": "Командный герой-шутер: роли, ульты и карта King's Row в гипертрофированном будущем.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Overwatch",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть командного шутера Blizzard.",
+      "source_refs": [
+        "wikipedia:en:Overwatch_2"
+      ]
+    },
+    {
+      "id": "gg_team_fortress_2",
+      "game_key": "team_fortress_2",
+      "answer": "Team Fortress 2",
+      "accepted": [
+        "Team Fortress 2",
+        "TF2",
+        "Тим Фортис 2",
+        "Team Fortress 2 Classic"
+      ],
+      "prompt": "Комическая команда в стиле космического вестерна: шляпы, баннеры и критические хедшоты.",
+      "year": 2007,
+      "platform": "Multiplatform",
+      "series": "Team Fortress",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классовый шутер Valve.",
+      "source_refs": [
+        "wikipedia:en:Team_Fortress_2"
+      ]
+    },
+    {
+      "id": "gg_left_4_dead_2",
+      "game_key": "left_4_dead_2",
+      "answer": "Left 4 Dead 2",
+      "accepted": [
+        "Left 4 Dead 2",
+        "L4D2",
+        "Left 4 Dead II",
+        "Лефт 4 Дэд 2"
+      ],
+      "prompt": "Четверо выживших против орды зомби: дружественный огонь и звуковые реплики.",
+      "year": 2009,
+      "platform": "Multiplatform",
+      "series": "Left 4 Dead",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Кооперативный хоррор-шутер Valve.",
+      "source_refs": [
+        "wikipedia:en:Left_4_Dead_2"
+      ]
+    },
+    {
+      "id": "gg_payday_2",
+      "game_key": "payday_2",
+      "answer": "Payday 2",
+      "accepted": [
+        "Payday 2",
+        "Пейдей 2"
+      ],
+      "prompt": "Ограбления банков командой из четырёх: маски, пила и побег на фургоне.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "Payday",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Кооперативный криминальный шутер Starbreeze.",
+      "source_refs": [
+        "wikipedia:en:Payday_2"
+      ]
+    },
+    {
+      "id": "gg_warframe",
+      "game_key": "warframe",
+      "answer": "Warframe",
+      "accepted": [
+        "Warframe"
+      ],
+      "prompt": "Космические ниндзя и капсулы: вылазки, мода и бесконечная прокачка.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "Warframe",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Looter-shooter от Digital Extremes.",
+      "source_refs": [
+        "wikipedia:en:Warframe"
+      ]
+    },
+    {
+      "id": "gg_destiny_2",
+      "game_key": "destiny_2",
+      "answer": "Destiny 2",
+      "accepted": [
+        "Destiny 2",
+        "Destiny II",
+        "Дестини 2"
+      ],
+      "prompt": "Хранители в последнем городе: рейды, стражи и экзотическое оружие.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "Destiny",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Bungie про Стражей.",
+      "source_refs": [
+        "wikipedia:en:Destiny_2"
+      ]
+    },
+    {
+      "id": "gg_the_division_2",
+      "game_key": "the_division_2",
+      "answer": "The Division 2",
+      "accepted": [
+        "The Division 2",
+        "Tom Clancy's The Division 2",
+        "Division 2",
+        "Дивижн 2"
+      ],
+      "prompt": "Вашингтон после вируса: агенты Division, сезоны и PvPvE-зоны.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Tom Clancy's The Division",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть тактического шутера Ubisoft.",
+      "source_refs": [
+        "wikipedia:en:The_Division_2"
+      ]
+    },
+    {
+      "id": "gg_world_of_warcraft",
+      "game_key": "world_of_warcraft",
+      "answer": "World of Warcraft",
+      "accepted": [
+        "World of Warcraft",
+        "WoW",
+        "World of Warcraft: Classic",
+        "Вов"
+      ],
+      "prompt": "Фэнтезийная MMO в Азероте: орды, альянс, рейды и addons.",
+      "year": 2004,
+      "platform": "Multiplatform",
+      "series": "World of Warcraft",
+      "category": "MMORPG",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Культовая MMO Blizzard.",
+      "source_refs": [
+        "wikipedia:en:World_of_Warcraft"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_xiv",
+      "game_key": "final_fantasy_xiv",
+      "answer": "Final Fantasy XIV",
+      "accepted": [
+        "Final Fantasy XIV",
+        "FFXIV",
+        "FF14",
+        "Final Fantasy 14",
+        "Финал Фэнтези 14"
+      ],
+      "prompt": "MMO в Эорзее: хижины, призматические кристаллы и хардкорные рейды.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "Final Fantasy",
+      "category": "MMORPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четырнадцатая часть серии как MMO.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_XIV"
+      ]
+    },
+    {
+      "id": "gg_guild_wars_2",
+      "game_key": "guild_wars_2",
+      "answer": "Guild Wars 2",
+      "accepted": [
+        "Guild Wars 2",
+        "GW2",
+        "Гильд Варс 2"
+      ],
+      "prompt": "Открытый мир Тирии без подписки: события, WvW и стильная графика.",
+      "year": 2012,
+      "platform": "PC",
+      "series": "Guild Wars",
+      "category": "MMORPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть ArenaNet про Тирию.",
+      "source_refs": [
+        "wikipedia:en:Guild_Wars_2"
+      ]
+    },
+    {
+      "id": "gg_black_desert_online",
+      "game_key": "black_desert_online",
+      "answer": "Black Desert Online",
+      "accepted": [
+        "Black Desert Online",
+        "BDO",
+        "Блэк Дезерт Онлайн",
+        "Black Desert"
+      ],
+      "prompt": "Корейская sandbox-MMO: наёмники, осады, лошади и кастомизация.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Black Desert",
+      "category": "MMORPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Большая MMO Pearl Abyss.",
+      "source_refs": [
+        "wikipedia:en:Black_Desert_Online"
+      ]
+    },
+    {
+      "id": "gg_old_school_runescape",
+      "game_key": "old_school_runescape",
+      "answer": "Old School RuneScape",
+      "accepted": [
+        "Old School RuneScape",
+        "OSRS",
+        "RuneScape OSRS",
+        "Старый Ранскейп",
+        "Олд Скул Ранскейп"
+      ],
+      "prompt": "Классическая браузерная MMO с пошаговой боёвкой и волшебным миром Гилеанор.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "RuneScape",
+      "category": "MMORPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классическая версия RuneScape.",
+      "source_refs": [
+        "wikipedia:en:Old_School_RuneScape"
+      ]
+    },
+    {
+      "id": "gg_eve_online",
+      "game_key": "eve_online",
+      "answer": "EVE Online",
+      "accepted": [
+        "EVE Online",
+        "EVE",
+        "Ева Онлайн"
+      ],
+      "prompt": "Космическая MMO с одним сервером: корпорации, войны и экономика New Eden.",
+      "year": 2003,
+      "platform": "PC",
+      "series": "EVE Online",
+      "category": "MMORPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Космическая MMO CCP Games.",
+      "source_refs": [
+        "wikipedia:en:EVE_Online"
+      ]
+    },
+    {
+      "id": "gg_path_of_exile",
+      "game_key": "path_of_exile",
+      "answer": "Path of Exile",
+      "accepted": [
+        "Path of Exile",
+        "PoE",
+        "Пасх оф Эксайл",
+        "Путь Изгнания"
+      ],
+      "prompt": "Тёмная ARPG в духе Diablo: присоединение предметов и сложная экономика.",
+      "year": 2013,
+      "platform": "PC",
+      "series": "Path of Exile",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Хардкорная ARPG Grinding Gear Games.",
+      "source_refs": [
+        "wikipedia:en:Path_of_Exile"
+      ]
+    },
+    {
+      "id": "gg_lost_ark",
+      "game_key": "lost_ark",
+      "answer": "Lost Ark",
+      "accepted": [
+        "Lost Ark",
+        "Lost Ark Online",
+        "Лост Арк"
+      ],
+      "prompt": "Корейская MMO-аркада: классы, боссы и PvP на островах Аркезии.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Lost Ark",
+      "category": "MMORPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "MMO Smilegate про Аркезию.",
+      "source_refs": [
+        "wikipedia:en:Lost_Ark"
+      ]
+    },
+    {
+      "id": "gg_new_world",
+      "game_key": "new_world",
+      "answer": "New World",
+      "accepted": [
+        "New World",
+        "New World (Amazon Game Studios)",
+        "Нью Ворлд"
+      ],
+      "prompt": "Магия и мушкеты в мире Аэтернума: крафт, фракции и острова.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "New World",
+      "category": "MMORPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "MMO Amazon про Аэтернум.",
+      "source_refs": [
+        "wikipedia:en:New_World"
+      ]
+    },
+    {
+      "id": "gg_throne_and_liberty",
+      "game_key": "throne_and_liberty",
+      "answer": "Throne and Liberty",
+      "accepted": [
+        "Throne and Liberty",
+        "Throne & Liberty",
+        "Троун энд Либерти"
+      ],
+      "prompt": "Западная MMO в открытом мире: осады замков, маунты и гильдии.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "Throne and Liberty",
+      "category": "MMORPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "MMO NCSoft про трон и свободу.",
+      "source_refs": [
+        "wikipedia:en:Throne_and_Liberty"
+      ]
+    },
+    {
+      "id": "gg_diablo_iv",
+      "game_key": "diablo_iv",
+      "answer": "Diablo IV",
+      "accepted": [
+        "Diablo IV",
+        "Diablo 4",
+        "Диабло 4",
+        "DiabloIV"
+      ],
+      "prompt": "Санктуарий на пятом акте: классы, лут и открытый мир Санктаварио.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "Diablo",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Blizzard про дьявола.",
+      "source_refs": [
+        "wikipedia:en:Diablo_IV"
+      ]
+    },
+    {
+      "id": "gg_diablo_iii",
+      "game_key": "diablo_iii",
+      "answer": "Diablo III",
+      "accepted": [
+        "Diablo III",
+        "Diablo 3",
+        "Diablo III: Reaper of Souls",
+        "Диабло 3",
+        "Diablo3"
+      ],
+      "prompt": "Третий акт охоты на дьявола: комбо-скиллы, питомцы и Хардкор.",
+      "year": 2012,
+      "platform": "Multiplatform",
+      "series": "Diablo",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть ARPG Blizzard.",
+      "source_refs": [
+        "wikipedia:en:Diablo_III"
+      ]
+    },
+    {
+      "id": "gg_diablo_ii",
+      "game_key": "diablo_ii",
+      "answer": "Diablo II",
+      "accepted": [
+        "Diablo II",
+        "Diablo 2",
+        "Diablo II: Lord of Destruction",
+        "Diablo II: Resurrected",
+        "Диабло 2"
+      ],
+      "prompt": "Культовая ARPG 2000 года: деревья навыков, руны и торговля в Харадзане.",
+      "year": 2000,
+      "platform": "PC",
+      "series": "Diablo",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть классической ARPG.",
+      "source_refs": [
+        "wikipedia:en:Diablo_II"
+      ]
+    },
+    {
+      "id": "gg_runescape_3",
+      "game_key": "runescape_3",
+      "answer": "RuneScape 3",
+      "accepted": [
+        "RuneScape 3",
+        "RS3",
+        "RuneScape",
+        "Ранскейп 3"
+      ],
+      "prompt": "Современная ветка классической MMO: эволюция, боссы и Train.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "RuneScape",
+      "category": "MMORPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья версия RuneScape.",
+      "source_refs": [
+        "wikipedia:en:RuneScape_3"
+      ]
+    },
+    {
+      "id": "gg_starcraft_ii",
+      "game_key": "starcraft_ii",
+      "answer": "StarCraft II",
+      "accepted": [
+        "StarCraft II",
+        "StarCraft 2",
+        "SC2",
+        "СтарКрафт 2",
+        "StarCraft II: Wings of Liberty"
+      ],
+      "prompt": "Космическая RTS от Blizzard: протоссы, зерги и рои.",
+      "year": 2010,
+      "platform": "PC",
+      "series": "StarCraft",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть культовой RTS.",
+      "source_refs": [
+        "wikipedia:en:StarCraft_II"
+      ]
+    },
+    {
+      "id": "gg_civilization_vi",
+      "game_key": "civilization_vi",
+      "answer": "Civilization VI",
+      "accepted": [
+        "Civilization VI",
+        "Civilization 6",
+        "Civ VI",
+        "Civ6",
+        "Цивилизация 6",
+        "Sid Meier's Civilization VI"
+      ],
+      "prompt": "Пошаговая цивилизация от Сид Майера: районы, дипломатия и победа космосом.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "Civilization",
+      "category": "Стратегия",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Шестая часть 4X от Firaxis.",
+      "source_refs": [
+        "wikipedia:en:Civilization_VI"
+      ]
+    },
+    {
+      "id": "gg_civilization_v",
+      "game_key": "civilization_v",
+      "answer": "Civilization V",
+      "accepted": [
+        "Civilization V",
+        "Civilization 5",
+        "Civ V",
+        "Civ5",
+        "Цивилизация 5",
+        "Sid Meier's Civilization V"
+      ],
+      "prompt": "Пятая часть культовой 4X: религия, торговля и юнит-трейнеры.",
+      "year": 2010,
+      "platform": "Multiplatform",
+      "series": "Civilization",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Пятая часть Civilization.",
+      "source_refs": [
+        "wikipedia:en:Civilization_V"
+      ]
+    },
+    {
+      "id": "gg_total_war_warhammer_iii",
+      "game_key": "total_war_warhammer_iii",
+      "answer": "Total War: Warhammer III",
+      "accepted": [
+        "Total War: Warhammer III",
+        "Total War Warhammer 3",
+        "TW WH3",
+        "Тотал Вар Вархаммер 3"
+      ],
+      "prompt": "Фэнтези-война в восьми книгах: лорды, магия и кампании End Times.",
+      "year": 2022,
+      "platform": "PC",
+      "series": "Total War: Warhammer",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть фэнтези-войны Creative Assembly.",
+      "source_refs": [
+        "wikipedia:en:Total_War:_Warhammer_III"
+      ]
+    },
+    {
+      "id": "gg_total_war_three_kingdoms",
+      "game_key": "total_war_three_kingdoms",
+      "answer": "Total War: Three Kingdoms",
+      "accepted": [
+        "Total War: Three Kingdoms",
+        "TW3K",
+        "Тотал Вар Три Кингдомс"
+      ],
+      "prompt": "Китайская эпоха Трёх Царств: генералы, осады и mandate of heaven.",
+      "year": 2019,
+      "platform": "PC",
+      "series": "Total War",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Часть Total War про Три Царства.",
+      "source_refs": [
+        "wikipedia:en:Total_War:_Three_Kingdoms"
+      ]
+    },
+    {
+      "id": "gg_mount_and_blade_ii_bannerlord",
+      "game_key": "mount_and_blade_ii_bannerlord",
+      "answer": "Mount & Blade II: Bannerlord",
+      "accepted": [
+        "Mount & Blade II: Bannerlord",
+        "Bannerlord",
+        "Mount and Blade 2",
+        "Маунт энд Блэйд 2"
+      ],
+      "prompt": "Средневековая песочница: наёмники, осады и политика кланов.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Mount & Blade",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Mount & Blade от TaleWorlds.",
+      "source_refs": [
+        "wikipedia:en:Mount_&_Blade_II:_Bannerlord"
+      ]
+    },
+    {
+      "id": "gg_xcom_2",
+      "game_key": "xcom_2",
+      "answer": "XCOM 2",
+      "accepted": [
+        "XCOM 2",
+        "XCOM II",
+        "XCOM2",
+        "Ксом 2",
+        "XCOM 2: War of the Chosen"
+      ],
+      "prompt": "Тактическая защита Земли от пришельцев: квесты авантюристов и сопротивление.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "XCOM",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Firaxis про пришельцев.",
+      "source_refs": [
+        "wikipedia:en:XCOM_2"
+      ]
+    },
+    {
+      "id": "gg_xcom_enemy_unknown",
+      "game_key": "xcom_enemy_unknown",
+      "answer": "XCOM: Enemy Unknown",
+      "accepted": [
+        "XCOM: Enemy Unknown",
+        "XCOM EU",
+        "XCOM: Enemy Within"
+      ],
+      "prompt": "Переосмысление X-COM: базы, оборона и провал под огнём.",
+      "year": 2012,
+      "platform": "Multiplatform",
+      "series": "XCOM",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Переосмысление X-COM 2012 года.",
+      "source_refs": [
+        "wikipedia:en:XCOM:_Enemy_Unknown"
+      ]
+    },
+    {
+      "id": "gg_europa_universalis_iv",
+      "game_key": "europa_universalis_iv",
+      "answer": "Europa Universalis IV",
+      "accepted": [
+        "Europa Universalis IV",
+        "EU4",
+        "Европа Универсалис 4",
+        "Europa Universalis 4"
+      ],
+      "prompt": "Глобальная карта 1444–1821: династии, религия и торговые компании.",
+      "year": 2013,
+      "platform": "PC",
+      "series": "Europa Universalis",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Четвёртая часть глобальной стратегии Paradox.",
+      "source_refs": [
+        "wikipedia:en:Europa_Universalis_IV"
+      ]
+    },
+    {
+      "id": "gg_crusader_kings_iii",
+      "game_key": "crusader_kings_iii",
+      "answer": "Crusader Kings III",
+      "accepted": [
+        "Crusader Kings III",
+        "CK3",
+        "Крузейдер Кингс 3",
+        "Crusader Kings 3"
+      ],
+      "prompt": "Средневековая династическая RPG: схема, наследники и черты характеров.",
+      "year": 2020,
+      "platform": "PC",
+      "series": "Crusader Kings",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Третья часть династической стратегии Paradox.",
+      "source_refs": [
+        "wikipedia:en:Crusader_Kings_III"
+      ]
+    },
+    {
+      "id": "gg_hearts_of_iron_iv",
+      "game_key": "hearts_of_iron_iv",
+      "answer": "Hearts of Iron IV",
+      "accepted": [
+        "Hearts of Iron IV",
+        "HOI4",
+        "Хартс ов Айрон 4",
+        "Hearts of Iron 4"
+      ],
+      "prompt": "Вторая мировая на глобальной карте: фокусы, фронты и петли.",
+      "year": 2016,
+      "platform": "PC",
+      "series": "Hearts of Iron",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Четвёртая часть WWII-стратегии Paradox.",
+      "source_refs": [
+        "wikipedia:en:Hearts_of_Iron_IV"
+      ]
+    },
+    {
+      "id": "gg_stellaris",
+      "game_key": "stellaris",
+      "answer": "Stellaris",
+      "accepted": [
+        "Stellaris",
+        "Стелларис"
+      ],
+      "prompt": "Космическая 4X: виды, планеты, кризисы и империи.",
+      "year": 2016,
+      "platform": "PC",
+      "series": "Stellaris",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Космическая 4X от Paradox.",
+      "source_refs": [
+        "wikipedia:en:Stellaris"
+      ]
+    },
+    {
+      "id": "gg_victoria_3",
+      "game_key": "victoria_3",
+      "answer": "Victoria 3",
+      "accepted": [
+        "Victoria 3",
+        "Victoria III",
+        "VIC3",
+        "Виктория 3"
+      ],
+      "prompt": "Экономическая песочница XIX века: институты, рынок и революции.",
+      "year": 2022,
+      "platform": "PC",
+      "series": "Victoria",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Третья часть экономической стратегии Paradox.",
+      "source_refs": [
+        "wikipedia:en:Victoria_3"
+      ]
+    },
+    {
+      "id": "gg_anno_1800",
+      "game_key": "anno_1800",
+      "answer": "Anno 1800",
+      "accepted": [
+        "Anno 1800",
+        "Анно 1800",
+        "Anno 1800 Complete Edition"
+      ],
+      "prompt": "Индустриальная эпоха и островная торговля: цепочки производства и экспедиции.",
+      "year": 2019,
+      "platform": "PC",
+      "series": "Anno",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Городская стратегия Ubisoft про 1800 год.",
+      "source_refs": [
+        "wikipedia:en:Anno_1800"
+      ]
+    },
+    {
+      "id": "gg_frostpunk",
+      "game_key": "frostpunk",
+      "answer": "Frostpunk",
+      "accepted": [
+        "Frostpunk",
+        "Фростпанк"
+      ],
+      "prompt": "Выживание в вечной мерзлоте: тепло, законы и дизельный город.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Frostpunk",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Survival-стратегия 11 bit studios.",
+      "source_refs": [
+        "wikipedia:en:Frostpunk"
+      ]
+    },
+    {
+      "id": "gg_this_war_of_mine",
+      "game_key": "this_war_of_mine",
+      "answer": "This War of Mine",
+      "accepted": [
+        "This War of Mine",
+        "This War of Mine: Stories",
+        "Война как у всех"
+      ],
+      "prompt": "Гражданские в осаждённом городе: поиск еды, укрытия и компромиссов.",
+      "year": 2014,
+      "platform": "Multiplatform",
+      "series": "This War of Mine",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Антивоенная survival-стратегия 11 bit.",
+      "source_refs": [
+        "wikipedia:en:This_War_of_Mine"
+      ]
+    },
+    {
+      "id": "gg_papers_please",
+      "game_key": "papers_please",
+      "answer": "Papers, Please",
+      "accepted": [
+        "Papers, Please",
+        "Бумаги, пожалуйста",
+        "Papers, Please (2013)"
+      ],
+      "prompt": "Офицер на границе: проверяй документы, корми семью и не нарушай закон.",
+      "year": 2013,
+      "platform": "PC",
+      "series": "Papers, Please",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Инди-игра Lucas Pope про границу.",
+      "source_refs": [
+        "wikipedia:en:Papers,_Please"
+      ]
+    },
+    {
+      "id": "gg_reigns",
+      "game_key": "reigns",
+      "answer": "Reigns",
+      "accepted": [
+        "Reigns",
+        "Рейнджс",
+        "Reigns: Her Majesty"
+      ],
+      "prompt": "Карточная власть: свайпай решения монарха, балансируй корону и жизнь.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "Reigns",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Карточная игра Nerial.",
+      "source_refs": [
+        "wikipedia:en:Reigns"
+      ]
+    },
+    {
+      "id": "gg_beholder",
+      "game_key": "beholder",
+      "answer": "Beholder",
+      "accepted": [
+        "Beholder",
+        "Бихолдер",
+        "Beholder (2016)"
+      ],
+      "prompt": "Смотритель дома с секретами: шпионаж, аренда и моральные выборы.",
+      "year": 2016,
+      "platform": "PC",
+      "series": "Beholder",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Симулятор осведомителя Warm Lamp.",
+      "source_refs": [
+        "wikipedia:en:Beholder"
+      ]
+    },
+    {
+      "id": "gg_orwell_ignorance",
+      "game_key": "orwell_ignorance",
+      "answer": "Orwell: Ignorance is Strength",
+      "accepted": [
+        "Orwell: Ignorance is Strength",
+        "Orwell",
+        "Орвелл",
+        "Orwell: Ignorance is Strength (2016)"
+      ],
+      "prompt": "Агент в тоталитарном городе: разбор кейсов и слежка за гражданами.",
+      "year": 2016,
+      "platform": "PC",
+      "series": "Orwell",
+      "category": "Стратегия",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Детективная игра Osmotic Studios.",
+      "source_refs": [
+        "wikipedia:en:Orwell:_Ignorance_is_Strength"
+      ]
+    },
+    {
+      "id": "gg_her_story",
+      "game_key": "her_story",
+      "answer": "Her Story",
+      "accepted": [
+        "Her Story",
+        "HerStory",
+        "Её история",
+        "Her Story (2015)"
+      ],
+      "prompt": "Детектив по видеодневнику: поисковые запросы к записям полиции.",
+      "year": 2015,
+      "platform": "PC",
+      "series": "Her Story",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Инди-детектив Sam Barlow.",
+      "source_refs": [
+        "wikipedia:en:Her_Story"
+      ]
+    },
+    {
+      "id": "gg_telling_lies",
+      "game_key": "telling_lies",
+      "answer": "Telling Lies",
+      "accepted": [
+        "Telling Lies",
+        "Рассказывая ложь",
+        "Telling Lies (2019)"
+      ],
+      "prompt": "Продолжение Her Story: допросы по видеоперепискам в 2007 году.",
+      "year": 2019,
+      "platform": "PC",
+      "series": "Sam Barlow",
+      "category": "Приключения",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Вторая игра Sam Barlow про видео.",
+      "source_refs": [
+        "wikipedia:en:Telling_Lies"
+      ]
+    },
+    {
+      "id": "gg_immortality",
+      "game_key": "immortality",
+      "answer": "Immortality",
+      "accepted": [
+        "Immortality",
+        "Бессмертие",
+        "Immortality (2022)"
+      ],
+      "prompt": "Актриса в старом фильме: видеофрагменты и узнаваемые лица.",
+      "year": 2022,
+      "platform": "PC",
+      "series": "Sam Barlow",
+      "category": "Приключения",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Третья игра Sam Barlow про кино.",
+      "source_refs": [
+        "wikipedia:en:Immortality"
+      ]
+    },
+    {
+      "id": "gg_outer_wilds",
+      "game_key": "outer_wilds",
+      "answer": "Outer Wilds",
+      "accepted": [
+        "Outer Wilds",
+        "Аутер Вайлдс",
+        "Outer Wilds (2019)"
+      ],
+      "prompt": "Маленькая планета-солнечная система: 22 минуты петли и древняя цивилизация.",
+      "year": 2019,
+      "platform": "PC",
+      "series": "Outer Wilds",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Инди-приключение Mobius Digital.",
+      "source_refs": [
+        "wikipedia:en:Outer_Wilds"
+      ]
+    },
+    {
+      "id": "gg_the_stanley_parable",
+      "game_key": "the_stanley_parable",
+      "answer": "The Stanley Parable: Ultra Deluxe",
+      "accepted": [
+        "The Stanley Parable: Ultra Deluxe",
+        "The Stanley Parable",
+        "Stanley Parable",
+        "Стэнли Парабл"
+      ],
+      "prompt": "Повествователь и выборы в офисном лабиринте; демо-остров и финалы.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "The Stanley Parable",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Комедийная мета-игра Galactic Cafe.",
+      "source_refs": [
+        "wikipedia:en:The_Stanley_Parable:_Ultra_Deluxe"
+      ]
+    },
+    {
+      "id": "gg_firewatch",
+      "game_key": "firewatch",
+      "answer": "Firewatch",
+      "accepted": [
+        "Firewatch",
+        "Файрвотч",
+        "Firewatch (2016)"
+      ],
+      "prompt": "Дозорный в лесу Вайоминг: рация, башня и исчезновения.",
+      "year": 2016,
+      "platform": "PC",
+      "series": "Firewatch",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "История Campo Santo про лес.",
+      "source_refs": [
+        "wikipedia:en:Firewatch"
+      ]
+    },
+    {
+      "id": "gg_skyrim",
+      "game_key": "skyrim",
+      "answer": "Skyrim",
+      "accepted": [
+        "Skyrim",
+        "The Elder Scrolls V: Skyrim",
+        "Скайрим",
+        "TES V Skyrim",
+        "The Elder Scrolls 5: Skyrim"
+      ],
+      "prompt": "Северная провинция Тамриэль: драконы, крики и фракции.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "The Elder Scrolls",
+      "category": "RPG",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Пятая часть Elder Scrolls про Скайрим.",
+      "source_refs": [
+        "wikipedia:en:Skyrim"
+      ]
+    },
+    {
+      "id": "gg_oblivion",
+      "game_key": "oblivion",
+      "answer": "The Elder Scrolls IV: Oblivion",
+      "accepted": [
+        "The Elder Scrolls IV: Oblivion",
+        "Oblivion",
+        "The Elder Scrolls IV"
+      ],
+      "prompt": "Графство Кайрн: гильдии, даэдры и провинция Сиродил.",
+      "year": 2006,
+      "platform": "PC",
+      "series": "The Elder Scrolls",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Elder Scrolls.",
+      "source_refs": [
+        "wikipedia:en:The_Elder_Scrolls_IV:_Oblivion"
+      ]
+    },
+    {
+      "id": "gg_fallout_new_vegas",
+      "game_key": "fallout_new_vegas",
+      "answer": "Fallout: New Vegas",
+      "accepted": [
+        "Fallout: New Vegas",
+        "FNV",
+        "Фоллаут: Нью-Вегас",
+        "Fallout New Vegas (2010)"
+      ],
+      "prompt": "Мохаве 2281: Хаус, Мохаве и фракции с волей Боевой Республике.",
+      "year": 2010,
+      "platform": "Multiplatform",
+      "series": "Fallout",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Спин-офф Bethesda про Мохаве.",
+      "source_refs": [
+        "wikipedia:en:Fallout:_New_Vegas"
+      ]
+    },
+    {
+      "id": "gg_fallout_4",
+      "game_key": "fallout_4",
+      "answer": "Fallout 4",
+      "accepted": [
+        "Fallout 4",
+        "Fallout IV",
+        "Фоллаут 4",
+        "Fallout 4: Game of the Year Edition"
+      ],
+      "prompt": "Бостон 2287: Содружество, Синты и сборка силовой брони.",
+      "year": 2014,
+      "platform": "Multiplatform",
+      "series": "Fallout",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Fallout.",
+      "source_refs": [
+        "wikipedia:en:Fallout_4"
+      ]
+    },
+    {
+      "id": "gg_fallout_3",
+      "game_key": "fallout_3",
+      "answer": "Fallout 3",
+      "accepted": [
+        "Fallout 3",
+        "Fallout III",
+        "Фоллаут 3",
+        "Fallout 3 (2008)"
+      ],
+      "prompt": "Вашингтон 2277: Зе Пип-Бой и саркофаги.",
+      "year": 2008,
+      "platform": "Multiplatform",
+      "series": "Fallout",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Fallout.",
+      "source_refs": [
+        "wikipedia:en:Fallout_3"
+      ]
+    },
+    {
+      "id": "gg_mass_effect",
+      "game_key": "mass_effect",
+      "answer": "Mass Effect",
+      "accepted": [
+        "Mass Effect",
+        "Масс Эффект",
+        "Mass Effect (2007)"
+      ],
+      "prompt": "Шепард и Риел: галактика и сохранение.",
+      "year": 2007,
+      "platform": "Multiplatform",
+      "series": "Mass Effect",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Mass Effect.",
+      "source_refs": [
+        "wikipedia:en:Mass_Effect"
+      ]
+    },
+    {
+      "id": "gg_mass_effect_2",
+      "game_key": "mass_effect_2",
+      "answer": "Mass Effect 2",
+      "accepted": [
+        "Mass Effect 2",
+        "Mass Effect II",
+        "Масс Эффект 2",
+        "ME2"
+      ],
+      "prompt": "Капитан Шепард собирает команду для самоубийственной миссии на Коллекционере.",
+      "year": 2010,
+      "platform": "Multiplatform",
+      "series": "Mass Effect",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть BioWare про Шепарда.",
+      "source_refs": [
+        "wikipedia:en:Mass_Effect_2"
+      ]
+    },
+    {
+      "id": "gg_dragon_age_origins",
+      "game_key": "dragon_age_origins",
+      "answer": "Dragon Age: Origins",
+      "accepted": [
+        "Dragon Age: Origins",
+        "DAO",
+        "Драгон Эйдж Ориджинс"
+      ],
+      "prompt": "Театр первой чумы: орден, Куш и выборы, меняющие Орден.",
+      "year": 2009,
+      "platform": "Multiplatform",
+      "series": "Dragon Age",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Dragon Age.",
+      "source_refs": [
+        "wikipedia:en:Dragon_Age:_Origins"
+      ]
+    },
+    {
+      "id": "gg_dragon_age_inquisition",
+      "game_key": "dragon_age_inquisition",
+      "answer": "Dragon Age: Inquisition",
+      "accepted": [
+        "Dragon Age: Inquisition",
+        "DAI",
+        "Драгон Эйдж Инквизиция"
+      ],
+      "prompt": "Инквизиция против Корифа: Хребет Ферелден и решения с картами.",
+      "year": 2014,
+      "platform": "Multiplatform",
+      "series": "Dragon Age",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Dragon Age.",
+      "source_refs": [
+        "wikipedia:en:Dragon_Age:_Inquisition"
+      ]
+    },
+    {
+      "id": "gg_the_witcher_2",
+      "game_key": "the_witcher_2",
+      "answer": "The Witcher 2: Assassins of Kings",
+      "accepted": [
+        "The Witcher 2: Assassins of Kings",
+        "The Witcher 2",
+        "Witcher 2",
+        "Ведьмак 2",
+        "Ведьмак 2: Убийцы королей"
+      ],
+      "prompt": "Вторая часть про белого охотника: королевства, гоблины и Ян Климак.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "The Witcher",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Witcher.",
+      "source_refs": [
+        "wikipedia:en:The_Witcher_2:_Assassins_of_Kings"
+      ]
+    },
+    {
+      "id": "gg_the_witcher",
+      "game_key": "the_witcher",
+      "answer": "The Witcher",
+      "accepted": [
+        "The Witcher",
+        "Ведьмак",
+        "The Witcher (2007)",
+        "Witcher (2007)"
+      ],
+      "prompt": "Герой с мутантными способностями в Континенте; Новиград и интриги королей.",
+      "year": 2007,
+      "platform": "PC",
+      "series": "The Witcher",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Witcher.",
+      "source_refs": [
+        "wikipedia:en:The_Witcher"
+      ]
+    },
+    {
+      "id": "gg_kingdom_come_deliverance",
+      "game_key": "kingdom_come_deliverance",
+      "answer": "Kingdom Come: Deliverance",
+      "accepted": [
+        "Kingdom Come: Deliverance",
+        "KCD",
+        "Кингдом Кам Диливеренс",
+        "Кингдом Кам"
+      ],
+      "prompt": "Богемия 1403: Гензель, фехтование и средневековый реализм.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Kingdom Come",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Реалистичная RPG Warhorse.",
+      "source_refs": [
+        "wikipedia:en:Kingdom_Come:_Deliverance"
+      ]
+    },
+    {
+      "id": "gg_kingdom_come_deliverance_2",
+      "game_key": "kingdom_come_deliverance_2",
+      "answer": "Kingdom Come: Deliverance II",
+      "accepted": [
+        "Kingdom Come: Deliverance II",
+        "Kingdom Come Deliverance 2",
+        "KCD2",
+        "Кингдом Кам Диливеренс 2"
+      ],
+      "prompt": "Продолжение Гензеля: осада и штурм, историческая Чехия и бои.",
+      "year": 2025,
+      "platform": "Multiplatform",
+      "series": "Kingdom Come",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Kingdom Come.",
+      "source_refs": [
+        "wikipedia:en:Kingdom_Come:_Deliverance_II"
+      ]
+    },
+    {
+      "id": "gg_persona_5_royal",
+      "game_key": "persona_5_royal",
+      "answer": "Persona 5 Royal",
+      "accepted": [
+        "Persona 5 Royal",
+        "P5R",
+        "Persona 5 Royal (2022)",
+        "Персона 5 Роял"
+      ],
+      "prompt": "Токийские старшеклассники крадут сердца: фантасмагория и метафизические подземелья.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Persona",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Улучшенная версия Persona 5.",
+      "source_refs": [
+        "wikipedia:en:Persona_5_Royal"
+      ]
+    },
+    {
+      "id": "gg_persona_4_golden",
+      "game_key": "persona_4_golden",
+      "answer": "Persona 4 Golden",
+      "accepted": [
+        "Persona 4 Golden",
+        "P4G",
+        "Persona 4 Golden (2020)",
+        "Персона 4 Голден"
+      ],
+      "prompt": "Деревня Инабу и расследование загадочных смертей в TV-мире.",
+      "year": 2012,
+      "platform": "Multiplatform",
+      "series": "Persona",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Версия Persona 4 про золотой век.",
+      "source_refs": [
+        "wikipedia:en:Persona_4_Golden"
+      ]
+    },
+    {
+      "id": "gg_persona_3_reload",
+      "game_key": "persona_3_reload",
+      "answer": "Persona 3 Reload",
+      "accepted": [
+        "Persona 3 Reload",
+        "P3R",
+        "Persona 3 Reload (2024)",
+        "Персона 3 Релоад"
+      ],
+      "prompt": "Ремейк третьей части: Дворец Эго, персонажи и война со Сумерками.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "Persona",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк Persona 3.",
+      "source_refs": [
+        "wikipedia:en:Persona_3_Reload"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_vii_remake",
+      "game_key": "final_fantasy_vii_remake",
+      "answer": "Final Fantasy VII Remake",
+      "accepted": [
+        "Final Fantasy VII Remake",
+        "FF7 Remake",
+        "Final Fantasy 7 Remake",
+        "Финал Фэнтези 7 Ремейк",
+        "FFVII Remake"
+      ],
+      "prompt": "Реимагининг начала FFVII: Сектор-7, Баррет и странствия по Мидгару.",
+      "year": 2020,
+      "platform": "PlayStation",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть ремейка FFVII.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_VII_Remake"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_vii_rebirth",
+      "game_key": "final_fantasy_vii_rebirth",
+      "answer": "Final Fantasy VII Rebirth",
+      "accepted": [
+        "Final Fantasy VII Rebirth",
+        "FF7 Rebirth",
+        "Final Fantasy 7 Rebirth",
+        "Финал Фэнтези 7 Ребёрн",
+        "FFVII Rebirth"
+      ],
+      "prompt": "Вторая часть ремейка FFVII: Хайт-Уинда, Клауд и открытый мир Грейтер.",
+      "year": 2024,
+      "platform": "PlayStation",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть ремейка FFVII.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_VII_Rebirth"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_xvi",
+      "game_key": "final_fantasy_xvi",
+      "answer": "Final Fantasy XVI",
+      "accepted": [
+        "Final Fantasy XVI",
+        "FF16",
+        "Final Fantasy 16",
+        "Финал Фэнтези 16",
+        "Final Fantasy XVI (2023)"
+      ],
+      "prompt": "Клайв и фаэтон: Эорос, первое пламя и месть за брата.",
+      "year": 2023,
+      "platform": "PlayStation",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Шестнадцатая часть Final Fantasy.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_XVI"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_ix",
+      "game_key": "final_fantasy_ix",
+      "answer": "Final Fantasy IX",
+      "accepted": [
+        "Final Fantasy IX",
+        "FF9",
+        "Final Fantasy 9",
+        "Финал Фэнтези 9"
+      ],
+      "prompt": "Мир Зидана и Спира: клоун, магия и сказочный тон.",
+      "year": 2000,
+      "platform": "PlayStation",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Девятая часть Final Fantasy.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_IX"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_x",
+      "game_key": "final_fantasy_x",
+      "answer": "Final Fantasy X",
+      "accepted": [
+        "Final Fantasy X",
+        "FFX",
+        "Final Fantasy 10",
+        "Финал Фэнтези 10"
+      ],
+      "prompt": "Тидус и Юна: морская Спира, Sum-One и паломничество Юны.",
+      "year": 2001,
+      "platform": "PlayStation",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Десятая часть Final Fantasy.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_X"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_v",
+      "game_key": "final_fantasy_v",
+      "answer": "Final Fantasy V",
+      "accepted": [
+        "Final Fantasy V",
+        "FFV",
+        "Final Fantasy 5",
+        "Финал Фэнтези 5"
+      ],
+      "prompt": "Пятая классика с Бартцем и Фари: тайм-механика и картинные граффити.",
+      "year": 1992,
+      "platform": "PC",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Пятая часть Final Fantasy.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_V"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy_iv",
+      "game_key": "final_fantasy_iv",
+      "answer": "Final Fantasy IV",
+      "accepted": [
+        "Final Fantasy IV",
+        "FFIV",
+        "Final Fantasy 4",
+        "Финал Фэнтези 4"
+      ],
+      "prompt": "Цефер и роза: переодевания, призывы и первая развитая сюжета.",
+      "year": 1991,
+      "platform": "PC",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Четвёртая часть Final Fantasy.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy_IV"
+      ]
+    },
+    {
+      "id": "gg_kingdom_hearts_iii",
+      "game_key": "kingdom_hearts_iii",
+      "answer": "Kingdom Hearts III",
+      "accepted": [
+        "Kingdom Hearts III",
+        "KH3",
+        "Kingdom Hearts 3",
+        "Кингдом Хартс 3"
+      ],
+      "prompt": "Дональд, Гуфи и keyblade в трёх дверях: Disney и Final Fantasy.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Kingdom Hearts",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть серии про ключевые клинки.",
+      "source_refs": [
+        "wikipedia:en:Kingdom_Hearts_III"
+      ]
+    },
+    {
+      "id": "gg_kingdom_hearts",
+      "game_key": "kingdom_hearts",
+      "answer": "Kingdom Hearts",
+      "accepted": [
+        "Kingdom Hearts",
+        "KH",
+        "KH1",
+        "Кингдом Хартс",
+        "Kingdom Hearts (2002)"
+      ],
+      "prompt": "Сора из Десто, Рику и Darkness: Disney плюс Square.",
+      "year": 2002,
+      "platform": "PlayStation",
+      "series": "Kingdom Hearts",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть серии Kingdom Hearts.",
+      "source_refs": [
+        "wikipedia:en:Kingdom_Hearts"
+      ]
+    },
+    {
+      "id": "gg_nier_automata",
+      "game_key": "nier_automata",
+      "answer": "NieR:Automata",
+      "accepted": [
+        "NieR:Automata",
+        "Нир Автомата",
+        "NieRAutomata"
+      ],
+      "prompt": "ЙорандР и Эмиль в машинном мире: endings, подземелья и 2B.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "NieR",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Экшен-RPG PlatinumGames про машины.",
+      "source_refs": [
+        "wikipedia:en:NieR:Automata"
+      ]
+    },
+    {
+      "id": "gg_nier_replicant",
+      "game_key": "nier_replicant",
+      "answer": "NieR Replicant ver.1.22474487139...",
+      "accepted": [
+        "NieR Replicant ver.1.22474487139...",
+        "Nier Replicant",
+        "Нир Репликант"
+      ],
+      "prompt": "Ремейк репликанта 2021 года: мальчик, Шадо и машины в постапокалипсисе.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "NieR",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Ремейк NieR Replicant.",
+      "source_refs": [
+        "wikipedia:en:NieR_Replicant_ver.1.22474487139..."
+      ]
+    },
+    {
+      "id": "gg_yakuza_0",
+      "game_key": "yakuza_0",
+      "answer": "Yakuza 0",
+      "accepted": [
+        "Yakuza 0",
+        "Yakuza Zero",
+        "Якуза 0",
+        "Yakuza 0 (2015)"
+      ],
+      "prompt": "Кабуки-чо 1988: Мадзима и Казума, экономика и безумные побочные квесты.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "Yakuza",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Нулевая часть серии Yakuza.",
+      "source_refs": [
+        "wikipedia:en:Yakuza_0"
+      ]
+    },
+    {
+      "id": "gg_like_a_dragon_infinite_wealth",
+      "game_key": "like_a_dragon_infinite_wealth",
+      "answer": "Like a Dragon: Infinite Wealth",
+      "accepted": [
+        "Like a Dragon: Infinite Wealth",
+        "Yakuza: Infinite Wealth",
+        "Infinite Wealth",
+        "Лайк э Драгон Инфинит Уивс",
+        "Лайк а Драгон"
+      ],
+      "prompt": "Ичибан и Кири путешествуют по Гавайям: подземный мир и дикие квесты.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "Like a Dragon",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Продолжение Like a Dragon про Гавайи.",
+      "source_refs": [
+        "wikipedia:en:Like_a_Dragon:_Infinite_Wealth"
+      ]
+    },
+    {
+      "id": "gg_like_a_dragon_gaiden",
+      "game_key": "like_a_dragon_gaiden",
+      "answer": "Like a Dragon Gaiden: The Man Who Erased His Name",
+      "accepted": [
+        "Like a Dragon Gaiden: The Man Who Erased His Name",
+        "Yakuza: Like a Dragon Gaiden",
+        "The Man Who Erased His Name",
+        "Yakuza Gaiden"
+      ],
+      "prompt": "Гауден с маской в Хоккайдо: бармен, прошлое и драконы.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "Like a Dragon",
+      "category": "Экшен",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Спин-офф про Гаудена.",
+      "source_refs": [
+        "wikipedia:en:Like_a_Dragon_Gaiden:_The_Man_Who_Erased_His_Name"
+      ]
+    },
+    {
+      "id": "gg_judgment",
+      "game_key": "judgment",
+      "answer": "Judgment",
+      "accepted": [
+        "Judgment",
+        "Yakuza Judgment",
+        "Джаджмент",
+        "Judgment (2019)"
+      ],
+      "prompt": "Детектив и байкер в Кабуки-чо: судебные дела и частные расследования.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Judgment",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Детективная игра Sega про Такэду.",
+      "source_refs": [
+        "wikipedia:en:Judgment"
+      ]
+    },
+    {
+      "id": "gg_lost_judgment",
+      "game_key": "lost_judgment",
+      "answer": "Lost Judgment",
+      "accepted": [
+        "Lost Judgment",
+        "Yakuza: Lost Judgment",
+        "Лост Джаджмент"
+      ],
+      "prompt": "Продолжение с шпионажем и школой: детективная линия и экшен.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Judgment",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Judgment.",
+      "source_refs": [
+        "wikipedia:en:Lost_Judgment"
+      ]
+    },
+    {
+      "id": "gg_shin_megami_tensei_v",
+      "game_key": "shin_megami_tensei_v",
+      "answer": "Shin Megami Tensei V",
+      "accepted": [
+        "Shin Megami Tensei V",
+        "SMT V",
+        "Shin Megami Tensei 5",
+        "Син Мегами Тенсей 5",
+        "Megami Tensei V"
+      ],
+      "prompt": "Даймёны и Нахобино: Токио, лик и мир богов.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Shin Megami Tensei",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Пятая часть Megami Tensei.",
+      "source_refs": [
+        "wikipedia:en:Shin_Megami_Tensei_V"
+      ]
+    },
+    {
+      "id": "gg_fire_emblem_three_houses",
+      "game_key": "fire_emblem_three_houses",
+      "answer": "Fire Emblem: Three Houses",
+      "accepted": [
+        "Fire Emblem: Three Houses",
+        "FE3H",
+        "Файр Эмблэм Три Хаусес",
+        "Fire Emblem 3H"
+      ],
+      "prompt": "Академия офицеров: дома, преподаватели и битвы на карте.",
+      "year": 2019,
+      "platform": "Nintendo",
+      "series": "Fire Emblem",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Три дома в академии офицеров.",
+      "source_refs": [
+        "wikipedia:en:Fire_Emblem:_Three_Houses"
+      ]
+    },
+    {
+      "id": "gg_fire_emblem_engage",
+      "game_key": "fire_emblem_engage",
+      "answer": "Fire Emblem Engage",
+      "accepted": [
+        "Fire Emblem Engage",
+        "FE Engage",
+        "Fire Emblem: Engage (2023)",
+        "Файр Эмблэм Энгейдж"
+      ],
+      "prompt": "Энгейдж и кольца: вылазки, классы и наследие.",
+      "year": 2023,
+      "platform": "Nintendo",
+      "series": "Fire Emblem",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Новая часть Fire Emblem.",
+      "source_refs": [
+        "wikipedia:en:Fire_Emblem_Engage"
+      ]
+    },
+    {
+      "id": "gg_fire_emblem_awakening",
+      "game_key": "fire_emblem_awakening",
+      "answer": "Fire Emblem Awakening",
+      "accepted": [
+        "Fire Emblem Awakening",
+        "FE Awakening",
+        "Файр Эмблэм Эвакенинг"
+      ],
+      "prompt": "Пробуждение: дети и проклятие Фембри.",
+      "year": 2012,
+      "platform": "Nintendo",
+      "series": "Fire Emblem",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Fire Emblem на 3DS.",
+      "source_refs": [
+        "wikipedia:en:Fire_Emblem_Awakening"
+      ]
+    },
+    {
+      "id": "gg_xenoblade_chronicles_3",
+      "game_key": "xenoblade_chronicles_3",
+      "answer": "Xenoblade Chronicles 3",
+      "accepted": [
+        "Xenoblade Chronicles 3",
+        "XC3",
+        "Xenoblade 3",
+        "Ксеноблейд Хрониклз 3",
+        "Xenoblade Chronicles III"
+      ],
+      "prompt": "Война агноберов и мордеров: эвокация, комбо и Аион.",
+      "year": 2022,
+      "platform": "Nintendo",
+      "series": "Xenoblade",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Xenoblade.",
+      "source_refs": [
+        "wikipedia:en:Xenoblade_Chronicles_3"
+      ]
+    },
+    {
+      "id": "gg_xenoblade_chronicles_2",
+      "game_key": "xenoblade_chronicles_2",
+      "answer": "Xenoblade Chronicles 2",
+      "accepted": [
+        "Xenoblade Chronicles 2",
+        "XC2",
+        "Xenoblade 2",
+        "Ксеноблейд Хрониклз 2",
+        "Xenoblade Chronicles II"
+      ],
+      "prompt": "Партнёры Рекс и Пира: солярис, кулинария и тинкеров.",
+      "year": 2017,
+      "platform": "Nintendo",
+      "series": "Xenoblade",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Xenoblade.",
+      "source_refs": [
+        "wikipedia:en:Xenoblade_Chronicles_2"
+      ]
+    },
+    {
+      "id": "gg_xenoblade_chronicles_x",
+      "game_key": "xenoblade_chronicles_x",
+      "answer": "Xenoblade Chronicles X",
+      "accepted": [
+        "Xenoblade Chronicles X",
+        "XCX",
+        "Xenoblade X",
+        "Ксеноблейд Хрониклз X",
+        "Xenoblade Chronicles 10"
+      ],
+      "prompt": "Колония Уно на планете Мирас: Custom avatar и фризоны.",
+      "year": 2015,
+      "platform": "Nintendo",
+      "series": "Xenoblade",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Спин-офф Xenoblade про Мирас.",
+      "source_refs": [
+        "wikipedia:en:Xenoblade_Chronicles_X"
+      ]
+    },
+    {
+      "id": "gg_dragon_quest_xi_s",
+      "game_key": "dragon_quest_xi_s",
+      "answer": "Dragon Quest XI S: Echoes of an Elusive Age",
+      "accepted": [
+        "Dragon Quest XI S: Echoes of an Elusive Age",
+        "DQXI S",
+        "Dragon Quest 11 S",
+        "Драгон Квест 11 S"
+      ],
+      "prompt": "Элефант и Ван: Сатанаци, время и эхо прошлого.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Dragon Quest",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Версия Dragon Quest XI.",
+      "source_refs": [
+        "wikipedia:en:Dragon_Quest_XI_S:_Echoes_of_an_Elusive_Age"
+      ]
+    },
+    {
+      "id": "gg_octopath_traveler",
+      "game_key": "octopath_traveler",
+      "answer": "Octopath Traveler",
+      "accepted": [
+        "Octopath Traveler",
+        "Октопат Трэвеллер"
+      ],
+      "prompt": "Восемь путников и HD-2D: рецепты и кристаллы.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Octopath Traveler",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "HD-2D RPG Square Enix.",
+      "source_refs": [
+        "wikipedia:en:Octopath_Traveler"
+      ]
+    },
+    {
+      "id": "gg_octopath_traveler_ii",
+      "game_key": "octopath_traveler_ii",
+      "answer": "Octopath Traveler II",
+      "accepted": [
+        "Octopath Traveler II",
+        "Octopath Traveler 2",
+        "Октопат Трэвеллер 2"
+      ],
+      "prompt": "Вторая часть в Landishall: посмертие, счётчики и карты.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "Octopath Traveler",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Octopath.",
+      "source_refs": [
+        "wikipedia:en:Octopath_Traveler_II"
+      ]
+    },
+    {
+      "id": "gg_triangle_strategy",
+      "game_key": "triangle_strategy",
+      "answer": "Triangle Strategy",
+      "accepted": [
+        "Triangle Strategy",
+        "Triangle Strategy: Remastered",
+        "Трайэнгл Стрэтэджи",
+        "Triangle Strategy HD-2D"
+      ],
+      "prompt": "Война за трон и баланс власти: шкала убеждений и тактика.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Triangle Strategy",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "HD-2D стратегия Square Enix.",
+      "source_refs": [
+        "wikipedia:en:Triangle_Strategy"
+      ]
+    },
+    {
+      "id": "gg_live_a_live",
+      "game_key": "live_a_live",
+      "answer": "Live A Live",
+      "accepted": [
+        "Live A Live",
+        "Лайв э Лайв",
+        "Live a Live (2022)"
+      ],
+      "prompt": "RPG-омнибус из разных эпох: пещерные люди, Япония и космос.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Live A Live",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Переиздание классической RPG.",
+      "source_refs": [
+        "wikipedia:en:Live_A_Live"
+      ]
+    },
+    {
+      "id": "gg_chrono_trigger",
+      "game_key": "chrono_trigger",
+      "answer": "Chrono Trigger",
+      "accepted": [
+        "Chrono Trigger",
+        "CRONO TRIGGER",
+        "Хроно Триггер",
+        "Chrono Trigger (1995)"
+      ],
+      "prompt": "Путешествия во времени: кронопутешественники и финальная комбо.",
+      "year": 1995,
+      "platform": "PC",
+      "series": "Chrono Trigger",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классическая SNES-RPG.",
+      "source_refs": [
+        "wikipedia:en:Chrono_Trigger"
+      ]
+    },
+    {
+      "id": "gg_earthbound",
+      "game_key": "earthbound",
+      "answer": "EarthBound",
+      "accepted": [
+        "EarthBound",
+        "EarthBound (1994)",
+        "Эртбаунд"
+      ],
+      "prompt": "Мир Ллокал: Пёс Пэнки, впечатленные кампании и тонированные цвета.",
+      "year": 1994,
+      "platform": "PC",
+      "series": "EarthBound",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Культовая SNES-RPG.",
+      "source_refs": [
+        "wikipedia:en:EarthBound"
+      ]
+    },
+    {
+      "id": "gg_super_mario_rpg",
+      "game_key": "super_mario_rpg",
+      "answer": "Super Mario RPG: Legend of the Seven Stars",
+      "accepted": [
+        "Super Mario RPG: Legend of the Seven Stars",
+        "Super Mario RPG",
+        "SMRPG",
+        "Супер Марио РПГ"
+      ],
+      "prompt": "Mario + Square: шарики, имбы и Bowser в трёх мирах.",
+      "year": 1996,
+      "platform": "PC",
+      "series": "Super Mario RPG",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая Mario-RPG от Square.",
+      "source_refs": [
+        "wikipedia:en:Super_Mario_RPG:_Legend_of_the_Seven_Stars"
+      ]
+    },
+    {
+      "id": "gg_paper_mario_ttyd",
+      "game_key": "paper_mario_ttyd",
+      "answer": "Paper Mario: The Thousand-Year Door",
+      "accepted": [
+        "Paper Mario: The Thousand-Year Door",
+        "Paper Mario Thousand-Year Door",
+        "TYYD",
+        "Paper Mario TTYD"
+      ],
+      "prompt": "Бумажный Марио в Тиэле: партнёры, билеты и Shadow Queen.",
+      "year": 2004,
+      "platform": "Multiplatform",
+      "series": "Paper Mario",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Paper Mario.",
+      "source_refs": [
+        "wikipedia:en:Paper_Mario:_The_Thousand-Year_Door"
+      ]
+    },
+    {
+      "id": "gg_mario_luigi_brothership",
+      "game_key": "mario_luigi_brothership",
+      "answer": "Mario & Luigi: Brothership",
+      "accepted": [
+        "Mario & Luigi: Brothership",
+        "Mario and Luigi Brothership",
+        "MLB",
+        "Марио и Луиджи Бразершип"
+      ],
+      "prompt": "Марио и Луиджи в оригами-королевстве: клавиатурные приспособления и битвы.",
+      "year": 2024,
+      "platform": "Nintendo",
+      "series": "Mario & Luigi",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Новая часть Mario & Luigi.",
+      "source_refs": [
+        "wikipedia:en:Mario_&_Luigi:_Brothership"
+      ]
+    },
+    {
+      "id": "gg_mario_luigi_superstar_saga",
+      "game_key": "mario_luigi_superstar_saga",
+      "answer": "Mario & Luigi: Superstar Saga",
+      "accepted": [
+        "Mario & Luigi: Superstar Saga",
+        "MLS",
+        "Марио и Луиджи Суперстар Сага"
+      ],
+      "prompt": "Братья в Beanbean Kingdom: широкие аномалии и Квинторп.",
+      "year": 2003,
+      "platform": "PC",
+      "series": "Mario & Luigi",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Mario & Luigi.",
+      "source_refs": [
+        "wikipedia:en:Mario_&_Luigi:_Superstar_Saga"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_ocarina_of_time",
+      "game_key": "the_legend_of_zelda_ocarina_of_time",
+      "answer": "The Legend of Zelda: Ocarina of Time",
+      "accepted": [
+        "The Legend of Zelda: Ocarina of Time",
+        "Zelda Ocarina of Time",
+        "OoT",
+        "Legend of Zelda Ocarina of Time",
+        "The Legend of Zelda Ocarina"
+      ],
+      "prompt": "N64-воплощение Хайрула: время, духовка и Ганон.",
+      "year": 1998,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Легендарная Zelda на N64.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Ocarina_of_Time"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_majora_mask",
+      "game_key": "the_legend_of_zelda_majora_mask",
+      "answer": "The Legend of Zelda: Majora's Mask",
+      "accepted": [
+        "The Legend of Zelda: Majora's Mask",
+        "Majora's Mask",
+        "MM",
+        "Legend of Zelda Majora's Mask",
+        "The Legend of Zelda: Majora's Mask 3D"
+      ],
+      "prompt": "Три дня Циклонеса: маски, Пикси и солёный котёл.",
+      "year": 2000,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Zelda на N64.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Majora's_Mask"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_wind_waker",
+      "game_key": "the_legend_of_zelda_wind_waker",
+      "answer": "The Legend of Zelda: Wind Waker",
+      "accepted": [
+        "The Legend of Zelda: Wind Waker",
+        "Wind Waker",
+        "WW",
+        "Legend of Zelda Wind Waker",
+        "The Legend of Zelda: The Wind Waker"
+      ],
+      "prompt": "Океан и Гелиоса: парусный корабль, компас и Бокоблин.",
+      "year": 2002,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на GameCube.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Wind_Waker"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_twilight_princess",
+      "game_key": "the_legend_of_zelda_twilight_princess",
+      "answer": "The Legend of Zelda: Twilight Princess",
+      "accepted": [
+        "The Legend of Zelda: Twilight Princess",
+        "Twilight Princess",
+        "TP",
+        "Legend of Zelda Twilight Princess",
+        "The Legend of Zelda Twilight Princess HD"
+      ],
+      "prompt": "Сумеречная область и Чейзен Тарк: волк и семь мудрецов.",
+      "year": 2006,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на GameCube/Wii.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Twilight_Princess"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_skyward_sword",
+      "game_key": "the_legend_of_zelda_skyward_sword",
+      "answer": "The Legend of Zelda: Skyward Sword",
+      "accepted": [
+        "The Legend of Zelda: Skyward Sword",
+        "Skyward Sword",
+        "SS",
+        "Legend of Zelda Skyward Sword",
+        "The Legend of Zelda Skyward Sword HD"
+      ],
+      "prompt": "Летающий остров и Гайрус: кросс-инструменты и выбор судьбы.",
+      "year": 2011,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на Wii.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Skyward_Sword"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_links_awakening",
+      "game_key": "the_legend_of_zelda_links_awakening",
+      "answer": "The Legend of Zelda: Link's Awakening",
+      "accepted": [
+        "The Legend of Zelda: Link's Awakening",
+        "Link's Awakening",
+        "LA",
+        "Legend of Zelda Link's Awakening",
+        "Zelda Link's Awakening"
+      ],
+      "prompt": "Ремейк на линк-острове: ветер, дудочка и Fishing.",
+      "year": 2019,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк Zelda на Switch.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Link's_Awakening"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_a_link_to_the_past",
+      "game_key": "the_legend_of_zelda_a_link_to_the_past",
+      "answer": "The Legend of Zelda: A Link to the Past",
+      "accepted": [
+        "The Legend of Zelda: A Link to the Past",
+        "A Link to the Past",
+        "ALttP",
+        "Legend of Zelda A Link to the Past",
+        "Zelda ALttP"
+      ],
+      "prompt": "SNES-классика: два мира, зеркало и старый тёмный полюс.",
+      "year": 1991,
+      "platform": "PC",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классическая Zelda на SNES.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_A_Link_to_the_Past"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_echoes_of_wisdom",
+      "game_key": "the_legend_of_zelda_echoes_of_wisdom",
+      "answer": "The Legend of Zelda: Echoes of Wisdom",
+      "accepted": [
+        "The Legend of Zelda: Echoes of Wisdom",
+        "Echoes of Wisdom",
+        "EoW",
+        "Legend of Zelda Echoes of Wisdom",
+        "Zelda Echoes of Wisdom"
+      ],
+      "prompt": "Зельда в главной роли: эхо-столбики и командные способности.",
+      "year": 2024,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda с Зельдой в центре.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Echoes_of_Wisdom"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_phantom_hourglass",
+      "game_key": "the_legend_of_zelda_phantom_hourglass",
+      "answer": "The Legend of Zelda: Phantom Hourglass",
+      "accepted": [
+        "The Legend of Zelda: Phantom Hourglass",
+        "Phantom Hourglass",
+        "PH",
+        "Legend of Zelda Phantom Hourglass",
+        "Zelda Phantom Hourglass"
+      ],
+      "prompt": "Нижние острова и навигатор: стилус и песочные часы.",
+      "year": 2007,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на DS.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Phantom_Hourglass"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_spirit_tracks",
+      "game_key": "the_legend_of_zelda_spirit_tracks",
+      "answer": "The Legend of Zelda: Spirit Tracks",
+      "accepted": [
+        "The Legend of Zelda: Spirit Tracks",
+        "Spirit Tracks",
+        "ST",
+        "Legend of Zelda Spirit Tracks",
+        "Zelda Spirit Tracks"
+      ],
+      "prompt": "Железные дороги и душа-поезд: новый Link на манёврах.",
+      "year": 2009,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на DS.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Spirit_Tracks"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_oracle_of_seasons",
+      "game_key": "the_legend_of_zelda_oracle_of_seasons",
+      "answer": "The Legend of Zelda: Oracle of Seasons",
+      "accepted": [
+        "The Legend of Zelda: Oracle of Seasons",
+        "Oracle of Seasons",
+        "OoS",
+        "Legend of Zelda Oracle of Seasons",
+        "Zelda Oracle of Seasons"
+      ],
+      "prompt": "Сезонные изменения: диалоги Oracle и орб-магия.",
+      "year": 2008,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda Oracle на GBA/DS.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Oracle_of_Seasons"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_oracle_of_ages",
+      "game_key": "the_legend_of_zelda_oracle_of_ages",
+      "answer": "The Legend of Zelda: Oracle of Ages",
+      "accepted": [
+        "The Legend of Zelda: Oracle of Ages",
+        "Oracle of Ages",
+        "OoA",
+        "Legend of Zelda Oracle of Ages",
+        "Zelda Oracle of Ages"
+      ],
+      "prompt": "Эпохальные порталы: прошлое и будущее в Лабиринте.",
+      "year": 2008,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda Oracle на GBA/DS.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_Oracle_of_Ages"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_minish_cap",
+      "game_key": "the_legend_of_zelda_minish_cap",
+      "answer": "The Legend of Zelda: The Minish Cap",
+      "accepted": [
+        "The Legend of Zelda: The Minish Cap",
+        "Minish Cap",
+        "MC",
+        "Legend of Zelda Minish Cap",
+        "Zelda Minish Cap"
+      ],
+      "prompt": "Кепка и мини: Миднауты и меч-бум.",
+      "year": 2004,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на GBA.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_The_Minish_Cap"
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda_a_link_between_worlds",
+      "game_key": "the_legend_of_zelda_a_link_between_worlds",
+      "answer": "The Legend of Zelda: A Link Between Worlds",
+      "accepted": [
+        "The Legend of Zelda: A Link Between Worlds",
+        "A Link Between Worlds",
+        "ALBW",
+        "Legend of Zelda Link Between Worlds",
+        "Zelda Link Between Worlds"
+      ],
+      "prompt": "Наклонные стены и аренда: Link to the Past spirit.",
+      "year": 2013,
+      "platform": "Nintendo",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Zelda на 3DS.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda:_A_Link_Between_Worlds"
+      ]
+    },
+    {
+      "id": "gg_super_mario_bros_wonder",
+      "game_key": "super_mario_bros_wonder",
+      "answer": "Super Mario Bros. Wonder",
+      "accepted": [
+        "Super Mario Bros. Wonder",
+        "Super Mario Wonder",
+        "Mario Wonder",
+        "Супер Марио Вондер"
+      ],
+      "prompt": "Цветочные силы и Новый сад: Wonder Flowers и комбо-команды.",
+      "year": 2023,
+      "platform": "Nintendo",
+      "series": "Super Mario",
+      "category": "Платформер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Новая часть Mario на Switch.",
+      "source_refs": [
+        "wikipedia:en:Super_Mario_Bros._Wonder"
+      ]
+    },
+    {
+      "id": "gg_super_mario_odyssey",
+      "game_key": "super_mario_odyssey",
+      "answer": "Super Mario Odyssey",
+      "accepted": [
+        "Super Mario Odyssey",
+        "Super Mario 3D Odyssey",
+        "Супер Марио Одиссей",
+        "Mario Odyssey"
+      ],
+      "prompt": "Марио в кепке в мировых землях: Cappy и ходы по руинам.",
+      "year": 2017,
+      "platform": "Nintendo",
+      "series": "Super Mario",
+      "category": "Платформер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "3D-платформер Mario на Switch.",
+      "source_refs": [
+        "wikipedia:en:Super_Mario_Odyssey"
+      ]
+    },
+    {
+      "id": "gg_super_mario_kart_8_deluxe",
+      "game_key": "super_mario_kart_8_deluxe",
+      "answer": "Super Mario Kart 8 Deluxe",
+      "accepted": [
+        "Super Mario Kart 8 Deluxe",
+        "Mario Kart 8 Deluxe",
+        "MK8D",
+        "Супер Марио Карт 8 Делюкс"
+      ],
+      "prompt": "Классика картов на Switch: анти-гравитация и битва с музыка.",
+      "year": 2017,
+      "platform": "Nintendo",
+      "series": "Mario Kart",
+      "category": "Гонки",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Делюкс-версия Mario Kart 8.",
+      "source_refs": [
+        "wikipedia:en:Super_Mario_Kart_8_Deluxe"
+      ]
+    },
+    {
+      "id": "gg_mario_kart_8",
+      "game_key": "mario_kart_8",
+      "answer": "Mario Kart 8",
+      "accepted": [
+        "Mario Kart 8",
+        "Super Mario Kart 8",
+        "MK8",
+        "Марио Карт 8",
+        "Super Mario Kart 8 (Wii U)"
+      ],
+      "prompt": "Wii U-карты с вертикальным геймплеем: анти-гравитация и расширение.",
+      "year": 2014,
+      "platform": "Nintendo",
+      "series": "Mario Kart",
+      "category": "Гонки",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Mario Kart на Wii U.",
+      "source_refs": [
+        "wikipedia:en:Mario_Kart_8"
+      ]
+    },
+    {
+      "id": "gg_mario_party_superstars",
+      "game_key": "mario_party_superstars",
+      "answer": "Mario Party Superstars",
+      "accepted": [
+        "Mario Party Superstars",
+        "Mario Party Super Stars",
+        "MPS",
+        "Марио Пати Суперстарс"
+      ],
+      "prompt": "Сборник классических мини-игр Марио-пати для всей семьи.",
+      "year": 2021,
+      "platform": "Nintendo",
+      "series": "Mario Party",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сборник мини-игр Mario Party.",
+      "source_refs": [
+        "wikipedia:en:Mario_Party_Superstars"
+      ]
+    },
+    {
+      "id": "gg_mario_party_jamboree",
+      "game_key": "mario_party_jamboree",
+      "answer": "Mario Party Jamboree",
+      "accepted": [
+        "Mario Party Jamboree",
+        "MPJ",
+        "Марио Пати Джамбoree"
+      ],
+      "prompt": "Новейшая вечеринка в королевстве: жонглирование и новые доски.",
+      "year": 2024,
+      "platform": "Nintendo",
+      "series": "Mario Party",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Новая часть Mario Party.",
+      "source_refs": [
+        "wikipedia:en:Mario_Party_Jamboree"
+      ]
+    },
+    {
+      "id": "gg_luigis_mansion_3",
+      "game_key": "luigis_mansion_3",
+      "answer": "Luigi's Mansion 3",
+      "accepted": [
+        "Luigi's Mansion 3",
+        "Luigi's Mansion III",
+        "LM3",
+        "Мансион Луиджи 3",
+        "Luigi's Mansion 3 (2019)"
+      ],
+      "prompt": "Луиджи в особняке с привидениями: полтергейст и кнопки.",
+      "year": 2019,
+      "platform": "Nintendo",
+      "series": "Luigi's Mansion",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Luigi's Mansion.",
+      "source_refs": [
+        "wikipedia:en:Luigi's_Mansion_3"
+      ]
+    },
+    {
+      "id": "gg_paper_mario_origami_king",
+      "game_key": "paper_mario_origami_king",
+      "answer": "Paper Mario: The Origami King",
+      "accepted": [
+        "Paper Mario: The Origami King",
+        "Paper Mario Origami King",
+        "OMK",
+        "Бумажный Марио Оригами Кинг"
+      ],
+      "prompt": "Марио в оригами-мире: сгибы, дырки и красная лента.",
+      "year": 2020,
+      "platform": "Nintendo",
+      "series": "Paper Mario",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Paper Mario про оригами.",
+      "source_refs": [
+        "wikipedia:en:Paper_Mario:_The_Origami_King"
+      ]
+    },
+    {
+      "id": "gg_paper_mario_sticker_star",
+      "game_key": "paper_mario_sticker_star",
+      "answer": "Paper Mario: Sticker Star",
+      "accepted": [
+        "Paper Mario: Sticker Star",
+        "PMS",
+        "Paper Mario: Sticker Star (2012)"
+      ],
+      "prompt": "Стикер-штампы в Floro Kingdom: пустые слоты и неподвижные NPC.",
+      "year": 2012,
+      "platform": "Nintendo",
+      "series": "Paper Mario",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Paper Mario про стикеры.",
+      "source_refs": [
+        "wikipedia:en:Paper_Mario:_Sticker_Star"
+      ]
+    },
+    {
+      "id": "gg_metroid_dread",
+      "game_key": "metroid_dread",
+      "answer": "Metroid Dread",
+      "accepted": [
+        "Metroid Dread",
+        "Метройд Дред",
+        "Metroid Dread (2021)"
+      ],
+      "prompt": "Самус на ZDR против E.M.M.I.: планета SR388 и тишина.",
+      "year": 2021,
+      "platform": "Nintendo",
+      "series": "Metroid",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "2D-метроид на Switch.",
+      "source_refs": [
+        "wikipedia:en:Metroid_Dread"
+      ]
+    },
+    {
+      "id": "gg_metroid_prime_remastered",
+      "game_key": "metroid_prime_remastered",
+      "answer": "Metroid Prime Remastered",
+      "accepted": [
+        "Metroid Prime Remastered",
+        "MP1R",
+        "Metroid Prime Remastered (2023)",
+        "Метройд Прайм Ремастер"
+      ],
+      "prompt": "Переиздание прайм-метроида на Switch: сканер, башни и фрустра.",
+      "year": 2023,
+      "platform": "Nintendo",
+      "series": "Metroid Prime",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремастер Metroid Prime.",
+      "source_refs": [
+        "wikipedia:en:Metroid_Prime_Remastered"
+      ]
+    },
+    {
+      "id": "gg_metroid_prime_4",
+      "game_key": "metroid_prime_4",
+      "answer": "Metroid Prime 4: Beyond",
+      "accepted": [
+        "Metroid Prime 4: Beyond",
+        "Metroid Prime 4",
+        "MP4",
+        "Метройд Прайм 4"
+      ],
+      "prompt": "Новая эра прайма: разбившиеся планеты и экспедиция.",
+      "year": 2025,
+      "platform": "Nintendo",
+      "series": "Metroid Prime",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Metroid Prime.",
+      "source_refs": [
+        "wikipedia:en:Metroid_Prime_4:_Beyond"
+      ]
+    },
+    {
+      "id": "gg_metroid_samus_returns",
+      "game_key": "metroid_samus_returns",
+      "answer": "Metroid: Samus Returns",
+      "accepted": [
+        "Metroid: Samus Returns",
+        "Samus Returns",
+        "MSR",
+        "Метройд Самус Ретёрнс"
+      ],
+      "prompt": "2D-метроид на 3DS/Switch: пушка, морфы и SR388.",
+      "year": 2017,
+      "platform": "Nintendo",
+      "series": "Metroid",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк Metroid II.",
+      "source_refs": [
+        "wikipedia:en:Metroid:_Samus_Returns"
+      ]
+    },
+    {
+      "id": "gg_donkey_kong_tropical_freeze",
+      "game_key": "donkey_kong_tropical_freeze",
+      "answer": "Donkey Kong Country: Tropical Freeze",
+      "accepted": [
+        "Donkey Kong Country: Tropical Freeze",
+        "DKC Tropical Freeze",
+        "Tropical Freeze"
+      ],
+      "prompt": "Донки в тропиках: банан-хром и заморозка Кревару.",
+      "year": 2014,
+      "platform": "Nintendo",
+      "series": "Donkey Kong Country",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Tropical Freeze для Wii U/Switch.",
+      "source_refs": [
+        "wikipedia:en:Donkey_Kong_Country:_Tropical_Freeze"
+      ]
+    },
+    {
+      "id": "gg_donkey_kong_bananza",
+      "game_key": "donkey_kong_bananza",
+      "answer": "Donkey Kong Bananza",
+      "accepted": [
+        "Donkey Kong Bananza",
+        "DK Bananza",
+        "Donkey Kong Bananza (2025)"
+      ],
+      "prompt": "Донки против Гринчо в новом островном королевстве: разрушаемые уровни.",
+      "year": 2025,
+      "platform": "Nintendo",
+      "series": "Donkey Kong",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Новая часть Donkey Kong.",
+      "source_refs": [
+        "wikipedia:en:Donkey_Kong_Bananza"
+      ]
+    },
+    {
+      "id": "gg_donkey_kong_64",
+      "game_key": "donkey_kong_64",
+      "answer": "Donkey Kong 64",
+      "accepted": [
+        "Donkey Kong 64",
+        "DK64",
+        "Donkey Kong 64 (1999)"
+      ],
+      "prompt": "N64-классика в Freestyle Arena: оружие, 100 бананов и краш-камеры.",
+      "year": 1999,
+      "platform": "Nintendo",
+      "series": "Donkey Kong",
+      "category": "Платформер",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Классический Donkey Kong на N64.",
+      "source_refs": [
+        "wikipedia:en:Donkey_Kong_64"
+      ]
+    },
+    {
+      "id": "gg_yoshis_crafted_world",
+      "game_key": "yoshis_crafted_world",
+      "answer": "Yoshi's Crafted World",
+      "accepted": [
+        "Yoshi's Crafted World",
+        "Yoshi Crafted World",
+        "YCW",
+        "Йоши Крафтед Ворлд"
+      ],
+      "prompt": "Ёжи и слоёный мир: вибро-яйца и бумажные декорации.",
+      "year": 2019,
+      "platform": "Nintendo",
+      "series": "Yoshi",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Yoshi на Switch.",
+      "source_refs": [
+        "wikipedia:en:Yoshi's_Crafted_World"
+      ]
+    },
+    {
+      "id": "gg_yoshis_island",
+      "game_key": "yoshis_island",
+      "answer": "Yoshi's Island",
+      "accepted": [
+        "Yoshi's Island",
+        "Super Mario Advance 3: Yoshi's Island",
+        "Yoshi's Island (1995)",
+        "Йоши Айленд"
+      ],
+      "prompt": "SNES-платформер с карандашной графикой: яйца и Baby Mario.",
+      "year": 1995,
+      "platform": "Nintendo",
+      "series": "Yoshi",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классический Yoshi на SNES.",
+      "source_refs": [
+        "wikipedia:en:Yoshi's_Island"
+      ]
+    },
+    {
+      "id": "gg_kirby_forgotten_land",
+      "game_key": "kirby_forgotten_land",
+      "answer": "Kirby and the Forgotten Land",
+      "accepted": [
+        "Kirby and the Forgotten Land",
+        "Kirby Forgotten Land",
+        "KFL",
+        "Кирби и Забытый Мир",
+        "Kirby and the Forgotten Land (2022)"
+      ],
+      "prompt": "Кирби в постапокалиптическом Beanopia: копирование и усы.",
+      "year": 2022,
+      "platform": "Nintendo",
+      "series": "Kirby",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "3D-Kirby на Switch.",
+      "source_refs": [
+        "wikipedia:en:Kirby_and_the_Forgotten_Land"
+      ]
+    },
+    {
+      "id": "gg_kirbys_return_to_dream_land_deluxe",
+      "game_key": "kirbys_return_to_dream_land_deluxe",
+      "answer": "Kirby's Return to Dream Land Deluxe",
+      "accepted": [
+        "Kirby's Return to Dream Land Deluxe",
+        "KRTDL",
+        "Кирби Ретёрн ту Дрим Лэнд Делюкс",
+        "Kirby Return to Dream Land Deluxe"
+      ],
+      "prompt": "Возвращение Копиина и Рису: мета-игры и ремастеры.",
+      "year": 2023,
+      "platform": "Nintendo",
+      "series": "Kirby",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Делюкс-версия Kirby's Return.",
+      "source_refs": [
+        "wikipedia:en:Kirby's_Return_to_Dream_Land_Deluxe"
+      ]
+    },
+    {
+      "id": "gg_star_fox_64",
+      "game_key": "star_fox_64",
+      "answer": "Star Fox 64",
+      "accepted": [
+        "Star Fox 64",
+        "Star Fox 64 (1997)",
+        "SF64",
+        "Star Fox 64: Lylat Wars",
+        "StarFox64"
+      ],
+      "prompt": "Рейловый шутер на N64: Андрос, команды и командный стиль.",
+      "year": 1997,
+      "platform": "Nintendo",
+      "series": "Star Fox",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классический Star Fox на N64.",
+      "source_refs": [
+        "wikipedia:en:Star_Fox_64"
+      ]
+    },
+    {
+      "id": "gg_star_fox_zero",
+      "game_key": "star_fox_zero",
+      "answer": "Star Fox Zero",
+      "accepted": [
+        "Star Fox Zero",
+        "SF Zero",
+        "Star Fox Zero (2016)"
+      ],
+      "prompt": "Нулевая версия на Wii U: прыжки, прицелы и анемичные диалоги.",
+      "year": 2016,
+      "platform": "Nintendo",
+      "series": "Star Fox",
+      "category": "Шутер",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Star Fox на Wii U.",
+      "source_refs": [
+        "wikipedia:en:Star_Fox_Zero"
+      ]
+    },
+    {
+      "id": "gg_f_zero_gx",
+      "game_key": "f_zero_gx",
+      "answer": "F-Zero GX",
+      "accepted": [
+        "F-Zero GX",
+        "FZero GX",
+        "F-Zero GX (2003)"
+      ],
+      "prompt": "Кубок антигравитационных гонок: Captain Falcon и ничтожные секунды.",
+      "year": 2003,
+      "platform": "Nintendo",
+      "series": "F-Zero",
+      "category": "Гонки",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "F-Zero на GameCube.",
+      "source_refs": [
+        "wikipedia:en:F-Zero_GX"
+      ]
+    },
+    {
+      "id": "gg_f_zero_99",
+      "game_key": "f_zero_99",
+      "answer": "F-Zero 99",
+      "accepted": [
+        "F-Zero 99",
+        "FZero99",
+        "F-Zero 99 (2023)"
+      ],
+      "prompt": "Сто машин на одной трассе: выбывание и Наблюдатель.",
+      "year": 2023,
+      "platform": "Nintendo",
+      "series": "F-Zero",
+      "category": "Гонки",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Battle-royale версия F-Zero.",
+      "source_refs": [
+        "wikipedia:en:F-Zero_99"
+      ]
+    },
+    {
+      "id": "gg_pikmin_4",
+      "game_key": "pikmin_4",
+      "answer": "Pikmin 4",
+      "accepted": [
+        "Pikmin 4",
+        "Pikmin IV",
+        "Pikmin 4 (2023)"
+      ],
+      "prompt": "Oatchi и луковица: бросай пикуминов на островах.",
+      "year": 2023,
+      "platform": "Nintendo",
+      "series": "Pikmin",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Pikmin.",
+      "source_refs": [
+        "wikipedia:en:Pikmin_4"
+      ]
+    },
+    {
+      "id": "gg_pikmin_3",
+      "game_key": "pikmin_3",
+      "answer": "Pikmin 3",
+      "accepted": [
+        "Pikmin 3",
+        "Pikmin III",
+        "Pikmin 3 (2008)"
+      ],
+      "prompt": "Фруктовые планеты и гек-пупсы: пикумины с атрибутами.",
+      "year": 2008,
+      "platform": "Nintendo",
+      "series": "Pikmin",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Pikmin.",
+      "source_refs": [
+        "wikipedia:en:Pikmin_3"
+      ]
+    },
+    {
+      "id": "gg_splatoon_3",
+      "game_key": "splatoon_3",
+      "answer": "Splatoon 3",
+      "accepted": [
+        "Splatoon 3",
+        "Splatoon III",
+        "Splatoon 3 (2022)",
+        "Сплатун 3",
+        "Splatoon3"
+      ],
+      "prompt": "Краска и Turf War: слэмбол и новые стайлы.",
+      "year": 2022,
+      "platform": "Nintendo",
+      "series": "Splatoon",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Splatoon.",
+      "source_refs": [
+        "wikipedia:en:Splatoon_3"
+      ]
+    },
+    {
+      "id": "gg_splatoon_2",
+      "game_key": "splatoon_2",
+      "answer": "Splatoon 2",
+      "accepted": [
+        "Splatoon 2",
+        "Splatoon II",
+        "Splatoon 2 (2017)",
+        "Сплатун 2",
+        "Splatoon2"
+      ],
+      "prompt": "Вторая Splatoon: перья, Особые атаки и Saltspray Island.",
+      "year": 2017,
+      "platform": "Nintendo",
+      "series": "Splatoon",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Splatoon.",
+      "source_refs": [
+        "wikipedia:en:Splatoon_2"
+      ]
+    },
+    {
+      "id": "gg_splatoon",
+      "game_key": "splatoon",
+      "answer": "Splatoon",
+      "accepted": [
+        "Splatoon",
+        "Splatoon (2015)",
+        "Сплатун",
+        "Splatoon 1"
+      ],
+      "prompt": "Первая часть чернильных турф-войн: Callie/Marie и Turf War.",
+      "year": 2015,
+      "platform": "Nintendo",
+      "series": "Splatoon",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Splatoon.",
+      "source_refs": [
+        "wikipedia:en:Splatoon"
+      ]
+    },
+    {
+      "id": "gg_arms",
+      "game_key": "arms",
+      "answer": "ARMS",
+      "accepted": [
+        "ARMS",
+        "ARMS (2017)",
+        "Армс",
+        "ARMS Nintendo Switch"
+      ],
+      "prompt": "Надувные руки и кулачные бои: заряд, приёмы и поединки.",
+      "year": 2017,
+      "platform": "Nintendo",
+      "series": "ARMS",
+      "category": "Файтинг",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Файтинг Nintendo про надувные руки.",
+      "source_refs": [
+        "wikipedia:en:ARMS"
+      ]
+    },
+    {
+      "id": "gg_super_smash_bros_ultimate",
+      "game_key": "super_smash_bros_ultimate",
+      "answer": "Super Smash Bros. Ultimate",
+      "accepted": [
+        "Super Smash Bros. Ultimate",
+        "Smash Ultimate",
+        "SSBU",
+        "Супер Смеш Брос Ультимейт"
+      ],
+      "prompt": "Все, кто может, в одном файтинг-кроссовере: духи, снапшоты и Final Destination.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Super Smash Bros.",
+      "category": "Файтинг",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Кульминация серии Smash.",
+      "source_refs": [
+        "wikipedia:en:Super_Smash_Bros._Ultimate"
+      ]
+    },
+    {
+      "id": "gg_super_smash_bros_wii_u",
+      "game_key": "super_smash_bros_wii_u",
+      "answer": "Super Smash Bros. for Wii U",
+      "accepted": [
+        "Super Smash Bros. for Wii U",
+        "Smash 4",
+        "SSB4",
+        "Super Smash Bros. for Nintendo 3DS and Wii U"
+      ],
+      "prompt": "Wii U/3DS-файтинг: угоны, черты и новые персонажи.",
+      "year": 2014,
+      "platform": "Nintendo",
+      "series": "Super Smash Bros.",
+      "category": "Файтинг",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Smash.",
+      "source_refs": [
+        "wikipedia:en:Super_Smash_Bros._for_Wii_U"
+      ]
+    },
+    {
+      "id": "gg_super_smash_bros_brawl",
+      "game_key": "super_smash_bros_brawl",
+      "answer": "Super Smash Bros. Brawl",
+      "accepted": [
+        "Super Smash Bros. Brawl",
+        "Smash Brawl",
+        "SSBB",
+        "Super Smash Brothers Brawl",
+        "Супер Смеш Брос Бравл"
+      ],
+      "prompt": "Культовый файтинг на Wii: Subspace Emissary и большой список.",
+      "year": 2008,
+      "platform": "Nintendo",
+      "series": "Super Smash Bros.",
+      "category": "Файтинг",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Smash.",
+      "source_refs": [
+        "wikipedia:en:Super_Smash_Bros._Brawl"
+      ]
+    },
+    {
+      "id": "gg_super_smash_bros_melee",
+      "game_key": "super_smash_bros_melee",
+      "answer": "Super Smash Bros. Melee",
+      "accepted": [
+        "Super Smash Bros. Melee",
+        "Smash Melee",
+        "SSBM",
+        "Super Smash Brothers Melee",
+        "Супер Смеш Брос Мили"
+      ],
+      "prompt": "Культовый файтинг на GameCube: слайдинг и техничные комбо.",
+      "year": 2001,
+      "platform": "Nintendo",
+      "series": "Super Smash Bros.",
+      "category": "Файтинг",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Smash.",
+      "source_refs": [
+        "wikipedia:en:Super_Smash_Bros._Melee"
+      ]
+    },
+    {
+      "id": "gg_super_smash_bros_64",
+      "game_key": "super_smash_bros_64",
+      "answer": "Super Smash Bros. 64",
+      "accepted": [
+        "Super Smash Bros. 64",
+        "Smash 64",
+        "SSB64",
+        "Super Smash Brothers 64",
+        "Супер Смеш Брос 64"
+      ],
+      "prompt": "Первая Смеш-брос: 12 персонажей и большая плата.",
+      "year": 1999,
+      "platform": "Nintendo",
+      "series": "Super Smash Bros.",
+      "category": "Файтинг",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Smash.",
+      "source_refs": [
+        "wikipedia:en:Super_Smash_Bros._64"
+      ]
+    },
+    {
+      "id": "gg_animal_crossing_new_horizons",
+      "game_key": "animal_crossing_new_horizons",
+      "answer": "Animal Crossing: New Horizons",
+      "accepted": [
+        "Animal Crossing: New Horizons",
+        "ACNH",
+        "Анмал Кроссинг Нью Хорайзенс",
+        "Animal Crossing: New Horizons (2020)"
+      ],
+      "prompt": "Островной симулятор: лопаты, фемы, флаги и Nook Inc.",
+      "year": 2020,
+      "platform": "Nintendo",
+      "series": "Animal Crossing",
+      "category": "Симулятор",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Новейшая часть Animal Crossing.",
+      "source_refs": [
+        "wikipedia:en:Animal_Crossing:_New_Horizons"
+      ]
+    },
+    {
+      "id": "gg_animal_crossing_new_leaf",
+      "game_key": "animal_crossing_new_leaf",
+      "answer": "Animal Crossing: New Leaf",
+      "accepted": [
+        "Animal Crossing: New Leaf",
+        "ACNL",
+        "Анмал Кроссинг Нью Лиф",
+        "Animal Crossing: New Leaf (2012)"
+      ],
+      "prompt": "Городок_leaf: японская эстетика, катание и NPC.",
+      "year": 2012,
+      "platform": "Nintendo",
+      "series": "Animal Crossing",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Animal Crossing на 3DS.",
+      "source_refs": [
+        "wikipedia:en:Animal_Crossing:_New_Leaf"
+      ]
+    },
+    {
+      "id": "gg_animal_crossing_wild_world",
+      "game_key": "animal_crossing_wild_world",
+      "answer": "Animal Crossing: Wild World",
+      "accepted": [
+        "Animal Crossing: Wild World",
+        "ACWW",
+        "Анмал Кроссинг Вайлд Ворлд"
+      ],
+      "prompt": "Первый полноценный AC на GameCube: франкен-вилла и кейки.",
+      "year": 2005,
+      "platform": "Nintendo",
+      "series": "Animal Crossing",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Animal Crossing на GameCube.",
+      "source_refs": [
+        "wikipedia:en:Animal_Crossing:_Wild_World"
+      ]
+    },
+    {
+      "id": "gg_animal_crossing_pocket_camp",
+      "game_key": "animal_crossing_pocket_camp",
+      "answer": "Animal Crossing: Pocket Camp",
+      "accepted": [
+        "Animal Crossing: Pocket Camp",
+        "ACPC",
+        "Pocket Camp",
+        "Анмал Кроссинг Покет Кэмп"
+      ],
+      "prompt": "Мобильный лагерь: декорации, лагерь и сюжетные пикники.",
+      "year": 2017,
+      "platform": "Mobile",
+      "series": "Animal Crossing",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Мобильная версия Animal Crossing.",
+      "source_refs": [
+        "wikipedia:en:Animal_Crossing:_Pocket_Camp"
+      ]
+    },
+    {
+      "id": "gg_pokemon_scarlet_violet",
+      "game_key": "pokemon_scarlet_violet",
+      "answer": "Pokémon Scarlet and Violet",
+      "accepted": [
+        "Pokémon Scarlet and Violet",
+        "Pokemon Scarlet and Violet",
+        "Pokémon SV",
+        "Pokemon SV",
+        "Покемон Скарлет энд Вайолет"
+      ],
+      "prompt": "Палдеа и Тера-типы: академия, сэндвичи и стартовые покемоны.",
+      "year": 2022,
+      "platform": "Nintendo",
+      "series": "Pokémon",
+      "category": "RPG",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Новейшая пара Pokémon на Switch.",
+      "source_refs": [
+        "wikipedia:en:Pokémon_Scarlet_and_Violet"
+      ]
+    },
+    {
+      "id": "gg_pokemon_legends_arceus",
+      "game_key": "pokemon_legends_arceus",
+      "answer": "Pokémon Legends: Arceus",
+      "accepted": [
+        "Pokémon Legends: Arceus",
+        "Pokemon Legends Arceus",
+        "PLA",
+        "Покемон Легенды Арсеус",
+        "Legends Arceus"
+      ],
+      "prompt": "Хисуи и феодальный Плат: ловля без боя и первый смысл.",
+      "year": 2022,
+      "platform": "Nintendo",
+      "series": "Pokémon",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Легенда Pokémon про Хисуи.",
+      "source_refs": [
+        "wikipedia:en:Pokémon_Legends:_Arceus"
+      ]
+    },
+    {
+      "id": "gg_pokemon_sword_shield",
+      "game_key": "pokemon_sword_shield",
+      "answer": "Pokémon Sword and Shield",
+      "accepted": [
+        "Pokémon Sword and Shield",
+        "Pokemon Sword and Shield",
+        "Pokémon SwSh",
+        "Покемон Меч и Щит",
+        "Pokémon Sword",
+        "Pokémon Shield"
+      ],
+      "prompt": "Галактика Гьялд: Заря и меч, динамаркс и Max Raid.",
+      "year": 2019,
+      "platform": "Nintendo",
+      "series": "Pokémon",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Восьмое поколение Pokémon.",
+      "source_refs": [
+        "wikipedia:en:Pokémon_Sword_and_Shield"
+      ]
+    },
+    {
+      "id": "gg_pokemon_bdsp",
+      "game_key": "pokemon_bdsp",
+      "answer": "Pokémon Brilliant Diamond and Shining Pearl",
+      "accepted": [
+        "Pokémon Brilliant Diamond and Shining Pearl",
+        "BDSP",
+        "Brilliant Diamond and Shining Pearl",
+        "Покемон Бриллиантовый Алмаз и Сияющая Жемчужина",
+        "Pokemon BDSP"
+      ],
+      "prompt": "Ремейк Sinnoh в стиле Gen 4: Бальчик и рождественские события.",
+      "year": 2021,
+      "platform": "Nintendo",
+      "series": "Pokémon",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк Brilliant Diamond/Shining Pearl.",
+      "source_refs": [
+        "wikipedia:en:Pokémon_Brilliant_Diamond_and_Shining_Pearl"
+      ]
+    },
+    {
+      "id": "gg_pokemon_go",
+      "game_key": "pokemon_go",
+      "answer": "Pokémon GO",
+      "accepted": [
+        "Pokémon GO",
+        "Pokemon GO",
+        "Покемон Гоу",
+        "PokémonGO"
+      ],
+      "prompt": "Мобильная AR-охота: гнёзда, рейды и спин-ленты.",
+      "year": 2016,
+      "platform": "Mobile",
+      "series": "Pokémon",
+      "category": "RPG",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Мобильная AR-игра про покемонов.",
+      "source_refs": [
+        "wikipedia:en:Pokémon_GO"
+      ]
+    },
+    {
+      "id": "gg_pokemon_unite",
+      "game_key": "pokemon_unite",
+      "answer": "Pokémon Unite",
+      "accepted": [
+        "Pokémon Unite",
+        "Pokemon Unite",
+        "Покемон Юнайт",
+        "Pokémon Unite (2021)"
+      ],
+      "prompt": "MOBA 5 на 5 с покемонами: Эо и цель.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Pokémon",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "MOBA про покемонов.",
+      "source_refs": [
+        "wikipedia:en:Pokémon_Unite"
+      ]
+    },
+    {
+      "id": "gg_new_pokemon_snap",
+      "game_key": "new_pokemon_snap",
+      "answer": "New Pokémon Snap",
+      "accepted": [
+        "New Pokémon Snap",
+        "New Pokemon Snap",
+        "Pokémon Snap (2021)",
+        "Покемон Снап 2021"
+      ],
+      "prompt": "Фотограф в Ленталии: автофокус и альфа-исследователи.",
+      "year": 2021,
+      "platform": "Nintendo",
+      "series": "Pokémon Snap",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк Pokémon Snap.",
+      "source_refs": [
+        "wikipedia:en:New_Pokémon_Snap"
+      ]
+    },
+    {
+      "id": "gg_temtem",
+      "game_key": "temtem",
+      "answer": "Temtem",
+      "accepted": [
+        "Temtem",
+        "Тэмтем",
+        "Temtem (2020)"
+      ],
+      "prompt": "Конкурент покемонов: тамары, техники и архипелаг.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Temtem",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Creature-collector от Crema.",
+      "source_refs": [
+        "wikipedia:en:Temtem"
+      ]
+    },
+    {
+      "id": "gg_monster_hunter_world",
+      "game_key": "monster_hunter_world",
+      "answer": "Monster Hunter: World",
+      "accepted": [
+        "Monster Hunter: World",
+        "MH World",
+        "Monster Hunter World (2018)",
+        "Монстр Хантер Ворлд",
+        "MHW"
+      ],
+      "prompt": "Охота на исполинских монстров: оружие, срезы и экспедиции.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Monster Hunter",
+      "category": "Экшен",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Первая часть Monster Hunter на PC/консолях.",
+      "source_refs": [
+        "wikipedia:en:Monster_Hunter:_World"
+      ]
+    },
+    {
+      "id": "gg_monster_hunter_rise",
+      "game_key": "monster_hunter_rise",
+      "answer": "Monster Hunter Rise",
+      "accepted": [
+        "Monster Hunter Rise",
+        "MHRise",
+        "Monster Hunter Rise (2021)",
+        "Монстр Хантер Райз",
+        "MHR"
+      ],
+      "prompt": "Восхождение: ниндзя-селений, несущая стена и Малия.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Monster Hunter",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Monster Hunter для Switch/PC.",
+      "source_refs": [
+        "wikipedia:en:Monster_Hunter_Rise"
+      ]
+    },
+    {
+      "id": "gg_monster_hunter_wilds",
+      "game_key": "monster_hunter_wilds",
+      "answer": "Monster Hunter Wilds",
+      "accepted": [
+        "Monster Hunter Wilds",
+        "MHWilds",
+        "Monster Hunter Wilds (2025)",
+        "Монстр Хантер Вайлдс"
+      ],
+      "prompt": "Новые земли и комбо-реакции: стражи и слияние охоты.",
+      "year": 2025,
+      "platform": "Multiplatform",
+      "series": "Monster Hunter",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Новая часть Monster Hunter.",
+      "source_refs": [
+        "wikipedia:en:Monster_Hunter_Wilds"
+      ]
+    },
+    {
+      "id": "gg_hades",
+      "game_key": "hades",
+      "answer": "Hades",
+      "accepted": [
+        "Hades",
+        "Hades (2020)",
+        "Хейдс",
+        "Supergiant Hades"
+      ],
+      "prompt": "Бунтарь в подземном царстве: побеги, оружие и олимпийские боги.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Hades",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Рогалик Supergiant про Загрея.",
+      "source_refs": [
+        "wikipedia:en:Hades"
+      ]
+    },
+    {
+      "id": "gg_hades_ii",
+      "game_key": "hades_ii",
+      "answer": "Hades II",
+      "accepted": [
+        "Hades II",
+        "Hades 2",
+        "Хейдс 2",
+        "Hades II (2024)"
+      ],
+      "prompt": "Продолжение в Тартере: новая героиня и сезонные карты.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "Hades",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Hades.",
+      "source_refs": [
+        "wikipedia:en:Hades_II"
+      ]
+    },
+    {
+      "id": "gg_dead_cells",
+      "game_key": "dead_cells",
+      "answer": "Dead Cells",
+      "accepted": [
+        "Dead Cells",
+        "Дэд Селлс",
+        "Dead Cells (2018)"
+      ],
+      "prompt": "Метроидвания-roguelite про крио-рыцаря и жуткие замки.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Dead Cells",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Игра Motion Twin про замок.",
+      "source_refs": [
+        "wikipedia:en:Dead_Cells"
+      ]
+    },
+    {
+      "id": "gg_hollow_knight",
+      "game_key": "hollow_knight",
+      "answer": "Hollow Knight",
+      "accepted": [
+        "Hollow Knight",
+        "Холлоу Найт",
+        "Hollow Knight (2017)"
+      ],
+      "prompt": "Руконосец в Hallownest: кляксы, гвозди и тайны королевства.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "Hollow Knight",
+      "category": "Метроидвания",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Игра Team Cherry про жукоподобного героя.",
+      "source_refs": [
+        "wikipedia:en:Hollow_Knight"
+      ]
+    },
+    {
+      "id": "gg_hollow_knight_silksong",
+      "game_key": "hollow_knight_silksong",
+      "answer": "Hollow Knight: Silksong",
+      "accepted": [
+        "Hollow Knight: Silksong",
+        "Silksong",
+        "Холлоу Найт Силксонг"
+      ],
+      "prompt": "Продолжение с Hornet: шёлк, нити и новый мир.",
+      "year": 2025,
+      "platform": "Multiplatform",
+      "series": "Hollow Knight",
+      "category": "Метроидвания",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Спин-офф Hollow Knight.",
+      "source_refs": [
+        "wikipedia:en:Hollow_Knight:_Silksong"
+      ]
+    },
+    {
+      "id": "gg_ori_and_the_blind_forest",
+      "game_key": "ori_and_the_blind_forest",
+      "answer": "Ori and the Blind Forest",
+      "accepted": [
+        "Ori and the Blind Forest",
+        "Ori Blind Forest",
+        "Ori",
+        "Ори и Слепой Лес"
+      ],
+      "prompt": "Дух огня в лесу: способности, потери и древо.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "Ori",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Метроидвания Moon Studios.",
+      "source_refs": [
+        "wikipedia:en:Ori_and_the_Blind_Forest"
+      ]
+    },
+    {
+      "id": "gg_ori_and_the_will_of_the_wisps",
+      "game_key": "ori_and_the_will_of_the_wisps",
+      "answer": "Ori and the Will of the Wisps",
+      "accepted": [
+        "Ori and the Will of the Wisps",
+        "Ori Will of the Wisps",
+        "Ori 2",
+        "Ори и Воля Духов"
+      ],
+      "prompt": "Вторая часть: espíritu, навыки и Kwolok.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Ori",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Ori.",
+      "source_refs": [
+        "wikipedia:en:Ori_and_the_Will_of_the_Wisps"
+      ]
+    },
+    {
+      "id": "gg_celeste",
+      "game_key": "celeste",
+      "answer": "Celeste",
+      "accepted": [
+        "Celeste",
+        "Селест",
+        "Celeste (2018)"
+      ],
+      "prompt": "Девушка Маделин поднимается на гору: экранные травмы и прощение.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Celeste",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Платформер Extremely Okay Games.",
+      "source_refs": [
+        "wikipedia:en:Celeste"
+      ]
+    },
+    {
+      "id": "gg_undertale",
+      "game_key": "undertale",
+      "answer": "Undertale",
+      "accepted": [
+        "Undertale",
+        "Андертейл",
+        "Undertale (2015)"
+      ],
+      "prompt": "Ребёнок в подземелье: бой-болтовни и выходы через понимание.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "Undertale",
+      "category": "RPG",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Инди-RPG Toby Fox.",
+      "source_refs": [
+        "wikipedia:en:Undertale"
+      ]
+    },
+    {
+      "id": "gg_deltarune",
+      "game_key": "deltarune",
+      "answer": "Deltarune",
+      "accepted": [
+        "Deltarune",
+        "Дельтарун",
+        "Deltarune (2018)"
+      ],
+      "prompt": "Глава 1 Undertale-мира: Крис, Руу и тьма.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Undertale",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Продолжение Undertale.",
+      "source_refs": [
+        "wikipedia:en:Deltarune"
+      ]
+    },
+    {
+      "id": "gg_cuphead",
+      "game_key": "cuphead",
+      "answer": "Cuphead",
+      "accepted": [
+        "Cuphead",
+        "Капхед",
+        "Cuphead (2017)"
+      ],
+      "prompt": "Братья-кружки в мультяшном мире: боссы и картонные уровни.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "Cuphead",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Run-and-gun Studio MDHR.",
+      "source_refs": [
+        "wikipedia:en:Cuphead"
+      ]
+    },
+    {
+      "id": "gg_stardew_valley",
+      "game_key": "stardew_valley",
+      "answer": "Stardew Valley",
+      "accepted": [
+        "Stardew Valley",
+        "Стардью Вэлли",
+        "Stardew Valley (2016)"
+      ],
+      "prompt": "Ферма и городок: рыбалка, подарки и Похититель Джо.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "Stardew Valley",
+      "category": "Симулятор",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Инди-ферма ConcernedApe.",
+      "source_refs": [
+        "wikipedia:en:Stardew_Valley"
+      ]
+    },
+    {
+      "id": "gg_terraria",
+      "game_key": "terraria",
+      "answer": "Terraria",
+      "accepted": [
+        "Terraria",
+        "Террария",
+        "Terraria (2011)"
+      ],
+      "prompt": "2D-песочница: копание, крафт и боссы по подземелью.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "Terraria",
+      "category": "Песочница",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "2D-песочница Re-Logic.",
+      "source_refs": [
+        "wikipedia:en:Terraria"
+      ]
+    },
+    {
+      "id": "gg_dont_starve_together",
+      "game_key": "dont_starve_together",
+      "answer": "Don't Starve Together",
+      "accepted": [
+        "Don't Starve Together",
+        "Донт Старв Тогезер",
+        "Don't Starve"
+      ],
+      "prompt": "Кооперативная выживалка: голод, безумие и тьма.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "Don't Starve",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Кооперативная версия Don't Starve.",
+      "source_refs": [
+        "wikipedia:en:Don't_Starve_Together"
+      ]
+    },
+    {
+      "id": "gg_binding_of_isaac_rebirth",
+      "game_key": "binding_of_isaac_rebirth",
+      "answer": "The Binding of Isaac: Rebirth",
+      "accepted": [
+        "The Binding of Isaac: Rebirth",
+        "Binding of Isaac Rebirth",
+        "Isaac Rebirth",
+        "Байндинг оф Айзек Ребёрс"
+      ],
+      "prompt": "Подземельные слёзы и слёзы: procedural floors и synergies.",
+      "year": 2014,
+      "platform": "Multiplatform",
+      "series": "The Binding of Isaac",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк Binding of Isaac.",
+      "source_refs": [
+        "wikipedia:en:The_Binding_of_Isaac:_Rebirth"
+      ]
+    },
+    {
+      "id": "gg_enter_the_gungeon",
+      "game_key": "enter_the_gungeon",
+      "answer": "Enter the Gungeon",
+      "accepted": [
+        "Enter the Gungeon",
+        "ETG",
+        "Enter the Gungeon (2016)"
+      ],
+      "prompt": "Пуля-ад и пули-пушки: bullet-hell dungeon crawler.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "Enter the Gungeon",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Bullet-hell игра Dodge Roll.",
+      "source_refs": [
+        "wikipedia:en:Enter_the_Gungeon"
+      ]
+    },
+    {
+      "id": "gg_slay_the_spire",
+      "game_key": "slay_the_spire",
+      "answer": "Slay the Spire",
+      "accepted": [
+        "Slay the Spire",
+        "STS",
+        "Слей зе Спайр",
+        "Slay the Spire (2019)"
+      ],
+      "prompt": "Рогалик с колодой карт: башня, реликвии и боссы.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Slay the Spire",
+      "category": "Пошаговая",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Карточный roguelike MegaCrit.",
+      "source_refs": [
+        "wikipedia:en:Slay_the_Spire"
+      ]
+    },
+    {
+      "id": "gg_balatro",
+      "game_key": "balatro",
+      "answer": "Balatro",
+      "accepted": [
+        "Balatro",
+        "Балатро",
+        "Balatro (2024)"
+      ],
+      "prompt": "Покер-рогалик с джокерами: комбо, фоны и анте-числа.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "Balatro",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Покер-like игра LocalThunk.",
+      "source_refs": [
+        "wikipedia:en:Balatro"
+      ]
+    },
+    {
+      "id": "gg_vampire_survivors",
+      "game_key": "vampire_survivors",
+      "answer": "Vampire Survivors",
+      "accepted": [
+        "Vampire Survivors",
+        "Вампайр Сурвайворс",
+        "Vampire Survivors (2022)"
+      ],
+      "prompt": "Автоатака и орды: прокачка оружия и время.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Vampire Survivors",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Survivors-like игра Poncle.",
+      "source_refs": [
+        "wikipedia:en:Vampire_Survivors"
+      ]
+    },
+    {
+      "id": "gg_palworld",
+      "game_key": "palworld",
+      "answer": "Palworld",
+      "accepted": [
+        "Palworld",
+        "Палворлд",
+        "Palworld (2024)"
+      ],
+      "prompt": "Покемоны-выживалка: pals, рабство и building.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "Palworld",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Creature-collecting survival Pocketpair.",
+      "source_refs": [
+        "wikipedia:en:Palworld"
+      ]
+    },
+    {
+      "id": "gg_valheim",
+      "game_key": "valheim",
+      "answer": "Valheim",
+      "accepted": [
+        "Valheim",
+        "Валхейм",
+        "Valheim (2021)"
+      ],
+      "prompt": "Скандинавское выживание: биомы, стройка и боссы.",
+      "year": 2021,
+      "platform": "PC",
+      "series": "Valheim",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Викинг-выживание Iron Gate.",
+      "source_refs": [
+        "wikipedia:en:Valheim"
+      ]
+    },
+    {
+      "id": "gg_rust",
+      "game_key": "rust",
+      "answer": "Rust",
+      "accepted": [
+        "Rust",
+        "Раст",
+        "Rust (2018)"
+      ],
+      "prompt": "Выживание с рейдами: крафт, клановость и чистый PvP.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Rust",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Хардкорная survival от Facepunch.",
+      "source_refs": [
+        "wikipedia:en:Rust"
+      ]
+    },
+    {
+      "id": "gg_ark_survival_ascended",
+      "game_key": "ark_survival_ascended",
+      "answer": "ARK: Survival Ascended",
+      "accepted": [
+        "ARK: Survival Ascended",
+        "ASA",
+        "АРК Сурвайвал Асцендед"
+      ],
+      "prompt": "Динозавры и выживание: кланы, боссы и крафт.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "ARK",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Обновлённая версия ARK.",
+      "source_refs": [
+        "wikipedia:en:ARK:_Survival_Ascended"
+      ]
+    },
+    {
+      "id": "gg_subnautica",
+      "game_key": "subnautica",
+      "answer": "Subnautica",
+      "accepted": [
+        "Subnautica",
+        "Сабнаутика",
+        "Subnautica (2018)"
+      ],
+      "prompt": "Океан-планета 4546B: лодка, базовые модули и ксеноморфы.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Subnautica",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Подводное выживание Unknown Worlds.",
+      "source_refs": [
+        "wikipedia:en:Subnautica"
+      ]
+    },
+    {
+      "id": "gg_subnautica_below_zero",
+      "game_key": "subnautica_below_zero",
+      "answer": "Subnautica: Below Zero",
+      "accepted": [
+        "Subnautica: Below Zero",
+        "Below Zero",
+        "Сабнаутика Блоу Зеро"
+      ],
+      "prompt": "Ледяная зона и затопленный город: крио-контейнеры и Lease.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Subnautica",
+      "category": "Выживание",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Продолжение Subnautica.",
+      "source_refs": [
+        "wikipedia:en:Subnautica:_Below_Zero"
+      ]
+    },
+    {
+      "id": "gg_no_mans_sky",
+      "game_key": "no_mans_sky",
+      "answer": "No Man's Sky",
+      "accepted": [
+        "No Man's Sky",
+        "Ноу Мэнс Скай",
+        "No Man's Sky (2016)"
+      ],
+      "prompt": "Процедурная вселенная: корабли, торговля и мультиплеер.",
+      "year": 2016,
+      "platform": "Multiplatform",
+      "series": "No Man's Sky",
+      "category": "Песочница",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Космическая песочница Hello Games.",
+      "source_refs": [
+        "wikipedia:en:No_Man's_Sky"
+      ]
+    },
+    {
+      "id": "gg_elite_dangerous",
+      "game_key": "elite_dangerous",
+      "answer": "Elite Dangerous",
+      "accepted": [
+        "Elite Dangerous",
+        "Элит Дэнджэрас",
+        "Elite Dangerous (2014)"
+      ],
+      "prompt": "Космический симулятор: торговля, PvP и открытая галактика.",
+      "year": 2014,
+      "platform": "PC",
+      "series": "Elite Dangerous",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Космический сим Frontier Developments.",
+      "source_refs": [
+        "wikipedia:en:Elite_Dangerous"
+      ]
+    },
+    {
+      "id": "gg_kerbal_space_program",
+      "game_key": "kerbal_space_program",
+      "answer": "Kerbal Space Program",
+      "accepted": [
+        "Kerbal Space Program",
+        "KSP",
+        "Кербал Спейс Програм",
+        "Kerbal Space Program (2015)"
+      ],
+      "prompt": "Ракеты и кербалы: орбиты, станции и колонии.",
+      "year": 2015,
+      "platform": "PC",
+      "series": "Kerbal Space Program",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Космическая песочница Squad.",
+      "source_refs": [
+        "wikipedia:en:Kerbal_Space_Program"
+      ]
+    },
+    {
+      "id": "gg_factorio",
+      "game_key": "factorio",
+      "answer": "Factorio",
+      "accepted": [
+        "Factorio",
+        "Факторио",
+        "Factorio (2016)"
+      ],
+      "prompt": "Инженерия и фабрики: конвейеры, насекомые и космос.",
+      "year": 2016,
+      "platform": "PC",
+      "series": "Factorio",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Индустриальная песочница Wube.",
+      "source_refs": [
+        "wikipedia:en:Factorio"
+      ]
+    },
+    {
+      "id": "gg_satisfactory",
+      "game_key": "satisfactory",
+      "answer": "Satisfactory",
+      "accepted": [
+        "Satisfactory",
+        "Сэтисфэктори",
+        "Satisfactory (2019)"
+      ],
+      "prompt": "Автоматизация на чужой планете: конвейеры и заводы.",
+      "year": 2019,
+      "platform": "PC",
+      "series": "Satisfactory",
+      "category": "Стратегия",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Фабричный сим Coffee Stain.",
+      "source_refs": [
+        "wikipedia:en:Satisfactory"
+      ]
+    },
+    {
+      "id": "gg_rimworld",
+      "game_key": "rimworld",
+      "answer": "RimWorld",
+      "accepted": [
+        "RimWorld",
+        "РимВорлд",
+        "RimWorld (2018)"
+      ],
+      "prompt": "Колонисты и истории: нейросети, драмы и рейды.",
+      "year": 2018,
+      "platform": "PC",
+      "series": "RimWorld",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Колониальный сим Ludeon.",
+      "source_refs": [
+        "wikipedia:en:RimWorld"
+      ]
+    },
+    {
+      "id": "gg_dwarf_fortress",
+      "game_key": "dwarf_fortress",
+      "answer": "Dwarf Fortress",
+      "accepted": [
+        "Dwarf Fortress",
+        "Дварф Фортресс",
+        "Dwarf Fortress (2022)"
+      ],
+      "prompt": "Глубочайшая симуляция: крепость, история и странные существа.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Dwarf Fortress",
+      "category": "Симулятор",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Легендарная колониальная симуляция.",
+      "source_refs": [
+        "wikipedia:en:Dwarf_Fortress"
+      ]
+    },
+    {
+      "id": "gg_oxygen_not_included",
+      "game_key": "oxygen_not_included",
+      "answer": "Oxygen Not Included",
+      "accepted": [
+        "Oxygen Not Included",
+        "ONI",
+        "Оксиджен Нот Инклудед",
+        "Oxygen Not Included (2017)"
+      ],
+      "prompt": "Колония в астероиде: газ, температура и грязь.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "Oxygen Not Included",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Космическая колония Klei.",
+      "source_refs": [
+        "wikipedia:en:Oxygen_Not_Included"
+      ]
+    },
+    {
+      "id": "gg_cities_skylines",
+      "game_key": "cities_skylines",
+      "answer": "Cities: Skylines",
+      "accepted": [
+        "Cities: Skylines",
+        "Ситиз Скайлайнс",
+        "Cities: Skylines (2015)"
+      ],
+      "prompt": "Городской симулятор: дороги, зонирование и mods.",
+      "year": 2015,
+      "platform": "PC",
+      "series": "Cities: Skylines",
+      "category": "Симулятор",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Городская песочница Colossal Order.",
+      "source_refs": [
+        "wikipedia:en:Cities:_Skylines"
+      ]
+    },
+    {
+      "id": "gg_cities_skylines_ii",
+      "game_key": "cities_skylines_ii",
+      "answer": "Cities: Skylines II",
+      "accepted": [
+        "Cities: Skylines II",
+        "Ситиз Скайлайнс 2"
+      ],
+      "prompt": "Вторая часть: естественные потребности и реализм.",
+      "year": 2023,
+      "platform": "PC",
+      "series": "Cities: Skylines",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Продолжение Cities: Skylines.",
+      "source_refs": [
+        "wikipedia:en:Cities:_Skylines_II"
+      ]
+    },
+    {
+      "id": "gg_the_sims_4",
+      "game_key": "the_sims_4",
+      "answer": "The Sims 4",
+      "accepted": [
+        "The Sims 4",
+        "Sims 4",
+        "Симс 4",
+        "The Sims 4 (2014)"
+      ],
+      "prompt": "Виртуальные люди: карьера, отношения и строительство.",
+      "year": 2014,
+      "platform": "Multiplatform",
+      "series": "The Sims",
+      "category": "Симулятор",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Четвёртая часть The Sims.",
+      "source_refs": [
+        "wikipedia:en:The_Sims_4"
+      ]
+    },
+    {
+      "id": "gg_the_sims_3",
+      "game_key": "the_sims_3",
+      "answer": "The Sims 3",
+      "accepted": [
+        "The Sims 3",
+        "Sims 3",
+        "Симс 3",
+        "The Sims 3 (2009)"
+      ],
+      "prompt": "Открытый мир симов: навыки, коллекции и публичная жизнь.",
+      "year": 2009,
+      "platform": "Multiplatform",
+      "series": "The Sims",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть The Sims.",
+      "source_refs": [
+        "wikipedia:en:The_Sims_3"
+      ]
+    },
+    {
+      "id": "gg_the_sims_2",
+      "game_key": "the_sims_2",
+      "answer": "The Sims 2",
+      "accepted": [
+        "The Sims 2",
+        "Sims 2",
+        "Симс 2",
+        "The Sims 2 (2004)"
+      ],
+      "prompt": "Жизненный цикл симов: baby до elder и wants/fears.",
+      "year": 2004,
+      "platform": "PC",
+      "series": "The Sims",
+      "category": "Симулятор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть The Sims.",
+      "source_refs": [
+        "wikipedia:en:The_Sims_2"
+      ]
+    },
+    {
+      "id": "gg_football_manager_2024",
+      "game_key": "football_manager_2024",
+      "answer": "Football Manager 2024",
+      "accepted": [
+        "Football Manager 2024",
+        "FM24",
+        "Football Manager 24",
+        "Футбол Менеджер 2024"
+      ],
+      "prompt": "Менеджмент футбольного клуба: трансферы, тактика и сейвы.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "Football Manager",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Очередная часть Football Manager.",
+      "source_refs": [
+        "wikipedia:en:Football_Manager_2024"
+      ]
+    },
+    {
+      "id": "gg_ea_sports_fc_24",
+      "game_key": "ea_sports_fc_24",
+      "answer": "EA Sports FC 24",
+      "accepted": [
+        "EA Sports FC 24",
+        "EA FC 24",
+        "FC 24",
+        "EA Sports FC",
+        "EA FC"
+      ],
+      "prompt": "Футбольный сим после FIFA: Ultimate Team и Career Mode.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "EA Sports FC",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Переименованная FIFA от EA.",
+      "source_refs": [
+        "wikipedia:en:EA_Sports_FC_24"
+      ]
+    },
+    {
+      "id": "gg_madden_nfl_24",
+      "game_key": "madden_nfl_24",
+      "answer": "Madden NFL 24",
+      "accepted": [
+        "Madden NFL 24",
+        "Madden 24",
+        "Madden NFL 2024",
+        "Мэдден НФЛ 24"
+      ],
+      "prompt": "Американский футбол: Franchise Mode и Ultimate Team.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "Madden NFL",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Очередная часть Madden.",
+      "source_refs": [
+        "wikipedia:en:Madden_NFL_24"
+      ]
+    },
+    {
+      "id": "gg_nba_2k24",
+      "game_key": "nba_2k24",
+      "answer": "NBA 2K24",
+      "accepted": [
+        "NBA 2K24",
+        "2K24",
+        "NBA 2K 2024",
+        "НБА 2К24"
+      ],
+      "prompt": "Баскетбол: MyCareer, MyTeam и Neighborhood.",
+      "year": 2023,
+      "platform": "Multiplatform",
+      "series": "NBA 2K",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Очередная часть NBA 2K.",
+      "source_refs": [
+        "wikipedia:en:NBA_2K24"
+      ]
+    },
+    {
+      "id": "gg_f1_24",
+      "game_key": "f1_24",
+      "answer": "F1 24",
+      "accepted": [
+        "F1 24",
+        "F1 2024",
+        "Formula 1 24",
+        "Формула 1 24"
+      ],
+      "prompt": "Формула-1: карьера, MyTeam и спринты.",
+      "year": 2024,
+      "platform": "Multiplatform",
+      "series": "F1",
+      "category": "Гонки",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Очередная часть F1 от Codemasters.",
+      "source_refs": [
+        "wikipedia:en:F1_24"
+      ]
+    },
+    {
+      "id": "gg_tony_hawks_pro_skater_1_2",
+      "game_key": "tony_hawks_pro_skater_1_2",
+      "answer": "Tony Hawk's Pro Skater 1+2",
+      "accepted": [
+        "Tony Hawk's Pro Skater 1+2",
+        "THPS 1+2",
+        "Tony Hawk Pro Skater 1+2",
+        "Тони Хоук 1+2"
+      ],
+      "prompt": "Ремейк двух классических скейт-игр: комбо и статуи.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Tony Hawk's Pro Skater",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ремейк THPS 1 и 2.",
+      "source_refs": [
+        "wikipedia:en:Tony_Hawk's_Pro_Skater_1+2"
+      ]
+    },
+    {
+      "id": "gg_skate",
+      "game_key": "skate",
+      "answer": "Skate.",
+      "accepted": [
+        "Skate.",
+        "Скейта",
+        "Skate. (2021)"
+      ],
+      "prompt": "Скейтбординг от EA: Freeflow и Bullet Time.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Skate",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Скейт-симулятор EA Originals.",
+      "source_refs": [
+        "wikipedia:en:Skate."
+      ]
+    },
+    {
+      "id": "gg_ssx_tricky",
+      "game_key": "ssx_tricky",
+      "answer": "SSX Tricky",
+      "accepted": [
+        "SSX Tricky",
+        "SSX3",
+        "SSX Tricky (2001)"
+      ],
+      "prompt": "Сноуборд-трик: поцелуи и геймерские горки.",
+      "year": 2001,
+      "platform": "PlayStation",
+      "series": "SSX",
+      "category": "Спорт",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классический SSX на PS2.",
+      "source_refs": [
+        "wikipedia:en:SSX_Tricky"
+      ]
+    },
+    {
+      "id": "gg_burnout_paradise",
+      "game_key": "burnout_paradise",
+      "answer": "Burnout Paradise",
+      "accepted": [
+        "Burnout Paradise",
+        "Бёрнаут Парадайс",
+        "Burnout Paradise (2008)"
+      ],
+      "prompt": "Открытый город для гонок: markups и wrecking.",
+      "year": 2008,
+      "platform": "Multiplatform",
+      "series": "Burnout",
+      "category": "Гонки",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Культовый Burnout Criterion.",
+      "source_refs": [
+        "wikipedia:en:Burnout_Paradise"
+      ]
+    },
+    {
+      "id": "gg_guitar_hero_iii",
+      "game_key": "guitar_hero_iii",
+      "answer": "Guitar Hero III: Legends of Rock",
+      "accepted": [
+        "Guitar Hero III: Legends of Rock",
+        "GH3",
+        "Guitar Hero 3",
+        "Гитар Хиро 3"
+      ],
+      "prompt": "Легенды рока в героях: хаммер, слэш и соло.",
+      "year": 2007,
+      "platform": "PlayStation",
+      "series": "Guitar Hero",
+      "category": "Музыка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Guitar Hero.",
+      "source_refs": [
+        "wikipedia:en:Guitar_Hero_III:_Legends_of_Rock"
+      ]
+    },
+    {
+      "id": "gg_rock_band_4",
+      "game_key": "rock_band_4",
+      "answer": "Rock Band 4",
+      "accepted": [
+        "Rock Band 4",
+        "RB4",
+        "Rock Band 4 (2015)"
+      ],
+      "prompt": "Четыре инструмента и ноты: DLC и Harmonix.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "Rock Band",
+      "category": "Музыка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четвёртая часть Rock Band.",
+      "source_refs": [
+        "wikipedia:en:Rock_Band_4"
+      ]
+    },
+    {
+      "id": "gg_beat_saber",
+      "game_key": "beat_saber",
+      "answer": "Beat Saber",
+      "accepted": [
+        "Beat Saber",
+        "Бит Сабер",
+        "Beat Saber (2019)"
+      ],
+      "prompt": "VR-блоки и музыка: saber-slicing ритм-игра.",
+      "year": 2019,
+      "platform": "VR",
+      "series": "Beat Saber",
+      "category": "Музыка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "VR-ритм от Beat Games.",
+      "source_refs": [
+        "wikipedia:en:Beat_Saber"
+      ]
+    },
+    {
+      "id": "gg_puyo_puyo_tetris_2",
+      "game_key": "puyo_puyo_tetris_2",
+      "answer": "Puyo Puyo Tetris 2",
+      "accepted": [
+        "Puyo Puyo Tetris 2",
+        "PPT2",
+        "Puyo Puyo Tetris II",
+        "Пуйо Пуйо Тетрис 2"
+      ],
+      "prompt": "Падение и полосы: combo-coupling и Grand Prix.",
+      "year": 2020,
+      "platform": "Multiplatform",
+      "series": "Puyo Puyo Tetris",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть кроссовера.",
+      "source_refs": [
+        "wikipedia:en:Puyo_Puyo_Tetris_2"
+      ]
+    },
+    {
+      "id": "gg_tetris_effect",
+      "game_key": "tetris_effect",
+      "answer": "Tetris Effect",
+      "accepted": [
+        "Tetris Effect",
+        "Тетрис Эффект",
+        "Tetris Effect: Connected",
+        "Tetris Effect (2018)"
+      ],
+      "prompt": "Блоки и синестезия: эффекты, режимы и модули.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Tetris",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Современный Tetris от Enhance.",
+      "source_refs": [
+        "wikipedia:en:Tetris_Effect"
+      ]
+    },
+    {
+      "id": "gg_tetris_99",
+      "game_key": "tetris_99",
+      "answer": "Tetris 99",
+      "accepted": [
+        "Tetris 99",
+        "Tetris99",
+        "Tetris 99 (2019)"
+      ],
+      "prompt": "Сто игроков и выбывание: Grand Prix и battles.",
+      "year": 2019,
+      "platform": "Nintendo",
+      "series": "Tetris",
+      "category": "Головоломка",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Battle-royale Tetris от Arika.",
+      "source_refs": [
+        "wikipedia:en:Tetris_99"
+      ]
+    },
+    {
+      "id": "gg_super_mario_bros_3",
+      "game_key": "super_mario_bros_3",
+      "answer": "Super Mario Bros. 3",
+      "accepted": [
+        "Super Mario Bros. 3",
+        "Super Mario 3",
+        "SMB3",
+        "Супер Марио 3"
+      ],
+      "prompt": "Классика NES: костюм-лист и карта мира.",
+      "year": 1988,
+      "platform": "PC",
+      "series": "Super Mario",
+      "category": "Платформер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Культовая часть Mario на NES.",
+      "source_refs": [
+        "wikipedia:en:Super_Mario_Bros._3"
+      ]
+    },
+    {
+      "id": "gg_super_mario_bros",
+      "game_key": "super_mario_bros",
+      "answer": "Super Mario Bros.",
+      "accepted": [
+        "Super Mario Bros.",
+        "SMB",
+        "Супер Марио",
+        "Super Mario Brothers"
+      ],
+      "prompt": "Прыжки по черепахам и флагу: стартовая классика платформеров.",
+      "year": 1985,
+      "platform": "PC",
+      "series": "Super Mario",
+      "category": "Платформер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Первая игра про Марио.",
+      "source_refs": [
+        "wikipedia:en:Super_Mario_Bros."
+      ]
+    },
+    {
+      "id": "gg_the_legend_of_zelda",
+      "game_key": "the_legend_of_zelda",
+      "answer": "The Legend of Zelda",
+      "accepted": [
+        "The Legend of Zelda",
+        "Zelda",
+        "Легенда о Zelda",
+        "Zelda (1986)"
+      ],
+      "prompt": "Первое приключение Link: карты, бомбы и принцесса Зельда.",
+      "year": 1986,
+      "platform": "PC",
+      "series": "The Legend of Zelda",
+      "category": "Приключения",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Оригинальная Zelda 1986 года.",
+      "source_refs": [
+        "wikipedia:en:The_Legend_of_Zelda"
+      ]
+    },
+    {
+      "id": "gg_final_fantasy",
+      "game_key": "final_fantasy",
+      "answer": "Final Fantasy",
+      "accepted": [
+        "Final Fantasy",
+        "FF1",
+        "Финал Фэнтези",
+        "Final Fantasy (1987)"
+      ],
+      "prompt": "Первая FF: кристаллы, Firaga и мага.",
+      "year": 1987,
+      "platform": "PC",
+      "series": "Final Fantasy",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Первая часть Final Fantasy.",
+      "source_refs": [
+        "wikipedia:en:Final_Fantasy"
+      ]
+    },
+    {
+      "id": "gg_dragon_quest",
+      "game_key": "dragon_quest",
+      "answer": "Dragon Quest",
+      "accepted": [
+        "Dragon Quest",
+        "DQ",
+        "Драгон Квест",
+        "Dragon Quest (1986)"
+      ],
+      "prompt": "Классическая JRPG: Лорда, Чарна и подземелье.",
+      "year": 1986,
+      "platform": "PC",
+      "series": "Dragon Quest",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Первая часть Dragon Quest.",
+      "source_refs": [
+        "wikipedia:en:Dragon_Quest"
+      ]
+    },
+    {
+      "id": "gg_sonic_the_hedgehog",
+      "game_key": "sonic_the_hedgehog",
+      "answer": "Sonic the Hedgehog",
+      "accepted": [
+        "Sonic the Hedgehog",
+        "Sonic",
+        "Соник",
+        "Sonic (1991)"
+      ],
+      "prompt": "Синий ёж и кольца: скорость, петли и Dr. Robotnik.",
+      "year": 1991,
+      "platform": "PC",
+      "series": "Sonic",
+      "category": "Платформер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Первая игра про Соника.",
+      "source_refs": [
+        "wikipedia:en:Sonic_the_Hedgehog"
+      ]
+    },
+    {
+      "id": "gg_sonic_generations",
+      "game_key": "sonic_generations",
+      "answer": "Sonic Generations",
+      "accepted": [
+        "Sonic Generations",
+        "Sonic Generations (2011)",
+        "Соник Дженерейшнс"
+      ],
+      "prompt": "Modern и Classic Sonic: время и врата.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "Sonic",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Кроссовер Sonic.",
+      "source_refs": [
+        "wikipedia:en:Sonic_Generations"
+      ]
+    },
+    {
+      "id": "gg_sonic_frontiers",
+      "game_key": "sonic_frontiers",
+      "answer": "Sonic Frontiers",
+      "accepted": [
+        "Sonic Frontiers",
+        "Sonic Frontiers (2022)",
+        "Соник Фронтирс"
+      ],
+      "prompt": "Открытые зоны и Emeralds: лупы и modernization.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Sonic",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Открытый Sonic.",
+      "source_refs": [
+        "wikipedia:en:Sonic_Frontiers"
+      ]
+    },
+    {
+      "id": "gg_sonic_origins",
+      "game_key": "sonic_origins",
+      "answer": "Sonic Origins",
+      "accepted": [
+        "Sonic Origins",
+        "Sonic Origins (2022)",
+        "Соник Ориджинс"
+      ],
+      "prompt": "Ремастеры четырёх классических Sonic: Classic и Anniversary.",
+      "year": 2022,
+      "platform": "Multiplatform",
+      "series": "Sonic",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сборник Sonic Origins.",
+      "source_refs": [
+        "wikipedia:en:Sonic_Origins"
+      ]
+    },
+    {
+      "id": "gg_sonic_mania",
+      "game_key": "sonic_mania",
+      "answer": "Sonic Mania",
+      "accepted": [
+        "Sonic Mania",
+        "Sonic Mania (2017)",
+        "Соник Мания"
+      ],
+      "prompt": "Хардкорный 2D-Sonic от fan-девелоперов.",
+      "year": 2017,
+      "platform": "PC",
+      "series": "Sonic",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "2D-Sonic от Christian Whitehead.",
+      "source_refs": [
+        "wikipedia:en:Sonic_Mania"
+      ]
+    },
+    {
+      "id": "gg_sonic_adventure_2",
+      "game_key": "sonic_adventure_2",
+      "answer": "Sonic Adventure 2",
+      "accepted": [
+        "Sonic Adventure 2",
+        "SA2",
+        "Sonic Adventure 2 Battle",
+        "Соник Эдвенчер 2"
+      ],
+      "prompt": "Классика Dreamcast: роли, Emeralds и Shadow.",
+      "year": 2001,
+      "platform": "PC",
+      "series": "Sonic",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Sonic Adventure.",
+      "source_refs": [
+        "wikipedia:en:Sonic_Adventure_2"
+      ]
+    },
+    {
+      "id": "gg_mega_man_11",
+      "game_key": "mega_man_11",
+      "answer": "Mega Man 11",
+      "accepted": [
+        "Mega Man 11",
+        "MM11",
+        "Mega Man 11 (2018)",
+        "Мега Мен 11"
+      ],
+      "prompt": "Возвращение Rock: двойные экраны и Dr. Wily.",
+      "year": 2018,
+      "platform": "Multiplatform",
+      "series": "Mega Man",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Одиннадцатая часть Mega Man.",
+      "source_refs": [
+        "wikipedia:en:Mega_Man_11"
+      ]
+    },
+    {
+      "id": "gg_mega_man_x",
+      "game_key": "mega_man_x",
+      "answer": "Mega Man X",
+      "accepted": [
+        "Mega Man X",
+        "MMX",
+        "Mega Man X (1993)",
+        "Мега Мен Икс"
+      ],
+      "prompt": "Икс-вселенная: armor, ride armor и Sigma.",
+      "year": 1993,
+      "platform": "PC",
+      "series": "Mega Man X",
+      "category": "Платформер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Первая часть Mega Man X.",
+      "source_refs": [
+        "wikipedia:en:Mega_Man_X"
+      ]
+    },
+    {
+      "id": "gg_castlevania_sotn",
+      "game_key": "castlevania_sotn",
+      "answer": "Castlevania: Symphony of the Night",
+      "accepted": [
+        "Castlevania: Symphony of the Night",
+        "SotN",
+        "Castlevania SOTN",
+        "Каслвейния Симфони оф зе Найт"
+      ],
+      "prompt": "Метроидвания-классика: Икс, инверсия и часы.",
+      "year": 1997,
+      "platform": "Multiplatform",
+      "series": "Castlevania",
+      "category": "Метроидвания",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Легендарная Castlevania.",
+      "source_refs": [
+        "wikipedia:en:Castlevania:_Symphony_of_the_Night"
+      ]
+    },
+    {
+      "id": "gg_castlevania_aria_of_sorrow",
+      "game_key": "castlevania_aria_of_sorrow",
+      "answer": "Castlevania: Aria of Sorrow",
+      "accepted": [
+        "Castlevania: Aria of Sorrow",
+        "AoS",
+        "Каслвейния Ария ов Сорроу"
+      ],
+      "prompt": "Души и эволюции: Soma Cruz и Тульса.",
+      "year": 2003,
+      "platform": "Multiplatform",
+      "series": "Castlevania",
+      "category": "Метроидвания",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Castlevania на GBA.",
+      "source_refs": [
+        "wikipedia:en:Castlevania:_Aria_of_Sorrow"
+      ]
+    },
+    {
+      "id": "gg_bloodstained_ritual_of_the_night",
+      "game_key": "bloodstained_ritual_of_the_night",
+      "answer": "Bloodstained: Ritual of the Night",
+      "accepted": [
+        "Bloodstained: Ritual of the Night",
+        "Bloodstained",
+        "BRoTN",
+        "Бладстейнед Ритуал ов зе Найт"
+      ],
+      "prompt": "Мика и Тобиас: замок и демон-кузнец.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Bloodstained",
+      "category": "Метроидвания",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Духовный наследник SotN.",
+      "source_refs": [
+        "wikipedia:en:Bloodstained:_Ritual_of_the_Night"
+      ]
+    },
+    {
+      "id": "gg_dead_space",
+      "game_key": "dead_space",
+      "answer": "Dead Space",
+      "accepted": [
+        "Dead Space",
+        "Дэд Спейс",
+        "Dead Space (2008)"
+      ],
+      "prompt": "Космический хоррор: маркеры, безумие и Нэкроморфы.",
+      "year": 2008,
+      "platform": "Multiplatform",
+      "series": "Dead Space",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Survival-horror EA.",
+      "source_refs": [
+        "wikipedia:en:Dead_Space"
+      ]
+    },
+    {
+      "id": "gg_dead_space_2",
+      "game_key": "dead_space_2",
+      "answer": "Dead Space 2",
+      "accepted": [
+        "Dead Space 2",
+        "Dead Space II",
+        "Дэд Спейс 2"
+      ],
+      "prompt": "Продолжение: психические триггеры и Зои.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "Dead Space",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Dead Space.",
+      "source_refs": [
+        "wikipedia:en:Dead_Space_2"
+      ]
+    },
+    {
+      "id": "gg_the_evil_within",
+      "game_key": "the_evil_within",
+      "answer": "The Evil Within",
+      "accepted": [
+        "The Evil Within",
+        "Ти Ивил Уизин",
+        "The Evil Within (2014)"
+      ],
+      "prompt": "Детектив Формоза и манекены: survival horror.",
+      "year": 2014,
+      "platform": "Multiplatform",
+      "series": "The Evil Within",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Хоррор от Tango.",
+      "source_refs": [
+        "wikipedia:en:The_Evil_Within"
+      ]
+    },
+    {
+      "id": "gg_the_evil_within_2",
+      "game_key": "the_evil_within_2",
+      "answer": "The Evil Within 2",
+      "accepted": [
+        "The Evil Within 2",
+        "Ти Ивил Уизин 2",
+        "The Evil Within 2 (2017)"
+      ],
+      "prompt": "Продолжение: Себастьян и дерево.",
+      "year": 2017,
+      "platform": "Multiplatform",
+      "series": "The Evil Within",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть The Evil Within.",
+      "source_refs": [
+        "wikipedia:en:The_Evil_Within_2"
+      ]
+    },
+    {
+      "id": "gg_silent_hill_2",
+      "game_key": "silent_hill_2",
+      "answer": "Silent Hill 2",
+      "accepted": [
+        "Silent Hill 2",
+        "SH2",
+        "Silent Hill II",
+        "Сайлент Хилл 2"
+      ],
+      "prompt": "Психологический хоррор: Мари и туман.",
+      "year": 2001,
+      "platform": "Multiplatform",
+      "series": "Silent Hill",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Культовая Silent Hill.",
+      "source_refs": [
+        "wikipedia:en:Silent_Hill_2"
+      ]
+    },
+    {
+      "id": "gg_fatal_frame_maiden_of_black_water",
+      "game_key": "fatal_frame_maiden_of_black_water",
+      "answer": "Fatal Frame: Maiden of Black Water",
+      "accepted": [
+        "Fatal Frame: Maiden of Black Water",
+        "Fatal Frame Maiden",
+        "FFMBW",
+        "Фейтэл Фрейм Мэйден"
+      ],
+      "prompt": "Камера Обскура и ритуал: ужасы воды.",
+      "year": 2014,
+      "platform": "Nintendo",
+      "series": "Fatal Frame",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Fatal Frame на Wii U.",
+      "source_refs": [
+        "wikipedia:en:Fatal_Frame:_Maiden_of_Black_Water"
+      ]
+    },
+    {
+      "id": "gg_rule_of_rose",
+      "game_key": "rule_of_rose",
+      "answer": "Rule of Rose",
+      "accepted": [
+        "Rule of Rose",
+        "Rule of Rose (2006)",
+        "Рул ов Роуз"
+      ],
+      "prompt": "Психологический хоррор из Японии: эфемерный город.",
+      "year": 2006,
+      "platform": "PlayStation",
+      "series": "Rule of Rose",
+      "category": "Хоррор",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Культовый японский хоррор.",
+      "source_refs": [
+        "wikipedia:en:Rule_of_Rose"
+      ]
+    },
+    {
+      "id": "gg_doki_doki_literature_club",
+      "game_key": "doki_doki_literature_club",
+      "answer": "Doki Doki Literature Club",
+      "accepted": [
+        "Doki Doki Literature Club",
+        "DDLC",
+        "Докки Доки Литературный Клуб",
+        "Doki Doki"
+      ],
+      "prompt": "Клуб литературы и моники: мета-ужасы в пикселях.",
+      "year": 2017,
+      "platform": "PC",
+      "series": "Doki Doki Literature Club",
+      "category": "Визуальная новелла",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Инди-визуальная новелла.",
+      "source_refs": [
+        "wikipedia:en:Doki_Doki_Literature_Club"
+      ]
+    },
+    {
+      "id": "gg_yume_nikki",
+      "game_key": "yume_nikki",
+      "answer": "Yume Nikki",
+      "accepted": [
+        "Yume Nikki",
+        "Юмэ Никки",
+        "Yume Nikki (2004)"
+      ],
+      "prompt": "Сновидение в RPG Maker: двери, комнаты и одиночество.",
+      "year": 2004,
+      "platform": "PC",
+      "series": "Yume Nikki",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Культовая японская игра.",
+      "source_refs": [
+        "wikipedia:en:Yume_Nikki"
+      ]
+    },
+    {
+      "id": "gg_ib_game",
+      "game_key": "ib_game",
+      "answer": "Ib",
+      "accepted": [
+        "Ib",
+        "Иб",
+        "Ib (2012)"
+      ],
+      "prompt": "Девочка в фиолетовом доме: хоррор и потерянная сестра.",
+      "year": 2012,
+      "platform": "PC",
+      "series": "Ib",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Инди-хоррор Kouri.",
+      "source_refs": [
+        "wikipedia:en:Ib"
+      ]
+    },
+    {
+      "id": "gg_ao_oni",
+      "game_key": "ao_oni",
+      "answer": "Ao Oni",
+      "accepted": [
+        "Ao Oni",
+        "Ао Они",
+        "Ao Oni (2008)"
+      ],
+      "prompt": "Красный демон и деревня: смерть и перерождение.",
+      "year": 2008,
+      "platform": "PC",
+      "series": "Ao Oni",
+      "category": "Хоррор",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Классический японский хоррор.",
+      "source_refs": [
+        "wikipedia:en:Ao_Oni"
+      ]
+    },
+    {
+      "id": "gg_mad_father",
+      "game_key": "mad_father",
+      "answer": "Mad Father",
+      "accepted": [
+        "Mad Father",
+        "Мад Фазер",
+        "Mad Father (2012)"
+      ],
+      "prompt": "Семейный хоррор: мать, отец и превратности.",
+      "year": 2012,
+      "platform": "PC",
+      "series": "Mad Father",
+      "category": "Хоррор",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Инди-хоррор Pixel.",
+      "source_refs": [
+        "wikipedia:en:Mad_Father"
+      ]
+    },
+    {
+      "id": "gg_the_witchs_house",
+      "game_key": "the_witchs_house",
+      "answer": "The Witch's House",
+      "accepted": [
+        "The Witch's House",
+        "Witch's House",
+        "Витчс Хаус",
+        "The Witch's House (2012)"
+      ],
+      "prompt": "Ведьма и дом: побег и магия.",
+      "year": 2012,
+      "platform": "PC",
+      "series": "The Witch's House",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Японский хоррор.",
+      "source_refs": [
+        "wikipedia:en:The_Witch's_House"
+      ]
+    },
+    {
+      "id": "gg_corpse_party",
+      "game_key": "corpse_party",
+      "answer": "Corpse Party",
+      "accepted": [
+        "Corpse Party",
+        "Корпс Парти",
+        "Corpse Party (1996)"
+      ],
+      "prompt": "Школьный хоррор: альтернативная реальность и смерть.",
+      "year": 1996,
+      "platform": "PC",
+      "series": "Corpse Party",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Классическая визуальная новелла.",
+      "source_refs": [
+        "wikipedia:en:Corpse_Party"
+      ]
+    },
+    {
+      "id": "gg_flower_sun_and_rain",
+      "game_key": "flower_sun_and_rain",
+      "answer": "Flower, Sun, and Rain",
+      "accepted": [
+        "Flower, Sun, and Rain",
+        "Flower Sun Rain",
+        "Флауэр Сан энд Рейн",
+        "Flower, Sun, and Rain (2001)"
+      ],
+      "prompt": "Детектив в отеле: загадки и логика.",
+      "year": 2001,
+      "platform": "PlayStation",
+      "series": "Flower, Sun, and Rain",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Классическая визуальная новелла.",
+      "source_refs": [
+        "wikipedia:en:Flower,_Sun,_and_Rain"
+      ]
+    },
+    {
+      "id": "gg_steins_gate",
+      "game_key": "steins_gate",
+      "answer": "Steins;Gate",
+      "accepted": [
+        "Steins;Gate",
+        "Штайнс Гейт",
+        "Steins;Gate (2011)"
+      ],
+      "prompt": "Путешествия во времени и мессенджер: Окабе.",
+      "year": 2011,
+      "platform": "Multiplatform",
+      "series": "Steins;Gate",
+      "category": "Визуальная новелла",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Визуальная новелла/аниме-игра.",
+      "source_refs": [
+        "wikipedia:en:Steins;Gate"
+      ]
+    },
+    {
+      "id": "gg_higurashi_when_they_cry",
+      "game_key": "higurashi_when_they_cry",
+      "answer": "Higurashi: When They Cry",
+      "accepted": [
+        "Higurashi: When They Cry",
+        "Higurashi",
+        "Хигураси"
+      ],
+      "prompt": "Деревня Хина и циклы смерти: аудио-новелла.",
+      "year": 2002,
+      "platform": "PC",
+      "series": "Higurashi",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Классическая визуальная новелла.",
+      "source_refs": [
+        "wikipedia:en:Higurashi:_When_They_Cry"
+      ]
+    },
+    {
+      "id": "gg_umineko_when_they_cry",
+      "game_key": "umineko_when_they_cry",
+      "answer": "Umineko: When They Cry",
+      "accepted": [
+        "Umineko: When They Cry",
+        "Umineko",
+        "Уминэко"
+      ],
+      "prompt": "Остров и эпизоды суда: наследство и убийства.",
+      "year": 2007,
+      "platform": "PC",
+      "series": "Umineko",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Вторая часть When They Cry.",
+      "source_refs": [
+        "wikipedia:en:Umineko:_When_They_Cry"
+      ]
+    },
+    {
+      "id": "gg_clannad",
+      "game_key": "clannad",
+      "answer": "Clannad",
+      "accepted": [
+        "Clannad",
+        "Кланнад",
+        "Clannad (2004)",
+        "Clannad (2007)"
+      ],
+      "prompt": "Школа и семья: Фурукава и светлячки.",
+      "year": 2007,
+      "platform": "PC",
+      "series": "Clannad",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Визуальная новелла/аниме.",
+      "source_refs": [
+        "wikipedia:en:Clannad"
+      ]
+    },
+    {
+      "id": "gg_phoenix_wright_ace_attorney",
+      "game_key": "phoenix_wright_ace_attorney",
+      "answer": "Ace Attorney",
+      "accepted": [
+        "Ace Attorney",
+        "Phoenix Wright: Ace Attorney",
+        "Феникс Райт"
+      ],
+      "prompt": "Визуальная новелла про адвоката: возражения, улики и повороты.",
+      "year": 2001,
+      "platform": "Multiplatform",
+      "series": "Ace Attorney",
+      "category": "Визуальная новелла",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Культовая серия Ace Attorney.",
+      "source_refs": [
+        "wikipedia:en:Ace_Attorney"
+      ]
+    },
+    {
+      "id": "gg_danganronpa",
+      "game_key": "danganronpa",
+      "answer": "Danganronpa",
+      "accepted": [
+        "Danganronpa",
+        "Данганронпа",
+        "Danganronpa (2010)",
+        "Dangan Ronpa"
+      ],
+      "prompt": "Убийства и суды: классный суд в академии.",
+      "year": 2010,
+      "platform": "Multiplatform",
+      "series": "Danganronpa",
+      "category": "Визуальная новелла",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Серия про классные убийства.",
+      "source_refs": [
+        "wikipedia:en:Danganronpa"
+      ]
+    },
+    {
+      "id": "gg_zero_escape",
+      "game_key": "zero_escape",
+      "answer": "Zero Escape",
+      "accepted": [
+        "Zero Escape",
+        "Зеро Эскейп",
+        "Zero Escape: Virtue's Last Reward",
+        "999: Nine Hours, Nine Persons, Nine Doors"
+      ],
+      "prompt": "Девять человек и девять дверей: временные петли и предательства.",
+      "year": 2009,
+      "platform": "Multiplatform",
+      "series": "Zero Escape",
+      "category": "Визуальная новелла",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Визуальная новелла Kotaro Uchikoshi.",
+      "source_refs": [
+        "wikipedia:en:Zero_Escape"
+      ]
+    },
+    {
+      "id": "gg_heavy_rain",
+      "game_key": "heavy_rain",
+      "answer": "Heavy Rain",
+      "accepted": [
+        "Heavy Rain",
+        "Хэви Рейн",
+        "Heavy Rain (2010)"
+      ],
+      "prompt": "Четыре персонажа и Origami Killer: дождь и выборы.",
+      "year": 2010,
+      "platform": "PlayStation",
+      "series": "Heavy Rain",
+      "category": "Приключения",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Интерактивный триллер Quantic Dream.",
+      "source_refs": [
+        "wikipedia:en:Heavy_Rain"
+      ]
+    },
+    {
+      "id": "gg_beyond_two_souls",
+      "game_key": "beyond_two_souls",
+      "answer": "Beyond: Two Souls",
+      "accepted": [
+        "Beyond: Two Souls",
+        "Бионд Ту Соулс",
+        "Beyond Two Souls (2013)"
+      ],
+      "prompt": "Джоди и полтергейст: связь и спецоперации.",
+      "year": 2013,
+      "platform": "Multiplatform",
+      "series": "Beyond: Two Souls",
+      "category": "Приключения",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Игра Quantic Dream про Джоди.",
+      "source_refs": [
+        "wikipedia:en:Beyond:_Two_Souls"
+      ]
+    },
+    {
+      "id": "gg_detroit_become_human",
+      "game_key": "detroit_become_human",
+      "answer": "Detroit: Become Human",
+      "accepted": [
+        "Detroit: Become Human",
+        "Детройт Биком Хьюман",
+        "Detroit: Become Human (2018)"
+      ],
+      "prompt": "Три андроида в Детройте: выборы и восстание.",
+      "year": 2018,
+      "platform": "PlayStation",
+      "series": "Detroit: Become Human",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Интерактивная драма Quantic Dream.",
+      "source_refs": [
+        "wikipedia:en:Detroit:_Become_Human"
+      ]
+    },
+    {
+      "id": "gg_until_dawn",
+      "game_key": "until_dawn",
+      "answer": "Until Dawn",
+      "accepted": [
+        "Until Dawn",
+        "Антил Дон",
+        "Until Dawn (2015)"
+      ],
+      "prompt": "Группа подростков и психоубийца: выборы и бамблз.",
+      "year": 2015,
+      "platform": "PlayStation",
+      "series": "Until Dawn",
+      "category": "Хоррор",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Интерактивный хоррор Supermassive.",
+      "source_refs": [
+        "wikipedia:en:Until_Dawn"
+      ]
+    },
+    {
+      "id": "gg_life_is_strange",
+      "game_key": "life_is_strange",
+      "answer": "Life is Strange",
+      "accepted": [
+        "Life is Strange",
+        "Лайф из Стрейндж",
+        "Life is Strange (2015)"
+      ],
+      "prompt": "Макс и перемотка: Хлорада и хронокоманда.",
+      "year": 2015,
+      "platform": "Multiplatform",
+      "series": "Life is Strange",
+      "category": "Приключения",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Интерактивная драма Dontnod.",
+      "source_refs": [
+        "wikipedia:en:Life_is_Strange"
+      ]
+    },
+    {
+      "id": "gg_life_is_strange_true_colors",
+      "game_key": "life_is_strange_true_colors",
+      "answer": "Life is Strange: True Colors",
+      "accepted": [
+        "Life is Strange: True Colors",
+        "True Colors",
+        "Лайф из Стрейндж Тру Колорс"
+      ],
+      "prompt": "В третьей части: Хлорада и цветные эмоции.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Life is Strange",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Life is Strange.",
+      "source_refs": [
+        "wikipedia:en:Life_is_Strange:_True_Colors"
+      ]
+    },
+    {
+      "id": "gg_the_walking_dead",
+      "game_key": "the_walking_dead",
+      "answer": "The Walking Dead",
+      "accepted": [
+        "The Walking Dead",
+        "Те Волкинг Дэд",
+        "The Walking Dead (2012)",
+        "Telltale Walking Dead"
+      ],
+      "prompt": "Клементина и Ли: выборы в зомби-апокалипсисе.",
+      "year": 2012,
+      "platform": "Multiplatform",
+      "series": "The Walking Dead",
+      "category": "Приключения",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Telltale-адаптация Walking Dead.",
+      "source_refs": [
+        "wikipedia:en:The_Walking_Dead"
+      ]
+    },
+    {
+      "id": "gg_fallout",
+      "game_key": "fallout",
+      "answer": "Fallout",
+      "accepted": [
+        "Fallout",
+        "Фоллаут",
+        "Fallout (1997)",
+        "Fallout Classic"
+      ],
+      "prompt": "Постъядерная пустошь: Сатч и обратный отсчёт.",
+      "year": 1997,
+      "platform": "PC",
+      "series": "Fallout",
+      "category": "RPG",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Первая часть Fallout.",
+      "source_refs": [
+        "wikipedia:en:Fallout"
+      ]
+    },
+    {
+      "id": "gg_wolfenstein_3d",
+      "game_key": "wolfenstein_3d",
+      "answer": "Wolfenstein 3D",
+      "accepted": [
+        "Wolfenstein 3D",
+        "Wolfenstein",
+        "Вольфенштейн",
+        "Wolf3D"
+      ],
+      "prompt": "Рейдовый шутер 1992: Гретхен и нацисты.",
+      "year": 1992,
+      "platform": "PC",
+      "series": "Wolfenstein",
+      "category": "Шутер",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Один из первых 3D-шутеров.",
+      "source_refs": [
+        "wikipedia:en:Wolfenstein_3D"
+      ]
+    },
+    {
+      "id": "gg_doom",
+      "game_key": "doom",
+      "answer": "Doom",
+      "accepted": [
+        "Doom",
+        "Дум",
+        "Doom (1993)"
+      ],
+      "prompt": "Космическая станция UAC: пистолет и демоны.",
+      "year": 1993,
+      "platform": "PC",
+      "series": "DOOM",
+      "category": "Шутер",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Культовый шутер id Software.",
+      "source_refs": [
+        "wikipedia:en:Doom"
+      ]
+    },
+    {
+      "id": "gg_quake",
+      "game_key": "quake",
+      "answer": "Quake",
+      "accepted": [
+        "Quake",
+        "Квэйк",
+        "Quake (1996)"
+      ],
+      "prompt": "Карточная арена и демоны: быстрые перестрелки.",
+      "year": 1996,
+      "platform": "PC",
+      "series": "Quake",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классический шутер id Software.",
+      "source_refs": [
+        "wikipedia:en:Quake"
+      ]
+    },
+    {
+      "id": "gg_quake_ii",
+      "game_key": "quake_ii",
+      "answer": "Quake II",
+      "accepted": [
+        "Quake II",
+        "Quake 2",
+        "Квэйк 2"
+      ],
+      "prompt": "Марс и Strogg: машинные враги.",
+      "year": 1997,
+      "platform": "PC",
+      "series": "Quake",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вторая часть Quake.",
+      "source_refs": [
+        "wikipedia:en:Quake_II"
+      ]
+    },
+    {
+      "id": "gg_quake_iii",
+      "game_key": "quake_iii",
+      "answer": "Quake III Arena",
+      "accepted": [
+        "Quake III Arena",
+        "Q3A",
+        "Quake 3",
+        "Quake III",
+        "Квэйк 3"
+      ],
+      "prompt": "Чистый竞技场: fragmatch и призраки.",
+      "year": 1999,
+      "platform": "PC",
+      "series": "Quake",
+      "category": "Шутер",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Третья часть Quake.",
+      "source_refs": [
+        "wikipedia:en:Quake_III_Arena"
+      ]
+    },
+    {
+      "id": "gg_star_wars_kotor",
+      "game_key": "star_wars_kotor",
+      "answer": "Star Wars: Knights of the Old Republic",
+      "accepted": [
+        "Star Wars: Knights of the Old Republic",
+        "KOTOR",
+        "Knights of the Old Republic",
+        "Стар Варс Кнайтс"
+      ],
+      "prompt": "Jedi и Revan: Старые Республики и Choice.",
+      "year": 2003,
+      "platform": "PC",
+      "series": "Star Wars: Knights of the Old Republic",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Легендарная RPG BioWare.",
+      "source_refs": [
+        "wikipedia:en:Star_Wars:_Knights_of_the_Old_Republic"
+      ]
+    },
+    {
+      "id": "gg_mass_effect_legends",
+      "game_key": "mass_effect_legends",
+      "answer": "Mass Effect: Legendary Edition",
+      "accepted": [
+        "Mass Effect: Legendary Edition",
+        "MELE",
+        "Масс Эффект Легендарное Издание"
+      ],
+      "prompt": "Трилогия Mass Effect в одном издании: ремастеры и DLC.",
+      "year": 2021,
+      "platform": "Multiplatform",
+      "series": "Mass Effect",
+      "category": "RPG",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Компиляция трилогии Mass Effect.",
+      "source_refs": [
+        "wikipedia:en:Mass_Effect:_Legendary_Edition"
+      ]
+    },
+    {
+      "id": "gg_star_wars_jedi_fallen_order",
+      "game_key": "star_wars_jedi_fallen_order",
+      "answer": "Star Wars Jedi: Fallen Order",
+      "accepted": [
+        "Star Wars Jedi: Fallen Order",
+        "Jedi Fallen Order",
+        "JSFO",
+        "Стар Варс Джеди Фоллен Ордер"
+      ],
+      "prompt": "Cal Kestis и Second Sister: световой меч и крафт.",
+      "year": 2019,
+      "platform": "Multiplatform",
+      "series": "Star Wars Jedi",
+      "category": "Экшен",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Игра Respawn про Кэстиса.",
+      "source_refs": [
+        "wikipedia:en:Star_Wars_Jedi:_Fallen_Order"
+      ]
+    }
+  ]
+}
