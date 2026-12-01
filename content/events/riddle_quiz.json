@@ -1,0 +1,4389 @@
+{
+ "schema_version": 1,
+ "content_version": "1.0.2",
+ "locale": "ru",
+ "game": "riddle_quiz",
+ "source_note": "Original riddles authored for r!z3 CLASSIC spontaneous events; verified arithmetic/letter/calendar templates plus hand-authored logic and common-sense riddles. Text-only catalog, no media assets.",
+ "entries": [
+  {
+   "id": "riddle_quiz_0001",
+   "riddle": "Что можно сломать, даже не прикасаясь к нему?",
+   "answer": "обещание",
+   "accepted": [
+    "обещание",
+    "слово",
+    "контракт"
+   ],
+   "explanation": "Обещание или слово можно нарушить без физического контакта.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0002",
+   "riddle": "Чем больше из неё берёшь, тем больше она становится?",
+   "answer": "яма",
+   "accepted": [
+    "яма"
+   ],
+   "explanation": "Чем больше земли выкапываешь, тем больше становится яма.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0003",
+   "riddle": "Что идёт вверх и никогда не падает?",
+   "answer": "возраст",
+   "accepted": [
+    "возраст"
+   ],
+   "explanation": "Возраст увеличивается с годами и не уменьшается.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0004",
+   "riddle": "Что можно отдать, не получая взамен ничего?",
+   "answer": "совет",
+   "accepted": [
+    "совет",
+    "поддержку",
+    "внимание"
+   ],
+   "explanation": "Совет или поддержку можно дать без материального обмена.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0005",
+   "riddle": "Что можно измерить, не используя линейку?",
+   "answer": "время",
+   "accepted": [
+    "время",
+    "температуру",
+    "массу"
+   ],
+   "explanation": "Время, температуру и массу измеряют приборами, а не линейкой.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0006",
+   "riddle": "Что можно увидеть в зеркале, но нельзя потрогать?",
+   "answer": "отражение",
+   "accepted": [
+    "отражение",
+    "себя",
+    "свой образ"
+   ],
+   "explanation": "В зеркале видно отражение, но оно неосязаемо.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0007",
+   "riddle": "Что можно услышать в пустой комнате?",
+   "answer": "тишину",
+   "accepted": [
+    "тишину",
+    "эхо",
+    "свои шаги"
+   ],
+   "explanation": "В пустой комнате слышна тишина или эхо.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0008",
+   "riddle": "Что можно увидеть на стене, но нельзя потрогать?",
+   "answer": "тень",
+   "accepted": [
+    "тень",
+    "отражение"
+   ],
+   "explanation": "На стене видна тень или отражение.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0009",
+   "riddle": "Что можно потерять, даже не выходя из дома?",
+   "answer": "ключи",
+   "accepted": [
+    "ключи",
+    "телефон",
+    "деньги"
+   ],
+   "explanation": "Ключи или телефон можно потерять дома.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0010",
+   "riddle": "Что можно потерять, не имея?",
+   "answer": "время",
+   "accepted": [
+    "время",
+    "секунды",
+    "шанс"
+   ],
+   "explanation": "Время можно потерять, не владея им как вещью.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0011",
+   "riddle": "Что можно поймать за хвост, но не держать в руках?",
+   "answer": "холод",
+   "accepted": [
+    "холод",
+    "простуда",
+    "холодок"
+   ],
+   "explanation": "Холод или простуду можно «поймать», но не держать физически.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0012",
+   "riddle": "Что можно читать про себя, не произнося ни звука?",
+   "answer": "письмо",
+   "accepted": [
+    "письмо",
+    "дневник",
+    "записку"
+   ],
+   "explanation": "Письмо можно читать про себя без озвучивания.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0013",
+   "riddle": "Что можно заполнить, не делая его больше?",
+   "answer": "форму",
+   "accepted": [
+    "форму",
+    "анкету",
+    "бланк"
+   ],
+   "explanation": "Форму или анкету заполняют, но сам бланк не увеличивается.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0014",
+   "riddle": "У кого по примете 13 жизней?",
+   "answer": "кот",
+   "accepted": [
+    "кот",
+    "кошка"
+   ],
+   "explanation": "Примета про 13 жизней относится к коту или кошке.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0015",
+   "riddle": "Что становится легче, когда его нагревают?",
+   "answer": "воздух",
+   "accepted": [
+    "воздух",
+    "газ"
+   ],
+   "explanation": "При нагревании воздух расширяется и становится менее плотным.",
+   "category": "Природа и животные",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0016",
+   "riddle": "У него есть ноги, но оно не ходит; есть спинка, но не сидит; есть молоточки, но не играет. Что это?",
+   "answer": "пианино",
+   "accepted": [
+    "пианино",
+    "фортепиано"
+   ],
+   "explanation": "У пианино есть ножки, спинка и молоточки, но это инструмент.",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0017",
+   "riddle": "Что имеет много зубов, но не кусает?",
+   "answer": "гребень",
+   "accepted": [
+    "гребень",
+    "пила",
+    "расчёска"
+   ],
+   "explanation": "У гребня или расчёски много зубьев, но они не кусаются.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0018",
+   "riddle": "Что имеет голову, но не имеет тела?",
+   "answer": "монета",
+   "accepted": [
+    "монета",
+    "спичка"
+   ],
+   "explanation": "На монете отчеканен профиль или орёл — «голова» без тела.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0019",
+   "riddle": "Что всегда в переди, но никогда не приходит?",
+   "answer": "будущее",
+   "accepted": [
+    "будущее"
+   ],
+   "explanation": "Будущее всегда впереди, но ещё не наступило.",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0020",
+   "riddle": "Что можно увидеть в пустом стакане?",
+   "answer": "дно",
+   "accepted": [
+    "дно",
+    "стенки"
+   ],
+   "explanation": "В пустом стакане видно дно.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0021",
+   "riddle": "Что можно открыть, не имея рук?",
+   "answer": "дверь",
+   "accepted": [
+    "дверь",
+    "крышку",
+    "окно"
+   ],
+   "explanation": "Дверь можно открыть ногой или автоматически.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0022",
+   "riddle": "Что можно увидеть в темноте без звёзд?",
+   "answer": "огни",
+   "accepted": [
+    "огни",
+    "свет",
+    "мигалки"
+   ],
+   "explanation": "В темноте видны огни и свет.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0023",
+   "riddle": "Что можно сделать одним движением руки?",
+   "answer": "жест",
+   "accepted": [
+    "жест",
+    "взмах",
+    "кивок"
+   ],
+   "explanation": "Жест или кивок — одно движение руки.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0024",
+   "riddle": "Что можно измерить шагами, но не линейкой?",
+   "answer": "расстояние",
+   "accepted": [
+    "расстояние",
+    "путь"
+   ],
+   "explanation": "Расстояние можно оценить шагами.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0025",
+   "riddle": "Что можно услышать, но не увидеть?",
+   "answer": "звук",
+   "accepted": [
+    "звук",
+    "шум"
+   ],
+   "explanation": "Звук воспринимается слухом, а не зрением.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0026",
+   "riddle": "Что можно почувствовать, но не увидеть?",
+   "answer": "ветер",
+   "accepted": [
+    "ветер",
+    "холод",
+    "тепло"
+   ],
+   "explanation": "Ветер можно почувствовать кожей, но не увидеть.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0027",
+   "riddle": "Что можно открыть, не закрывая глаз?",
+   "answer": "книгу",
+   "accepted": [
+    "книгу",
+    "письмо",
+    "подарок"
+   ],
+   "explanation": "Книгу можно открыть и читать, не закрывая глаз.",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0028",
+   "riddle": "У меня есть 3 сына, и у каждого из них есть одна сестра. Сколько всего детей в семье?",
+   "answer": "4",
+   "accepted": [
+    "4",
+    "четыре"
+   ],
+   "explanation": "3 сына + 1 общая сестра = 4 ребёнка.",
+   "category": "Логика и закономерности",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0029",
+   "riddle": "У фермера 17 овец. Все, кроме 9, убежали. Сколько овец осталось у фермера?",
+   "answer": "9",
+   "accepted": [
+    "9",
+    "девять"
+   ],
+   "explanation": "«Все, кроме 9» значит, что убежали 8, а 9 остались.",
+   "category": "Логика и закономерности",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0030",
+   "riddle": "Поезд идёт на север. Куда дует ветер из его трубы?",
+   "answer": "на юг",
+   "accepted": [
+    "на юг",
+    "юг"
+   ],
+   "explanation": "Дым и воздух из трубы движутся против направления поезда.",
+   "category": "Логика и закономерности",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0031",
+   "riddle": "Сколько месяцев в году имеют 28 дней?",
+   "answer": "12",
+   "accepted": [
+    "12",
+    "двенадцать",
+    "все 12"
+   ],
+   "explanation": "Во всех месяцах есть 28 дней.",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0032",
+   "riddle": "У Ивана в 2 раза меньше яблок, чем у Петра. У Петра 10 яблок. Сколько яблок у Ивана?",
+   "answer": "5",
+   "accepted": [
+    "5",
+    "пять"
+   ],
+   "explanation": "10/2=5 яблок.",
+   "category": "Логика и закономерности",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0033",
+   "riddle": "3 кота съедают 3 мышей за 3 минуты. За сколько минут 100 котов съедят 100 мышей?",
+   "answer": "3",
+   "accepted": [
+    "3",
+    "три",
+    "три минуты"
+   ],
+   "explanation": "Каждый кот съедает мышь за 3 минуты; 100 котов — параллельно те же 3 минуты.",
+   "category": "Логика и закономерности",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0034",
+   "riddle": "Два отца и два сына ловили рыбу. Каждый поймал по одной рыбе, а всего было 3 рыбы. Как это возможно?",
+   "answer": "дед, отец и сын",
+   "accepted": [
+    "дед, отец и сын",
+    "трое",
+    "дед отец сын"
+   ],
+   "explanation": "Это дед, его сын и внук — двое «отцов» и двое «сыновей» в одной тройке.",
+   "category": "Логика и закономерности",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0035",
+   "riddle": "Сколько раз можно вычесть 10 из 100?",
+   "answer": "1",
+   "accepted": [
+    "1",
+    "один раз"
+   ],
+   "explanation": "После первого вычитания получается 90, и вычитать 10 из 100 уже нельзя.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0036",
+   "riddle": "Что весит больше: килограмм железа или килограмм пуха?",
+   "answer": "одинаково",
+   "accepted": [
+    "одинаково",
+    "равны",
+    "один вес"
+   ],
+   "explanation": "Масса одинакова — 1 кг; разница только в объёме и плотности.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0037",
+   "riddle": "Если 5 машин за 5 минут красят 5 заборов, сколько машин нужно, чтобы за 5 минут покрасить 10 заборов?",
+   "answer": "10",
+   "accepted": [
+    "10",
+    "десять"
+   ],
+   "explanation": "5 машин красят 5 заборов за 5 минут, значит 1 машина — 1 забор за 5 минут; для 10 заборов нужно 10 машин.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0038",
+   "riddle": "Какое число нужно прибавить к 5, чтобы получить 5?",
+   "answer": "0",
+   "accepted": [
+    "0",
+    "ноль"
+   ],
+   "explanation": "Прибавление нуля не меняет число.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0039",
+   "riddle": "У Пети 4 брата и 2 сестры. Сколько сестёр у его брата?",
+   "answer": "2",
+   "accepted": [
+    "2",
+    "две"
+   ],
+   "explanation": "У любого брата в этой семье те же 2 сестры — девочки семьи.",
+   "category": "Логика и закономерности",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0040",
+   "riddle": "Какое животное ходит на 4 лапах утром, на 2 днём и на 3 вечером?",
+   "answer": "человек",
+   "accepted": [
+    "человек",
+    "man"
+   ],
+   "explanation": "Сфинкс: младенец ползает на 4, взрослый ходит на 2, старик с палкой — на 3.",
+   "category": "Природа и животные",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0041",
+   "riddle": "Что есть у кошки, чего нет у кота?",
+   "answer": "мяу",
+   "accepted": [
+    "мяу",
+    "мяуканье",
+    "meow"
+   ],
+   "explanation": "Кошка мяукает, кот обычно не мяукает.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0042",
+   "riddle": "Какая буква в русском алфавите всегда стоит после «ё»?",
+   "answer": "ж",
+   "accepted": [
+    "ж",
+    "же"
+   ],
+   "explanation": "В алфавите после «ё» идёт «ж».",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0043",
+   "riddle": "Что всегда приходит, но никогда не приходит?",
+   "answer": "завтра",
+   "accepted": [
+    "завтра",
+    "next day"
+   ],
+   "explanation": "Завтра всегда наступает, но его ещё нет — оно «приходит» только как будущее.",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0044",
+   "riddle": "Какое слово в русском языке нельзя написать правильно?",
+   "answer": "неправильно",
+   "accepted": [
+    "неправильно"
+   ],
+   "explanation": "Если написать «неправильно», то это слово написано правильно — парадокс формулировки.",
+   "category": "Слова и язык",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0045",
+   "riddle": "Что можно считать, не записывая цифрами?",
+   "answer": "овец",
+   "accepted": [
+    "овец",
+    "овцу",
+    "sheep"
+   ],
+   "explanation": "Овец можно считать в переносном смысле без цифр.",
+   "category": "Здравый смысл и парадоксы",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0046",
+   "riddle": "Что можно увидеть только ночью?",
+   "answer": "звёзды",
+   "accepted": [
+    "звёзды",
+    "луну",
+    "moon"
+   ],
+   "explanation": "Звёзды и луна видны ночью.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0047",
+   "riddle": "Что можно увидеть только днём?",
+   "answer": "солнце",
+   "accepted": [
+    "солнце",
+    "sun"
+   ],
+   "explanation": "Солнце видно днём.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0048",
+   "riddle": "Какое число у деда на голове?",
+   "answer": "нет числа",
+   "accepted": [
+    "нет числа",
+    "нет",
+    "не число"
+   ],
+   "explanation": "На голове нет числа — игра слов.",
+   "category": "Слова и язык",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0049",
+   "riddle": "Что можно измерить температурой?",
+   "answer": "тепло",
+   "accepted": [
+    "тепло",
+    "холод",
+    "нагрев"
+   ],
+   "explanation": "Температурой измеряют тепло или холод.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0050",
+   "riddle": "У какого города нет жителей?",
+   "answer": "Пустой",
+   "accepted": [
+    "Пустой"
+   ],
+   "explanation": "Название города «Пустой» намекает на отсутствие жителей.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0051",
+   "riddle": "Какая страна имеет форму сапога?",
+   "answer": "Италия",
+   "accepted": [
+    "Италия"
+   ],
+   "explanation": "Италия на карте похожа на сапог.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0052",
+   "riddle": "Какая страна имеет на флаге кленовый лист?",
+   "answer": "Канада",
+   "accepted": [
+    "Канада"
+   ],
+   "explanation": "На флаге Канады изображён кленовый лист.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0053",
+   "riddle": "Какая столица стоит на реке Сена?",
+   "answer": "Париж",
+   "accepted": [
+    "Париж"
+   ],
+   "explanation": "Париж расположен на реке Сена.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0054",
+   "riddle": "Какая столица стоит на реке Темза?",
+   "answer": "Лондон",
+   "accepted": [
+    "Лондон"
+   ],
+   "explanation": "Лондон расположен на реке Темза.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0055",
+   "riddle": "Какая столица стоит на реке Нева?",
+   "answer": "Санкт-Петербург",
+   "accepted": [
+    "Санкт-Петербург",
+    "петербург",
+    "спб"
+   ],
+   "explanation": "Санкт-Петербург расположен на реке Нева.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0056",
+   "riddle": "Какой город США назван в честь первого президента страны?",
+   "answer": "Вашингтон",
+   "accepted": [
+    "Вашингтон"
+   ],
+   "explanation": "Город Вашингтон назван в честь Джорджа Вашингтона.",
+   "category": "География и места",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0057",
+   "riddle": "Какая страна считается родиной самбы?",
+   "answer": "Бразилия",
+   "accepted": [
+    "Бразилия"
+   ],
+   "explanation": "Самба — бразильский танец.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0058",
+   "riddle": "На каком континенте находится Египет?",
+   "answer": "Африка",
+   "accepted": [
+    "Африка"
+   ],
+   "explanation": "Египет находится в Северной Африке.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0059",
+   "riddle": "Какой океан самый большой по площади?",
+   "answer": "Тихий",
+   "accepted": [
+    "Тихий",
+    "тихий океан"
+   ],
+   "explanation": "Тихий океан — крупнейший океан Земли.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0060",
+   "riddle": "Какая пустыня считается самой большой жаркой пустыней мира?",
+   "answer": "Сахара",
+   "accepted": [
+    "Сахара"
+   ],
+   "explanation": "Сахара — крупнейшая жаркая пустыня.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0061",
+   "riddle": "Какая столица Канады?",
+   "answer": "Оттава",
+   "accepted": [
+    "Оттава"
+   ],
+   "explanation": "Столица Канады — Оттава, а не Торонто.",
+   "category": "География и места",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0062",
+   "riddle": "Какая страна самая маленькая по площади?",
+   "answer": "Ватикан",
+   "accepted": [
+    "Ватикан"
+   ],
+   "explanation": "Ватикан — самое маленькое государство мира.",
+   "category": "География и места",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0063",
+   "riddle": "У меня есть 8 шаров, один тяжелее. Как найти его за 2 взвешивания на чашечных весах?",
+   "answer": "разделить на группы 3-3-2",
+   "accepted": [
+    "разделить на группы 3-3-2",
+    "3 3 2",
+    "три группы",
+    "взвесить по три"
+   ],
+   "explanation": "Первое взвешивание 3 на 3; при равновесии тяжёлый среди 2, иначе — в более тяжёлой тройке; вторым взвешиванием находится шар.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0064",
+   "riddle": "Есть 3 коробки с подписями «яблоки», «апельсины», «яблоки и апельсины»; все подписи неверны. Как, взяв один фрукт из одной коробки, узнать содержимое всех?",
+   "answer": "из коробки «и то и другое»",
+   "accepted": [
+    "из коробки «и то и другое»",
+    "из смешанной коробки",
+    "из коробки с двумя фруктами"
+   ],
+   "explanation": "Подписи ложны, поэтому коробка «яблоки и апельсины» содержит только один вид; по нему определяются остальные.",
+   "category": "Логика и закономерности",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0065",
+   "riddle": "Если 1 петух сносит 1 яйцо за 1 день, сколько яиц снесут 100 петухов за 100 дней?",
+   "answer": "10000",
+   "accepted": [
+    "10000",
+    "десять тысяч"
+   ],
+   "explanation": "100 петухов * 100 дней = 10000 яиц.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0066",
+   "riddle": "Сколько треугольников можно составить из 5 точек, если никакие три не лежат на одной прямой?",
+   "answer": "10",
+   "accepted": [
+    "10",
+    "десять"
+   ],
+   "explanation": "Число троек из 5 точек: C(5,3)=10.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0067",
+   "riddle": "Какое число нужно прибавить к самому себе, чтобы получить 100?",
+   "answer": "50",
+   "accepted": [
+    "50",
+    "пятьдесят"
+   ],
+   "explanation": "x+x=100, значит x=50.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0068",
+   "riddle": "Сколько существует трёхзначных чисел, у которых все цифры различны и идут по возрастанию?",
+   "answer": "84",
+   "accepted": [
+    "84",
+    "восемьдесят четыре"
+   ],
+   "explanation": "Нужно выбрать 3 разные цифры из 1–9: C(9,3)=84; порядок возрастающий единственный.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0069",
+   "riddle": "Есть 12 монет, одна фальшивая легче. Как найти её за 3 взвешивания?",
+   "answer": "разделить на группы 4-4-4",
+   "accepted": [
+    "разделить на группы 4-4-4",
+    "4 4 4",
+    "на три группы"
+   ],
+   "explanation": "Делим на три группы по 4; по результатам взвешиваний сужаем до 4, затем до 1 за 3 взвешивания.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0070",
+   "riddle": "Какое наименьшее число делится на 2, 3, 4, 5 и 6 без остатка?",
+   "answer": "60",
+   "accepted": [
+    "60",
+    "шестьдесят"
+   ],
+   "explanation": "НОК(2,3,4,5,6)=60.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0071",
+   "riddle": "Сколько двузначных чисел имеют сумму цифр 10?",
+   "answer": "9",
+   "accepted": [
+    "9",
+    "девять"
+   ],
+   "explanation": "Это 19, 28, 37, 46, 55, 64, 73, 82, 91 — всего 9 чисел.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0072",
+   "riddle": "Что больше: 1/3 + 1/3 + 1/3 или 1?",
+   "answer": "равны",
+   "accepted": [
+    "равны",
+    "одинаковы",
+    "1"
+   ],
+   "explanation": "Три трети дают ровно 1.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0073",
+   "riddle": "Сколько существует способов расставить 3 различные книги на полке?",
+   "answer": "6",
+   "accepted": [
+    "6",
+    "шесть",
+    "3!"
+   ],
+   "explanation": "3!=3*2*1=6 перестановок.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0074",
+   "riddle": "Если к числу прибавить его половину и получить 15, какое это число?",
+   "answer": "10",
+   "accepted": [
+    "10",
+    "десять"
+   ],
+   "explanation": "x + x/2 = 15, значит 1.5x=15 и x=10.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0075",
+   "riddle": "Сколько существует двузначных чисел, у которых цифры идут по возрастанию?",
+   "answer": "36",
+   "accepted": [
+    "36",
+    "тридцать шесть"
+   ],
+   "explanation": "Нужно выбрать 2 разные цифры из 1–9: C(9,2)=36.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0076",
+   "riddle": "Какое число больше: 2^10 или 10^3?",
+   "answer": "1024",
+   "accepted": [
+    "1024",
+    "тысяча двадцать четыре"
+   ],
+   "explanation": "2^10=1024, а 10^3=1000.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0077",
+   "riddle": "Какое следующее число в ряду 2, 4, 8, 16, ?",
+   "answer": "32",
+   "accepted": [
+    "32",
+    "тридцать два"
+   ],
+   "explanation": "Каждое число удваивается.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0078",
+   "riddle": "Сколько раз цифра 5 встречается в числах от 1 до 50?",
+   "answer": "6",
+   "accepted": [
+    "6",
+    "шесть"
+   ],
+   "explanation": "В единицах: 5,15,25,35,45 — 5 раз; в десятках: 50 — ещё 1 раз.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0079",
+   "riddle": "Сколько существует способов выбрать 2 человека из 5?",
+   "answer": "10",
+   "accepted": [
+    "10",
+    "десять"
+   ],
+   "explanation": "C(5,2)=10 пар.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0080",
+   "riddle": "Какое наименьшее натуральное число имеет ровно 5 делителей?",
+   "answer": "16",
+   "accepted": [
+    "16",
+    "шестнадцать"
+   ],
+   "explanation": "Число с 5 делителями — это p^4; наименьшее 2^4=16.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0081",
+   "riddle": "Какое число нужно вычесть из 100, чтобы получить 37?",
+   "answer": "63",
+   "accepted": [
+    "63",
+    "шестьдесят три"
+   ],
+   "explanation": "100-37=63.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0082",
+   "riddle": "Сколько прямых можно провести через 4 точки, если никакие три не лежат на одной прямой?",
+   "answer": "6",
+   "accepted": [
+    "6",
+    "шесть"
+   ],
+   "explanation": "Каждая пара точек задаёт прямую: C(4,2)=6.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0083",
+   "riddle": "Сколько существует способов выбрать старосту и его заместителя из 5 человек, если это разные люди?",
+   "answer": "20",
+   "accepted": [
+    "20",
+    "двадцать"
+   ],
+   "explanation": "5 вариантов старосты и 4 заместителя: 5*4=20.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0084",
+   "riddle": "Какое число больше: 9! или 3^9?",
+   "answer": "362880",
+   "accepted": [
+    "362880",
+    "триста шестьдесят две тысячи восемьсот восемьдесят"
+   ],
+   "explanation": "9!=362880, а 3^9=19683.",
+   "category": "Математика и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0085",
+   "riddle": "Сколько существует трёхзначных чисел, оканчивающихся на 5?",
+   "answer": "90",
+   "accepted": [
+    "90",
+    "девяносто"
+   ],
+   "explanation": "Первые две цифры: 9*10=90 вариантов, последняя всегда 5.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0086",
+   "riddle": "Какое число больше: 3/7 или 5/8?",
+   "answer": "5/8",
+   "accepted": [
+    "5/8"
+   ],
+   "explanation": "5/8=0.625 больше, чем 3/7=0.428571.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0087",
+   "riddle": "Какое число больше: 2/5 или 3/7?",
+   "answer": "3/7",
+   "accepted": [
+    "3/7"
+   ],
+   "explanation": "3/7=0.428571 больше, чем 2/5=0.4.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0088",
+   "riddle": "Какое число больше: 4/7 или 5/8?",
+   "answer": "5/8",
+   "accepted": [
+    "5/8"
+   ],
+   "explanation": "5/8=0.625 больше, чем 4/7=0.571429.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0089",
+   "riddle": "Какое число больше: 5/9 или 4/7?",
+   "answer": "4/7",
+   "accepted": [
+    "4/7"
+   ],
+   "explanation": "4/7=0.571429 больше, чем 5/9=0.555556.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0090",
+   "riddle": "Какое число больше: 7/10 или 7/11?",
+   "answer": "7/10",
+   "accepted": [
+    "7/10"
+   ],
+   "explanation": "7/10=0.7 больше, чем 7/11=0.636364.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0091",
+   "riddle": "Какое число больше: 8/9 или 9/10?",
+   "answer": "9/10",
+   "accepted": [
+    "9/10"
+   ],
+   "explanation": "9/10=0.9 больше, чем 8/9=0.888889.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0092",
+   "riddle": "Какое число больше: 6/7 или 7/8?",
+   "answer": "7/8",
+   "accepted": [
+    "7/8"
+   ],
+   "explanation": "7/8=0.875 больше, чем 6/7=0.857143.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0093",
+   "riddle": "Какое число больше: 11/12 или 12/13?",
+   "answer": "12/13",
+   "accepted": [
+    "12/13"
+   ],
+   "explanation": "12/13=0.923077 больше, чем 11/12=0.916667.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0094",
+   "riddle": "Какое число больше: 1/4 или 1/5?",
+   "answer": "1/4",
+   "accepted": [
+    "1/4"
+   ],
+   "explanation": "1/4=0.25 больше, чем 1/5=0.2.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0095",
+   "riddle": "Какое число больше: 2/3 или 3/4?",
+   "answer": "3/4",
+   "accepted": [
+    "3/4"
+   ],
+   "explanation": "3/4=0.75 больше, чем 2/3=0.666667.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0096",
+   "riddle": "Какое число больше: 3/5 или 5/8?",
+   "answer": "5/8",
+   "accepted": [
+    "5/8"
+   ],
+   "explanation": "5/8=0.625 больше, чем 3/5=0.6.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0097",
+   "riddle": "Какое число больше: 4/6 или 5/7?",
+   "answer": "5/7",
+   "accepted": [
+    "5/7"
+   ],
+   "explanation": "5/7=0.714286 больше, чем 4/6=0.666667.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0098",
+   "riddle": "Какое число больше: 7/8 или 8/9?",
+   "answer": "8/9",
+   "accepted": [
+    "8/9"
+   ],
+   "explanation": "8/9=0.888889 больше, чем 7/8=0.875.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0099",
+   "riddle": "Какое число больше: 9/11 или 8/10?",
+   "answer": "9/11",
+   "accepted": [
+    "9/11"
+   ],
+   "explanation": "9/11=0.818182 больше, чем 8/10=0.8.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0100",
+   "riddle": "Какое число больше: 5/6 или 7/8?",
+   "answer": "7/8",
+   "accepted": [
+    "7/8"
+   ],
+   "explanation": "7/8=0.875 больше, чем 5/6=0.833333.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0101",
+   "riddle": "Какое число больше: 10/11 или 11/12?",
+   "answer": "11/12",
+   "accepted": [
+    "11/12"
+   ],
+   "explanation": "11/12=0.916667 больше, чем 10/11=0.909091.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0102",
+   "riddle": "Какое число больше: 0.55 или 0.5?",
+   "answer": "0.55",
+   "accepted": [
+    "0.55",
+    "11/20"
+   ],
+   "explanation": "0.55=0.55 больше, чем 0.5=0.5.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0103",
+   "riddle": "Какое число больше: 0.75 или 3/4?",
+   "answer": "равны",
+   "accepted": [
+    "равны",
+    "0.75",
+    "3/4",
+    "одинаковы"
+   ],
+   "explanation": "0.75 = 3/4 — одинаковые значения.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0104",
+   "riddle": "Какое число больше: 0.666 или 2/3?",
+   "answer": "2/3",
+   "accepted": [
+    "2/3"
+   ],
+   "explanation": "2/3=0.666667 больше, чем 0.666=0.666.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0105",
+   "riddle": "Какое число больше: 0.888 или 8/9?",
+   "answer": "8/9",
+   "accepted": [
+    "8/9"
+   ],
+   "explanation": "8/9=0.888889 больше, чем 0.888=0.888.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0106",
+   "riddle": "Какое число больше: 1.005 или 1.05?",
+   "answer": "1.05",
+   "accepted": [
+    "1.05",
+    "21/20"
+   ],
+   "explanation": "1.05=1.05 больше, чем 1.005=1.005.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0107",
+   "riddle": "Какое число больше: 1.234 или 1.2345?",
+   "answer": "1.2345",
+   "accepted": [
+    "1.2345",
+    "2469/2000"
+   ],
+   "explanation": "1.2345=1.2345 больше, чем 1.234=1.234.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0108",
+   "riddle": "Какое число больше: 2.75 или 2.8?",
+   "answer": "2.8",
+   "accepted": [
+    "2.8",
+    "14/5"
+   ],
+   "explanation": "2.8=2.8 больше, чем 2.75=2.75.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0109",
+   "riddle": "Какое число больше: 0.123 или 1/8?",
+   "answer": "1/8",
+   "accepted": [
+    "1/8"
+   ],
+   "explanation": "1/8=0.125 больше, чем 0.123=0.123.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0110",
+   "riddle": "Какое число больше: 999 или 1000?",
+   "answer": "1000",
+   "accepted": [
+    "1000"
+   ],
+   "explanation": "1000=1000 больше, чем 999=999.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0111",
+   "riddle": "Какое число больше: 12345 или 12354?",
+   "answer": "12354",
+   "accepted": [
+    "12354"
+   ],
+   "explanation": "12354=12354 больше, чем 12345=12345.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0112",
+   "riddle": "Какое число больше: 543210 или 543201?",
+   "answer": "543210",
+   "accepted": [
+    "543210"
+   ],
+   "explanation": "543210=543210 больше, чем 543201=543201.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0113",
+   "riddle": "Какое число больше: 987654 или 987645?",
+   "answer": "987654",
+   "accepted": [
+    "987654"
+   ],
+   "explanation": "987654=987654 больше, чем 987645=987645.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0114",
+   "riddle": "Какое число больше: 876543 или 876534?",
+   "answer": "876543",
+   "accepted": [
+    "876543"
+   ],
+   "explanation": "876543=876543 больше, чем 876534=876534.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0115",
+   "riddle": "Какое число больше: 765432 или 765423?",
+   "answer": "765432",
+   "accepted": [
+    "765432"
+   ],
+   "explanation": "765432=765432 больше, чем 765423=765423.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0116",
+   "riddle": "Какое число больше: 456789 или 456798?",
+   "answer": "456798",
+   "accepted": [
+    "456798"
+   ],
+   "explanation": "456798=456798 больше, чем 456789=456789.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0117",
+   "riddle": "Какое число больше: 234567 или 234576?",
+   "answer": "234576",
+   "accepted": [
+    "234576"
+   ],
+   "explanation": "234576=234576 больше, чем 234567=234567.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0118",
+   "riddle": "Какое число больше: 345678 или 345687?",
+   "answer": "345687",
+   "accepted": [
+    "345687"
+   ],
+   "explanation": "345687=345687 больше, чем 345678=345678.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0119",
+   "riddle": "Какое число больше: 2023 или 2024?",
+   "answer": "2024",
+   "accepted": [
+    "2024"
+   ],
+   "explanation": "2024=2024 больше, чем 2023=2023.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0120",
+   "riddle": "Какое число больше: 1000000 или 999999?",
+   "answer": "1000000",
+   "accepted": [
+    "1000000"
+   ],
+   "explanation": "1000000=1e+06 больше, чем 999999=999999.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0121",
+   "riddle": "Какое число больше: 777 или 7777?",
+   "answer": "7777",
+   "accepted": [
+    "7777"
+   ],
+   "explanation": "7777=7777 больше, чем 777=777.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0122",
+   "riddle": "Какое число больше: 123456 или 123465?",
+   "answer": "123465",
+   "accepted": [
+    "123465"
+   ],
+   "explanation": "123465=123465 больше, чем 123456=123456.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0123",
+   "riddle": "Какое число больше: 1234567 или 1234568?",
+   "answer": "1234568",
+   "accepted": [
+    "1234568"
+   ],
+   "explanation": "1234568=1.23457e+06 больше, чем 1234567=1.23457e+06.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0124",
+   "riddle": "Какое число больше: 0 или -1?",
+   "answer": "0",
+   "accepted": [
+    "0"
+   ],
+   "explanation": "0=0 больше, чем -1=-1.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0125",
+   "riddle": "Какое число больше: -5 или -3?",
+   "answer": "-3",
+   "accepted": [
+    "-3"
+   ],
+   "explanation": "-3=-3 больше, чем -5=-5.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0126",
+   "riddle": "Какое число больше: -10 или -2?",
+   "answer": "-2",
+   "accepted": [
+    "-2"
+   ],
+   "explanation": "-2=-2 больше, чем -10=-10.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0127",
+   "riddle": "Какое число больше: 0.5 или 0.25?",
+   "answer": "0.5",
+   "accepted": [
+    "0.5",
+    "1/2"
+   ],
+   "explanation": "0.5=0.5 больше, чем 0.25=0.25.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0128",
+   "riddle": "Какое число больше: 0.9 или 0.99?",
+   "answer": "0.99",
+   "accepted": [
+    "0.99",
+    "99/100"
+   ],
+   "explanation": "0.99=0.99 больше, чем 0.9=0.9.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0129",
+   "riddle": "Какое число больше: 3/10 или 1/4?",
+   "answer": "3/10",
+   "accepted": [
+    "3/10"
+   ],
+   "explanation": "3/10=0.3 больше, чем 1/4=0.25.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0130",
+   "riddle": "Какое число больше: 7/12 или 5/9?",
+   "answer": "7/12",
+   "accepted": [
+    "7/12"
+   ],
+   "explanation": "7/12=0.583333 больше, чем 5/9=0.555556.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0131",
+   "riddle": "Какое число больше: 13/15 или 14/17?",
+   "answer": "13/15",
+   "accepted": [
+    "13/15"
+   ],
+   "explanation": "13/15=0.866667 больше, чем 14/17=0.823529.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0132",
+   "riddle": "Какое число больше: 2/9 или 3/13?",
+   "answer": "3/13",
+   "accepted": [
+    "3/13"
+   ],
+   "explanation": "3/13=0.230769 больше, чем 2/9=0.222222.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0133",
+   "riddle": "Сколько будет 3 + 4?",
+   "answer": "7",
+   "accepted": [
+    "7"
+   ],
+   "explanation": "Подстановка: 3 + 4? = 7.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0134",
+   "riddle": "Чему равно 3 + 4 + 2?",
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "Подстановка: 3 + 4 + 2? = 9.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0135",
+   "riddle": "Сколько будет 5 + 6?",
+   "answer": "11",
+   "accepted": [
+    "11"
+   ],
+   "explanation": "Подстановка: 5 + 6? = 11.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0136",
+   "riddle": "Чему равно 5 + 6 + 3?",
+   "answer": "14",
+   "accepted": [
+    "14"
+   ],
+   "explanation": "Подстановка: 5 + 6 + 3? = 14.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0137",
+   "riddle": "Сколько будет 7 + 8?",
+   "answer": "15",
+   "accepted": [
+    "15"
+   ],
+   "explanation": "Подстановка: 7 + 8? = 15.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0138",
+   "riddle": "Чему равно 7 + 8 + 2?",
+   "answer": "17",
+   "accepted": [
+    "17"
+   ],
+   "explanation": "Подстановка: 7 + 8 + 2? = 17.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0139",
+   "riddle": "Сколько будет 9 + 10?",
+   "answer": "19",
+   "accepted": [
+    "19"
+   ],
+   "explanation": "Подстановка: 9 + 10? = 19.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0140",
+   "riddle": "Чему равно 9 + 10 + 4?",
+   "answer": "23",
+   "accepted": [
+    "23"
+   ],
+   "explanation": "Подстановка: 9 + 10 + 4? = 23.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0141",
+   "riddle": "Сколько будет 11 + 12?",
+   "answer": "23",
+   "accepted": [
+    "23"
+   ],
+   "explanation": "Подстановка: 11 + 12? = 23.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0142",
+   "riddle": "Чему равно 11 + 12 + 3?",
+   "answer": "26",
+   "accepted": [
+    "26"
+   ],
+   "explanation": "Подстановка: 11 + 12 + 3? = 26.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0143",
+   "riddle": "Сколько будет 13 + 14?",
+   "answer": "27",
+   "accepted": [
+    "27"
+   ],
+   "explanation": "Подстановка: 13 + 14? = 27.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0144",
+   "riddle": "Чему равно 13 + 14 + 5?",
+   "answer": "32",
+   "accepted": [
+    "32"
+   ],
+   "explanation": "Подстановка: 13 + 14 + 5? = 32.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0145",
+   "riddle": "Сколько будет 15 + 16?",
+   "answer": "31",
+   "accepted": [
+    "31"
+   ],
+   "explanation": "Подстановка: 15 + 16? = 31.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0146",
+   "riddle": "Чему равно 15 + 16 + 2?",
+   "answer": "33",
+   "accepted": [
+    "33"
+   ],
+   "explanation": "Подстановка: 15 + 16 + 2? = 33.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0147",
+   "riddle": "Сколько будет 17 + 18?",
+   "answer": "35",
+   "accepted": [
+    "35"
+   ],
+   "explanation": "Подстановка: 17 + 18? = 35.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0148",
+   "riddle": "Чему равно 17 + 18 + 6?",
+   "answer": "41",
+   "accepted": [
+    "41"
+   ],
+   "explanation": "Подстановка: 17 + 18 + 6? = 41.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0149",
+   "riddle": "Сколько будет 19 + 20?",
+   "answer": "39",
+   "accepted": [
+    "39"
+   ],
+   "explanation": "Подстановка: 19 + 20? = 39.",
+   "category": "Математика и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0150",
+   "riddle": "Чему равно 19 + 20 + 4?",
+   "answer": "43",
+   "accepted": [
+    "43"
+   ],
+   "explanation": "Подстановка: 19 + 20 + 4? = 43.",
+   "category": "Математика и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0151",
+   "riddle": "Сколько букв «о» в слове «молоко»?",
+   "answer": "3",
+   "accepted": [
+    "3"
+   ],
+   "explanation": "В слове «молоко» буква «о» встречается 3 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0152",
+   "riddle": "Сколько букв «о» в слове «колокол»?",
+   "answer": "3",
+   "accepted": [
+    "3"
+   ],
+   "explanation": "В слове «колокол» буква «о» встречается 3 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0153",
+   "riddle": "Сколько букв «о» в слове «корова»?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "В слове «корова» буква «о» встречается 2 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0154",
+   "riddle": "Сколько букв «о» в слове «дорога»?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "В слове «дорога» буква «о» встречается 2 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0155",
+   "riddle": "Сколько букв «а» в слове «машина»?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "В слове «машина» буква «а» встречается 2 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0156",
+   "riddle": "Сколько букв «а» в слове «книга»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «книга» буква «а» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0157",
+   "riddle": "Сколько букв «а» в слове «рука»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «рука» буква «а» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0158",
+   "riddle": "Сколько букв «а» в слове «нога»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «нога» буква «а» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0159",
+   "riddle": "Сколько букв «а» в слове «собака»?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "В слове «собака» буква «а» встречается 2 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0160",
+   "riddle": "Сколько букв «а» в слове «кошка»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «кошка» буква «а» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0161",
+   "riddle": "Сколько букв «ы» в слове «мышь»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «мышь» буква «ы» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0162",
+   "riddle": "Сколько букв «ы» в слове «рыба»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «рыба» буква «ы» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0163",
+   "riddle": "Сколько букв «и» в слове «лиса»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «лиса» буква «и» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0164",
+   "riddle": "Сколько букв «и» в слове «мир»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «мир» буква «и» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0165",
+   "riddle": "Сколько букв «и» в слове «вино»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «вино» буква «и» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0166",
+   "riddle": "Сколько букв «и» в слове «лира»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «лира» буква «и» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0167",
+   "riddle": "Сколько букв «о» в слове «дом»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «дом» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0168",
+   "riddle": "Сколько букв «о» в слове «сон»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «сон» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0169",
+   "riddle": "Сколько букв «о» в слове «рот»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «рот» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0170",
+   "riddle": "Сколько букв «о» в слове «год»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «год» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0171",
+   "riddle": "Сколько букв «е» в слове «лес»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «лес» буква «е» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0172",
+   "riddle": "Сколько букв «е» в слове «мед»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «мед» буква «е» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0173",
+   "riddle": "Сколько букв «е» в слове «свет»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «свет» буква «е» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0174",
+   "riddle": "Сколько букв «е» в слове «цвет»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «цвет» буква «е» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0175",
+   "riddle": "Сколько букв «о» в слове «окно»?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "В слове «окно» буква «о» встречается 2 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0176",
+   "riddle": "Сколько букв «о» в слове «стол»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «стол» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0177",
+   "riddle": "Сколько букв «а» в слове «шкаф»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «шкаф» буква «а» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0178",
+   "riddle": "Сколько букв «у» в слове «стул»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «стул» буква «у» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0179",
+   "riddle": "Сколько букв «о» в слове «мост»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «мост» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0180",
+   "riddle": "Сколько букв «е» в слове «река»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «река» буква «е» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0181",
+   "riddle": "Сколько букв «о» в слове «море»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «море» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0182",
+   "riddle": "Сколько букв «о» в слове «небо»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «небо» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0183",
+   "riddle": "Сколько букв «е» в слове «звезда»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «звезда» буква «е» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0184",
+   "riddle": "Сколько букв «у» в слове «луна»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «луна» буква «у» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0185",
+   "riddle": "Сколько букв «о» в слове «солнце»?",
+   "answer": "1",
+   "accepted": [
+    "1"
+   ],
+   "explanation": "В слове «солнце» буква «о» встречается 1 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0186",
+   "riddle": "Сколько букв «е» в слове «ветер»?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "В слове «ветер» буква «е» встречается 2 раза.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0187",
+   "riddle": "Сколько букв в слове «молоко»?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "В слове «молоко» 6 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0188",
+   "riddle": "Сколько букв в слове «колокол»?",
+   "answer": "7",
+   "accepted": [
+    "7"
+   ],
+   "explanation": "В слове «колокол» 7 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0189",
+   "riddle": "Сколько букв в слове «машина»?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "В слове «машина» 6 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0190",
+   "riddle": "Сколько букв в слове «книга»?",
+   "answer": "5",
+   "accepted": [
+    "5"
+   ],
+   "explanation": "В слове «книга» 5 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0191",
+   "riddle": "Сколько букв в слове «собака»?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "В слове «собака» 6 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0192",
+   "riddle": "Сколько букв в слове «кошка»?",
+   "answer": "5",
+   "accepted": [
+    "5"
+   ],
+   "explanation": "В слове «кошка» 5 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0193",
+   "riddle": "Сколько букв в слове «вокзал»?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "В слове «вокзал» 6 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0194",
+   "riddle": "Сколько букв в слове «платформа»?",
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "В слове «платформа» 9 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0195",
+   "riddle": "Сколько букв в слове «телефон»?",
+   "answer": "7",
+   "accepted": [
+    "7"
+   ],
+   "explanation": "В слове «телефон» 7 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0196",
+   "riddle": "Сколько букв в слове «компьютер»?",
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "В слове «компьютер» 9 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0197",
+   "riddle": "Сколько букв в слове «программа»?",
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "В слове «программа» 9 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0198",
+   "riddle": "Сколько букв в слове «поздравление»?",
+   "answer": "12",
+   "accepted": [
+    "12"
+   ],
+   "explanation": "В слове «поздравление» 12 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0199",
+   "riddle": "Сколько букв в слове «спасибо»?",
+   "answer": "7",
+   "accepted": [
+    "7"
+   ],
+   "explanation": "В слове «спасибо» 7 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0200",
+   "riddle": "Сколько букв в слове «извините»?",
+   "answer": "8",
+   "accepted": [
+    "8"
+   ],
+   "explanation": "В слове «извините» 8 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0201",
+   "riddle": "Сколько букв в слове «пожалуйста»?",
+   "answer": "10",
+   "accepted": [
+    "10"
+   ],
+   "explanation": "В слове «пожалуйста» 10 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0202",
+   "riddle": "Сколько букв в слове «хорошо»?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "В слове «хорошо» 6 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0203",
+   "riddle": "Сколько букв в слове «отлично»?",
+   "answer": "7",
+   "accepted": [
+    "7"
+   ],
+   "explanation": "В слове «отлично» 7 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0204",
+   "riddle": "Сколько букв в слове «интересно»?",
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "В слове «интересно» 9 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0205",
+   "riddle": "Сколько букв в слове «удивительно»?",
+   "answer": "11",
+   "accepted": [
+    "11"
+   ],
+   "explanation": "В слове «удивительно» 11 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0206",
+   "riddle": "Сколько букв в слове «прекрасно»?",
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "В слове «прекрасно» 9 букв.",
+   "category": "Слова и язык",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0207",
+   "riddle": "Сколько ног у паук?",
+   "answer": "8",
+   "accepted": [
+    "8"
+   ],
+   "explanation": "У паук 8 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0208",
+   "riddle": "Сколько ног у паук-птицеед?",
+   "answer": "8",
+   "accepted": [
+    "8"
+   ],
+   "explanation": "У паук-птицеед 8 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0209",
+   "riddle": "Сколько ног у осьминог?",
+   "answer": "8",
+   "accepted": [
+    "8"
+   ],
+   "explanation": "У осьминог 8 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0210",
+   "riddle": "Сколько ног у краб?",
+   "answer": "10",
+   "accepted": [
+    "10"
+   ],
+   "explanation": "У краб 10 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0211",
+   "riddle": "Сколько ног у креветка?",
+   "answer": "10",
+   "accepted": [
+    "10"
+   ],
+   "explanation": "У креветка 10 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0212",
+   "riddle": "Сколько ног у рак?",
+   "answer": "10",
+   "accepted": [
+    "10"
+   ],
+   "explanation": "У рак 10 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0213",
+   "riddle": "Сколько ног у омар?",
+   "answer": "10",
+   "accepted": [
+    "10"
+   ],
+   "explanation": "У омар 10 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0214",
+   "riddle": "Сколько ног у скорпион?",
+   "answer": "8",
+   "accepted": [
+    "8"
+   ],
+   "explanation": "У скорпион 8 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0215",
+   "riddle": "Сколько ног у жук?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У жук 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0216",
+   "riddle": "Сколько ног у комар?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У комар 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0217",
+   "riddle": "Сколько ног у муха?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У муха 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0218",
+   "riddle": "Сколько ног у пчела?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У пчела 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0219",
+   "riddle": "Сколько ног у оса?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У оса 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0220",
+   "riddle": "Сколько ног у бабочка?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У бабочка 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0221",
+   "riddle": "Сколько ног у стрекоза?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У стрекоза 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0222",
+   "riddle": "Сколько ног у кузнечик?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У кузнечик 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0223",
+   "riddle": "Сколько ног у сверчок?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У сверчок 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0224",
+   "riddle": "Сколько ног у божья коровка?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У божья коровка 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0225",
+   "riddle": "Сколько ног у муравей?",
+   "answer": "6",
+   "accepted": [
+    "6"
+   ],
+   "explanation": "У муравей 6 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0226",
+   "riddle": "Сколько ног у улитка?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "У улитка 2 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0227",
+   "riddle": "Сколько ног у черепаха?",
+   "answer": "4",
+   "accepted": [
+    "4"
+   ],
+   "explanation": "У черепаха 4 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0228",
+   "riddle": "Сколько ног у воробей?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "У воробей 2 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0229",
+   "riddle": "Сколько ног у курица?",
+   "answer": "2",
+   "accepted": [
+    "2"
+   ],
+   "explanation": "У курица 2 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0230",
+   "riddle": "Сколько ног у кошка?",
+   "answer": "4",
+   "accepted": [
+    "4"
+   ],
+   "explanation": "У кошка 4 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0231",
+   "riddle": "Сколько ног у собака?",
+   "answer": "4",
+   "accepted": [
+    "4"
+   ],
+   "explanation": "У собака 4 ног.",
+   "category": "Природа и животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0232",
+   "riddle": "Какой месяц начинается на «н»?",
+   "answer": "ноябрь",
+   "accepted": [
+    "ноябрь"
+   ],
+   "explanation": "«Ноябрь» начинается на «н».",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0233",
+   "riddle": "Какой месяц начинается на «о»?",
+   "answer": "октябрь",
+   "accepted": [
+    "октябрь"
+   ],
+   "explanation": "«Октябрь» начинается на «о».",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0234",
+   "riddle": "Какой месяц начинается на «с»?",
+   "answer": "сентябрь",
+   "accepted": [
+    "сентябрь"
+   ],
+   "explanation": "«Сентябрь» начинается на «с».",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0235",
+   "riddle": "Какой месяц начинается на «д»?",
+   "answer": "декабрь",
+   "accepted": [
+    "декабрь"
+   ],
+   "explanation": "«Декабрь» начинается на «д».",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0236",
+   "riddle": "Какой месяц начинается на «ф»?",
+   "answer": "февраль",
+   "accepted": [
+    "февраль"
+   ],
+   "explanation": "«Февраль» начинается на «ф».",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0237",
+   "riddle": "Какой месяц начинается на «и»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «и».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0238",
+   "riddle": "Какой месяц начинается на «к»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «к».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0239",
+   "riddle": "Какой месяц начинается на «в»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «в».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0240",
+   "riddle": "Какой месяц начинается на «у»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «у».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0241",
+   "riddle": "Какой месяц начинается на «л»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «л».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0242",
+   "riddle": "Какой месяц начинается на «т»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «т».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0243",
+   "riddle": "Какой месяц начинается на «г»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «г».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0244",
+   "riddle": "Какой месяц начинается на «й»?",
+   "answer": "нет",
+   "accepted": [
+    "нет",
+    "ни один",
+    "ни одного"
+   ],
+   "explanation": "Нет месяца, начинающегося на «й».",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0245",
+   "riddle": "Какой день недели самый короткий по названию?",
+   "answer": "среда",
+   "accepted": [
+    "среда",
+    "среду"
+   ],
+   "explanation": "«Среда» — 5 букв, меньше всех дней недели.",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0246",
+   "riddle": "Какой день недели самый длинный по названию?",
+   "answer": "воскресенье",
+   "accepted": [
+    "воскресенье"
+   ],
+   "explanation": "«Воскресенье» — 11 букв.",
+   "category": "Время и календари",
+   "difficulty": "medium",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0247",
+   "riddle": "Сколько дней в неделе?",
+   "answer": "7",
+   "accepted": [
+    "7",
+    "семь"
+   ],
+   "explanation": "В неделе 7 дней.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0248",
+   "riddle": "Какой день недели идёт после среды?",
+   "answer": "четверг",
+   "accepted": [
+    "четверг"
+   ],
+   "explanation": "После среды идёт четверг.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0249",
+   "riddle": "Какой день недели идёт перед понедельником?",
+   "answer": "воскресенье",
+   "accepted": [
+    "воскресенье"
+   ],
+   "explanation": "Перед понедельником идёт воскресенье.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "riddle_quiz_0250",
+   "riddle": "Какой день недели третий, если считать с понедельника?",
+   "answer": "среда",
+   "accepted": [
+    "среда",
+    "среду"
+   ],
+   "explanation": "Понедельник — 1, вторник — 2, среда — 3.",
+   "category": "Время и календари",
+   "difficulty": "easy",
+   "enabled": true,
+   "origin": "original",
+   "source_refs": [
+    "original_authored"
+   ],
+   "review_status": "editorial_reviewed"
+  }
+ ]
+}
