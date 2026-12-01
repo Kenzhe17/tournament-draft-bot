@@ -133,12 +133,17 @@ async def test_jsonb_roundtrip_and_restart_recovery(event_db):
     assert mq.display_sequence(rcfg) not in str(payload)
     assert rcfg["answer"] not in str(payload)
 
+    # engine зафиксировал успешную conceal-правку (phase marker).
+    await store.patch_actions("mq000001", {"phase_edit_ok:20": 1})
+    got = await store.get("mq000001")
+    ractions = _json(got["actions"])
+
     # validate_action на восстановленном config.
     ctx = ActionContext(
         game_id=mq.GAME_ID, event_id="mq000001", guild_id=11,
         channel_id=600, user_id=4242, kind="chat", action=None,
         text=_answer_text(rcfg), now=now, config=rcfg,
-        actions={}, prize={"type": "coins", "amount": 350},
+        actions=ractions, prize={"type": "coins", "amount": 350},
         rng=random.Random(0))
     verdict = mq.validate_action(ctx)
     assert verdict is not None and verdict.ok
@@ -171,6 +176,7 @@ async def test_first_correct_race_and_settle_once(event_db):
         "mq000010", 21, 610, mq.GAME_ID,
         {"type": "coins", "amount": 500, "item_id": None},
         cfg, _deadline())
+    await store.patch_actions("mq000010", {"phase_edit_ok:20": 1})
 
     results = await asyncio.gather(
         store.patch_actions("mq000010", {"winner": 101,

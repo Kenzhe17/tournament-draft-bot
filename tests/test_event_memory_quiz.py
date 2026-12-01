@@ -37,7 +37,11 @@ def _ctx(cfg, text, *, now, user_id=777, kind="chat", actions=None):
         game_id=mq.GAME_ID, event_id="ev1", guild_id=1,
         channel_id=2, user_id=user_id, kind=kind, action=None,
         text=text, now=now, config=cfg,
-        actions=actions or {}, prize={"type": "coins",
+        # phase_edit_ok:* — durable-маркер успешной conceal-правки
+        # (engine пишет его в actions после Discord edit); без
+        # маркера ответы/выплата закрыты (fail-closed).
+        actions={"phase_edit_ok:20": 1, **(actions or {})},
+        prize={"type": "coins",
                                       "amount": 350},
         rng=random.Random(0))
 
@@ -313,7 +317,7 @@ def test_answer_normalization_strictness():
 
 def test_compute_outcome_winner_and_prize():
     cfg = _cfg()
-    out = mq.compute_outcome(cfg, {"winner": 42},
+    out = mq.compute_outcome(cfg, {"winner": 42, "phase_edit_ok:20": 1},
                              {"type": "coins", "amount": 350},
                              SHOW_END + 5)
     assert out["winners"] == [42]
@@ -323,7 +327,8 @@ def test_compute_outcome_winner_and_prize():
 
 def test_compute_outcome_no_winner():
     cfg = _cfg()
-    out = mq.compute_outcome(cfg, {}, {"type": "coins",
+    out = mq.compute_outcome(cfg, {"phase_edit_ok:20": 1},
+                             {"type": "coins",
                                        "amount": 350}, SHOW_END + 5)
     assert out["winners"] == [] and out["reason"] == "no_winner"
 
@@ -350,7 +355,7 @@ def test_compute_outcome_payout_blocked_until_conceal_done():
     assert out["reason"] == "conceal_pending"
     assert out["payout"] is None
     # Конец answer-фазы → conceal 'done' → выплата проходит.
-    out2 = mq.compute_outcome(cfg, {"winner": 42},
+    out2 = mq.compute_outcome(cfg, {"winner": 42, "phase_edit_ok:20": 1},
                               {"type": "coins", "amount": 350},
                               SHOW_END + 5)
     assert out2["winners"] == [42] and out2["payout"] == 350
@@ -360,7 +365,10 @@ def test_conceal_status_effective_transitions():
     cfg = _cfg()
     assert mq.conceal_status_effective(cfg, START + 1) == "pending"
     assert mq.conceal_status_effective(
-        cfg, SHOW_END + 0.1) == "done"
+        cfg, SHOW_END + 0.1, actions={"phase_edit_ok:20": 1})         == "done"
+    # Без маркера успешной правки — conceal НЕ подтверждён.
+    assert mq.conceal_status_effective(
+        cfg, SHOW_END + 0.1) == "pending"
     failed = dict(cfg)
     failed["conceal_status"] = "failed"
     assert mq.conceal_status_effective(
@@ -372,7 +380,7 @@ def test_conceal_status_effective_transitions():
 
 def test_compute_outcome_item_prize():
     cfg = _cfg()
-    out = mq.compute_outcome(cfg, {"winner": 7},
+    out = mq.compute_outcome(cfg, {"winner": 7, "phase_edit_ok:20": 1},
                              {"type": "item"}, SHOW_END + 5)
     assert out["winners"] == [7] and out["payout"] is None
 
@@ -380,7 +388,8 @@ def test_compute_outcome_item_prize():
 def test_answers_open_helper():
     cfg = _cfg()
     assert not mq.answers_open(cfg, START + 1)
-    assert mq.answers_open(cfg, SHOW_END + 0.1)
+    assert mq.answers_open(cfg, SHOW_END + 0.1,
+                           actions={"phase_edit_ok:20": 1})
     assert not mq.answers_open(cfg, START + 1,
                                actions={"conceal_failed": 1})
 

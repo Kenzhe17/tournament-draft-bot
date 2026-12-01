@@ -1188,12 +1188,32 @@ class CoinDropCog(commands.Cog):
                     await asyncio.sleep(delay)
                 if session.finished:
                     return
-                await self._refresh_card(session, force=True)
+                ok = await self._refresh_card(session, force=True)
+                if session.finished:
+                    return
+                # Durable-маркер результата фазовой правки: игры
+                # с conceal-фазами (memory_quiz) подтверждают
+                # сокрытие только по phase_edit_ok:* в actions —
+                # время само по себе не доказательство, что
+                # карточка реально скрыла секрет.
+                await self._mark_phase_edit(session, off, ok)
         except asyncio.CancelledError:
             raise
         except Exception:
             logger.exception("phase refresher failed id=%s",
                              session.event_id)
+
+    async def _mark_phase_edit(self, session: _EventSession,
+                               offset: float, ok: bool) -> None:
+        "Записать исход фазовой правки карточки в actions (PG)."
+        key = f"phase_edit_{'ok' if ok else 'failed'}:{offset:g}"
+        try:
+            if await event_store.patch_actions(
+                    session.event_id, {key: 1}):
+                session.actions[key] = 1
+        except Exception:
+            logger.warning("phase edit marker failed id=%s",
+                           session.event_id)
 
     async def _growing_refresher(self, session: _EventSession) -> None:
         """Периодическая перерисовка растущего куша (троттлинг
@@ -1287,9 +1307,9 @@ class CoinDropCog(commands.Cog):
         Не редактирует карточку завершённого события — финальный
         edit не должен перезаписываться «живым» снапшотом."""
         if session.finished:
-            return
+            return False
         async with session.card_lock:
-            await self._refresh_card_locked(session, force=force)
+            return await self._refresh_card_locked(session, force=force)
 
     # ------------------------------------------------ media assets
 
@@ -1346,14 +1366,16 @@ class CoinDropCog(commands.Cog):
         return cls._session_files(session)
 
     async def _refresh_card_locked(self, session: _EventSession,
-                                   force: bool) -> None:
+                                   force: bool) -> bool:
+        """True — карточка реально отредактирована; False —
+        правка не выполнена (троттлинг/нет сообщения/ошибка)."""
         now = time.time()
         if not force and now - session.last_card_edit < \
                 _CARD_EDIT_MIN_INTERVAL:
-            return
+            return False
         msg = await self._resolve_card_message(session)
         if msg is None or session.finished:
-            return
+            return False
         session.last_card_edit = now
         try:
             # content/embeds/attachments явно очищаются: карточка
@@ -1364,9 +1386,11 @@ class CoinDropCog(commands.Cog):
                 content=None, embeds=[],
                 attachments=self._edit_attachments(session, msg),
                 view=event_card_ui.active_view(session, now))
+            return True
         except discord.HTTPException:
             logger.warning("event card refresh failed id=%s",
                            session.event_id)
+            return False
 
     async def _resolve_channel(self, session: _EventSession):
         guild = self.bot.get_guild(session.guild_id)

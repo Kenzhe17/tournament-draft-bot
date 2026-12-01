@@ -246,7 +246,18 @@ def conceal_status_effective(config: Mapping[str, Any], now: float,
     if elapsed is None:
         return "pending"
     show = float((config or {}).get("show_seconds", SHOW_SECONDS))
-    return "done" if elapsed >= show else "pending"
+    if elapsed < show:
+        return "pending"
+    # 'done' требует durable-подтверждения engine: успешная
+    # фазовая правка карточки записывает actions
+    # ['phase_edit_ok:<offset>'] (cogs/coin_drop._phase_refresher).
+    # Одного истечения show_seconds недостаточно — при сбое
+    # Discord edit карточка может всё ещё показывать
+    # последовательность, а ответы/выплата уже открыты.
+    acts = actions or {}
+    if any(str(k).startswith("phase_edit_ok:") for k in acts):
+        return "done"
+    return "pending"
 
 
 def answers_open(config: Mapping[str, Any], now: float,
