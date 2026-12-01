@@ -14,9 +14,10 @@ class AnimeFrameTests(unittest.TestCase):
         self.assertEqual(len(self.entries), 150)
         self.assertGreaterEqual(
             len({e['work_id'] for e in self.entries}), 60)
-        # В пуле только записи с готовым медиа.
+        # В production-пул попадают только licensed_frame:
+        # fixture_ready — тестовые иллюстрации, не кадры.
         self.assertTrue(all(
-            e['enabled'] == (e['media_status'] in af.READY_MEDIA)
+            e['enabled'] == (e['media_status'] == af.MEDIA_LICENSED)
             for e in self.entries))
         self.assertEqual(
             {e['category'] for e in self.entries}, set(af.CATEGORIES))
@@ -123,11 +124,17 @@ class AnimeFrameTests(unittest.TestCase):
         playable_ids = {e['id'] for e in af.playable_entries()}
         self.assertFalse(any(e['id'] in playable_ids
                              for e in pending))
-        ready = [e for e in self.entries
-                 if e['media_status'] in af.READY_MEDIA]
-        self.assertTrue(ready)
-        self.assertTrue(all(e['id'] in playable_ids
-                            for e in ready))
+        # fixture_ready — тестовые иллюстрации, НЕ кадры аниме:
+        # в production-пул не входят (enabled=false).
+        fixtures = [e for e in self.entries
+                    if e['media_status'] == af.MEDIA_FIXTURE]
+        self.assertTrue(fixtures)
+        self.assertFalse(any(e['id'] in playable_ids
+                             for e in fixtures))
+        self.assertFalse(any(e['enabled'] for e in fixtures))
+        # Без licensed_frame записей игровой пул пуст —
+        # запуск невозможен (fail-closed).
+        self.assertEqual(playable_ids, set())
 
     def test_fixture_assets_exist(self):
         for e in self.entries:

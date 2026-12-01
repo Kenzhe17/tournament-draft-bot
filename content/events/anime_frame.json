@@ -27,7 +27,7 @@
         "wikipedia:ja:千と千尋の神隠し"
       ],
       "explanation": "Классика Studio Ghibli 2001 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_spirited-away_0",
@@ -59,7 +59,7 @@
         "wikipedia:ja:千と千尋の神隠し"
       ],
       "explanation": "Классика Studio Ghibli 2001 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_spirited-away_1",
@@ -91,7 +91,7 @@
         "wikipedia:ja:千と千尋の神隠し"
       ],
       "explanation": "Классика Studio Ghibli 2001 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_spirited-away_2",
@@ -1006,7 +1006,7 @@
         "wikipedia:ja:君の名は。"
       ],
       "explanation": "Фильм Макото Синкая 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_your-name_0",
@@ -1037,7 +1037,7 @@
         "wikipedia:ja:君の名は。"
       ],
       "explanation": "Фильм Макото Синкая 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_your-name_1",
@@ -1068,7 +1068,7 @@
         "wikipedia:ja:君の名は。"
       ],
       "explanation": "Фильм Макото Синкая 2016 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_your-name_2",
@@ -1750,7 +1750,7 @@
         "wikipedia:ja:ドラゴンボールZ"
       ],
       "explanation": "Сериал Toei 1989–1996.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_dragon-ball-z_0",
@@ -1783,7 +1783,7 @@
         "wikipedia:ja:ドラゴンボールZ"
       ],
       "explanation": "Сериал Toei 1989–1996.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_dragon-ball-z_1",
@@ -1816,7 +1816,7 @@
         "wikipedia:ja:ドラゴンボールZ"
       ],
       "explanation": "Сериал Toei 1989–1996.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_dragon-ball-z_2",
@@ -1903,7 +1903,7 @@
         "wikipedia:ja:ワンピース"
       ],
       "explanation": "Сериал Toei с 1999 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_one-piece_0",
@@ -1934,7 +1934,7 @@
         "wikipedia:ja:ワンピース"
       ],
       "explanation": "Сериал Toei с 1999 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_one-piece_1",
@@ -1965,7 +1965,7 @@
         "wikipedia:ja:ワンピース"
       ],
       "explanation": "Сериал Toei с 1999 года.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_one-piece_2",
@@ -1997,7 +1997,7 @@
         "wikipedia:ja:ナルト"
       ],
       "explanation": "Сериал Pierrot 2002–2007.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_naruto_0",
@@ -2029,7 +2029,7 @@
         "wikipedia:ja:ナルト"
       ],
       "explanation": "Сериал Pierrot 2002–2007.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_naruto_1",
@@ -2061,7 +2061,7 @@
         "wikipedia:ja:ナルト"
       ],
       "explanation": "Сериал Pierrot 2002–2007.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_naruto_2",
@@ -2150,7 +2150,7 @@
         "wikipedia:ja:進撃の巨人"
       ],
       "explanation": "Сериал Wit/MAPPA 2013–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_attack-on-titan_0",
@@ -2183,7 +2183,7 @@
         "wikipedia:ja:進撃の巨人"
       ],
       "explanation": "Сериал Wit/MAPPA 2013–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_attack-on-titan_1",
@@ -2216,7 +2216,7 @@
         "wikipedia:ja:進撃の巨人"
       ],
       "explanation": "Сериал Wit/MAPPA 2013–2023.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_attack-on-titan_2",
@@ -2247,7 +2247,7 @@
         "wikipedia:ja:デスノート"
       ],
       "explanation": "Сериал Madhouse 2006–2007.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_death-note_0",
@@ -2278,7 +2278,7 @@
         "wikipedia:ja:デスノート"
       ],
       "explanation": "Сериал Madhouse 2006–2007.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_death-note_1",
@@ -2310,7 +2310,7 @@
         "wikipedia:ja:鬼滅の刃"
       ],
       "explanation": "Сериал ufotable 2019–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_demon-slayer_0",
@@ -2342,7 +2342,7 @@
         "wikipedia:ja:鬼滅の刃"
       ],
       "explanation": "Сериал ufotable 2019–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_demon-slayer_1",
@@ -2374,7 +2374,7 @@
         "wikipedia:ja:鬼滅の刃"
       ],
       "explanation": "Сериал ufotable 2019–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_demon-slayer_2",
@@ -2406,7 +2406,7 @@
         "wikipedia:ja:呪術廻戦"
       ],
       "explanation": "Сериал MAPPA 2020–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_juujutsu-kaisen_0",
@@ -2438,7 +2438,7 @@
         "wikipedia:ja:呪術廻戦"
       ],
       "explanation": "Сериал MAPPA 2020–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_juujutsu-kaisen_1",
@@ -2470,7 +2470,7 @@
         "wikipedia:ja:僕のヒーローアカデミア"
       ],
       "explanation": "Сериал Bones 2016–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_my-hero-academia_0",
@@ -2502,7 +2502,7 @@
         "wikipedia:ja:僕のヒーローアカデミア"
       ],
       "explanation": "Сериал Bones 2016–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_my-hero-academia_1",
@@ -2873,7 +2873,7 @@
         "wikipedia:ja:チェンソーマン"
       ],
       "explanation": "Сериал MAPPA 2022–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_chainsaw-man_0",
@@ -2904,7 +2904,7 @@
         "wikipedia:ja:チェンソーマン"
       ],
       "explanation": "Сериал MAPPA 2022–2024.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_chainsaw-man_1",
@@ -3559,7 +3559,7 @@
         "wikipedia:ja:美少女戦士セーラームーン"
       ],
       "explanation": "Сериал Toei 1992–1997.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_sailor-moon_0",
@@ -3591,7 +3591,7 @@
         "wikipedia:ja:美少女戦士セーラームーン"
       ],
       "explanation": "Сериал Toei 1992–1997.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_sailor-moon_1",
@@ -3623,7 +3623,7 @@
         "wikipedia:ja:美少女戦士セーラームーン"
       ],
       "explanation": "Сериал Toei 1992–1997.",
-      "enabled": true,
+      "enabled": false,
       "media_status": "fixture_ready",
       "asset": {
         "asset_id": "af_art_sailor-moon_2",

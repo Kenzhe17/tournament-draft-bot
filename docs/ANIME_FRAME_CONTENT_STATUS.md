@@ -1,9 +1,37 @@
-# anime_frame — статус контента (P0 review)
+# anime_frame — статус контента (P0/P1 review)
+
+Дата: 2026-12-01 (P1, RC `062c9afd`). Ветка:
+`feat/event-anime-frame`, совместимо с integration
+`062c9afd23d35481904f687584811e107de0cfb7`.
+
+## Вердикт: BLOCKED по контенту — ивент отключён
+
+**Production-пул пуст (0 enabled записей).** Запуск
+невозможен: `event_content_store.pick` отфильтровывает
+`enabled=false`, а все 150 записей каталога имеют
+`enabled=false`. Дополнительно media fail-closed:
+fixture/pending `media.frame` не резолвится в licensed-кадр.
+
+- `fixture_ready` (32) — тестовые SVG/PNG-иллюстрации, НЕ
+  кадры аниме → `enabled=false`, исключены из production-
+  пула (ранее были enabled — исправлено в P1).
+- `pending_license` (118) — `enabled=false` + битый
+  `media.frame` asset_id → двойной fail-closed.
+- `licensed_frame` — 0 записей: реальных кадров с
+  подтверждёнными правами не существует.
+
+## Что нужно для разблокировки
+
+См. раздел «Блокер» ниже — нужен лицензионный источник
+реальных кадров. После получения: `licensed_frame` +
+`enabled=true` + валидный asset_id в манифесте
+(rights{source,license,owner}, sha256), регенерация
+`scripts/build_anime_frame_catalog.py`.
+
+---
 
 Дата: 2026-12-01. Ветка: `feat/event-anime-frame`,
 совместимо с integration `cda95e37`.
-
-## Вердикт: BLOCKED по контенту — ивент остаётся отключённым
 
 ### Что проверено
 

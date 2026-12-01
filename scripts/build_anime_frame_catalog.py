@@ -704,10 +704,12 @@ def main() -> int:
                 'category': cat,
                 'source_refs': refs,
                 'explanation': expl,
-                # В пул попадают только записи с готовым медиа:
-                # pending_license → enabled=false (fail-closed
-                # и на уровне выбора, не только на prepare).
-                'enabled': media_status in af.READY_MEDIA,
+                # В production-пул попадают ТОЛЬКО записи с
+                # licensed_frame: fixture_ready — тестовые
+                # иллюстрации, не кадры аниме → enabled=false;
+                # pending_license → enabled=false + битый
+                # media-ref (двойной fail-closed).
+                'enabled': media_status == af.MEDIA_LICENSED,
                 'media_status': media_status,
                 'asset': asset,
                 # Контракт media pipeline: fixture → реальный
