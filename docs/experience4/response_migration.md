@@ -64,13 +64,34 @@ visibility (public/ephemeral), custom_id и пинги не изменены.
 - Покупки: уже имели per-user lock в `shop_purchase_service`
   (не менялось); idempotent op_id/refund сохранены.
 
+## Discord API calls (representative scenarios)
+
+| Сценарий | BEFORE | AFTER |
+|---|---|---|
+| `/daily` success | 1 (`send_message`) | 2 (`defer` + `followup.send`) — defer защищает от 10062 на медленном PG; +1 PG read (post-credit balance) |
+| `/daily` cooldown | 1 | 2 (defer + ephemeral followup) |
+| `/economy balance` | 2 (defer + followup) | 2 — без изменений |
+| Join/Exit кнопки | 1 (`send_message`) | 1 — без изменений |
+| Покупка/избранное/экипировка | edit + 1 followup | edit + 1 followup — без изменений |
+
+Рост API-вызовов только у `/daily` (+1 defer) — осознанно ради
+устранения риска Unknown interaction; спама нет (followup
+заменяет send_message, а не добавляется к нему).
+
 ## Тесты
 
 - `tests/test_response_renderer.py` — 26 тестов (из foundation PR).
+- `tests/test_registration_identity.py` — обновлён под CV2-ответы
+  (mock `is_done`, сериализованные тексты LayoutView); 15 тестов
+  identity-регрессий зелёные.
 - Targeted suite: `pytest tests/ -k "setup or shop or inventory or
   daily or balance or tournament"` → **330 passed**.
+- Связанные: shop2/shop_audit/admin_add_user/notify/cosmetic/
+  nickname/no_ruin/startup_smoke/tournament_create_10062/
+  stage5/ranks/classic_elo/economy_* → **229 passed**.
 - Serialization fixtures: `tests/fixtures/renderer/*.json`.
-- NOT RUN: live Discord rendering, реальные клики (нет разрешения).
+- NOT RUN: live Discord rendering, реальные клики (нет разрешения);
+  полный pytest suite — на CI (запущен на PR).
 
 ## Замечания по рискам
 
