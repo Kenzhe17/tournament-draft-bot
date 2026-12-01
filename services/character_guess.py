@@ -262,23 +262,27 @@ def validate_catalog(data: Any) -> list[str]:
         key = e.get("character_key")
         expected_key = f"{normalize(answer)}|{normalize(franchise)}" \
             if answer and franchise else ""
-        if not isinstance(key, str) or not key.strip() \
-                or len(key) > 240:
-            errors.append(tag + ": invalid character_key")
-        elif expected_key and key != expected_key:
-            errors.append(tag + ": character_key mismatch")
-        if key:
-            character_keys.add(key)
-            pair = (key, normalize(question))
-            if pair in seen_keys:
-                errors.append(tag + ": duplicate character/question")
-            seen_keys.add(pair)
+        if key is not None:
+            if not isinstance(key, str) or not key.strip() \
+                    or len(key) > 240:
+                errors.append(tag + ": invalid character_key")
+            elif expected_key and key != expected_key:
+                errors.append(tag + ": character_key mismatch")
+            else:
+                character_keys.add(key)
+                pair = (key, normalize(question))
+                if pair in seen_keys:
+                    errors.append(tag + ": duplicate character/question")
+                seen_keys.add(pair)
 
+        # Provenance is optional for Control Center imports; bundled
+        # entries keep source_refs/origin/review_status for audit.
         refs = e.get("source_refs")
-        if not isinstance(refs, list) or not refs \
-                or any(not isinstance(r, str) or not r.strip()
-                       or len(r) > 120 for r in refs):
-            errors.append(tag + ": missing source references")
+        if refs is not None and (not isinstance(refs, list) or not refs
+                                 or any(not isinstance(r, str)
+                                        or not r.strip() or len(r) > 120
+                                        for r in refs)):
+            errors.append(tag + ": invalid source references")
 
         expl = e.get("explanation")
         if expl is not None and (not isinstance(expl, str)
@@ -286,9 +290,10 @@ def validate_catalog(data: Any) -> list[str]:
                                  or _UNSAFE_RE.search(expl)):
             errors.append(tag + ": invalid explanation")
 
-        if e.get("origin") not in ORIGINS:
+        if e.get("origin") is not None and e.get("origin") not in ORIGINS:
             errors.append(tag + ": invalid origin")
-        if e.get("review_status") != "editorial_reviewed":
+        if e.get("review_status") is not None \
+                and e.get("review_status") != "editorial_reviewed":
             errors.append(tag + ": invalid review_status")
 
     # Readiness checks are intentionally not enforced here: Control Center
