@@ -110,6 +110,12 @@ async def open_admin_panel(interaction: discord.Interaction) -> None:
     if not await require_admin(interaction):
         return
     await interaction.response.defer(ephemeral=True)
+    # Свежий снимок команд из PostgreSQL перед показом админ-списков —
+    # кэш не должен врать администратору (P0-01).
+    try:
+        await team_store.load_from_postgres()
+    except Exception as exc:
+        logger.warning("admin panel cache refresh failed: %s", exc)
     view = await _admin_main_view(guild)
     await interaction.followup.send(
         view=view, ephemeral=True, allowed_mentions=_NO_MENTIONS)
@@ -124,20 +130,35 @@ async def _admin_main_view(guild: discord.Guild) -> discord.ui.LayoutView:
         f"**С набором:** {recruiting}")
 
     async def _all(i):
+        if await _admin_guard(i):
+            return
         await _render_team_list(i)
 
     async def _search(i):
+        if await _admin_guard(i):
+            return
         await i.response.send_modal(AdminSearchModal())
 
     async def _past_cc(i):
+        if await _admin_guard(i):
+            return
         await _render_reset_preview(i, scope="past_cashcup")
 
     async def _all_reset(i):
+        if await _admin_guard(i):
+            return
         await _render_reset_preview(i, scope="all")
+
+    async def _diag(i):
+        if await _admin_guard(i):
+            return
+        await _render_membership_diagnostics(i)
 
     view.row(
         _b("Все команды", "primary", "adm:all", _all),
         _b("Поиск", "secondary", "adm:search", _search),
+        _b("Диагностика конфликтов", "secondary",
+           "adm:diag", _diag),
     )
     view.row(
         _b("Сброс команд прошлого Cash Cup", "secondary",
@@ -191,7 +212,54 @@ async def _render_team_list(interaction: discord.Interaction,
 
 
 async def _back_main(interaction: discord.Interaction) -> None:
+    if await _admin_guard(interaction):
+        return
     view = await _admin_main_view(interaction.guild)
+    await interaction.response.edit_message(view=view)
+
+
+# ----------------------------------------------------------------------
+# Диагностика конфликтов членства (read-only, P0-01)
+# ----------------------------------------------------------------------
+
+
+async def _render_membership_diagnostics(
+        interaction: discord.Interaction) -> None:
+    """Owner/admin-only отчёт: дублирующее членство, captain_not_member,
+    ghost-записи кэша. Только чтение — ничего не удаляет."""
+    guild = interaction.guild
+    try:
+        report = await team_store.diagnose_membership(
+            guild.id if guild else None)
+    except Exception as exc:
+        logger.warning("membership diagnostics failed: %s", exc)
+        report = {"error": type(exc).__name__}
+
+    view = DesignView(title="Диагностика членства в командах",
+                      accent=colors.WARNING)
+    if report.get("error"):
+        view.text(f"Диагностика недоступна: `{report['error']}`")
+    else:
+        sections = [
+            ("multi_team_members", "Дублирующее членство"),
+            ("captain_not_member", "Капитан не в составе"),
+            ("duplicate_names", "Дубли названий"),
+            ("oversized_teams", "Состав > 4"),
+            ("cache_ghosts", "Команды только в кэше (нет в PG)"),
+            ("cache_only_memberships", "Членства только в кэше"),
+        ]
+        lines = ["**Конфликты данных команд** — только чтение, "
+                 "ничего не изменено.\n"]
+        for key, label in sections:
+            items = report.get(key) or []
+            lines.append(f"**{label}:** {len(items)}")
+            for it in items[:5]:
+                lines.append(f"- `{it}`")
+            if len(items) > 5:
+                lines.append(f"- …и ещё {len(items) - 5}")
+        view.text("\n".join(lines))
+    view.row(_b("Назад", "secondary", "adm:diag:back",
+                lambda i: _back_main(i)))
     await interaction.response.edit_message(view=view)
 
 

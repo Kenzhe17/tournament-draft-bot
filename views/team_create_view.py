@@ -64,9 +64,19 @@ async def open_create_flow(interaction: discord.Interaction) -> None:
             "Создание команды работает только на сервере.",
             ephemeral=True)
         return
-    # Уже в команде?
-    existing = team_store.get_by_member_in_guild(guild.id,
-                                                 interaction.user.id)
+    # Уже в команде? Авторитетная проверка по PostgreSQL (P0-01):
+    # пустой/протухший кэш не должен означать «нет команды».
+    try:
+        existing = await team_store.get_membership(
+            guild.id, interaction.user.id)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(
+            ("Обнаружена проблема с данными команды — обратитесь "
+             "к администратору." if getattr(exc, "code", "")
+             == "membership_conflict"
+             else "Не удалось проверить членство — попробуйте "
+                  "позже."), ephemeral=True)
+        return
     if existing is not None:
         await interaction.response.send_message(
             f"Вы уже состоите в команде **{existing.team_name}**.",
@@ -179,7 +189,18 @@ class CreateTeamModal(discord.ui.Modal):
         else:
             pw_val = ""
 
-        if team_store.get_by_member_in_guild(guild.id, uid) is not None:
+        try:
+            member_team = await team_store.get_membership(
+                guild.id, uid)
+        except TeamStoreError as exc:
+            await interaction.response.send_message(
+                ("Обнаружена проблема с данными команды — "
+                 "обратитесь к администратору."
+                 if getattr(exc, "code", "") == "membership_conflict"
+                 else "Не удалось проверить членство — попробуйте "
+                      "позже."), ephemeral=True)
+            return
+        if member_team is not None:
             await interaction.response.send_message(
                 "Вы уже состоите в команде этого сервера.",
                 ephemeral=True)

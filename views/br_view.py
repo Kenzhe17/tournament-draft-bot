@@ -1001,7 +1001,8 @@ class SquadRegisterButton(Button):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(ephemeral=True, thinking=True)
-        from storage.team_store import team_store, TeamStoreError
+        from storage.team_store import (
+            TeamStoreError, membership_error_text, team_store)
         from config import BR_TEAM_CHANNEL_ID
 
         t = get_bound(self.guild_id, self.channel_id, self.tid)
@@ -1016,7 +1017,14 @@ class SquadRegisterButton(Button):
                 "Это тестовый турнир — участие только для ведущих.", ephemeral=True)
             return
 
-        team = team_store.get_by_captain(interaction.user.id)
+        try:
+            team = await team_store.get_captain_team(
+                interaction.user.id,
+                guild_id=interaction.guild_id)
+        except TeamStoreError as exc:
+            await _respond(interaction, membership_error_text(exc),
+                           ephemeral=True)
+            return
         if not team or team.guild_id != interaction.guild_id:
             await _respond(interaction,
                 f"Вы не капитан команды! Создайте отряд из 4 через `/team create` в <#{BR_TEAM_CHANNEL_ID}>.",

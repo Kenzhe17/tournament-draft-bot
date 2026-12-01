@@ -2790,7 +2790,7 @@ class TournamentCog(commands.Cog):
         try:
             from storage.team_store import team_store
             from storage import squad_store
-            team = team_store.get_by_member_in_guild(
+            team = await team_store.get_membership(
                 guild_id, user_id)
             if team is not None:
                 role = ("Капитан" if team.is_captain(user_id)

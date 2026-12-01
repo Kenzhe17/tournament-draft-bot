@@ -27,7 +27,8 @@ from services.cashcup_bracket import (BracketError, create_bracket, ready_matche
 from services.cashcup_store import CashCupError, cashcup_store
 from services import vac_service
 from services import moderation_service
-from storage.team_store import team_store, TeamStoreError
+from storage.team_store import (
+    TeamStoreError, membership_error_text, team_store)
 from utils.ff_profile_formatter import safe_text
 from utils.design import compose
 
@@ -1232,7 +1233,13 @@ class CashCupCog(commands.Cog):
         try:
             if not interaction.guild or not interaction.guild_id:
                 raise CashCupError("Только на сервере r!z3")
-            br = team_store.get_by_captain(interaction.user.id)
+            try:
+                br = await team_store.get_captain_team(
+                    interaction.user.id,
+                    guild_id=interaction.guild_id)
+            except TeamStoreError as exc:
+                raise CashCupError(
+                    membership_error_text(exc)) from exc
             if not br or br.guild_id != interaction.guild_id:
                 raise CashCupError(
                     "Сначала создайте команду через /team и соберите 4 игроков")

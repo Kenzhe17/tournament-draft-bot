@@ -49,6 +49,18 @@ def _state(guild_id: int, user_id: int) -> dict[str, Any]:
     return st
 
 
+def _membership_err_text(exc: Exception) -> str:
+    """Текст для ошибки авторитетного чтения членства (P0-01):
+    PG-сбой никогда не маскируется под «нет команды»."""
+    from storage.team_store import membership_error_text
+    return membership_error_text(exc)
+
+
+async def _my_membership(guild_id: int, user_id: int):
+    """Авторитетное членство; бросает TeamStoreError при сбое PG."""
+    return await team_store.get_membership(guild_id, user_id)
+
+
 def _btn(label: str, style: str, cid: str, callback) -> discord.ui.Button:
     b = btn(label, style=style, custom_id=cid)
     b.callback = callback  # type: ignore[assignment]
@@ -103,7 +115,12 @@ async def open_my_team(interaction: discord.Interaction) -> None:
         await interaction.response.send_message(
             "Команды работают только на сервере.", ephemeral=True)
         return
-    team = team_store.get_by_member_in_guild(guild.id, interaction.user.id)
+    try:
+        team = await _my_membership(guild.id, interaction.user.id)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(
+            _membership_err_text(exc), ephemeral=True)
+        return
     if team is None:
         await interaction.response.send_message(
             view=_no_team_view(guild.id, interaction.user.id),
@@ -698,8 +715,14 @@ class ApplyModal(discord.ui.Modal, title="Заявка в команду"):
                 "Команда больше не принимает заявки.",
                 ephemeral=True)
             return
-        if team_store.get_by_member_in_guild(guild.id,
-                                             interaction.user.id):
+        try:
+            member_team = await _my_membership(
+                guild.id, interaction.user.id)
+        except TeamStoreError as exc:
+            await interaction.response.send_message(
+                _membership_err_text(exc), ephemeral=True)
+            return
+        if member_team is not None:
             await interaction.response.send_message(
                 "Вы уже состоите в команде.", ephemeral=True)
             return
@@ -737,7 +760,13 @@ async def open_lfg(interaction: discord.Interaction) -> None:
             "Работает только на сервере.", ephemeral=True)
         return
     uid = interaction.user.id
-    if team_store.get_by_member_in_guild(guild.id, uid):
+    try:
+        member_team = await _my_membership(guild.id, uid)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(
+            _membership_err_text(exc), ephemeral=True)
+        return
+    if member_team is not None:
         await interaction.response.send_message(
             "Вы уже в команде — поиск команды не нужен.",
             ephemeral=True)
@@ -960,7 +989,10 @@ async def _render_player_search(interaction: discord.Interaction,
     async def _back(i):
         from views.team_panel_view import open_team_panel
         # Вернуться в панель команды капитана, если она была
-        team = team_store.get_by_captain(uid)
+        try:
+            team = await team_store.get_captain_team(uid, guild_id=i.guild_id)
+        except TeamStoreError:
+            team = None
         if team is not None:
             await open_team_panel(i, team.team_id)
         else:
@@ -998,7 +1030,13 @@ async def _render_player_card(interaction: discord.Interaction,
         lines += ["", lfg.description[:300]]
     view.text("\n".join(lines))
 
-    team = team_store.get_by_captain(interaction.user.id)
+    try:
+        team = await team_store.get_captain_team(
+            interaction.user.id, guild_id=guild.id if guild else None)
+    except TeamStoreError:
+        # Fail closed: без подтверждённого чтения — без кнопки
+        # приглашения (invite сам проверит права при submit).
+        team = None
     row = discord.ui.ActionRow()
     if team is not None:
         async def _inv(i, _t=team, _u=target_id):
@@ -1050,8 +1088,13 @@ async def send_invite(interaction: discord.Interaction, team_id: str,
         await interaction.response.send_message(
             "Игрок уже в команде.", ephemeral=True)
         return
-    other = team_store.get_by_member_in_guild(guild.id,
-                                              target_user_id)
+    try:
+        other = await team_store.get_membership(
+            guild.id, target_user_id)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(
+            _membership_err_text(exc), ephemeral=True)
+        return
     if other is not None and other.team_id != team.team_id:
         await interaction.response.send_message(
             "Игрок уже состоит в другой команде.", ephemeral=True)

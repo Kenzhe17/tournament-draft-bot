@@ -40,6 +40,20 @@ _TEAM_COLS = (
 )
 
 
+def membership_error_text(exc: Exception) -> str:
+    """Player-facing текст ошибки авторитетного чтения членства.
+
+    ``membership_unknown`` (сбой PostgreSQL) никогда не маскируется
+    под «нет команды»; ``membership_conflict`` — явное сообщение о
+    дублирующем членстве (разбор — только администратором).
+    """
+    if getattr(exc, "code", "") == "membership_conflict":
+        return ("Обнаружена проблема с данными команды "
+                "(дублирующее членство). Обратитесь к "
+                "администратору.")
+    return "Не удалось проверить членство — попробуйте позже."
+
+
 class TeamStoreError(Exception):
     """Ошибка операции с командой. ``code`` — машинный код причины."""
 
@@ -263,7 +277,12 @@ class TeamStore:
         if err:
             raise TeamStoreError("name_invalid", err)
 
-        existing = self.get_by_member(team.captain_id)
+        # Быстрый кэш-путь только для JSON-режима: в PG-режиме кэш
+        # может содержать ghost-запись и дать ложный already_in_team —
+        # авторитетная проверка member_clash выполняется в транзакции
+        # ниже по реальной строке teams.
+        existing = (None if self._pg_mode()
+                    else self.get_by_member(team.captain_id))
         if existing is not None and existing.guild_id == team.guild_id:
             raise TeamStoreError("already_in_team",
                                  "Вы уже состоите в команде этого сервера")
@@ -362,11 +381,244 @@ class TeamStore:
 
     def get_by_member_in_guild(self, guild_id: int,
                                user_id: int) -> Team | None:
-        """Команда пользователя внутри конкретного сервера."""
+        """Команда пользователя внутри конкретного сервера.
+
+        ВНИМАНИЕ: читает только in-memory кэш ``_teams`` — может
+        расходиться с PostgreSQL (протухший кэш, второй инстанс,
+        дублирующее членство). Для пользовательских решений
+        («есть ли у меня команда») используйте async
+        ``get_membership`` — PostgreSQL там авторитетен.
+        """
         for team in self._teams.values():
             if team.guild_id == guild_id and user_id in team.members:
                 return team
         return None
+
+    # ------------------------------------------------------------------
+    # Авторитетное чтение членства (PostgreSQL = источник истины)
+    # ------------------------------------------------------------------
+
+    async def get_membership(self, guild_id: int,
+                             user_id: int) -> Team | None:
+        """Авторитетная проверка членства: PostgreSQL — источник
+        истины (P0-01).
+
+        - Кэш не является доказательством отсутствия команды:
+          членство читается из ``teams`` напрямую.
+        - Успешное чтение лечит кэш (команда из БД попадает в
+          ``_teams``); «призрачные» записи кэша, которых нет в БД,
+          вытесняются (только кэш, БД не изменяется).
+        - Дублирующее членство (user_id в members >1 команды guild)
+          → ``TeamStoreError("membership_conflict")`` — обнаруживается
+          явно, разрешение — только владельцем/админом.
+        - Ошибка PostgreSQL → ``TeamStoreError("membership_unknown")``:
+          вызывающий код ОБЯЗАН показать «не удалось проверить», а не
+          «вы не в команде».
+
+        JSON-режим (без PostgreSQL): делегирует синхронному кэшу —
+        там кэш и есть источник истины (один процесс).
+        """
+        if not self._pg_mode():
+            return self.get_by_member_in_guild(guild_id, user_id)
+        try:
+            pool = await self._pg()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    f"SELECT {_TEAM_COLS} FROM teams "
+                    "WHERE guild_id = $1 AND $2 = ANY(members)",
+                    int(guild_id), int(user_id))
+        except Exception as exc:
+            logger.warning(
+                "membership read failed guild=%s user=%s: %s",
+                guild_id, user_id, exc)
+            raise TeamStoreError(
+                "membership_unknown",
+                "Не удалось проверить членство в команде") from exc
+
+        team_ids = {r["team_id"] for r in rows}
+        if len(team_ids) > 1:
+            logger.error(
+                "membership conflict guild=%s user=%s teams=%s",
+                guild_id, user_id, sorted(team_ids))
+            raise TeamStoreError(
+                "membership_conflict",
+                "Обнаружено дублирующее членство в командах — "
+                "требуется разбор администратором")
+
+        if not rows:
+            # PG — истина: членства нет. Вытесняем ghost-записи кэша.
+            for tid, t in list(self._teams.items()):
+                if t.guild_id == guild_id and user_id in t.members:
+                    del self._teams[tid]
+                    self._forget(tid)
+                    logger.warning(
+                        "evicted stale cache team %s (guild=%s "
+                        "user=%s): no row in PostgreSQL",
+                        tid, guild_id, user_id)
+            return None
+
+        team = self._row_to_team(rows[0])
+        self._teams[team.team_id] = team
+        self._remember(team)
+        return team
+
+    async def resolve_by_name(self, guild_id: int,
+                              team_name: str) -> Team | None:
+        """Авторитетный поиск команды по названию (PG)."""
+        if not self._pg_mode():
+            return self.get_by_name(guild_id, team_name)
+        try:
+            pool = await self._pg()
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    f"SELECT {_TEAM_COLS} FROM teams "
+                    "WHERE guild_id = $1 AND lower(team_name) = lower($2)",
+                    int(guild_id), (team_name or "").strip())
+        except Exception as exc:
+            logger.warning("team name read failed guild=%s: %s",
+                           guild_id, exc)
+            raise TeamStoreError(
+                "membership_unknown",
+                "Не удалось проверить команду") from exc
+        if row is None:
+            return None
+        team = self._row_to_team(row)
+        self._teams[team.team_id] = team
+        self._remember(team)
+        return team
+
+    async def get_captain_team(self, captain_id: int,
+                               guild_id: int | None = None
+                               ) -> Team | None:
+        """Авторитетная команда по капитану (аналог get_by_captain,
+        но читает PostgreSQL). ``guild_id`` рекомендуется передавать —
+        без него капитан может легально вести команды на разных
+        серверах; >1 команды в ОДНОМ guild — конфликт.
+        """
+        if not self._pg_mode():
+            team = self.get_by_captain(captain_id)
+            if team is None or (guild_id is not None
+                                and team.guild_id != guild_id):
+                return None
+            return team
+        try:
+            pool = await self._pg()
+            async with pool.acquire() as conn:
+                if guild_id is None:
+                    rows = await conn.fetch(
+                        f"SELECT {_TEAM_COLS} FROM teams "
+                        "WHERE captain_id = $1", int(captain_id))
+                else:
+                    rows = await conn.fetch(
+                        f"SELECT {_TEAM_COLS} FROM teams "
+                        "WHERE captain_id = $1 AND guild_id = $2",
+                        int(captain_id), int(guild_id))
+        except Exception as exc:
+            logger.warning(
+                "captain team read failed user=%s guild=%s: %s",
+                captain_id, guild_id, exc)
+            raise TeamStoreError(
+                "membership_unknown",
+                "Не удалось проверить команду") from exc
+
+        if len(rows) > 1:
+            gids = sorted({int(r["guild_id"]) for r in rows})
+            if guild_id is not None or len(gids) == 1:
+                logger.error(
+                    "captain conflict user=%s guild=%s teams=%s",
+                    captain_id, guild_id,
+                    [r["team_id"] for r in rows])
+                raise TeamStoreError(
+                    "membership_conflict",
+                    "Обнаружено дублирующее членство — "
+                    "требуется разбор администратором")
+            # Несколько команд на РАЗНЫХ серверах без guild-фильтра —
+            # легально; возвращаем первую (callers должны передавать
+            # guild_id, это зафиксировано в handoff).
+        if not rows:
+            for tid, t in list(self._teams.items()):
+                if (t.captain_id == captain_id
+                        and (guild_id is None
+                             or t.guild_id == guild_id)):
+                    del self._teams[tid]
+                    self._forget(tid)
+            return None
+        team = self._row_to_team(rows[0])
+        self._teams[team.team_id] = team
+        self._remember(team)
+        return team
+
+    # ------------------------------------------------------------------
+    # Диагностика конфликтов членства (owner/admin only, read-only)
+    # ------------------------------------------------------------------
+
+    async def diagnose_membership(self,
+                                  guild_id: int | None = None
+                                  ) -> dict[str, Any]:
+        """Read-only отчёт о конфликтах членства/состава команд.
+
+        Возвращает тот же состав полей, что и
+        ``squad_schema._audit_legacy_teams`` (отфильтрованный по
+        guild_id, если задан), плюс ``cache_ghosts`` — команды,
+        присутствующие в кэше, но отсутствующие в PostgreSQL.
+        Ничего не изменяет и не удаляет.
+        """
+        report: dict[str, Any] = {
+            "guild_id": guild_id,
+            "pg_available": self._pg_mode(),
+            "duplicate_names": [],
+            "oversized_teams": [],
+            "captain_not_member": [],
+            "multi_team_members": [],
+            "cache_ghosts": [],
+            "cache_only_memberships": [],
+            "error": None,
+        }
+        if not self._pg_mode():
+            report["error"] = "postgresql_unavailable"
+            return report
+        try:
+            from storage import squad_schema
+            pool = await self._pg()
+            async with pool.acquire() as conn:
+                audit = await squad_schema._audit_legacy_teams(
+                    conn, guild_id=guild_id)
+        except Exception as exc:
+            logger.warning("membership diagnose failed: %s", exc)
+            report["error"] = type(exc).__name__
+            return report
+        for key in ("duplicate_names", "oversized_teams",
+                    "captain_not_member", "multi_team_members"):
+            report[key] = audit.get(key, [])
+
+        # Кэш vs PG: ghost-команды и членства, которых нет в БД.
+        try:
+            pool = await self._pg()
+            async with pool.acquire() as conn:
+                pg_rows = await conn.fetch(
+                    f"SELECT {_TEAM_COLS} FROM teams")
+        except Exception as exc:
+            logger.warning("diagnose cache-diff fetch failed: %s",
+                           exc)
+            pg_rows = []
+        pg_ids = {r["team_id"] for r in pg_rows}
+        for tid, t in self._teams.items():
+            if tid not in pg_ids:
+                report["cache_ghosts"].append({
+                    "team_id": tid, "team_name": t.team_name,
+                    "guild_id": int(t.guild_id)})
+        pg_member_pairs = {
+            (int(r["guild_id"]), int(m))
+            for r in pg_rows for m in (r["members"] or [])}
+        for tid, t in self._teams.items():
+            if tid in pg_ids:
+                continue
+            for m in t.members:
+                if (int(t.guild_id), int(m)) not in pg_member_pairs:
+                    report["cache_only_memberships"].append({
+                        "team_id": tid, "user_id": int(m),
+                        "guild_id": int(t.guild_id)})
+        return report
 
     async def delete(self, team_id: str) -> bool:
         """Удалить команду (legacy API; закрывает приглашения/заявки
