@@ -1,24 +1,27 @@
-# anime_frame — статус контента (P0/P1 review)
+# anime_frame — статус контента (KZ reset)
 
-Дата: 2026-12-01 (P1, RC `062c9afd`). Ветка:
-`feat/event-anime-frame`, совместимо с integration
-`062c9afd23d35481904f687584811e107de0cfb7`.
+Дата: 2026-12-01. Ветка: `feat/event-anime-frame`.
+Каталог: `anime_frame-kz-2026-12-01.1` — 30 новых
+заданий (18 easy / 9 medium / 3 hard), Казахстан,
+14–22, Free Fire-аудитория. См. `docs/ANIME_FRAME_ACE.md`.
 
-## Вердикт: BLOCKED по контенту — ивент отключён
+## Вердикт: BLOCKED по медиа — ивент отключён
 
-**Production-пул пуст (0 enabled записей).** Запуск
-невозможен: `event_content_store.pick` отфильтровывает
-`enabled=false`, а все 150 записей каталога имеют
-`enabled=false`. Дополнительно media fail-closed:
-fixture/pending `media.frame` не резолвится в licensed-кадр.
+**Production-пул пуст (0 enabled записей).** Все 30
+записей `pending_license` + `enabled=false` + битый
+`media.frame` → `pick` возвращает None, запуск
+невозможен (двойной fail-closed). Лицензированных
+кадров нет: манифест media не ships.
 
-- `fixture_ready` (32) — тестовые SVG/PNG-иллюстрации, НЕ
-  кадры аниме → `enabled=false`, исключены из production-
-  пула (ранее были enabled — исправлено в P1).
-- `pending_license` (118) — `enabled=false` + битый
-  `media.frame` asset_id → двойной fail-closed.
-- `licensed_frame` — 0 записей: реальных кадров с
-  подтверждёнными правами не существует.
+Старый каталог (150 entries) полностью заменён —
+старые вопросы/ответы/изображения не в пуле.
+
+## Что нужно для разблокировки
+
+Лицензионный источник реальных кадров (см. ACE doc
+§3, §7) → `licensed_frame` + `enabled=true` +
+валидный asset_id в манифесте → регенерация
+`scripts/build_anime_frame_catalog.py`.
 
 ## Что нужно для разблокировки
 

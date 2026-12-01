@@ -607,14 +607,10 @@ def main() -> int:
     manifest_assets = []
     media_files: dict[str, bytes] = {}
     fixture_idx = 0
-    # Произведения, для которых рисуем fixtures: первые 8
-    # «флагманских» + ещё несколько узнаваемых — по 2-3 кадра.
-    fixture_works = {
-        'dragon-ball-z', 'one-piece', 'naruto', 'sailor-moon',
-        'spirited-away', 'your-name', 'attack-on-titan',
-        'death-note', 'demon-slayer', 'juujutsu-kaisen',
-        'my-hero-academia', 'chainsaw-man',
-    }
+    # KZ content reset: fixtures из пула убраны — реальные
+    # licensed-кадры отсутствуют, поэтому все записи
+    # pending_license и enabled=false (fail-closed).
+    fixture_works = set()
     motif_cycle = [
         ['moon', 'star'], ['sword', 'mask'], ['ball', 'book'],
         ['moon', 'sword'], ['star', 'book'], ['mask', 'ball'],
@@ -720,7 +716,7 @@ def main() -> int:
 
     catalog = {
         'schema_version': 1,
-        'content_version': 'anime_frame-2026-11-30.1',
+        'content_version': 'anime_frame-kz-2026-12-01.1',
         'locale': 'ru',
         'game': 'anime_frame',
         'media_policy': 'fail_closed_pending',
@@ -730,7 +726,7 @@ def main() -> int:
     # asset_id записей с уже существующим манифестом.
     manifest = {
         'schema_version': 1,
-        'manifest_version': 'anime_frame-assets-2026-11-30.1',
+        'manifest_version': 'anime_frame-assets-kz-2026-12-01.1',
         'note': ('Fixture SVGs are original self-made vector '
                  'illustrations for pipeline testing — they are '
                  'NOT anime frames and carry no anime copyright. '
@@ -749,8 +745,8 @@ def main() -> int:
         for e in errors[:30]:
             print(' -', e)
         return 1
-    if total != 150:
-        print(f'WARNING: entries={total} (target 150), '
+    if total != 30:
+        print(f'WARNING: entries={total} (target 30 KZ), '
               f'works={works_count}')
     playable = af.playable_entries(entries)
     print(f'works={works_count} entries={total} '
@@ -764,25 +760,43 @@ def main() -> int:
     # PNG-фикстуры с opaque-именами <sha256[:16]>.png и
     # rights{source,license}. Pending-записи ссылаются на
     # несуществующие asset_id → fail-closed при prepare.
-    built = event_media.build_manifest(
-        'anime_frame', media_files,
-        {aid: {'mime': 'image/png',
-               'source': 'project-original fixture generator '
-                         '(scripts/build_anime_frame_catalog.py)',
-               'license': 'project-original — NOT anime content',
-               'owner': 'r!z3 events'}
-         for aid in media_files})
-    for fname, blob in built['files'].items():
-        (MEDIA_DIR / fname).write_bytes(blob)
-    (MEDIA_DIR / 'manifest.json').write_text(
-        json.dumps(built['manifest'], ensure_ascii=False,
-                   indent=2) + '\n', encoding='utf-8')
+    # Content reset: старые fixture-артефакты (PNG/SVG)
+    # не переносим в новый пул — удаляем сгенерированные
+    # файлы, не входящие в новый manifest.
+    for _f in MEDIA_DIR.glob('*.png'):
+        _f.unlink()
+    for _f in ASSETS_DIR.glob('*.svg'):
+        _f.unlink()
+
+    if media_files:
+        built = event_media.build_manifest(
+            'anime_frame', media_files,
+            {aid: {'mime': 'image/png',
+                   'source': 'licensed frame pipeline '
+                             '(scripts/build_anime_frame_catalog.py)',
+                   'license': 'see rights manifest',
+                   'owner': 'r!z3 events'}
+             for aid in media_files})
+        for fname, blob in built['files'].items():
+            (MEDIA_DIR / fname).write_bytes(blob)
+        (MEDIA_DIR / 'manifest.json').write_text(
+            json.dumps(built['manifest'], ensure_ascii=False,
+                       indent=2) + '\n', encoding='utf-8')
+    else:
+        # Нет licensed-ассетов → манифест не ships: контракт
+        # требует non-empty assets, а отсутствие манифеста —
+        # честный fail-closed (resolve всегда None).
+        _mf = MEDIA_DIR / 'manifest.json'
+        if _mf.exists():
+            _mf.unlink()
+        print('no licensed assets — media manifest omitted')
 
     print(f'wrote {out}')
     print(f'wrote {CONTENT_DIR / "anime_frame_assets.json"} '
           f'({len(manifest_assets)} assets)')
-    print(f'wrote {MEDIA_DIR / "manifest.json"} '
-          f'({len(media_files)} png fixtures)')
+    if media_files:
+        print(f'wrote {MEDIA_DIR / "manifest.json"} '
+              f'({len(media_files)} png fixtures)')
     return 0
 
 

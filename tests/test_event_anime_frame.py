@@ -49,8 +49,7 @@ def _catalog():
 
 def _entry(**kw):
     data = _catalog()
-    e = next(x for x in data['entries']
-             if x['media_status'] == 'fixture_ready')
+    e = dict(data['entries'][0])
     e.update(kw)
     return e
 
@@ -193,7 +192,7 @@ def test_catalog_spec_bundled_and_validate():
     bundled = spec.catalog.bundled()
     assert bundled is not None
     assert bundled['game'] == GAME
-    assert len(bundled['entries']) == 150
+    assert len(bundled['entries']) == 30  # KZ edition
     assert spec.catalog.validate(bundled) == []
     assert spec.catalog.bundled_version()
     # pseudo-каталог как у event_content_store (без media_policy).
@@ -215,17 +214,15 @@ def test_catalog_unique_answers_across_works():
 # ---------------------------------------------------------------- media
 
 def test_media_manifest_and_resolve():
+    """KZ reset: licensed-кадров нет → манифест не ships,
+    pending media-refs не резолвятся (fail-closed)."""
     spec = _spec()
     manifest = event_media.bundled_manifest(GAME)
-    assert manifest is not None
-    assert manifest['game'] == GAME
-    assets = event_media.manifest_assets(manifest)
-    assert len(assets) == 32  # fixture PNG
+    assert manifest is None  # нет licensed assets
     entry = _entry()
     aid = entry['media']['frame']
-    ref = event_media.resolve(GAME, aid)
-    assert ref is not None and ref.mime == 'image/png'
-    assert event_media.verify_entry_assets(GAME, entry) == []
+    assert event_media.resolve(GAME, aid) is None
+    assert event_media.verify_entry_assets(GAME, entry) != []
 
 
 def test_pending_entries_fail_closed():

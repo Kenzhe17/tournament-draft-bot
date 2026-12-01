@@ -11,16 +11,21 @@ class AnimeFrameTests(unittest.TestCase):
 
     def test_catalog(self):
         self.assertEqual(af.validate_catalog(self.data), [])
-        self.assertEqual(len(self.entries), 150)
-        self.assertGreaterEqual(
-            len({e['work_id'] for e in self.entries}), 60)
+        self.assertEqual(len(self.entries), 30)  # KZ edition
+        self.assertEqual(
+            len({e['work_id'] for e in self.entries}), 30)
         # В production-пул попадают только licensed_frame:
         # fixture_ready — тестовые иллюстрации, не кадры.
         self.assertTrue(all(
             e['enabled'] == (e['media_status'] == af.MEDIA_LICENSED)
             for e in self.entries))
+        # KZ-спека: 18 easy / 9 medium / 3 hard.
+        from collections import Counter
         self.assertEqual(
-            {e['category'] for e in self.entries}, set(af.CATEGORIES))
+            Counter(e['difficulty'] for e in self.entries),
+            Counter({'easy': 18, 'medium': 9, 'hard': 3}))
+        self.assertTrue(set(af.CATEGORIES) >=
+                        {e['category'] for e in self.entries})
         self.assertEqual(
             {e['difficulty'] for e in self.entries},
             set(af.DIFFICULTIES))
@@ -79,11 +84,13 @@ class AnimeFrameTests(unittest.TestCase):
         for a in ('Твоё имя', 'Your Name', 'Kimi no Na wa',
                   '君の名は。'):
             self.assertIn(a, kn['accepted'])
-        sp = by_work['spirited-away']
-        for a in ('Унесённые призраками', 'Spirited Away',
-                  'Sen to Chihiro no Kamikakushi',
-                  '千と千尋の神隠し'):
-            self.assertIn(a, sp['accepted'])
+        ds = by_work['demon-slayer']
+        for a in ('Истребитель демонов', 'Demon Slayer',
+                  'Kimetsu no Yaiba', '鬼滅の刃', 'Демон Слейер'):
+            self.assertIn(a, ds['accepted'])
+        # Kazakh alias присутствует (One Piece → 'Бір Пис').
+        op = by_work['one-piece']
+        self.assertIn('Бір Пис', op['accepted'])
 
     def test_snapshot(self):
         entry = copy.deepcopy(self.entry)
@@ -125,10 +132,10 @@ class AnimeFrameTests(unittest.TestCase):
         self.assertFalse(any(e['id'] in playable_ids
                              for e in pending))
         # fixture_ready — тестовые иллюстрации, НЕ кадры аниме:
-        # в production-пул не входят (enabled=false).
+        # в production-пул не входят (enabled=false). В KZ
+        # каталоге fixtures нет вообще — все записи pending.
         fixtures = [e for e in self.entries
                     if e['media_status'] == af.MEDIA_FIXTURE]
-        self.assertTrue(fixtures)
         self.assertFalse(any(e['id'] in playable_ids
                              for e in fixtures))
         self.assertFalse(any(e['enabled'] for e in fixtures))

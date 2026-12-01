@@ -26,8 +26,9 @@ def _esc(s) -> str:
 
 def main() -> int:
     cat = json.loads(CATALOG.read_text(encoding='utf-8'))
-    manifest = json.loads(
-        (MEDIA / 'manifest.json').read_text(encoding='utf-8'))
+    mf = MEDIA / 'manifest.json'
+    manifest = (json.loads(mf.read_text(encoding='utf-8'))
+                if mf.is_file() else {})
     assets = manifest.get('assets') or {}
     cards = []
     for e in cat['entries']:
