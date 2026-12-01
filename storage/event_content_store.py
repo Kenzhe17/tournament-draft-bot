@@ -141,6 +141,63 @@ DDL_STATEMENTS = [
         ON event_content_reservations (expires_at)
         WHERE released = FALSE
     """,
+    # Auto Content Engine: additive versioning/anti-repeat columns.
+    """
+    ALTER TABLE event_content_entries
+        ADD COLUMN IF NOT EXISTS catalog_version TEXT NOT NULL DEFAULT ''
+    """,
+    """
+    ALTER TABLE event_content_entries
+        ADD COLUMN IF NOT EXISTS pool_status TEXT NOT NULL DEFAULT 'active'
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS event_content_catalog_versions (
+        game          TEXT NOT NULL,
+        version       TEXT NOT NULL,
+        status        TEXT NOT NULL DEFAULT 'published',
+        entry_count   INTEGER NOT NULL DEFAULT 0,
+        snapshot      JSONB NOT NULL DEFAULT '[]'::jsonb,
+        source        TEXT NOT NULL DEFAULT 'content_engine',
+        actor         TEXT,
+        created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+        published_at  TIMESTAMPTZ,
+        rolled_back_to TEXT,
+        PRIMARY KEY (game, version)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS content_engine_runs (
+        id          BIGSERIAL PRIMARY KEY,
+        game        TEXT NOT NULL,
+        run_key     TEXT NOT NULL,
+        run_date    DATE NOT NULL,
+        status      TEXT NOT NULL,
+        provider    TEXT NOT NULL DEFAULT '',
+        cost_usd    NUMERIC(12,6) NOT NULL DEFAULT 0,
+        stats       JSONB NOT NULL DEFAULT '{}'::jsonb,
+        error       TEXT,
+        started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        finished_at TIMESTAMPTZ,
+        UNIQUE (game, run_key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS content_engine_seen (
+        game          TEXT NOT NULL,
+        fingerprint   TEXT NOT NULL,
+        work_id       TEXT NOT NULL DEFAULT '',
+        entry_id      TEXT NOT NULL DEFAULT '',
+        last_event_id TEXT,
+        first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+        times_shown   INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (game, fingerprint)
+    )
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_content_engine_seen_work
+        ON content_engine_seen (game, work_id, last_seen_at DESC)
+    """,
 ]
 
 
@@ -197,6 +254,7 @@ class EventContentStore:
                     """
                         DELETE FROM event_content_entries e
                         WHERE e.game = $1
+                          AND e.pool_status = 'active'
                           AND NOT EXISTS (
                               SELECT 1 FROM event_content_reservations r
                               WHERE r.game = e.game
@@ -292,7 +350,8 @@ class EventContentStore:
         validate_catalog (payload + колонки)."""
         rows = await conn.fetch(
             "SELECT id, enabled, difficulty, category, payload "
-            "FROM event_content_entries WHERE game=$1 ORDER BY id",
+            "FROM event_content_entries "
+            "WHERE game=$1 AND pool_status='active' ORDER BY id",
             game)
         out = []
         for r in rows:
@@ -532,6 +591,289 @@ class EventContentStore:
 
     # ---------------------------------------------------- selection
 
+    async def active_entries(self, game: str) -> list[dict[str, Any]]:
+        """Активный (выбираемый) каталог игры."""
+        async with await self._acquire() as conn:
+            return await self._fetch_all_entries(conn, game)
+
+    # ------------------------------------------- Auto Content Engine
+
+    async def publish_version(self, game: str, version: str,
+                              entries: list[dict], *,
+                              source: str = "content_engine",
+                              actor: str | None = None
+                              ) -> dict[str, int]:
+        """Атомарно публикует новую версию каталога.
+
+        Текущие active-записи помечаются ``pool_status='archived'``
+        (не удаляются — rollback и аудит), новая версия становится
+        единственной выбираемой. История draws/reservations не
+        трогается; уже запущенные события хранят config-снимок.
+        """
+        from services import event_content
+        if not event_content.is_catalog_game(game):
+            raise ValueError(f"unknown game {game!r}")
+        version = str(version or "").strip()
+        if not version:
+            raise ValueError("catalog version required")
+        now = datetime.now(UTC)
+        async with await self._acquire() as conn, conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock($1)", DDL_LOCK_KEY)
+            meta = await conn.fetchrow(
+                "SELECT content_version FROM event_content_catalog "
+                "WHERE game=$1", game)
+            prev_version = str(
+                (meta or {}).get("content_version") or "") or "legacy"
+            prev_entries = await self._fetch_all_entries(conn, game)
+            self._validate_final(game, entries)
+            if prev_entries:
+                await conn.execute(
+                    """
+                    INSERT INTO event_content_catalog_versions
+                        (game, version, status, entry_count, snapshot,
+                         source, actor, created_at)
+                    VALUES ($1,$2,'archived',$3,$4::jsonb,$5,$6,$7)
+                    ON CONFLICT (game, version) DO NOTHING
+                    """, game, prev_version, len(prev_entries),
+                    json.dumps(prev_entries, ensure_ascii=False),
+                    source, actor, now)
+            await conn.execute(
+                """
+                UPDATE event_content_entries
+                SET pool_status='archived', updated_at=$2
+                WHERE game=$1 AND pool_status='active'
+                """, game, now)
+            for e in entries:
+                payload = json.dumps(e, ensure_ascii=False)
+                await conn.execute(
+                    """
+                    INSERT INTO event_content_entries
+                        (game, id, enabled, difficulty, category,
+                         payload, catalog_version, pool_status,
+                         created_at, updated_at)
+                    VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,'active',$8,$8)
+                    ON CONFLICT (game, id) DO UPDATE SET
+                        enabled=EXCLUDED.enabled,
+                        difficulty=EXCLUDED.difficulty,
+                        category=EXCLUDED.category,
+                        payload=EXCLUDED.payload,
+                        catalog_version=EXCLUDED.catalog_version,
+                        pool_status='active',
+                        updated_at=EXCLUDED.updated_at
+                    """,
+                    game, e["id"], bool(e.get("enabled", True)),
+                    e.get("difficulty", "easy"),
+                    e.get("category", ""), payload, version, now)
+            await conn.execute(
+                """
+                UPDATE event_content_catalog_versions
+                SET status='archived'
+                WHERE game=$1 AND status='published' AND version<>$2
+                """, game, version)
+            snap = json.dumps(entries, ensure_ascii=False)
+            await conn.execute(
+                """
+                INSERT INTO event_content_catalog_versions
+                    (game, version, status, entry_count, snapshot,
+                     source, actor, created_at, published_at)
+                VALUES ($1,$2,'published',$3,$4::jsonb,$5,$6,$7,$7)
+                ON CONFLICT (game, version) DO UPDATE SET
+                    status='published', entry_count=EXCLUDED.entry_count,
+                    snapshot=EXCLUDED.snapshot,
+                    source=EXCLUDED.source, actor=EXCLUDED.actor,
+                    published_at=EXCLUDED.published_at,
+                    rolled_back_to=NULL
+                """, game, version, len(entries), snap, source, actor,
+                now)
+            await conn.execute(
+                """
+                INSERT INTO event_content_catalog
+                    (game, content_version, source, entry_count,
+                     imported_at, updated_at, updated_by)
+                VALUES ($1,$2,$3,$4,now(),now(),$5)
+                ON CONFLICT (game) DO UPDATE SET
+                    content_version=EXCLUDED.content_version,
+                    source=EXCLUDED.source,
+                    entry_count=EXCLUDED.entry_count,
+                    imported_at=now(), updated_at=now(),
+                    updated_by=EXCLUDED.updated_by
+                """, game, version, source, len(entries), actor)
+        return {"version": version, "entries": len(entries),
+                "archived": len(prev_entries)}
+
+    async def activate_version(self, game: str, version: str,
+                               *, actor: str | None = None
+                               ) -> dict[str, int]:
+        """Rollback/переключение на сохранённую версию каталога."""
+        version = str(version or "").strip()
+        if not version:
+            raise ValueError("catalog version required")
+        async with await self._acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT snapshot FROM event_content_catalog_versions "
+                "WHERE game=$1 AND version=$2", game, version)
+        if not row:
+            raise ValueError(f"catalog version {version!r} not found")
+        snap = row["snapshot"]
+        if isinstance(snap, str):
+            snap = json.loads(snap)
+        entries = [dict(e) for e in snap or []]
+        now = datetime.now(UTC)
+        async with await self._acquire() as conn, conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock($1)", DDL_LOCK_KEY)
+            self._validate_final(game, entries)
+            await conn.execute(
+                """
+                UPDATE event_content_entries
+                SET pool_status='archived', updated_at=$2
+                WHERE game=$1 AND pool_status='active'
+                """, game, now)
+            for e in entries:
+                payload = json.dumps(e, ensure_ascii=False)
+                await conn.execute(
+                    """
+                    INSERT INTO event_content_entries
+                        (game, id, enabled, difficulty, category,
+                         payload, catalog_version, pool_status,
+                         created_at, updated_at)
+                    VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,'active',$8,$8)
+                    ON CONFLICT (game, id) DO UPDATE SET
+                        enabled=EXCLUDED.enabled,
+                        difficulty=EXCLUDED.difficulty,
+                        category=EXCLUDED.category,
+                        payload=EXCLUDED.payload,
+                        catalog_version=EXCLUDED.catalog_version,
+                        pool_status='active',
+                        updated_at=EXCLUDED.updated_at
+                    """,
+                    game, e["id"], bool(e.get("enabled", True)),
+                    e.get("difficulty", "easy"),
+                    e.get("category", ""), payload, version, now)
+            await conn.execute(
+                """
+                UPDATE event_content_catalog_versions
+                SET status='archived'
+                WHERE game=$1 AND status='published' AND version<>$2
+                """, game, version)
+            await conn.execute(
+                """
+                UPDATE event_content_catalog_versions
+                SET status='published', published_at=now(),
+                    rolled_back_to=NULL
+                WHERE game=$1 AND version=$2
+                """, game, version)
+            await conn.execute(
+                """
+                INSERT INTO event_content_catalog
+                    (game, content_version, source, entry_count,
+                     imported_at, updated_at, updated_by)
+                VALUES ($1,$2,'rollback',$3,now(),now(),$4)
+                ON CONFLICT (game) DO UPDATE SET
+                    content_version=EXCLUDED.content_version,
+                    source=EXCLUDED.source,
+                    entry_count=EXCLUDED.entry_count,
+                    imported_at=now(), updated_at=now(),
+                    updated_by=EXCLUDED.updated_by
+                """, game, version, len(entries), actor)
+        return {"version": version, "entries": len(entries)}
+
+    async def catalog_versions(self, game: str) -> list[dict[str, Any]]:
+        async with await self._acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT version, status, entry_count, source, actor,
+                       created_at, published_at, rolled_back_to
+                FROM event_content_catalog_versions
+                WHERE game=$1 ORDER BY created_at DESC, version DESC
+                """, game)
+        return [dict(r) for r in rows]
+
+    async def seen_entries(self, game: str, *, days: int = 30
+                           ) -> dict[str, dict[str, Any]]:
+        """fingerprint/work_id → последний показ за N дней."""
+        async with await self._acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT fingerprint, work_id, entry_id, last_event_id,
+                       last_seen_at, times_shown
+                FROM content_engine_seen
+                WHERE game=$1
+                  AND last_seen_at > now() - make_interval(days => $2)
+                """, game, int(days))
+        return {r["fingerprint"]: dict(r) for r in rows}
+
+    async def seen_work_ids(self, game: str, *, days: int = 30
+                            ) -> set[str]:
+        async with await self._acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT DISTINCT work_id FROM content_engine_seen
+                WHERE game=$1 AND work_id <> ''
+                  AND last_seen_at > now() - make_interval(days => $2)
+                """, game, int(days))
+        return {r["work_id"] for r in rows}
+
+    async def record_published(self, game: str,
+                               entries: list[dict]) -> int:
+        """Помечает опубликованные engine-записи как seen, чтобы
+        следующие циклы не переиспользовали work/fingerprint даже до
+        первого показа (anti-repeat резерва)."""
+        n = 0
+        async with await self._acquire() as conn, conn.transaction():
+            for e in entries:
+                fp = str(e.get("engine_fingerprint")
+                         or e.get("content_fingerprint") or "")
+                if not fp:
+                    continue
+                work = str(e.get("canonical_work_id")
+                           or e.get("work_id")
+                           or e.get("film_key")
+                           or e.get("character_key")
+                           or e.get("answer") or "")
+                await conn.execute(
+                    """
+                    INSERT INTO content_engine_seen
+                        (game, fingerprint, work_id, entry_id,
+                         last_event_id, first_seen_at, last_seen_at,
+                         times_shown)
+                    VALUES ($1,$2,$3,$4,'published',now(),now(),0)
+                    ON CONFLICT (game, fingerprint) DO UPDATE SET
+                        work_id=EXCLUDED.work_id,
+                        entry_id=EXCLUDED.entry_id,
+                        last_seen_at=now()
+                    """, game, fp, work, str(e.get("id") or ""))
+                n += 1
+        return n
+
+    async def _recent_seen_fps(self, conn, game: str, *,
+                               days: int = 30) -> set[str]:
+        rows = await conn.fetch(
+            """
+            SELECT fingerprint FROM content_engine_seen
+            WHERE game=$1 AND times_shown > 0
+              AND last_seen_at > now() - make_interval(days => $2)
+            """, game, int(days))
+        return {str(r["fingerprint"]) for r in rows}
+
+    @staticmethod
+    def _drop_seen(by_diff: dict[str, list[dict]],
+                   seen_fps: set[str]) -> dict[str, list[dict]]:
+        if not seen_fps:
+            return by_diff
+        out: dict[str, list[dict]] = {}
+        for d, lst in by_diff.items():
+            fresh = []
+            for e in lst:
+                fp = str(e.get("engine_fingerprint")
+                         or e.get("content_fingerprint") or "")
+                if fp and fp in seen_fps:
+                    continue
+                fresh.append(e)
+            out[d] = fresh
+        return out
+
     async def _eligible_conn(self, conn, game: str,
                              difficulties: tuple[str, ...] | None,
                              disabled_categories: set[str],
@@ -544,7 +886,7 @@ class EventContentStore:
         ``ignore_used=True`` — пул без учёта used;
         ``ignore_reserved=True`` — без учёта резерваций
         (для проверки «есть ли неиспользованные записи»)."""
-        where = ["e.game=$1", "e.enabled"]
+        where = ["e.game=$1", "e.enabled", "e.pool_status='active'"]
         args: list[Any] = [game]
         idx = 2
         if difficulties:
@@ -650,21 +992,22 @@ class EventContentStore:
             cycle = int(state["cycle_count"] or 0)
             last_id = state["last_entry_id"]
 
+            seen_fps = await self._recent_seen_fps(conn, game)
             # Полный eligible-пул без учёта used И резерваций —
             # нужен для различения «цикл исчерпан» и «все
             # неиспользованные записи временно зарезервированы».
-            all_by_diff = await self._eligible_conn(
+            all_by_diff = self._drop_seen(await self._eligible_conn(
                 conn, game, difficulties, disabled,
-                ignore_used=True, ignore_reserved=True)
+                ignore_used=True, ignore_reserved=True), seen_fps)
             all_ids = {e["id"] for lst in all_by_diff.values()
                        for e in lst}
             if not all_ids:
                 return None  # каталог пуст / всё выключено
 
-            # Доступные сейчас: eligible − used − reserved.
-            by_diff = await self._eligible_conn(
+            # Доступные сейчас: eligible − used − reserved − seen.
+            by_diff = self._drop_seen(await self._eligible_conn(
                 conn, game, difficulties, disabled,
-                used=used)
+                used=used), seen_fps)
             if not any(by_diff.values()):
                 unused = all_ids - used
                 if unused:
@@ -675,9 +1018,9 @@ class EventContentStore:
                 # Все eligible использованы → новый цикл.
                 cycle += 1
                 used = set()
-                by_diff = await self._eligible_conn(
+                by_diff = self._drop_seen(await self._eligible_conn(
                     conn, game, difficulties, disabled,
-                    used=set())
+                    used=set()), seen_fps)
                 if not any(by_diff.values()):
                     return None  # всё под резервациями и после reset
 
@@ -744,6 +1087,28 @@ class EventContentStore:
                     """, game, eid)
             if not got:
                 return None
+            fp = str(entry.get("engine_fingerprint")
+                     or entry.get("content_fingerprint") or "")
+            if fp:
+                work = str(entry.get("canonical_work_id")
+                           or entry.get("work_id")
+                           or entry.get("film_key")
+                           or entry.get("character_key")
+                           or entry.get("answer") or "")
+                await conn.execute(
+                    """
+                    INSERT INTO content_engine_seen
+                        (game, fingerprint, work_id, entry_id,
+                         last_event_id, first_seen_at, last_seen_at,
+                         times_shown)
+                    VALUES ($1,$2,$3,$4,$5,now(),now(),1)
+                    ON CONFLICT (game, fingerprint) DO UPDATE SET
+                        work_id=EXCLUDED.work_id,
+                        entry_id=EXCLUDED.entry_id,
+                        last_event_id=EXCLUDED.last_event_id,
+                        last_seen_at=now(),
+                        times_shown=content_engine_seen.times_shown + 1
+                    """, game, fp, work, str(eid), event_id)
             return dict(entry)
 
     async def release(self, game: str, entry_id: str,
