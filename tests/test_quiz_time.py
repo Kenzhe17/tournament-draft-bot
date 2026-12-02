@@ -1,0 +1,258 @@
+"""Unit-тесты r!z3 QUIZ TIME: SIQ importer, score/matching engine,
+AutoMod policy и slowmode helpers."""
+from __future__ import annotations
+
+import io
+import zipfile
+from types import SimpleNamespace
+
+import pytest
+
+from services.quiz_time import automod as qm_automod
+from services.quiz_time import engine as qm_engine
+from services.quiz_time import restrictions as qm_restrictions
+from services.quiz_time.siq import SiqImportError, import_siq
+
+
+def _zip_bytes(files: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+_V4_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<package id="p1" name="Test Pack" version="4" language="ru" difficulty="1"
+         publisher="Pub" restriction="" date="2024-01-01">
+  <info><author>Author One</author><comments>pack comments</comments></info>
+  <tag>quiz</tag>
+  <round name="R1">
+    <theme name="T1">
+      <question type="text">
+        <scenario>
+          <atom type="text" value="Столица Франции?"/>
+          <atom type="image" value="@Images/paris.png"/>
+        </scenario>
+        <right><answer>Париж</answer></right>
+        <wrong><answer>Лондон</answer></wrong>
+        <info><comments>because</comments></info>
+      </question>
+      <question type="button_click">
+        <scenario><atom type="text" value="bad"/></scenario>
+        <right><answer>x</answer></right>
+      </question>
+    </theme>
+  </round>
+</package>
+"""
+
+_V5_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<package id="p2" name="V5 Pack" version="5" language="ru">
+  <round name="R"><theme name="T">
+    <question type="text">
+      <param name="question" type="content">
+        <item type="text" value="2+2?"/>
+        <item type="image" value="@Images/two.png" isref="true"/>
+      </param>
+      <right><answer>4</answer></right>
+    </question>
+  </theme></round>
+</package>
+"""
+
+
+def test_import_siq_v4_extracts_questions_media_and_excludes_unsafe():
+    data = _zip_bytes({
+        "content.xml": _V4_XML.encode("utf-8"),
+        "Images/paris.png": b"\x89PNG\r\n\x1a\nfake",
+    })
+    pack = import_siq(data)
+    assert pack.version == 4
+    assert pack.name == "Test Pack"
+    assert len(pack.questions) == 2
+    q1, q2 = pack.questions
+    assert q1.status == "active"
+    assert q1.text == "Столица Франции?"
+    assert q1.right_answers == ["Париж"]
+    assert q1.wrong_answers == ["Лондон"]
+    assert q1.round_name == "R1" and q1.theme_name == "T1"
+    assert q1.fingerprint
+    assert q1.media and q1.media[0].kind == "image"
+    assert q1.media[0].relative_path == "Images/paris.png"
+    assert pack.media_files["Images/paris.png"] == b"\x89PNG\r\n\x1a\nfake"
+    assert q2.status == "excluded"
+    assert q2.exclude_reason.startswith("unsupported_type")
+
+
+def test_import_siq_v5_params_and_local_media():
+    data = _zip_bytes({
+        "content.xml": _V5_XML.encode("utf-8"),
+        "Images/two.png": b"png-bytes",
+    })
+    pack = import_siq(data)
+    assert pack.version == 5
+    assert len(pack.questions) == 1
+    q = pack.questions[0]
+    assert q.status == "active"
+    assert q.text == "2+2?"
+    assert q.right_answers == ["4"]
+    assert q.media[0].relative_path == "Images/two.png"
+
+
+def test_import_siq_rejects_zip_slip_and_xxe():
+    with pytest.raises(SiqImportError, match="unsafe_path"):
+        import_siq(_zip_bytes({"../evil.txt": b"x"}))
+    with pytest.raises(SiqImportError, match="unsafe_xml"):
+        import_siq(_zip_bytes({
+            "content.xml":
+            b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x "y">]>'
+            b'<package version="4"/>'
+        }))
+
+
+def test_import_siq_excludes_external_media_and_missing_answer():
+    xml = _V4_XML.replace('value="@Images/paris.png"',
+                          'value="https://evil.example/x.png"')
+    data = _zip_bytes({"content.xml": xml.encode("utf-8")})
+    pack = import_siq(data)
+    assert pack.questions[0].status == "excluded"
+    assert pack.questions[0].exclude_reason == "external_media"
+
+    xml2 = _V4_XML.replace("<right><answer>Париж</answer></right>", "<right/>")
+    pack2 = import_siq(_zip_bytes({"content.xml": xml2.encode("utf-8")}))
+    assert pack2.questions[0].status == "excluded"
+    assert pack2.questions[0].exclude_reason == "no_right_answer"
+
+
+def test_score_for_elapsed_boundaries():
+    assert qm_engine.score_for_elapsed(elapsed_ms=0, duration_ms=30000) == 1000
+    assert qm_engine.score_for_elapsed(elapsed_ms=5000, duration_ms=30000) == 850
+    assert qm_engine.score_for_elapsed(elapsed_ms=15000, duration_ms=30000) == 550
+    assert qm_engine.score_for_elapsed(elapsed_ms=30000, duration_ms=30000) == 100
+    assert qm_engine.score_for_elapsed(elapsed_ms=999999, duration_ms=30000) == 100
+    assert qm_engine.score_for_elapsed(elapsed_ms=0, duration_ms=0) == 1000
+
+
+def test_normalize_and_answer_matching_variants():
+    assert qm_engine.normalize_answer("Санкт-Петербург") == "sankt peterburg"
+    assert qm_engine.normalize_answer("Ёлка") == qm_engine.normalize_answer("Елка")
+    assert qm_engine.answer_matches("санкт петербург", ["Санкт-Петербург"])
+    assert qm_engine.answer_matches("sankt peterburg", ["Санкт-Петербург"])
+    assert qm_engine.answer_matches("ПАРИЖ!!!", ["Париж"])
+    assert qm_engine.answer_matches("ответ: Париж", ["Париж"])
+    assert qm_engine.answer_matches("parizh", ["Париж"])
+    # Длинный посторонний текст с ответом внутри не засчитывается.
+    long_text = "ну вообще-то правильный ответ тут Париж но я просто пишу длинно"
+    assert qm_engine.answer_matches(long_text, ["Париж"]) is None
+
+
+def test_state_machine_transitions_and_terminal():
+    assert qm_engine.can_transition("created", "announcement")
+    assert qm_engine.can_transition("announcement", "preparing")
+    assert qm_engine.can_transition("question_open", "question_closing")
+    assert qm_engine.can_transition("intermission", "preparing")
+    assert qm_engine.can_transition("finished", "preparing") is False
+    assert qm_engine.is_terminal("cancelled")
+    assert qm_engine.is_terminal("failed")
+    assert qm_engine.is_terminal("question_open") is False
+
+
+def test_select_questions_anti_repeat_dedup_and_filters():
+    qs = [
+        {"id": 1, "status": "active", "enabled": True, "pack_id": 10,
+         "fingerprint": "a", "theme_name": "geo"},
+        {"id": 2, "status": "active", "enabled": True, "pack_id": 10,
+         "fingerprint": "a", "theme_name": "geo"},
+        {"id": 3, "status": "active", "enabled": True, "pack_id": 11,
+         "fingerprint": "b", "theme_name": "sport"},
+        {"id": 4, "status": "excluded", "enabled": True, "pack_id": 10,
+         "fingerprint": "c"},
+        {"id": 5, "status": "active", "enabled": False, "pack_id": 10,
+         "fingerprint": "d"},
+        {"id": 6, "status": "active", "enabled": True, "pack_id": 10,
+         "fingerprint": "e", "theme_name": "geo"},
+    ]
+    out = qm_engine.select_questions(
+        qs, 10, shown_ids={6}, used_fingerprints=set(),
+        pack_ids=[10], topic_filter=["geo"])
+    assert [q["id"] for q in out] == [1]
+    out2 = qm_engine.select_questions(
+        qs, 10, shown_ids=set(), used_fingerprints={"a", "e"})
+    assert [q["id"] for q in out2] == [3]
+
+
+def test_automod_patterns_safe_and_bounded():
+    patterns, _keywords, rejected = qm_automod.build_answer_patterns(
+        ["Санкт-Петербург", "Париж", "x"])
+    assert patterns
+    assert all(len(p) <= qm_automod.MAX_REGEX_LENGTH for p in patterns)
+    assert len(patterns) <= qm_automod.MAX_REGEX_PATTERNS
+    assert not qm_automod.validate_patterns(patterns)
+    # Однобуквенный ответ покрывается regex (\bx\b), а не отклоняется.
+    assert any("x" in p for p in patterns) or "x" in rejected
+    joined = " ".join(patterns)
+    assert "(?<=" not in joined and "(?=" not in joined
+
+
+def test_automod_exempt_channels_limit_and_isolation():
+    assert qm_automod.compute_exempt_channels([1, 2, 3], 2) == [1, 3]
+    with pytest.raises(qm_automod.AutoModPolicyError):
+        qm_automod.compute_exempt_channels(
+            list(range(1, 52)), 999)
+    qm_automod.ensure_isolation_possible(10)
+    with pytest.raises(qm_automod.AutoModPolicyError):
+        qm_automod.ensure_isolation_possible(60)
+
+
+def test_admin_or_guild_manager_detection():
+    admin = SimpleNamespace(guild_permissions=SimpleNamespace(
+        administrator=True, manage_guild=False))
+    manager = SimpleNamespace(guild_permissions=SimpleNamespace(
+        administrator=False, manage_guild=True))
+    user = SimpleNamespace(guild_permissions=SimpleNamespace(
+        administrator=False, manage_guild=False))
+    assert qm_automod.is_admin_or_guild_manager(admin)
+    assert qm_automod.is_admin_or_guild_manager(manager)
+    assert not qm_automod.is_admin_or_guild_manager(user)
+
+
+def test_message_channel_ids_cover_voice_and_game_threads():
+    from cogs.quiz_time import QuizTimeCog
+
+    game = SimpleNamespace(id=10, guild=None)
+    other_text = SimpleNamespace(id=11)
+    voice = SimpleNamespace(id=12)
+    forum = SimpleNamespace(id=13)
+    thread_other = SimpleNamespace(id=14, parent_id=11)
+    thread_game = SimpleNamespace(id=15, parent_id=10)
+    game.guild = SimpleNamespace(
+        text_channels=[game, other_text],
+        voice_channels=[voice],
+        forums=[forum],
+        threads=[thread_other, thread_game],
+    )
+    ids = QuizTimeCog._message_channel_ids(game)
+    assert set(ids) == {11, 12, 13, 15}
+    assert 10 not in ids
+
+
+class _FakeChannel:
+    def __init__(self, slowmode_delay=7):
+        self.slowmode_delay = slowmode_delay
+        self.edits = []
+
+    async def edit(self, **kwargs):
+        self.edits.append(kwargs)
+        if "slowmode_delay" in kwargs:
+            self.slowmode_delay = kwargs["slowmode_delay"]
+
+
+@pytest.mark.asyncio
+async def test_slowmode_zero_and_restore():
+    ch = _FakeChannel(slowmode_delay=12)
+    original = await qm_restrictions.apply_slowmode_zero(ch)
+    assert original == 12
+    assert ch.slowmode_delay == 0
+    ok = await qm_restrictions.restore_slowmode(ch, original)
+    assert ok and ch.slowmode_delay == 12

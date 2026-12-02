@@ -1,0 +1,207 @@
+# ruff: noqa: BLE001, S110
+"""Quiz Chat Control — permission overwrite ledger + slowmode helpers.
+
+После правильного ответа обычного игрока ему ставится
+``send_messages=False`` overwrite в игровом канале до конца вопроса.
+Все операции идут через ``quiz_restrictions`` ledger: pending_apply →
+active → pending_release → released|conflict. Снимаем ТОЛЬКО то, что
+поставили мы; чужие изменения модераторов не перезаписываем.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import discord
+
+from storage.quiz_time_store import quiz_time_store
+
+logger = logging.getLogger(__name__)
+
+
+class RestrictionManager:
+    """Apply/release per-user channel send restriction for one session."""
+
+    def __init__(self, channel: discord.TextChannel | discord.Thread) -> None:
+        self.channel = channel
+
+    async def _member_overwrite(self, member: discord.Member
+                                ) -> discord.PermissionOverwrite | None:
+        try:
+            ow = self.channel.overwrites_for(member)
+            return ow if not ow.is_empty() else None
+        except Exception:
+            return None
+
+    async def apply(self, *, guild_id: int, user_id: int,
+                    session_id: str, round_id: str,
+                    release_after) -> dict[str, Any]:
+        """Поставить send_messages=False, сохранив ledger-запись.
+
+        Возвращает dict с restriction_id и исходным overwrite (или None).
+        """
+        member = self.channel.guild.get_member(user_id)
+        if member is None:
+            try:
+                member = await self.channel.guild.fetch_member(user_id)
+            except Exception:
+                member = None
+        if member is None:
+            return {"ok": False, "reason": "member_not_found"}
+
+        existing = await self._member_overwrite(member)
+        original_send = None
+        if existing is not None:
+            original_send = existing.send_messages  # True/False/None
+
+        rid = await quiz_time_store.add_restriction(
+            guild_id=guild_id, channel_id=self.channel.id, user_id=user_id,
+            session_id=session_id, round_id=round_id,
+            original_send_messages=original_send,
+            release_after=release_after,
+        )
+
+        # Сохраняем полную копию overwrite, чтобы вернуть ровно её,
+        # а не перезаписывать весь объект старыми правами.
+        try:
+            new_ow = discord.PermissionOverwrite()
+            if existing is not None:
+                # Копируем все выставленные значения.
+                for name in discord.PermissionOverwrite.VALID_NAMES:
+                    val = getattr(existing, name, None)
+                    if val is not None:
+                        setattr(new_ow, name, val)
+            new_ow.send_messages = False
+            await self.channel.set_permissions(
+                member, overwrite=new_ow,
+                reason=f"Quiz Time restrict {session_id[:8]} round {round_id[:8]}")
+            await quiz_time_store.mark_restriction_applied(rid)
+            return {"ok": True, "restriction_id": rid,
+                    "original_send_messages": original_send,
+                    "had_overwrite": existing is not None}
+        except discord.Forbidden:
+            await quiz_time_store.mark_restriction_failed(rid, "forbidden")
+            return {"ok": False, "reason": "forbidden", "restriction_id": rid}
+        except discord.HTTPException as e:
+            await quiz_time_store.mark_restriction_failed(rid, str(e)[:300])
+            return {"ok": False, "reason": "http", "restriction_id": rid}
+        except Exception as e:
+            await quiz_time_store.mark_restriction_failed(rid, repr(e)[:300])
+            return {"ok": False, "reason": "error", "restriction_id": rid}
+
+    async def release_one(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Снять одно ограничение. Не трогаем чужие overwrite."""
+        guild = self.channel.guild
+        member = guild.get_member(int(row["user_id"]))
+        if member is None:
+            try:
+                member = await guild.fetch_member(int(row["user_id"]))
+            except Exception:
+                member = None
+        if member is None:
+            await quiz_time_store.mark_restriction_released(
+                int(row["id"]), conflict="member_left")
+            return {"ok": True, "released": False, "reason": "member_left"}
+
+        try:
+            current = await self._member_overwrite(member)
+            cur_send = current.send_messages if current is not None else None
+            applied = row.get("applied_send_messages")
+            # Если модератор поменял send_messages после нас — конфликт,
+            # не перезаписываем его решение.
+            if applied is not None and cur_send is not None and cur_send != applied:
+                await quiz_time_store.mark_restriction_released(
+                    int(row["id"]),
+                    conflict=f"moderator_changed_send:{cur_send}")
+                return {"ok": True, "released": False, "reason": "conflict"}
+
+            original = row.get("original_send_messages")
+            if original is None and current is None:
+                # Уже нет overwrite — снимать нечего.
+                await quiz_time_store.mark_restriction_released(int(row["id"]))
+                return {"ok": True, "released": True}
+
+            new_ow = discord.PermissionOverwrite()
+            if current is not None:
+                for name in discord.PermissionOverwrite.VALID_NAMES:
+                    val = getattr(current, name, None)
+                    if val is not None:
+                        setattr(new_ow, name, val)
+            # Восстанавливаем только send_messages; остальные поля текущие.
+            if original is None:
+                # Наследование: убираем send_messages из overwrite.
+                try:
+                    delattr(new_ow, "send_messages")
+                except Exception:
+                    pass
+                new_ow.send_messages = None  # type: ignore[attr-defined]
+            else:
+                new_ow.send_messages = bool(original)
+
+            if new_ow.is_empty():
+                await self.channel.set_permissions(member, overwrite=None,
+                                                    reason="Quiz Time release")
+            else:
+                await self.channel.set_permissions(member, overwrite=new_ow,
+                                                    reason="Quiz Time release")
+            await quiz_time_store.mark_restriction_released(int(row["id"]))
+            return {"ok": True, "released": True}
+        except discord.Forbidden:
+            await quiz_time_store.mark_restriction_failed(
+                int(row["id"]), "release_forbidden")
+            return {"ok": False, "reason": "forbidden"}
+        except Exception as e:
+            await quiz_time_store.mark_restriction_failed(
+                int(row["id"]), repr(e)[:300])
+            return {"ok": False, "reason": "error"}
+
+    async def release_all(self, session_id: str | None = None,
+                          round_id: str | None = None) -> dict[str, int]:
+        rows = await quiz_time_store.pending_release_restrictions(
+            session_id=session_id, round_id=round_id)
+        stats = {"released": 0, "conflict": 0, "failed": 0, "member_left": 0}
+        for row in rows:
+            try:
+                res = await self.release_one(row)
+                if res.get("released"):
+                    stats["released"] += 1
+                elif res.get("reason") == "conflict":
+                    stats["conflict"] += 1
+                elif res.get("reason") == "member_left":
+                    stats["member_left"] += 1
+                else:
+                    stats["failed"] += 1
+            except Exception:
+                logger.exception("quiz restriction release failed id=%s",
+                                 row.get("id"))
+                stats["failed"] += 1
+        return stats
+
+
+async def apply_slowmode_zero(channel: discord.TextChannel) -> int | None:
+    """Сохранить текущий slowmode и поставить 0. Возвращает оригинал."""
+    original = int(getattr(channel, "slowmode_delay", 0) or 0)
+    if original != 0:
+        try:
+            await channel.edit(slowmode_delay=0,
+                               reason="Quiz Time question open")
+        except Exception:
+            logger.exception("quiz slowmode zero failed channel=%s",
+                             channel.id)
+            return None
+    return original
+
+
+async def restore_slowmode(channel: discord.TextChannel,
+                           original: int | None) -> bool:
+    if original is None:
+        return False
+    try:
+        await channel.edit(slowmode_delay=int(original),
+                           reason="Quiz Time restore")
+        return True
+    except Exception:
+        logger.exception("quiz slowmode restore failed channel=%s",
+                         channel.id)
+        return False

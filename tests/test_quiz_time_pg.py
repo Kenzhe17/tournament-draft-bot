@@ -1,0 +1,191 @@
+"""PG-интеграция Quiz Time store: импорт пакета, anti-repeat,
+идемпотентные ответы/награды, restriction ledger, automod state."""
+from __future__ import annotations
+
+import contextlib
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+import storage.db as dbmod
+from storage.quiz_time_store import QuizTimeStore
+
+
+@pytest.fixture(scope="module")
+def pg_uri(tmp_path_factory):
+    pgdata = tmp_path_factory.mktemp("pgdata_quiz_time")
+    srv = pgserver.get_server(str(pgdata))
+    return srv.get_uri()
+
+
+@pytest_asyncio.fixture
+async def store(pg_uri):
+    pool = await asyncpg.create_pool(pg_uri, min_size=1, max_size=4)
+    prev_url = dbmod.DATABASE_URL
+    prev_pool = dbmod._pool
+    dbmod.DATABASE_URL = pg_uri
+    dbmod._pool = pool
+    s = QuizTimeStore()
+    async with pool.acquire() as conn:
+        await conn.execute(QuizTimeStore.__init__.__globals__ and __import__(
+            "storage.quiz_time_store", fromlist=["DDL"]).DDL)
+        for t in (
+            "quiz_answers", "quiz_rounds", "quiz_sessions",
+            "quiz_restrictions", "quiz_automod_state",
+            "quiz_question_history", "quiz_player_stats",
+            "quiz_reward_ledger", "quiz_questions", "quiz_packs"):
+            with contextlib.suppress(Exception):
+                await conn.execute(f"DELETE FROM {t}")
+    try:
+        yield s
+    finally:
+        dbmod.DATABASE_URL = prev_url
+        dbmod._pool = prev_pool
+        await pool.close()
+
+
+def _pack():
+    q = SimpleNamespace(
+        ordinal=1, round_name="R", theme_name="T", question_type="text",
+        text="2+2?", right_answers=["4"], wrong_answers=["5"],
+        cost=None, comments="", showman_comments="", sources=[],
+        media=[], fingerprint="fp1", image_phash=None,
+        status="active", exclude_reason=None)
+    return SimpleNamespace(
+        name="PG Pack", version=4, package_id="pg", language="ru",
+        difficulty=None, publisher="", restriction="", date="",
+        authors=[], sources=[], comments="", tags=[],
+        questions=[q], media_files={}, zip_sha256="sha", zip_size=1,
+        warnings=[])
+
+
+@pytest.mark.asyncio
+async def test_pack_import_candidate_and_history(store):
+    pack_id = await store.import_pack(
+        _pack(), guild_id=1, zip_path="p.zip", media_dir="m")
+    assert pack_id > 0
+    packs = await store.list_packs(guild_id=1)
+    assert packs and packs[0]["name"] == "PG Pack"
+
+    qs = await store.list_questions(pack_id)
+    assert len(qs) == 1 and qs[0]["status"] == "active"
+
+    # Кандидаты только из approved-пакетов.
+    assert await store.candidate_questions(1) == []
+    await store.set_pack_status(pack_id, "approved")
+    candidates = await store.candidate_questions(1)
+    assert candidates and candidates[0]["id"] == qs[0]["id"]
+
+    sid = str(uuid4())
+    rid = str(uuid4())
+    await store.create_session(
+        session_id=sid, guild_id=1, channel_id=10, owner_id=99,
+        config={"question_seconds": 30}, pack_ids=[pack_id],
+        topic_filter=[], question_count=1, prize_pool=300)
+    await store.create_round(
+        round_id=rid, session_id=sid, seq=1,
+        question_id=qs[0]["id"])
+    await store.mark_question_shown(qs[0]["id"], sid, rid)
+
+    shown = await store.recently_shown_question_ids(days=30)
+    assert qs[0]["id"] in shown
+    rounds = await store.session_rounds(sid)
+    assert rounds and str(rounds[0]["id"]) == rid
+
+
+@pytest.mark.asyncio
+async def test_answers_idempotent_scores_rewards_restrictions(store):
+    pack_id = await store.import_pack(
+        _pack(), guild_id=2, zip_path="p2.zip", media_dir="m2")
+    await store.set_pack_status(pack_id, "approved")
+    q = (await store.list_questions(pack_id))[0]
+    sid = str(uuid4())
+    rid = str(uuid4())
+    await store.create_session(
+        session_id=sid, guild_id=2, channel_id=20, owner_id=98,
+        config={}, pack_ids=[pack_id], topic_filter=[],
+        question_count=1, prize_pool=300)
+    await store.create_round(
+        round_id=rid, session_id=sid, seq=1, question_id=q["id"])
+
+    a1 = await store.record_answer(
+        session_id=sid, round_id=rid, user_id=1001,
+        answer_source="automod", score=900, elapsed_ms=3000,
+        matched_answer="4")
+    assert a1 is not None
+    # Повторное событие того же игрока не даёт вторую запись/очки.
+    a1_dup = await store.record_answer(
+        session_id=sid, round_id=rid, user_id=1001,
+        answer_source="automod", score=900, elapsed_ms=3000,
+        matched_answer="4")
+    assert a1_dup is None
+    a2 = await store.record_answer(
+        session_id=sid, round_id=rid, user_id=1002,
+        answer_source="admin", score=700, elapsed_ms=9000,
+        matched_answer="4")
+    assert a2 is not None
+
+    answers = await store.answers_for_round(rid)
+    assert [a["user_id"] for a in answers] == [1001, 1002]
+    scores = await store.session_scores(sid)
+    assert scores[0]["user_id"] == 1001
+    assert scores[0]["total_score"] == 900
+
+    # Reward ledger: grant_key PK, claim lease, complete once.
+    key = f"quiz:{sid}:1001"
+    r1 = await store.record_reward(
+        grant_key=key, session_id=sid, guild_id=2, user_id=1001,
+        amount=150, rank=1)
+    assert r1 and r1["status"] == "pending"
+    r2 = await store.record_reward(
+        grant_key=key, session_id=sid, guild_id=2, user_id=1001,
+        amount=999, rank=1)
+    assert r2["amount"] == 150  # конфликт не перезаписывает
+
+    claimed = await store.claim_reward(key, lease_seconds=60)
+    assert claimed and claimed["attempts"] == 1
+    assert await store.claim_reward(key, lease_seconds=60) is None
+    assert await store.complete_reward(key, attempts=1)
+    assert not await store.complete_reward(key, attempts=1)
+
+    # Restrictions ledger lifecycle.
+    release_at = datetime.now(UTC) + timedelta(seconds=30)
+    rid_row = await store.add_restriction(
+        guild_id=2, channel_id=20, user_id=1001, session_id=sid,
+        round_id=rid, original_send_messages=None,
+        release_after=release_at)
+    assert rid_row > 0
+    await store.mark_restriction_applied(rid_row)
+    pending = await store.pending_release_restrictions(session_id=sid)
+    assert any(r["id"] == rid_row for r in pending)
+    await store.mark_restriction_released(rid_row)
+    assert not any(r["id"] == rid_row
+                   for r in await store.pending_release_restrictions())
+
+    # AutoMod state + player stats + public lists.
+    st = await store.upsert_automod_state(
+        session_id=sid, round_id=rid, guild_id=2, channel_id=20,
+        rule_id=555, generation=1, patterns=["(?i)\\b4\\b"],
+        status="active")
+    assert st > 0
+    await store.update_automod_state(st, status="disabled")
+    assert await store.active_automod_states(guild_id=2) == []
+
+    await store.upsert_player_stats(2, 1001, 900, 1, 3000, False)
+    await store.upsert_player_stats(2, 1001, 100, 1, 5000, False)
+    stats = await store.player_stats(2, 1001)
+    assert stats["total_score"] == 1000
+    assert stats["correct_count"] == 2
+    top = await store.top_players(2, limit=5)
+    assert top and top[0]["user_id"] == 1001
+
+    await store.update_session(sid, state="finished",
+                               finished_at=datetime.now(UTC))
+    recent = await store.recent_sessions(2, limit=5)
+    assert recent and str(recent[0]["id"]) == sid
