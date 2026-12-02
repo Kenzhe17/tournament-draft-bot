@@ -11,6 +11,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from storage.user_balance_store import user_balance_store
+from services import game_sessions
 from utils.embeds import replace_emojis
 from config import get_emoji
 
@@ -33,22 +34,42 @@ def get_user_lock(guild_id: int, user_id: int) -> asyncio.Lock:
 class HighLowView(discord.ui.View):
     """View для игры High-Low."""
 
-    def __init__(self, guild_id: int, user_id: int, bet: int):
+    def __init__(self, guild_id: int, user_id: int, bet: int, session_id: str = None):
         super().__init__(timeout=60)
         self.guild_id = guild_id
         self.user_id = user_id
         self.bet = bet
+        self.session_id = session_id
         self.current_number = random.randint(1, 100)
         self.round = 1
         self.max_rounds = 5
         self.wins = 0
         self.game_over = False
 
+    def _sync_cancel_label(self) -> None:
+        """После первого значимого действия «Отмена» становится «Сдаться»."""
+        for item in self.children:
+            if isinstance(item, HighLowCancelButton):
+                item.label = "Сдаться" if self.round > 1 else "Отмена"
+
     async def on_timeout(self) -> None:
-        """Вернуть ставку, если игра не завершена."""
+        """Тайм-аут = поражение (ставка не возвращается)."""
         if self.game_over:
             return
-        self.game_over = True  # до возврата — защита от двойного refund
+        self.game_over = True  # до settle — защита от двойного расчёта
+        if self.session_id:
+            try:
+                settled = await game_sessions.finish_session(
+                    self.session_id, result="timeout", reason="timeout"
+                )
+                if settled:
+                    from services.game_stats import record_game
+                    await record_game(self.guild_id, "high_low", self.bet, 0)
+                logger.info(f"HighLow timeout: forfeit session {self.session_id}")
+            except Exception as e:
+                logger.error(f"HighLow on_timeout settle failed: {e}")
+            return
+        # Legacy-режим без durable-сессии: сохранить старое поведение.
         try:
             lock = get_user_lock(self.guild_id, self.user_id)
             async with lock:
@@ -79,7 +100,7 @@ class HighLowView(discord.ui.View):
             )
             embed.add_field(
                 name=f"  Правила",
-                value="Угадайте будет следующее число выше или ниже текущего. Каждая правильная догадка увеличивает множитель на 1.3x!",
+                value="Угадайте будет следующее число выше или ниже текущего. Каждая правильная догадка увеличивает множитель на 1.3x! Отмена возможна только до первого хода — затем это сдача (ставка проигрывается). Тайм-аут — поражение.",
                 inline=False
             )
 
@@ -116,6 +137,25 @@ class HighLowView(discord.ui.View):
             # Defer interaction
             await interaction.response.defer()
 
+            # Зафиксировать действие в durable-сессии (commitment point).
+            if self.session_id:
+                try:
+                    recorded = await game_sessions.record_attempt(self.session_id)
+                except Exception as e:
+                    self._resolving = False
+                    logger.error(f"HighLow record_attempt failed: {e}")
+                    await interaction.followup.send(
+                        "Ошибка сохранения игры. Попробуйте ещё раз.",
+                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                    return
+                if recorded is None:
+                    self._resolving = False
+                    self.game_over = True
+                    await interaction.followup.send(
+                        "Игра уже завершена.",
+                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                    return
+
             # Сгенерировать следующее число
             next_number = random.randint(1, 100)
 
@@ -139,10 +179,15 @@ class HighLowView(discord.ui.View):
             # Обновить текущее число
             self.current_number = next_number
             self.round += 1
+            self._sync_cancel_label()
 
             # Проверить конец игры
             if self.game_over:
                 # Проигрыш
+                if self.session_id:
+                    await game_sessions.finish_session(
+                        self.session_id, result="lost", reason="round_lost",
+                    )
                 from services.game_stats import record_game
                 await record_game(self.guild_id, "high_low", self.bet, 0)
                 result_embed = self.create_embed("lost")
@@ -154,13 +199,24 @@ class HighLowView(discord.ui.View):
                 self.game_over = True
                 final_prize = int(self.bet * (1.3 ** self.wins))
 
-                lock = get_user_lock(self.guild_id, self.user_id)
-                async with lock:
-                    await user_balance_store.add_balance(
-                        self.guild_id,
-                        self.user_id,
-                        final_prize
+                if self.session_id:
+                    settled = await game_sessions.finish_session(
+                        self.session_id,
+                        result="won", credit_amount=final_prize, reason="win",
                     )
+                    if not settled:
+                        await interaction.followup.send(
+                            "Игра уже завершена.",
+                            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                        return
+                else:
+                    lock = get_user_lock(self.guild_id, self.user_id)
+                    async with lock:
+                        await user_balance_store.add_balance(
+                            self.guild_id,
+                            self.user_id,
+                            final_prize
+                        )
                 from services.game_stats import record_game
                 await record_game(self.guild_id, "high_low", self.bet, final_prize)
 
@@ -230,8 +286,34 @@ class HighLowCancelButton(discord.ui.Button):
             await interaction.response.send_message("Игра уже завершена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        self.game_view.game_over = True  # до возврата — защита от гонки с on_timeout
-        # Вернуть ставку
+        self.game_view.game_over = True  # до расчёта — защита от гонки с on_timeout/guess
+
+        if self.game_view.session_id:
+            # До первого действия — полный возврат; после — сдача = поражение.
+            try:
+                refunded = await game_sessions.refund_if_uncommitted(
+                    self.game_view.session_id
+                )
+            except Exception as e:
+                refunded = False
+                logger.error(f"HighLow cancel refund failed: {e}")
+            if refunded:
+                await interaction.response.edit_message( view=text_card("Игра отменена. Ставка возвращена."), allowed_mentions=discord.AllowedMentions.none())
+                return
+            try:
+                settled = await game_sessions.finish_session(
+                    self.game_view.session_id, result="surrendered", reason="surrender",
+                )
+            except Exception as e:
+                settled = False
+                logger.error(f"HighLow surrender settle failed: {e}")
+            if settled:
+                from services.game_stats import record_game
+                await record_game(self.game_view.guild_id, "high_low", self.game_view.bet, 0)
+            await interaction.response.edit_message( view=text_card("Вы сдались. Ставка проиграна."), allowed_mentions=discord.AllowedMentions.none())
+            return
+
+        # Legacy-режим без durable-сессии.
         lock = get_user_lock(self.game_view.guild_id, self.game_view.user_id)
         async with lock:
             await user_balance_store.add_balance(
@@ -264,35 +346,32 @@ class HighLowPlayAgainButton(discord.ui.Button):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        # Проверить баланс
-        balance = await user_balance_store.get_balance(guild_id, user_id)
-        if balance < self.bet:
-            await interaction.response.send_message(
-                f"Недостаточно монет. У вас: {balance}",
-                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        start = await game_sessions.start_paid_session(
+            guild_id=guild_id, user_id=user_id,
+            game_id="high_low", bet=self.bet,
+        )
+        if not start.ok:
             self._activated = False
+            if start.error == "insufficient":
+                balance = await user_balance_store.get_balance(guild_id, user_id)
+                msg = f"Недостаточно монет. У вас: {balance}"
+            elif start.error == "disabled":
+                msg = "Игра временно отключена."
+            elif start.error == "already_active":
+                msg = "У вас уже есть активная игра. Завершите её."
+            else:
+                msg = "Не удалось начать игру. Попробуйте позже."
+            await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Списать ставку
-        lock = get_user_lock(guild_id, user_id)
-        async with lock:
-            balance = await user_balance_store.get_balance(guild_id, user_id)
-            if balance < self.bet:
-                await interaction.response.send_message(
-                    f"Недостаточно монет. У вас: {balance}",
-                    ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                self._activated = False
-                return
-
-            await user_balance_store.subtract_balance(guild_id, user_id, self.bet)
-
         # Создать игру
-        game_view = HighLowView(guild_id, user_id, self.bet)
+        game_view = HighLowView(guild_id, user_id, self.bet, session_id=start.session_id)
 
         # Добавить кнопки
         game_view.add_item(HighLowHigherButton(game_view))
         game_view.add_item(HighLowLowerButton(game_view))
         game_view.add_item(HighLowCancelButton(game_view))
+        game_view._sync_cancel_label()
 
         embed = game_view.create_embed("playing")
         await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
@@ -309,6 +388,11 @@ class HighLowCog(commands.Cog):
 
     async def cog_load(self) -> None:
         bind_commands(games_group, self, ["high_low"])
+        try:
+            await game_sessions.ensure_schema()
+            await game_sessions.sweep_stale_sessions()
+        except Exception as e:
+            logger.error(f"game_sessions init failed: {e}")
 
     @games_group.command(name="high_low", description="Угадай выше или ниже (множитель до 3.7x)")
     @app_commands.describe(bet="Ставка в монетах (10-10,000)")
@@ -328,35 +412,31 @@ class HighLowCog(commands.Cog):
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Проверить баланс
-        balance = await user_balance_store.get_balance(guild_id, user_id)
-        if balance < bet:
-            await interaction.response.send_message(
-                f"Недостаточно монет. У вас: {balance}",
-                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            self._activated = False
+        start = await game_sessions.start_paid_session(
+            guild_id=guild_id, user_id=user_id,
+            game_id="high_low", bet=bet,
+        )
+        if not start.ok:
+            if start.error == "insufficient":
+                balance = await user_balance_store.get_balance(guild_id, user_id)
+                msg = f"Недостаточно монет. У вас: {balance}"
+            elif start.error == "disabled":
+                msg = "Игра временно отключена."
+            elif start.error == "already_active":
+                msg = "У вас уже есть активная игра. Завершите её."
+            else:
+                msg = "Не удалось начать игру. Попробуйте позже."
+            await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Списать ставку
-        lock = get_user_lock(guild_id, user_id)
-        async with lock:
-            balance = await user_balance_store.get_balance(guild_id, user_id)
-            if balance < bet:
-                await interaction.response.send_message(
-                    f"Недостаточно монет. У вас: {balance}",
-                    ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                self._activated = False
-                return
-
-            await user_balance_store.subtract_balance(guild_id, user_id, bet)
-
         # Создать игру
-        game_view = HighLowView(guild_id, user_id, bet)
+        game_view = HighLowView(guild_id, user_id, bet, session_id=start.session_id)
 
         # Добавить кнопки
         game_view.add_item(HighLowHigherButton(game_view))
         game_view.add_item(HighLowLowerButton(game_view))
         game_view.add_item(HighLowCancelButton(game_view))
+        game_view._sync_cancel_label()
 
         embed = game_view.create_embed("playing")
         await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
