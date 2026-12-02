@@ -646,7 +646,14 @@ class QuizTimeStore:
                             user_id: int, answer_source: str,
                             score: int, elapsed_ms: int,
                             matched_answer: str) -> dict[str, Any] | None:
-        """Атомарно сохранить правильный ответ. None — уже был/не уникален."""
+        """Атомарно сохранить правильный ответ. None — дубликат/фенсинг.
+
+        Settlement атомарен с состоянием раунда: ответ принимается только
+        если сессия активна, раунд в ``question_open``, дедлайн не прошёл,
+        раунд не аннулирован (state != cancelled) и закрытие не началось.
+        Это отсекает ответы после pause/stop/cancel и после дедлайна даже
+        при гонке gateway-событий с cleanup.
+        """
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
@@ -655,7 +662,20 @@ class QuizTimeStore:
                 INSERT INTO quiz_answers
                     (session_id, round_id, user_id, answer_source,
                      score, elapsed_ms, matched_answer)
-                VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7)
+                SELECT $1::uuid,$2::uuid,$3,$4,$5,$6,$7
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM quiz_rounds r
+                    JOIN quiz_sessions s ON s.id = r.session_id
+                    WHERE r.id = $2::uuid
+                      AND r.session_id = $1::uuid
+                      AND r.state = 'question_open'
+                      AND r.deadline_at IS NOT NULL
+                      AND r.deadline_at > now()
+                      AND r.closed_at IS NULL
+                      AND r.automod_generation > 0
+                      AND s.state NOT IN ('finished','cancelled','failed')
+                )
                 ON CONFLICT (session_id, round_id, user_id) DO NOTHING
                 RETURNING *
                 """,
@@ -773,7 +793,7 @@ class QuizTimeStore:
             await conn.execute(
                 """
                 UPDATE quiz_restrictions
-                SET status='conflict', conflict_note=$2, updated_at=now()
+                SET status='failed', conflict_note=$2, updated_at=now()
                 WHERE id=$1
                 """,
                 restriction_id, note[:500],
@@ -790,7 +810,7 @@ class QuizTimeStore:
                     """
                     SELECT * FROM quiz_restrictions
                     WHERE session_id=$1::uuid
-                      AND status IN ('pending_apply','active','pending_release')
+                      AND status IN ('pending_apply','active','pending_release','failed')
                     ORDER BY id
                     """,
                     session_id)
@@ -799,7 +819,7 @@ class QuizTimeStore:
                     """
                     SELECT * FROM quiz_restrictions
                     WHERE round_id=$1::uuid
-                      AND status IN ('pending_apply','active','pending_release')
+                      AND status IN ('pending_apply','active','pending_release','failed')
                     ORDER BY id
                     """,
                     round_id)
@@ -807,7 +827,7 @@ class QuizTimeStore:
                 rows = await conn.fetch(
                     """
                     SELECT * FROM quiz_restrictions
-                    WHERE status IN ('pending_apply','active','pending_release')
+                    WHERE status IN ('pending_apply','active','pending_release','failed')
                     ORDER BY id LIMIT 500
                     """)
             return [dict(r) for r in rows]
@@ -842,7 +862,7 @@ class QuizTimeStore:
             rows = await conn.fetch(
                 """
                 SELECT * FROM quiz_restrictions
-                WHERE status IN ('active','pending_apply')
+                WHERE status IN ('active','pending_apply','failed')
                   AND release_after IS NOT NULL
                   AND release_after < now() - interval '2 minutes'
                 ORDER BY release_after LIMIT $1

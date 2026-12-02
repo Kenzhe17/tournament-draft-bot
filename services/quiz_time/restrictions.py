@@ -10,6 +10,7 @@ active → pending_release → released|conflict. Снимаем ТОЛЬКО т
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -19,6 +20,15 @@ import discord
 from storage.quiz_time_store import quiz_time_store
 
 logger = logging.getLogger(__name__)
+
+# Per-member serialization: apply/release/watchdog для одного
+# (channel_id, user_id) не должны пересекаться — иначе поздний apply может
+# перезаписать уже снятое ограничение или наоборот.
+_MEMBER_LOCKS: dict[tuple[int, int], asyncio.Lock] = {}
+
+
+def _member_lock(channel_id: int, user_id: int) -> asyncio.Lock:
+    return _MEMBER_LOCKS.setdefault((channel_id, user_id), asyncio.Lock())
 
 
 class RestrictionManager:
@@ -38,6 +48,19 @@ class RestrictionManager:
     async def apply(self, *, guild_id: int, user_id: int,
                     session_id: str, round_id: str,
                     release_after) -> dict[str, Any]:
+        """Поставить send_messages=False, сохранив ledger-запись.
+
+        Сериализуется per-member с release_one/watchdog, чтобы поздний apply
+        не мог перезаписать уже снятое ограничение (и наоборот).
+        """
+        async with _member_lock(self.channel.id, user_id):
+            return await self._apply_locked(
+                guild_id=guild_id, user_id=user_id, session_id=session_id,
+                round_id=round_id, release_after=release_after)
+
+    async def _apply_locked(self, *, guild_id: int, user_id: int,
+                            session_id: str, round_id: str,
+                            release_after) -> dict[str, Any]:
         """Поставить send_messages=False, сохранив ledger-запись.
 
         Возвращает dict с restriction_id и исходным overwrite (или None).
@@ -124,6 +147,11 @@ class RestrictionManager:
             return {"ok": False, "reason": "error", "restriction_id": rid}
 
     async def release_one(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Снять одно ограничение. Не трогаем чужие overwrite."""
+        async with _member_lock(self.channel.id, int(row["user_id"])):
+            return await self._release_one_locked(row)
+
+    async def _release_one_locked(self, row: dict[str, Any]) -> dict[str, Any]:
         """Снять одно ограничение. Не трогаем чужие overwrite."""
         guild = self.channel.guild
         member = guild.get_member(int(row["user_id"]))

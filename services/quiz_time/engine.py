@@ -117,6 +117,7 @@ def answer_matches(message: str, accepted: Iterable[str]) -> str | None:
     if not norm_msg and not compact_msg:
         return None
     words = norm_msg.split()
+    subseq: list[str] = []
     for ans in accepted:
         norm_ans = normalize_answer(ans)
         compact_ans = _compact(ans)
@@ -124,20 +125,36 @@ def answer_matches(message: str, accepted: Iterable[str]) -> str | None:
             continue
         if norm_msg == norm_ans or (compact_ans and compact_msg == compact_ans):
             return ans
-        # Короткое сообщение, где ответ — фраза целиком (например «ответ: Москва»).
-        if len(words) <= 5 and norm_ans in norm_msg.split("|"):
-            continue
-        # Вхождение как отдельные слова в коротком сообщении.
+        # Вхождение как отдельные слова в коротком сообщении — кандидат,
+        # но финальное решение принимаем после проверки однозначности.
         if len(words) <= 6:
             ans_words = norm_ans.split()
             if ans_words and all(w in words for w in ans_words):
-                # все слова ответа присутствуют в том же порядке
                 idx = 0
                 for w in words:
                     if idx < len(ans_words) and w == ans_words[idx]:
                         idx += 1
                 if idx == len(ans_words):
-                    return ans
+                    subseq.append(ans)
+    # Однозначность: ровно один кандидат, без отрицания и без слов другого
+    # принятого ответа (перечисления «Москва или Санкт-Петербург» не считаем).
+    if len(subseq) == 1:
+        negation = {"не", "нет", "not", "never", "isn't", "no", "без"}
+        # Маркеры перечисления: «Москва или Санкт-Петербург», «X vs Y» —
+        # не однозначный ответ, даже если совпал только один вариант.
+        enumeration = {"или", "or", "либо", "vs", "versus", "/"}
+        if not (negation & set(words)) and not (enumeration & set(words)):
+            only = subseq[0]
+            ambiguous = False
+            for ans in accepted:
+                if ans == only:
+                    continue
+                other_words = normalize_answer(ans).split()
+                if other_words and all(w in words for w in other_words):
+                    ambiguous = True
+                    break
+            if not ambiguous:
+                return only
     return None
 
 

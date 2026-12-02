@@ -212,6 +212,7 @@ class Runtime:
     question_total: int = 0
     reminder_seconds: int = 10
     cleanup_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    inflight_answers: int = 0
 
 
 class QuizTimeCog(commands.GroupCog, group_name="quiz",
@@ -306,14 +307,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     async for t in agen:
                         if t.parent_id == channel.id and t.id != channel.id:
                             ids.add(t.id)
-                except discord.Forbidden:
-                    logger.warning(
-                        "quiz automod: cannot list %s archived threads "
-                        "under channel %s (missing manage_threads?)",
-                        "private" if private else "public", channel.id)
-                except Exception:
-                    logger.exception(
-                        "quiz automod: archived_threads enumeration failed")
+                except discord.Forbidden as e:
+                    raise RuntimeError(
+                        "automod_isolation_unconfirmed: cannot list "
+                        f"{'private' if private else 'public'} archived "
+                        f"threads under channel {channel.id} "
+                        f"({e.status})") from e
+                except Exception as e:
+                    raise RuntimeError(
+                        "automod_isolation_unconfirmed: archived_threads "
+                        f"enumeration failed for channel {channel.id}"
+                    ) from e
         ids.discard(channel.id)
         return list(ids)
 
@@ -891,8 +895,18 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     rnd.closed = True
                     rt.current = None
                     continue
-                await self._close_round(rt, channel, rnd)
+                cleanup = await self._close_round(rt, channel, rnd)
                 rt.current = None
+                # Cleanup barrier: «Чат открыт» и следующий вопрос — только
+                # после подтверждённого восстановления канала. При ошибках
+                # обязательства остаются в ledger (watchdog/emergency).
+                if not cleanup.get("ok", False):
+                    logger.error(
+                        "quiz cleanup incomplete session=%s stats=%s — "
+                        "stopping session, obligations kept in ledger",
+                        rt.session_id, cleanup)
+                    await self._set_state(rt, "failed")
+                    break
                 # Intermission (тоже прерываемая паузой).
                 if seq < len(qids) and not rt.stop_event.is_set():
                     await channel.send(
@@ -990,33 +1004,44 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             await quiz_time_store.update_automod_state(state_id, status="failed")
             raise RuntimeError("stopped")
 
-        # Slowmode 0 during question.
-        original_slowmode = await qm_restrictions.apply_slowmode_zero(channel)
-        if original_slowmode is None:
-            await rule.delete(reason="Quiz Time slowmode failed")
+        # Preload media до открытия раунда: медленная загрузка не должна
+        # съедать время ответа игрока.
+        media_files, media_items = await self._question_media(question)
+        media_names = [name for name, _ in media_files]
+
+        if rt.stop_event.is_set():
+            try:
+                await rule.delete(reason="Quiz Time stopped during setup")
+            except Exception:
+                pass
             await quiz_time_store.update_automod_state(state_id, status="failed")
-            raise RuntimeError("slowmode_failed")
+            raise RuntimeError("stopped")
+
+        # Slowmode 0 during question. Обязательство восстановления пишем
+        # в БД ДО изменения канала — иначе рестарт между edit и записью
+        # оставил бы slowmode=0 навсегда.
         session = await quiz_time_store.get_session(rt.session_id)
+        original_slowmode = int(getattr(channel, "slowmode_delay", 0) or 0)
         if session and session.get("slowmode_original") is None:
             await quiz_time_store.update_session(
                 rt.session_id, slowmode_original=original_slowmode)
-
-        opened = time.time()
-        deadline = opened + duration
-        await quiz_time_store.update_round(
-            round_id, state="question_open", opened_at=datetime.now(UTC),
-            deadline_at=datetime.fromtimestamp(deadline, tz=UTC))
+        slow_ok = await qm_restrictions.apply_slowmode_zero(channel)
+        if slow_ok is None:
+            await rule.delete(reason="Quiz Time slowmode failed")
+            await quiz_time_store.update_automod_state(state_id, status="failed")
+            raise RuntimeError("slowmode_failed")
 
         if rt.stop_event.is_set():
             await self._cleanup_round(rt, publish_result=False)
             raise RuntimeError("stopped")
 
-        media_files, media_items = await self._question_media(question)
-        media_names = [name for name, _ in media_files]
+        # Оценка дедлайна для отображения в карточке (косметика); точный
+        # deadline фиксируется после успешной публикации.
+        est_deadline = time.time() + duration
         try:
             msg = await channel.send(
                 view=_question_view(question, seq, total_questions,
-                                    duration, deadline, media_names,
+                                    duration, est_deadline, media_names,
                                     media_items=media_items),
                 files=[f for _, f in media_files] or None,
                 allowed_mentions=discord.AllowedMentions.none())
@@ -1025,6 +1050,13 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             # снимаем, состояние остаётся preparing для следующего.
             await self._cleanup_round(rt, publish_result=False)
             raise
+        # Открытие раунда привязано к успешной публикации карточки:
+        # игроки получают полные duration секунд на ответ.
+        opened = time.time()
+        deadline = opened + duration
+        await quiz_time_store.update_round(
+            round_id, state="question_open", opened_at=datetime.now(UTC),
+            deadline_at=datetime.fromtimestamp(deadline, tz=UTC))
         # Публикация успешна — фиксируем показ и открываем вопрос.
         await quiz_time_store.mark_question_shown(
             int(question["id"]), rt.session_id, round_id)
@@ -1124,7 +1156,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             logger.exception("quiz reminder failed")
 
     async def _close_round(self, rt: Runtime, channel: discord.TextChannel,
-                           rnd: RuntimeRound) -> None:
+                           rnd: RuntimeRound) -> dict[str, Any]:
         if rnd.closed:
             return
         rnd.closed = True
@@ -1137,9 +1169,14 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             rt.notify_task.cancel()
         await self._flush_notifications(rt, channel)
 
-        # Answers that arrived before deadline are already recorded;
-        # give in-flight events a short grace period.
-        await asyncio.sleep(0.5)
+        # Drain barrier: дожидаемся завершения in-flight record_answer
+        # (включая медленные Discord API в restriction apply), чтобы
+        # snapshot ответов был полным. Атомарный guard в record_answer
+        # дополнительно отсекает записи после дедлайна/закрытия.
+        for _ in range(80):
+            if rt.inflight_answers <= 0:
+                break
+            await asyncio.sleep(0.05)
 
         answers = await quiz_time_store.answers_for_round(rnd.round_id)
         question = rnd.question
@@ -1154,7 +1191,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             logger.exception("quiz result send failed")
 
         await self._set_state(rt, "cleanup")
-        await self._cleanup_round(rt, publish_result=False)
+        cleanup = await self._cleanup_round(rt, publish_result=False)
         await self._set_state(rt, "result")
 
         # Leaderboard every N questions.
@@ -1165,52 +1202,97 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             await self._publish_leaderboard(rt, channel)
 
         await self._set_state(rt, "intermission")
+        return cleanup
+
+    async def _delete_automod_rule(self, channel: discord.TextChannel | None,
+                                   rule_id: int | None) -> str:
+        """Удалить AutoMod-правило с подтверждением.
+
+        Возвращает "deleted" | "notfound" | "error". ``notfound`` считается
+        подтверждённым удалением (правила уже нет). Forbidden/timeout/429 и
+        прочие ошибки — durable obligation, статус НЕ помечаем deleted.
+        """
+        if not rule_id or channel is None:
+            return "error"
+        try:
+            rule = await channel.guild.fetch_automod_rule(int(rule_id))
+        except discord.NotFound:
+            return "notfound"
+        except Exception:
+            logger.exception("quiz automod rule fetch failed id=%s", rule_id)
+            return "error"
+        try:
+            await rule.delete(reason="Quiz Time cleanup")
+            return "deleted"
+        except discord.NotFound:
+            return "notfound"
+        except Exception:
+            logger.exception("quiz automod rule delete failed id=%s", rule_id)
+            return "error"
 
     async def _cleanup_round(self, rt: Runtime, publish_result: bool = False
-                             ) -> None:
-        """Release restrictions, delete AutoMod rule, restore slowmode.
+                             ) -> dict[str, Any]:
+        """Cleanup barrier: restrictions + AutoMod + slowmode + reminders.
 
-        Serialized per session so a manual stop/pause cannot race the normal
-        round-close cleanup into double slowmode restores or orphaned rules.
+        Возвращает {"ok": bool, ...}. ``ok=False`` означает, что хотя бы одно
+        обязательство по восстановлению не подтверждено — caller НЕ должен
+        публиковать «Чат открыт» и запускать следующий вопрос. Обязательства
+        остаются в ledger и добиваются watchdog/emergency cleanup.
         """
         async with rt.cleanup_lock:
+            stats: dict[str, Any] = {"ok": True, "restrictions_failed": 0,
+                                     "automod_pending": 0,
+                                     "slowmode_pending": False}
             channel = await self._channel(rt.guild_id, rt.channel_id)
             if channel is None:
-                return
-            # Restrictions
+                stats["ok"] = False
+                stats["channel_missing"] = True
+                return stats
+            # Restrictions: failed/conflict считаем отдельно; failed>0 —
+            # восстановление не подтверждено.
             try:
                 mgr = qm_restrictions.RestrictionManager(channel)
-                await mgr.release_all(session_id=rt.session_id)
+                rel = await mgr.release_all(session_id=rt.session_id)
+                stats["restrictions"] = rel
+                if rel.get("failed"):
+                    stats["restrictions_failed"] = rel["failed"]
+                    stats["ok"] = False
             except Exception:
                 logger.exception("quiz restriction cleanup failed")
-            # AutoMod
+                stats["restrictions_failed"] = -1
+                stats["ok"] = False
+            # AutoMod: статус deleted ставим только после подтверждённого
+            # delete или Discord NotFound.
             try:
                 states = await quiz_time_store.active_automod_states(
                     rt.guild_id)
                 for st in states:
                     if str(st.get("session_id") or "") != rt.session_id:
                         continue
-                    rid = st.get("rule_id")
-                    if rid:
-                        try:
-                            rule = await channel.guild.fetch_automod_rule(
-                                int(rid))
-                            await rule.delete(reason="Quiz Time cleanup")
-                        except Exception:
-                            pass
-                    await quiz_time_store.update_automod_state(
-                        int(st["id"]), status="deleted")
+                    res = await self._delete_automod_rule(
+                        channel, st.get("rule_id"))
+                    if res in {"deleted", "notfound"}:
+                        await quiz_time_store.update_automod_state(
+                            int(st["id"]), status="deleted")
+                    else:
+                        stats["automod_pending"] += 1
+                        stats["ok"] = False
             except Exception:
                 logger.exception("quiz automod cleanup failed")
-            # Slowmode restore
+                stats["automod_pending"] = -1
+                stats["ok"] = False
+            # Slowmode restore: очищаем сохранённое значение только после
+            # подтверждённого восстановления.
             session = await quiz_time_store.get_session(rt.session_id)
             orig = session.get("slowmode_original") if session else None
             if orig is not None:
-                await qm_restrictions.restore_slowmode(channel, int(orig))
-                await quiz_time_store.update_session(
-                    rt.session_id, slowmode_original=None)
-            # Reminder cleanup — чистим по всем раундам сессии, а не только
-            # по текущему, чтобы старое напоминание не осталось в новом раунде.
+                if await qm_restrictions.restore_slowmode(channel, int(orig)):
+                    await quiz_time_store.update_session(
+                        rt.session_id, slowmode_original=None)
+                else:
+                    stats["slowmode_pending"] = True
+                    stats["ok"] = False
+            # Reminder cleanup — по всем раундам сессии.
             for r in rt.rounds:
                 if r.reminder_message:
                     try:
@@ -1218,6 +1300,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     except Exception:
                         pass
                     r.reminder_message = None
+            return stats
 
     async def _publish_leaderboard(self, rt: Runtime,
                                    channel: discord.TextChannel) -> None:
@@ -1350,10 +1433,90 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         # Edits are not new answers — explicitly ignored.
         return
 
+    def _is_messaging_surface(self, channel) -> bool:
+        if isinstance(channel, discord.Thread):
+            return True
+        t = getattr(channel, "type", None)
+        if t is None:
+            return True  # неизвестный тип — консервативно считаем messaging
+        v = getattr(t, "value", t)
+        return v in self._MSG_CHANNEL_TYPES
+
+    async def _exempt_new_surface(self, rt: Runtime, channel) -> None:
+        """Новый канал/thread во время активного вопроса: добавляем в exempt
+        текущего AutoMod-правила, иначе правильные ответы там не блокируются
+        (утечка). При невозможности — fail closed: останавливаем сессию."""
+        if rt.current is None or rt.state != "question_open":
+            return
+        if not self._is_messaging_surface(channel):
+            return
+        if channel.id == rt.channel_id:
+            return
+        parent_id = getattr(channel, "parent_id", None)
+        rule_id = rt.current.automod_rule_id
+        if not rule_id:
+            rt.stop_event.set()
+            return
+        try:
+            rule = await channel.guild.fetch_automod_rule(int(rule_id))
+        except Exception:
+            logger.critical("quiz cannot fetch rule %s for new surface",
+                            rule_id)
+            rt.stop_event.set()
+            return
+        exempt = {int(x) for x in (rule.exempt_channel_ids or [])}
+        # Thread под уже exempt-родителем покрыт родителем.
+        if parent_id and int(parent_id) in exempt:
+            return
+        if channel.id in exempt:
+            return
+        if len(exempt) >= 50:
+            logger.critical(
+                "quiz exempt limit reached; cannot isolate new channel %s",
+                channel.id)
+            rt.stop_event.set()
+            return
+        try:
+            await rule.edit(exempt_channels=sorted(exempt | {channel.id}),
+                            reason="Quiz Time new surface isolation")
+        except Exception:
+            logger.exception("quiz failed to exempt new channel %s",
+                             channel.id)
+            rt.stop_event.set()
+
+    @commands.Cog.listener()
+    async def on_guild_channel_create(self, channel) -> None:
+        try:
+            rt = self._runtime_for_guild(int(channel.guild.id))
+            if rt is not None:
+                await self._exempt_new_surface(rt, channel)
+        except Exception:
+            logger.exception("quiz on_guild_channel_create failed")
+
+    @commands.Cog.listener()
+    async def on_thread_create(self, thread) -> None:
+        try:
+            rt = self._runtime_for_guild(int(thread.guild.id))
+            if rt is not None:
+                await self._exempt_new_surface(rt, thread)
+        except Exception:
+            logger.exception("quiz on_thread_create failed")
+
     async def _try_record_answer(self, rt: Runtime, rnd: RuntimeRound,
                                  user_id: int, content: str,
                                  source: str, received_at: float
                                  ) -> dict[str, Any] | None:
+        rt.inflight_answers += 1
+        try:
+            return await self._settle_answer(
+                rt, rnd, user_id, content, source, received_at)
+        finally:
+            rt.inflight_answers = max(0, rt.inflight_answers - 1)
+
+    async def _settle_answer(self, rt: Runtime, rnd: RuntimeRound,
+                             user_id: int, content: str,
+                             source: str, received_at: float
+                             ) -> dict[str, Any] | None:
         # Round fencing: не принимаем события после закрытия/дедлайна.
         if rnd.closed or time.time() > rnd.deadline_at:
             return None
@@ -1471,18 +1634,36 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             stats["automod"] = len(states)
             for st in states:
                 rid = st.get("rule_id")
+                res = "error"
                 if rid and channel_id:
                     channel = await self._channel(guild_id, channel_id)
                     if channel is not None:
-                        try:
-                            rule = await channel.guild.fetch_automod_rule(int(rid))
-                            await rule.delete(reason="Quiz Time emergency cleanup")
-                        except Exception:
-                            pass
-                await quiz_time_store.update_automod_state(
-                    int(st["id"]), status="deleted")
+                        res = await self._delete_automod_rule(
+                            channel, int(rid))
+                if res in {"deleted", "notfound"}:
+                    await quiz_time_store.update_automod_state(
+                        int(st["id"]), status="deleted")
+                else:
+                    stats["automod_pending"] = (
+                        stats.get("automod_pending", 0) + 1)
         except Exception as e:
             stats["automod_error"] = str(e)[:200]
+        # Slowmode restore: восстанавливаем сохранённые оригиналы.
+        try:
+            all_sessions = await quiz_time_store.list_unfinished_sessions()
+            sessions = [s for s in all_sessions
+                        if int(s.get("guild_id") or 0) == guild_id]
+            for s in sessions or []:
+                orig = s.get("slowmode_original")
+                if orig is None:
+                    continue
+                ch = await self._channel(guild_id, int(s["channel_id"]))
+                if ch is not None and await qm_restrictions.restore_slowmode(
+                        ch, int(orig)):
+                    await quiz_time_store.update_session(
+                        str(s["session_id"]), slowmode_original=None)
+        except Exception as e:
+            stats["slowmode_error"] = str(e)[:200]
         return stats
 
     async def _watchdog_loop(self) -> None:
@@ -1505,24 +1686,75 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     for st in states:
                         sid = str(st.get("session_id") or "")
                         rt = self.runtimes.get(sid)
-                        cur = rt.current if rt else None
-                        if (cur is not None
-                                and cur.automod_rule_id == st.get("rule_id")):
+                        # Правило живой сессии в активной фазе (включая
+                        # PREPARING, где rt.current ещё не установлен) —
+                        # не трогаем: иначе watchdog удалит правило между
+                        # create_automod_rule и установкой rt.current.
+                        if rt is not None and rt.state in {
+                                "preparing", "question_open",
+                                "closing", "cleanup", "intermission",
+                                "paused"}:
                             continue
                         gid = int(st["guild_id"])
                         cid = int(st["channel_id"])
                         ch = await self._channel(gid, cid)
                         rid = st.get("rule_id")
+                        res = "error"
                         if rid and ch is not None:
+                            res = await self._delete_automod_rule(
+                                ch, int(rid))
+                        if res in {"deleted", "notfound"}:
+                            await quiz_time_store.update_automod_state(
+                                int(st["id"]), status="deleted")
+                    # Crash-window sweep: правила с префиксом QuizTime-*,
+                    # которых нет в ledger (падение между
+                    # create_automod_rule и upsert_automod_state),
+                    # удаляем по имени. keep = правила живых сессий.
+                    keep: dict[int, set[int]] = {}
+                    for rt in self.runtimes.values():
+                        if rt.state in {"finished", "cancelled",
+                                        "failed"}:
+                            continue
+                        ids = set()
+                        if rt.current is not None and rt.current.automod_rule_id:
+                            ids.add(int(rt.current.automod_rule_id))
+                        keep.setdefault(rt.guild_id, set()).update(ids)
+                    for st in states:
+                        sid = str(st.get("session_id") or "")
+                        rt = self.runtimes.get(sid)
+                        if rt is not None and rt.state in {
+                                "preparing", "question_open",
+                                "closing", "cleanup", "intermission",
+                                "paused"} and st.get("rule_id"):
+                            keep.setdefault(int(st["guild_id"]), set()).add(
+                                int(st["rule_id"]))
+                    guild_ids = set(keep) | {
+                        int(s["guild_id"]) for s in states}
+                    for gid in guild_ids:
+                        guild = self.bot.get_guild(gid)
+                        if guild is None:
+                            continue
+                        try:
+                            rules = await guild.fetch_automod_rules()
+                        except Exception:
+                            logger.exception(
+                                "quiz automod rule list failed guild=%s", gid)
+                            continue
+                        kept = keep.get(gid, set())
+                        for rule in rules:
+                            if not str(rule.name).startswith("QuizTime-"):
+                                continue
+                            if rule.id in kept:
+                                continue
                             try:
-                                rule = await ch.guild.fetch_automod_rule(
-                                    int(rid))
                                 await rule.delete(
-                                    reason="Quiz Time watchdog reconcile")
-                            except Exception:
+                                    reason="Quiz Time orphan sweep")
+                            except discord.NotFound:
                                 pass
-                        await quiz_time_store.update_automod_state(
-                            int(st["id"]), status="deleted")
+                            except Exception:
+                                logger.exception(
+                                    "quiz orphan rule delete failed %s",
+                                    rule.id)
                 except Exception:
                     logger.exception("quiz automod reconcile failed")
             except asyncio.CancelledError:

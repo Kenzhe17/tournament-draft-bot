@@ -113,6 +113,12 @@ async def test_answers_idempotent_scores_rewards_restrictions(store):
         question_count=1, prize_pool=300)
     await store.create_round(
         round_id=rid, session_id=sid, seq=1, question_id=q["id"])
+    # Атомарный settlement требует открытого раунда с дедлайном и
+    # generation fencing — выставляем как в _open_round.
+    await store.update_round(
+        rid, state="question_open", opened_at=datetime.now(UTC),
+        deadline_at=datetime.now(UTC) + timedelta(seconds=60),
+        automod_generation=1)
 
     a1 = await store.record_answer(
         session_id=sid, round_id=rid, user_id=1001,
@@ -189,3 +195,74 @@ async def test_answers_idempotent_scores_rewards_restrictions(store):
                                finished_at=datetime.now(UTC))
     recent = await store.recent_sessions(2, limit=5)
     assert recent and str(recent[0]["id"]) == sid
+
+
+@pytest.mark.asyncio
+async def test_record_answer_atomic_fencing(store):
+    """P0.4: settlement отклоняет ответы после дедлайна, закрытия,
+    аннулирования и в терминальной сессии — атомарно в одном INSERT."""
+    pack_id = await store.import_pack(
+        _pack(), guild_id=3, zip_path="p3.zip", media_dir="m3")
+    await store.set_pack_status(pack_id, "approved")
+    q = (await store.list_questions(pack_id))[0]
+    sid = str(uuid4())
+    rid = str(uuid4())
+    await store.create_session(
+        session_id=sid, guild_id=3, channel_id=30, owner_id=97,
+        config={}, pack_ids=[pack_id], topic_filter=[],
+        question_count=1, prize_pool=100)
+    await store.create_round(
+        round_id=rid, session_id=sid, seq=1, question_id=q["id"])
+
+    # Раунд ещё prepared — ответ не принимается.
+    assert await store.record_answer(
+        session_id=sid, round_id=rid, user_id=1, answer_source="automod",
+        score=10, elapsed_ms=1, matched_answer="4") is None
+
+    await store.update_round(
+        rid, state="question_open", opened_at=datetime.now(UTC),
+        deadline_at=datetime.now(UTC) + timedelta(seconds=60),
+        automod_generation=1)
+    assert await store.record_answer(
+        session_id=sid, round_id=rid, user_id=1, answer_source="automod",
+        score=10, elapsed_ms=1, matched_answer="4") is not None
+
+    # Дедлайн в прошлом — отказ.
+    await store.update_round(
+        rid, deadline_at=datetime.now(UTC) - timedelta(seconds=1))
+    assert await store.record_answer(
+        session_id=sid, round_id=rid, user_id=2, answer_source="automod",
+        score=10, elapsed_ms=1, matched_answer="4") is None
+    await store.update_round(
+        rid, deadline_at=datetime.now(UTC) + timedelta(seconds=60))
+
+    # Закрытие (closed_at) — отказ.
+    await store.update_round(rid, closed_at=datetime.now(UTC))
+    assert await store.record_answer(
+        session_id=sid, round_id=rid, user_id=3, answer_source="automod",
+        score=10, elapsed_ms=1, matched_answer="4") is None
+    await store.update_round(rid, closed_at=None)
+
+    # Аннулирование — отказ и для новых, и состояние cancelled.
+    await store.annul_round(rid)
+    assert await store.record_answer(
+        session_id=sid, round_id=rid, user_id=4, answer_source="automod",
+        score=10, elapsed_ms=1, matched_answer="4") is None
+
+    # Терминальная сессия — отказ.
+    sid2 = str(uuid4())
+    rid2 = str(uuid4())
+    await store.create_session(
+        session_id=sid2, guild_id=3, channel_id=30, owner_id=97,
+        config={}, pack_ids=[pack_id], topic_filter=[],
+        question_count=1, prize_pool=100)
+    await store.create_round(
+        round_id=rid2, session_id=sid2, seq=1, question_id=q["id"])
+    await store.update_round(
+        rid2, state="question_open", opened_at=datetime.now(UTC),
+        deadline_at=datetime.now(UTC) + timedelta(seconds=60),
+        automod_generation=1)
+    await store.update_session(sid2, state="cancelled")
+    assert await store.record_answer(
+        session_id=sid2, round_id=rid2, user_id=5, answer_source="automod",
+        score=10, elapsed_ms=1, matched_answer="4") is None
