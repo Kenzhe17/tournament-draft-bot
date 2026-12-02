@@ -339,6 +339,7 @@ class TournamentBot(commands.Bot):
         await self.load_extension("cogs.games.roulette")
         await self.load_extension("cogs.games.stats")
         await self.load_extension("cogs.games.control")
+        await self.load_extension("cogs.games.recovery")
         await self.load_extension("cogs.rob")
         await self.load_extension("cogs.bank")
         await self.load_extension("cogs.math_quiz")

@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-import random
+import secrets
 from typing import TYPE_CHECKING
 
 import discord
@@ -35,7 +35,7 @@ class GuessNumberView(discord.ui.View):
     """View для игры Угадай число."""
 
     def __init__(self, guild_id: int, user_id: int, bet: int, secret_number: int,
-                 session_id: str = None):
+                 session_id: str = None, state: dict = None):
         super().__init__(timeout=180)
         self.guild_id = guild_id
         self.user_id = user_id
@@ -47,6 +47,22 @@ class GuessNumberView(discord.ui.View):
         self.game_over = False
         self.min_range = 1
         self.max_range = 100
+        if state:
+            # Восстановление после рестарта из durable state.
+            self.attempts = int(state.get("attempts", 0))
+            self.min_range = int(state.get("min_range", 1))
+            self.max_range = int(state.get("max_range", 100))
+            self.game_over = bool(state.get("game_over", False))
+
+    def _persist_state(self) -> dict:
+        return {
+            "secret_number": self.secret_number,
+            "min_range": self.min_range,
+            "max_range": self.max_range,
+            "attempts": self.attempts,
+            "max_attempts": self.max_attempts,
+            "game_over": self.game_over,
+        }
 
     def _sync_cancel_label(self) -> None:
         """После первого значимого действия «Отмена» становится «Сдаться»."""
@@ -64,7 +80,7 @@ class GuessNumberView(discord.ui.View):
                 settled = await game_sessions.finish_session(
                     self.session_id, result="timeout", reason="timeout"
                 )
-                if settled:
+                if settled is not None:
                     from services.game_stats import record_game
                     await record_game(self.guild_id, "guess_number", self.bet, 0)
                 logger.info(f"GuessNumber timeout: forfeit session {self.session_id}")
@@ -155,118 +171,135 @@ class GuessNumberInput(discord.ui.Modal):
             return
         self.game_view._resolving = True
 
-        # Defer interaction
-        await interaction.response.defer()
-
-        # Получить число
         try:
-            guess = int(self.number_input.value)
-        except ValueError:
-            self.game_view._resolving = False
-            await interaction.followup.send("Введите корректное число.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
+            # Defer interaction
+            await interaction.response.defer()
 
-        # Проверить диапазон
-        if guess < self.game_view.min_range or guess > self.game_view.max_range:
-            self.game_view._resolving = False
-            await interaction.followup.send(
-                f"Число должно быть от {self.game_view.min_range} до {self.game_view.max_range}.",
-                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        # Увеличить попытки
-        self.game_view.attempts += 1
-
-        # Зафиксировать действие в durable-сессии (commitment point).
-        # Если сессия уже рассчитана (cancel/timeout выиграл гонку) —
-        # не раскрывать результат и не выплачивать.
-        if self.game_view.session_id:
+            # Получить число
             try:
-                recorded = await game_sessions.record_attempt(
-                    self.game_view.session_id
-                )
-            except Exception as e:
-                self.game_view._resolving = False
-                logger.error(f"GuessNumber record_attempt failed: {e}")
+                guess = int(self.number_input.value)
+            except ValueError:
+                await interaction.followup.send("Введите корректное число.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                return
+
+            # Проверить диапазон
+            if guess < self.game_view.min_range or guess > self.game_view.max_range:
                 await interaction.followup.send(
-                    "Ошибка сохранения игры. Попробуйте ещё раз.",
+                    f"Число должно быть от {self.game_view.min_range} до {self.game_view.max_range}.",
                     ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
                 return
-            if recorded is None:
-                self.game_view._resolving = False
-                self.game_view.game_over = True
-                await interaction.followup.send(
-                    "Игра уже завершена.",
-                    ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                return
-        self.game_view._sync_cancel_label()
 
-        # Проверить результат
-        if guess == self.game_view.secret_number:
-            # Победа
-            self.game_view.game_over = True
-            winnings = self.game_view.bet * 5 // 2
-
+            # Зафиксировать действие в durable-сессии (commitment point).
+            # Попытка расходуется только после успешной durable-записи;
+            # при ошибке PG локальный state не меняется.
             if self.game_view.session_id:
-                settled = await game_sessions.finish_session(
-                    self.game_view.session_id,
-                    result="won", credit_amount=winnings, reason="win",
-                )
-                if not settled:
-                    self.game_view._resolving = False
+                new_attempts = self.game_view.attempts + 1
+                state = self.game_view._persist_state()
+                state["attempts"] = new_attempts
+                try:
+                    recorded = await game_sessions.record_attempt(
+                        self.game_view.session_id, state=state,
+                    )
+                except Exception as e:
+                    logger.error(f"GuessNumber record_attempt failed: {e}")
+                    await interaction.followup.send(
+                        "Ошибка сохранения игры. Попробуйте ещё раз.",
+                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                    return
+                if recorded is None:
+                    self.game_view.game_over = True
                     await interaction.followup.send(
                         "Игра уже завершена.",
                         ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
                     return
+                # Durable-запись подтверждена — синхронизируем локальный state.
+                self.game_view.attempts = new_attempts
             else:
-                lock = get_user_lock(self.game_view.guild_id, self.game_view.user_id)
-                async with lock:
-                    await user_balance_store.add_balance(
-                        self.game_view.guild_id,
-                        self.game_view.user_id,
-                        winnings
+                self.game_view.attempts += 1
+            self.game_view._sync_cancel_label()
+
+            # Проверить результат
+            if guess == self.game_view.secret_number:
+                # Победа
+                self.game_view.game_over = True
+                winnings = self.game_view.bet * 5 // 2
+
+                if self.game_view.session_id:
+                    settled = await game_sessions.finish_session(
+                        self.game_view.session_id,
+                        result="won", credit_amount=winnings, reason="win",
                     )
-            from services.game_stats import record_game
-            await record_game(self.game_view.guild_id, "guess_number", self.game_view.bet, winnings)
+                    if settled is None:
+                        await interaction.followup.send(
+                            "Игра уже завершена.",
+                            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                        return
+                else:
+                    lock = get_user_lock(self.game_view.guild_id, self.game_view.user_id)
+                    async with lock:
+                        await user_balance_store.add_balance(
+                            self.game_view.guild_id,
+                            self.game_view.user_id,
+                            winnings
+                        )
+                from services.game_stats import record_game
+                await record_game(self.game_view.guild_id, "guess_number", self.game_view.bet, winnings)
 
-            result_embed = self.game_view.create_embed("won")
-            result_view = discord.ui.View(timeout=None)
-            result_view.add_item(GuessNumberPlayAgainButton(self.game_view.bet, self.game_view.user_id))
+                result_embed = self.game_view.create_embed("won")
+                result_view = discord.ui.View(timeout=None)
+                result_view.add_item(GuessNumberPlayAgainButton(self.game_view.bet, self.game_view.user_id))
 
-            await interaction.edit_original_response( view=compose(result_embed, result_view))
+                await interaction.edit_original_response( view=compose(result_embed, result_view))
 
-        elif self.game_view.attempts >= self.game_view.max_attempts:
-            # Проигрыш
-            self.game_view.game_over = True
-            if self.game_view.session_id:
-                await game_sessions.finish_session(
-                    self.game_view.session_id, result="lost", reason="attempts_exhausted",
-                )
-            from services.game_stats import record_game
-            await record_game(self.game_view.guild_id, "guess_number", self.game_view.bet, 0)
+            elif self.game_view.attempts >= self.game_view.max_attempts:
+                # Проигрыш — только после подтверждённого settlement.
+                self.game_view.game_over = True
+                settled = None
+                if self.game_view.session_id:
+                    settled = await game_sessions.finish_session(
+                        self.game_view.session_id, result="lost", reason="attempts_exhausted",
+                    )
+                    if settled is None:
+                        await interaction.followup.send(
+                            "Игра уже завершена.",
+                            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                        return
+                else:
+                    settled = 0
+                from services.game_stats import record_game
+                await record_game(self.game_view.guild_id, "guess_number", self.game_view.bet, 0)
 
-            result_embed = self.game_view.create_embed("lost")
-            result_view = discord.ui.View(timeout=None)
-            result_view.add_item(GuessNumberPlayAgainButton(self.game_view.bet, self.game_view.user_id))
+                result_embed = self.game_view.create_embed("lost")
+                result_view = discord.ui.View(timeout=None)
+                result_view.add_item(GuessNumberPlayAgainButton(self.game_view.bet, self.game_view.user_id))
 
-            await interaction.edit_original_response( view=compose(result_embed, result_view))
+                await interaction.edit_original_response( view=compose(result_embed, result_view))
 
-        else:
-            # Подсказка
-            if guess < self.game_view.secret_number:
-                hint = f"Больше! ({guess} - {self.game_view.max_range})"
-                self.game_view.min_range = guess + 1
             else:
-                hint = f"Меньше! ({self.game_view.min_range} - {guess})"
-                self.game_view.max_range = guess - 1
+                # Подсказка
+                if guess < self.game_view.secret_number:
+                    hint = f"Больше! ({guess} - {self.game_view.max_range})"
+                    self.game_view.min_range = guess + 1
+                else:
+                    hint = f"Меньше! ({self.game_view.min_range} - {guess})"
+                    self.game_view.max_range = guess - 1
 
-            await interaction.followup.send(f"💡 {hint}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                await interaction.followup.send(f"💡 {hint}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
-            # Обновить embed
-            updated_embed = self.game_view.create_embed("playing")
-            await interaction.edit_original_response( view=compose(updated_embed, self.game_view))
-
-        self.game_view._resolving = False
+                # Persist narrowed range for restart recovery, then
+                # Обновить embed
+                if self.game_view.session_id:
+                    try:
+                        await game_sessions.save_state(
+                            self.game_view.session_id,
+                            self.game_view._persist_state(),
+                        )
+                    except Exception as e:
+                        logger.error(f"GuessNumber save_state failed: {e}")
+                updated_embed = self.game_view.create_embed("playing")
+                await interaction.edit_original_response( view=compose(updated_embed, self.game_view))
+        finally:
+            self.game_view._resolving = False
 
 
 class GuessNumberGuessButton(discord.ui.Button):
@@ -310,27 +343,39 @@ class GuessNumberCancelButton(discord.ui.Button):
 
         if self.game_view.session_id:
             # До первого действия — полный возврат; после — сдача = поражение.
+            # Ошибка БД при refund НЕ превращается в сдачу (P0.4).
+            refund_error = False
             try:
                 refunded = await game_sessions.refund_if_uncommitted(
                     self.game_view.session_id
                 )
             except Exception as e:
-                refunded = False
+                refunded = None
+                refund_error = True
                 logger.error(f"GuessNumber cancel refund failed: {e}")
-            if refunded:
+            if refunded is not None:
                 await interaction.response.edit_message( view=text_card("Игра отменена. Ставка возвращена."), allowed_mentions=discord.AllowedMentions.none())
+                return
+            if refund_error:
+                await interaction.response.edit_message(
+                    view=text_card("Ошибка обработки. Сессия будет восстановлена автоматически."),
+                    allowed_mentions=discord.AllowedMentions.none())
                 return
             try:
                 settled = await game_sessions.finish_session(
                     self.game_view.session_id, result="surrendered", reason="surrender",
                 )
             except Exception as e:
-                settled = False
+                settled = None
                 logger.error(f"GuessNumber surrender settle failed: {e}")
-            if settled:
+            if settled is not None:
                 from services.game_stats import record_game
                 await record_game(self.game_view.guild_id, "guess_number", self.game_view.bet, 0)
-            await interaction.response.edit_message( view=text_card("Вы сдались. Ставка проиграна."), allowed_mentions=discord.AllowedMentions.none())
+                await interaction.response.edit_message( view=text_card("Вы сдались. Ставка проиграна."), allowed_mentions=discord.AllowedMentions.none())
+            else:
+                await interaction.response.edit_message(
+                    view=text_card("Ошибка завершения игры. Сессия будет восстановлена автоматически."),
+                    allowed_mentions=discord.AllowedMentions.none())
             return
 
         # Legacy-режим без durable-сессии.
@@ -366,9 +411,19 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
+        # Сгенерировать новое число (CSPRNG)
+        secret_number = secrets.randbelow(100) + 1
+
         start = await game_sessions.start_paid_session(
             guild_id=guild_id, user_id=user_id,
             game_id="guess_number", bet=self.bet,
+            state={
+                "secret_number": secret_number,
+                "min_range": 1, "max_range": 100,
+                "attempts": 0, "max_attempts": 5, "game_over": False,
+            },
+            channel_id=interaction.channel_id,
+            message_id=getattr(interaction.message, "id", None),
         )
         if not start.ok:
             self._activated = False
@@ -384,9 +439,6 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
             await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Сгенерировать новое число
-        secret_number = random.randint(1, 100)
-
         # Создать новую игру
         game_view = GuessNumberView(guild_id, user_id, self.bet, secret_number,
                                     session_id=start.session_id)
@@ -397,7 +449,15 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
         game_view._sync_cancel_label()
 
         embed = game_view.create_embed("playing")
-        await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+        try:
+            await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+        except Exception as e:
+            # Карточка не обновилась — сессия не committed: идемпотентный возврат.
+            logger.error(f"GuessNumber replay edit failed: {e}")
+            try:
+                await game_sessions.refund_if_uncommitted(start.session_id)
+            except Exception as e2:
+                logger.error(f"GuessNumber post-debit refund failed: {e2}")
 
 
 from cogs.groups import games_group, bind_commands
@@ -413,9 +473,8 @@ class GuessNumberCog(commands.Cog):
         bind_commands(games_group, self, ["guess_number"])
         try:
             await game_sessions.ensure_schema()
-            await game_sessions.sweep_stale_sessions()
         except Exception as e:
-            logger.error(f"game_sessions init failed: {e}")
+            logger.error(f"game_sessions schema init failed: {e}")
 
     @games_group.command(name="guess_number", description="Угадай число от 1 до 100 (2.5x множитель)")
     @app_commands.describe(bet="Ставка в монетах (10-10,000)")
@@ -435,9 +494,18 @@ class GuessNumberCog(commands.Cog):
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
+        # Сгенерировать секретное число (CSPRNG)
+        secret_number = secrets.randbelow(100) + 1
+
         start = await game_sessions.start_paid_session(
             guild_id=guild_id, user_id=user_id,
             game_id="guess_number", bet=bet,
+            state={
+                "secret_number": secret_number,
+                "min_range": 1, "max_range": 100,
+                "attempts": 0, "max_attempts": 5, "game_over": False,
+            },
+            channel_id=interaction.channel_id,
         )
         if not start.ok:
             if start.error == "insufficient":
@@ -452,9 +520,6 @@ class GuessNumberCog(commands.Cog):
             await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Сгенерировать секретное число
-        secret_number = random.randint(1, 100)
-
         # Создать игру
         game_view = GuessNumberView(guild_id, user_id, bet, secret_number,
                                     session_id=start.session_id)
@@ -465,7 +530,21 @@ class GuessNumberCog(commands.Cog):
         game_view._sync_cancel_label()
 
         embed = game_view.create_embed("playing")
-        await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+        try:
+            await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+            try:
+                card = await interaction.original_response()
+                await game_sessions.bind_message(
+                    start.session_id, interaction.channel_id, card.id)
+            except Exception as e:
+                logger.error(f"GuessNumber bind_message failed: {e}")
+        except Exception as e:
+            # Карточка не ушла — сессия ещё не committed: идемпотентный возврат.
+            logger.error(f"GuessNumber card send failed: {e}")
+            try:
+                await game_sessions.refund_if_uncommitted(start.session_id)
+            except Exception as e2:
+                logger.error(f"GuessNumber post-debit refund failed: {e2}")
 
 
 async def setup(bot: "TournamentBot"):

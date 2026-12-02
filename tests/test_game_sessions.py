@@ -4,13 +4,17 @@ FakePG — минимальный asyncpg-совместимый стенд, и�
 services.game_sessions и user_balance_store на dict-хранилищах.
 Транзакции сериализуются Lock'ом; падение внутри transaction() откатывает
 snapshot — позволяет проверять атомарность списаний/выплат/возвратов.
+
+ВНИМАНИЕ: FakePG — не доказательство race safety. Реальные
+конкурентные PostgreSQL-тесты — tests/test_game_sessions_pg.py
+(pgserver, реальные независимые connections).
 """
 
 from __future__ import annotations
 
 import asyncio
 import copy
-import uuid
+import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
@@ -59,6 +63,14 @@ class _Acquire:
         return False
 
 
+def _parse_state(v):
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return json.loads(v)
+    return v
+
+
 class FakeConn:
     def __init__(self, db):
         self.db = db
@@ -68,16 +80,16 @@ class FakeConn:
 
     async def execute(self, sql, *args):
         s = " ".join(sql.split())
-        if s.startswith("INSERT INTO user_balance") or "ON CONFLICT" in s and "user_balance" in s:
-            key = (args[0], args[1])
-            self.db.balances.setdefault(key, 0)
+        if s.startswith("INSERT INTO user_balance") or (
+            "ON CONFLICT" in s and "user_balance" in s):
+            self.db.balances.setdefault((args[0], args[1]), 0)
             return "INSERT 0 1"
         if s.startswith("UPDATE user_balance SET balance="):
-            key = (args[1], args[2])
-            self.db.balances[key] = args[0]
+            self.db.balances[(args[1], args[2])] = args[0]
             return "UPDATE 1"
         if s.startswith("INSERT INTO minigame_sessions"):
-            sid, gid, gu, uid, bet, op = args
+            (sid, gid, gu, uid, bet, op, state, deadline,
+             channel_id, message_id) = args
             self.db.sessions[sid] = {
                 "session_id": sid, "game_id": gid, "guild_id": gu,
                 "player1_id": uid, "player1_bet": bet, "player2_id": None,
@@ -87,20 +99,19 @@ class FakeConn:
                 "payout_processed": False, "attempts": 0,
                 "committed_at": None, "ended_reason": None,
                 "settled_amount": 0, "debit_op_id": op,
-                "settle_op_id": None,
+                "settle_op_id": None, "state": _parse_state(state),
+                "state_version": 0, "deadline": deadline,
+                "channel_id": channel_id, "message_id": message_id,
             }
-            return "INSERT 0 1"
-        if s.startswith("INSERT INTO match_coin_grants"):
-            mid, gid, uid, amount = args
-            key = (mid, uid)
-            if key in self.db.grants:
-                return "INSERT 0 0"
-            self.db.grants[key] = amount
             return "INSERT 0 1"
         if s.startswith("UPDATE match_coin_grants SET amount="):
             self.db.grants[(args[1], args[2])] = args[0]
             return "UPDATE 1"
-        # DDL / _ensure_row / misc no-ops
+        if "UPDATE minigame_sessions SET channel_id" in s:
+            sess = self.db.sessions.get(args[0])
+            if sess and sess["status"] == "active":
+                sess["channel_id"], sess["message_id"] = args[1], args[2]
+            return "UPDATE 1"
         return "OK"
 
     async def fetchrow(self, sql, *args):
@@ -116,7 +127,8 @@ class FakeConn:
             return {"balance": self.db.balances.get((args[0], args[1]), 0)}
         if "FROM minigame_sessions" in s and "FOR UPDATE" in s:
             return self.db.sessions.get(args[0])
-        if "FROM minigame_sessions" in s and "status='active'" in s and "SELECT session_id" in s:
+        if "FROM minigame_sessions" in s and "SELECT session_id" in s \
+                and "status='active'" in s:
             for sess in self.db.sessions.values():
                 if (sess["guild_id"] == args[0] and sess["player1_id"] == args[1]
                         and sess["game_id"] == args[2] and sess["status"] == "active"):
@@ -129,6 +141,11 @@ class FakeConn:
             sess["attempts"] += 1
             if sess["committed_at"] is None:
                 sess["committed_at"] = datetime.now(timezone.utc)
+            if args[1] is not None:
+                sess["state"] = _parse_state(args[1])
+            sess["state_version"] += 1
+            if args[2] is not None:
+                sess["deadline"] = args[2]
             return {"attempts": sess["attempts"]}
         if "UPDATE minigame_sessions" in s and "ended_reason='cancel_refund'" in s:
             sess = self.db.sessions.get(args[0])
@@ -139,9 +156,11 @@ class FakeConn:
                 "completed_at": datetime.now(timezone.utc),
                 "ended_reason": "cancel_refund",
                 "settled_amount": args[1], "settle_op_id": args[2],
+                "payout_processed": True,
             })
             return {"session_id": args[0]}
-        if "UPDATE minigame_sessions" in s and "status='completed'" in s and "winner_id" in s:
+        if "UPDATE minigame_sessions" in s and "status='completed'" in s \
+                and "winner_id" in s:
             sess = self.db.sessions.get(args[0])
             if not sess or sess["status"] != "active":
                 return None
@@ -150,38 +169,40 @@ class FakeConn:
                 "completed_at": datetime.now(timezone.utc),
                 "winner_id": args[1], "winnings": args[2],
                 "ended_reason": args[3], "settled_amount": args[4],
-                "settle_op_id": args[5],
+                "settle_op_id": args[5], "payout_processed": True,
             })
+            return {"session_id": args[0]}
+        if "UPDATE minigame_sessions" in s and "state=$2::jsonb" in s:
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] != "active":
+                return None
+            sess["state"] = _parse_state(args[1])
+            sess["state_version"] += 1
+            if args[2] is not None:
+                sess["deadline"] = args[2]
             return {"session_id": args[0]}
         if "FROM match_coin_grants" in s and "SELECT amount" in s:
             return {"amount": self.db.grants.get((args[0], args[1]), 0)}
         if "FROM minigame_sessions" in s and "SELECT *" in s:
             return self.db.sessions.get(args[0])
-        if "FROM minigame_sessions" in s and "committed_at" in s:
-            sess = self.db.sessions.get(args[0])
-            if sess and sess["status"] == "active":
-                return {"committed_at": sess["committed_at"]}
-            return None
-        if "FROM minigame_sessions" in s and "player1_bet" in s and "status" in s:
-            sess = self.db.sessions.get(args[0])
-            if sess:
-                return {"guild_id": sess["guild_id"], "player1_id": sess["player1_id"],
-                        "player1_bet": sess["player1_bet"], "status": sess["status"]}
-            return None
         if "FROM admin_config_values" in s:
-            return None  # kill switch: enabled by default in tests
+            return None
         return None
 
     async def fetch(self, sql, *args):
         s = " ".join(sql.split())
         if "FROM minigame_sessions" in s and "status='active'" in s:
-            return [
-                {"session_id": x["session_id"], "guild_id": x["guild_id"],
-                 "player1_id": x["player1_id"], "player1_bet": x["player1_bet"],
-                 "game_id": x["game_id"]}
-                for x in self.db.sessions.values()
-                if x["status"] == "active" and x["created_at"] < args[0]
-            ]
+            now = datetime.now(timezone.utc)
+            out = []
+            for x in self.db.sessions.values():
+                if x["status"] != "active":
+                    continue
+                dl = x.get("deadline")
+                expired = (dl is not None and dl < now) or (
+                    dl is None and x["created_at"] < now - timedelta(minutes=10))
+                if expired:
+                    out.append(dict(x))
+            return out[: args[0] if args else None]
         return []
 
 
@@ -207,7 +228,6 @@ class FakeDB:
 def db(monkeypatch):
     fake = FakeDB()
     monkeypatch.setattr(game_sessions, "get_pool", AsyncMock(return_value=fake.pool))
-    # decay не участвует в тестах
     monkeypatch.setattr(
         ubs, "_apply_decay",
         AsyncMock(side_effect=lambda conn, g, u, b: b),
@@ -216,7 +236,6 @@ def db(monkeypatch):
         ubs, "_ensure_row",
         AsyncMock(side_effect=lambda conn, g, u: None),
     )
-    # kill switch: выключен (enabled) по умолчанию
     monkeypatch.setattr(
         game_sessions.admin_config_store, "get_value",
         AsyncMock(return_value=None),
@@ -228,9 +247,9 @@ def _bal(db, user=U, guild=G):
     return db.balances.get((guild, user), 0)
 
 
-async def _start(db, bet=100, user=U, guild=G, game="guess_number"):
+async def _start(db, bet=100, user=U, guild=G, game="guess_number", state=None):
     return await game_sessions.start_paid_session(
-        guild_id=guild, user_id=user, game_id=game, bet=bet)
+        guild_id=guild, user_id=user, game_id=game, bet=bet, state=state)
 
 
 # ---------------------------------------------------------------------------
@@ -240,12 +259,14 @@ async def _start(db, bet=100, user=U, guild=G, game="guess_number"):
 @pytest.mark.asyncio
 async def test_start_debits_and_creates_session(db):
     db.balances[(G, U)] = 1000
-    res = await _start(db, bet=300)
+    res = await _start(db, bet=300, state={"secret_number": 42})
     assert res.ok and res.session_id
     assert _bal(db) == 700
     sess = db.sessions[res.session_id]
     assert sess["status"] == "active" and sess["player1_bet"] == 300
     assert sess["attempts"] == 0 and sess["committed_at"] is None
+    assert sess["state"] == {"secret_number": 42}
+    assert sess["deadline"] is not None
 
 
 @pytest.mark.asyncio
@@ -278,7 +299,7 @@ async def test_start_disabled_game_rejected(db, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_kill_switch_fail_closed(db, monkeypatch):
+async def test_kill_switch_fail_closed_on_error(db, monkeypatch):
     db.balances[(G, U)] = 1000
     monkeypatch.setattr(
         game_sessions.admin_config_store, "get_value",
@@ -288,17 +309,29 @@ async def test_kill_switch_fail_closed(db, monkeypatch):
     assert not res.ok and res.error == "disabled"
 
 
+@pytest.mark.asyncio
+async def test_kill_switch_fail_closed_on_malformed(db, monkeypatch):
+    db.balances[(G, U)] = 1000
+    monkeypatch.setattr(
+        game_sessions.admin_config_store, "get_value",
+        AsyncMock(return_value={"value": ["not", "a", "dict"]}),
+    )
+    res = await _start(db)
+    assert not res.ok and res.error == "disabled"
+
+
 # ---------------------------------------------------------------------------
-# refund policy: pre-commit refund vs post-commit surrender/loss
+# refund policy
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_cancel_before_first_action_refunds(db):
     db.balances[(G, U)] = 1000
     res = await _start(db, bet=300)
-    ok = await game_sessions.refund_if_uncommitted(res.session_id)
-    assert ok and _bal(db) == 1000
+    credited = await game_sessions.refund_if_uncommitted(res.session_id)
+    assert credited == 300 and _bal(db) == 1000
     assert db.sessions[res.session_id]["ended_reason"] == "cancel_refund"
+    assert db.sessions[res.session_id]["payout_processed"] is True
 
 
 @pytest.mark.asyncio
@@ -306,9 +339,18 @@ async def test_cancel_after_attempt_no_refund(db):
     db.balances[(G, U)] = 1000
     res = await _start(db, bet=300)
     await game_sessions.record_attempt(res.session_id)
-    ok = await game_sessions.refund_if_uncommitted(res.session_id)
-    assert not ok
-    assert _bal(db) == 700  # ставка сгорела
+    assert await game_sessions.refund_if_uncommitted(res.session_id) is None
+    assert _bal(db) == 700
+
+
+@pytest.mark.asyncio
+async def test_refund_idempotent(db):
+    db.balances[(G, U)] = 1000
+    res = await _start(db, bet=300)
+    c1 = await game_sessions.refund_if_uncommitted(res.session_id)
+    c2 = await game_sessions.refund_if_uncommitted(res.session_id)
+    assert c1 == 300 and c2 is None
+    assert _bal(db) == 1000
 
 
 @pytest.mark.asyncio
@@ -316,14 +358,14 @@ async def test_surrender_after_commit_finishes_without_credit(db):
     db.balances[(G, U)] = 1000
     res = await _start(db, bet=300)
     await game_sessions.record_attempt(res.session_id)
-    ok = await game_sessions.finish_session(
+    credited = await game_sessions.finish_session(
         res.session_id, result="surrendered", reason="surrender")
-    assert ok and _bal(db) == 700
+    assert credited == 0 and _bal(db) == 700
     assert db.sessions[res.session_id]["ended_reason"] == "surrender"
 
 
 # ---------------------------------------------------------------------------
-# idempotent settlement
+# settlement atomicity
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
@@ -335,70 +377,123 @@ async def test_win_payout_idempotent(db):
         res.session_id, result="won", credit_amount=250, reason="win")
     w2 = await game_sessions.finish_session(
         res.session_id, result="won", credit_amount=250, reason="win")
-    assert w1 and not w2
-    # 1000 - 100 + 250 = 1150, не 1400
+    assert w1 == 250 and w2 is None
     assert _bal(db) == 1150
-    assert db.sessions[res.session_id]["winner_id"] == U
-    assert db.sessions[res.session_id]["winnings"] == 250
+    sess = db.sessions[res.session_id]
+    assert sess["winner_id"] == U and sess["winnings"] == 250
+    assert sess["settle_op_id"] == f"mgsettle:{res.session_id}"
+    assert sess["payout_processed"] is True
 
 
 @pytest.mark.asyncio
-async def test_timeout_forfeit_no_refund(db):
+async def test_single_terminal_outcome(db):
+    """win vs refund/surrender — только один терминальный исход."""
     db.balances[(G, U)] = 1000
-    res = await _start(db, bet=300)
+    res = await _start(db, bet=100)
     await game_sessions.record_attempt(res.session_id)
-    ok = await game_sessions.finish_session(
-        res.session_id, result="timeout", reason="timeout")
-    assert ok and _bal(db) == 700
+    w = await game_sessions.finish_session(
+        res.session_id, result="won", credit_amount=250, reason="win")
+    s = await game_sessions.finish_session(
+        res.session_id, result="surrendered", reason="surrender")
+    r = await game_sessions.refund_if_uncommitted(res.session_id)
+    assert w == 250 and s is None and r is None
+    assert _bal(db) == 1150
 
 
 @pytest.mark.asyncio
 async def test_concurrent_finish_single_settlement(db):
-    """Два параллельных finish (double-click / гонка) → одна выплата."""
     db.balances[(G, U)] = 1000
     res = await _start(db, bet=100)
     await game_sessions.record_attempt(res.session_id)
     r1, r2 = await asyncio.gather(
         game_sessions.finish_session(res.session_id, result="won",
                                      credit_amount=250, reason="win"),
-        game_sessions.finish_session(res.session_id, result="won",
-                                     credit_amount=250, reason="win"),
+        game_sessions.finish_session(res.session_id, result="surrendered",
+                                     reason="surrender"),
     )
-    assert sorted([r1, r2]) == [False, True]
-    assert _bal(db) == 1150
+    outcomes = [x for x in (r1, r2) if x is not None]
+    assert len(outcomes) == 1
+    # либо победа (250), либо сдача (0) — но не оба и не дубли
+    assert _bal(db) in (1150, 900)
 
 
 @pytest.mark.asyncio
-async def test_attempt_recording_and_commitment(db):
+async def test_invalid_result_rejected(db):
     db.balances[(G, U)] = 1000
     res = await _start(db, bet=100)
-    n1 = await game_sessions.record_attempt(res.session_id)
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(res.session_id, result="cancelled")
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(
+            res.session_id, result="lost", credit_amount=50)
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(
+            res.session_id, result="bogus")
+    assert _bal(db) == 900 and db.sessions[res.session_id]["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_attempt_recording_and_state(db):
+    db.balances[(G, U)] = 1000
+    res = await _start(db, bet=100)
+    n1 = await game_sessions.record_attempt(
+        res.session_id, state={"attempts": 1, "min_range": 5})
     n2 = await game_sessions.record_attempt(res.session_id)
     assert (n1, n2) == (1, 2)
     sess = db.sessions[res.session_id]
     assert sess["attempts"] == 2 and sess["committed_at"] is not None
-    # после завершения попытки не записываются
+    assert sess["state"]["min_range"] == 5
     await game_sessions.finish_session(res.session_id, result="lost")
     assert await game_sessions.record_attempt(res.session_id) is None
 
 
+@pytest.mark.asyncio
+async def test_save_state_and_bind_message(db):
+    db.balances[(G, U)] = 1000
+    res = await _start(db, bet=100)
+    ok = await game_sessions.save_state(
+        res.session_id, {"phase": "playing", "round": 2})
+    assert ok
+    sess = db.sessions[res.session_id]
+    assert sess["state"]["phase"] == "playing"
+    await game_sessions.bind_message(res.session_id, 555, 777)
+    assert sess["channel_id"] == 555 and sess["message_id"] == 777
+
+
 # ---------------------------------------------------------------------------
-# startup sweep
+# recovery: expired sessions
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_sweep_refunds_orphans(db):
+async def test_expired_uncommitted_refunded(db):
     db.balances[(G, U)] = 1000
     res = await _start(db, bet=300)
-    # состарить сессию за пределы timeout+grace
-    db.sessions[res.session_id]["created_at"] = (
-        datetime.now(timezone.utc)
-        - timedelta(seconds=game_sessions.GAME_VIEW_TIMEOUT["guess_number"]
-                    + game_sessions.SWEEP_GRACE_SECONDS + 10)
-    )
-    n = await game_sessions.sweep_stale_sessions()
-    assert n == 1 and _bal(db) == 1000
-    assert db.sessions[res.session_id]["ended_reason"] == "restart_orphan"
-    # повторный sweep — no-op (идемпотентность)
-    assert await game_sessions.sweep_stale_sessions() == 0
-    assert _bal(db) == 1000
+    db.sessions[res.session_id]["deadline"] = (
+        datetime.now(timezone.utc) - timedelta(seconds=1))
+    expired = await game_sessions.expired_active_sessions()
+    assert [r["session_id"] for r in expired] == [res.session_id]
+    credited = await game_sessions.refund_if_uncommitted(res.session_id)
+    assert credited == 300 and _bal(db) == 1000
+
+
+@pytest.mark.asyncio
+async def test_expired_committed_not_touched_by_refund(db):
+    """Committed orphan: refund_if_uncommitted отказывает — только resume."""
+    db.balances[(G, U)] = 1000
+    res = await _start(db, bet=300)
+    await game_sessions.record_attempt(res.session_id)
+    db.sessions[res.session_id]["deadline"] = (
+        datetime.now(timezone.utc) - timedelta(seconds=1))
+    expired = await game_sessions.expired_active_sessions()
+    assert len(expired) == 1
+    assert await game_sessions.refund_if_uncommitted(res.session_id) is None
+    assert _bal(db) == 700  # committed — безавтовозврат
+    assert db.sessions[res.session_id]["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_live_session_not_expired(db):
+    db.balances[(G, U)] = 1000
+    res = await _start(db, bet=300)
+    expired = await game_sessions.expired_active_sessions()
+    assert expired == []

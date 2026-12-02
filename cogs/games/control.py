@@ -39,7 +39,10 @@ class GameControlCog(commands.Cog):
         bind_commands(admin_group, self, ["games_status", "game_off", "game_on"])
 
     def _check_owner(self, interaction: discord.Interaction) -> bool:
-        return interaction.user.id == BOT_OWNER_ID
+        return (
+            interaction.guild_id is not None
+            and interaction.user.id == BOT_OWNER_ID
+        )
 
     @admin_group.command(name="games_status", description="Статус отключения мини-игр (owner)")
     async def games_status(self, interaction: discord.Interaction):
@@ -50,6 +53,12 @@ class GameControlCog(commands.Cog):
             return
         guild_id = interaction.guild_id or 0
         disabled = await game_sessions.get_disabled_games(guild_id)
+        if disabled is None:
+            await interaction.response.send_message(
+                "**Kill switch мини-игр**\nUNKNOWN — ошибка чтения конфигурации "
+                "(fail-closed: новые платные сессии блокируются).",
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            return
         lines = [f"`{g}` — {'ОТКЛЮЧЕНА' if v else 'включена'}"
                  for g, v in sorted(disabled.items())]
         active = [g for g in sorted(game_sessions.SESSION_GAMES)
