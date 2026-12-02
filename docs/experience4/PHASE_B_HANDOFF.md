@@ -1,7 +1,7 @@
 # Experience 4.0 — PHASE_B_HANDOFF (Session 08, integrator)
 
 **Integration branch:** `integration/experience4`
-**Integration HEAD (code):** `b0b8c5368dc134a54677c34461ea81885a359662`
+**Integration HEAD (code):** `6eb53d081db64e503b680cf6f442589ed6f65f39`
 (поверх — только test-expectation + этот документ; точный HEAD ветки:
 `git rev-parse integration/experience4`)
 **Production baseline:** `abe1509c92fbcec0a3097a42637c22647266b616`
@@ -28,7 +28,7 @@ resolver, bindings store, feature flags, persistent-view правила.
 | 8 | `517bc7f7` | **P0-01**: team membership — PG-authoritative reads |
 | 9 | `16a1e854` | **P0**: daily bonus — атомарная PG-транзакция |
 | 10 | `f5663e35` + `3148c2ad` | **P0**: permissions remediation (F-02/F-03/F-05/F-07/F-08) |
-| 11 | `b0b8c536` | **Phase B hardening**: bindings PG-atomicity + CAS, API contract v2, daily public/private routing, flag-guard DM/perm/binding recheck |
+| 11 | `b0b8c536` + `6eb53d08` | **Phase B hardening**: bindings PG-atomicity + CAS, API contract v2, daily public/private routing, flag-guard DM/perm/binding recheck |
 
 Foundation-коммиты migration-ветки дедуплицированы при merge —
 дубликатов нет (`git log` подтверждает).
