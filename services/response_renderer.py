@@ -32,6 +32,7 @@ import discord
 from utils.design import colors
 from utils.design.card_families import family_view, normalize_family
 from utils.design.components import action_row, btn
+from utils.design.emojis import emoji_component
 from utils.design.formatters import muted, truncate
 from utils.design.layouts import (
     error_view,
@@ -83,6 +84,7 @@ class UiAction:
     requires: frozenset[str] = frozenset()
     confirm: bool = False
     reason: str | None = None  # текст причины disabled (для игрока)
+    emoji: object | None = None  # rz_*/unicode/PartialEmoji через emoji_component
 
 
 @dataclass(frozen=True)
@@ -241,12 +243,16 @@ def _action_to_button(
         reason = reason or "функция недоступна на этом сервере"
     style = _resolve_style(action.style)
     is_link = bool(action.url) or style is discord.ButtonStyle.link
+    emoji = action.emoji
+    if isinstance(emoji, str):
+        emoji = emoji_component(emoji)
     button = btn(
         safe_label(action.label),
         style=style.name.lower() if isinstance(style, discord.ButtonStyle) else "secondary",
         custom_id=None if is_link else action.custom_id,
         url=action.url if is_link else None,
         disabled=disabled,
+        emoji=emoji,
     )
     return button, reason
 
@@ -334,7 +340,8 @@ def render_result(
     if fields:
         lines.extend(f"**{label}:** {value}" for label, value in fields)
 
-    rows, reasons = actions_to_rows(actions, capabilities=capabilities)
+    action_items = tuple(actions or ())
+    rows, reasons = actions_to_rows(action_items, capabilities=capabilities)
     hints = list(reasons)
     if hints:
         lines.append("")
@@ -371,7 +378,7 @@ def render_result(
         # semantic (см. colors.py docstring — без accent_color полосы).
         pass
     flags: set[str] = set()
-    if any(a.confirm for a in actions):
+    if any(a.confirm for a in action_items):
         flags.add("has_confirm")
     return RenderResult(
         view=view,
@@ -738,6 +745,9 @@ def _emoji_to_json(emoji) -> dict | None:
     name = getattr(emoji, "name", None)
     emoji_id = getattr(emoji, "id", None)
     animated = bool(getattr(emoji, "animated", False))
+    if emoji_id is None and name:
+        # discord.py может хранить unicode emoji как PartialEmoji(name=...).
+        return {"type": "unicode", "value": name}
     if name or emoji_id:
         return {
             "type": "custom",

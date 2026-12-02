@@ -72,6 +72,9 @@ from utils.design.emojis import (  # noqa: F401
     em,
     emoji_component,
     resolve_emoji,
+    resolve_legacy_emoji,
+    resolve_rz_emoji,
+    rz_em,
 )
 from utils.design.formatters import (  # noqa: F401
     bold,

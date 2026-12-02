@@ -345,14 +345,25 @@ def _spec_for(name: str) -> EmojiSpec | None:
 
 
 def _emoji_profile() -> str:
-    raw = os.getenv("RZ3_EMOJI_PROFILE", "production").strip().lower()
+    """Профиль emoji-настроек.
+
+    ``production``/``staging`` включают profile-specific
+    ``RZ3_EMOJI_<PROFILE>_*`` переменные. Пустое или неизвестное
+    значение → ``generic``: применяются только generic
+    ``RZ3_EMOJI_*`` overrides и ``rz_*`` записи EMOJI_IDS, без
+    автоматического выбора production.
+    """
+    raw = os.getenv("RZ3_EMOJI_PROFILE", "").strip().lower()
     if raw in {"production", "prod"}:
         return "production"
     if raw == "staging":
         return "staging"
     if raw:
-        logger.warning("Invalid RZ3_EMOJI_PROFILE=%r; using production", raw)
-    return "production"
+        logger.warning(
+            "Invalid RZ3_EMOJI_PROFILE=%r; using generic emoji overrides",
+            raw,
+        )
+    return "generic"
 
 
 def _valid_name(name: str, *, require_rz: bool) -> bool:
@@ -361,8 +372,22 @@ def _valid_name(name: str, *, require_rz: bool) -> bool:
     return not require_rz or name.startswith("rz_")
 
 
+_DISCORD_SNOWFLAKE_MAX = (1 << 63) - 1
+
+
 def _valid_id(emoji_id: str) -> bool:
-    return emoji_id.isdigit() and 15 <= len(emoji_id) <= 20
+    if not emoji_id.isdigit() or not 15 <= len(emoji_id) <= 19:
+        return False
+    return int(emoji_id) <= _DISCORD_SNOWFLAKE_MAX
+
+
+def _parse_anim_flag(raw: str) -> bool | None:
+    value = raw.strip().lower()
+    if value in _ANIM_TRUE:
+        return True
+    if value in {"", "0", "false", "no", "static", "none"}:
+        return False
+    return None
 
 
 def _parse_custom_value(
@@ -392,16 +417,30 @@ def _parse_custom_value(
             emoji_id = parts[0]
         elif len(parts) == 2:
             left, right = parts
-            if left.isdigit() and right.lower() in _ANIM_TRUE:
-                emoji_id, animated = left, True
+            if left.isdigit():
+                flag = _parse_anim_flag(right)
+                if flag is None and not right.isdigit():
+                    logger.warning("Invalid emoji value %r from %s", value, source)
+                    return None
+                if flag is not None:
+                    emoji_id, animated = left, flag
+                elif right.isdigit():
+                    # name:id, где name пустой быть не может —
+                    # трактуем как id:static только если left не id.
+                    logger.warning("Invalid emoji value %r from %s", value, source)
+                    return None
             elif right.isdigit():
                 name, emoji_id = left, right
             else:
                 logger.warning("Invalid emoji value %r from %s", value, source)
                 return None
         elif len(parts) == 3:
-            name, emoji_id, flag = parts
-            animated = flag.lower() in _ANIM_TRUE
+            name, emoji_id, flag_raw = parts
+            flag = _parse_anim_flag(flag_raw)
+            if flag is None:
+                logger.warning("Invalid emoji value %r from %s", value, source)
+                return None
+            animated = flag
         else:
             logger.warning("Invalid emoji value %r from %s", value, source)
             return None
@@ -452,12 +491,19 @@ def _resolution_text(
     )
 
 
-def _guild_has_emoji(guild: Any, discord_name: str, emoji_id: int) -> bool:
-    """Проверить кэш guild.emojis, если guild передан.
+def _guild_has_emoji(
+    guild: Any,
+    discord_name: str,
+    emoji_id: int,
+    *,
+    animated: bool = False,
+) -> bool:
+    """Проверить доступность custom emoji по кэшу ``guild.emojis``.
 
-    Если guild или кэш недоступны — не блокируем custom emoji
-    (Discord сам не отдаёт список до готовности клиента). Известное
-    отсутствие emoji переводит resolver на fallback.
+    Если guild/кэш недоступны — не блокируем custom emoji (Discord
+    может быть ещё не готов). Если кэш известен, требуем точное
+    совпадение ID; имя и animated-флаг проверяем, когда они известны.
+    Совпадение только по имени при другом ID считается отсутствием.
     """
     if guild is None:
         return True
@@ -465,14 +511,28 @@ def _guild_has_emoji(guild: Any, discord_name: str, emoji_id: int) -> bool:
     if emojis is None:
         return True
     try:
-        for emoji in emojis:
-            if int(getattr(emoji, "id", 0) or 0) == int(emoji_id):
-                return True
-            if getattr(emoji, "name", None) == discord_name:
-                return True
-        return False
+        if hasattr(emojis, "values"):
+            items = list(emojis.values())
+        else:
+            items = list(emojis)
     except Exception:  # noqa: BLE001 — не ломать рендер из-за кэша
         return True
+    for emoji in items:
+        raw_id = getattr(emoji, "id", None)
+        try:
+            emoji_obj_id = int(raw_id or 0)
+        except (TypeError, ValueError):
+            emoji_obj_id = -1
+        if emoji_obj_id != int(emoji_id):
+            continue
+        name = getattr(emoji, "name", None)
+        if name is not None and name != discord_name:
+            continue
+        anim = getattr(emoji, "animated", None)
+        if anim is not None and bool(anim) != bool(animated):
+            continue
+        return True
+    return False
 
 
 def _custom_or_fallback(
@@ -482,19 +542,29 @@ def _custom_or_fallback(
     fallback: str | None,
     source: str,
 ) -> EmojiResolution:
-    if parsed is not None and _guild_has_emoji(guild, parsed.name, parsed.emoji_id):
+    if parsed is not None and _guild_has_emoji(
+        guild, parsed.name, parsed.emoji_id, animated=parsed.animated
+    ):
         return _resolution_custom(parsed, source=source)
     if parsed is not None:
         source = "guild_missing"
     return _resolution_text(fallback, source=source)
 
 
-def _rz_custom(spec: EmojiSpec, requested: str) -> tuple[ParsedEmoji | None, str]:
-    """Найти custom ID для rz-spec: env profile -> generic -> EMOJI_IDS."""
+def _rz_custom(spec: EmojiSpec) -> tuple[ParsedEmoji | None, str]:
+    """Custom ID для rz-spec: profile env -> generic env -> rz_* EMOJI_IDS.
+
+    ``EMOJI_IDS`` читается только по Discord-имени ``rz_*``: legacy
+    ключи вроде ``coin`` не должны случайно подменять ``rz_coin``.
+    """
     profile = _emoji_profile()
-    profile_var = f"RZ3_EMOJI_{profile.upper()}_{spec.key.upper()}"
-    generic_var = f"RZ3_EMOJI_{spec.key.upper()}"
-    for var in (profile_var, generic_var):
+    vars_to_try: list[str] = []
+    if profile in {"production", "staging"}:
+        vars_to_try.append(
+            f"RZ3_EMOJI_{profile.upper()}_{spec.key.upper()}"
+        )
+    vars_to_try.append(f"RZ3_EMOJI_{spec.key.upper()}")
+    for var in vars_to_try:
         raw = os.getenv(var)
         if not raw:
             continue
@@ -507,152 +577,225 @@ def _rz_custom(spec: EmojiSpec, requested: str) -> tuple[ParsedEmoji | None, str
         if parsed is not None:
             return parsed, f"env:{var}"
 
-    candidates = [spec.discord_name, spec.key]
-    if requested not in candidates:
-        candidates.append(requested)
-    seen: set[str] = set()
-    for key in candidates:
-        if key in seen:
-            continue
-        seen.add(key)
-        raw = EMOJI_IDS.get(key)
-        if not raw:
-            continue
-        parsed = _parse_custom_value(
-            raw,
-            default_name=spec.discord_name,
-            require_rz=False,
-            source=f"EMOJI_IDS[{key}]",
-        )
-        if parsed is not None:
-            return parsed, f"emoji_ids:{key}"
-    return None, "fallback"
-
-
-def _legacy_custom(requested: str) -> tuple[ParsedEmoji | EmojiResolution | None, str]:
-    raw = EMOJI_IDS.get(requested)
+    raw = EMOJI_IDS.get(spec.discord_name)
     if raw:
         parsed = _parse_custom_value(
             raw,
-            default_name=requested,
-            require_rz=False,
-            source=f"EMOJI_IDS[{requested}]",
+            default_name=spec.discord_name,
+            require_rz=True,
+            source=f"EMOJI_IDS[{spec.discord_name}]",
         )
         if parsed is not None:
-            return parsed, f"emoji_ids:{requested}"
-
-    try:
-        from config import DECORATIVE_EMOJI_KEYS, get_emoji
-
-        if requested not in DECORATIVE_EMOJI_KEYS:
-            result = get_emoji(requested)
-            if result and result != requested:
-                if result.startswith("<"):
-                    tag = _FULL_TAG_RE.fullmatch(result.strip())
-                    if tag:
-                        parsed = ParsedEmoji(
-                            name=tag.group("name"),
-                            emoji_id=int(tag.group("id")),
-                            animated=bool(tag.group("anim")),
-                        )
-                        return parsed, "config"
-                return _resolution_text(result, source="config"), "config"
-    except Exception:  # config optional in tests/tools
-        logger.debug("config emoji lookup failed for %r", requested, exc_info=True)
+            return parsed, f"emoji_ids:{spec.discord_name}"
     return None, "fallback"
 
 
-def resolve_emoji(name: str, *, guild: Any = None) -> EmojiResolution:
-    """Разрешить логический ключ/alias/``rz_*`` в EmojiResolution.
+def _legacy_em_text(name: str) -> str:
+    """Прежняя семантика ``em()`` для legacy-ключей.
 
-    ``guild`` — опциональный guild для проверки доступности custom
-    emoji по кэшу ``guild.emojis``; при известном отсутствии возвращается
-    fallback вместо битого тега.
+    Порядок сохранён: EMOJI_IDS -> DECORATIVE_EMOJI_KEYS ->
+    config.get_emoji (EMOJI_* env, ranks/icons/games) -> FALLBACKS.
+    Регистр ключа не меняется: rank-ключи вида ``Gold`` регистрозависимы.
+    """
+    raw = EMOJI_IDS.get(name, "")
+    if raw:
+        emoji_name, sep, emoji_id = raw.partition(":")
+        if not sep:
+            emoji_name, emoji_id = name, raw
+        if emoji_id:
+            return f"<:{emoji_name}:{emoji_id}>"
+    try:
+        from config import DECORATIVE_EMOJI_KEYS, get_emoji
+
+        if name in DECORATIVE_EMOJI_KEYS:
+            return ""
+        result = get_emoji(name)
+        if result and result != name:
+            return result
+    except Exception:  # config optional in tests/tools
+        logger.debug("config emoji lookup failed for %r", name, exc_info=True)
+    return FALLBACKS.get(name, name)
+
+
+def _legacy_resolution(name: str) -> EmojiResolution:
+    text = _legacy_em_text(name)
+    parsed: ParsedEmoji | None = None
+    if text.startswith("<"):
+        tag = _FULL_TAG_RE.fullmatch(text.strip())
+        if tag and _valid_id(tag.group("id")):
+            parsed = ParsedEmoji(
+                name=tag.group("name"),
+                emoji_id=int(tag.group("id")),
+                animated=bool(tag.group("anim")),
+            )
+    if parsed is not None:
+        return EmojiResolution(
+            text=text,
+            custom=True,
+            discord_name=parsed.name,
+            emoji_id=parsed.emoji_id,
+            animated=parsed.animated,
+            source="legacy",
+            fallback_used=False,
+        )
+    return _resolution_text(text, source="legacy", fallback_used=False)
+
+
+def resolve_rz_emoji(name: str, *, guild: Any = None) -> EmojiResolution:
+    """Разрешить ключ/alias/``rz_*`` через Social 5.0 registry.
+
+    Порядок: ``RZ3_EMOJI_<PROFILE>_*`` -> ``RZ3_EMOJI_*`` ->
+    ``EMOJI_IDS['rz_*']`` -> ``EmojiSpec.fallback``. ``guild`` —
+    опциональная проверка доступности custom emoji по кэшу.
     """
     requested = str(name or "").strip().lower()
     if not requested:
         return _resolution_text("", source="empty")
-
     spec = _spec_for(requested)
-    if spec is not None:
-        parsed, source = _rz_custom(spec, requested)
-        return _custom_or_fallback(
-            parsed,
-            guild=guild,
-            fallback=spec.fallback,
-            source=source,
-        )
-
-    legacy, source = _legacy_custom(requested)
-    if isinstance(legacy, ParsedEmoji):
-        return _custom_or_fallback(
-            legacy,
-            guild=guild,
-            fallback=FALLBACKS.get(requested),
-            source=source,
-        )
-    if isinstance(legacy, EmojiResolution):
-        # config вернул unicode/текст — custom-часть не нужна.
-        if legacy.custom and legacy.discord_name and legacy.emoji_id:
-            parsed = ParsedEmoji(
-                name=legacy.discord_name,
-                emoji_id=legacy.emoji_id,
-                animated=legacy.animated,
-            )
-            return _custom_or_fallback(
-                parsed,
-                guild=guild,
-                fallback=legacy.fallback,
-                source=source,
-            )
-        return legacy
-    return _resolution_text(
-        FALLBACKS.get(requested, requested),
-        source="fallback",
+    if spec is None:
+        return _resolution_text("", source="unknown_rz")
+    parsed, source = _rz_custom(spec)
+    return _custom_or_fallback(
+        parsed,
+        guild=guild,
+        fallback=spec.fallback,
+        source=source,
     )
 
 
-def em(name: str, *, guild: Any = None) -> str:
-    """Получить строку эмодзи: кастомный <:`name`:id> или unicode-fallback.
+def resolve_legacy_emoji(name: str) -> EmojiResolution:
+    """Разрешить legacy-ключ по прежним правилам ``em()``."""
+    return _legacy_resolution(str(name or ""))
 
-    EMOJI_IDS[name] может быть "id" (имя эмодзи = ключу) или
-    "discord_name:id", если имя загруженного эмодзи отличается.
-    Для ``rz_*``/aliases приоритет — RZ3_EMOJI_* env, затем EMOJI_IDS,
-    затем Unicode fallback.
+
+def resolve_emoji(name: str, *, guild: Any = None) -> EmojiResolution:
+    """Диспетчер для component helpers.
+
+    ``rz_*``/aliases реестра → ``resolve_rz_emoji``; остальные ключи →
+    ``resolve_legacy_emoji``. Для текста используйте ``em()``/
+    ``rz_em()``: ``em()`` сохраняет legacy-семантику и не применяет
+    aliases к старым ключам.
     """
-    return resolve_emoji(name, guild=guild).text
+    raw = str(name or "").strip()
+    lowered = raw.lower()
+    if lowered.startswith("rz_") or _spec_for(lowered) is not None:
+        return resolve_rz_emoji(raw, guild=guild)
+    return resolve_legacy_emoji(raw)
+
+
+def rz_em(name: str, *, guild: Any = None) -> str:
+    """Текстовый emoji из Social 5.0 ``rz_*`` registry."""
+    return resolve_rz_emoji(name, guild=guild).text
+
+
+def em(name: str, *, guild: Any = None) -> str:
+    """Получить строку эмодзи для legacy-ключей.
+
+    Сохраняет прежнее поведение: ``EMOJI_IDS`` ->
+    ``DECORATIVE_EMOJI_KEYS`` -> ``config.get_emoji`` -> ``FALLBACKS``.
+    Имена с префиксом ``rz_`` делегируются в новый registry.
+    """
+    requested = str(name or "")
+    if requested.strip().lower().startswith("rz_"):
+        return resolve_rz_emoji(requested, guild=guild).text
+    return _legacy_em_text(requested)
+
+
+_EMOJI_RANGES = (
+    (0x1F000, 0x1FAFF),  # most pictographs
+    (0x2600, 0x27BF),    # misc symbols + dingbats
+    (0x2300, 0x23FF),    # misc technical (⌚ etc.)
+    (0x25A0, 0x25FF),    # geometric shapes used as emoji (◀️ ▶️)
+    (0x2B00, 0x2BFF),    # stars/arrows used as emoji
+    (0x2139, 0x2139),    # ℹ
+    (0x203C, 0x203C),    # ‼
+    (0x2049, 0x2049),    # ⁉
+    (0x3030, 0x3030),    # 〰
+    (0x3297, 0x3299),    # ㊗ ㊙
+)
+_EMOJI_ALLOWED_EXTRA = {0x200D, 0xFE0F, 0x20E3}
 
 
 def _looks_like_unicode_emoji(text: str) -> bool:
-    """Грубая проверка, что строка похожа на unicode emoji/текст-символ."""
-    if not text:
+    """Строгая проверка unicode emoji для component emoji.
+
+    Произвольный Unicode-текст/стрелки без emoji-блоков не считаются
+    emoji; keycap-последовательности допускают ASCII-цифры/#/*.
+    """
+    value = str(text or "").strip()
+    if not value:
         return False
-    if text.startswith("<"):
-        return bool(_FULL_TAG_RE.fullmatch(text.strip()))
-    # Unicode emoji/символы не-ASCII; обычные буквы/цифры не считаем emoji.
-    return any(ord(ch) > 0x2000 for ch in text)
+    if value.startswith("<"):
+        return bool(_FULL_TAG_RE.fullmatch(value))
+    has_keycap = "\u20e3" in value
+    saw_emoji = False
+    for ch in value:
+        code = ord(ch)
+        if code in _EMOJI_ALLOWED_EXTRA:
+            continue
+        if ch in "0123456789#*" and has_keycap:
+            continue
+        if any(start <= code <= end for start, end in _EMOJI_RANGES):
+            saw_emoji = True
+            continue
+        return False
+    return saw_emoji or has_keycap
+
+
+def _partial_emoji(parsed: ParsedEmoji) -> Any | None:
+    try:
+        import discord
+
+        return discord.PartialEmoji(
+            name=parsed.name,
+            id=parsed.emoji_id,
+            animated=parsed.animated,
+        )
+    except Exception:  # noqa: BLE001 — без discord в exotic env
+        return None
 
 
 def emoji_component(name: str, *, guild: Any = None) -> Any | None:
     """Emoji для Button/SelectOption.
 
-    Возвращает ``discord.PartialEmoji`` для custom emoji, unicode-строку
-    для fallback или ``None`` (чисто декоративный/неизвестный ключ без
-    fallback). Использовать вместо вставки ``<:name:id>`` в label —
-    Discord не рендерит custom tags внутри подписей кнопок/options.
+    Принимает ``rz_*``/aliases registry, unicode emoji и полный
+    ``<:name:id>``/``<a:name:id>`` tag. Произвольный текст и legacy
+    декоративные ключи без emoji → ``None``. Custom emoji возвращается
+    как ``discord.PartialEmoji``; unicode fallback — строкой.
     """
-    res = resolve_emoji(name, guild=guild)
-    if res.custom and res.discord_name and res.emoji_id:
-        try:
-            import discord
+    text = str(name or "").strip()
+    if not text:
+        return None
 
-            return discord.PartialEmoji(
+    tag = _FULL_TAG_RE.fullmatch(text)
+    if tag and _valid_id(tag.group("id")) and _valid_name(
+        tag.group("name"), require_rz=False
+    ):
+        parsed = ParsedEmoji(
+            name=tag.group("name"),
+            emoji_id=int(tag.group("id")),
+            animated=bool(tag.group("anim")),
+        )
+        if guild is None or _guild_has_emoji(
+            guild, parsed.name, parsed.emoji_id, animated=parsed.animated
+        ):
+            return _partial_emoji(parsed)
+        return None
+
+    if _looks_like_unicode_emoji(text):
+        return text
+
+    res = resolve_emoji(text, guild=guild)
+    if res.custom and res.discord_name and res.emoji_id:
+        return _partial_emoji(
+            ParsedEmoji(
                 name=res.discord_name,
-                id=res.emoji_id,
+                emoji_id=res.emoji_id,
                 animated=res.animated,
             )
-        except Exception:  # noqa: BLE001 — без discord в exotic env
-            return res.text
+        )
+    if res.text and _looks_like_unicode_emoji(res.text):
+        return res.text
     if res.fallback and _looks_like_unicode_emoji(res.fallback):
         return res.fallback
     return None

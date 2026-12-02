@@ -34,14 +34,14 @@
 Реализовано:
 
 1. `utils/design/colors.py` — Social 5.0 tokens + `FAMILY_ACCENTS` + legacy aliases.
-2. `utils/design/emojis.py` — `RZ_EMOJI_SPECS` provisional 30, `resolve_emoji`, `em`, `emoji_component`, env prod/staging, validation, guild-cache fallback.
+2. `utils/design/emojis.py` — `RZ_EMOJI_SPECS` provisional 30, `resolve_rz_emoji`/`resolve_legacy_emoji`/`resolve_emoji`/`rz_em`/`em`/`emoji_component`, env prod/staging/generic isolation, snowflake/animated validation, exact guild-cache checks.
 3. `utils/design/components.py` — `emoji` param для `btn`/`option`.
 4. `utils/design/card_families.py` — `family_view`, `CARD_FAMILIES`, `FAMILY_ACCENTS`.
-5. `services/response_renderer.py` — `family`/`thumbnail`, family helpers, `status_result`, serialization thumbnails/emoji.
-6. `tests/test_social_design_foundation.py` — tokens, emoji registry/env/fallback/components, renderer families, no mass pings.
-7. `docs/design/*` — обновлены под Social Experience 5.0.
+5. `services/response_renderer.py` — `family`/`thumbnail`, family helpers, `status_result`, `UiAction.emoji`, generator-safe actions/`has_confirm`, serialization thumbnails/emoji/real payload checks.
+6. `tests/test_social_design_foundation.py` + `tests/test_response_renderer.py` — tokens, legacy/rz emoji separation, env isolation, guild validation, components, renderer families, real component payloads, no mass pings.
+7. `docs/design/*` — обновлены под Social Experience 5.0 и foundation hardening.
 
-Проверки: `pytest tests/test_social_design_foundation.py tests/test_response_renderer.py` — 50 passed; `ruff` на изменённых файлах — clean.
+Проверки: targeted foundation/renderer suite green; `ruff` на изменённых файлах — clean; полный regression/panel build/docker — см. final report PR.
 
 ## 5. Следующие этапы
 
@@ -75,7 +75,7 @@
 
 ## 7. Testing & evidence
 
-- Unit: tokens, emoji aliases/fallback/env/animated/invalid/guild, renderer families, error templates, no mass pings.
+- Unit: tokens, legacy `em()` vs `rz_*` registry separation, aliases/fallback/env/animated/invalid/guild, renderer families, real `to_components()` payloads, `UiAction.emoji`, generator actions/`has_confirm`, error templates, no mass pings.
 - Regression: полный `pytest`, PG tests, panel build, docker build/smoke.
 - Staging live checks — только после обновления staging deploy владельцем/Session 08 и только на тестовом guild `1568311292329074798`.
 - Evidence: `docs/experience4/evidence/` + visual fixtures/screenshots для approval.
@@ -98,7 +98,7 @@
 ## 10. Handoff для SESSION 10–19
 
 - Использовать `social_result`/`utility_result`/`competitive_result`/`system_result` вместо ad-hoc embeds.
-- `em()` для текста, `emoji_component()` для buttons/select options.
+- Новые интерфейсы: `rz_em()`/`em("rz_*")` для текста, `emoji_component()`/`UiAction.emoji` для buttons/select options; legacy `em()` не мигрировать массово.
 - `family="social"` + `thumbnail` для compact social cards; без MediaGallery banners.
 - `family="competitive"` для турниров/BR/Ultimatum/CASH CUP; сохранять custom_id/права/publicity.
 - `family="system"`/`error_result`/`status_result` для ошибок/подтверждений/admin.

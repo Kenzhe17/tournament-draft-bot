@@ -1,6 +1,6 @@
 # r!z3 Emoji Registry — Social Experience 5.0
 
-Статус: **архитектура approved with changes; каталог provisional до SESSION 10**. Реализация foundation: `utils/design/emojis.py` (`RZ_EMOJI_SPECS`, `resolve_emoji`, `em`, `emoji_component`).
+Статус: **архитектура approved with changes; каталог provisional до SESSION 10**. Реализация foundation + hardening: `utils/design/emojis.py` (`RZ_EMOJI_SPECS`, `resolve_rz_emoji`, `resolve_legacy_emoji`, `resolve_emoji`, `rz_em`, `em`, `emoji_component`).
 
 ## 1. Визуальный стиль
 
@@ -25,38 +25,47 @@ hierarchy      = base|social|reward|rank
 provisional    = true                  # до финального каталога SESSION 10
 ```
 
-Префикс Discord-имён: `rz_`. Существующие логические ключи (`EMOJI_IDS`, `FALLBACKS`, `em()`) сохранены через aliases и legacy path.
+Префикс Discord-имён: `rz_`. Legacy-система (`EMOJI_IDS`, `FALLBACKS`, `config.get_emoji`, `EMOJI_*` env) сохранена отдельно: `em()` по-прежнему использует старые ключи без `rz_`-aliases, пока интерфейсы явно не мигрированы. Новые интерфейсы используют `rz_*` registry через `rz_em()`/`resolve_rz_emoji()`/`emoji_component()`; `em("rz_*")` делегируется в registry.
 
 ## 3. Разрешение
 
-`resolve_emoji(name, *, guild=None) -> EmojiResolution`; `em(name, *, guild=None) -> str`; `emoji_component(name, *, guild=None) -> PartialEmoji | str | None`.
+Text API:
+
+- `em(name, *, guild=None) -> str` — backward-compatible legacy resolver; только `rz_`-имена делегируются в registry.
+- `rz_em(name, *, guild=None) -> str` — Social 5.0 registry text.
+- `resolve_rz_emoji(name, *, guild=None) -> EmojiResolution` — registry resolution.
+- `resolve_legacy_emoji(name) -> EmojiResolution` — legacy resolution для component helpers.
+- `resolve_emoji(name, *, guild=None) -> EmojiResolution` — dispatcher для component helpers: `rz_*`/aliases → registry, остальные → legacy.
+- `emoji_component(name, *, guild=None) -> PartialEmoji | str | None` — Button/SelectOption emoji.
 
 Порядок для `rz_*`/aliases:
 
-1. `RZ3_EMOJI_{PROFILE}_{KEY}` — profile из `RZ3_EMOJI_PROFILE` (`production` default, `staging`).
-2. `RZ3_EMOJI_{KEY}` — generic override.
-3. `EMOJI_IDS[...]` — transitional legacy IDs (могут использовать non-`rz_` имена; env `rz_*` строже).
+1. `RZ3_EMOJI_{PROFILE}_{KEY}` — только если `RZ3_EMOJI_PROFILE=production|staging` явно задан.
+2. `RZ3_EMOJI_{KEY}` — generic override; применяется при любом валидном/пустом/invalid profile.
+3. `EMOJI_IDS['rz_*']` — только Discord-имена `rz_*`; legacy ключи вроде `coin` не подменяют `rz_coin`.
 4. Unicode `fallback` или `""` для декоративных без fallback.
 
-Для legacy-ключей вне registry сохраняется старый путь: `EMOJI_IDS` → `config.get_emoji()` → `FALLBACKS`/`name`.
+Для legacy-ключей `em()` сохраняет прежний путь: `EMOJI_IDS` → `DECORATIVE_EMOJI_KEYS` → `config.get_emoji()` (`EMOJI_*`, ranks/icons/games) → `FALLBACKS`/`name`. Регистр ключа не нормализуется: rank-ключи `Gold`/`Elite Heroic` регистрозависимы.
 
 ### 3.1 Env-формат
 
 ```text
-RZ3_EMOJI_PROFILE=production|staging
+RZ3_EMOJI_PROFILE=production|staging   # optional; missing/invalid → generic
 RZ3_EMOJI_PRODUCTION_HEART=rz_heart:1234567890123456789
 RZ3_EMOJI_STAGING_HEART=<a:rz_heart_staging:2234567890123456789>
 RZ3_EMOJI_HEART=3234567890123456789   # generic, имя = rz_heart
 ```
 
-Принимаются форматы: `id`, `name:id`, `name:id:animated`, `<:name:id>`, `<a:name:id>`. ID — numeric snowflake (15–20 digits); для registry env имя должно начинаться с `rz_`.
+Profile rules: `production`/`prod` и `staging` включают только соответствующие `RZ3_EMOJI_{PROFILE}_{KEY}`. Пустой или неизвестный `RZ3_EMOJI_PROFILE` → warning + `generic`: profile-specific переменные игнорируются, generic `RZ3_EMOJI_{KEY}` и `EMOJI_IDS['rz_*']` продолжают работать. Это исключает автоматический переход staging→production.
+
+Принимаются форматы: `id`, `name:id`, `name:id:animated`, `<:name:id>`, `<a:name:id>`. ID — Discord snowflake (15–19 digits, ≤ `2^63-1`); animated flag строгий (`a/animated/true/1/yes` или `0/false/no/static/none`); для registry env/EMOJI_IDS имя должно начинаться с `rz_`.
 
 ### 3.2 Безопасность
 
-- Invalid env/ID/name → `logger.warning` + fallback; бот не падает из-за эмодзи.
-- `guild=` позволяет проверить `guild.emojis`: известное отсутствие → fallback вместо битого тега.
-- Custom emoji ID не коммитятся; production/staging значения живут только в env соответствующего контура.
-- `emoji_component()` возвращает `discord.PartialEmoji` для custom, unicode-строку для fallback или `None`; использовать в `Button(emoji=...)` и `SelectOption(emoji=...)`, не вставлять `<:name:id>` в label.
+- Invalid env/ID/name/animated flag → `logger.warning` + safe fallback; бот не падает из-за эмодзи.
+- `guild=` проверяет `guild.emojis` по точному ID; имя и animated-флаг учитываются, когда известны. Совпадение только по имени при другом ID = emoji отсутствует → fallback.
+- Custom emoji ID не коммитятся; production/staging значения живут только в env соответствующего контура; реальные Railway variables не меняются агентом.
+- `emoji_component()` принимает `rz_*`/aliases, unicode emoji и полный `<:name:id>`/`<a:name:id>` tag; произвольный текст → `None`. Custom → `discord.PartialEmoji`, unicode → строка, недоступный/невалидный → безопасный fallback/`None`.
 
 ## 4. Provisional collection — 30 emoji
 
@@ -97,15 +106,17 @@ RZ3_EMOJI_HEART=3234567890123456789   # generic, имя = rz_heart
 
 ## 5. Legacy compatibility
 
-- `EMOJI_IDS` и `FALLBACKS` не удалены; старые ключи работают.
-- Aliases не меняют business logic: `em("money")` → `rz_coin` fallback 🪙; `em("winner")` → `rz_crown` fallback 👑.
-- Legacy ключи вне registry (`daily`, `dice`, `rating`, `medal`, `num_*`, rank emojis и др.) продолжают использовать `config.py`/`EMOJI_*` env path.
+- `EMOJI_IDS` и `FALLBACKS` не удалены; `em()` сохраняет прежнюю семантику до явной миграции интерфейса.
+- `DECORATIVE_EMOJI_KEYS` semantics сохранены: decorative-ключи без custom ID возвращают `""`, а не Unicode emoji.
+- Aliases действуют только в `rz_*` registry, не в `em()` для legacy-ключей: `rz_em("money")` → `rz_coin` 🪙, но `em("money")` → legacy 💰/`config.get_emoji`; `rz_em("winner")` → `rz_crown` 👑, но `em("winner")` → legacy 🥇/`FALLBACKS`; `em("check")` → `""` (decorative), `rz_em("check")` → ✅.
+- `EMOJI_*` env/settings и `config.get_emoji()` consumers не меняются; rank-ключи регистрозависимы (`Gold` ≠ `gold`).
 - SESSION 10 может изменить финальный состав; aliases должны сохранять старые ключи или дать migration map.
 
 ## 6. Правила использования
 
-- В тексте: `em("check")`, `em("rz_coin")`.
-- В кнопках/select options: `emoji=emoji_component("check")` — не `label="✅ OK"` с custom tag внутри.
+- Новые интерфейсы: `rz_em("coin")`/`em("rz_coin")` для текста; `emoji_component("rz_coin")`/`emoji_component("check")` для Button/SelectOption.
+- Старые интерфейсы: `em()` без массовой миграции; не подменять `EMOJI_*`/`EMOJI_IDS` legacy-ключей `rz_*` env.
+- В кнопках/select options: `emoji=emoji_component(...)` — не `label="✅ OK"` с custom tag внутри; `UiAction.emoji` принимает registry key/unicode/`PartialEmoji`.
 - Максимум 1–2 meaningful emoji на карточку; decorative emoji не обязательны.
 - Для ошибок/cooldown: `rz_warn`/`rz_cross` + semantic `AMBER`/`ROSE`.
 - Для наград/денег: `rz_coin`/`rz_wallet`/`rz_gift` + `CHAMPAGNE`; `rz_star` не использовать для денег.

@@ -73,8 +73,10 @@ def family_view(
 
     ``social`` с ``thumbnail`` использует Section+Thumbnail (небольшое
     изображение справа). Остальные семейства — компактный текст без
-    больших баннеров. ``accent`` передаётся в DesignView для будущего
-    использования; общие карточки не задают accent_color-полосу.
+    больших баннеров. ``accent`` — только семантический маркер для
+    вызывающего кода/будущих тем: текущий ``DesignView`` не задаёт
+    ``accent_color``, поэтому глобальной цветовой полосы карточки
+    не появляется.
     """
     family = normalize_family(family, kind=kind)
     resolved_accent = _family_accent(family, kind, accent)

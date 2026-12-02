@@ -6,6 +6,7 @@
 
 - Четыре семейства: `social`, `utility`, `competitive`, `system`.
 - `kind` — семантика (`success|error|warning|info|neutral`); `family` — визуальное семейство.
+- `family`/`accent` — семантические маркеры; текущий `DesignView` не задаёт `accent_color`, глобальной цветовой полосы нет.
 - Нативный фон Discord; без больших баннеров в повседневных сообщениях.
 - Минимум эмодзи: registry `rz_*`/aliases, максимум 1–2 meaningful emoji на карточку.
 - `Separator` — 0–2 на компактную карточку, только между смысловыми блоками.
@@ -17,7 +18,7 @@
 
 ### 2.1 `social`
 
-**Семантика**: `BLUSH` accent; атмосферные compact cards с небольшим thumbnail.
+**Семантика**: `BLUSH` semantic accent; атмосферные compact cards с небольшим thumbnail.
 
 | Параметр | Правило |
 |---|---|
@@ -44,7 +45,7 @@
 
 ### 2.3 `competitive`
 
-**Семантика**: `SIGNATURE` accent; структурированная статистика и понятные действия.
+**Семантика**: `SIGNATURE` semantic accent; структурированная статистика и понятные действия.
 
 | Параметр | Правило |
 |---|---|
