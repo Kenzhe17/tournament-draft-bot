@@ -179,3 +179,25 @@ Settlement-safety patches, limited scope:
   double/legacy-обёртки; REMOVED_* проверки работают всегда).
 - custom_id namespaces удалённых систем проверены на пересечение
   с сохранёнными views — коллизий нет.
+
+### Staging E2E checklist (release gate)
+1. Fresh DB init: `init_db` на пустой PG → бот стартует, seed
+   каталога без removed-категорий.
+2. Upgrade: БД со старым каталогом (frames/colors/pets items
+   is_active=TRUE) → purchase/equip/gift/sell/case/event всех
+   denied; owned removed items скрыты из inventory/profile.
+3. Hidden games: /games показывает только Blackjack; dev-игры не
+   видны и не запускаются даже при is_active=TRUE в minigames.
+4. Pending ops: charged pet/egg/wardrobe ops → done/refund/review
+   по фактам; minigame sessions blocked-игр → cancelled + refund;
+   повторный on_ready не дублирует.
+5. Manual results E2E: Classic 4×4, BR, Ultimatum Solo/Duo, Cash Cup
+   (env on) — confirm → winner select → finalize → ELO/SR/XP/coins;
+   рестарт между сохранением результата и наградами; screenshot
+   attach сохранён; multi-room aggregation по Discord ID.
+6. Cash Cup: нет в публичной навигации; organizer tools работают
+   при активном турнире.
+7. Legacy callbacks: старые панели → «Эта функция больше недоступна.»
+   (ephemeral), kept-функции не затронуты.
+8. compensation_dryrun на staging-данных → отчёт SUCCESS/EMPTY/
+   UNAVAILABLE/ERROR корректен, read-only.
