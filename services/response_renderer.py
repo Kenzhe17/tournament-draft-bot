@@ -24,20 +24,16 @@
 from __future__ import annotations
 
 import logging
-import time
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
-from collections.abc import Awaitable, Callable
-from typing import Iterable
 
 import discord
 
 from utils.design import colors
-from utils.design import custom_ids
+from utils.design.card_families import family_view, normalize_family
 from utils.design.components import action_row, btn
-from utils.design.containers import chunk_text
 from utils.design.formatters import muted, truncate
 from utils.design.layouts import (
-    DesignView,
     error_view,
     info_view,
     success_view,
@@ -125,6 +121,7 @@ class RenderResult:
     )
     flags: frozenset[str] = frozenset()
     hints: tuple[str, ...] = ()
+    family: str = "system"
 
 
 # ---------------------------------------------------------------------------
@@ -316,12 +313,17 @@ def render_result(
     capabilities: frozenset[str] | None = None,
     timeout: float | None = 180.0,
     accent: int | None = None,
+    family: str | None = None,
+    thumbnail: str | None = None,
 ) -> RenderResult:
     """Собрать RenderResult с CV2-карточкой.
 
     ``kind``: success | error | warning | info | neutral — выбирает
     семантический акцент и шаблон layouts.*_view. ``accent`` —
     тематический override (colors.TOURNAMENT и т.п.).
+    ``family``: social | utility | competitive | system — семейство
+    карточки Social Experience 5.0; ``thumbnail`` используется только
+    для compact social cards (Section+Thumbnail, не banner).
     ``fields`` — пары (label, value) → строки ``**label:** value``.
     """
     lines: list[str] = []
@@ -341,13 +343,27 @@ def render_result(
         lines.append("")
         lines.append(muted(footer))
 
-    view_fn = _KIND_VIEW.get(kind, info_view)
-    view = view_fn(
-        title=truncate(title, 80),
-        message="\n".join(lines) if lines else "—",
-        rows=rows or None,
-        timeout=timeout,
-    )
+    resolved_family = normalize_family(family, kind=kind)
+    message = "\n".join(lines) if lines else "—"
+    if resolved_family == "system":
+        view_fn = _KIND_VIEW.get(kind, info_view)
+        view = view_fn(
+            title=truncate(title, 80),
+            message=message,
+            rows=rows or None,
+            timeout=timeout,
+        )
+    else:
+        view = family_view(
+            family=resolved_family,
+            kind=kind,
+            title=truncate(title, 80),
+            message=message,
+            thumbnail=thumbnail,
+            rows=rows or None,
+            accent=accent,
+            timeout=timeout,
+        )
     if accent is not None:
         # Тематический акцент: view_fn уже поставил semantic —
         # accent_color контейнера в нашей системе не используется,
@@ -362,7 +378,145 @@ def render_result(
         ephemeral=ephemeral,
         flags=frozenset(flags),
         hints=tuple(hints),
+        family=resolved_family,
     )
+
+
+def social_result(
+    *,
+    title: str,
+    body: str | Iterable[str] | None = None,
+    fields: Iterable[tuple[str, object]] | None = None,
+    thumbnail: str | None = None,
+    actions: Iterable[UiAction] = (),
+    footer: str | None = None,
+    ephemeral: bool = False,
+    capabilities: frozenset[str] | None = None,
+    timeout: float | None = 180.0,
+    kind: str = "info",
+    accent: int | None = colors.SOCIAL,
+) -> RenderResult:
+    """Social card family: компактная карточка с небольшim thumbnail.
+
+    Без ``thumbnail`` ведёт себя как utility card; с ``thumbnail``
+    использует Section+Thumbnail (не MediaGallery banner).
+    """
+    return render_result(
+        title=title,
+        body=body,
+        kind=kind,
+        fields=fields,
+        actions=actions,
+        footer=footer,
+        ephemeral=ephemeral,
+        capabilities=capabilities,
+        timeout=timeout,
+        accent=accent,
+        family="social",
+        thumbnail=thumbnail,
+    )
+
+
+def utility_result(
+    *,
+    title: str,
+    body: str | Iterable[str] | None = None,
+    fields: Iterable[tuple[str, object]] | None = None,
+    actions: Iterable[UiAction] = (),
+    footer: str | None = None,
+    ephemeral: bool = False,
+    capabilities: frozenset[str] | None = None,
+    timeout: float | None = 180.0,
+    kind: str = "info",
+    accent: int | None = colors.UTILITY,
+) -> RenderResult:
+    """Utility card family: функциональные ответы без декора."""
+    return render_result(
+        title=title,
+        body=body,
+        kind=kind,
+        fields=fields,
+        actions=actions,
+        footer=footer,
+        ephemeral=ephemeral,
+        capabilities=capabilities,
+        timeout=timeout,
+        accent=accent,
+        family="utility",
+    )
+
+
+def competitive_result(
+    *,
+    title: str,
+    body: str | Iterable[str] | None = None,
+    fields: Iterable[tuple[str, object]] | None = None,
+    actions: Iterable[UiAction] = (),
+    footer: str | None = None,
+    ephemeral: bool = False,
+    capabilities: frozenset[str] | None = None,
+    timeout: float | None = 180.0,
+    kind: str = "info",
+    accent: int | None = colors.COMPETITIVE,
+) -> RenderResult:
+    """Competitive card family: турниры, BR, Ultimatum, результаты."""
+    return render_result(
+        title=title,
+        body=body,
+        kind=kind,
+        fields=fields,
+        actions=actions,
+        footer=footer,
+        ephemeral=ephemeral,
+        capabilities=capabilities,
+        timeout=timeout,
+        accent=accent,
+        family="competitive",
+    )
+
+
+def system_result(
+    *,
+    title: str,
+    body: str | Iterable[str] | None = None,
+    fields: Iterable[tuple[str, object]] | None = None,
+    actions: Iterable[UiAction] = (),
+    footer: str | None = None,
+    ephemeral: bool = True,
+    capabilities: frozenset[str] | None = None,
+    timeout: float | None = 180.0,
+    tone: str = "info",
+) -> RenderResult:
+    """System card family: ошибки, подтверждения, предупреждения, admin.
+
+    ``tone``: success | error | warning | info | neutral — единый
+    status template; по умолчанию ephemeral, т.к. system-сообщения
+    чаще приватные/служебные.
+    """
+    kind = tone if tone in {"success", "error", "warning", "info", "neutral"} else "info"
+    return render_result(
+        title=title,
+        body=body,
+        kind=kind,
+        fields=fields,
+        actions=actions,
+        footer=footer,
+        ephemeral=ephemeral,
+        capabilities=capabilities,
+        timeout=timeout,
+        family="system",
+    )
+
+
+def status_result(
+    *,
+    title: str,
+    body: str | Iterable[str] | None = None,
+    tone: str = "info",
+    **kwargs,
+) -> RenderResult:
+    """Алиас ``system_result`` для единых status/confirmation templates."""
+    return system_result(title=title, body=body, tone=tone, **kwargs)
 
 
 def error_result(
@@ -463,7 +617,7 @@ async def ensure_panel_enabled(
     *,
     allowed_guild_ids: Iterable[int] | None = None,
     mode: str = "ephemeral",
-    permission_check: "Callable[[discord.Interaction], Awaitable[bool]] | None" = None,
+    permission_check: Callable[[discord.Interaction], Awaitable[bool]] | None = None,
     binding_kind: str | None = None,
 ) -> bool:
     """F-2: авторитетная проверка флага в КАЖДОМ callback.
@@ -492,8 +646,8 @@ async def ensure_panel_enabled(
                 "Эта панель доступна только на сервере.",
                 ephemeral=True,
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception:
+            logger.debug("DM deny message failed", exc_info=True)
         return False
     if permission_check is not None:
         try:
@@ -506,8 +660,8 @@ async def ensure_panel_enabled(
                     "Недостаточно прав для этого действия.",
                     ephemeral=True,
                 )
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception:
+                logger.debug("permission deny message failed", exc_info=True)
             return False
     enabled = await panel_enabled(
         guild_id, feature_key, allowed_guild_ids=allowed_guild_ids
@@ -534,8 +688,8 @@ async def ensure_panel_enabled(
                     "Эта панель больше не привязана к сообщению.",
                     ephemeral=True,
                 )
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception:
+                logger.debug("binding deny message failed", exc_info=True)
             return False
     deactivated = deactivated_result(feature_key=feature_key)
     can_edit = (
@@ -576,15 +730,35 @@ def iter_components(view: discord.ui.LayoutView):
         yield from _walk(child)
 
 
+def _emoji_to_json(emoji) -> dict | None:
+    if emoji is None:
+        return None
+    if isinstance(emoji, str):
+        return {"type": "unicode", "value": emoji}
+    name = getattr(emoji, "name", None)
+    emoji_id = getattr(emoji, "id", None)
+    animated = bool(getattr(emoji, "animated", False))
+    if name or emoji_id:
+        return {
+            "type": "custom",
+            "name": name,
+            "id": emoji_id,
+            "animated": animated,
+        }
+    return {"type": "unicode", "value": str(emoji)}
+
+
 def serialize_layout_view(view: discord.ui.LayoutView) -> dict:
     """Сериализовать LayoutView в JSON-совместимый dict для fixtures.
 
     Содержит texts (строки TextDisplay/Section), buttons (label,
-    custom_id, style, disabled, url), selects, separators count.
+    custom_id, style, disabled, url, emoji), selects, thumbnails,
+    separators count.
     """
     texts: list[str] = []
     buttons: list[dict] = []
     selects: list[dict] = []
+    thumbnails: list[str] = []
     separators = 0
     for comp in iter_components(view):
         if isinstance(comp, discord.ui.Button):
@@ -595,6 +769,7 @@ def serialize_layout_view(view: discord.ui.LayoutView) -> dict:
                     "style": comp.style.name.lower() if comp.style else None,
                     "disabled": bool(comp.disabled),
                     "url": comp.url,
+                    "emoji": _emoji_to_json(getattr(comp, "emoji", None)),
                 }
             )
         elif isinstance(comp, discord.ui.Select):
@@ -604,13 +779,22 @@ def serialize_layout_view(view: discord.ui.LayoutView) -> dict:
                     "placeholder": comp.placeholder,
                     "disabled": bool(comp.disabled),
                     "options": [
-                        {"label": o.label, "value": o.value}
+                        {
+                            "label": o.label,
+                            "value": o.value,
+                            "emoji": _emoji_to_json(getattr(o, "emoji", None)),
+                        }
                         for o in (comp.options or [])
                     ],
                 }
             )
         elif isinstance(comp, discord.ui.Separator):
             separators += 1
+        elif isinstance(comp, discord.ui.Thumbnail):
+            media = getattr(comp, "media", None)
+            url = getattr(media, "url", media)
+            if url:
+                thumbnails.append(str(url))
         content = getattr(comp, "content", None)
         if isinstance(content, str):
             texts.append(content)
@@ -618,6 +802,7 @@ def serialize_layout_view(view: discord.ui.LayoutView) -> dict:
         "texts": texts,
         "buttons": buttons,
         "selects": selects,
+        "thumbnails": thumbnails,
         "separators": separators,
     }
 
@@ -628,5 +813,6 @@ def serialize_result(result: RenderResult) -> dict:
         "ephemeral": result.ephemeral,
         "flags": sorted(result.flags),
         "hints": list(result.hints),
+        "family": result.family,
         "view": serialize_layout_view(result.view),
     }
