@@ -307,7 +307,9 @@ def test_actions_idempotency(client, backend):
     from control_center.routers import ops_api
     ops_api.ALLOWED_ACTIONS_V1.add("test.noop")
     try:
-        user = make_user(ALL_ADMIN | {"actions.execute"})
+        # F-21: неизвестный префикс действия требует rbac.manage
+        # (fail-closed) — тестовый action получает его явно.
+        user = make_user(ALL_ADMIN | {"actions.execute", "rbac.manage"})
         c = auth_as(client, user)
         body = {"action": "test.noop", "parameters": {},
                 "idempotency_key": "same-key"}
