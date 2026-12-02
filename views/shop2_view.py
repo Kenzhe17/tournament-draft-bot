@@ -334,15 +334,16 @@ async def open_shop(interaction: discord.Interaction) -> None:
 
 def _item_source(category: str, sub: str | None) -> list[ShopItem]:
     """Товары категории с учётом подкатегории."""
+    from services.collection_policy import filter_allowed
     if category == "personal":
         cats = [sub] if sub else [s[2] for s in _SUBCATS]
         items = []
         for c in cats:
             items.extend(shop_store.get_items_by_category(c))
-        return items
+        return filter_allowed(items)
     if category == "services":
-        return shop_store.get_items_by_category("services")
-    return shop_store.get_items_by_category(category)
+        return filter_allowed(shop_store.get_items_by_category("services"))
+    return filter_allowed(shop_store.get_items_by_category(category))
 
 
 def _apply_filters(
@@ -850,6 +851,19 @@ async def _do_equip(
         (c for c in inventory_store.get_player_inventory(gid, uid)
          if c.item_id == item.id), None,
     )
+    from services.collection_policy import item_allowed
+    if cos is None or not cos.equipped:
+        if not item_allowed(item):
+            await respond(
+                interaction,
+                render_result(
+                    title="Экипировка",
+                    body=["Этот предмет выведен из оборота и недоступен."],
+                    kind="warning",
+                    ephemeral=True,
+                ),
+            )
+            return
     if cos is not None and cos.equipped:
         inventory_store.unequip_cosmetic(gid, uid, item.id)
         msg = "Снято с экипировки."

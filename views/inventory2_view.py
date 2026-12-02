@@ -54,10 +54,15 @@ def _kind_of(item: ShopItem) -> str:
 
 def _owned_items(guild_id: int, user_id: int) -> list[tuple[object, ShopItem]]:
     """(PlayerCosmetic, ShopItem) только для существующих товаров."""
+    from services.collection_policy import item_allowed
     out = []
     for cos in inventory_store.get_player_inventory(guild_id, user_id):
         item = shop_store.get_item(cos.item_id)
-        if item is not None and item.item_type != "service":
+        if (
+            item is not None
+            and item.item_type != "service"
+            and item_allowed(item)
+        ):
             out.append((cos, item))
     return out
 

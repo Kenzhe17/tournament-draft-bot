@@ -113,6 +113,9 @@ async def _grant_item(
     guild: discord.Guild | None,
 ) -> tuple[bool, str]:
     """Выдать один предмет. Возвращает (успех, деталь ошибки)."""
+    from services.collection_policy import item_allowed
+    if not item_allowed(item):
+        return False, "предмет недоступен"
     if item.item_type == "role":
         if not item.role_id or guild is None:
             return False, "нет role_id/guild"
@@ -256,6 +259,9 @@ async def purchase(
         item = shop_store.get_item(item_id)
         if item is None:
             return PurchaseResult(False, "Товар не найден.")
+        from services.collection_policy import DENIED_MESSAGE, item_allowed
+        if not item_allowed(item):
+            return PurchaseResult(False, DENIED_MESSAGE, item=item)
         if item.item_type == "service":
             return PurchaseResult(
                 False, "Услуга покупается через свой сценарий.", item=item
@@ -280,9 +286,9 @@ async def purchase(
                 )
             for cid in missing_ids:
                 comp = shop_store.get_item(cid)
-                if comp is None:
+                if comp is None or not item_allowed(comp):
                     return PurchaseResult(
-                        False, "Набор повреждён: компонент не найден.",
+                        False, "Набор повреждён: компонент недоступен.",
                         item=item,
                     )
                 components.append(comp)
@@ -536,6 +542,18 @@ async def open_case_safe(
             detail=str((result or {}).get("type", "")),
         )
         return result or {"type": "error", "value": "Нет результата"}
+
+
+class RewardPersistUncertain(Exception):
+    """Не удалось подтвердить запись case_reward в PostgreSQL.
+
+    Награда не выдаётся, возврат не выполняется — операция
+    остаётся charged и разрешается recover_pending по факту
+    наличия case_reward в payload."""
+
+    def __init__(self, op_id: str):
+        super().__init__(f"case_reward persist unconfirmed op={op_id}")
+        self.op_id = op_id
 
 
 async def _recover_purchase_op(op: dict, bot) -> str:
@@ -836,6 +854,11 @@ async def _complete_case_reward(op: dict, desc: dict) -> bool:
         item = shop_store.get_item(item_id)
         if item is None:
             return False
+        from services.collection_policy import item_allowed
+        if not item_allowed(item):
+            # Награда выведена из каталога — выдача невозможна,
+            # операция безопасно вернётся в refund.
+            return False
         from models.shop_item import PlayerCosmetic
         return inventory_store.add_cosmetic(PlayerCosmetic(
             guild_id=gid, user_id=uid, item_id=item_id, equipped=False,
@@ -877,6 +900,101 @@ async def _recover_case_op(op: dict) -> str:
         await purchase_ops_store.set_status(
             op["op_id"], "unknown",
             payload={"refund_pending": op["price"], "rep_pending": res.get("rep_pending", 0)},
+        )
+        return "unknown"
+    await _record_refund(op["op_id"], res)
+    return "refunded"
+
+
+# ------------------------------------------- removed-system op drain
+#
+# Виды операций удалённых систем (pet/egg/wardrobe), оставшиеся в
+# shop_purchase_ops после SESSION 10. Модули pet_store/wardrobe_store
+# удалены, поэтому проверка владения — read-only по PG-таблице pets
+# и JSON-файлу data/wardrobes.json. Никаких записей в пользовательские
+# данные: только чтение для классификации charged-операции.
+
+_REMOVED_OP_KINDS = frozenset({"pet", "egg", "wardrobe"})
+
+
+async def _pet_or_egg_granted(gid: int, uid: int) -> bool | None:
+    """True — питомец есть в PG; False — нет; None — БД недоступна."""
+    try:
+        from storage.db import get_pool
+        pool = await get_pool()
+        row = await pool.fetchrow(
+            "SELECT 1 FROM pets WHERE owner_1_id = $1 OR owner_2_id = $1 "
+            "LIMIT 1",
+            uid,
+        )
+        return row is not None
+    except Exception:
+        logger.exception("removed-op drain: pets lookup failed")
+        return None
+
+
+def _wardrobe_item_owned(gid: int, uid: int, item_id: int | None) -> bool | None:
+    """Read-only проверка data/wardrobes.json. None — файл битый."""
+    if item_id is None:
+        return False
+    try:
+        import json
+        from config import DATA_DIR
+        path = DATA_DIR / "wardrobes.json"
+        if not path.exists():
+            return False
+        data = json.loads(path.read_text(encoding="utf-8"))
+        wardrobe = data.get(f"{gid}:{uid}", {})
+        return str(item_id) in wardrobe
+    except Exception:
+        logger.exception("removed-op drain: wardrobes.json unreadable")
+        return None
+
+
+async def _recover_removed_op(op: dict) -> str:
+    """Drain-совместимый recovery для операций удалённых систем.
+
+    pet/egg: грант подтверждается наличием записи в pets (PG).
+    wardrobe: наличием item_id в wardrobes.json.
+    Подтверждённая выдача → done (деньги НЕ возвращаются повторно).
+    Не подтверждённая → идемпотентный refund обеих валют.
+    """
+    gid, uid = op["guild_id"], op["user_id"]
+    payload = op.get("payload") or {}
+    if payload.get("refund_done"):
+        await purchase_ops_store.settle_pending_refund(op)
+        return "refunded"
+
+    kind = op["kind"]
+    granted: bool | None = None
+    if kind in ("pet", "egg"):
+        if kind == "egg" and payload.get("egg_result") == "nothing":
+            granted = True  # легитимный исход «ничего не выпало»
+        else:
+            granted = await _pet_or_egg_granted(gid, uid)
+    elif kind == "wardrobe":
+        try:
+            ff_item = int(payload.get("ff_item") or op["item_id"])
+        except (TypeError, ValueError):
+            ff_item = None
+        granted = _wardrobe_item_owned(gid, uid, ff_item)
+
+    if granted is None:
+        # Не можем подтвердить ни выдачу, ни её отсутствие —
+        # оставляем charged для следующего прохода recovery.
+        return "charged"
+    if granted:
+        await purchase_ops_store.set_status(
+            op["op_id"], "done",
+            payload={"result": "drained_removed_system"},
+        )
+        return "done"
+    res = await _refund_once(gid, uid, op["price"], op["op_id"])
+    if _refund_incomplete(res):
+        await purchase_ops_store.set_status(
+            op["op_id"], "unknown",
+            payload={"refund_pending": op["price"],
+                     "rep_pending": res.get("rep_pending", 0)},
         )
         return "unknown"
     await _record_refund(op["op_id"], res)
@@ -1022,6 +1140,10 @@ async def recover_pending(bot=None) -> int:
                     # recovery не трогает, иначе возможен refund
                     # при уже применённой смене ника.
                     pass
+                elif kind in _REMOVED_OP_KINDS:
+                    # Drain удалённых систем: read-only проверка
+                    # факта выдачи, затем done/refund.
+                    await _recover_removed_op(op)
                 else:
                     # Неизвестный kind — не трогаем, оставляем
                     # charged для ручного разбора.

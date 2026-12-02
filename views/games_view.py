@@ -15,6 +15,19 @@ from storage.games_config import (
 from storage.user_balance_store import user_balance_store
 
 
+def _launchable(game) -> bool:
+    """True только для запускаемых игр.
+
+    SESSION 10: скрытые игры (status='dev') полностью убраны из
+    player-facing UI — не показываются даже как «Скоро».
+    """
+    return game.status in ("ready", "available")
+
+
+def _visible_games(category: str) -> list:
+    return [g for g in get_games_by_category(category) if _launchable(g)]
+
+
 class GamesMainView(View):
     """Main view for mini-games menu with user balance."""
 
@@ -48,7 +61,9 @@ class GameCategorySelect(Select):
         
         options = []
         for cat_id, cat_info in CATEGORIES.items():
-            games = get_games_by_category(cat_id)
+            games = _visible_games(cat_id)
+            if not games:
+                continue
             # Используем кастомные эмодзи
             emoji_map = {"luck": "dice", "quiz": "star", "casino": "game"}
             emoji = replace_emojis(emoji_map.get(cat_id, "game"))
@@ -70,7 +85,7 @@ class GameCategorySelect(Select):
         """Обработать выбор категории."""
         category = self.values[0]
         category_info = CATEGORIES[category]
-        games = get_games_by_category(category)
+        games = _visible_games(category)
 
         # Пагинация: 4 игры на страницу
         per_page = 4
@@ -85,7 +100,7 @@ class GameCategorySelect(Select):
         # Создать список игр
         games_list = []
         for game in page_games:
-            status = "Открыта" if game.status in ("ready", "available") else "Скоро"
+            status = "Открыта"
             games_list.append(f" {status} **{game.name}**")
             games_list.append(f" {game.short_description}")
             games_list.append("")  # Пустая строка между играми
@@ -162,6 +177,13 @@ class GameSelect(Select):
         game_id = self.values[0]
         game = get_game_by_id(game_id)
 
+        if game is not None and not _launchable(game):
+            await interaction.response.send_message(
+                replace_emojis("• Эта игра временно недоступна"),
+                ephemeral=True
+            )
+            return
+
         if not game:
             await interaction.response.send_message(
                 replace_emojis("• Игра не найдена"),
@@ -176,7 +198,7 @@ class GameSelect(Select):
         if game.status in ("ready", "available"):
             status_text = "Доступно"
         else:
-            status_text = "В разработке"
+            status_text = "Недоступно"
 
         if game.id == "blackjack":
             game_details = (
@@ -306,7 +328,7 @@ class BackToCategoryButton(Button):
     async def callback(self, interaction: discord.Interaction) -> None:
         """Вернуться к списку игр в категории."""
         category_info = CATEGORIES[self.category]
-        games = get_games_by_category(self.category)
+        games = _visible_games(self.category)
 
         # Пагинация: 4 игры на страницу
         per_page = 4
@@ -321,7 +343,7 @@ class BackToCategoryButton(Button):
         # Создать список игр
         games_list = []
         for game in page_games:
-            status = "Открыта" if game.status in ("ready", "available") else "Скоро"
+            status = "Открыта"
             games_list.append(f" {status} **{game.name}**")
             games_list.append(f" {game.short_description}")
             games_list.append("")  # Пустая строка между играми
@@ -366,12 +388,11 @@ class BackToMainMenuButton(Button):
         # Получить список игр по статусу
         from storage.games_config import get_all_games
         all_games = get_all_games()
-        ready_games = [g for g in all_games if g.status in ("ready", "available")]
-        dev_games = [g for g in all_games if g.status == "dev"]
+        ready_games = [g for g in all_games if _launchable(g)]
 
         embed = discord.Embed(
             title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
+            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nДоступно игр: **{len(ready_games)}**\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -401,7 +422,7 @@ class BackButton(Button):
         if self.page > 1:
             new_page = self.page - 1
             category_info = CATEGORIES[self.category]
-            games = get_games_by_category(self.category)
+            games = _visible_games(self.category)
 
             per_page = 4
             start_idx = (new_page - 1) * per_page
@@ -411,7 +432,7 @@ class BackButton(Button):
             games_list = []
             for game in page_games:
                 mode = "PvP/PvE" if game.is_pvp and game.is_pve else ("PvP" if game.is_pvp else "PvE")
-                status = "Открыта" if game.status in ("ready", "available") else "Скоро"
+                status = "Открыта"
                 games_list.append(f" {status} **{game.name}** • `[{mode}]`")
                 games_list.append(f" {game.short_description}")
                 games_list.append("")  # Пустая строка между играми
@@ -457,7 +478,7 @@ class ForwardButton(Button):
         if self.page < self.total_pages:
             new_page = self.page + 1
             category_info = CATEGORIES[self.category]
-            games = get_games_by_category(self.category)
+            games = _visible_games(self.category)
 
             per_page = 4
             start_idx = (new_page - 1) * per_page
@@ -467,7 +488,7 @@ class ForwardButton(Button):
             games_list = []
             for game in page_games:
                 mode = "PvP/PvE" if game.is_pvp and game.is_pve else ("PvP" if game.is_pvp else "PvE")
-                status = "Открыта" if game.status in ("ready", "available") else "Скоро"
+                status = "Открыта"
                 games_list.append(f" {status} **{game.name}** • `[{mode}]`")
                 games_list.append(f" {game.short_description}")
                 games_list.append("")  # Пустая строка между играми

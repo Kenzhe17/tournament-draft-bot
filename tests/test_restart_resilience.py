@@ -59,11 +59,6 @@ def _full_tournament(phase: TournamentPhase) -> Tournament:
         f"{t.id}_qualifier_0": {"Cap1": {"kills": 5, "deaths": 2}},
     }
     t.processed_elo_matches = {f"{t.id}_qualifier_0"}
-    # OCR-сопоставления и каналы матчей
-    t.ocr_sessions = {
-        "qualifier_0": {"players": ["Cap1"], "state": "pending"},
-    }
-    t.match_channels = {"999": {"match_type": "qualifier", "match_index": 0}}
     # Драфт-таймер
     t.draft_pick_start_time = "2025-01-01T12:00:00"
     t.draft_pick_duration = 60
@@ -122,9 +117,6 @@ def test_restart_roundtrip_preserves_active_state(phase):
     assert restored.winner_team_index is None
     assert restored.temp_match_stats == t.temp_match_stats
     assert restored.processed_elo_matches == t.processed_elo_matches
-    # Каналы матчей
-    assert restored.ocr_sessions == t.ocr_sessions
-    assert restored.match_channels == t.match_channels
     # Таймеры и ставки
     assert restored.draft_pick_start_time == t.draft_pick_start_time
     assert restored.draft_pick_duration == t.draft_pick_duration

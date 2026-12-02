@@ -1091,11 +1091,10 @@ class TournamentCog(commands.Cog):
         # Получить список игр по статусу
         all_games = get_all_games()
         ready_games = [g for g in all_games if g.status in ("ready", "available")]
-        dev_games = [g for g in all_games if g.status == "dev"]
 
         embed = discord.Embed(
             title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nБлэкджек и карточные игры.\n\nВыберите категорию в меню ниже для просмотра списка игр",
+            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nДоступно игр: **{len(ready_games)}**\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nБлэкджек и карточные игры.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -2475,6 +2474,14 @@ class TournamentCog(commands.Cog):
             await interaction.response.send_message(replace_emojis("• Предмет не найден"), ephemeral=True)
             return
 
+        from services.collection_policy import item_allowed
+        if not item_allowed(item):
+            await interaction.response.send_message(
+                replace_emojis("• Этот предмет больше недоступен"),
+                ephemeral=True,
+            )
+            return
+
         # Discord-роли нельзя передавать как предметы: роль —
         # отдельная сущность аккаунта, инвентарная запись без
         # переноса роли привела бы к рассинхронизации.
@@ -3308,14 +3315,8 @@ def _help_category_embed(value: str) -> discord.Embed | None:
             description=(
                 f" **Игры с дилером и игры на монеты**\n\n"
                 f" **Доступные команды:**\n"
-                f"{dot}  `/games list` — Меню всех игр\n"
-                f"{dot}  `/games coin_flip` — Монетка `(1.6x)`\n"
-                f"{dot}  `/games dice_roll` — Кубик 1-6 `(4.8x)`\n"
-                f"{dot}  `/games guess_number` — Число 1-100 `(2.5x)`\n"
-                f"{dot}  `/games high_low` — Выше или ниже `(до 3.7x)`\n"
+                f"{dot}  `/games list` — Меню игр\n"
                 f"{dot}  `/games blackjack` — Блэкджек 2.0 `(ставки 2× или бесплатно)`\n"
-                f"{dot}  `/games roulette` — Рулетка `(1.6x-30x)`\n"
-                f"{dot}  `/games mathquiz` — Математическая дуэль\n"
                 f"{dot}  `/games stats` — Статистика казино `(админ)`\n\n"
                 + footer
             ),

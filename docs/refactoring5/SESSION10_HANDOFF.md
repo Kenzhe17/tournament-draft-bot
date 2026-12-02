@@ -53,3 +53,63 @@ Guess Number, High-Low, Roulette, Math Duel — cog не загружается,
 - База стабильна: все сохранённые функции по регрессионной матрице.
 - При возврате скрытых игр: `load_extension` + `games_config.status="ready"` + `minigames.is_active`.
 - При решении по компенсациям — DATA_MIGRATION_PLAN §Рекомендуемые шаги.
+
+## Hardening-дополнение (SESSION 10, второй проход)
+
+### Centralized collection policy
+`services/collection_policy.py` — единственный авторитетный фильтр.
+Enforcement: `purchase()`+`_grant_item()` (прямая покупка, бандлы),
+`_complete_case_reward` (case ops), `case_store` roll pool,
+`event_rewards.eligible_items` + `execute_item_promise` (denied→comp/close),
+`cogs/sell.py`, gift в `cogs/tournament.py`, `_item_source`/`_do_equip`
+(shop2_view), `_owned_items` (inventory2_view), `utils/cosmetics.py`
+(profile render), `control_center/routers/shop_api.py` (_validate +
+sуженные CATEGORIES/ITEM_TYPES/COSMETIC_TYPES).
+
+### Pending ops drain
+- `shop_operations` kind pet/egg/wardrobe charged → `_recover_removed_op`
+  (read-only pets/wardrobes.json → done|refund; unknown kind more не
+  остаётся без решения для этих видов).
+- `minigame_sessions` waiting/active не-launchable игр →
+  `drain_blocked_minigame_sessions()` в on_ready (идемпотентный refund,
+  status='cancelled').
+- `control_center/routers/games_api.py`: is_active=True для
+  hidden/removed игр → 422 (lifecycle = games_config).
+
+### True hidden games
+`views/games_view.py`: `_launchable()`/`_visible_games()` — dev-игры не
+показываются вообще (даже «Скоро»); пустые категории скрыты из select;
+GameSelect guard; счётчики без «В разработке». `/games list` embed и
+`/help` обновлены (только blackjack + stats). Info Center уже содержал
+только blackjack.
+
+### Removed component fallback
+`bot.py on_interaction`: custom_id-префиксы `mmatch:`, `mm:`, `wardrobe:`,
+`pet_*`, `feed_pet:`, `pet_coowner:`, `pet_delete:`, `pet_top_page:`,
+`catalog_next/prev` → ephemeral «Эта функция больше недоступна.»
+
+### Persistent panels — список для деактивации при релизе
+Известные persistent-поверхности удалённых систем (message IDs не
+централизованы — рассылка не выполнялась, массовое удаление запрещено):
+- MM match cards (`mmatch:*`) в mm-каналах — кнопки K/D/победитель/отмена.
+- Pet catalog/feed/co-owner панелей (`pet_*`, `feed_pet:`, `catalog_*`).
+- Wardrobe panels (`wardrobe:*`).
+- Moderation panel сообщения (если разворачивались через /mod).
+Действие при релизе: опционально удалить эти сообщения вручную/скриптом
+по message_id из логов; функционально они уже неактивны (fallback выше).
+
+### Migration/compensation tools
+- `tools/compensation_dryrun.py` — read-only отчёт (PG+JSON).
+- DATA_MIGRATION_PLAN.md — SQL исправлен под реальную схему
+  (shop_operations.item_id→shop_items.item_id, mm_queues.state,
+  pets без coins/guild_id, wardrobes = JSON).
+
+### Integration coordination — SESSION 09 PR #84
+PR #84 (Social Experience 5.0 design foundation, HEAD e7c69c83) проверен:
+- Пересечение изменённых файлов с нашей веткой: **0** (comm проверка
+  c24e69f8..HEAD ∩ c24e69f8..pr-84 пуста).
+- `git merge-tree` — конфликтов нет.
+- PR #84 трогает только utils/design, services/response_renderer,
+  docs/design, tests — cleanup их не затрагивал. Совместимость
+  полная в любом порядке merge; design foundation может использовать
+  `deactivated_result()` для скрытых функций.

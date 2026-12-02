@@ -284,7 +284,8 @@ class CaseStore:
                     from storage.shop_items import initialize_shop_items
                     initialize_shop_items()
 
-                items = shop_store.get_items_by_rarity(rarity)
+                from services.collection_policy import filter_allowed
+                items = filter_allowed(shop_store.get_items_by_rarity(rarity))
                 # Fallback to coins if no items of this rarity
                 if not items:
                     fallback_coins = case.price // 2

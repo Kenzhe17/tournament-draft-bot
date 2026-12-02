@@ -279,14 +279,6 @@ class Tournament:
     # после рестарта между начислением и сохранением состояния.
     earnings_awarded: bool = False
 
-    # OCR-сессии результатов матчей (скриншот → ручное сопоставление игроков)
-    # key: "{match_type}_{match_index}"
-    ocr_sessions: dict[str, dict[str, Any]] = field(default_factory=dict)
-
-    # Выделенные каналы матчей (MM-флоу): channel_id -> {"match_type","match_index"}
-    # Скриншот, присланный в такой канал, автоматически привязывается к матчу.
-    match_channels: dict[str, dict[str, Any]] = field(default_factory=dict)
-
     # Карточки матчей обычных турниров: "{match_type}_{match_index}" ->
     # {"public_message_id","public_channel_id","work_message_id",
     #  "work_channel_id","sig"}. Публичная карточка — в канале турнира,
@@ -1739,9 +1731,7 @@ class Tournament:
             "mm_preset_channel_id": self.mm_preset_channel_id,
             "processed_elo_matches": list(self.processed_elo_matches),
             "earnings_awarded": self.earnings_awarded,
-            "match_channels": self.match_channels,
             "match_cards": self.match_cards,
-            "ocr_sessions": self.ocr_sessions,
         }
 
     @classmethod
@@ -1806,9 +1796,7 @@ class Tournament:
             mm_preset_channel_id=data.get("mm_preset_channel_id", 0),
             processed_elo_matches=set(data.get("processed_elo_matches", [])),
             earnings_awarded=bool(data.get("earnings_awarded", False)),
-            match_channels=data.get("match_channels", {}),
             match_cards=data.get("match_cards", {}),
-            ocr_sessions=data.get("ocr_sessions", {}),
         )
         # Set created_at after initialization since it's init=False
         t.created_at = data.get("created_at", __import__('datetime').datetime.now().isoformat())

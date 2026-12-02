@@ -496,24 +496,6 @@ async def test_role_item_grant_failure_refunds(env):
 
 
 @pytest.mark.asyncio
-async def test_color_role_items_not_sellable():
-    """Цветные роли сеются с is_sellable=False."""
-    from storage.shop_items import _color_role_items
-    import json as _json
-    import os
-    os.environ["SHOP_COLOR_ROLES"] = _json.dumps({
-        "emerald": {"name": "Emerald", "role_id": 1,
-                    "price": 100, "color": "#fff"}
-    })
-    try:
-        items = _color_role_items()
-    finally:
-        os.environ.pop("SHOP_COLOR_ROLES", None)
-    assert items and all(not i.is_sellable for i in items)
-    assert all(i.category == "color_roles" for i in items)
-
-
-@pytest.mark.asyncio
 async def test_case_op_recovery_refunds(env):
     """Краш во время открытия кейса: charged case-op → возврат."""
     await _set_balance(env["pool"], 2000)
@@ -531,43 +513,6 @@ async def test_case_op_recovery_refunds(env):
 
 
 @pytest.mark.asyncio
-async def test_pet_op_recovery_no_pet_refunds(env, monkeypatch):
-    """charged pet-op без питомца → возврат; с питомцем → done."""
-    import storage.pet_store as pet_mod
-
-    class _FakePetStore:
-        def __init__(self, has_pet):
-            self._has = has_pet
-        async def get_user_pet(self, g, u):
-            return object() if self._has else None
-
-    await _set_balance(env["pool"], 2000)
-    op_id = purchase_ops_store.new_op_id()
-    await purchase_ops_store.create(
-        op_id, G, U, "pet", "fox", 400,
-        payload={"pet_type": "fox"},
-    )
-    await purchase_ops_store.charge(op_id, G, U, 400)
-
-    monkeypatch.setattr(pet_mod, "pet_store", _FakePetStore(False))
-    await svc.recover_pending(bot=None)
-    assert await _op_status(op_id) == "refunded"
-    assert await _balance(env["pool"]) == 2000
-
-    # Второй сценарий: питомец «есть» → done без возврата
-    await _set_balance(env["pool"], 3000)
-    op_id2 = purchase_ops_store.new_op_id()
-    await purchase_ops_store.create(
-        op_id2, G, U, "pet", "fox", 400,
-    )
-    await purchase_ops_store.charge(op_id2, G, U, 400)
-    monkeypatch.setattr(pet_mod, "pet_store", _FakePetStore(True))
-    await svc.recover_pending(bot=None)
-    assert await _op_status(op_id2) == "done"
-    assert await _balance(env["pool"]) == 2600  # списание осталось, возврата нет
-
-
-@pytest.mark.asyncio
 async def test_old_inventory_preserved(env):
     """Старые записи инвентаря не трогаются операциями магазина."""
     from models.shop_item import PlayerCosmetic
@@ -580,3 +525,43 @@ async def test_old_inventory_preserved(env):
     owned = env["inv"].get_player_inventory(G, U)
     legacy = [c for c in owned if c.item_id == "legacy_item"]
     assert legacy and legacy[0].equipped is True
+
+
+@pytest.mark.asyncio
+async def test_removed_pet_op_drains_to_refund(env, monkeypatch):
+    """SESSION 10: charged pet-op без питомца → идемпотентный refund."""
+    async def _no_pet(g, u):
+        return False
+    monkeypatch.setattr(svc, "_pet_or_egg_granted", _no_pet)
+    await _set_balance(env["pool"], 2000)
+    op_id = purchase_ops_store.new_op_id()
+    await purchase_ops_store.create(
+        op_id, G, U, "pet", "wolf", 500,
+        payload={"pet_type": "wolf"},
+    )
+    await purchase_ops_store.charge(op_id, G, U, 500)
+    assert await _balance(env["pool"]) == 1500
+
+    await svc.recover_pending(bot=None)
+    assert await _op_status(op_id) == "refunded"
+    assert await _balance(env["pool"]) == 2000
+
+
+@pytest.mark.asyncio
+async def test_removed_pet_op_granted_stays_done(env, monkeypatch):
+    """charged pet-op + питомец подтверждён → done, без refund."""
+    async def _has_pet(g, u):
+        return True
+    monkeypatch.setattr(svc, "_pet_or_egg_granted", _has_pet)
+    await _set_balance(env["pool"], 2000)
+    op_id = purchase_ops_store.new_op_id()
+    await purchase_ops_store.create(
+        op_id, G, U, "pet", "wolf", 500,
+        payload={"pet_type": "wolf"},
+    )
+    await purchase_ops_store.charge(op_id, G, U, 500)
+
+    await svc.recover_pending(bot=None)
+    assert await _op_status(op_id) == "done"
+    # Деньги НЕ возвращаются — питомец был выдан.
+    assert await _balance(env["pool"]) == 1500

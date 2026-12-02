@@ -606,6 +606,30 @@ class TournamentBot(commands.Bot):
             command_name = interaction.command.name if interaction.command else "unknown"
             await log_command_error(self, interaction.guild, interaction.user, command_name, str(error))
 
+    # custom_id-префиксы удалённых систем (SESSION 10). Старые
+    # persistent-панели в Discord не должны молча падать с
+    # «interaction failed» — отвечаем понятным ephemeral-сообщением.
+    _REMOVED_COMPONENT_PREFIXES = (
+        "mmatch:", "mm:", "wardrobe:", "pet_", "feed_pet:",
+        "pet_coowner:", "pet_delete:", "pet_top_page:",
+        "catalog_next", "catalog_prev",
+    )
+
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        """Fallback для кнопок удалённых систем."""
+        try:
+            if interaction.type != discord.InteractionType.component:
+                return
+            data = interaction.data or {}
+            cid = str(data.get("custom_id") or "")
+            if not cid.startswith(self._REMOVED_COMPONENT_PREFIXES):
+                return
+            await interaction.response.send_message(
+                "Эта функция больше недоступна.", ephemeral=True
+            )
+        except Exception:
+            pass
+
     def _view_key(self, view: discord.ui.View) -> str:
         """Уникальный ключ View по custom_id его компонентов."""
         ids = sorted(item.custom_id for item in view.children if item.custom_id)
@@ -1213,6 +1237,18 @@ class TournamentBot(commands.Bot):
                 )
         except Exception as e:
             logger.error(f"shop ops recovery failed: {e}")
+
+        # SESSION 10: погасить незавершённые сессии скрытых/удалённых
+        # мини-игр (возврат ставок, идемпотентно).
+        try:
+            from storage.minigame_store import (
+                drain_blocked_minigame_sessions,
+            )
+            drained = await drain_blocked_minigame_sessions()
+            if drained:
+                logger.info("minigame drain: %d сессий погашено", drained)
+        except Exception as e:
+            logger.error(f"minigame drain failed: {e}")
 
         # BLACKJACK 2.0: восстановить активные раздачи после рестарта
         # и запустить sweeper тайм-аута (90с → авто-Stand).

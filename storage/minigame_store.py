@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime
 from typing import List, Optional
@@ -10,6 +11,8 @@ from typing import List, Optional
 from models.minigame import Minigame, MinigameSession
 from storage.db import get_pool
 from storage.user_balance_store import user_balance_store
+
+logger = logging.getLogger(__name__)
 
 
 class MinigameStore:
@@ -350,3 +353,55 @@ class MinigameStore:
 
 
 minigame_store = MinigameStore()
+
+
+async def drain_blocked_minigame_sessions() -> int:
+    """Вернуть ставки из сессий игр, которые нельзя запустить.
+
+    SESSION 10: coin_flip/dice_roll удалены, guess_number/high_low/
+    roulette/math_quiz скрыты (status="dev"). Незавершённые сессии
+    таких игр не имеют живого обработчика — гасим их идемпотентным
+    возвратом ставок (ключ mingame_cancel:{session_id}) и переводим
+    в 'cancelled'. Сессии запускаемых игр (blackjack и т.п.) не
+    трогаем. Возвращает число погашенных сессий.
+    """
+    store = minigame_store
+    if not getattr(store, "_use_db", False):
+        return 0
+    from storage.games_config import get_game_by_id
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT * FROM minigame_sessions "
+            "WHERE status IN ('waiting', 'active')"
+        )
+    drained = 0
+    for row in rows:
+        session_id = row["session_id"]
+        game = get_game_by_id(row["game_id"])
+        launchable = game is not None and game.status in (
+            "ready", "available"
+        )
+        if launchable:
+            continue
+        gid = row["guild_id"]
+        for uid, bet in (
+            (row["player1_id"], row["player1_bet"]),
+            (row["player2_id"], row["player2_bet"]),
+        ):
+            if uid and bet:
+                await user_balance_store.add_balance_once(
+                    gid, uid, int(bet), f"mingame_cancel:{session_id}"
+                )
+        async with pool.acquire() as conn:
+            res = await conn.execute(
+                "UPDATE minigame_sessions SET status = 'cancelled', "
+                "payout_processed = TRUE, completed_at = NOW() "
+                "WHERE session_id = $1 AND status IN ('waiting', 'active')",
+                session_id,
+            )
+        if res.endswith(" 1"):
+            drained += 1
+    if drained:
+        logger.info("minigame drain: %d blocked sessions refunded", drained)
+    return drained

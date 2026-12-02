@@ -83,9 +83,12 @@ def eligible_items(exclude_categories: list[str] | None = None
                    ) -> list[Any]:
     """Allowlist предметов, допустимых как приз (см. docstring)."""
     from storage.shop_store import shop_store
+    from services.collection_policy import item_allowed
     excluded = {str(c).lower() for c in (exclude_categories or [])}
     out = []
     for item in shop_store.get_all_items():
+        if not item_allowed(item):
+            continue
         if not getattr(item, "is_active", False):
             continue
         if getattr(item, "item_type", "cosmetic") != "cosmetic":
@@ -246,6 +249,19 @@ async def _settle_item(guild_id: int, user_id: int,
     if item is None or not getattr(item, "is_active", False):
         raise RuntimeError(
             f"event item prize unavailable: {item_id}")
+    from services.collection_policy import item_allowed
+    if not item_allowed(item):
+        # Предмет выведен из каталога после фиксации награды:
+        # выдача запрещена. Если компенсация была предусмотрена —
+        # выплачиваем её; иначе обязательство закрываем без выдачи
+        # (решение о компенсации — за владельцем, см. COMPENSATION_REPORT).
+        if comp_key and comp_amount > 0:
+            mode = "comp"
+        else:
+            logger.warning(
+                "event item prize denied by collection policy: "
+                "guild=%s user=%s item=%s", guild_id, user_id, item_id)
+            return "owned"
 
     def _cosmetic() -> "PlayerCosmetic":
         return PlayerCosmetic(

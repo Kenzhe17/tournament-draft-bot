@@ -170,6 +170,17 @@ class SellCog(commands.Cog):
             )
             return
 
+        # Централизованная политика коллекции: выведенные из
+        # эксплуатации категории/типы не продаются (миграционный
+        # flow — отдельное утверждённое решение владельца).
+        from services.collection_policy import item_allowed
+        if not item_allowed(item):
+            await interaction.followup.send(
+                " Этот предмет выведен из оборота и недоступен.",
+                ephemeral=True
+            )
+            return
+
         # Цветные роли не продаются: Discord-роль — отдельная сущность,
         # её нельзя отчуждать за монеты через /economy sell.
         if item.category == "color_roles":
