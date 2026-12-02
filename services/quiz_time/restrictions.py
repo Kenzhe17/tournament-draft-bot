@@ -11,6 +11,7 @@ active → pending_release → released|conflict. Снимаем ТОЛЬКО т
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 import discord
@@ -55,6 +56,17 @@ class RestrictionManager:
         if existing is not None:
             original_send = existing.send_messages  # True/False/None
 
+        # Fencing: если дедлайн уже прошёл (раунд закрыт или cleanup успел),
+        # не ставим mute вообще — иначе получим «запоздалый mute».
+        release_dt = release_after
+        if release_dt is not None and getattr(release_dt, "tzinfo", None) is None:
+            try:
+                release_dt = release_dt.replace(tzinfo=UTC)
+            except Exception:
+                release_dt = None
+        if release_dt is not None and release_dt <= datetime.now(UTC):
+            return {"ok": False, "reason": "round_closed"}
+
         rid = await quiz_time_store.add_restriction(
             guild_id=guild_id, channel_id=self.channel.id, user_id=user_id,
             session_id=session_id, round_id=round_id,
@@ -76,7 +88,28 @@ class RestrictionManager:
             await self.channel.set_permissions(
                 member, overwrite=new_ow,
                 reason=f"Quiz Time restrict {session_id[:8]} round {round_id[:8]}")
-            await quiz_time_store.mark_restriction_applied(rid)
+            applied = await quiz_time_store.mark_restriction_applied(rid)
+            if not applied:
+                # Ledger уже ушёл дальше (release/conflict) — откатываем mute,
+                # чтобы не осталось «запоздалого» ограничения после раунда.
+                await self.release_one({
+                    "id": rid, "user_id": user_id,
+                    "original_send_messages": original_send,
+                    "applied_send_messages": False,
+                    "status": "active"})
+                return {"ok": False, "reason": "fenced_out",
+                        "restriction_id": rid}
+            if release_dt is not None and release_dt <= datetime.now(UTC):
+                # Дедлайн прошёл за время HTTP-вызова — снимаем сразу.
+                await self.release_one({
+                    "id": rid, "user_id": user_id,
+                    "original_send_messages": original_send,
+                    "applied_send_messages": False,
+                    "status": "active"})
+                return {"ok": True, "restriction_id": rid,
+                        "original_send_messages": original_send,
+                        "had_overwrite": existing is not None,
+                        "released_late": True}
             return {"ok": True, "restriction_id": rid,
                     "original_send_messages": original_send,
                     "had_overwrite": existing is not None}

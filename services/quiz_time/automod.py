@@ -10,6 +10,7 @@ lists, max 50 channels. If isolation cannot be proven, startup is refused.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -39,92 +40,150 @@ def _escape_literal(text: str) -> str:
     return re.escape(text)
 
 
-def _answer_variants(answer: str) -> list[str]:
-    """Return surface variants for one approved answer.
+@dataclass(frozen=True)
+class AnswerCoverage:
+    """AutoMod regexes grouped by approved answer for fail-closed scoring."""
 
-    Normalization handles case/ё/е/punctuation for scoring, but AutoMod
-    sees raw text before scoring — so regexes must cover common
-    orthographic variants: ё/е, hyphen/space, case-insensitive flag.
-    """
-    base = (answer or "").strip()
-    if not base:
-        return []
-    variants = {base}
-    if "ё" in base.lower():
-        variants.add(base.lower().replace("ё", "е"))
-        variants.add(base.lower().replace("е", "ё"))
-    # space/hyphen flexibility is handled in regex builder, not here.
-    return [v for v in variants if v]
+    patterns: list[str]
+    by_answer: list[tuple[str, list[str]]]
+    rejected: list[str]
 
 
-def _pattern_for_answer(answer: str) -> str | None:
-    """Build one safe regex for an answer phrase.
+def _tokens(text: str) -> list[str]:
+    return [p for p in re.split(r"[\s\-]+", (text or "").strip()) if p]
 
-    - case-insensitive inline flag (?i)
-    - word boundaries for single-token answers
-    - flexible whitespace/hyphen between words
-    - ё/е equivalence via char classes where cheap
-    """
-    variants = _answer_variants(answer)
-    if not variants:
-        return None
-    # Choose shortest normalized surface to keep regex small.
-    variants.sort(key=len)
-    surface = variants[0]
-    # Tokenize on whitespace/hyphens; join with [\s\-]+ to allow
-    # "Санкт-Петербург" == "Санкт Петербург" == "санкт-петербург".
-    parts = [p for p in re.split(r"[\s\-]+", surface) if p]
+
+def _escape_token(token: str) -> str:
+    buf = ""
+    for ch in token:
+        if ch.lower() in {"е", "ё"}:
+            buf += "[еёЕЁ]"
+        else:
+            buf += re.escape(ch)
+    return buf
+
+
+def _token_flex_body(text: str) -> str | None:
+    """Word-level pattern: flexible whitespace/hyphen between tokens."""
+    parts = [_escape_token(p) for p in _tokens(text)]
+    parts = [p for p in parts if p]
     if not parts:
         return None
-    escaped_parts: list[str] = []
-    for part in parts:
-        # ё/е char-class expansion only for Russian answers; keep bounded.
-        if "е" in part.lower() or "ё" in part.lower():
-            buf = ""
-            for ch in part:
-                low = ch.lower()
-                if low == "е" or low == "ё":
-                    buf += "[еёЕЁ]"
-                else:
-                    buf += re.escape(ch)
-            escaped_parts.append(buf)
+    return r"[\s\-]+".join(parts)
+
+
+def _compact_alnum(text: str, *, transliterate: bool) -> str:
+    if transliterate:
+        norm = normalize_answer(text)
+        return "".join(ch for ch in norm if ch.isalnum())
+    s = unicodedata.normalize("NFC", text or "")
+    return "".join(ch for ch in s if ch.isalnum())
+
+
+def _char_flex_body(text: str, *, transliterate: bool) -> str | None:
+    """Char-level pattern: optional separators between every alnum char.
+
+    Covers spaced letters, hyphenated and compact forms (e.g. "п а р и ж",
+    "париж", "п-а-р-и-ж") for both the original script and Latin translit.
+    """
+    compact = _compact_alnum(text, transliterate=transliterate)
+    if not compact:
+        return None
+    pieces: list[str] = []
+    for ch in compact:
+        if ch.lower() in {"е", "ё"}:
+            pieces.append("[еёЕЁ]")
         else:
-            escaped_parts.append(re.escape(part))
-    body = r"[\s\-]+".join(escaped_parts)
+            pieces.append(re.escape(ch))
+    return r"[\s\-]*".join(pieces)
+
+
+def _wrap_pattern(body: str) -> str | None:
+    if not body:
+        return None
     # Rust regex (Discord AutoMod) has no look-around — use \b only.
-    # Multi-word answers still get phrase boundaries via \b because the
-    # pattern starts/ends on word characters after escaping.
-    pattern = rf"(?i)\b{body}\b"
+    pattern = rf"(?i)\b(?:{body})\b"
     if len(pattern) > MAX_REGEX_LENGTH:
         return None
     return pattern
 
 
-def build_answer_patterns(answers: Iterable[str]) -> tuple[list[str], list[str], list[str]]:
-    """Build AutoMod regex patterns + keyword fallback + rejections.
+def _coverage_for_answer(answer: str) -> list[str] | None:
+    """Return the single safest AutoMod regex covering an answer.
 
-    Returns (regex_patterns, keyword_filter, rejected_answers).
-    If regex cannot cover an answer safely, it is rejected — caller must
-    not publish the question unless owner explicitly accepts reduced
-    coverage.
+    Prefers char-flex (surface + translit) which subsumes token-flex; falls
+    back to narrower token-flex combinations when the compact form would
+    exceed the Discord length cap. Returns None when nothing fits.
     """
-    regex: list[str] = []
-    keywords: list[str] = []
+    surface_char = _char_flex_body(answer, transliterate=False)
+    translit_char = _char_flex_body(answer, transliterate=True)
+    surface_token = _token_flex_body(answer)
+    translit_token = _token_flex_body(normalize_answer(answer))
+    combos: list[list[str | None]] = [
+        [surface_char, translit_char],
+        [surface_char, translit_token],
+        [surface_token, translit_char],
+        [surface_token, translit_token],
+        [surface_char],
+        [translit_char],
+        [surface_token],
+        [translit_token],
+    ]
+    for combo in combos:
+        bodies: list[str] = []
+        for body in combo:
+            if body and body not in bodies:
+                bodies.append(body)
+        if not bodies:
+            continue
+        pattern = _wrap_pattern("|".join(bodies))
+        if pattern:
+            return [pattern]
+    return None
+
+
+def build_answer_coverage(answers: Iterable[str]) -> AnswerCoverage:
+    """Compile AutoMod coverage for every approved answer.
+
+    Fail-closed: if any accepted answer cannot be covered by a safe regex
+    within the Discord rule budget, the whole question must be excluded —
+    otherwise Python could score variants AutoMod never hid.
+    """
+    patterns: list[str] = []
+    by_answer: list[tuple[str, list[str]]] = []
     rejected: list[str] = []
     for ans in answers:
-        pattern = _pattern_for_answer(ans)
-        if pattern and len(regex) < MAX_REGEX_PATTERNS:
-            regex.append(pattern)
-            continue
-        # Fallback: exact keyword (Discord matches substring; still safer
-        # than nothing for short answers, but we keep it only when the
-        # normalized answer is a single word and reasonably long).
-        norm = normalize_answer(ans)
-        if norm and " " not in norm and len(norm) >= 4 and len(keywords) < MAX_REGEX_PATTERNS:
-            keywords.append(ans.strip())
-        else:
+        pats = _coverage_for_answer(ans)
+        if not pats:
             rejected.append(ans)
-    return regex, keywords, rejected
+            continue
+        for p in pats:
+            if p not in patterns:
+                patterns.append(p)
+        by_answer.append((ans, list(pats)))
+    if rejected or len(patterns) > MAX_REGEX_PATTERNS:
+        all_answers = list(dict.fromkeys([*rejected, *(a for a, _ in by_answer)]))
+        return AnswerCoverage(patterns=[], by_answer=[], rejected=all_answers)
+    return AnswerCoverage(patterns=patterns, by_answer=by_answer, rejected=rejected)
+
+
+def content_matches_any(content: str, patterns: Iterable[str]) -> bool:
+    """Best-effort Python check that raw content hits an AutoMod regex.
+
+    Used as a second gate for regular players: a score is only recorded when
+    the message both matches the answer matcher AND matches the exact regex
+    Discord used to hide it. Python ``re`` approximates Rust regex; patterns
+    are generated to stay inside the shared subset (no look-around/backrefs).
+    """
+    if not content or not patterns:
+        return False
+    for pattern in patterns:
+        try:
+            if re.search(pattern, content):
+                return True
+        except re.error:
+            continue
+    return False
 
 
 def validate_patterns(patterns: list[str]) -> list[str]:

@@ -751,11 +751,11 @@ class QuizTimeStore:
             )
             return int(row["id"])
 
-    async def mark_restriction_applied(self, restriction_id: int) -> None:
+    async def mark_restriction_applied(self, restriction_id: int) -> bool:
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            await conn.execute(
+            res = await conn.execute(
                 """
                 UPDATE quiz_restrictions
                 SET status='active', applied_at=now(), updated_at=now()
@@ -763,6 +763,7 @@ class QuizTimeStore:
                 """,
                 restriction_id,
             )
+            return res == "UPDATE 1"
 
     async def mark_restriction_failed(self, restriction_id: int,
                                       note: str) -> None:

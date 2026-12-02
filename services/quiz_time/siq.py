@@ -21,11 +21,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote
 
-try:  # defusedxml есть в requirements-dev; на проде может не быть.
-    import defusedxml.ElementTree as ET  # type: ignore
-except ImportError:  # pragma: no cover - fallback для минимальных окружений
-    import xml.etree.ElementTree as ET  # type: ignore
-
+import defusedxml.ElementTree as ET  # type: ignore
+from PIL import Image
 
 # Лимиты защищают от ZIP Slip, ZIP bomb, XXE и гигантских пакетов.
 MAX_ZIP_BYTES = int(os.getenv("QUIZ_SIQ_MAX_ZIP_BYTES", str(200 * 1024 * 1024)))
@@ -208,7 +205,6 @@ def _media_kind(name: str, atom_type: str = "") -> str:
 def _phash_image(data: bytes) -> str | None:
     """Простой perceptual hash (average hash 8x8) для изображений."""
     try:
-        from PIL import Image  # type: ignore
         img = Image.open(io.BytesIO(data)).convert("L").resize((8, 8))
         pixels = list(img.getdata())
         avg = sum(pixels) / len(pixels)
@@ -216,6 +212,16 @@ def _phash_image(data: bytes) -> str | None:
         return format(int(bits, 2), "016x")
     except Exception:
         return None
+
+
+def _is_valid_image(data: bytes) -> bool:
+    """Проверка, что blob — реально открываемое изображение (Pillow)."""
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            img.verify()
+        return True
+    except Exception:
+        return False
 
 
 def _norm_answer(s: str) -> str:
@@ -430,6 +436,7 @@ def _validate_zip(data: bytes) -> tuple[zipfile.ZipFile, dict[str, zipfile.ZipIn
         raise SiqImportError("too_many_entries")
     total = 0
     safe: dict[str, zipfile.ZipInfo] = {}
+    seen_lower: set[str] = set()
     for info in infos:
         if info.is_dir():
             continue
@@ -437,13 +444,26 @@ def _validate_zip(data: bytes) -> tuple[zipfile.ZipFile, dict[str, zipfile.ZipIn
         if name.startswith("/") or ".." in PurePosixPath(name).parts:
             zf.close()
             raise SiqImportError("unsafe_path")
+        lower = name.lower()
+        if lower in seen_lower or name in safe:
+            zf.close()
+            raise SiqImportError("duplicate_entry")
+        if info.flag_bits & 0x1:
+            zf.close()
+            raise SiqImportError("encrypted_entry")
         if info.file_size > MAX_FILE_BYTES:
             zf.close()
             raise SiqImportError("file_too_large")
+        # Подозрение на ZIP bomb: огромная распаковка при крошечном deflate.
+        if (info.file_size > 1024 * 1024 and info.compress_size
+                and info.file_size / max(1, info.compress_size) > 200):
+            zf.close()
+            raise SiqImportError("zip_bomb_suspect")
         total += info.file_size
         if total > MAX_TOTAL_UNCOMPRESSED:
             zf.close()
             raise SiqImportError("uncompressed_too_large")
+        seen_lower.add(lower)
         safe[name] = info
     return zf, safe
 
@@ -648,6 +668,9 @@ def import_siq(data: bytes, *, extract_media: bool = True) -> SiqPack:
                                 if ext not in _ALLOWED_MEDIA_EXT:
                                     pack.warnings.append(f"question {ordinal}: disallowed media ext {ext}")
                                     continue
+                                if m.kind == "image" and not _is_valid_image(blob):
+                                    pack.warnings.append(f"question {ordinal}: invalid image {ref}")
+                                    continue
                                 rel = unquote(arc).replace("\\", "/")
                                 m.archive_name = PurePosixPath(rel).name
                                 m.relative_path = rel
@@ -671,6 +694,11 @@ def import_siq(data: bytes, *, extract_media: bool = True) -> SiqPack:
                 reason = reason or "no_right_answer"
             if not qtext and not media_list:
                 reason = reason or "empty_question"
+            # Локальный ref, который не резолвится в байты (нет файла,
+            # битый/запрещённый ext, невалидная картинка) — вопрос исключаем,
+            # иначе игроки увидят вопрос без обязательного медиа.
+            if any(m.is_ref and not m.relative_path for m in media_list):
+                reason = reason or "missing_media"
             if any(m.external_url for m in media_list):
                 # Внешние медиа не загружаем автоматически — исключаем вопрос.
                 reason = reason or "external_media"

@@ -2,6 +2,7 @@
 AutoMod policy и slowmode helpers."""
 from __future__ import annotations
 
+import base64
 import io
 import zipfile
 from types import SimpleNamespace
@@ -20,6 +21,14 @@ def _zip_bytes(files: dict[str, bytes]) -> bytes:
         for name, data in files.items():
             zf.writestr(name, data)
     return buf.getvalue()
+
+
+_PNG_B64 = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
+            "z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+
+
+def _png() -> bytes:
+    return base64.b64decode(_PNG_B64)
 
 
 _V4_XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -65,7 +74,7 @@ _V5_XML = """<?xml version="1.0" encoding="UTF-8"?>
 def test_import_siq_v4_extracts_questions_media_and_excludes_unsafe():
     data = _zip_bytes({
         "content.xml": _V4_XML.encode("utf-8"),
-        "Images/paris.png": b"\x89PNG\r\n\x1a\nfake",
+        "Images/paris.png": _png(),
     })
     pack = import_siq(data)
     assert pack.version == 4
@@ -80,7 +89,7 @@ def test_import_siq_v4_extracts_questions_media_and_excludes_unsafe():
     assert q1.fingerprint
     assert q1.media and q1.media[0].kind == "image"
     assert q1.media[0].relative_path == "Images/paris.png"
-    assert pack.media_files["Images/paris.png"] == b"\x89PNG\r\n\x1a\nfake"
+    assert pack.media_files["Images/paris.png"] == _png()
     assert q2.status == "excluded"
     assert q2.exclude_reason.startswith("unsupported_type")
 
@@ -88,7 +97,7 @@ def test_import_siq_v4_extracts_questions_media_and_excludes_unsafe():
 def test_import_siq_v5_params_and_local_media():
     data = _zip_bytes({
         "content.xml": _V5_XML.encode("utf-8"),
-        "Images/two.png": b"png-bytes",
+        "Images/two.png": _png(),
     })
     pack = import_siq(data)
     assert pack.version == 5
@@ -183,16 +192,41 @@ def test_select_questions_anti_repeat_dedup_and_filters():
 
 
 def test_automod_patterns_safe_and_bounded():
-    patterns, _keywords, rejected = qm_automod.build_answer_patterns(
+    cov = qm_automod.build_answer_coverage(
         ["Санкт-Петербург", "Париж", "x"])
-    assert patterns
-    assert all(len(p) <= qm_automod.MAX_REGEX_LENGTH for p in patterns)
-    assert len(patterns) <= qm_automod.MAX_REGEX_PATTERNS
-    assert not qm_automod.validate_patterns(patterns)
-    # Однобуквенный ответ покрывается regex (\bx\b), а не отклоняется.
-    assert any("x" in p for p in patterns) or "x" in rejected
-    joined = " ".join(patterns)
+    assert cov.patterns and not cov.rejected
+    assert all(len(p) <= qm_automod.MAX_REGEX_LENGTH for p in cov.patterns)
+    assert len(cov.patterns) <= qm_automod.MAX_REGEX_PATTERNS
+    assert not qm_automod.validate_patterns(cov.patterns)
+    assert any("x" in p for p in cov.patterns)
+    joined = " ".join(cov.patterns)
     assert "(?<=" not in joined and "(?=" not in joined
+
+
+def test_automod_coverage_matches_scoring_variants():
+    cov = qm_automod.build_answer_coverage(["Санкт-Петербург", "Париж"])
+    by_answer = dict(cov.by_answer)
+    spb = by_answer["Санкт-Петербург"]
+    par = by_answer["Париж"]
+    # Регистр, ё/е, дефис/пробел, компакт и «разрядка» покрываются surface.
+    for text in ("САНКТ-ПЕТЕРБУРГ", "санкт петербург",
+                 "с а н к т п е т е р б у р г", "СанктПетербург"):
+        assert qm_engine.answer_matches(text, ["Санкт-Петербург"])
+        assert qm_automod.content_matches_any(text, spb), text
+    for text in ("ПАРИЖ", "п а р и ж", "париж"):
+        assert qm_engine.answer_matches(text, ["Париж"])
+        assert qm_automod.content_matches_any(text, par), text
+    # Транслитерация: compact-форма normalize_answer тоже должна покрываться.
+    norm = qm_engine.normalize_answer("Париж")
+    compact = "".join(ch for ch in norm if ch.isalnum())
+    assert qm_engine.answer_matches(compact, ["Париж"])
+    assert qm_automod.content_matches_any(compact, par)
+
+
+def test_automod_coverage_fail_closed_on_budget_overflow():
+    answers = [f"ответ номер {i} очень длинный уникальный" for i in range(12)]
+    cov = qm_automod.build_answer_coverage(answers)
+    assert cov.rejected and not cov.patterns and not cov.by_answer
 
 
 def test_automod_exempt_channels_limit_and_isolation():
@@ -217,24 +251,27 @@ def test_admin_or_guild_manager_detection():
     assert not qm_automod.is_admin_or_guild_manager(user)
 
 
-def test_message_channel_ids_cover_voice_and_game_threads():
+@pytest.mark.asyncio
+async def test_message_channel_ids_cover_voice_and_game_threads():
     from cogs.quiz_time import QuizTimeCog
 
+    cog = QuizTimeCog.__new__(QuizTimeCog)
     game = SimpleNamespace(id=10, guild=None)
-    other_text = SimpleNamespace(id=11)
-    voice = SimpleNamespace(id=12)
-    forum = SimpleNamespace(id=13)
+    other_text = SimpleNamespace(id=11, type=SimpleNamespace(value=0))
+    voice = SimpleNamespace(id=12, type=SimpleNamespace(value=2))
+    forum = SimpleNamespace(id=13, type=SimpleNamespace(value=15))
+    stage = SimpleNamespace(id=16, type=SimpleNamespace(value=13))
+    category = SimpleNamespace(id=17, type=SimpleNamespace(value=4))
+    game.type = SimpleNamespace(value=0)
     thread_other = SimpleNamespace(id=14, parent_id=11)
     thread_game = SimpleNamespace(id=15, parent_id=10)
     game.guild = SimpleNamespace(
-        text_channels=[game, other_text],
-        voice_channels=[voice],
-        forums=[forum],
+        channels=[game, other_text, voice, forum, stage, category],
         threads=[thread_other, thread_game],
     )
-    ids = QuizTimeCog._message_channel_ids(game)
+    ids = await cog._message_channel_ids(game)
     assert set(ids) == {11, 12, 13, 15}
-    assert 10 not in ids
+    assert 10 not in ids and 16 not in ids and 17 not in ids
 
 
 class _FakeChannel:
