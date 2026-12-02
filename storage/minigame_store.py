@@ -15,6 +15,20 @@ from storage.user_balance_store import user_balance_store
 logger = logging.getLogger(__name__)
 
 
+def _launchable_game_id(game_id: str) -> bool:
+    """Runtime lifecycle приоритет над устаревшими DB rows.
+
+    minigames.is_active — insert-only семантика sync_games_to_db:
+    существующие строки не перезаписываются, поэтому флаг в БД
+    может устареть. Источник истины — status в games_config."""
+    try:
+        from storage.games_config import get_game_by_id
+        game = get_game_by_id(game_id)
+        return game is not None and game.status in ("ready", "available")
+    except Exception:
+        return False
+
+
 class MinigameStore:
     """Store for mini-games."""
 
@@ -32,6 +46,7 @@ class MinigameStore:
                         "SELECT * FROM minigames WHERE is_active = TRUE ORDER BY category, name"
                     )
                     return [
+                        g for g in (
                         Minigame(
                             id=row["id"],
                             name=row["name"],
@@ -47,6 +62,7 @@ class MinigameStore:
                             command_name=row.get("command_name", row["id"]),  # Fallback to id if column doesn't exist
                         )
                         for row in rows
+                        ) if _launchable_game_id(g.id)
                     ]
             except Exception:
                 # If database is not available, return empty list
@@ -64,6 +80,8 @@ class MinigameStore:
                 row = await conn.fetchrow(
                     "SELECT * FROM minigames WHERE id = $1 AND is_active = TRUE", game_id
                 )
+                if row and not _launchable_game_id(game_id):
+                    return None
                 if row:
                     game = Minigame(
                         id=row["id"],
@@ -355,15 +373,101 @@ class MinigameStore:
 minigame_store = MinigameStore()
 
 
-async def drain_blocked_minigame_sessions() -> int:
-    """Вернуть ставки из сессий игр, которые нельзя запустить.
+async def _refund_minigame_bet(
+    gid: int, uid: int, amount: int, dedup_key: str
+) -> int:
+    """Долговечный возврат ставки через shop_operations.
 
-    SESSION 10: coin_flip/dice_roll удалены, guess_number/high_low/
-    roulette/math_quiz скрыты (status="dev"). Незавершённые сессии
-    таких игр не имеют живого обработчика — гасим их идемпотентным
-    возвратом ставок (ключ mingame_cancel:{session_id}) и переводим
-    в 'cancelled'. Сессии запускаемых игр (blackjack и т.п.) не
-    трогаем. Возвращает число погашенных сессий.
+    Ключ дедупликации — детерминированный op_id
+    ``mrcancel:{session_id}:{uid}``: повторный запуск, concurrent
+    recovery и рестарт между попытками не дублируют возврат
+    (add_balance_once по ``shopref:{op_id}`` идемпотентен).
+    MAX_BALANCE-остаток фиксируется как refund_pending и досчитывается
+    общим sweep settle_refund_debts. Возвращает 0 при полном
+    возврате, иначе оставшийся pending.
+    """
+    from storage.shop_purchase_ops_store import purchase_ops_store
+
+    op_id = f"mrcancel:{dedup_key}"
+    existing = await purchase_ops_store.get(op_id)
+    if existing is None:
+        await purchase_ops_store.create(
+            op_id, gid, uid, "minigame_refund", dedup_key,
+            int(amount), payload={"session_bet_refund": True},
+        )
+        # create() даёт status='reserved' — charge() не нужен:
+        # refund() работает по price напрямую. Переводим в charged,
+        # чтобы операция не выглядела «не списанной» для audit.
+        await purchase_ops_store.set_status(op_id, "charged")
+    res = await purchase_ops_store.refund(op_id, gid, uid, int(amount))
+    rep_pending = int(res.get("rep_pending") or 0)
+    pending0 = int(res.get("pending") or 0)
+    if pending0 or rep_pending:
+        # Фиксируем долг ДО settle: settle читает refund_pending
+        # из payload и досчитывает shoprefp:{op_id}:n.
+        await purchase_ops_store.set_status(
+            op_id, "unknown",
+            payload={"refund_pending": pending0,
+                     "rep_pending": rep_pending},
+        )
+    # settle_pending_refund — источник истины об остатке: учитывает
+    # базовый грант shopref:{op_id} И досчитанные shoprefp:{op_id}:n,
+    # поэтому повторный запуск видит фактически возвращённую сумму.
+    op = await purchase_ops_store.get(op_id)
+    pending = (
+        await purchase_ops_store.settle_pending_refund(op)
+        if op is not None else pending0
+    )
+    left = pending + rep_pending
+    if left:
+        await purchase_ops_store.set_status(
+            op_id, "unknown",
+            payload={"refund_pending": pending,
+                     "rep_pending": rep_pending},
+        )
+    else:
+        # Долг погашен — терминальный статус, чтобы recover_pending
+        # не крутил операцию как unknown-kind charged.
+        await purchase_ops_store.set_status(
+            op_id, "refunded",
+            payload={"refund_done": True},
+        )
+    return left
+
+
+async def _settle_completed_session(session_id: str, row) -> bool:
+    """Выплата winnings завершённой сессии заблокированной игры.
+
+    payout_processed=FALSE означает, что победитель не получил
+    выигрыш (крэш между complete и process_payout). Выплата —
+    через тот же durable-механизм, идемпотентно. True — выплачено
+    полностью, можно закрывать; False — остался pending."""
+    gid = row["guild_id"]
+    winner = row["winner_id"]
+    winnings = int(row["winnings"] or 0)
+    if not winner or winnings <= 0:
+        return True
+    pending = await _refund_minigame_bet(
+        gid, winner, winnings, f"{session_id}:win"
+    )
+    return pending == 0
+
+
+async def drain_blocked_minigame_sessions() -> int:
+    """Погасить сессии игр, которые нельзя запустить.
+
+    SESSION 10 hardening:
+    - Ставка считается списанной только если сессия дошла до
+      соответствующего статуса: 'waiting' — списан только
+      player1_bet; 'active' — обе ставки. 'completed' с
+      payout_processed=FALSE — выплачиваем winnings победителю.
+    - Возвраты/выплаты — durable shop_operations (kind
+      minigame_refund), идемпотентны, MAX_BALANCE-остаток уходит в
+      refund_pending и досчитывается settle_refund_debts.
+    - Сессия закрывается ('cancelled') только когда все долги
+      погашены; иначе 'refund_pending' — следующий запуск повторит.
+    - Concurrent recovery безопасен: UPDATE гардится статусом,
+      гранты идемпотентны по детерминированным ключам.
     """
     store = minigame_store
     if not getattr(store, "_use_db", False):
@@ -373,11 +477,13 @@ async def drain_blocked_minigame_sessions() -> int:
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             "SELECT * FROM minigame_sessions "
-            "WHERE status IN ('waiting', 'active')"
+            "WHERE status IN ('waiting', 'active', 'refund_pending', "
+            "'completed')"
         )
     drained = 0
     for row in rows:
         session_id = row["session_id"]
+        status = row["status"]
         game = get_game_by_id(row["game_id"])
         launchable = game is not None and game.status in (
             "ready", "available"
@@ -385,23 +491,60 @@ async def drain_blocked_minigame_sessions() -> int:
         if launchable:
             continue
         gid = row["guild_id"]
-        for uid, bet in (
-            (row["player1_id"], row["player1_bet"]),
-            (row["player2_id"], row["player2_bet"]),
+
+        if status == "completed":
+            # Уже завершённая сессия: нужен только payout.
+            if row["payout_processed"]:
+                continue
+            if await _settle_completed_session(session_id, row):
+                async with pool.acquire() as conn:
+                    await conn.execute(
+                        "UPDATE minigame_sessions SET "
+                        "payout_processed = TRUE WHERE session_id = $1",
+                        session_id,
+                    )
+                drained += 1
+            continue
+
+        # waiting/active/refund_pending: возврат списанных ставок.
+        owed: list[tuple[int, int]] = []
+        if row["player1_id"] and row["player1_bet"]:
+            owed.append((int(row["player1_id"]), int(row["player1_bet"])))
+        # player2 bet списывается только при переходе в 'active'.
+        # В 'waiting' p2-поля в БД отсутствуют (update атомарен).
+        if (
+            status in ("active", "refund_pending")
+            and row["player2_id"]
+            and row["player2_bet"]
         ):
-            if uid and bet:
-                await user_balance_store.add_balance_once(
-                    gid, uid, int(bet), f"mingame_cancel:{session_id}"
-                )
+            owed.append((int(row["player2_id"]), int(row["player2_bet"])))
+
+        all_settled = True
+        for uid, bet in owed:
+            if bet <= 0:
+                continue
+            left = await _refund_minigame_bet(
+                gid, uid, bet, f"{session_id}:{uid}"
+            )
+            if left:
+                all_settled = False
+
+        new_status = "cancelled" if all_settled else "refund_pending"
         async with pool.acquire() as conn:
             res = await conn.execute(
-                "UPDATE minigame_sessions SET status = 'cancelled', "
+                "UPDATE minigame_sessions SET status = $2, "
                 "payout_processed = TRUE, completed_at = NOW() "
-                "WHERE session_id = $1 AND status IN ('waiting', 'active')",
+                "WHERE session_id = $1 AND status IN "
+                "('waiting','active','refund_pending')",
+                session_id, new_status,
+            )
+        if res.endswith(" 1") and all_settled:
+            drained += 1
+        elif res.endswith(" 1"):
+            logger.warning(
+                "minigame drain: session %s has unsettled refunds",
                 session_id,
             )
-        if res.endswith(" 1"):
-            drained += 1
     if drained:
         logger.info("minigame drain: %d blocked sessions refunded", drained)
     return drained

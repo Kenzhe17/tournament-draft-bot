@@ -573,6 +573,30 @@ async def _recover_purchase_op(op: dict, bot) -> str:
         if not missing:
             await purchase_ops_store.set_status(op["op_id"], "done")
             return "done"
+        # SESSION 10 safety gate: charged purchase для предметов
+        # удалённых категорий (frames/colors) и бандлов с удалёнными
+        # компонентами нельзя до-выдать «частично»: policy-denied
+        # компонент не выдаётся _grant_item → операция навсегда
+        # остаётся charged, а auto-refund полной цены при частичной
+        # выдаче был бы необоснованным. Выводим в явный review —
+        # решение за миграционным отчётом владельца.
+        from services.collection_policy import item_allowed
+        denied: list[str] = []
+        unknown_comps: list[str] = []
+        for cid in missing:
+            comp = shop_store.get_item(cid)
+            if comp is None:
+                unknown_comps.append(cid)
+            elif not item_allowed(comp):
+                denied.append(cid)
+        if denied:
+            return await _mark_review(
+                op, "removed_component:" + ",".join(denied[:5])
+            )
+        if unknown_comps:
+            return await _mark_review(
+                op, "component_not_in_catalog:" + ",".join(unknown_comps[:5])
+            )
         # Довыдать недостающие компоненты (идемпотентно)
         granted_now: list[str] = []
         try:
@@ -917,24 +941,47 @@ async def _recover_case_op(op: dict) -> str:
 _REMOVED_OP_KINDS = frozenset({"pet", "egg", "wardrobe"})
 
 
-async def _pet_or_egg_granted(gid: int, uid: int) -> bool | None:
-    """True — питомец есть в PG; False — нет; None — БД недоступна."""
+async def _pet_grant_confirmed(
+    uid: int, pet_type: str | None, since_epoch: float
+) -> bool | None:
+    """True — питомок, соответствующий ЭТОЙ покупке, есть в pets.
+
+    Доказательство исполнения: владелец + pet_type (если известен
+    из payload/item_id) + created_at не раньше операции. Любой
+    питомец владельца НЕ считается доказательством — питомец мог
+    быть куплен раньше или позже. None — БД недоступна (transient,
+    операция остаётся charged для retry)."""
     try:
         from storage.db import get_pool
         pool = await get_pool()
-        row = await pool.fetchrow(
-            "SELECT 1 FROM pets WHERE owner_1_id = $1 OR owner_2_id = $1 "
-            "LIMIT 1",
-            uid,
-        )
+        if pet_type:
+            row = await pool.fetchrow(
+                "SELECT 1 FROM pets WHERE (owner_1_id = $1 OR owner_2_id = $1) "
+                "AND pet_type = $2 AND created_at >= to_timestamp($3) LIMIT 1",
+                uid, pet_type, float(since_epoch),
+            )
+        else:
+            # pet_type неизвестен (старые операции) — допускаем
+            # любого питомца, созданного после операции.
+            row = await pool.fetchrow(
+                "SELECT 1 FROM pets WHERE (owner_1_id = $1 OR owner_2_id = $1) "
+                "AND created_at >= to_timestamp($2) LIMIT 1",
+                uid, float(since_epoch),
+            )
         return row is not None
     except Exception:
         logger.exception("removed-op drain: pets lookup failed")
         return None
 
 
-def _wardrobe_item_owned(gid: int, uid: int, item_id: int | None) -> bool | None:
-    """Read-only проверка data/wardrobes.json. None — файл битый."""
+def _wardrobe_item_owned(
+    gid: int, uid: int, item_id: int | None
+) -> bool | None:
+    """Read-only проверка data/wardrobes.json.
+
+    None — файл отсутствует/нечитаем: это НЕ доказательство
+    отсутствия выдачи (файл мог быть перемещён/повреждён) —
+    операция уходит в review, а не в refund."""
     if item_id is None:
         return False
     try:
@@ -942,7 +989,11 @@ def _wardrobe_item_owned(gid: int, uid: int, item_id: int | None) -> bool | None
         from config import DATA_DIR
         path = DATA_DIR / "wardrobes.json"
         if not path.exists():
-            return False
+            logger.warning(
+                "removed-op drain: wardrobes.json absent — "
+                "cannot prove grant absence"
+            )
+            return None
         data = json.loads(path.read_text(encoding="utf-8"))
         wardrobe = data.get(f"{gid}:{uid}", {})
         return str(item_id) in wardrobe
@@ -951,13 +1002,29 @@ def _wardrobe_item_owned(gid: int, uid: int, item_id: int | None) -> bool | None
         return None
 
 
+async def _mark_review(op: dict, reason: str) -> str:
+    """Явное состояние migration review: операция выведена из
+    авто-recovery, решение — за миграционным отчётом владельца."""
+    await purchase_ops_store.set_status(
+        op["op_id"], "review",
+        payload={"review_reason": reason},
+    )
+    logger.warning(
+        "shop ops migration review: op=%s kind=%s reason=%s",
+        op["op_id"], op["kind"], reason,
+    )
+    return "review"
+
+
 async def _recover_removed_op(op: dict) -> str:
     """Drain-совместимый recovery для операций удалённых систем.
 
-    pet/egg: грант подтверждается наличием записи в pets (PG).
-    wardrobe: наличием item_id в wardrobes.json.
+    pet: грант подтверждается питомцем с совпадающим pet_type,
+    владельцем и created_at >= операции. egg: 'nothing' — легитимный
+    done; иначе любой питомец, созданный после операции.
+    wardrobe: item_id в wardrobes.json.
     Подтверждённая выдача → done (деньги НЕ возвращаются повторно).
-    Не подтверждённая → идемпотентный refund обеих валют.
+    Опровергнутая → идемпотентный refund. Неопределённая → review.
     """
     gid, uid = op["guild_id"], op["user_id"]
     payload = op.get("payload") or {}
@@ -966,22 +1033,31 @@ async def _recover_removed_op(op: dict) -> str:
         return "refunded"
 
     kind = op["kind"]
+    since = float(op.get("created_at") or 0)
     granted: bool | None = None
-    if kind in ("pet", "egg"):
-        if kind == "egg" and payload.get("egg_result") == "nothing":
+    review_reason: str | None = None
+    if kind == "pet":
+        pet_type = payload.get("pet_type") or op["item_id"] or None
+        granted = await _pet_grant_confirmed(uid, pet_type, since)
+    elif kind == "egg":
+        if payload.get("egg_result") == "nothing":
             granted = True  # легитимный исход «ничего не выпало»
         else:
-            granted = await _pet_or_egg_granted(gid, uid)
+            granted = await _pet_grant_confirmed(uid, None, since)
     elif kind == "wardrobe":
         try:
             ff_item = int(payload.get("ff_item") or op["item_id"])
         except (TypeError, ValueError):
             ff_item = None
         granted = _wardrobe_item_owned(gid, uid, ff_item)
+        if granted is None:
+            review_reason = "wardrobe_evidence_unavailable"
 
     if granted is None:
-        # Не можем подтвердить ни выдачу, ни её отсутствие —
-        # оставляем charged для следующего прохода recovery.
+        if review_reason:
+            return await _mark_review(op, review_reason)
+        # Транзиентный сбой (PG недоступна) — оставляем charged
+        # для следующего прохода recovery.
         return "charged"
     if granted:
         await purchase_ops_store.set_status(

@@ -530,9 +530,9 @@ async def test_old_inventory_preserved(env):
 @pytest.mark.asyncio
 async def test_removed_pet_op_drains_to_refund(env, monkeypatch):
     """SESSION 10: charged pet-op без питомца → идемпотентный refund."""
-    async def _no_pet(g, u):
+    async def _no_pet(u, pet_type, since):
         return False
-    monkeypatch.setattr(svc, "_pet_or_egg_granted", _no_pet)
+    monkeypatch.setattr(svc, "_pet_grant_confirmed", _no_pet)
     await _set_balance(env["pool"], 2000)
     op_id = purchase_ops_store.new_op_id()
     await purchase_ops_store.create(
@@ -550,9 +550,9 @@ async def test_removed_pet_op_drains_to_refund(env, monkeypatch):
 @pytest.mark.asyncio
 async def test_removed_pet_op_granted_stays_done(env, monkeypatch):
     """charged pet-op + питомец подтверждён → done, без refund."""
-    async def _has_pet(g, u):
+    async def _has_pet(u, pet_type, since):
         return True
-    monkeypatch.setattr(svc, "_pet_or_egg_granted", _has_pet)
+    monkeypatch.setattr(svc, "_pet_grant_confirmed", _has_pet)
     await _set_balance(env["pool"], 2000)
     op_id = purchase_ops_store.new_op_id()
     await purchase_ops_store.create(

@@ -113,3 +113,69 @@ PR #84 (Social Experience 5.0 design foundation, HEAD e7c69c83) проверен
   docs/design, tests — cleanup их не затрагивал. Совместимость
   полная в любом порядке merge; design foundation может использовать
   `deactivated_result()` для скрытых функций.
+
+---
+
+## SESSION 10 — Final Migration Safety Gate (post-dd872e38)
+
+Settlement-safety patches, limited scope:
+
+### drain_blocked_minigame_sessions — durable refunds
+- Bet считается списанной по статусу: `waiting` → только player1_bet;
+  `active`/`refund_pending` → обе ставки; `completed` +
+  `payout_processed=FALSE` → выплата winnings победителю
+  (без повторного возврата ставок).
+- Возвраты/выплаты — durable `shop_operations` kind=`minigame_refund`,
+  детерминированный op_id `mrcancel:{session}:{uid[:win]}` →
+  идемпотентно при повторном запуске, concurrent recovery и рестарте.
+- MAX_BALANCE-остаток → `refund_pending`/`rep_pending` в payload,
+  досчитывается общим `settle_refund_debts` sweep.
+- Сессия → `cancelled` только при нулевом остатке; иначе
+  `refund_pending` — следующий запуск повторит.
+- Тесты: `tests/test_minigame_drain_pg.py` (5 pg-тестов).
+
+### Removed-op recovery — доказательства выдачи
+- pet: питомец с совпадающим pet_type (из payload/item_id) +
+  owner + created_at >= операции. Любой питомок ≠ доказательство.
+- egg: `egg_result='nothing'` → легитимный done; иначе питомец
+  после операции.
+- wardrobe: item_id в DATA_DIR/wardrobes.json; отсутствующий/
+  нечитаемый файл → review, НЕ «не выдано».
+- Неразрешимое → status `review` + `review_reason` (явное
+  migration-review состояние, вне PENDING_STATUSES).
+- charged purchase (kind=purchase) с policy-denied или удалённым
+  из каталога компонентом → review ДО любого grant: исключена
+  частичная выдача набора + полный refund.
+
+### Event rewards
+- Policy-denied item при mode='item' → `review:removed_item`
+  (обязательство не закрывается как owned при отсутствующей
+  награде; mode не меняется; double-grant защита сохранена).
+- Неразрешённые обязательства — секция `event_obligations`
+  в compensation_dryrun (status<>'completed' OR result LIKE
+  'review:%').
+
+### compensation_dryrun.py — integrity
+- Реальный `config.DATA_DIR` (env-aware), статусы
+  SUCCESS/EMPTY/UNAVAILABLE/ERROR на источник; SQL-ошибка → ERROR,
+  не нулевой результат.
+- PG — единая READ ONLY транзакция + проверка information_schema
+  всех таблиц/колонок до запросов.
+- shop_operations раздельно done/refunded/failed/pending/review;
+  coins и REP (payload.rep_amount) подтверждённые — только done.
+- catalog_price_now справочно, никогда не входит в оценку;
+  историческая цена только из shop_operations (UNKNOWN без ops).
+
+### Lifecycle P1
+- `sync_games_to_db` — insert-only (существующие rows НЕ
+  перезаписываются) — задокументировано в коде.
+- Runtime приоритет: `minigame_store.get_available_games`/`get_game`
+  фильтруют через `_launchable_game_id` (games_config status
+  ready/available) — устаревшие `is_active=TRUE` rows не дают
+  запуска скрытых игр.
+- collection_policy: присутствующее пустое/неизвестное
+  category/item_type → fail-closed; полностью отсутствующий
+  атрибут — задокументированная compat-ветка (только тестовые
+  double/legacy-обёртки; REMOVED_* проверки работают всегда).
+- custom_id namespaces удалённых систем проверены на пересечение
+  с сохранёнными views — коллизий нет.

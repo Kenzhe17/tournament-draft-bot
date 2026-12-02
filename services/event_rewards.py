@@ -250,18 +250,9 @@ async def _settle_item(guild_id: int, user_id: int,
         raise RuntimeError(
             f"event item prize unavailable: {item_id}")
     from services.collection_policy import item_allowed
-    if not item_allowed(item):
-        # Предмет выведен из каталога после фиксации награды:
-        # выдача запрещена. Если компенсация была предусмотрена —
-        # выплачиваем её; иначе обязательство закрываем без выдачи
-        # (решение о компенсации — за владельцем, см. COMPENSATION_REPORT).
-        if comp_key and comp_amount > 0:
-            mode = "comp"
-        else:
-            logger.warning(
-                "event item prize denied by collection policy: "
-                "guild=%s user=%s item=%s", guild_id, user_id, item_id)
-            return "owned"
+    # Фиксированный mode не меняем: comp-выплата идёт своим путём
+    # независимо от policy. Policy проверяется только при mode='item'.
+    item_denied = not item_allowed(item)
 
     def _cosmetic() -> "PlayerCosmetic":
         return PlayerCosmetic(
@@ -297,6 +288,19 @@ async def _settle_item(guild_id: int, user_id: int,
         return "owned"
     if owned is None:
         raise RuntimeError("inventory file unreadable")
+
+    if item_denied:
+        # Предмет выведен из каталога после фиксации награды и
+        # у игрока его нет: обязательство нельзя исполнить текущей
+        # политикой, но и «owned» ставить нельзя — награда
+        # фактически отсутствует. Фиксируем review-результат:
+        # обязательство закрывается без выдачи и попадает в
+        # migration report (result LIKE 'review:%'). Mode и
+        # компенсация не меняются — решение за владельцем.
+        logger.warning(
+            "event item prize unresolved (removed item): "
+            "guild=%s user=%s item=%s", guild_id, user_id, item_id)
+        return "review:removed_item"
 
     try:
         added = inventory_store.add_cosmetic(_cosmetic())
