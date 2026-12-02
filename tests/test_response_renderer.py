@@ -268,7 +268,7 @@ async def test_panel_enabled_no_guild_in_allowlist():
 
 @pytest.fixture
 def bindings_store(tmp_path, monkeypatch):
-    monkeypatch.setattr(uibs, "DATABASE_URL", None)
+    monkeypatch.setattr(uibs.dbmod, "DATABASE_URL", None)
     monkeypatch.setattr(uibs, "FALLBACK_PATH", tmp_path / "ui_bindings.json")
     store = uibs.UiBindingsStore()
     return store
@@ -365,3 +365,143 @@ def test_golden_fixture_error_card():
     assert ser["ephemeral"] is True
     joined = "\n".join(ser["view"]["texts"])
     assert "Не хватает 120" in joined
+
+
+# ---------------------------------------------------------------------------
+# Phase B hardening: DM deny, permission recheck, binding check, CAS
+# ---------------------------------------------------------------------------
+
+
+class _FakeResponse:
+    def __init__(self):
+        self.messages = []
+        self.is_done = False
+
+    async def send_message(self, *a, **kw):
+        self.messages.append((a, kw))
+
+
+class _FakeMessage:
+    def __init__(self, mid):
+        self.id = mid
+
+
+class _FakeInteraction:
+    def __init__(self, guild_id, channel_id=10, message_id=None):
+        self.guild_id = guild_id
+        self.channel_id = channel_id
+        self.message = (
+            _FakeMessage(message_id) if message_id is not None else None
+        )
+        self.response = _FakeResponse()
+
+
+@pytest.mark.asyncio
+async def test_panel_enabled_dm_denied():
+    """guild_id=None (DM) → False даже для зарегистрированного флага."""
+    assert await rr.panel_enabled(
+        None, "feature.tournament_hub_enabled") is False
+
+
+@pytest.mark.asyncio
+async def test_ensure_panel_enabled_dm_denied():
+    ix = _FakeInteraction(guild_id=None)
+    assert await rr.ensure_panel_enabled(
+        ix, "feature.tournament_hub_enabled") is False
+    assert ix.response.messages  # ephemeral-отказ отправлен
+
+
+@pytest.mark.asyncio
+async def test_ensure_panel_enabled_permission_check_denies(
+        monkeypatch):
+    """permission_check=False → отказ ДО edit-mode, сообщение
+    не редактируется (права могли быть отозваны)."""
+    monkeypatch.setattr(rr, "panel_enabled",
+                        lambda *a, **kw: _async_true())
+    ix = _FakeInteraction(guild_id=1, message_id=55)
+
+    async def deny(_ix):
+        return False
+
+    assert await rr.ensure_panel_enabled(
+        ix, "feature.tournament_hub_enabled",
+        mode="edit", permission_check=deny) is False
+    assert ix.response.messages
+
+
+@pytest.mark.asyncio
+async def test_ensure_panel_enabled_binding_check_blocks_unbound(
+        monkeypatch, bindings_store):
+    """mode='edit' + binding_kind: сообщение без binding → отказ,
+    edit не выполняется."""
+    monkeypatch.setattr(rr, "panel_enabled",
+                        lambda *a, **kw: _async_true())
+    ix = _FakeInteraction(guild_id=1, channel_id=10, message_id=77)
+    assert await rr.ensure_panel_enabled(
+        ix, "feature.tournament_hub_enabled",
+        mode="edit", binding_kind="tournament_hub") is False
+    assert ix.response.messages
+
+
+@pytest.mark.asyncio
+async def test_ensure_panel_enabled_binding_allows_bound(
+        monkeypatch, bindings_store):
+    """Связанное сообщение → edit-mode проходит (panel_enabled
+    monkeypatched True)."""
+    monkeypatch.setattr(rr, "panel_enabled",
+                        lambda *a, **kw: _async_true())
+    # bindings_store fixture использует fallback-path; ensure_panel_enabled
+    # читает ui_bindings_store с DATABASE_URL=None — тот же fallback.
+    await uibs.ui_bindings_store.upsert(1, "tournament_hub", 10, 88)
+    ix = _FakeInteraction(guild_id=1, channel_id=10, message_id=88)
+    # message.response.is_done() == False → пойдёт в edit-ветку,
+    # но у fake response нет edit_message — ожидаем False? Проверяем,
+    # что binding-check прошёл: нет ephemeral «не привязана».
+    try:
+        result = await rr.ensure_panel_enabled(
+            ix, "feature.tournament_hub_enabled",
+            mode="edit", binding_kind="tournament_hub")
+    except Exception:
+        result = "edit_attempted"
+    msgs = [str(m) for m, _ in ix.response.messages]
+    assert not any("не привязана" in m for m in msgs)
+
+
+async def _async_true():
+    return True
+
+
+@pytest.mark.asyncio
+async def test_bindings_cas_conflict_mem(bindings_store):
+    """expected_version CAS и в fallback-режиме."""
+    await bindings_store.upsert(1, "player_hub", 1, 1)
+    await bindings_store.upsert(1, "player_hub", 2, 2)
+    with pytest.raises(uibs.BindingsConflictError):
+        await bindings_store.upsert(
+            1, "player_hub", 3, 3, expected_version=1)
+    v = await bindings_store.upsert(
+        1, "player_hub", 3, 3, expected_version=2)
+    assert v == 3
+    with pytest.raises(uibs.BindingsConflictError):
+        await bindings_store.remove(
+            1, "player_hub", 1, 1, expected_version=1)
+
+
+@pytest.mark.asyncio
+async def test_bindings_payload_roundtrip(bindings_store):
+    await bindings_store.upsert(
+        1, "info_panel", 5, 55,
+        payload={"template_key": "info_main", "feature": "x"})
+    found = await bindings_store.get_by_message(1, 5, 55)
+    assert found["payload"]["template_key"] == "info_main"
+
+
+@pytest.mark.asyncio
+async def test_bindings_corrupt_fallback_fails(bindings_store,
+                                                tmp_path):
+    """Битый fallback-файл → BindingsCorruptError, не silent-empty."""
+    FALLBACK = tmp_path / "ui_bindings.json"
+    FALLBACK.write_text("{not json", encoding="utf-8")
+    store = uibs.UiBindingsStore()
+    with pytest.raises(uibs.BindingsCorruptError):
+        await store.get(1, "player_hub")

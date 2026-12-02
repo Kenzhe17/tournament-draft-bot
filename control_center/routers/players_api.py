@@ -78,7 +78,9 @@ async def leaderboard(
 @router.get("/{user_id}")
 async def player_detail(
     user_id: int,
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    # F-06: деталь игрока содержит PII (birthday, spouse, earnings) —
+    # требует players.manage, не panel.view.
+    user: PanelUser = Depends(require_perm("players.manage")),
 ) -> dict[str, Any]:
     gid = user.guild_id
     if not gid:

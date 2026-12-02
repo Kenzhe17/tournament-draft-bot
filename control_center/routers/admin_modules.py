@@ -65,7 +65,7 @@ async def snapshot(
 @router.get("/economy/player/{user_id}")
 async def economy_player(
     user_id: int,
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    user: PanelUser = Depends(require_perm("economy.manage")),
 ) -> dict[str, Any]:
     gid = _gid(user, None)
     pool = await get_pool()
@@ -88,7 +88,7 @@ async def economy_player(
 @router.get("/economy/grants")
 async def economy_grants(
     limit: int = Query(default=50, le=200),
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    user: PanelUser = Depends(require_perm("economy.manage")),
 ) -> dict[str, Any]:
     """Журнал финансовых начислений (match_coin_grants)."""
     gid = _gid(user, None)
@@ -107,7 +107,7 @@ async def economy_grants(
 
 @router.get("/moderation/vac/active")
 async def vac_active(
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    user: PanelUser = Depends(require_perm("vac.manage")),
 ) -> dict[str, Any]:
     gid = _gid(user, None)
     from storage.vac_store import vac_store
@@ -119,7 +119,7 @@ async def vac_active(
 async def vac_history(
     user_id: int | None = None,
     limit: int = Query(default=50, le=200),
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    user: PanelUser = Depends(require_perm("vac.manage")),
 ) -> dict[str, Any]:
     gid = _gid(user, None)
     pool = await get_pool()
@@ -194,7 +194,7 @@ async def put_template(
 async def moderation_cases(
     target_id: int | None = None,
     limit: int = Query(default=50, le=200),
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    user: PanelUser = Depends(require_perm("moderation.manage")),
 ) -> dict[str, Any]:
     gid = _gid(user, None)
     from storage.moderation_store import moderation_store
@@ -207,7 +207,7 @@ async def moderation_cases(
 @router.get("/moderation/reports")
 async def moderation_reports(
     limit: int = Query(default=50, le=200),
-    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+    user: PanelUser = Depends(require_perm("moderation.manage")),
 ) -> dict[str, Any]:
     gid = _gid(user, None)
     from storage.moderation_store import moderation_store

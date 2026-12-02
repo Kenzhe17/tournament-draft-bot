@@ -101,21 +101,51 @@ if not await ensure_panel_enabled(interaction, FLAG_PLAYER_HUB):
 `mode="edit"` в `ensure_panel_enabled` редактирует публичную карточку
 в disabled-state вместо ephemeral — для публичных hub-панелей.
 
-### 2.4 Message bindings (C-4)
+### 2.4 Message bindings (C-4) — API v2 (Phase B hardened)
+
+Точные сигнатуры (`storage/ui_bindings_store.py`):
 
 ```python
-from storage.ui_bindings_store import ui_bindings_store
+from storage.ui_bindings_store import (
+    ui_bindings_store, BindingsCorruptError,
+    BindingsConflictError, BindingsUnavailableError)
 
+# upsert → новая version kind'а (monotonic, int)
 version = await ui_bindings_store.upsert(
-    guild_id, kind="player_hub", channel_id=ch, message_id=msg)
-binding = await ui_bindings_store.latest(guild_id, "player_hub")
-by_msg = await ui_bindings_store.get_by_message(guild_id, ch, msg)
+    guild_id, kind, channel_id, message_id,
+    payload=None,          # опц. dict доп. полей записи
+    expected_version=None, # CAS: stale → BindingsConflictError
+)
+
+items = await ui_bindings_store.get(guild_id, kind)       # list, новые первыми
+latest = await ui_bindings_store.latest(guild_id, kind)   # dict | None
+by_msg = await ui_bindings_store.get_by_message(
+    guild_id, channel_id, message_id)                     # dict | None
+cur_v = await ui_bindings_store.current_version(guild_id, kind)  # int
+
+removed = await ui_bindings_store.remove(
+    guild_id, kind, channel_id, message_id,
+    expected_version=None)                                # bool, атомарно
 ```
 
-`kind` — свободная строка (`tournament_hub`, `player_hub`, `info_panel`…),
-конвенция: `<panel>_hub`/`<panel>_panel`. Version per kind — для
-stale-edit защиты: перед edit сверяйте `binding["version"]` с версией,
-под которой карточка была отрендерена.
+**Атомарность (Phase B):** мутации — одна PG-транзакция
+(`INSERT ... ON CONFLICT DO NOTHING` + `SELECT ... FOR UPDATE` на
+строке `bot_settings (guild_id,'ui_bindings')`). Row-lock
+сериализует писателей МЕЖДУ процессами; per-process asyncio.Lock
+остаётся только для no-PG fallback. CAS `expected_version`
+отклоняет stale writer до записи.
+
+**Состояния:** absent → пустой результат; corrupt JSON →
+`BindingsCorruptError` (fail-closed, БЕЗ перезаписи); PG/файл
+недоступен → исключение пробрасывается (publish/repair обязаны
+обрабатывать — blind retry запрещён, см. §2.6).
+
+`kind` — свободная строка (`tournament_hub`, `player_hub`,
+`info_panel`…), конвенция: `<panel>_hub`/`<panel>_panel`.
+Version per kind — для stale-edit защиты: перед edit сверяйте
+`binding["version"]` с версией, под которой карточка отрендерена.
+
+### 2.5 custom_id
 
 ### 2.5 custom_id
 
@@ -128,6 +158,40 @@ parsed = parse_custom_id(interaction.data["custom_id"])
 Legacy custom_id → `parse_custom_id` возвращает `None` — не
 перехватывать. Malformed внутри managed-префикса → `CustomIdError`
 (отдавать deactivated/error-ответ, не молчать).
+
+### 2.6 Publish / repair протокол (обязателен для 05/06/07)
+
+PG binding и Discord delivery — разные системы, exactly-once между
+ними НЕ гарантируется. Протокол:
+
+1. **Intent-first**: до `channel.send` записать pending-binding
+   `upsert(guild, kind, channel_id, message_id=0,
+   payload={"state":"pending","nonce":<uuid>})`. Item key
+   `kind:channel:0` — выделенный слот intent'а (реальные
+   message_id > 0). Никогда не отправлять карточку без intent.
+2. **Send**: одна попытка `channel.send`. Результат:
+   - успех → `upsert(guild, kind, channel_id, real_message_id,
+     payload={"state":"published","nonce":<тот же>})`, затем
+     `remove(guild, kind, channel_id, 0)` — intent-slot очищается;
+   - исключение → intent остаётся `pending`/переводится в
+     `unknown` (отдельный upsert payload.state="unknown"): Discord
+     мог принять сообщение до разрыва. Blind retry запрещён —
+     возможен дубликат карточки.
+3. **Ambiguous send (`unknown`)**: repair-процедура — прочитать
+   последние N сообщений канала и сматчить по `nonce`/custom_id
+   футера; при доказанном ownership пометить `published`, иначе
+   `failed`. Не удалять чужие сообщения.
+4. **Orphan recovery**: binding без сообщения (deleted message)
+   обнаруживается через `get_by_message` → `None` при callback или
+   через `binding_diagnostics`. Восстановление — только владельцем
+   панели (`ensure_panel_enabled` + permission_check), не автоматом.
+5. **Stale writer**: любой repair/edit передаёт
+   `expected_version=current_version` — при `BindingsConflictError`
+   перечитать и пересчитать, не перезаписывать вслепую.
+6. **Flag OFF при опубликованной панели**: `ensure_panel_enabled`
+   mode="edit" + `binding_kind` — редактирует только привязанное
+   сообщение; unbound/stale → ephemeral-отказ, чужие сообщения
+   не трогаем.
 
 ---
 

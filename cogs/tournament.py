@@ -2868,27 +2868,86 @@ class TournamentCog(commands.Cog):
             )
             return
 
+        # Публичный успех публикуется ОТДЕЛЬНЫМ сообщением канала
+        # (channel.send), а не followup'ом: семантика ephemeral-
+        # последствий interaction webhook не гарантирует публичность
+        # первого followup после приватного defer. channel.send —
+        # всегда публичное сообщение, автор команды виден по тексту
+        # mention'а без пинга (allowed_mentions=none). Публикация
+        # не повторяет claim: транзакция уже закоммичена.
         fire = " 🔥" if claim.streak >= 3 else ""
-        # Публичный успех: автор показан без пинга
-        # (allowed_mentions=none в RenderResult).
+        credited_line = f"Получено: {money(claim.credited)}"
+        if claim.credited < claim.reward:
+            # Баланс достиг cap: показываем фактически зачисленное,
+            # а не номинальную награду — без вводящих в заблуждение
+            # сумм.
+            credited_line = (
+                f"Получено: {money(claim.credited)} "
+                f"(номинально {money(claim.reward)} — "
+                "достигнут лимит баланса)")
+        result = render_result(
+            title="Ежедневная награда",
+            body=[
+                f"{interaction.user.mention}",
+                "",
+                credited_line,
+                f"Серия: **{claim.streak}** "
+                f"{plural(claim.streak, 'день', 'дня', 'дней')}{fire}",
+            ],
+            fields=[("Баланс", money(claim.balance))],
+            kind="success",
+            footer=(
+                "Следующая награда — "
+                f"{dt(claim.next_available_ts)}"
+            ),
+            ephemeral=False,
+        )
+        try:
+            await interaction.channel.send(
+                view=result.view,
+                allowed_mentions=result.allowed_mentions,
+            )
+        except Exception:
+            # Публикация не удалась — награда уже зачислена
+            # (транзакция закоммичена). Сообщаем правду и НЕ
+            # предлагаем повтор: cooldown записан, повтор даст
+            # «кулдаун», а не вторую награду.
+            logger.exception(
+                "daily publish failed guild=%s user=%s",
+                guild_id, user_id)
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="daily_publish_failed",
+                        text=(
+                            f"Награда зачислена: {money(claim.credited)}. "
+                            "Публичная карточка не опубликована — "
+                            "баланс смотри через `/economy balance`."
+                        ),
+                        severity="warning",
+                        retryable=False,
+                    ),
+                    ephemeral=True,
+                ),
+            )
+            return
+
+        # Приватный ACK инициатору: подтверждение + ссылка на
+        # публичную карточку уже в канале. Эфемерно, без пинга.
         await respond(
             interaction,
             render_result(
                 title="Ежедневная награда",
                 body=[
-                    f"{interaction.user.mention}",
-                    "",
-                    f"Получено: {money(claim.reward)}",
+                    f"Зачислено: **{money(claim.credited)}**",
                     f"Серия: **{claim.streak}** "
                     f"{plural(claim.streak, 'день', 'дня', 'дней')}{fire}",
+                    "Карточка опубликована в канале 👆",
                 ],
                 fields=[("Баланс", money(claim.balance))],
                 kind="success",
-                footer=(
-                    "Следующая награда — "
-                    f"{dt(claim.next_available_ts)}"
-                ),
-                ephemeral=False,
+                ephemeral=True,
             ),
         )
 

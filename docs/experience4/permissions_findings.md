@@ -315,3 +315,44 @@ temp-каналов → посторонние могут заходить в ч
   in-body owner+guild check, ephemeral JSON, no mutation.
 - `cogs/mod.py` — все staff-команды через `ms.require` levels;
   `check_target` защищает админов/оргов/owner от наказания.
+
+---
+
+## Phase B recheck (Session 08 followup, integration HEAD)
+
+Независимая перепроверка каждого finding по коду integration
+`18b41099`+followup. Статусы: FIXED / NOT APPLICABLE / OWNER
+DECISION / OPEN.
+
+| ID | Статус | Комментарий |
+|----|--------|-------------|
+| F-01 | OWNER DECISION | 12 ролей administrator — member assignments неизвестны; Discord ACL не менялись. |
+| F-02 | FIXED | `/admin delete_thread` — authz до `clear_user_games` (`cogs/thread.py`, `f5663e35`). |
+| F-03 | FIXED (partial) | `RoomIdBtn`/`RoomDataButton` — guild+channel binding, participant/admin check. BR password/ID публичность — by design, не тронута. |
+| F-04 | OWNER DECISION | `/vacs` публичный список — приватность требует согласования владельца; не менялось. |
+| F-05 | FIXED | Guild isolation fail-closed при guild_id=0: ops_api, settings_api, admin_modules, players_api (`f5663e35`). |
+| F-06 | FIXED (partial) | Read-эндпоинты economy/vac/moderation → module perms (`economy.manage`/`vac.manage`/`moderation.manage`); `players_api /{user_id}` → `players.manage`. Остаток: `settings_api` values читаются по `settings.view` — per-key redaction sensitive keys = OPEN (требует классификации ключей). |
+| F-07 | FIXED | `admin_actions._verify_actor`: guild allowlist + membership + admin recheck для guild-scoped действий (`f5663e35`,`3148c2ad`). |
+| F-08 | FIXED | Recheck добавлен: `LimitToggleButton`, `circle_callback`, `HistoryView` nav; `matches_view`/`organizer_view` уже имели `can_manage_*`. `kd_input_view` — legacy, не подключён (NOT APPLICABLE). |
+| F-09 | OWNER DECISION | Discord channel ACL для ORG-1..3 — не трогали. |
+| F-10 | UNKNOWN | Third-party bots/overwrites — требует Discord-side аудита владельцем. |
+| F-11 | OWNER DECISION | TempVoice administrator+deny — BLOCKED до подтверждения совместимости. |
+| F-12 | FIXED | `CommandTree.interaction_check` guild-gate для всех app-команд (`bot.py`). |
+| F-13 | NOT APPLICABLE | Naming note `is_org` — семантика задокументирована; переименование = breaking change, отложено. |
+| F-14 | OPEN | `role_manager` silent False — нужен owner-visible error reporting; не P0. |
+| F-15 | FIXED | `_FORBIDDEN_KEY` дополнен кириллическими ключами (парол/токен/секрет/куки). |
+| F-16 | NOT APPLICABLE | `betting_view` не зарегистрирован в bot.py/cogs — dead code, коллизии нет. Рекомендация: удалить отдельным cleanup PR. |
+| F-17 | NOT APPLICABLE | `bot/bot.py` legacy — не деплоится; пометить deprecated в docs. |
+| F-18 | OWNER DECISION | `/api/health` без auth — отдаёт имена env; sanitize против monitoring-контракта — решение владельца. |
+| F-19 | OPEN (design) | Session role в токене 12ч — понижение прав не замечается до re-login; TTL/re-check = design change. |
+| F-20 | FIXED | `_find_panel_guild` fallback `guilds[0]` только при single-guild; иначе None → deny. |
+| F-21 | FIXED | `_action_perm` unknown prefix → `rbac.manage` (fail-closed). |
+| F-22 | FIXED | `event_content_api /{game}/state` — guild scoping для non-owner. |
+| F-23 | NOT APPLICABLE | `author_id=None` только у deprecated `LeaderboardView` — публичный leaderboard, author-check не требуется. `UniversalLeaderboardView` всегда с author_id. |
+| F-24 | NOT APPLICABLE | Публичные bettor ids — by design (прозрачность ставок). |
+| F-25 | OWNER DECISION | `@everyone` create_instant_invite — вопрос приватности сервера, не кода. |
+
+**Итог:** все подтверждённые P0/P1 код-дефекты закрыты или явно
+эскалированы владельцу. Открытые код-пункты: F-06 residual
+(settings values redaction), F-14, F-19 — P2/design, не блокируют
+Phase B.

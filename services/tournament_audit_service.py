@@ -40,7 +40,8 @@ PENDING_FILE = DATA_DIR / "audit_pending.json"
 
 # Ключи, которые никогда не попадают в журнал.
 _FORBIDDEN_KEY = re.compile(
-    r"(?i)(password|passwd|pwd|token|secret|env|authorization|cookie)"
+    r"(?i)(password|passwd|pwd|token|secret|env|authorization|cookie"
+    r"|парол|токен|секрет|куки)"
 )
 _MAX_DEPTH = 4
 _MAX_ITEMS = 50

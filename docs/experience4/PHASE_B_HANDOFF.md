@@ -28,6 +28,7 @@ resolver, bindings store, feature flags, persistent-view правила.
 | 8 | `517bc7f7` | **P0-01**: team membership — PG-authoritative reads |
 | 9 | `16a1e854` | **P0**: daily bonus — атомарная PG-транзакция |
 | 10 | `f5663e35` + `3148c2ad` | **P0**: permissions remediation (F-02/F-03/F-05/F-07/F-08) |
+| 11 | `<followup>` | **Phase B hardening**: bindings PG-atomicity + CAS, API contract v2, daily public/private routing, flag-guard DM/perm/binding recheck |
 
 Foundation-коммиты migration-ветки дедуплицированы при merge —
 дубликатов нет (`git log` подтверждает).
@@ -108,23 +109,34 @@ UiError(code, text, severity, retryable, admin_hint)
 
 ---
 
-## 5. Message bindings API
+## 5. Message bindings API (v2 — Phase B hardened)
 
 Файл: `storage/ui_bindings_store.py` — `ui_bindings_store`.
+Полный контракт и publish/repair протокол:
+`docs/experience4/renderer_handoff.md` §2.4–2.6.
 
-- Backend: `bot_settings` JSON (ключ `ui_bindings`), per-guild lock,
-  memory+file fallback при DB-сбое; **не** per-process lock как
-  единственная гарантия — PG — авторитет, fallback только для
-  чтения/диагностики.
-- `upsert(guild_id, kind, channel_id, message_id, payload)` —
-  привязка сообщения к панели; `version` per kind для stale-check.
-- `get(guild_id, kind)`, `latest(guild_id, kind)`,
-  `get_by_message(guild_id, kind, message_id)`,
-  `current_version(guild_id, kind)`, `remove(...)`.
-- Stale message binding: сравнивать `current_version` с версией,
-  записанной при публикации; чужой/старый message_id → reject.
-- `services/binding_diagnostics.py` — owner-only диагностика
-  расхождений bindings ↔ реальных сообщений.
+- Backend: `bot_settings` (guild_id, key='ui_bindings', value=JSON).
+  **Мутации — одна PG-транзакция**: `INSERT ... ON CONFLICT DO
+  NOTHING` + `SELECT ... FOR UPDATE` на строке guild'а — row-lock
+  сериализует писателей между процессами. Без DATABASE_URL —
+  memory+file fallback (dev-only, per-process lock).
+- Сигнатуры:
+  - `upsert(guild_id, kind, channel_id, message_id, *, payload=None,
+    expected_version=None) -> int` — monotonic version per kind;
+    `expected_version` — CAS, stale writer → `BindingsConflictError`;
+  - `get(guild_id, kind) -> list[dict]` (новые первыми);
+  - `latest(guild_id, kind) -> dict | None`;
+  - `get_by_message(guild_id, channel_id, message_id) -> dict | None`;
+  - `current_version(guild_id, kind) -> int`;
+  - `remove(guild_id, kind, channel_id, message_id, *,
+    expected_version=None) -> bool` — атомарно в той же транзакции.
+- Ошибки: `BindingsCorruptError` (битый JSON — fail-closed, БЕЗ
+  перезаписи), `BindingsConflictError` (CAS), `BindingsUnavailableError`
+  (fallback persist failed), `BindingsStoreError` (base).
+  Absent ≠ corrupt ≠ unavailable — различаются явно.
+- Stale message binding: `current_version` vs версия при публикации;
+  чужой/старый message_id → reject.
+- `services/binding_diagnostics.py` — owner-only диагностика.
 
 ---
 
@@ -134,10 +146,23 @@ UiError(code, text, severity, retryable, admin_hint)
   (≤100 chars); namespaces: `hub:`/`phub:`/`info:`/`cfg:` для новых
   панелей. Парсинг — `parse_custom_id`/`is_managed_custom_id`.
 - Каждый callback обязан: (a) guild-binding проверку
-  (`interaction.guild_id` против guild из custom_id/контекста),
-  (b) `ensure_panel_enabled` или эквивалентный capability/perm
-  recheck — **права перепроверяются на момент нажатия**, отзыв
-  роли после публикации панели должен блокировать действие.
+  (`interaction.guild_id` против guild из custom_id/контекста; DM →
+  отказ), (b) `ensure_panel_enabled` или эквивалентный
+  capability/perm recheck — **права перепроверяются на момент
+  нажатия**, отзыв роли после публикации панели должен блокировать
+  действие.
+- `ensure_panel_enabled(interaction, feature_key, *,
+  allowed_guild_ids, mode, permission_check, binding_kind)`:
+  - DM (`guild_id=None`) → всегда False + ephemeral-отказ;
+  - `permission_check` — async callable, recheck прав перед
+    edit-mode;
+  - `binding_kind` + `mode="edit"` — редактирует только сообщение,
+    реально привязанное к панели этого kind (stale/orphan → отказ);
+  - `allowed_guild_ids` — передавать всегда (staging/prod allowlist);
+    `None` = без доп. ограничения, но DM по-прежнему отклоняется.
+- Публикация новых панелей — по протоколу renderer_handoff §2.6
+  (intent-first binding, single send attempt, no blind retry,
+  orphan recovery только при доказанном ownership).
 - DynamicItem-шаблоны регистрируются один раз в `setup_hook`
   (образец: `RoomCardTemplateView`, `BrRoomTemplateView`).
 - Пример после P0-фиксов: `services/room_publisher.py::RoomIdBtn`,
@@ -193,11 +218,17 @@ Discord. Предлагаемые каналы для новых панелей:
   конфликты в отчёт; owner-only диагностика конфликтов в
   team admin panel; автоматического удаления конфликтов нет.
   Тесты: `tests/test_team_membership_consistency_pg.py` — 11 PG-тестов.
-- **P0 daily atomicity** (`16a1e854`): `storage/daily_bonus.py` —
+- **P0 daily atomicity** (`16a1e854` + followup): `storage/daily_bonus.py` —
   один PG-транзакция (SELECT FOR UPDATE `bonus_cooldowns` →
   streak+reward+`add_balance`+INSERT cooldown атомарно); per-user
-  asyncio.Lock убран — PG авторитетен межпроцессно; публичность
-  ответа сохранена. Тесты: `tests/test_daily_bonus_pg.py` — 5 PG-тестов.
+  asyncio.Lock убран — PG авторитетен межпроцессно. Followup:
+  публичный успех — отдельный `channel.send` (не followup после
+  ephemeral defer — публичность не гарантирована); приватный ACK
+  ephemeral; cooldown/error только ephemeral; `DailyClaim.credited`
+  показывает фактически зачисленное при balance cap; сбой публикации
+  ≠ сбой claim, повторных публичных карточек нет.
+  Тесты: `tests/test_daily_bonus_pg.py` (5 PG) +
+  `tests/test_daily_routing.py` (4 unit).
 - **Permissions remediation** (`f5663e35`, `3148c2ad`):
   - `/admin delete_thread` — authz ДО `clear_user_games` (F-02);
   - Control Center guild isolation fail-closed для `guild_id=0`
@@ -249,9 +280,46 @@ Discord. Предлагаемые каналы для новых панелей:
   env-gated (см. отчёт прогона).
 - PG-тесты (pgserver, синтетические данные): team membership 11,
   daily bonus 5, squad/team regression 192 — все passed.
+- **Phase B followup добавлено**: `test_ui_bindings_pg.py` (8 PG:
+  concurrent first-write, same-kind serialization, CAS conflict,
+  atomic remove, corrupt fail-closed, restart recovery),
+  `test_daily_routing.py` (4 unit: public channel.send vs ephemeral
+  ACK, cooldown ephemeral-only, publish-failure no-reclaim,
+  balance-cap credited), renderer hardening tests (DM deny,
+  permission_check, binding_kind, CAS/payload/corrupt fallback).
 - CI (4 jobs: python-and-postgres, panel-build, docker-smoke,
   docker-build) — проверяется на push integration HEAD; статус
   фиксируется в финальном отчёте Session 08.
+
+## 11. Test matrix (Phase B)
+
+| Область | Unit | PG (pgserver) | CI job |
+|---------|------|---------------|--------|
+| Renderer serialization/flags | test_response_renderer | — | python-and-postgres |
+| Bindings atomicity/CAS/corrupt | test_response_renderer (mem) | test_ui_bindings_pg (8) | python-and-postgres |
+| Team membership consistency | — | test_team_membership_consistency_pg (11) | python-and-postgres |
+| Daily atomicity+routing | test_daily_routing (4) | test_daily_bonus_pg (5) | python-and-postgres |
+| Permissions regression | test_shop_audit_fixes, test_admin_modules | — | python-and-postgres |
+| Panel build | — | — | panel-build |
+| Docker | — | — | docker-smoke, docker-build |
+| Live Discord/staging E2E | NOT RUN — требует разрешения владельца | — | — |
+
+## 12. Staging environment notes (для будущего E2E)
+
+- Bot identity: `DISCORD_TOKEN` app-бот r!z3; `GUILD_ID`/`ALLOWED_GUILD_IDS`
+  из env — точные значения зафиксировать перед E2E (не в репо).
+- `DATABASE_URL` — PG; `REDIS_URL` — опционален; `DATA_DIR` —
+  fallback bindings/live файлы.
+- Staging deploy (`staging/e2e-all` → hopeful-purpose) — только по
+  отдельному разрешению; stale deployment не доказывает версию.
+- Control Center: `PANEL_GUILD_ID`, `BOT_OWNER_ID`, `ADMIN_USER_IDS`,
+  `CONTROL_CENTER_GUILD_ID` — из env; role-grants в
+  `admin_role_permissions` (PG).
+- E2E-критерии: publish панели → restart → callback recovery;
+  flag OFF → deactivated; CAS conflict; daily public card в канале
+  + ephemeral ACK; bindings diagnostics owner-only.
+- Секреты/токены не публиковать; raw audit/sensitive fixtures —
+  только синтетические данные.
 
 ---
 

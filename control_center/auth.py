@@ -102,7 +102,11 @@ def _find_panel_guild(guilds: list[dict[str, Any]]) -> dict[str, Any] | None:
                 return g
     except Exception as exc:  # noqa: BLE001 — config бота может быть недоступен
         logger.debug("ALLOWED_GUILD_IDS unavailable: %s", exc)
-    return guilds[0] if guilds else None
+    # F-20: fallback на guilds[0] безопасен только для single-guild
+    # бота — иначе admin любой guild получал бы привязку к чужой.
+    if len(guilds) == 1:
+        return guilds[0]
+    return None
 
 
 def _is_bot_admin(user_id: int) -> bool:

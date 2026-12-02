@@ -59,7 +59,7 @@ except Exception:  # noqa: BLE001 — бот может быть недосту�
 def _action_perm(action: str) -> str | None:
     """Модульное разрешение для действия (None — только actions.execute)."""
     prefix = action.split(".", 1)[0]
-    return {
+    perm = {
         "economy": "economy.finance",
         "vac": "vac.manage",
         "moderation": "moderation.manage",
@@ -70,6 +70,9 @@ def _action_perm(action: str) -> str | None:
         "games": "games.manage",
         "settings": "settings.manage",
     }.get(prefix)
+    # F-21 fail-closed: action с неизвестным префиксом не должен
+    # проходить по одному actions.execute — требуем rbac.manage.
+    return perm if perm is not None else rbac.PERM_RBAC_MANAGE
 
 
 def _allowed_actions() -> set[str]:

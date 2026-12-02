@@ -42,6 +42,10 @@ class DailyClaim:
 
     granted: bool
     reward: int = 0
+    # Фактически зачисленная сумма: min(reward, max_balance - balance).
+    # При достижении cap баланса может быть меньше номинальной
+    # награды — UI обязан показывать credited, не reward.
+    credited: int = 0
     streak: int = 0
     balance: int = 0
     # Unix-timestamp, когда можно повторить (для <t:R>).
@@ -150,6 +154,7 @@ async def claim_daily_bonus(guild_id: int, user_id: int, *,
             return DailyClaim(
                 granted=True,
                 reward=reward,
+                credited=add,
                 streak=streak,
                 balance=new_balance,
                 next_available_ts=int(

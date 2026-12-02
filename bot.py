@@ -177,8 +177,31 @@ class TournamentBot(commands.Bot):
         )
         self._registered_view_keys: set[str] = set()
 
+    async def _app_command_guild_gate(self, interaction) -> bool:
+        """F-12: guild allowlist для ВСЕХ slash-команд.
+
+        ``guild_allowed`` раньше проверялся только в on_guild_join
+        (auto-leave) и фоновых циклах — если ALLOWED_GUILD_IDS
+        менялся при работающем боте, команды в неразрешённой гильдии
+        продолжали работать. CommandTree.interaction_check —
+        единая точка до dispatch любой app-команды/context-menu.
+        """
+        gid = getattr(interaction, "guild_id", None)
+        if gid is not None and not guild_allowed(int(gid)):
+            try:
+                await interaction.response.send_message(
+                    "Бот недоступен на этом сервере.",
+                    ephemeral=True,
+                )
+            except Exception:  # noqa: BLE001 — не блокировать dispatch
+                pass
+            return False
+        return True
+
     async def setup_hook(self) -> None:
         """Синхронизация slash-команд и восстановление View."""
+        # F-12: единый guild-gate для всех application-команд.
+        self.tree.interaction_check = self._app_command_guild_gate
         # Мониторинг производительности (ENABLE_PERF_METRICS).
         try:
             from utils import perf_metrics

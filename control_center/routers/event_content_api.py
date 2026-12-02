@@ -343,10 +343,17 @@ async def cycle_state(
     user: PanelUser = Depends(require_perm(rbac.PERM_SETTINGS_VIEW)),
 ) -> dict[str, Any]:
     game = _game(game)
-    return {"state": await event_content_store.state(game,
-                                                     guild_id),
+    # F-22: draw-state guild-scoped — не-owner читает только свой
+    # guild или общий scope "default".
+    gid = guild_id
+    if user.role != "owner":
+        own = str(user.guild_id or "default")
+        if gid not in {own, "default"}:
+            raise HTTPException(403, "guild scope violation")
+        gid = own if own != "0" else "default"
+    return {"state": await event_content_store.state(game, gid),
             "recent_draws": await event_content_store.recent_draws(
-                game, guild_id, limit=20)}
+                game, gid, limit=20)}
 
 
 def _entry_from_body(body: EntryBody, game: str) -> dict[str, Any]:

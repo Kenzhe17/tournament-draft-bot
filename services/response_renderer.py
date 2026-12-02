@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable
 from typing import Iterable
 
 import discord
@@ -174,14 +175,22 @@ async def panel_enabled(
     """F-1/F-2: проверка feature-флага панели (fail-closed).
 
     Возвращает False, если:
+    - ``guild_id`` is None — DM-контекст: панели 4.0 guild-scoped,
+      в DM всегда выключены;
+    - ``allowed_guild_ids`` задан и guild не входит в allowlist
+      (allowlist — обязательная часть контракта для новых панелей:
+      caller обязан передавать guild allowlist staging/production,
+      ``None`` = без дополнительного ограничения, но DM всё равно
+      отклоняется);
     - ключ не зарегистрирован в settings_registry (SettingDef ещё не
       применён patch request'ом — панель считается выключенной);
-    - settings_service недоступен или значение False;
-    - ``allowed_guild_ids`` задан и guild не входит в allowlist.
+    - settings_service недоступен или значение False.
     """
-    if allowed_guild_ids is not None and guild_id not in set(
-        allowed_guild_ids
-    ):
+    if guild_id is None:
+        return False
+    if allowed_guild_ids is not None and int(guild_id) not in {
+        int(g) for g in allowed_guild_ids
+    }:
         return False
     try:
         from services import settings_registry as registry
@@ -454,6 +463,8 @@ async def ensure_panel_enabled(
     *,
     allowed_guild_ids: Iterable[int] | None = None,
     mode: str = "ephemeral",
+    permission_check: "Callable[[discord.Interaction], Awaitable[bool]] | None" = None,
+    binding_kind: str | None = None,
 ) -> bool:
     """F-2: авторитетная проверка флага в КАЖДОМ callback.
 
@@ -462,12 +473,70 @@ async def ensure_panel_enabled(
     - ``mode="ephemeral"`` — ephemeral-карточка «панель отключена»;
     - ``mode="edit"`` — редактирует сообщение панели в disabled-state
       (для публичных карточек, F-4) и возвращает False.
+
+    Дополнительные guard'ы (Phase B contract):
+    - DM (``interaction.guild_id is None``) → всегда False;
+    - ``permission_check`` — async callable, перепроверяющий
+      актуальные права вызывающего ПЕРЕД edit-mode (права могли быть
+      отозваны после публикации панели); False → ephemeral-отказ,
+      сообщение не редактируется;
+    - ``binding_kind`` — при ``mode="edit"`` проверяет, что сообщение
+      interaction действительно привязано к панели этого kind через
+      ``ui_bindings_store``; чужое/непривязанное сообщение не
+      редактируется (stale/orphan binding → ephemeral-отказ).
     """
+    guild_id = getattr(interaction, "guild_id", None)
+    if guild_id is None:
+        try:
+            await interaction.response.send_message(
+                "Эта панель доступна только на сервере.",
+                ephemeral=True,
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        return False
+    if permission_check is not None:
+        try:
+            permitted = await permission_check(interaction)
+        except Exception:  # noqa: BLE001 — fail closed
+            permitted = False
+        if not permitted:
+            try:
+                await interaction.response.send_message(
+                    "Недостаточно прав для этого действия.",
+                    ephemeral=True,
+                )
+            except Exception:  # noqa: BLE001
+                pass
+            return False
     enabled = await panel_enabled(
-        interaction.guild_id, feature_key, allowed_guild_ids=allowed_guild_ids
+        guild_id, feature_key, allowed_guild_ids=allowed_guild_ids
     )
-    if enabled:
-        return True
+    if enabled and mode == "edit" and binding_kind is not None:
+        # Binding recheck: редактировать можно только сообщение,
+        # которое реально принадлежит этой панели.
+        try:
+            from storage.ui_bindings_store import ui_bindings_store
+            binding = await ui_bindings_store.get_by_message(
+                int(guild_id),
+                int(getattr(interaction, "channel_id", 0) or 0),
+                int(getattr(interaction.message, "id", 0) or 0),
+            )
+            bound = (
+                binding is not None and binding.get("kind") == binding_kind
+            )
+        except Exception:  # noqa: BLE001 — fail closed
+            bound = False
+        if not bound:
+            enabled = False
+            try:
+                await interaction.response.send_message(
+                    "Эта панель больше не привязана к сообщению.",
+                    ephemeral=True,
+                )
+            except Exception:  # noqa: BLE001
+                pass
+            return False
     deactivated = deactivated_result(feature_key=feature_key)
     can_edit = (
         mode == "edit"
