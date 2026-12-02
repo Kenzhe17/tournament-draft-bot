@@ -205,35 +205,6 @@ class SellCog(commands.Cog):
             base_price = item.price
             base_sell_percent = 0.5
 
-            # Бонусы питомцев для отслеживания
-            pet_bonus_info = {"bonus_value": 0, "pet_name": None, "ability_name": None}
-
-            # Применить бонус питомца (Чёрный рынок / Торговый нюх)
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, interaction.user.id)
-
-                if pet and pet.fullness > 0:
-                    # Списать энергию за использование способности
-                    energy_consumed = await pet_store.consume_energy_for_ability(guild_id, interaction.user.id, "sell")
-
-                    if energy_consumed:
-                        from storage.pet_store import pet_catalog
-                        pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                        if pet_def:  # Способности открыты с 1 возраста
-                            ability = pet_def["abilities"][2]
-                            if ability["name"] in ["Чёрный рынок", "Торговый нюх"]:
-                                bonus_value = ability.get("max_val", 0)
-                                fee_reduction = bonus_value / 100
-                                base_sell_percent = base_sell_percent * (1 + fee_reduction)  # Уменьшение комиссии = увеличение цены
-                                pet_bonus_info["bonus_value"] = bonus_value
-                                pet_bonus_info["pet_name"] = pet.pet_name
-                                pet_bonus_info["ability_name"] = ability["name"]
-            except Exception as e:
-                import logging
-                logging.getLogger(__name__).error(f"Error applying pet bonus to sell: {e}")
-
             sell_price = math.floor(base_price * base_sell_percent)
 
             # 4. Долговечная операция продажи — ДО любых
@@ -444,19 +415,7 @@ class SellCog(commands.Cog):
                 status="done", op_id=sale_op_id,
             )
 
-        # 5. Формировать текст бонуса питомца
-        pet_bonus_text = ""
-        if pet_bonus_info["bonus_value"] > 0:
-            pet_name = pet_bonus_info["pet_name"]
-            ability_name = pet_bonus_info["ability_name"]
-            bonus_value = pet_bonus_info["bonus_value"]
-
-            if ability_name == "Чёрный рынок":
-                pet_bonus_text = f"\n\n🐾 **Енот-грабитель ({pet_name}):** Комиссия Чёрного рынка снижена на **-{bonus_value:.1f}%**!"
-            elif ability_name == "Торговый нюх":
-                pet_bonus_text = f"\n\n🐾 **Мимик-собиратель ({pet_name}):** Торговый сбор уменьшен на **-{bonus_value:.1f}%**!"
-
-        # 6. Красивый Embed ответа
+        # 5. Красивый Embed ответа
         embed = discord.Embed(
             title=f"**ПРОДАЖА ПРЕДМЕТА**",
             description=(
@@ -464,7 +423,7 @@ class SellCog(commands.Cog):
                 f" **Продан предмет:** `{item.name}`\n"
                 f" **Цена в магазине:** `{base_price:,}` {get_emoji('money')}\n"
                 f" **Выручка (50%):** **`{sell_price:,}`** {get_emoji('money')}\n\n"
-                f" *Монеты зачислены на ваш баланс.*{pet_bonus_text}"
+                f" *Монеты зачислены на ваш баланс.*"
             ),
             color=0x2ECC71
         )

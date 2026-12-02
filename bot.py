@@ -146,20 +146,6 @@ def _tournament_display_fingerprint(tournament) -> str:
     return hashlib.sha1(payload.encode("utf-8")).hexdigest()
 
 
-def _pets_for_members(rows, member_ids):
-    """Отфильтровать строки pets по членству владельца в гильдии.
-
-    pets не имеют guild_id — принадлежность определяется по
-    owner_1_id/owner_2_id. owner_2_id может быть NULL.
-    """
-    for row in rows:
-        if (
-            row["owner_1_id"] in member_ids
-            or row["owner_2_id"] in member_ids
-        ):
-            yield row
-
-
 class TournamentBot(commands.Bot):
     """Основной класс бота."""
 
@@ -208,16 +194,6 @@ class TournamentBot(commands.Bot):
 
             perf_metrics.start(self)
 
-            def _ranked_active():
-                try:
-                    return sum(
-                        1
-                        for t in store.all()
-                        if getattr(t, "mm_search_channel_id", 0)
-                    )
-                except Exception:
-                    return None
-
             def _pg_pool():
                 try:
                     import storage.db as dbmod
@@ -233,7 +209,6 @@ class TournamentBot(commands.Bot):
                 except Exception:
                     return None
 
-            perf_metrics.register_gauge("ranked_matches", _ranked_active)
             perf_metrics.register_gauge("pg_pool", _pg_pool)
         except Exception as exc:
             logger.warning("perf_metrics init failed: %s", exc)
@@ -242,11 +217,6 @@ class TournamentBot(commands.Bot):
         self.loop.create_task(self.betting_timer_loop())
         # Start draft timer background task (for auto-random picks)
         self.loop.create_task(self.draft_timer_loop())
-        # Start pet hunger check background task
-        try:
-            self.loop.create_task(self.pet_hunger_check_loop())
-        except Exception as e:
-            logger.error(f"Failed to create pet hunger check loop task: {e}", exc_info=True)
         # Start birthday greeting background task (00:00 Astana)
         try:
             self.loop.create_task(self.birthday_loop())
@@ -332,7 +302,7 @@ class TournamentBot(commands.Bot):
                 self.loop.create_task(admin_actions.actions_loop())
 
                 # Периодический снимок состояния для панели
-                # (турниры, очереди MM, каналы/роли Discord).
+                # (турниры, каналы/роли Discord).
                 from services import admin_snapshots
                 self.loop.create_task(admin_snapshots.snapshot_loop(self))
             else:
@@ -355,29 +325,19 @@ class TournamentBot(commands.Bot):
             logger.warning("audit service init failed: %s", exc)
 
         await self.load_extension("cogs.tournament")
-        await self.load_extension("cogs.games.coin_flip")
-        await self.load_extension("cogs.games.dice_roll")
-        await self.load_extension("cogs.games.guess_number")
-        await self.load_extension("cogs.games.high_low")
-        await self.load_extension("cogs.games.roulette")
         await self.load_extension("cogs.games.stats")
         await self.load_extension("cogs.rob")
         await self.load_extension("cogs.bank")
-        await self.load_extension("cogs.math_quiz")
         await self.load_extension("cogs.sell")
         await self.load_extension("cogs.thread")
         await self.load_extension("cogs.coin_drop")
-        await self.load_extension("cogs.pet")
         await self.load_extension("cogs.isolate")
         await self.load_extension("cogs.server_audit")
         await self.load_extension("cogs.br")
-        await self.load_extension("cogs.mm")
         await self.load_extension("cogs.ultimatum")
         await self.load_extension("cogs.elo")
         await self.load_extension("cogs.team")
         await self.load_extension("cogs.bot_settings")
-        await self.load_extension("cogs.moderation")
-        await self.load_extension("cogs.mod")
         await self.load_extension("cogs.freefire")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup")
@@ -385,7 +345,6 @@ class TournamentBot(commands.Bot):
             await self.load_extension("cogs.cashcup_test")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup_public")
-        await self.load_extension("cogs.wardrobe")
         await self.load_extension("cogs.emoji")
         await self.load_extension("cogs.reputation")
         await self.load_extension("cogs.info")
@@ -455,7 +414,6 @@ class TournamentBot(commands.Bot):
                 ("TOURNAMENT_CHANNELS", "TOURNAMENT_CHANNELS", "каналы организаторов", True, "нет"),
                 ("ORG_ROLE_MAP", "ORG_ROLE_MAP", "роли организаторов по каналам (cid:rid,...)", True, "нет"),
                 ("NOTIFICATION_CHANNEL_ID", "NOTIFICATION_CHANNEL_ID", "анонсы турниров", False, "канал матчей/турниров"),
-                ("MM_MATCH_CHANNEL_POOL", "MM_MATCH_CHANNEL_POOL", "пул каналов MM-матчей", False, "create/delete каналов на матч"),
                 ("REP_LOG_CHANNEL_ID", "REP_LOG_CHANNEL_ID", "публичный лог репутации", False, "канал создаётся автоматически"),
                 ("WELCOME_CHANNEL_ID", "WELCOME_CHANNEL_ID", "приветствия новым участникам", False, "welcome отключён"),
             )
@@ -580,15 +538,6 @@ class TournamentBot(commands.Bot):
                 self._register_view(BRCardView(brt.guild_id, brt.channel_id, brt))
         except Exception as exc:
             logger.warning("BR views restore failed: %s", exc)
-
-        # MM-матчи: persistent DynamicItem-шаблоны кнопок карточки
-        # матча (K/D, победитель, статистика, отмена, правила).
-        try:
-            from views.mm_match_view import MmMatchTemplateView
-
-            self.add_view(MmMatchTemplateView())
-        except Exception as exc:
-            logger.warning("MM match view registration failed: %s", exc)
 
         # Кнопка «📜 Правила» в карточках анонсов матчей турнира.
         try:
@@ -1078,51 +1027,6 @@ class TournamentBot(commands.Bot):
                                 logger.info(f"Draft completed automatically for guild {guild.id}")
             except Exception as e:
                 logger.error(f"Error in draft timer loop: {e}", exc_info=True)
-
-    async def pet_hunger_check_loop(self) -> None:
-        """Background task to check pet hunger and send notifications."""
-        import asyncio
-
-
-        while not self.is_closed():
-            try:
-    
-                await asyncio.sleep(300)  # Check every 5 minutes
-
-                
-                # Check if bot is still connected
-                if not self.is_ready():
-                    continue
-
-                # P5: pets не имеют guild_id — вместо запроса с
-                # ANY(все member ids) на каждую гильдию (G запросов
-                # с большими массивами) загружаем таблицу pets один
-                # раз и фильтруем по членству в Python. Таблица pets
-                # мала (питомцы — штучный контент), а
-                # check_fullness_and_energy перечитывает pet по id,
-                # поэтому «устаревшая» строка после удаления
-                # безопасно превращается в no-op.
-                from storage.pet_store import pet_store
-                from storage.db import get_pool
-
-                pool = await get_pool()
-                async with pool.acquire() as conn:
-                    all_pet_rows = await conn.fetch("SELECT * FROM pets")
-
-                # Get all guilds
-                for guild in self.guilds:
-                    if not guild_allowed(guild.id):
-                        continue
-                    try:
-                        member_ids = {m.id for m in guild.members}
-                        for row in _pets_for_members(all_pet_rows, member_ids):
-                            pet = pet_store._row_to_pet(row)
-                            # Check hunger for each pet
-                            await pet_store.check_fullness_and_energy(pet.pet_id, guild.id, self)
-                    except Exception as e:
-                        logger.error(f"Error in pet hunger check for guild {guild.id}: {e}", exc_info=True)
-            except Exception as e:
-                logger.error(f"Error in pet hunger check loop: {e}", exc_info=True)
 
     async def shop_refund_sweeper_loop(self) -> None:
         """SHOP 2.0: досчёт refund_pending/rep_pending каждые 5 минут.

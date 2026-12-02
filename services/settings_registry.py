@@ -72,13 +72,10 @@ def _reg(**kw: Any) -> SettingDef:
 
 for _key, _desc in [
     ("feature.tournaments_enabled", "Турниры (создание и участие)"),
-    ("feature.matchmaking_enabled", "Ranked Matchmaking (очереди и поиск)"),
     ("feature.minigames_enabled", "Мини-игры"),
     ("feature.shop_enabled", "Магазин и косметика"),
-    ("feature.ocr_enabled", "OCR-обработка скриншотов результатов"),
     ("feature.welcome_enabled", "Приветствия новых участников"),
     ("feature.coin_drop_enabled", "Спонтанные ивенты с монетами"),
-    ("feature.pet_enabled", "Питомцы"),
     ("feature.betting_enabled", "Ставки на матчи"),
     ("feature.betting_odds_enabled", "Динамические коэффициенты ставок"),
 ]:
@@ -164,39 +161,6 @@ _reg(key="rating.weak_elo_threshold", type="int", default=1000,
 _reg(key="rating.catch_up_enabled", type="bool", default=True,
      module="rating", permission="rating.manage",
      description="Catch-up бонус для игроков ниже среднего ELO")
-
-# ------------------------------------------------------------------
-# Matchmaking — веса балансировки и таймауты.
-# Применяется только к новым матчам (applies_to=new_only): состав
-# уже начатого матча не меняется.
-# ------------------------------------------------------------------
-
-_reg(key="matchmaking.balance_weight_sum", type="float", default=0.40,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес суммарного SR команд", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_top", type="float", default=0.30,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес топ-игроков команд", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_dist", type="float", default=0.20,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес распределения SR", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_spread", type="float", default=0.10,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес разброса внутри команд", applies_to="new_only")
-_reg(key="matchmaking.balance_sum_tolerance", type="float", default=1.0,
-     module="matchmaking", min=0.0, max=100.0,
-     description="Допуск минимальной разницы суммарного SR",
-     applies_to="new_only")
-_reg(key="matchmaking.balance_epsilon", type="float", default=0.001,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Порог «практически равного» balance_score",
-     applies_to="new_only")
-_reg(key="matchmaking.ready_timeout_seconds", type="int", default=90,
-     module="matchmaking", min=10, max=3600,
-     description="Таймаут Ready Check «Найден матч» (сек)", consumers_pending=True)
-_reg(key="matchmaking.match_start_retry_cooldown", type="float",
-     default=120.0, module="matchmaking", min=0.0, max=86400.0,
-     description="Cooldown повторной попытки запуска матча (сек)", consumers_pending=True)
 
 # ------------------------------------------------------------------
 # Economy — лимиты и суммы. Денежные операции игроков панелью

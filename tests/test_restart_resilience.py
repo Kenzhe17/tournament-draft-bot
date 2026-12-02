@@ -74,7 +74,6 @@ def _full_tournament(phase: TournamentPhase) -> Tournament:
     t.earnings_awarded = False
     t.rules_vote = {"format": "kazakhstan"}
     t.organizer_id = 999
-    t.mm_search_channel_id = 888
     return t
 
 
@@ -91,7 +90,7 @@ ACTIVE_PHASES = [
 @pytest.mark.parametrize("phase", ACTIVE_PHASES)
 def test_restart_roundtrip_preserves_active_state(phase):
     """to_dict -> from_dict (модель «перезапуска») сохраняет
-    регистрации, составы, матчи, результаты и OCR-сессии."""
+    регистрации, составы, матчи, результаты и результаты."""
     t = _full_tournament(phase)
     restored = Tournament.from_dict(t.to_dict())
 
@@ -123,7 +122,7 @@ def test_restart_roundtrip_preserves_active_state(phase):
     assert restored.winner_team_index is None
     assert restored.temp_match_stats == t.temp_match_stats
     assert restored.processed_elo_matches == t.processed_elo_matches
-    # OCR и каналы матчей
+    # Каналы матчей
     assert restored.ocr_sessions == t.ocr_sessions
     assert restored.match_channels == t.match_channels
     # Таймеры и ставки
@@ -132,9 +131,8 @@ def test_restart_roundtrip_preserves_active_state(phase):
     assert restored.betting_phase == t.betting_phase
     assert restored.betting_phase_start_time == t.betting_phase_start_time
     assert restored.betting_results == t.betting_results
-    # Связи с MM и организатором
+    # Связи с организатором
     assert restored.organizer_id == t.organizer_id
-    assert restored.mm_search_channel_id == t.mm_search_channel_id
     assert restored.rules_vote == t.rules_vote
 
 

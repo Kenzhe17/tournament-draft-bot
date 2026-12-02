@@ -50,7 +50,7 @@ async def snapshot(
         extra = json.loads(extra)
     gid = str(user.guild_id) if user.guild_id else None
     out: dict[str, Any] = {"available": True, "last_seen": row.get("last_seen")}
-    for section in ("tournaments", "matchmaking", "vac_active_count"):
+    for section in ("tournaments", "vac_active_count"):
         data = extra.get(section) or {}
         out[section] = ({gid: data[gid]} if gid and gid in data
                         else data if user.role == "owner" else {})
@@ -186,34 +186,6 @@ async def put_template(
     row = await store.set_template(
         gid or 0, key, body.payload, actor_id=user.id)
     return {"key": key, "version": row["version"], "status": "saved"}
-
-
-# ---------------- moderation cases / reports (read) ----------------
-
-@router.get("/moderation/cases")
-async def moderation_cases(
-    target_id: int | None = None,
-    limit: int = Query(default=50, le=200),
-    user: PanelUser = Depends(require_perm("moderation.manage")),
-) -> dict[str, Any]:
-    gid = _gid(user, None)
-    from storage.moderation_store import moderation_store
-    await moderation_store.ensure()
-    rows = await moderation_store.cases(
-        gid, target_id=target_id, limit=limit)
-    return {"items": rows}
-
-
-@router.get("/moderation/reports")
-async def moderation_reports(
-    limit: int = Query(default=50, le=200),
-    user: PanelUser = Depends(require_perm("moderation.manage")),
-) -> dict[str, Any]:
-    gid = _gid(user, None)
-    from storage.moderation_store import moderation_store
-    await moderation_store.ensure()
-    rows = await moderation_store.reports(gid, limit=limit)
-    return {"items": rows}
 
 
 @router.post("/templates/{key}/preview")

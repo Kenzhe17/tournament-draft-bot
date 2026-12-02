@@ -10,10 +10,10 @@ from services.info_content import (
 from services.info_renderer import build_info_view
 
 
-def test_eight_sections_unique_keys():
+def test_sections_unique_keys():
     keys = [s.key for s in SECTIONS]
-    assert len(SECTIONS) == 8
-    assert len(set(keys)) == 8
+    assert len(SECTIONS) == 7
+    assert len(set(keys)) == 7
     for s in SECTIONS:
         assert s.banner.endswith(".png")
         assert s.md_file.endswith(".md")
@@ -48,7 +48,7 @@ def test_content_version_stable():
 
 
 def test_section_by_key():
-    assert section_by_key("ranked") is not None
+    assert section_by_key("turniry") is not None
     assert section_by_key("nope") is None
 
 

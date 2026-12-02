@@ -1,4 +1,4 @@
-"""Phase 2: P1.2 (timer fingerprint skip), P5 (pets filter), P8 (invite refresh cadence)."""
+"""Phase 2: P1.2 (timer fingerprint skip), P8 (invite refresh cadence)."""
 
 import importlib.util
 import time
@@ -203,21 +203,6 @@ class TestTimerFingerprint:
         t3 = _FakeTournament()
         t3._betting_open_now = False
         assert bot_module._tournament_display_fingerprint(t3) != fp1
-
-
-class TestPetsFilter:
-    def test_filters_by_owner_membership(self):
-        rows = [
-            {"pet_id": 1, "owner_1_id": 100, "owner_2_id": None},
-            {"pet_id": 2, "owner_1_id": 200, "owner_2_id": 300},
-            {"pet_id": 3, "owner_1_id": 400, "owner_2_id": 500},
-        ]
-        out = list(bot_module._pets_for_members(rows, {100, 300}))
-        assert [r["pet_id"] for r in out] == [1, 2]
-
-    def test_empty_members_no_rows(self):
-        rows = [{"pet_id": 1, "owner_1_id": 1, "owner_2_id": 2}]
-        assert list(bot_module._pets_for_members(rows, set())) == []
 
 
 class TestInviteRefreshCadence:

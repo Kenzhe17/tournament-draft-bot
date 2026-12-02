@@ -1,13 +1,22 @@
 import React from 'react';
 
+type Tab = 'leaderboard' | 'profile';
+
 interface HeaderProps {
-  activeTab: 'pets' | 'leaderboard' | 'profile';
-  onTabChange: (tab: 'pets' | 'leaderboard' | 'profile') => void;
+  activeTab: Tab;
+  onTabChange: (tab: Tab) => void;
   userId: string | null;
   onLogin: (id: string) => void;
 }
 
 export default function Header({ activeTab, onTabChange, userId, onLogin }: HeaderProps) {
+  const tabClass = (tab: Tab) =>
+    `px-4 py-2 rounded-lg transition-colors ${
+      activeTab === tab
+        ? 'bg-r1z3-peach text-r1z3-dark'
+        : 'text-r1z3-text hover:bg-r1z3-lavender'
+    }`;
+
   return (
     <header className="bg-white shadow-sm border-b border-r1z3-matcha">
       <div className="container mx-auto px-4 py-4">
@@ -15,34 +24,10 @@ export default function Header({ activeTab, onTabChange, userId, onLogin }: Head
           <h1 className="text-2xl font-bold text-r1z3-dark">r!z3</h1>
           
           <nav className="flex gap-6">
-            <button
-              onClick={() => onTabChange('pets')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                activeTab === 'pets'
-                  ? 'bg-r1z3-peach text-r1z3-dark'
-                  : 'text-r1z3-text hover:bg-r1z3-lavender'
-              }`}
-            >
-              Pets
-            </button>
-            <button
-              onClick={() => onTabChange('leaderboard')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                activeTab === 'leaderboard'
-                  ? 'bg-r1z3-peach text-r1z3-dark'
-                  : 'text-r1z3-text hover:bg-r1z3-lavender'
-              }`}
-            >
+            <button onClick={() => onTabChange('leaderboard')} className={tabClass('leaderboard')}>
               Leaderboard
             </button>
-            <button
-              onClick={() => onTabChange('profile')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                activeTab === 'profile'
-                  ? 'bg-r1z3-peach text-r1z3-dark'
-                  : 'text-r1z3-text hover:bg-r1z3-lavender'
-              }`}
-            >
+            <button onClick={() => onTabChange('profile')} className={tabClass('profile')}>
               Profile
             </button>
           </nav>
