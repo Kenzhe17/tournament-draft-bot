@@ -51,6 +51,10 @@ class HighLowView(discord.ui.View):
         # the last confirmed DB version (None => no CAS pin yet).
         self._gen = 0
         self._state_version = None
+        # rev.5: unknown COMMIT + unreachable DB -> block new actions
+        # until reconciliation; actual credited shown on payout.
+        self._db_blocked = False
+        self._last_credited = None
         if state:
             self.current_number = int(state.get("current_number", 1))
             self.round = int(state.get("round", 1))
@@ -165,7 +169,9 @@ class HighLowView(discord.ui.View):
             )
 
         elif state == "won":
-            final_prize = int(self.bet * (1.3 ** self.wins))
+            final_prize = (self._last_credited
+                           if self._last_credited is not None
+                           else int(self.bet * (1.3 ** self.wins)))
             embed.color = discord.Color.green()
             embed.add_field(
                 name=f"  Результат",
@@ -254,6 +260,17 @@ class HighLowView(discord.ui.View):
                             "round": rnd + 1, "wins": ns["wins"]},
                         "terminal": None}
 
+                if gv._db_blocked:
+                    try:
+                        await game_sessions.get_session(gv.session_id)
+                        gv._db_blocked = False
+                    except Exception:
+                        await interaction.followup.send(
+                            "Технические неполадки. Действия временно "
+                            "недоступны — не повторяйте ход.",
+                            ephemeral=True,
+                            allowed_mentions=discord.AllowedMentions.none())
+                        return
                 action_id = f"hlg:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
@@ -320,10 +337,16 @@ class HighLowView(discord.ui.View):
                     await interaction.edit_original_response( view=compose(result_embed, result_view))
                 elif kind == "won":
                     gv.game_over = True
-                    await interaction.followup.send(f"Правильно! Финальный приз: {ar.get('prize')}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                    credited = (out.terminal or {}).get("credited")
+                    if credited is not None:
+                        gv._last_credited = int(credited)
+                    shown_prize = (gv._last_credited
+                                   if gv._last_credited is not None
+                                   else ar.get("prize", 0))
+                    await interaction.followup.send(f"Правильно! Финальный приз: {shown_prize}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
                     if not out.replayed:
                         from services.game_stats import record_game
-                        await record_game(gv.guild_id, "high_low", gv.bet, ar.get("prize", 0))
+                        await record_game(gv.guild_id, "high_low", gv.bet, shown_prize)
                     result_embed = gv.create_embed("won")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(HighLowPlayAgainButton(gv.bet, gv.user_id))
@@ -416,6 +439,17 @@ class HighLowStartButton(discord.ui.Button):
                         "action_result": {"kind": "started"},
                         "terminal": None}
 
+                if gv._db_blocked:
+                    try:
+                        await game_sessions.get_session(gv.session_id)
+                        gv._db_blocked = False
+                    except Exception:
+                        await interaction.followup.send(
+                            "Технические неполадки. Действия временно "
+                            "недоступны — не повторяйте ход.",
+                            ephemeral=True,
+                            allowed_mentions=discord.AllowedMentions.none())
+                        return
                 action_id = f"hlstart:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
@@ -667,6 +701,7 @@ async def _reconcile_hl_action(interaction, game_view, action_id):
             game_view.session_id, action_id)
     except Exception as e:
         logger.error(f"HighLow reconcile failed: {e}")
+        game_view._db_blocked = True
         await interaction.followup.send(
             "Не удалось проверить статус хода. Не повторяйте действие — "
             "сессия будет восстановлена автоматически.",

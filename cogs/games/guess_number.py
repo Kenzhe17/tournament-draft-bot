@@ -52,6 +52,12 @@ class GuessNumberView(discord.ui.View):
         # confirmed DB version (None => no CAS pin yet).
         self._gen = 0
         self._state_version = None
+        # rev.5: set when a COMMIT outcome is unknown AND the DB is
+        # unreachable — blocks new actions until reconciliation.
+        self._db_blocked = False
+        # Actual credited amount from the last settlement (MAX_BALANCE
+        # cap aware) — shown instead of the theoretical payout.
+        self._last_credited = None
         if state:
             # Восстановление после рестарта из durable state.
             self.attempts = int(state.get("attempts", 0))
@@ -134,7 +140,9 @@ class GuessNumberView(discord.ui.View):
             )
 
         elif state == "won":
-            winnings = self.bet * 5 // 2
+            winnings = (self._last_credited
+                        if self._last_credited is not None
+                        else self.bet * 5 // 2)
             embed.color = discord.Color.green()
             embed.add_field(
                 name=f"  Результат",
@@ -259,6 +267,19 @@ class GuessNumberInput(discord.ui.Modal):
                             "attempts": attempts + 1},
                         "terminal": None}
 
+                if gv._db_blocked:
+                    # Unknown COMMIT + unreachable DB: no new actions
+                    # until reconciliation succeeds.
+                    try:
+                        await game_sessions.get_session(gv.session_id)
+                        gv._db_blocked = False
+                    except Exception:
+                        await interaction.followup.send(
+                            "Технические неполадки. Действия временно "
+                            "недоступны — не повторяйте ход.",
+                            ephemeral=True,
+                            allowed_mentions=discord.AllowedMentions.none())
+                        return
                 action_id = f"guess:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
@@ -315,9 +336,15 @@ class GuessNumberInput(discord.ui.Modal):
 
                 if kind == "won":
                     gv.game_over = True
+                    credited = (out.terminal or {}).get("credited")
+                    if credited is not None:
+                        gv._last_credited = int(credited)
                     if not out.replayed:
                         from services.game_stats import record_game
-                        await record_game(gv.guild_id, "guess_number", gv.bet, gv.bet * 5 // 2)
+                        await record_game(gv.guild_id, "guess_number", gv.bet,
+                                          gv._last_credited
+                                          if gv._last_credited is not None
+                                          else gv.bet * 5 // 2)
                     result_embed = gv.create_embed("won")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(GuessNumberPlayAgainButton(gv.bet, gv.user_id))
@@ -561,6 +588,9 @@ async def _reconcile_guess_action(interaction, game_view, action_id):
             game_view.session_id, action_id)
     except Exception as e:
         logger.error(f"GuessNumber reconcile failed: {e}")
+        # COMMIT outcome unknown AND DB unreachable: block further
+        # actions until a successful reconciliation.
+        game_view._db_blocked = True
         await interaction.followup.send(
             "Не удалось проверить статус хода. Не повторяйте действие — "
             "сессия будет восстановлена автоматически.",

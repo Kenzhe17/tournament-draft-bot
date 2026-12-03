@@ -4,9 +4,15 @@ Runs every RECOVERY_INTERVAL seconds:
 - active sessions past their deadline are orphan candidates;
 - UNCOMMITTED orphans (committed_at IS NULL) -> idempotent refund
   via refund_if_uncommitted (safe to repeat);
-- COMMITTED orphans -> NEVER auto-refunded/forfeited: the game is
-  resumed from persisted state by editing the original card message
-  with a fresh discord.ui.View (new timeout => new deadline).
+- COMMITTED orphans -> boot-marker disambiguation (rev.5):
+  * state['_boot'] == current process boot -> normal in-process game
+    timeout -> TERMINAL settle via lifecycle_settle (committed ->
+    forfeit), never resumed. Prevents the infinite
+    expire->resume->expire loop for inactive players.
+  * boot mismatch -> technical failure (process died) -> resume from
+    persisted state with a fresh View, bounded by
+    state['_recoveries'] < MAX_SESSION_RESUMES; afterwards terminal
+    settle as well.
   Sessions lacking state/message coords are left active and logged
   for manual resolution — technical failures never become losses.
 """
@@ -83,6 +89,37 @@ class GameRecoveryCog(commands.Cog):
         # Committed session: resume from persisted state — never
         # refund, never forfeit on technical failure.
         state = row.get("state")
+
+        # Timeout-vs-crash disambiguation (rev.5):
+        # - state['_boot'] == current BOOT_ID -> the game timed out in
+        #   THIS process. That is a normal game timeout, not a technical
+        #   failure: settle terminally (committed -> forfeit), never
+        #   resume — regardless of message coords. This is what
+        #   prevents the infinite expire->resume->expire loop.
+        # - boot mismatch (or missing, pre-rev.5 rows) -> the process
+        #   died: a technical failure. Resume is allowed only while
+        #   state['_recoveries'] < MAX_SESSION_RESUMES; afterwards the
+        #   session is settled terminally too.
+        recoveries = int((state or {}).get("_recoveries", 0) or 0)
+        same_boot = bool(state) and state.get("_boot") == game_sessions.BOOT_ID
+        if state and (same_boot or recoveries >= game_sessions.MAX_SESSION_RESUMES):
+            try:
+                res = await game_sessions.lifecycle_settle(
+                    sid, kind="timeout")
+            except Exception as e:
+                logger.error(
+                    "game recovery: terminal settle failed for %s: %s",
+                    sid, e)
+                return
+            logger.warning(
+                "game recovery: terminal settle for %s "
+                "(game=%s user=%s same_boot=%s recoveries=%s) "
+                "settled=%s refunded=%s err=%s",
+                sid, row["game_id"], row["player1_id"],
+                same_boot, recoveries, res.settled, res.refunded,
+                res.error)
+            return
+
         channel_id = row.get("channel_id")
         message_id = row.get("message_id")
         if not state or not channel_id or not message_id:
@@ -103,8 +140,12 @@ class GameRecoveryCog(commands.Cog):
         # rejected by apply_action, extend deadline, stamp
         # recovery_claimed_at — CAS on state_version so a concurrent
         # live action makes the claim fail instead of being overwritten.
+        # _recoveries/_boot mark this as a bounded technical-failure
+        # resume: the next same-boot expiry settles terminally.
         new_state = dict(state)
         new_state["_gen"] = int(state.get("_gen", 0)) + 1
+        new_state["_recoveries"] = recoveries + 1
+        new_state["_boot"] = game_sessions.BOOT_ID
         claim_secs = game_sessions._action_deadline_seconds(row["game_id"])
         try:
             new_ver = await game_sessions.claim_orphan(

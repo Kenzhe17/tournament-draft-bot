@@ -389,7 +389,9 @@ async def test_apply_action_win_atomic_and_replay(pg_pool):
 
 
 @pytest.mark.asyncio
-async def test_apply_action_hint_extends_deadline(pg_pool):
+async def test_apply_action_keeps_absolute_deadline(pg_pool):
+    """rev.5: game deadline is absolute (view timeout) — actions do
+    NOT slide it. Recovery lease is extended only by claim_orphan."""
     res = await _start_guess(pg_pool, bet=100)
     before = (await game_sessions.get_session(res.session_id))["deadline"]
     out = await game_sessions.apply_action(
@@ -399,7 +401,7 @@ async def test_apply_action_hint_extends_deadline(pg_pool):
     assert out.state["min_range"] == 11 and out.state["attempts"] == 1
     sess = await game_sessions.get_session(res.session_id)
     assert sess["committed_at"] is not None
-    assert sess["deadline"] > before
+    assert sess["deadline"] == before
     bad = await game_sessions.apply_action(
         res.session_id, action_id="h2", guild_id=G, user_id=U,
         compute=_guess_compute(5))

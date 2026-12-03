@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -38,8 +40,14 @@ SESSION_GAMES = {"guess_number", "high_low"}
 
 # View timeouts (seconds) — must mirror the discord.ui.View timeout.
 GAME_VIEW_TIMEOUT = {"guess_number": 180, "high_low": 60}
-# Grace added to the view deadline before a session counts as orphaned.
-DEADLINE_GRACE_SECONDS = 60
+# Process boot marker stored in session state['_boot']: distinguishes a
+# normal in-process game timeout (same boot -> terminal settle, never
+# resumed) from a technical failure across restart (boot mismatch ->
+# eligible for a bounded recovery resume).
+BOOT_ID = f"{int(time.time())}-{os.getpid()}"
+# Max recovery resumes per session — bounds the resume/expire loop so
+# an inactive player can never keep a session alive forever.
+MAX_SESSION_RESUMES = 1
 
 TERMINAL_RESULTS = {
     "won", "lost", "cancelled", "surrendered", "timeout",
@@ -233,6 +241,9 @@ async def start_paid_session(
     session_id = str(uuid.uuid4())
     debit_op = f"mgdebit:{session_id}"
     deadline = _deadline_for(game_id)
+    if isinstance(state, dict):
+        # Boot marker for timeout-vs-crash disambiguation in recovery.
+        state = {**state, "_boot": BOOT_ID}
     pool = await get_pool()
     try:
         async with pool.acquire() as conn:
@@ -285,10 +296,13 @@ async def start_paid_session(
 
 
 def _deadline_for(game_id: str):
+    """Game deadline = absolute view timeout (no grace). Recovery
+    lease/grace lives in claim_orphan/extend_deadline, not here —
+    this is what lets on_timeout settle deterministically at the
+    Discord timeout instead of racing a later durable deadline."""
     from datetime import datetime, timedelta, timezone
     return datetime.now(timezone.utc) + timedelta(
-        seconds=GAME_VIEW_TIMEOUT.get(game_id, 120)
-        + DEADLINE_GRACE_SECONDS)
+        seconds=GAME_VIEW_TIMEOUT.get(game_id, 120))
 
 
 async def record_attempt(
@@ -631,7 +645,9 @@ def _parse_state(raw) -> dict:
 
 
 def _action_deadline_seconds(game_id: str) -> int:
-    return GAME_VIEW_TIMEOUT.get(game_id, 120) + DEADLINE_GRACE_SECONDS
+    # Recovery lease length after a successful orphan claim — NOT the
+    # game deadline. Game deadline is absolute (view timeout).
+    return GAME_VIEW_TIMEOUT.get(game_id, 120) + 60
 
 
 async def apply_action(
@@ -643,7 +659,7 @@ async def apply_action(
     compute,
     expected_state_version: Optional[int] = None,
     expected_gen: Optional[int] = None,
-    extend_deadline: bool = True,
+    extend_deadline: bool = False,
 ) -> ActionOutcome:
     """One atomic game action:
 

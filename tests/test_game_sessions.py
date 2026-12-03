@@ -300,9 +300,11 @@ def _bal(db, user=U, guild=G):
     return db.balances.get((guild, user), 0)
 
 
-async def _start(db, bet=100, user=U, guild=G, game="guess_number", state=None):
+async def _start(db, bet=100, user=U, guild=G, game="guess_number",
+                 state=None, **kw):
     return await game_sessions.start_paid_session(
-        guild_id=guild, user_id=user, game_id=game, bet=bet, state=state)
+        guild_id=guild, user_id=user, game_id=game, bet=bet, state=state,
+        **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +320,9 @@ async def test_start_debits_and_creates_session(db):
     sess = db.sessions[res.session_id]
     assert sess["status"] == "active" and sess["player1_bet"] == 300
     assert sess["attempts"] == 0 and sess["committed_at"] is None
-    assert sess["state"] == {"secret_number": 42}
+    st = dict(sess["state"])
+    assert st.pop("_boot") == game_sessions.BOOT_ID
+    assert st == {"secret_number": 42}
     assert sess["deadline"] is not None
 
 
@@ -550,3 +554,217 @@ async def test_live_session_not_expired(db):
     res = await _start(db, bet=300)
     expired = await game_sessions.expired_active_sessions()
     assert expired == []
+
+
+# ---------------------------------------------------------------------------
+# rev.5 — View + recovery worker lifecycle integration
+# ---------------------------------------------------------------------------
+
+_GUESS_ST = {"secret_number": 42, "min_range": 1, "max_range": 100,
+             "attempts": 0, "max_attempts": 5, "game_over": False,
+             "_gen": 0}
+_HL_ST = {"current_number": 50, "round": 1, "wins": 0,
+          "phase": "playing", "max_rounds": 5, "game_over": False,
+          "_gen": 0}
+
+
+def _expire(db, sid):
+    db.sessions[sid]["deadline"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+
+def _view(game, sid, state, bet=100):
+    if game == "guess_number":
+        from cogs.games.guess_number import GuessNumberView
+        return GuessNumberView(G, U, bet, int(state["secret_number"]),
+                               session_id=sid, state=state)
+    from cogs.games.high_low import HighLowView
+    return HighLowView(G, U, bet, session_id=sid, state=state)
+
+
+class _Msg:
+    def __init__(self):
+        self.edits = []
+
+    async def edit(self, **kw):
+        self.edits.append(kw)
+
+
+class _Chan:
+    def __init__(self):
+        self.message = _Msg()
+
+    async def fetch_message(self, mid):
+        return self.message
+
+
+class _Bot:
+    def __init__(self):
+        self.channel = _Chan()
+
+    def get_channel(self, cid):
+        return self.channel
+
+    async def fetch_channel(self, cid):
+        return self.channel
+
+
+def _recovery():
+    from cogs.games.recovery import GameRecoveryCog
+    return GameRecoveryCog(_Bot())
+
+
+async def _tick(db):
+    rows = await game_sessions.expired_active_sessions()
+    cog = _recovery()
+    for row in rows:
+        await cog._handle(row)
+    return rows
+
+
+@pytest.mark.asyncio
+async def test_gn_inactivity_after_commit_forfeits(db):
+    """Guess Number: committed session, view dead, deadline passed ->
+    recovery same-boot -> terminal forfeit, no resume."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    _expire(db, res.session_id)
+    rows = await _tick(db)
+    assert len(rows) == 1
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "timeout"
+    assert _bal(db) == 9900  # ставка потеряна, возврата нет
+    # Повторный tick — сессия завершена, не трогается.
+    assert await _tick(db) == []
+
+
+@pytest.mark.asyncio
+async def test_hl_inactivity_after_commit_forfeits(db):
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, game="high_low", state=dict(_HL_ST))
+    await game_sessions.record_attempt(res.session_id)
+    _expire(db, res.session_id)
+    await _tick(db)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "timeout"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_precommit_inactivity_refunds(db):
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    _expire(db, res.session_id)
+    await _tick(db)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] in ("cancel_refund", "timeout_refund")
+    assert _bal(db) == 10000
+
+
+@pytest.mark.asyncio
+async def test_restart_before_deadline_untouched(db):
+    """Restart до deadline: сессия не expired — recovery не трогает."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    assert await _tick(db) == []
+    assert db.sessions[res.session_id]["status"] == "active"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_cross_boot_resume_once_then_terminal(db):
+    """Технический сбой (другой boot): один resume с gen-fencing,
+    затем обычный timeout -> terminal settle. Stale View отклонён."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST),
+                       channel_id=111, message_id=222)
+    await game_sessions.record_attempt(res.session_id)
+    sess = db.sessions[res.session_id]
+    sess["state"]["_boot"] = "other-boot"
+    _expire(db, res.session_id)
+
+    await _tick(db)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "active"  # resumed, не завершена
+    assert sess["state"]["_gen"] == 1
+    assert sess["state"]["_recoveries"] == 1
+    assert sess["state"]["_boot"] == game_sessions.BOOT_ID
+    assert sess["recovery_claimed_at"] is not None
+
+    # Stale View (старый _gen) не может завершить восстановленную сессию.
+    stale = await game_sessions.lifecycle_settle(
+        res.session_id, kind="cancel", expected_gen=0)
+    assert not stale.settled and stale.error == "stale_view"
+    assert db.sessions[res.session_id]["status"] == "active"
+
+    # Следующий expiry в ТОМ ЖЕ boot -> обычный timeout -> forfeit.
+    _expire(db, res.session_id)
+    await _tick(db)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "timeout"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_resume_budget_exhausted_settles(db):
+    """_recoveries >= MAX -> даже cross-boot expiry -> terminal."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST),
+                       channel_id=111, message_id=222)
+    await game_sessions.record_attempt(res.session_id)
+    sess = db.sessions[res.session_id]
+    sess["state"]["_boot"] = "old"
+    sess["state"]["_recoveries"] = game_sessions.MAX_SESSION_RESUMES
+    _expire(db, res.session_id)
+    await _tick(db)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "timeout"
+
+
+@pytest.mark.asyncio
+async def test_view_on_timeout_committed_forfeit(db):
+    """Реальный View.on_timeout после commitment -> forfeit."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    sess = db.sessions[res.session_id]
+    _expire(db, res.session_id)
+    v = _view("guess_number", res.session_id, sess["state"])
+    await v.on_timeout()
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "timeout"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_view_on_timeout_precommit_refund(db):
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_HL_ST), game="high_low")
+    sess = db.sessions[res.session_id]
+    _expire(db, res.session_id)
+    v = _view("high_low", res.session_id, sess["state"])
+    await v.on_timeout()
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "timeout_refund"
+    assert _bal(db) == 10000
+
+
+@pytest.mark.asyncio
+async def test_view_on_timeout_before_deadline_noop(db):
+    """Timeout до durable deadline не списывает ставку."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    sess = db.sessions[res.session_id]
+    v = _view("guess_number", res.session_id, sess["state"])
+    await v.on_timeout()
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "active"
+    assert _bal(db) == 9900
