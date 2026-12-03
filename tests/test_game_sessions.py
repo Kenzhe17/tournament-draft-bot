@@ -1003,3 +1003,210 @@ def test_stuck_pager_first_page_and_nav():
     p.page = 99
     p._clamp()
     assert p.page == 2
+
+
+# ---------------------------------------------------------------------------
+# P0 hotfix — HighLowView.clear() -> clear_items() + card-create protection
+# ---------------------------------------------------------------------------
+
+import types
+
+
+class _Resp:
+    def __init__(self):
+        self.sent, self.edited, self.deferred = [], [], []
+
+    async def send_message(self, *a, **kw):
+        self.sent.append((a, kw))
+
+    async def edit_message(self, *a, **kw):
+        self.edited.append((a, kw))
+
+    async def defer(self, **kw):
+        self.deferred.append(kw)
+
+
+class _Followup:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, *a, **kw):
+        self.sent.append((a, kw))
+
+
+class _Interaction:
+    def __init__(self, user=U, guild=G, channel=555, mid=777, iid=4242):
+        self.user = types.SimpleNamespace(id=user)
+        self.guild_id = guild
+        self.channel_id = channel
+        self.id = iid
+        self.message = types.SimpleNamespace(id=mid)
+        self.response = _Resp()
+        self.followup = _Followup()
+
+    async def original_response(self):
+        return types.SimpleNamespace(id=8888)
+
+
+@pytest.mark.asyncio
+async def test_hl_view_sync_buttons_real_view_all_phases():
+    """Реальный HighLowView (без mock View): sync_buttons для
+    awaiting_start / playing / game_over — регрессия на .clear()."""
+    from cogs.games.high_low import (
+        HighLowView, HighLowStartButton, HighLowHigherButton,
+        HighLowLowerButton, HighLowCancelButton)
+
+    # awaiting_start — реальный View без state.
+    v = HighLowView(G, U, 100)
+    assert v.phase == "awaiting_start"
+    v.sync_buttons()  # до фикса: AttributeError 'HighLowView' has no 'clear'
+    kinds = [type(i) for i in v.children]
+    assert HighLowStartButton in kinds and HighLowCancelButton in kinds
+    assert len(v.children) == 2
+
+    # playing — кнопки хода + «Сдаться».
+    st = dict(_HL_ST)
+    v2 = HighLowView(G, U, 100, session_id="s1", state=st)
+    v2.sync_buttons()
+    v2._sync_cancel_label()
+    kinds = [type(i) for i in v2.children]
+    assert HighLowHigherButton in kinds and HighLowLowerButton in kinds
+    cancel = next(i for i in v2.children
+                  if isinstance(i, HighLowCancelButton))
+    assert cancel.label == "Сдаться"
+
+    # awaiting_start -> sync после state restore: phase из state.
+    st2 = dict(_HL_ST); st2["phase"] = "awaiting_start"
+    v3 = HighLowView(G, U, 100, session_id="s2", state=st2)
+    v3.sync_buttons()
+    kinds = [type(i) for i in v3.children]
+    assert HighLowStartButton in kinds and HighLowHigherButton not in kinds
+
+    # game_over — кнопок нет.
+    v4 = HighLowView(G, U, 100, session_id="s3",
+                     state={**_HL_ST, "game_over": True})
+    v4.sync_buttons()
+    assert v4.children == []
+
+    # Повторный sync не накапливает кнопки.
+    v.sync_buttons()
+    assert len(v.children) == 2
+
+
+@pytest.mark.asyncio
+async def test_hl_command_card_create_failure_refunds(db, monkeypatch):
+    """Ошибка создания карточки ПОСЛЕ списания ставки ->
+    идемпотентный refund_if_uncommitted, баланс восстановлен."""
+    from cogs.games import high_low as hl_mod
+    from cogs.games.high_low import HighLowCog, HighLowView
+
+    db.balances[(G, U)] = 1000
+    monkeypatch.setattr(
+        HighLowView, "create_embed",
+        lambda self, *a, **kw: (_ for _ in ()).throw(
+            RuntimeError("card build failed")))
+    cog = HighLowCog(None)
+    inter = _Interaction()
+    await HighLowCog.high_low.callback(cog, inter, bet=100)
+    assert _bal(db) == 1000  # ставка возвращена
+    sess = next(iter(db.sessions.values()))
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "cancel_refund"
+    # Карточка не отправлялась.
+    assert inter.response.sent == []
+
+
+@pytest.mark.asyncio
+async def test_hl_command_card_send_failure_refunds(db, monkeypatch):
+    """Ошибка send_message после debit -> refund."""
+    from cogs.games.high_low import HighLowCog
+
+    db.balances[(G, U)] = 1000
+
+    class _BadResp(_Resp):
+        async def send_message(self, *a, **kw):
+            raise RuntimeError("discord send failed")
+
+    inter = _Interaction()
+    inter.response = _BadResp()
+    cog = HighLowCog(None)
+    await HighLowCog.high_low.callback(cog, inter, bet=100)
+    assert _bal(db) == 1000
+    sess = next(iter(db.sessions.values()))
+    assert sess["ended_reason"] == "cancel_refund"
+
+
+@pytest.mark.asyncio
+async def test_hl_replay_card_failure_refunds(db, monkeypatch):
+    """Replay (PlayAgain): ошибка создания карточки после debit ->
+    refund, без повторного списания."""
+    from cogs.games.high_low import (
+        HighLowPlayAgainButton, HighLowView)
+
+    db.balances[(G, U)] = 1000
+    btn = HighLowPlayAgainButton(100, U)
+    monkeypatch.setattr(
+        HighLowView, "create_embed",
+        lambda self, *a, **kw: (_ for _ in ()).throw(
+            RuntimeError("card build failed")))
+    inter = _Interaction(user=U)
+    await btn.callback(inter)
+    assert _bal(db) == 1000
+    sess = next(iter(db.sessions.values()))
+    assert sess["ended_reason"] == "cancel_refund"
+    assert inter.response.edited == []
+
+
+@pytest.mark.asyncio
+async def test_gn_command_card_failure_refunds(db, monkeypatch):
+    """Guess Number: та же защита — ошибка карточки после debit ->
+    refund_if_uncommitted."""
+    from cogs.games.guess_number import GuessNumberCog, GuessNumberView
+
+    db.balances[(G, U)] = 1000
+    monkeypatch.setattr(
+        GuessNumberView, "create_embed",
+        lambda self, *a, **kw: (_ for _ in ()).throw(
+            RuntimeError("card build failed")))
+    cog = GuessNumberCog(None)
+    inter = _Interaction()
+    await GuessNumberCog.guess_number.callback(cog, inter, bet=100)
+    assert _bal(db) == 1000
+    sess = next(iter(db.sessions.values()))
+    assert sess["ended_reason"] == "cancel_refund"
+
+
+@pytest.mark.asyncio
+async def test_gn_replay_card_failure_refunds(db, monkeypatch):
+    from cogs.games.guess_number import (
+        GuessNumberPlayAgainButton, GuessNumberView)
+
+    db.balances[(G, U)] = 1000
+    btn = GuessNumberPlayAgainButton(100, U)
+    monkeypatch.setattr(
+        GuessNumberView, "create_embed",
+        lambda self, *a, **kw: (_ for _ in ()).throw(
+            RuntimeError("card build failed")))
+    inter = _Interaction(user=U)
+    await btn.callback(inter)
+    assert _bal(db) == 1000
+    sess = next(iter(db.sessions.values()))
+    assert sess["ended_reason"] == "cancel_refund"
+
+
+def test_recovery_build_view_high_low_sync_buttons():
+    """Recovery _build_view для high_low вызывает sync_buttons —
+    регрессия: раньше падал на .clear() и ломал resume."""
+    from cogs.games.recovery import GameRecoveryCog
+    from cogs.games.high_low import (
+        HighLowView, HighLowHigherButton, HighLowCancelButton)
+
+    cog = GameRecoveryCog(_Bot())
+    row = {"guild_id": G, "player1_id": U, "player1_bet": 100,
+           "session_id": "s-hl", "game_id": "high_low"}
+    state = dict(_HL_ST)
+    view = cog._build_view(row, state)
+    assert isinstance(view, HighLowView)
+    kinds = [type(i) for i in view.children]
+    assert HighLowHigherButton in kinds
+    assert any(isinstance(i, HighLowCancelButton) for i in view.children)

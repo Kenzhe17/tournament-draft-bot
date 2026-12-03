@@ -87,7 +87,7 @@ class HighLowView(discord.ui.View):
 
     def sync_buttons(self) -> None:
         """Показать актуальный набор кнопок под текущую фазу."""
-        self.clear()
+        self.clear_items()
         if self.phase == "awaiting_start" and not self.game_over:
             self.add_item(HighLowStartButton(self))
             self.add_item(HighLowCancelButton(self))
@@ -638,17 +638,18 @@ class HighLowPlayAgainButton(discord.ui.Button):
             await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Создать игру
-        game_view = HighLowView(guild_id, user_id, self.bet,
-                                session_id=start.session_id, state=init_state)
-        game_view.sync_buttons()
-        game_view._sync_cancel_label()
-
-        embed = game_view.create_embed("playing")
+        # Создание карточки — внутри защищённого блока (см. команду):
+        # ошибка view/embed/compose -> идемпотентный refund.
         try:
+            game_view = HighLowView(guild_id, user_id, self.bet,
+                                    session_id=start.session_id,
+                                    state=init_state)
+            game_view.sync_buttons()
+            game_view._sync_cancel_label()
+            embed = game_view.create_embed("playing")
             await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
         except Exception as e:
-            logger.error(f"HighLow replay edit failed: {e}")
+            logger.error(f"HighLow replay card failed: {e}")
             try:
                 await game_sessions.refund_if_uncommitted(start.session_id)
             except Exception as e2:
@@ -873,14 +874,16 @@ class HighLowCog(commands.Cog):
             await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Создать игру
-        game_view = HighLowView(guild_id, user_id, bet,
-                                session_id=start.session_id, state=init_state)
-        game_view.sync_buttons()
-        game_view._sync_cancel_label()
-
-        embed = game_view.create_embed("playing")
+        # Создание карточки — внутри защищённого блока: любая ошибка
+        # (view/embed/compose/send) после списания ставки ведёт к
+        # идемпотентному refund_if_uncommitted.
         try:
+            game_view = HighLowView(guild_id, user_id, bet,
+                                    session_id=start.session_id,
+                                    state=init_state)
+            game_view.sync_buttons()
+            game_view._sync_cancel_label()
+            embed = game_view.create_embed("playing")
             await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
             try:
                 card = await interaction.original_response()
@@ -889,7 +892,7 @@ class HighLowCog(commands.Cog):
             except Exception as e:
                 logger.error(f"HighLow bind_message failed: {e}")
         except Exception as e:
-            logger.error(f"HighLow card send failed: {e}")
+            logger.error(f"HighLow card create/send failed: {e}")
             try:
                 await game_sessions.refund_if_uncommitted(start.session_id)
             except Exception as e2:
