@@ -212,11 +212,61 @@ def test_answer_phase_requires_reveal():
 
 
 def test_render_plan_missing_phase_raises_typed():
-    q = C.QuestionIR(question_key="k#1", ordinal=1,
-                     phases=(C.Phase(kind=C.PhaseKind.QUESTION),))
+    q = C.QuestionIR(
+        question_key="k#1", ordinal=1,
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=("42",)),
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION),))
+    with pytest.raises(C.UnsupportedScenario) as ei:
+        C.build_render_plan(q, C.PhaseKind.EXPLANATION)
+    assert ei.value.reason == "missing_phase"
+
+
+def test_answer_phase_reveal_only_without_answer_scenario():
+    """Обычный вопрос без answer-scenario: ANSWER-фаза обязательна
+    post-close и строится как reveal-only шаг."""
+    q = C.QuestionIR(
+        question_key="k#4", ordinal=4,
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=("42",)),
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="q"),)),),
+    )
+    plan = C.build_render_plan(q, C.PhaseKind.ANSWER)
+    assert plan.reveal is not None
+    assert plan.reveal.display_text == "42"
+    assert plan.items == ()
+    assert plan.steps_total == 1
+    assert plan.extra.get("reveal_only") is True
+    assert C.plan_is_public(plan)
+
+
+def test_choice_answer_reveals_correct_not_first():
+    """Typed Choice: reveal возвращает фактически правильный вариант,
+    а не choices[0]; без correct-метки — честный отказ."""
+    spec = C.AnswerSpec.from_dict({
+        "kind": "choice",
+        "choices": [
+            {"id": "a", "text": "Первый", "correct": False},
+            {"id": "b", "text": "Второй", "correct": True},
+            {"id": "c", "text": "Третий"},
+        ],
+    })
+    assert spec.choices[1].correct is True
+    assert C.answer_display_text(spec) == "Второй"
+
+    # Легаси-форма: строки без метки правильности.
+    legacy = C.AnswerSpec.from_dict({
+        "kind": "choice", "choices": ["x", "y"]})
+    assert all(isinstance(c, C.Choice) for c in legacy.choices)
+    assert C.answer_display_text(legacy) == ""
+
+    q = C.QuestionIR(
+        question_key="k#5", ordinal=5, answer=legacy,
+        phases=(C.Phase(kind=C.PhaseKind.ANSWER, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="shown"),)),),
+    )
     with pytest.raises(C.UnsupportedScenario) as ei:
         C.build_render_plan(q, C.PhaseKind.ANSWER)
-    assert ei.value.reason == "missing_phase"
+    assert ei.value.reason == "empty_answer_reveal"
 
 
 def test_answer_kinds_and_numeric_rule():

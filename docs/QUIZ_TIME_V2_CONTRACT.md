@@ -69,14 +69,19 @@ Discord-чата. Не merge/deploy в production. Никаких изменен
   `value` (текст или исходная ссылка), `asset_key` (ключ манифеста),
   `duration_ms`, `placement ∈ {screen,replic,background}`,
   `wait_for_finish` (default true), `parallel_group`, `options`,
-  `extra` (неизвестные атрибуты).
+  `extra` (неизвестные атрибуты). `parallel_group` объединяет
+  items **одного вопроса** в один одновременный шаг показа —
+  это НЕ параллельные вопросы/раунды: в одном чате одновременно
+  активен максимум один вопрос (см. §6.11).
 - **siq4 vs siq5**: `source_format` различает их. Для siq4 исходные
   `scenario/atom` сохраняются в `QuestionIR.scenario_atoms` — marker-
   атомы это граница question/answer, не мусор. Для siq5 структура
   `params` сохраняется в `QuestionIR.extra["params"]`.
 - **Ответы** (`AnswerSpec`, серверное): `kind ∈ {aliases, composite,
   choice, numeric}`; `aliases`, `composite` (упорядоченные части),
-  `choices`, `NumericRule{minimum,maximum,step,tolerance,unit}`,
+  `choices` — typed `Choice{id,text,correct,asset_key}` (reveal
+  читает `correct=True`, не позицию; без метки — `empty_answer_reveal`),
+  `NumericRule{minimum,maximum,step,tolerance,unit}`,
   `case_sensitive`, `extra`.
 - **Неизвестные поля**: все `from_dict` сливают неизвестные ключи в
   `extra` (`_extra_from`). Семантика не выдумывается.
@@ -91,8 +96,11 @@ Discord-чата. Не merge/deploy в production. Никаких изменен
   **Фазовый leak guard** (структурная изоляция, не substring):
   `reveal` существует только у ANSWER-фазы — post-close план обязан
   содержать правильный ответ (`answer_display_text`); QUESTION и
-  EXPLANATION всегда имеют `reveal=None`. Совпадение текста вопроса
-  с alias — не утечка: легитимный контент не исключается. Защита:
+  EXPLANATION всегда имеют `reveal=None`. ANSWER-фаза обязательна
+  post-close **даже без answer-scenario**: отсутствующая ANSWER-фаза
+  даёт reveal-only шаг (`items=()`, `extra.reveal_only=True`), а не
+  `missing_phase`. Совпадение текста вопроса с alias — не утечка:
+  легитимный контент не исключается. Защита:
   `_assert_public_invariants` + `plan_is_public` (тесты).
 - **PublishReceipt**: multi-message подтверждение публикации шага —
   `messages: tuple[PublishMessage]` (текст + attachments и т.п.),
@@ -116,16 +124,26 @@ Legacy `quiz_*` таблицы не меняются. V2-слой (`V2_DDL`):
   digest создаёт новую ревизию** без удаления истории.
   **Ревизии не обновляются и не удаляются** — rollback = repin.
 - `quiz_v2_assets` — строки манифеста на ревизию (key, kind,
-  source_ref, archive_path, storage_path, mime, size, sha256, status
-  `pending|stored|missing|rejected`), пишутся в той же транзакции.
+  source_ref, archive_path, storage_path, prepared_path, mime, size,
+  sha256, status `pending|stored|missing|rejected`), пишутся в той же
+  транзакции. Path contract — §8.8 (source_ref/archive_path —
+  importer; storage_path/prepared_path — Media Engine).
 - `quiz_v2_session_revisions` — **multi-pack immutable pin**:
   `(session_id, pack_id) → revision_id`; сессия с несколькими
   пакетами имеет отдельный pin на каждый. `quiz_sessions.v2_revision_id`
   — back-compat зеркало первой pin-ревизии, не перезаписывается.
-- `quiz_v2_publish_journal` — durable per-step журнал публикаций:
-  `(session_id, round_id, phase_kind, step_index)` UNIQUE,
-  `message_ids` JSONB, `idempotency_key`, `published_at`.
-  `record_publish` — first-receipt-wins (повтор не затирает).
+- `quiz_v2_publish_journal` — durable per-step журнал
+  **подтверждённых** публикаций: `(session_id, round_id,
+  phase_kind, step_index)` UNIQUE, `message_ids` JSONB,
+  `idempotency_key`, `published_at`. `record_publish` —
+  first-receipt-wins (повтор не затирает).
+- `quiz_v2_publish_events` (PR #91, Agent 06) — журнал **intents/
+  recovery**: state machine `intent → sending → published | failed |
+  unknown | cancelled` на каждый шаг ДО Discord-вызова, UNIQUE
+  `idempotency_key` + claim через `mark_publish_sending`.
+  Закрывает окно «send ушёл, receipt не записан»:Tables разделены
+  осознанно — events = намерения/восстановление, journal =
+  подтверждённые receipts. Никогда не сливать в одну таблицу.
 - `quiz_v2_playback` — прогресс на `(session_id, round_id)` PK:
   revision, question_key, phase_index/kind/state
   (`pending|publishing|published|failed|done`), published_message_id,
@@ -171,6 +189,40 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
   `save_playback(phase_state="published")` с `idempotency_key`.
   Шаги публикуются последовательно; таймер вопроса стартует **только
   после подтверждённой публикации всех обязательных QUESTION-шагов**.
+
+### 5.1 Multi-message publication / recovery contract (Agents 03/04/06)
+
+Единый контракт, обязателен для всех трёх агентов:
+
+1. **Intent**: engine (04) открывает шаг — `publish_events` row
+   `intent → sending` (claim по UNIQUE `idempotency_key`,
+   `step_seq` = порядок sequential steps).
+2. **Publish**: renderer (03) шлёт все сообщения шага; каждый
+   `PublishMessage` получает `message_id`.
+3. **Confirm**: `PublishReceipt` → `publish_journal` (first-receipt-
+   wins, все `message_ids`) + `publish_events → published` +
+   `save_playback`.
+4. **Failure**: `failed`/`unknown` в events + `last_error`.
+   **Exactly-once Discord delivery НЕ гарантируется**: UNIQUE
+   `idempotency_key` + CAS claim предотвращают лишь конкурентную
+   повторную *отправку*, но не доставку после crash/HTTP timeout —
+   сообщение могло уйти, а receipt потерян.
+5. **Crash-окно / reconciliation**: `sending`/`unknown` при рестарте
+   → reconciliation ДО любой повторной отправки. `unknown`/`sending`
+   без достоверного подтверждения отсутствия сообщения **нельзя
+   автоматически resend** — только reconcile: recovery (06) сверяет
+   `publish_journal.message_ids` и состояние Discord; `published`
+   ставится лишь при подтверждённых `message_ids`.
+   **Partial success**: receipts хранятся **per-message**
+   (`PublishReceipt.messages[]` → `message_ids` JSONB) — частично
+   опубликованный шаг фиксирует уже полученные `message_id`, а не
+   теряет их. Если reconciliation невозможен (не удалось достоверно
+   установить, какие сообщения дошли) — **безопасный abort с
+   cleanup**: шаг/раунд помечается `failed`/`cancelled`, частичные
+   сообщения удаляются или помечаются, playback не продолжается.
+   Автоматический безусловный retry multi-message шага запрещён.
+6. `payload_digest` в events — защита от подмены payload между
+   intent и confirm.
 - **Cancellation/cleanup**: `PlaybackCancelled` → обязательный cleanup:
   восстановить slowmode/права, удалить индивидуальные overwrite,
   снять AutoMod-правило, записать `failed/cancelled` в playback.
@@ -226,6 +278,11 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
    сессию; SNI/Host сохраняются от исходного URL.
 10. Секретность: media-URL правильных ответов не публичны до reveal;
     у admin-сообщений секретности нет (см. механику).
+11. **Один активный вопрос на чат**: параллельных активных
+    вопросов/раундов в одном чате нет и не вводится.
+    `parallel_group` — только группировка items **одного вопроса**
+    для одновременного шага показа (§3); одновременные раунды или
+    вопросы в разных каналах одной сессии не поддерживаются.
 
 ## 7. Ownership и API seams (Agents 01–07)
 
@@ -241,8 +298,8 @@ SHA**, PR в `integration/quiz-time-v2`. Никаких параллельных
 | **02 Assets** | `services/quiz_time/v2/assets.py`, prepared-files pipeline (native attachments), manifest fill, sandbox/лимиты, storage quota/leases/bounded LRU cache | importer, contracts schema |
 | **03 Renderer** | `services/quiz_time/v2/render.py` (RenderPlan→Discord CV2), publish receipts | engine, store |
 | **04 Session engine** | `services/quiz_time/v2/session.py` — фазы, таймеры, скоринг через существующий `QuizTimeStore`/`engine.py` | automod, renderer internals |
-| **05 AutoMod/restrictions** | адаптер `automod.py`/`restrictions.py` под V2-раунды | engine, store |
-| **06 Persistence/recovery** | `storage/quiz_time_v2_store.py` расширения, миграции, reimport-оркестрация | contracts, renderer |
+| **05 AutoMod/restrictions** | адаптер `automod.py`/`restrictions.py` под V2-раунды, **`guard_recovery.py`** (watchdog/orphan sweep — бывший `recovery.py` переименован) | engine, store, `recovery.py` (имя закреплено за Agent 06) |
+| **06 Persistence/recovery** | `storage/quiz_time_v2_store.py` расширения, миграции, reimport-оркестрация, **`recovery.py`** (reimport/publish-recovery — имя закреплено за Agent 06) | contracts, renderer, AutoMod guard-recovery |
 | **07 Integration/staging** | `services/quiz_time/v2/preflight.py`, compat-классификатор, **интеграция в `cogs/quiz_time.py`** (slash-команды, библиотека вопросов, реальный preview, feature-flag routing V1↔V2), staging E2E/smoke | production anything, contracts schema |
 
 **Seams (read-only зависимости)**:
@@ -306,6 +363,82 @@ mapping (`quiz_v2_session_revisions`); `parser_version` для новой
 владелец интеграции в `cogs/quiz_time.py`, slash-команд, библиотеки,
 preview, feature-flag routing и staging E2E. Контрактные правки —
 только через Agent 00; несовместимые правки агентов не допускаются.
+
+5. **Publish tables (PR #91)** — остаются **две раздельные** таблицы:
+   `quiz_v2_publish_events` (intents/recovery state machine) и
+   `quiz_v2_publish_journal` (подтверждённые receipts). Слияние
+   запрещено; единый publication/recovery контракт — §5.1.
+6. **Canonical import pipeline** — единственный основной путь
+   миграции пакетов, **обязателен и для Agent 06**:
+   `Original SIQ → Universal Importer (Agent 01) → Typed IR →
+   Media Engine (Agent 02) → immutable revision → preflight (07) →
+   playable`. Reimport-оркестрация Agent 06 вызывает importer 01 как
+   canonical path; legacy-адаптер (`recovery.py`, SiqPack→IR
+   migration-quality) — **не основной путь**: он консервативен и
+   теряет семантику SIGame; только fallback/recovery для пакетов,
+   которые importer 01 ещё не покрывает. Новых параллельных
+   реализаций импорта не создавать.
+7. **Сериализация — два уровня locks, фиксированный порядок**
+   (все locks только через `QuizTimeV2Store`, Agent 06):
+   - **Session-level** `pg_advisory_xact_lock(hashtext('quiz_v2_session'),
+     hashtext(session_id))` — для revision pin/repin, round creation,
+     active playback binding. Round-ID lock недостаточен: repin vs
+     new round start — разные ресурсы, гонка возможна.
+   - **Round-level** `pg_advisory_xact_lock(hashtext('quiz_round'),
+     hashtext(round_id))` — сохраняется для answer/close операций
+     (существующий контракт `record_answer`/`begin_round_close`).
+   - **Порядок захвата фиксирован: session → round.** Обратный
+     порядок запрещён (deadlock). Store-методы, трогающие оба
+     ресурса, обязаны брать session-lock первым; методы только
+     round-scope берут только round-lock.
+   - pin/repin — только `pin_session_revision`/
+     `repin_session_revision`; round creation и playback binding —
+     store-методы под session-lock. Агентам 03/04 **запрещено**
+     реализовывать собственные lock/repin механизмы.
+8. **Contract fixes по ревью PR #94 (ратифицированы, additive)**:
+   - ANSWER-фаза обязательна post-close **независимо от наличия
+     answer-scenario/медиа**: `build_render_plan` для вопроса без
+     ANSWER-фазы строит reveal-only шаг (`items=()`, `steps_total=1`,
+     `extra.reveal_only=True`). QUESTION/EXPLANATION по-прежнему
+     требуют явной фазы.
+   - `AnswerSpec.choices` — typed `Choice{id,text,correct,asset_key}`:
+     `answer_display_text` возвращает текст варианта с `correct=True`,
+     а не `choices[0]`; без корректной метки — пустой reveal →
+     `empty_answer_reveal` (честный отказ, не угадывание).
+   - `AssetManifestEntry` — единый path contract для Agents 01/02/06:
+     `source_ref` (как в SIQ, importer, иммутабельно) /
+     `archive_path` (нормализованный путь в архиве, importer) /
+     `storage_path` (оригинал в media_dir, Agent 02, не удаляется) /
+     `prepared_path` (производный файл, Agent 02, LRU-cleanable;
+     пусто = используется `storage_path`).
+9. **Module naming — `recovery.py` conflict resolved**: Agent 05
+   переименовывает свой AutoMod watchdog/orphan-sweep модуль в
+   **`guard_recovery.py`**; Agent 06 сохраняет **`recovery.py`**
+   (reimport/publish-recovery orchestration). Других модулей с
+   этими именами в `v2/` быть не должно.
+10. **AnswerSpec alignment (Importer 01 / Engine 04 / AutoMod 05)**:
+    - `kind=numeric`: `NumericRule{minimum,maximum,step,tolerance,
+      unit}` — авторитетный источник правил приёма; `aliases`
+      хранят канонические строковые формы для display/equivalence.
+      Engine валидирует по NumericRule + aliases; reveal —
+      `answer_display_text` (диапазон/единица).
+    - `kind=choice`: **что видят игроки** — варианты из
+      QUESTION-фазы (`Phase.items`/`options`, публичный контент).
+      `AnswerSpec.choices` — серверная карта корректности:
+      стабильный `id`, `text` = каноническая метка для reveal,
+      `correct=True` — принимаемые варианты (может быть несколько),
+      `asset_key` — вариант-картинка. Engine принимает ответ по
+      `id`/`text` совпадению с correct-вариантами; reveal показывает
+      `text` всех correct-вариантов.
+    - **AutoMod не интерпретирует AnswerSpec**: для guard/restrictions
+      весь answer-bearing контент opaque — AutoMod применяет только
+      rate/channel правила, семантику ответов не парсит и не хранит.
+    - Importer 01 обязан заполнять `correct`/`NumericRule` из
+      исходного SIQ; отсутствие корректной метки — не importer bug,
+      а explicit `empty_answer_reveal` на reveal-стадии.
+11. **parallel_group scope** — см. §6.11: группирует items одного
+    вопроса; параллельные активные вопросы/раунды в одном чате не
+    поддерживаются и не вводятся.
 
 Открытых блокеров для старта Agents 01–06 нет; оставшиеся риски —
 в §9 (smoke только после реального прогона Agent 07).
