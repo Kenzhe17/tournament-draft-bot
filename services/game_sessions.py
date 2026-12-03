@@ -1002,6 +1002,13 @@ async def lifecycle_settle(
             uncommitted = sess["committed_at"] is None
 
             if kind == "timeout":
+                # In-flight recovery delivery is NOT a normal timeout:
+                # the resumed card was never confirmed delivered, so a
+                # forfeit here would punish a technical failure.
+                _st = _parse_state(sess["state"])
+                if _st.get("_delivery_pending"):
+                    return LifecycleResult(
+                        False, error="delivery_pending")
                 # Durable deadline — авторитетный expiry: ни refund,
                 # ни forfeit до его наступления.
                 dl = sess["deadline"]

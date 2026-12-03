@@ -961,3 +961,45 @@ async def test_start_blocked_by_unresolved_manual_review(db):
     r2 = await _start(db, bet=100, state=dict(_GUESS_ST))
     assert not r2.ok and r2.error == "already_active"
     assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_timeout_blocked_during_delivery_pending(db):
+    """lifecycle_settle timeout не форфейтит сессию с неподтверждённой
+    доставкой восстановленной карточки."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    sess = db.sessions[res.session_id]
+    sess["state"]["_delivery_pending"] = True
+    _expire(db, res.session_id)
+    res_l = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert not res_l.settled and res_l.error == "delivery_pending"
+    assert db.sessions[res.session_id]["status"] == "active"
+    assert _bal(db) == 9900
+    # После подтверждения доставки таймаут работает нормально.
+    sess["state"]["_delivery_pending"] = False
+    res_l2 = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert res_l2.settled and res_l2.ended_reason == "timeout"
+
+
+def test_stuck_pager_first_page_and_nav():
+    from cogs.games.control import _StuckPager
+    rows = [{"session_id": f"sid-{i:04d}-full-id", "game_id": "guess_number",
+             "player1_id": U, "player1_bet": 100, "committed_at": None,
+             "ended_reason": "manual_review:x"} for i in range(25)]
+    p = _StuckPager(rows, G)
+    text = p._page_text()
+    assert "sid-0000-full-id" in text and "стр. 1/3" in text
+    # prev disabled on first page, next enabled
+    states = {getattr(i, "label", ""): i.disabled for i in p.children}
+    assert states.get("◀") is True and states.get("▶") is False
+    p.page = 2
+    p._clamp(); p._sync_nav()
+    states = {getattr(i, "label", ""): i.disabled for i in p.children}
+    assert states.get("◀") is False and states.get("▶") is True
+    p.page = 99
+    p._clamp()
+    assert p.page == 2

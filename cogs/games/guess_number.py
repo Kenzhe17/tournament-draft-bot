@@ -593,6 +593,38 @@ async def _db_blocked_gate(interaction, game_view) -> bool:
         game_view._db_blocked = False
         game_view._pending_action_id = None
 
+    # Stored terminal outcome takes precedence over session status:
+    # the pending action DID commit a result — restore and display it
+    # even if the session already completed.
+    term = (stored or {}).get("terminal")
+    if term:
+        tres = term.get("result")
+        if term.get("credited") is not None:
+            game_view._last_credited = int(term["credited"])
+        game_view.game_over = True
+        if sess and sess.get("state"):
+            st = sess["state"]
+            game_view.attempts = int(st.get("attempts", game_view.attempts))
+            game_view.min_range = int(st.get("min_range", game_view.min_range))
+            game_view.max_range = int(st.get("max_range", game_view.max_range))
+        embed = game_view.create_embed("won" if tres == "won" else "lost")
+        rv = discord.ui.View(timeout=None)
+        rv.add_item(GuessNumberPlayAgainButton(
+            game_view.bet, game_view.user_id))
+        try:
+            await interaction.edit_original_response(view=compose(embed, rv))
+        except Exception as e:
+            logger.error(f"GuessNumber reconcile terminal edit failed: {e}")
+            await interaction.followup.send(
+                "Технические неполадки при отображении результата.",
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            return True  # stays blocked
+        await _unblock()
+        await interaction.followup.send(
+            "Предыдущий ход восстановлен — результат зафиксирован.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+
     if not sess or sess.get("status") != "active":
         await _unblock()
         game_view.game_over = True
@@ -617,32 +649,21 @@ async def _db_blocked_gate(interaction, game_view) -> bool:
             "не повторяйте ход.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
         return True
-    await _unblock()
 
-    term = (stored or {}).get("terminal")
-    if term:
-        # Pending action committed a terminal outcome — render it as
-        # a finished game (actual credited, cap-aware).
-        tres = term.get("result")
-        if term.get("credited") is not None:
-            game_view._last_credited = int(term["credited"])
-        game_view.game_over = True
-        embed = game_view.create_embed(
-            "won" if tres == "won" else "lost")
-        rv = discord.ui.View(timeout=None)
-        rv.add_item(GuessNumberPlayAgainButton(
-            game_view.bet, game_view.user_id))
-        await interaction.edit_original_response(
-            view=compose(embed, rv))
-        await interaction.followup.send(
-            "Предыдущий ход восстановлен — результат зафиксирован.",
-            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-    else:
+    try:
         await interaction.edit_original_response(
             view=compose(game_view.create_embed("playing"), game_view))
+    except Exception as e:
+        logger.error(f"GuessNumber reconcile sync edit failed: {e}")
         await interaction.followup.send(
-            "Состояние игры восстановлено. Повторите ход.",
+            "Технические неполадки. Действия временно недоступны — "
+            "не повторяйте ход.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True  # block cleared only after card update succeeded
+    await _unblock()
+    await interaction.followup.send(
+        "Состояние игры восстановлено. Повторите ход.",
+        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
     return True
 
 

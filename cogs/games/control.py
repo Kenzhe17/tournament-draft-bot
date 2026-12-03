@@ -187,11 +187,10 @@ class GameControlCog(commands.Cog):
                 "Зависших сессий нет.", ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none())
             return
+        pager = _StuckPager(rows, interaction.guild_id)
         await interaction.response.send_message(
-            f"**Сессии manual_review** (всего {len(rows)}; "
-            "разбор: `/admin game_abort <session_id>`):",
-            view=_StuckPager(rows, interaction.guild_id),
-            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            pager._page_text(), view=pager, ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
 
 
 class _StuckPager(discord.ui.View):
@@ -204,6 +203,19 @@ class _StuckPager(discord.ui.View):
         self.rows = rows
         self.guild_id = guild_id
         self.page = 0
+        self._max_page = max(
+            0, (len(rows) + self.PER_PAGE - 1) // self.PER_PAGE - 1)
+        self._sync_nav()
+
+    def _sync_nav(self):
+        for item in self.children:
+            if getattr(item, "label", None) == "◀":
+                item.disabled = self.page <= 0
+            elif getattr(item, "label", None) == "▶":
+                item.disabled = self.page >= self._max_page
+
+    def _clamp(self):
+        self.page = min(max(0, self.page), self._max_page)
 
     def _page_text(self) -> str:
         chunk = self.rows[self.page * self.PER_PAGE:
@@ -224,6 +236,7 @@ class _StuckPager(discord.ui.View):
     @discord.ui.button(label="◀", style=discord.ButtonStyle.secondary)
     async def prev(self, interaction: discord.Interaction, button):
         self.page = max(0, self.page - 1)
+        self._clamp(); self._sync_nav()
         await interaction.response.edit_message(
             content=self._page_text(), view=self,
             allowed_mentions=discord.AllowedMentions.none())
@@ -231,6 +244,7 @@ class _StuckPager(discord.ui.View):
     @discord.ui.button(label="▶", style=discord.ButtonStyle.secondary)
     async def nxt(self, interaction: discord.Interaction, button):
         self.page += 1
+        self._clamp(); self._sync_nav()
         await interaction.response.edit_message(
             content=self._page_text(), view=self,
             allowed_mentions=discord.AllowedMentions.none())
