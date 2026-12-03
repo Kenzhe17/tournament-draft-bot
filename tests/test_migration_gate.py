@@ -140,6 +140,13 @@ async def test_settle_refund_debts_gate_off_skips_minigame(monkeypatch):
                 return self._ops
             return []
 
+        async def get(self, op_id):
+            return next(
+                (o for o in self._ops if o["op_id"] == op_id), None)
+
+        async def transition(self, *a, **kw):
+            return True
+
         async def settle_pending_refund(self, op):
             settled.append(op["op_id"])
             return 0
@@ -149,9 +156,11 @@ async def test_settle_refund_debts_gate_off_skips_minigame(monkeypatch):
 
     ops = [
         {"op_id": "mg-1", "kind": "minigame_refund", "status": "unknown",
-         "created_at": 1.0},
+         "guild_id": 1, "user_id": 2, "created_at": 1.0,
+         "payload": {}},
         {"op_id": "norm-1", "kind": "purchase", "status": "unknown",
-         "created_at": 2.0},
+         "guild_id": 1, "user_id": 2, "created_at": 2.0,
+         "payload": {}},
     ]
     monkeypatch.setattr(svc, "purchase_ops_store", _DebtOps(ops))
     async def _boom(gid, key):

@@ -2468,150 +2468,71 @@ class TournamentCog(commands.Cog):
     @app_commands.describe(user="Игрок", item_id="ID предмета")
     async def gift(self, interaction: discord.Interaction, user: discord.User, item_id: str) -> None:
         """Передать предмет с комиссией 10% от стоимости."""
-        from storage.user_balance_store import user_balance_store
-        from storage.shop_store import inventory_store, shop_store
+        from services.collection_service import gift_item
 
         if user.id == interaction.user.id:
             await interaction.response.send_message(replace_emojis("• Нельзя подарить самому себе"), ephemeral=True)
             return
 
-        # Check if sender has at least 1 game played
-        sender_stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
-        if not sender_stats or sender_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis("Вы должны сыграть хотя бы 1 игру в турнире для использования /gift"),
-                ephemeral=True
-            )
-            return
-
-        # Check if recipient has at least 1 game played
-        recipient_stats = await player_stats_store.get(interaction.guild_id, user.id)
-        if not recipient_stats or recipient_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis(f"{user.mention} должен сыграть хотя бы 1 игру в турнире для получения подарка"),
-                ephemeral=True
-            )
-            return
-
-        # Get item info
-        item = shop_store.get_item(item_id)
-        if not item:
-            await interaction.response.send_message(replace_emojis("• Предмет не найден"), ephemeral=True)
-            return
-
-        from services.collection_policy import item_allowed
-        if not item_allowed(item):
-            await interaction.response.send_message(
-                replace_emojis("• Этот предмет больше недоступен"),
-                ephemeral=True,
-            )
-            return
-
-        # Discord-роли нельзя передавать как предметы: роль —
-        # отдельная сущность аккаунта, инвентарная запись без
-        # переноса роли привела бы к рассинхронизации.
-        if item.item_type == "role":
-            await interaction.response.send_message(
-                replace_emojis("• Роли нельзя передавать как предметы"),
-                ephemeral=True
-            )
-            return
-
-        # Check if sender has the item
-        sender_inventory = inventory_store.get_player_inventory(interaction.guild_id, interaction.user.id)
-        has_item = any(cosmetic.item_id == item_id for cosmetic in sender_inventory)
-
-        if not has_item:
-            await interaction.response.send_message(replace_emojis("• У вас нет этого предмета"), ephemeral=True)
-            return
-
-        # Calculate fee
-        base_fee_percent = 0.1  # 10% комиссия
-
-        fee = int(item.price * base_fee_percent)
-
-        # Check sender has enough balance for fee
-        sender_balance = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        if sender_balance < fee:
-            await interaction.response.send_message(
-                replace_emojis(f"• Недостаточно монет для комиссии. Нужно: {fee} {get_emoji('money')}, есть: {sender_balance} {get_emoji('money')}"),
-                ephemeral=True
-            )
-            return
-
-        # Deduct fee
-        await user_balance_store.subtract_balance(interaction.guild_id, interaction.user.id, fee)
-
-        # Transfer item
-        result = inventory_store.transfer_cosmetic(
-            interaction.guild_id, interaction.user.id,
-            interaction.guild_id, user.id,
-            item_id
+        # Единый authoritative service: те же проверки (policy,
+        # владение, дубликат у получателя, комиссия), durable
+        # операция kind="gift" и recovery — как в инвентаре.
+        result = await gift_item(
+            interaction.guild_id, interaction.user.id, user.id, item_id
         )
 
-        if result['success']:
-            # Icon map для значков
-            icon_map = {
-                "icon_letter": "icon_letter",
-                "icon_paw": "icon_paw",
-                "icon_bluestacks": "icon_bluestacks",
-                "icon_teacup": "icon_teacup",
-                "icon_ribbon": "icon_ribbon",
-                "icon_18plus": "icon_18plus",
-                "icon_heart": "icon_heart",
-                "icon_v_badge": "icon_v_badge",
-                "icon_cards": "icon_cards",
-                "icon_cat_ears": "icon_cat_ears",
-                "icon_wing": "icon_wing",
-                "icon_fuck_you": "icon_fuck_you",
-                "icon_zzz": "icon_zzz",
-            }
-
-            # Rare emoji map
-            rare_map = {
-                "basic": "rare_basic",
-                "premium": "rare_premium",
-                "elite": "rare_elite",
-                "special": "rare_special",
-            }
-
-            rare_emoji = rare_map.get(item.rarity.value, "")
-
-            # Определить отображение предмета
-            if item.cosmetic_type.value == "icon":
-                icon_emoji = icon_map.get(item.value, "")
-                item_display = f"{replace_emojis(icon_emoji)} **{item.name}**"
-            else:  # tag
-                item_display = f"**{item.value}**"
-
-            embed = discord.Embed(
-                title="Передача предмета",
-                description=f"{interaction.user.mention}, Вы успешно **подарили** {item_display} • {replace_emojis(rare_emoji)}\n\n• **Комиссия:** {int(base_fee_percent * 100)}% ({fee} {get_emoji('money')})\n• **Стоимость:** {item.price} {get_emoji('money')}\n\n**Пользователь**\n {user.mention} **получил** — {item_display}",
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-            await interaction.response.send_message( view=compose(embed), ephemeral=False)
-        elif result['compensated']:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
-            embed = discord.Embed(
-                title="Передача не удалась",
-                description=f"{interaction.user.mention}, у получателя уже есть этот предмет. Комиссия возвращена.",
-                color=discord.Color.from_rgb(69, 69, 69)
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-            await interaction.response.send_message( view=compose(embed), ephemeral=False)
-        else:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
+        if not result.ok:
             await interaction.response.send_message(
-                replace_emojis(f"• Не удалось передать предмет: {result['item_name']}"),
-                ephemeral=True
+                replace_emojis(f"• {result.message}"), ephemeral=True
             )
+            return
+
+        item = result.item
+        fee = result.fee
+        base_fee_percent = 0.1  # 10% комиссия (GIFT_FEE_RATE)
+
+        # Icon map для значков
+        icon_map = {
+            "icon_letter": "icon_letter",
+            "icon_paw": "icon_paw",
+            "icon_bluestacks": "icon_bluestacks",
+            "icon_teacup": "icon_teacup",
+            "icon_ribbon": "icon_ribbon",
+            "icon_18plus": "icon_18plus",
+            "icon_heart": "icon_heart",
+            "icon_v_badge": "icon_v_badge",
+            "icon_cards": "icon_cards",
+            "icon_cat_ears": "icon_cat_ears",
+            "icon_wing": "icon_wing",
+            "icon_fuck_you": "icon_fuck_you",
+            "icon_zzz": "icon_zzz",
+        }
+
+        # Rare emoji map
+        rare_map = {
+            "basic": "rare_basic",
+            "premium": "rare_premium",
+            "elite": "rare_elite",
+            "special": "rare_special",
+        }
+
+        rare_emoji = rare_map.get(item.rarity.value, "")
+
+        # Определить отображение предмета
+        if item.cosmetic_type.value == "icon":
+            icon_emoji = icon_map.get(item.value, "")
+            item_display = f"{replace_emojis(icon_emoji)} **{item.name}**"
+        else:  # tag
+            item_display = f"**{item.value}**"
+
+        embed = discord.Embed(
+            title="Передача предмета",
+            description=f"{interaction.user.mention}, Вы успешно **подарили** {item_display} • {replace_emojis(rare_emoji)}\n\n• **Комиссия:** {int(base_fee_percent * 100)}% ({fee} {get_emoji('money')})\n• **Стоимость:** {item.price} {get_emoji('money')}\n\n**Пользователь**\n {user.mention} **получил** — {item_display}",
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(url=interaction.user.display_avatar.url)
+
+        await interaction.response.send_message( view=compose(embed), ephemeral=False)
 
     @admin_group.command(name="debug_emoji", description="Проверить конфигурацию эмодзи")
     @is_bot_owner()

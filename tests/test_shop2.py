@@ -323,7 +323,7 @@ async def test_main_view_builds(env):
     for child in view.children:
         _walk(child)
     joined = "\n".join(texts)
-    assert "МАГАЗИН" in joined
+    assert "little things" in joined
 
 
 @pytest.mark.asyncio
