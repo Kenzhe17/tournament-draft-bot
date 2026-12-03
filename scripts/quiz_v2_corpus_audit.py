@@ -57,26 +57,28 @@ def detect_siq_version(path: Path) -> tuple[int | None, str]:
         with zipfile.ZipFile(path) as zf:
             names = [n for n in zf.namelist()
                      if n.lower().endswith(".xml")]
+            import re
+            ver_re = re.compile(
+                r'<(?:package|svoyPackage|quiz|siq)\b[^>]*?'
+                r'\bversion\s*=\s*"([\d.]+)"', re.I)
             for cand in ("content.xml", "questions.xml", "quiz.xml"):
                 hit = [n for n in names
                        if n.replace("\\", "/").lower() == cand]
                 if hit:
-                    head = zf.read(hit[0])[:4096].decode(
+                    head = zf.read(hit[0])[:8192].decode(
                         "utf-8", "replace")
-                    import re
-                    m = re.search(r'version\s*=\s*"([\d.]+)"', head)
+                    m = ver_re.search(head)
                     if m:
                         try:
                             return int(float(m.group(1))), "xml_attr"
                         except ValueError:
                             pass
-            # fallback: любой xml с version= на <package>/<svoyPackage>
+            # fallback: любой xml с version= на корневом элементе
             for n in names[:20]:
-                head = zf.read(n)[:4096].decode("utf-8", "replace")
-                import re
-                m = re.search(
-                    r'<(?:package|svoyPackage|quiz)[^>]*version\s*=\s*'
-                    r'"([\d.]+)"', head)
+                if not n.lower().endswith(".xml"):
+                    continue
+                head = zf.read(n)[:8192].decode("utf-8", "replace")
+                m = ver_re.search(head)
                 if m:
                     try:
                         return int(float(m.group(1))), "xml_scan"
@@ -124,6 +126,8 @@ def audit_pack(path: Path, meta: dict[str, Any], *, do_prepare: bool,
         "admission_status": "",
         "counts": {},
         "reason_counts": {},
+        "asset_count": 0,
+        "asset_status_counts": {},
         "elapsed_s": 0.0,
         "questions": [],
     }
@@ -156,6 +160,7 @@ def audit_pack(path: Path, meta: dict[str, Any], *, do_prepare: bool,
 
     # ---- media prepare (Agent 02 real pipeline) -------------------
     entries = list(res.assets)
+    rec["asset_count"] = len(entries)
     prepared_entries = entries
     if do_prepare:
         if not ffmpeg_ok:
@@ -165,26 +170,48 @@ def audit_pack(path: Path, meta: dict[str, Any], *, do_prepare: bool,
                 from services.quiz_time.v2 import assets as assets_mod
                 media_root = work_root / "media"
                 media_root.mkdir(parents=True, exist_ok=True)
+                # Windows MAX_PATH: archive_path в .siq может быть
+                # >200 символов — используйте короткий --work root
+                # (напр. C:\q); длинные имена всё равно упадут в
+                # asset_not_ready (fail-safe, не false-positive).
                 # media_files ключи — storage_path; pipeline резолвит
                 # entry.archive_path/source_ref — раскладываем по
                 # manifest-relative путям.
                 blobs = dict(res.media_files or {})
+                import urllib.parse as _up
                 for e in entries:
+                    # media_files ключи = storage_path (decoded names);
+                    # pipeline резолвит archive_path (zip-internal,
+                    # может быть percent-encoded) — пишем по
+                    # archive_path-совместимому rel-пути.
                     rel = e.archive_path or e.source_ref
-                    data = blobs.get(rel) or next(
-                        (d for a, d in blobs.items()
-                         if a.endswith("/" + str(rel))), None)
+                    data = blobs.get(getattr(e, "storage_path", "") or "")
+                    if data is None:
+                        dec = _up.unquote(str(rel))
+                        data = blobs.get(dec) or next(
+                            (d for a, d in blobs.items()
+                             if a.endswith("/" + dec)
+                             or a.endswith("/" + str(rel))), None)
                     if data is None:
                         continue
                     dest = media_root / rel
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_bytes(data)
+                    try:
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(data)
+                    except OSError:
+                        # MAX_PATH/invalid chars — файл не будет
+                        # найден pipeline'ом -> asset missing ->
+                        # честный asset_not_ready, не false-positive.
+                        continue
                 store = assets_mod.AssetStore(work_root / "store")
                 pipe = assets_mod.AssetPipeline(store)
                 prep = pipe.prepare_package(
                     res.package, entries, media_root)
                 prepared_entries = list(prep.entries)
                 rec["prepare_status"] = "ok"
+                rec["asset_status_counts"] = dict(Counter(
+                    getattr(e.status, "value", str(e.status))
+                    for e in prepared_entries))
                 if prep.issues:
                     rec["prepare_error"] = ";".join(
                         str(i)[:120] for i in prep.issues[:5])
@@ -210,6 +237,14 @@ def audit_pack(path: Path, meta: dict[str, Any], *, do_prepare: bool,
 
     rec["elapsed_s"] = round(time.time() - t0, 2)
     return rec
+
+
+def _sum_status_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in rows:
+        for k, v in (r.get("asset_status_counts") or {}).items():
+            out[k] = out.get(k, 0) + int(v)
+    return out
 
 
 def _ffmpeg_ok() -> bool:
@@ -283,6 +318,7 @@ def main() -> int:
                    "size_bytes", "siq_version", "version_detect",
                    "question_count", "import_status", "import_error",
                    "compat_status", "prepare_status", "prepare_error",
+                   "asset_count", "asset_status_counts",
                    "admission_status", "counts", "reason_counts",
                    "elapsed_s"]
     with (out / "quiz_v2_corpus_packs.csv").open(
@@ -345,6 +381,13 @@ def main() -> int:
         "media_kind_counts": dict(media_counts),
         "mechanism_counts": dict(mech_counts.most_common(30)),
         "answer_kind_counts": dict(kind_counts),
+        "total_elapsed_s": round(
+            sum(float(r.get("elapsed_s") or 0) for r in pack_rows), 1),
+        "total_size_bytes": sum(int(r.get("size_bytes") or 0)
+                                for r in pack_rows),
+        "asset_count_total": sum(int(r.get("asset_count") or 0)
+                                 for r in pack_rows),
+        "asset_status_totals": _sum_status_counts(pack_rows),
         "pack_rows": pack_rows,
     }
     (out / "quiz_v2_corpus_summary.json").write_text(

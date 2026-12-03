@@ -26,6 +26,12 @@ import time
 import urllib.request
 from pathlib import Path
 
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 BASE = "https://www.sibrowser.ru"
 UA = {"User-Agent": "quiz-time-v2-corpus-audit/1.0 (research; contact: local)"}
 PKG_RE = re.compile(r'href="(/packages/(\d+))"')
@@ -33,10 +39,26 @@ TITLE_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.S)
 TAG_RE = re.compile(r"<title>(.*?)</title>", re.S)
 
 
-def _get(url: str, timeout: float = 30.0) -> bytes:
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def _get(url: str, timeout: float = 30.0, retries: int = 3) -> bytes:
+    last: Exception | None = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code in (429, 500, 502, 503, 504):
+                wait = min(2 ** attempt * 5, 60)
+                print(f"  HTTP {e.code} on {url}, retry in {wait}s",
+                      file=sys.stderr)
+                time.sleep(wait)
+                continue
+            raise
+        except Exception as e:
+            last = e
+            time.sleep(min(2 ** attempt * 3, 30))
+    raise last  # type: ignore[misc]
 
 
 def _listing_ids(page: int) -> list[tuple[int, str]]:

@@ -244,3 +244,83 @@ legacy `quiz_questions` нетронуты; ревизии immutable.
   (`Images/paris.png`), проходит prepare→resolver→publish.
 - CI: `.github/workflows/reconstruction.yml` + `scripts/ffmpeg_smoke.py`
   (mandatory media smoke, commit `6f19e936`).
+
+---
+
+## 10. Update — final foundation `b608e1f3` + §12 ratification
+
+Foundation sync: `feat/qt2-07-integration` rebased на `b608e1f3`
+(`9261cd20` scope ratification + gate baseline). Scratch merge
+`qt2-merge-check` пересобран: foundation + qt2-01..06.
+
+Branch readiness vs `b608e1f3`: **01, 06** содержат foundation;
+**02, 03, 04, 05** — на более ранних integration-коммитах
+(требуется rebase владельцами; их код не менялся Agent 07).
+
+### §12 canonical admission gate (реализовано)
+
+`services/quiz_time/v2/preflight.py`:
+
+- `classify_admission(q, assets, ...)` → `QuestionAdmission`:
+  три уровня `structural` / `technical` / `runtime`, статусы
+  `supported|unsupported|invalid|pending|playable|runtime_blocked`,
+  канонические `contracts.R_*` reason codes,
+  `PLAYABLE_ANSWER_KINDS` (aliases/composite only), механики
+  simple/text, ANSWER-фаза обязательна, HTML →
+  `unsupported_media_kind`, window > cap → `window_exceeded`.
+- `admission_report(ir, manifest, ...)` → `AdmissionReport`
+  (counts, reason_counts, per-question verdicts, to_dict).
+- Маппинг importer reasons → canonical codes
+  (`_map_importer_reason`): unsupported_question_type→
+  `unsupported_mechanic`, answer_type select/number→
+  `answer_kind_not_playable`, script/group_atoms→
+  `unsupported_qtype`/`mechanic`, excluded→`invalid_question`/
+  `missing_phase`/`empty_answer`.
+- **Host enforcement**: `QuizTimeV2Host._collect_plan` фильтрует
+  вопросы через `admission_report` — в `build_session_plan`
+  попадают только PLAYABLE/SUPPORTED. Engine (04) написан до
+  ratification и допускал NUMERIC — gate закрывает этот пробел
+  на integration seam (не дублируя код engine).
+- `/quiz preview` показывает admission verdicts + reason counts.
+
+### Real SIQ corpus (в работе)
+
+Источник: SIBrowser (`sibrowser.ru/packages`, публичный каталог,
+разрешён TZ). Fetcher: `scripts/quiz_v2_corpus_fetch.py`
+(manifest.jsonl: package_id, source_url, sha256, size, status).
+Audit: `scripts/quiz_v2_corpus_audit.py` — canonical pipeline
+importer → ffmpeg `AssetPipeline.prepare_package` →
+`admission_report`; выход `quiz_v2_corpus_{packs,questions}.csv`,
+`quiz_v2_corpus_summary.json`, `QUIZ_TIME_V2_CORPUS_REPORT.md`.
+
+Пилотный прогон (2 реальных пака):
+- `Khoroshy_Pak_Ne_Pizdi.siq` (256 q): **256/256 playable**
+  (text+image/audio, aliases).
+- SIBrowser pkg 25020 (108 q, v5): **81 playable, 27 unsupported**
+  — `unsupported_mechanic`×23 (stake/forall/norisk/secret/
+  stakeall/secretpublicprice), `answer_kind_not_playable`×4
+  (choice). ⚠️ Finding: importer `_SUPPORTED_QTYPES` не включает
+  `forall`, хотя §12.1 разрешает forAll — кандидат на фикс
+  Agent 01 (НЕ исправлял).
+
+### Discord E2E — статус
+
+Реальный Discord E2E на staging **NOT_TESTED**: staging
+токен/credentials в окружении отсутствуют, production не
+трогаем. Автоматическое покрытие состояния машины —
+`tests/test_quiz_time_v2_*.py` (232 passed на merged tree) +
+smoke-сценарии §7 для ручного прогона после merge.
+Mobile rendering — не проверялось (нет устройства/клиента).
+
+### Release gate — статус
+
+- One integration SHA: локальный `qt2-merge-check` поверх
+  `b608e1f3` — НЕ запушен, CI не запускался.
+- CI 4/4 on exact SHA: **NOT_TESTED** (нет push/PR).
+- PG regressions: `test_quiz_time_v2_persistence_pg.py` —
+  проходят на merged tree (232 passed, 9 skipped).
+- Canonical importer only: да (host использует ревизии
+  `siq-importer/1`; adapter-fallback → unsupported).
+- Feature-flag routing: `QUIZ_TIME_V2_ENABLED` + staging guard.
+- No destructive migrations: DDL additive (Agent 06).
+- Production untouched: да.
