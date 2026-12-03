@@ -37,6 +37,7 @@ import hashlib
 import io
 import os
 import re
+import shutil
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -51,6 +52,13 @@ from services.quiz_time.v2 import contracts as C
 #: Версия парсера для ``quiz_v2_revisions.parser_version``
 #: (идемпотентность reimport по (pack_id, source_digest, parser_version)).
 PARSER_VERSION = "siq-importer/1"
+
+#: Дефолты квот (см. _Importer — читаются на каждый импорт, чтобы
+#: env-override работал и в тестах).
+IMPORT_QUOTA_BYTES_DEFAULT = 2 * 1024 * 1024 * 1024
+MEDIA_RAM_LIMIT_BYTES_DEFAULT = 384 * 1024 * 1024
+#: Защита от астрономических duration (24ч).
+MAX_DURATION_MS = 24 * 3600 * 1000
 
 
 class SiqV2ImportError(C.V2Error):
@@ -368,28 +376,39 @@ def _info_entries(elem: Any, ancestors: list[Any],
 
 # ------------------------------------------------------------- xml parsing
 
-def _duration_ms(value: str | None) -> int | None:
-    """'HH:MM:SS' (XSD) или секунды -> ms. Невалидное -> None."""
+def _duration_ms(value: str | None) -> tuple[int | None, str | None]:
+    """'HH:MM:SS' (XSD) или секунды -> (ms, None).
+    Невалидное/отрицательное/слишком большое -> (None, raw) —
+    вызывающий обязан зафиксировать ``invalid_duration``, тихой
+    потери длительности быть не должно."""
     if value is None:
-        return None
+        return None, None
     v = str(value).strip()
     if not v:
-        return None
+        return None, None
     try:
         if ":" in v:
             parts = [float(p) for p in v.split(":")]
             while len(parts) < 3:
                 parts.insert(0, 0.0)
             h, m, s = parts[-3], parts[-2], parts[-1]
-            return int(round((h * 3600 + m * 60 + s) * 1000))
-        return int(round(float(v) * 1000))
+            ms = int(round((h * 3600 + m * 60 + s) * 1000))
+        else:
+            ms = int(round(float(v) * 1000))
     except (TypeError, ValueError):
-        return None
+        return None, v
+    if ms < 0 or ms > MAX_DURATION_MS:
+        return None, v
+    return ms, None
+
+
+_MEDIA_KINDS = {C.ItemKind.IMAGE, C.ItemKind.AUDIO, C.ItemKind.VIDEO}
 
 
 def _item_from_xml(el: Any, default_placement_audio_bg: bool = True
                    ) -> _ItemSpec:
     itype = (_attr(el, "type", "text") or "text").strip().lower()
+    known_type = itype in _MEDIA_TYPE_MAP
     kind = _MEDIA_TYPE_MAP.get(itype, C.ItemKind.TEXT)
     value = _attr(el, "value") or _text(el)
     is_ref = _bool(_attr(el, "isref", ""), default=False)
@@ -397,27 +416,45 @@ def _item_from_xml(el: Any, default_placement_audio_bg: bool = True
         value = value[1:]
     placement_raw = _attr(el, "placement").strip().lower()
     placement = None
+    placement_invalid = ""
     extra_attrs = dict(el.attrib)
     if placement_raw:
         try:
             placement = C.Placement(placement_raw)
         except ValueError:
-            pass
+            placement_invalid = placement_raw
     if placement is None and itype in {"audio", "voice", "sound"}:
         placement = C.Placement.BACKGROUND
     wff = el.attrib.get("waitForFinish", el.attrib.get("wait_for_finish"))
     parallel = (el.attrib.get("parallelGroup")
                 or el.attrib.get("parallel_group"))
+    duration_ms, duration_invalid = _duration_ms(_attr(el, "duration"))
     known = {"type", "value", "isref", "isRef", "placement", "duration",
              "waitForFinish", "wait_for_finish", "parallelGroup",
              "parallel_group"}
     extra = {k: v for k, v in extra_attrs.items()
              if _strip(k) not in known}
+    # Fail-closed флаги: неизвестная семантика не превращается молча
+    # в обычный текст/дефолтный placement.
+    if not known_type:
+        extra["unknown_item_type"] = itype
+    if placement_invalid:
+        extra["unknown_placement"] = placement_invalid
+    if duration_invalid is not None:
+        extra["invalid_duration"] = duration_invalid
+    is_external_val = _is_external(value)
+    if kind in _MEDIA_KINDS and not is_ref and not is_external_val:
+        if str(value).strip():
+            extra["media_item_without_ref"] = True
+        else:
+            extra["empty_media_item"] = True
+    if kind == C.ItemKind.TEXT and is_ref:
+        extra["text_item_is_ref"] = True
     return _ItemSpec(
         kind=kind, value=_clean(value) if kind == C.ItemKind.TEXT
         else str(value).strip(),
         is_ref=is_ref,
-        duration_ms=_duration_ms(_attr(el, "duration")),
+        duration_ms=duration_ms,
         placement=placement,
         wait_for_finish=_bool(wff, default=True),
         parallel_group=str(parallel) if parallel else None,
@@ -524,10 +561,18 @@ def _v4_atoms(qelem: Any) -> tuple[list[dict[str, Any]],
         if not text:
             text = _attr(atom, "value")
         time_attr = atom.attrib.get("time")
-        try:
-            atom_time = float(time_attr) if time_attr is not None else None
-        except (TypeError, ValueError):
-            atom_time = None
+        atom_time = None
+        time_invalid = ""
+        if time_attr is not None:
+            try:
+                atom_time = float(time_attr)
+            except (TypeError, ValueError):
+                time_invalid = str(time_attr)
+            else:
+                if atom_time != -1 and (atom_time < 0
+                                        or atom_time * 1000 > MAX_DURATION_MS):
+                    time_invalid = str(time_attr)
+                    atom_time = None
         raw.append({
             "type": atype,
             "value": _clean(text),
@@ -544,7 +589,8 @@ def _v4_atoms(qelem: Any) -> tuple[list[dict[str, Any]],
             continue
         mapped = _ATOM_MAP.get(atype)
         if mapped is None or mapped[0] is None:
-            # Неизвестный atom-тип: сохраняем как text+extra, флаг ниже.
+            # Неизвестный atom-тип: НЕ молчаливый текст — fail-closed
+            # unsupported с точным типом (см. make_question).
             kind = C.ItemKind.TEXT
             placement = None
             unknown = True
@@ -560,16 +606,30 @@ def _v4_atoms(qelem: Any) -> tuple[list[dict[str, Any]],
             wff = True
         elif atom_time == -1:
             wff = False
+        atom_extra: dict[str, Any] = {"atom_type": atype}
+        if unknown:
+            atom_extra["unknown_atom"] = True
+        if time_invalid:
+            atom_extra["invalid_duration"] = time_invalid
         spec = _ItemSpec(
             kind=kind, value=value.strip(), is_ref=is_ref,
             duration_ms=duration_ms, placement=placement,
             wait_for_finish=wff,
-            extra={"atom_type": atype, "unknown_atom": unknown}
-            if unknown else {"atom_type": atype},
+            extra=atom_extra,
         )
         if is_ref and _is_external(value):
             spec.is_ref = False
             spec.extra["external_url"] = True
+        # v4 media-atom без '@'-ref: значение не файл — fail-closed.
+        if (kind in _MEDIA_KINDS and not spec.is_ref
+                and not spec.extra.get("external_url")
+                and not _is_external(value)):
+            if value.strip():
+                spec.extra["media_item_without_ref"] = True
+            else:
+                spec.extra["empty_media_item"] = True
+        if kind == C.ItemKind.TEXT and spec.is_ref:
+            spec.extra["text_item_is_ref"] = True
         target.append(spec)
     return raw, q_items, a_items, saw_group
 
@@ -606,18 +666,44 @@ def _parse_answers(qelem: Any) -> tuple[list[str], list[str]]:
     return dedup(right), dedup(wrong)
 
 
-def _answer_options(group_el: Any) -> list[str]:
-    """answerOptions group -> labels (A,B,C…) в порядке документа."""
-    labels: list[str] = []
+def _choice_options(group_el: Any) -> list[dict[str, Any]]:
+    """answerOptions group -> полный список вариантов в порядке
+    документа. Каждый вариант: ``label`` (A,B,…), ``index``,
+    ``text`` (полный текст) и ``items`` (_ItemSpec контента, включая
+    медиа). Правильность здесь НЕ определяется — маппинг на
+    <right>-ответы делается в make_question, когда известны ответы."""
+    opts: list[dict[str, Any]] = []
     for p in _children(group_el, "param"):
-        labels.append(_attr(p, "name"))
-    return [l for l in labels if l]
+        label = _attr(p, "name")
+        if not label:
+            continue
+        ptype = (_attr(p, "type", "simple") or "simple").lower()
+        has_items = any(_strip(c.tag) == "item" for c in list(p))
+        if ptype == "content" or has_items:
+            specs = _param_items(p)
+            text = _clean(" ".join(
+                s.value for s in specs if s.kind == C.ItemKind.TEXT))
+        else:
+            specs = [_ItemSpec(kind=C.ItemKind.TEXT,
+                               value=_param_simple(p))]
+            text = _clean(_param_simple(p))
+        opts.append({"label": label, "index": len(opts),
+                     "text": text, "items": specs})
+    return opts
 
 
-def _build_answer_spec(right: list[str], answer_type: str,
-                       deviation: str, choice_labels: list[str],
-                       ) -> tuple[C.AnswerSpec, str | None]:
-    """Возвращает (AnswerSpec, unsupported_reason|None)."""
+def _build_answer_spec(
+        right: list[str], answer_type: str, deviation: str,
+        choice_options: list[dict[str, Any]] | None = None,
+        ) -> tuple[C.AnswerSpec, str | None]:
+    """Возвращает (AnswerSpec, unsupported_reason|None).
+
+    ``choice_options`` — сериализованные варианты (без items):
+    label/index/text/asset_keys/correct. Правильный вариант
+    определяется сопоставлением текста варианта (или его label)
+    с <right>-ответами; в QUESTION-фазе варианты идут без пометки
+    правильного — соответствие живёт только в AnswerSpec.extra
+    (server-side, в RenderPlan не попадает)."""
     at = (answer_type or "").strip().lower()
     if at in {"", "text"}:
         return C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=tuple(right)), None
@@ -631,9 +717,33 @@ def _build_answer_spec(right: list[str], answer_type: str,
         return C.AnswerSpec(kind=C.AnswerKind.NUMERIC,
                             aliases=tuple(right), numeric=numeric), None
     if at == "select":
-        return C.AnswerSpec(kind=C.AnswerKind.CHOICE,
-                            aliases=tuple(right),
-                            choices=tuple(choice_labels)), None
+        right_norm = {_norm_txt(r) for r in right}
+        correct_labels: list[str] = []
+        serialized: list[dict[str, Any]] = []
+        for opt in choice_options or []:
+            is_correct = (_norm_txt(opt["text"]) in right_norm
+                          or _norm_txt(opt["label"]) in right_norm)
+            entry = {
+                "label": opt["label"],
+                "index": opt["index"],
+                "text": opt["text"],
+                "asset_keys": list(opt.get("asset_keys") or ()),
+                "correct": is_correct,
+            }
+            serialized.append(entry)
+            if is_correct:
+                correct_labels.append(opt["label"])
+        # choices = ПРАВИЛЬНЫЕ варианты (label), не все подряд:
+        # answer_display_text берёт choices[0] как reveal — он обязан
+        # быть корректным. Полный список вариантов — в extra
+        # ["choice_options"] (label/text/media/order/correct).
+        # Typed ChoiceOption model — отдельная поправка контракта
+        # (Agent 00), до неё этот формат стабилен.
+        return C.AnswerSpec(
+            kind=C.AnswerKind.CHOICE,
+            aliases=tuple(right),
+            choices=tuple(correct_labels),
+            extra={"choice_options": serialized}), None
     # point / client / unknown — невыразимо в text-окне V2.
     return C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=tuple(right)), (
         f"unsupported_answer_type:{answer_type.strip() or 'unknown'}")
@@ -666,6 +776,24 @@ class _Importer:
         self.media_files: dict[str, bytes] = {}
         self.warnings: list[str] = []
         self._file_hashes: dict[str, str] = {}
+        # P0.5: квоты/резервация и атомарный staging.
+        self._volume_reserved = 0
+        self._ram_bytes = 0
+        self.quota_bytes = int(os.getenv(
+            "QUIZ_SIQ_IMPORT_QUOTA_BYTES",
+            str(IMPORT_QUOTA_BYTES_DEFAULT)))
+        self.ram_limit = int(os.getenv(
+            "QUIZ_SIQ_MAX_MEDIA_RAM_BYTES",
+            str(MEDIA_RAM_LIMIT_BYTES_DEFAULT)))
+        self._staged: list[tuple[Path, str]] = []  # (stage_path, storage_rel)
+        self._stage_root: Path | None = None
+        if self.media_dir is not None:
+            self.media_dir.mkdir(parents=True, exist_ok=True)
+            # Изолированный каталог импорта ВНУТРИ media_dir —
+            # commit = os.replace на ту же файловую систему.
+            self._stage_root = (self.media_dir / ".qt2-staging"
+                                / self.digest[:16])
+            self._stage_root.mkdir(parents=True, exist_ok=True)
 
     # -- assets ---------------------------------------------------------
 
@@ -724,11 +852,16 @@ class _Importer:
                 code="missing_media", severity="error",
                 detail=req.ref, question_key=qkey))
             return key, "missing_media"
+        # Резервация места ДО распаковки: file_size известен из
+        # ZipInfo; при превышении квоты/диска импорт падает,
+        # частичных записей нет (staging ещё не тронут).
+        self._reserve(info.file_size)
         try:
             blob = self.zf.read(info)
         except Exception:
             blob = b""
         if not blob or len(blob) > _siq.MAX_FILE_BYTES:
+            self._volume_reserved -= int(info.file_size)
             self.assets.append(C.AssetManifestEntry(
                 key=key, kind=req.item_kind, source_ref=req.ref,
                 archive_path=arc, status=C.AssetStatus.MISSING))
@@ -737,6 +870,7 @@ class _Importer:
                 detail=req.ref, question_key=qkey))
             return key, "missing_media"
         if req.item_kind == C.ItemKind.IMAGE and not _siq._is_valid_image(blob):
+            self._volume_reserved -= int(info.file_size)
             self.assets.append(C.AssetManifestEntry(
                 key=key, kind=req.item_kind, source_ref=req.ref,
                 archive_path=arc, status=C.AssetStatus.REJECTED,
@@ -748,53 +882,177 @@ class _Importer:
                 code="invalid_media", severity="error",
                 detail=req.ref, question_key=qkey))
             return key, "missing_media"
-        sha = hashlib.sha256(blob).hexdigest()
-        rel = unquote(arc).replace("\\", "/")
-        storage_path = ""
+        return self._store_blob(req, arc, blob, qkey)
+
+    # -- storage / quota / atomic commit -------------------------------
+
+    def _reserve(self, size: int) -> None:
+        """Резервирует ``size`` байт квоты ДО чтения blob.
+        Квота — накопительная по импорту (не на файл)."""
+        self._volume_reserved += int(size)
+        if self._volume_reserved > self.quota_bytes:
+            raise SiqV2ImportError(
+                "import_quota_exceeded",
+                f"{self._volume_reserved}>{self.quota_bytes}")
         if self.media_dir is not None:
-            target = _siq._safe_join(self.media_dir, rel)
-            if target is None:
+            try:
+                free = shutil.disk_usage(self.media_dir).free
+            except OSError:
+                free = 0
+            # Свободное место минус уже зарезервированное.
+            if free - self._volume_reserved < 0:
+                raise SiqV2ImportError(
+                    "disk_space_low",
+                    f"free={free} reserved={self._volume_reserved}")
+
+    def _decoded_rel(self, arc: str) -> str:
+        """Единая нормализация storage-имени: URL-decode + '\\'->'/' +
+        NFC. Это ФАКТИЧЕСКИЙ распакованный путь (не archive_path)."""
+        import unicodedata
+        rel = unquote(arc.replace("\\", "/"))
+        return unicodedata.normalize("NFC", rel)
+
+    def _store_blob(self, req: _AssetReq, arc: str, blob: bytes,
+                    qkey: str) -> tuple[str | None, str | None]:
+        """Сохраняет проверенный blob и добавляет STORED-entry.
+
+        - ``archive_path`` — точное имя ZIP entry (raw, может быть
+          percent-encoded);
+        - ``storage_path`` — фактический распакованный путь
+          ``{digest[:16]}/{decoded rel}`` — digest-scope гарантирует,
+          что reimport не перезаписывает assets других ревизий;
+        - prepared storage path — отдельный результат Media Engine
+          (Agent 02), сюда не попадает.
+        """
+        sha = hashlib.sha256(blob).hexdigest()
+        rel_dec = self._decoded_rel(arc)
+        # Единая проверка безопасности декодированного пути — и для
+        # staging, и для media_files ключей (decoded '%2e%2e' —
+        # тоже traversal).
+        if (not rel_dec or rel_dec.startswith("/")
+                or "\\" in rel_dec
+                or ".." in PurePosixPath(rel_dec).parts):
+            self.assets.append(C.AssetManifestEntry(
+                key=req.key, kind=req.item_kind, source_ref=req.ref,
+                archive_path=arc, status=C.AssetStatus.REJECTED,
+                extra={"unsafe_path": True}))
+            self.issues.append(C.CompatIssue(
+                code="unsafe_media_path", severity="error",
+                detail=req.ref, question_key=qkey))
+            return req.key, "missing_media"
+        storage_rel = f"{self.digest[:16]}/{rel_dec}"
+        ext = Path(arc).suffix.lower()
+        if self.media_dir is not None and self._stage_root is not None:
+            # staging: tmp+os.replace внутри stage_root, финальный
+            # commit — в commit_media() после успешного импорта.
+            stage_path = _siq._safe_join(self._stage_root, rel_dec)
+            if stage_path is None:
                 self.assets.append(C.AssetManifestEntry(
-                    key=key, kind=req.item_kind, source_ref=req.ref,
+                    key=req.key, kind=req.item_kind, source_ref=req.ref,
                     archive_path=arc, status=C.AssetStatus.REJECTED,
                     extra={"unsafe_path": True}))
                 self.issues.append(C.CompatIssue(
                     code="unsafe_media_path", severity="error",
                     detail=req.ref, question_key=qkey))
-                return key, "missing_media"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(blob)
-            storage_path = rel
+                return req.key, "missing_media"
+            stage_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = stage_path.with_name(
+                stage_path.name + f".tmp-{os.getpid()}")
+            tmp.write_bytes(blob)
+            os.replace(tmp, stage_path)
+            self._staged.append((stage_path, storage_rel))
         else:
-            self.media_files[rel] = blob
-            storage_path = rel
-        self._check_declared_hash(rel, sha, qkey)
+            # bytes-API: bounded RAM.
+            self._ram_bytes += len(blob)
+            if self._ram_bytes > self.ram_limit:
+                raise SiqV2ImportError(
+                    "media_ram_limit",
+                    f"{self._ram_bytes}>{self.ram_limit}")
+            self.media_files[storage_rel] = blob
+        self._check_declared_hash(arc, rel_dec, sha, qkey)
         self.assets.append(C.AssetManifestEntry(
-            key=key, kind=req.item_kind, source_ref=req.ref,
-            archive_path=arc, storage_path=storage_path,
+            key=req.key, kind=req.item_kind, source_ref=req.ref,
+            archive_path=arc, storage_path=storage_rel,
             mime=_siq._MIME_BY_EXT.get(ext, "application/octet-stream"),
             size=len(blob), sha256=sha,
-            status=C.AssetStatus.STORED))
-        return key, None
+            status=C.AssetStatus.STORED,
+            extra={"prepared": False}))
+        return req.key, None
 
-    def _check_declared_hash(self, rel: str, sha: str,
+    def _check_declared_hash(self, arc: str, rel_dec: str, sha: str,
                              qkey: str) -> None:
-        declared = self._file_hashes.get(rel) or self._file_hashes.get(
-            rel.casefold())
+        """<files><file hash> v5: name может быть archive-путём
+        (raw/encoded) или decoded — проверяем все формы."""
+        candidates = {arc, rel_dec, unquote(arc)}
+        declared = ""
+        for cand in candidates:
+            declared = (self._file_hashes.get(cand)
+                        or self._file_hashes.get(cand.casefold()))
+            if declared:
+                break
         if declared and declared.upper() != sha.upper():
             self.issues.append(C.CompatIssue(
                 code="hash_mismatch", severity="warning",
-                detail=f"{rel}: declared {declared[:12]}… "
+                detail=f"{rel_dec}: declared {declared[:12]}… "
                        f"actual {sha[:12]}…",
                 question_key=qkey))
 
+    def commit_media(self) -> None:
+        """Atomic-ish commit: staged файлы -> финальные storage_path.
+        Вызывается только после успешной сборки PackageIR."""
+        if self.media_dir is None or not self._staged:
+            return
+        for stage_path, storage_rel in self._staged:
+            final = _siq._safe_join(self.media_dir, storage_rel)
+            if final is None:
+                raise SiqV2ImportError(
+                    "unsafe_media_path", storage_rel)
+            final.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(stage_path, final)
+        # подчистить опустевшие каталоги staging (root удаляем,
+        # если пуст — следующий импорт создаст заново).
+        if self._stage_root is not None:
+            for dirpath, dirnames, filenames in os.walk(
+                    self._stage_root, topdown=False):
+                for d in dirnames:
+                    p = Path(dirpath) / d
+                    try:
+                        p.rmdir()
+                    except OSError:
+                        pass
+            try:
+                self._stage_root.rmdir()
+                self._stage_root.parent.rmdir()
+            except OSError:
+                pass
+
+    def abort_media(self) -> None:
+        """Cleanup при ошибке/cancellation: удаляем ТОЛЬКО staging-
+        каталог этого импорта (уникален по digest)."""
+        if self._stage_root is None:
+            return
+        shutil.rmtree(self._stage_root, ignore_errors=True)
+        try:
+            self._stage_root.parent.rmdir()
+        except OSError:
+            pass
+
     # -- content items ---------------------------------------------------
+
+    _UNSUPPORTED_ITEM_FLAGS = (
+        "unknown_atom", "unknown_item_type", "unknown_placement",
+        "media_item_without_ref", "empty_media_item", "text_item_is_ref",
+    )
 
     def _build_items(self, specs: list[_ItemSpec],
                      qkey: str, media_counter: list[int]
-                     ) -> tuple[tuple[C.ContentItem, ...], str | None]:
+                     ) -> tuple[tuple[C.ContentItem, ...],
+                                list[str]]:
+        """-> (items, problems). problems — exclude-reasons
+        (``missing_media``/``external_media``) ИЛИ unsupported-reasons
+        с точным кодом (``unknown_item_type:x`` и т.п.)."""
         items: list[C.ContentItem] = []
-        exclude: str | None = None
+        problems: list[str] = []
         for spec in specs:
             asset_key = None
             value = spec.value
@@ -811,22 +1069,40 @@ class _Importer:
                     or bool(spec.extra.get("external_url"))
                     or _is_external(spec.value))
                 asset_key, reason = self._register_asset(req, qkey)
-                if reason and exclude is None:
-                    exclude = reason
+                if reason and reason not in problems:
+                    problems.append(reason)
+            # fail-closed: неизвестная семантика item/atom — точный
+            # compatibility reason, вопрос не может остаться active.
+            for flag in self._UNSUPPORTED_ITEM_FLAGS:
+                if flag in spec.extra:
+                    detail = spec.extra.get(flag)
+                    if flag == "unknown_atom":
+                        reason = (f"unknown_atom_type:"
+                                  f"{spec.extra.get('atom_type', '?')}")
+                    elif flag == "unknown_item_type":
+                        reason = f"unknown_item_type:{detail}"
+                    elif flag == "unknown_placement":
+                        reason = f"unknown_placement:{detail}"
+                    else:
+                        reason = flag
+                    if reason not in problems:
+                        problems.append(reason)
+            if "invalid_duration" in spec.extra:
+                self.issues.append(C.CompatIssue(
+                    code="invalid_duration", severity="warning",
+                    detail=f"{spec.extra['invalid_duration']}",
+                    question_key=qkey))
             placement = spec.placement or (
                 C.Placement.BACKGROUND
                 if spec.kind == C.ItemKind.AUDIO else C.Placement.SCREEN)
             item_extra = dict(spec.extra)
-            if spec.extra.get("unknown_atom"):
-                item_extra.setdefault("diagnostics",
-                                      "unknown_atom_type")
             items.append(C.ContentItem(
                 kind=spec.kind, value=value, asset_key=asset_key,
                 duration_ms=spec.duration_ms, placement=placement,
                 wait_for_finish=spec.wait_for_finish,
                 parallel_group=spec.parallel_group,
                 extra=item_extra))
-        return tuple(items), exclude
+        return tuple(items), problems
 
 
 # ------------------------------------------------------------- questions
@@ -851,6 +1127,7 @@ def _parse_v5_question(qelem: Any) -> dict[str, Any]:
         "answer_type": "",
         "deviation": "",
         "choice_labels": [],
+        "choice_options": [],
         "has_script": _first(qelem, "script") is not None,
         "script_xml": "",
         "type_el": None,
@@ -885,7 +1162,22 @@ def _parse_v5_question(qelem: Any) -> dict[str, Any]:
             elif pname == "answerdeviation":
                 out["deviation"] = _param_simple(p)
             elif pname == "answeroptions" and ptype == "group":
-                out["choice_labels"] = _answer_options(p)
+                out["choice_options"] = _choice_options(p)
+                out["choice_labels"] = [o["label"]
+                                        for o in out["choice_options"]]
+    # Варианты choice — часть QUESTION-контента: все пункты попадают в
+    # QUESTION RenderPlan БЕЗ пометки правильного (correct живёт
+    # только в AnswerSpec.extra — server-side).
+    for opt in out["choice_options"]:
+        for spec in opt["items"]:
+            tagged = _ItemSpec(
+                kind=spec.kind, value=spec.value, is_ref=spec.is_ref,
+                duration_ms=spec.duration_ms, placement=spec.placement,
+                wait_for_finish=spec.wait_for_finish,
+                parallel_group=spec.parallel_group,
+                extra={**spec.extra, "choice_option": opt["label"],
+                       "choice_index": opt["index"]})
+            out["q_specs"].append(tagged)
     type_el = _first(qelem, "type")
     if type_el is not None:
         out["type_el"] = {
@@ -915,11 +1207,26 @@ def _import_open_zip(zf: zipfile.ZipFile,
                      digest: str, zip_size: int,
                      source_name: str,
                      media_dir: str | Path | None) -> SiqV2ImportResult:
+    """Обёртка: создаёт _Importer, при любой ошибке/cancellation
+    чистит staging-каталог (P0.5 cleanup)."""
     imp = _Importer(zf, safe, digest, source_name, media_dir)
     if imp.index._ambiguous_norms:
         imp.warnings.append(
             f"ambiguous_archive_entries:"
             f"{len(imp.index._ambiguous_norms)}")
+    try:
+        return _import_body(imp, zf, safe, digest=digest,
+                            source_name=source_name)
+    except BaseException:
+        imp.abort_media()
+        raise
+
+
+def _import_body(imp: "_Importer",
+                 zf: zipfile.ZipFile,
+                 safe: dict[str, zipfile.ZipInfo], *,
+                 digest: str, source_name: str
+                 ) -> SiqV2ImportResult:
     content_name = None
     for cand in ("content.xml", "Content.xml", "CONTENT.XML"):
         if cand in safe:
@@ -1017,38 +1324,23 @@ def _import_open_zip(zf: zipfile.ZipFile,
             info = safe.get(arc)
             blob = b""
             if info is not None:
+                imp._reserve(info.file_size)
                 try:
                     blob = zf.read(info)
                 except Exception:
                     blob = b""
+            if not blob and info is not None:
+                imp._volume_reserved -= int(info.file_size)
             if blob:
-                sha = hashlib.sha256(blob).hexdigest()
-                rel = unquote(arc).replace("\\", "/")
-                target = None
-                if imp.media_dir is not None:
-                    target = _siq._safe_join(imp.media_dir, rel)
-                    if target is None:
-                        imp.issues.append(C.CompatIssue(
-                            code="unsafe_media_path",
-                            severity="error",
-                            detail=f"logo:{ref}"))
-                if imp.media_dir is None or target is not None:
-                    if imp.media_dir is not None:
-                        target.parent.mkdir(parents=True,
-                                            exist_ok=True)
-                        target.write_bytes(blob)
-                    else:
-                        imp.media_files[rel] = blob
-                    imp.assets.append(C.AssetManifestEntry(
-                        key=key, kind=C.ItemKind.IMAGE,
-                        source_ref=ref, archive_path=arc,
-                        storage_path=rel,
-                        mime=_siq._MIME_BY_EXT.get(
-                            Path(arc).suffix.lower(),
-                            "application/octet-stream"),
-                        size=len(blob), sha256=sha,
-                        status=C.AssetStatus.STORED))
+                req = _AssetReq(key=key, item_kind=C.ItemKind.IMAGE,
+                                ref=ref, is_ref=True)
+                stored_key, reason = imp._store_blob(req, arc, blob, "")
+                if stored_key and reason is None:
                     logo_key = key
+                else:
+                    imp.issues.append(C.CompatIssue(
+                        code="missing_media", severity="warning",
+                        detail=f"logo:{ref}"))
             else:
                 imp.issues.append(C.CompatIssue(
                     code="missing_media", severity="warning",
@@ -1093,6 +1385,7 @@ def _import_open_zip(zf: zipfile.ZipFile,
             answer_type = parsed["answer_type"]
             deviation = parsed["deviation"]
             choice_labels = parsed["choice_labels"]
+            choice_options = parsed["choice_options"]
             has_script = parsed["has_script"]
             script_xml = parsed["script_xml"]
             type_el = parsed["type_el"]
@@ -1106,6 +1399,7 @@ def _import_open_zip(zf: zipfile.ZipFile,
             answer_type = ""
             deviation = ""
             choice_labels = []
+            choice_options = []
             has_script = _first(qelem, "script") is not None
             script_xml = ""
             type_el = None
@@ -1129,10 +1423,43 @@ def _import_open_zip(zf: zipfile.ZipFile,
             qelem, ancestors(qelem), g_authors, g_sources)
 
         media_counter = [0]
-        q_items, q_excl = imp._build_items(
+        q_items, q_problems = imp._build_items(
             q_specs, qkey, media_counter)
-        a_items, a_excl = imp._build_items(
-            a_specs, qkey, media_counter)
+
+        # choice options: asset_keys уже известны после _build_items.
+        serialized_options: list[dict[str, Any]] = []
+        for opt in choice_options:
+            keys = tuple(
+                it.asset_key for it in q_items
+                if it.extra.get("choice_index") == opt["index"]
+                and it.asset_key)
+            serialized_options.append({
+                "label": opt["label"], "index": opt["index"],
+                "text": opt["text"], "asset_keys": list(keys)})
+
+        a_specs_eff = list(a_specs)
+        # P0.1: вопрос с right-ответами, но без answer-scenario
+        # контента всё равно обязан иметь ANSWER-фазу — synth
+        # placeholder с canonical reveal-текстом (post-close only).
+        answer_spec_tmp, _ = _build_answer_spec(
+            right, answer_type, deviation,
+            choice_options=serialized_options)
+        if right and not a_specs_eff:
+            try:
+                reveal = C.answer_display_text(answer_spec_tmp)
+            except Exception:
+                reveal = ""
+            if not reveal:
+                reveal = right[0]
+            a_specs_eff.append(_ItemSpec(
+                kind=C.ItemKind.TEXT, value=reveal,
+                extra={"synthetic_answer_reveal": True}))
+        a_items, a_problems = imp._build_items(
+            a_specs_eff, qkey, media_counter)
+
+        answer_spec, ans_unsupported = _build_answer_spec(
+            right, answer_type, deviation,
+            choice_options=serialized_options)
 
         phases: list[C.Phase] = []
         if q_items:
@@ -1141,15 +1468,9 @@ def _import_open_zip(zf: zipfile.ZipFile,
         if a_items:
             phases.append(C.Phase(kind=C.PhaseKind.ANSWER,
                                   items=a_items))
-        if showman:
-            phases.append(C.Phase(
-                kind=C.PhaseKind.EXPLANATION,
-                items=(C.ContentItem(
-                    kind=C.ItemKind.TEXT, value=showman,
-                    placement=C.Placement.REPLIC),)))
-
-        answer_spec, ans_unsupported = _build_answer_spec(
-            right, answer_type, deviation, choice_labels)
+        # P0.6: showman_comments — ТОЛЬКО серверные метаданные
+        # (QuestionIR.showman_comments). Автоматической публичной
+        # EXPLANATION-фазы из них НЕ создаём.
 
         cost = _question_cost(qelem)
         price_attr = _attr(qelem, "price")
@@ -1157,7 +1478,6 @@ def _import_open_zip(zf: zipfile.ZipFile,
         diagnostics: list[str] = []
         status = "active"
         reasons: list[str] = []
-        qkey_issues_before = len(imp.issues)
 
         # --- классификация -------------------------------------
         if cost == -1:
@@ -1186,28 +1506,36 @@ def _import_open_zip(zf: zipfile.ZipFile,
                 status = "excluded"
             reasons.append("no_right_answer")
             diagnostics.append("no right answers")
-        if not q_items and not a_items:
+        # P0.3/0.1: без полноценной QUESTION-фазы вопрос не playable.
+        if not q_items:
             if status == "active":
                 status = "excluded"
-            reasons.append("empty_question")
-            diagnostics.append("no question/answer content")
-        for r in (q_excl, a_excl):
-            if r:
-                if status == "active":
-                    status = "excluded"
-                if r not in reasons:
-                    reasons.append(r)
-        # media-only / text diagnostics
+            reasons.append("no_question_phase")
+            diagnostics.append("no question content items")
+        # problems: exclude-reasons vs unsupported-reasons.
+        _EXCLUDE_REASONS = {"missing_media", "external_media"}
+        for r in q_problems + a_problems:
+            if r in reasons:
+                continue
+            reasons.append(r)
+            if status == "active":
+                status = ("excluded" if r in _EXCLUDE_REASONS
+                          else "unsupported")
+            if r not in _EXCLUDE_REASONS:
+                diagnostics.append(f"unsupported content: {r}")
+        # media-only / text diagnostics — только QUESTION-фаза:
+        # synth answer-reveal не должен маскировать media-only вопрос.
         has_text = any(i.kind == C.ItemKind.TEXT and i.value.strip()
-                       for p in phases for i in p.items)
-        has_media = any(i.kind != C.ItemKind.TEXT
-                        for p in phases for i in p.items)
+                       for i in q_items)
+        has_media = any(i.kind != C.ItemKind.TEXT for i in q_items)
         if has_media and not has_text:
             diagnostics.append("media_only_question")
         if answer_type and answer_type.lower() == "select":
             diagnostics.append("choice_answer_type")
             if not choice_labels:
                 diagnostics.append("select_without_options")
+        elif choice_options:
+            diagnostics.append("choice_options_without_select")
         if answer_type and answer_type.lower() == "number":
             diagnostics.append("numeric_answer_type")
         if cost is None and any(
@@ -1417,6 +1745,8 @@ def _import_open_zip(zf: zipfile.ZipFile,
         status = C.CompatStatus.PARTIAL
     report = C.CompatReport(status=status, issues=tuple(imp.issues))
 
+    # P0.5: commit staged media только после успешной сборки IR.
+    imp.commit_media()
     return SiqV2ImportResult(
         package=pack, assets=tuple(imp.assets), report=report,
         media_files=imp.media_files, source_name=source_name)

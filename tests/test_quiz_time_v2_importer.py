@@ -142,8 +142,10 @@ def test_v5_hierarchy_phases_and_answers():
     assert q1.question_type == ""
     assert q1.cost == 100
     kinds = [p.kind for p in q1.phases]
-    assert kinds == [C.PhaseKind.QUESTION, C.PhaseKind.ANSWER,
-                     C.PhaseKind.EXPLANATION]
+    # P0.6: EXPLANATION-фазы из showmanComments НЕТ — это серверные
+    # метаданные, не публичный контент.
+    assert kinds == [C.PhaseKind.QUESTION, C.PhaseKind.ANSWER]
+    assert q1.showman_comments == "пояснение ведущего"
     qitems = q1.phase(C.PhaseKind.QUESTION).items
     assert len(qitems) == 3
     assert qitems[0].kind == C.ItemKind.TEXT
@@ -163,10 +165,9 @@ def test_v5_hierarchy_phases_and_answers():
     aitems = q1.phase(C.PhaseKind.ANSWER).items
     assert len(aitems) == 1
     assert aitems[0].asset_key == "pkg1#1/media/3"
-    # EXPLANATION — showmanComments как replic
-    eitems = q1.phase(C.PhaseKind.EXPLANATION).items
-    assert eitems[0].value == "пояснение ведущего"
-    assert eitems[0].placement == C.Placement.REPLIC
+    # showmanComments — только metadata, публичной EXPLANATION-фазы нет
+    assert q1.phase(C.PhaseKind.EXPLANATION) is None
+    assert q1.showman_comments == "пояснение ведущего"
     # aliases — альтернативы, НЕ composite
     assert q1.answer.kind == C.AnswerKind.ALIASES
     assert q1.answer.aliases == ("Париж", "Paris")
@@ -196,8 +197,11 @@ def test_v5_hierarchy_phases_and_answers():
 
 def test_v5_media_files_returned():
     res = import_siq_v2(_v5_pack())
-    assert "Images/paris.png" in res.media_files
-    assert res.media_files["Images/paris.png"] == _png()
+    # storage_path = {digest[:16]}/{decoded rel} — digest-scope
+    # защищает assets других ревизий от перезаписи.
+    keys = [k for k in res.media_files if k.endswith("Images/paris.png")]
+    assert len(keys) == 1
+    assert res.media_files[keys[0]] == _png()
 
 
 # ------------------------------------------------------------------ v4 core
@@ -320,8 +324,20 @@ def test_select_answer_type_choice():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.answer.kind == C.AnswerKind.CHOICE
-    assert q.answer.choices == ("A", "B")
+    # choices = ПРАВИЛЬНЫЕ варианты (label), reveal корректен.
+    assert q.answer.choices == ("A",)
     assert q.answer.aliases == ("A",)
+    # полный typed список вариантов — в extra, с correct-маппингом.
+    opts = q.answer.extra["choice_options"]
+    assert [o["label"] for o in opts] == ["A", "B"]
+    assert [o["index"] for o in opts] == [0, 1]
+    assert opts[0]["text"] == "Раз" and opts[1]["text"] == "Два"
+    assert opts[0]["correct"] is True and opts[1]["correct"] is False
+    # варианты попадают в QUESTION RenderPlan без пометки правильного
+    qitems = q.phase(C.PhaseKind.QUESTION).items
+    opt_items = [i for i in qitems if i.extra.get("choice_option")]
+    assert [i.extra["choice_option"] for i in opt_items] == ["A", "B"]
+    assert all("correct" not in i.extra for i in opt_items)
     assert q.status == "active"
 
 
@@ -367,9 +383,10 @@ def test_cyrillic_percent_encoded_names():
     asset = next(a for a in res.assets
                  if a.key == img.asset_key)
     # archive_path — реальное имя в zip (percent-encoded),
-    # storage_path — декодированное каноническое имя.
+    # storage_path — {digest[:16]}/ + декодированное каноническое имя.
+    digest16 = res.package.source_digest[:16]
     assert asset.archive_path == fname.replace("\\", "/")
-    assert asset.storage_path == "Images/Мииила.JPG"
+    assert asset.storage_path == f"{digest16}/Images/Мииила.JPG"
     assert asset.status == C.AssetStatus.STORED
 
 
@@ -584,8 +601,190 @@ def test_file_import_with_media_dir(tmp_path):
     media_dir = tmp_path / "media"
     res = import_siq_v2_file(siq, media_dir=media_dir)
     assert res.media_files == {}
-    assert (media_dir / "Images" / "paris.png").exists()
+    # storage_path = {digest[:16]}/Images/paris.png; staging очищен.
+    digest16 = res.package.source_digest[:16]
+    expected = media_dir / digest16 / "Images" / "paris.png"
+    assert expected.exists()
+    assert not (media_dir / ".qt2-staging" / digest16).exists() \
+        or not any((media_dir / ".qt2-staging" / digest16)
+                   .rglob("*.png"))
     img_asset = next(a for a in res.assets
                      if a.archive_path == "Images/paris.png")
-    assert img_asset.storage_path == "Images/paris.png"
+    assert img_asset.storage_path == f"{digest16}/Images/paris.png"
     assert img_asset.status == C.AssetStatus.STORED
+    assert img_asset.extra.get("prepared") is False
+
+
+# ============================================================ review P0.x
+
+def _simple_v4(qinner: str, right: str = "<answer>a</answer>") -> bytes:
+    return _zip_bytes({"content.xml": f"""<?xml version="1.0"?>
+<package version="4" name="P"><round name="R"><theme name="T">
+<question type="text"><scenario>{qinner}</scenario>
+<right>{right}</right></question>
+</theme></round></package>"""})
+
+
+def test_p01_answer_phase_without_answer_content():
+    """Обычный текстовый вопрос без answer-scenario: ANSWER-фаза
+    синтезируется, RenderPlan QUESTION+ANSWER строятся."""
+    res = import_siq_v2(_simple_v4("<atom type='text'>Столица?</atom>"))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    kinds = [p.kind for p in q.phases]
+    assert kinds == [C.PhaseKind.QUESTION, C.PhaseKind.ANSWER]
+    aitems = q.phase(C.PhaseKind.ANSWER).items
+    assert len(aitems) == 1
+    assert aitems[0].extra.get("synthetic_answer_reveal") is True
+    # RenderPlan coverage: оба плана публичны и без missing_phase.
+    qp = C.build_render_plan(q, C.PhaseKind.QUESTION)
+    ap = C.build_render_plan(q, C.PhaseKind.ANSWER)
+    assert C.plan_is_public(qp) and C.plan_is_public(ap)
+    assert ap.reveal is not None and ap.reveal.display_text
+
+
+def test_p01_media_only_question_answer_coverage():
+    """Media-only вопрос: ANSWER RenderPlan тоже доступен."""
+    xml = """<?xml version="1.0"?>
+<package version="4" name="P"><round name="R"><theme name="T">
+<question type="text"><scenario>
+<atom type="image">@Images/x.png</atom>
+</scenario><right><answer>x</answer></right></question>
+</theme></round></package>"""
+    res = import_siq_v2(_zip_bytes({
+        "content.xml": xml, "Images/x.png": _png()}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    assert "media_only_question" in q.diagnostics
+    ap = C.build_render_plan(q, C.PhaseKind.ANSWER)
+    assert ap.phase == C.PhaseKind.ANSWER
+
+
+def test_p02_choice_options_with_media():
+    """Выбор: правильный вариант B с картинкой, неправильный A.
+    Варианты в QUESTION-плане без correct-метки; медиа варианта
+    резолвится в asset_key и попадает в choice_options."""
+    xml = _v5_answer_xml(
+        _q_param() +
+        '<param name="answerType">select</param>'
+        '<param name="answerOptions" type="group">'
+        '<param name="A" type="content">'
+        '<item type="text">Вариант А</item></param>'
+        '<param name="B" type="content">'
+        '<item type="text">Вариант Б</item>'
+        '<item type="image" isRef="True">@Images/b.png</item></param>'
+        '</param>',
+        right="<answer>Вариант Б</answer>")
+    res = import_siq_v2(_zip_bytes({
+        "content.xml": xml, "Images/b.png": _png()}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    assert q.answer.kind == C.AnswerKind.CHOICE
+    # choices = правильные label -> reveal = "B" (корректно).
+    assert q.answer.choices == ("B",)
+    opts = q.answer.extra["choice_options"]
+    assert [o["label"] for o in opts] == ["A", "B"]
+    assert opts[0]["correct"] is False
+    assert opts[1]["correct"] is True
+    assert len(opts[1]["asset_keys"]) == 1
+    # image варианта B — ContentItem QUESTION-фазы с asset_key,
+    # без пометки правильного.
+    b_items = [i for i in q.phase(C.PhaseKind.QUESTION).items
+               if i.extra.get("choice_option") == "B"]
+    assert any(i.kind == C.ItemKind.IMAGE and i.asset_key
+               for i in b_items)
+    assert all("correct" not in i.extra for i in b_items)
+
+
+def test_p03_fail_closed_unknown_semantics():
+    """Неизвестные atom/item types, placement, media без ref,
+    вопрос без QUESTION-фазы — точные reasons, не silent text."""
+    # v4 unknown atom type
+    res = import_siq_v2(_simple_v4(
+        "<atom type='text'>Q?</atom><atom type='hologram'>x</atom>"))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert "unknown_atom_type:hologram" in (q.exclude_reason or "")
+    # v5 unknown item type
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="hologram">Q?</item></param>')
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert "unknown_item_type:hologram" in (q.exclude_reason or "")
+    # invalid placement
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="text" placement="sideways">Q?</item></param>')
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert "unknown_placement:sideways" in (q.exclude_reason or "")
+    # media item без isRef
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="image">pic.png</item></param>')
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert "media_item_without_ref" in (q.exclude_reason or "")
+    # invalid duration -> warning issue, вопрос остаётся active
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="text" duration="abc">Q?</item></param>')
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    assert any(i.code == "invalid_duration"
+               for i in res.report.issues)
+    # вопрос только с answer-контентом, без question -> excluded
+    xml = """<?xml version="1.0"?>
+<package version="5" name="P"><rounds><round name="R"><themes>
+<theme name="T"><questions><question price="1"><params>
+<param name="answer" type="content">
+<item type="text">only answer</item></param>
+</params><right><answer>a</answer></right></question>
+</questions></theme></themes></round></rounds></package>"""
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "excluded"
+    assert "no_question_phase" in (q.exclude_reason or "")
+
+
+def test_p05_quota_and_no_revision_overwrite(tmp_path, monkeypatch):
+    """Квота импорта + digest-scope: разные пакеты с одинаковыми
+    именами медиа не перезаписывают друг друга."""
+    monkeypatch.setenv("QUIZ_SIQ_IMPORT_QUOTA_BYTES", "10")
+    siq = tmp_path / "q.siq"
+    siq.write_bytes(_v5_pack())
+    media_dir = tmp_path / "media"
+    with pytest.raises(SiqV2ImportError, match="import_quota_exceeded"):
+        import_siq_v2_file(siq, media_dir=media_dir)
+    monkeypatch.delenv("QUIZ_SIQ_IMPORT_QUOTA_BYTES")
+    # staging не должен остаться после ошибки.
+    leftovers = list(media_dir.rglob("*.png")) if media_dir.exists() else []
+    assert leftovers == []
+    # два разных пакета, одно имя медиа -> разные digest-каталоги.
+    p1 = _zip_bytes({"content.xml": _V5_XML.replace("pkg1", "pa"),
+                     "Images/paris.png": _png()})
+    p2 = _zip_bytes({"content.xml": _V5_XML.replace("pkg1", "pb"),
+                     "Images/paris.png": _png()})
+    r1 = import_siq_v2(p1)
+    r2 = import_siq_v2(p2)
+    s1 = {a.storage_path for a in r1.assets if a.archive_path}
+    s2 = {a.storage_path for a in r2.assets if a.archive_path}
+    assert s1.isdisjoint(s2)
+
+
+def test_p06_showman_never_in_render_plans():
+    """showman_comments — серверные метаданные: не попадают ни в
+    одну публичную фазу/RenderPlan."""
+    res = import_siq_v2(_v5_pack())
+    q = list(res.package.iter_questions())[0]
+    assert q.showman_comments == "пояснение ведущего"
+    for kind in (C.PhaseKind.QUESTION, C.PhaseKind.ANSWER):
+        plan = C.build_render_plan(q, kind)
+        blob = str(plan.to_public_dict())
+        assert "пояснение ведущего" not in blob
+        assert C.plan_is_public(plan)
