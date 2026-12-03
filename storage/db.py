@@ -1203,6 +1203,19 @@ async def init_db() -> None:
             )
         """)
 
+        # Идемпотентность финансовых операций (bank/rob hotfix):
+        # DDL дедуп-таблиц выполняется один раз при старте —
+        # в транзакциях самих операций DDL не выполняется.
+        try:
+            from storage.user_balance_store import UserBalanceStore
+            from storage.user_bank_store import UserBankStore
+            await conn.execute(UserBalanceStore._BALANCE_OPS_DDL)
+            await conn.execute(UserBankStore._BANK_OPS_DDL)
+        except Exception as e:
+            logger.error(f"Error ensuring ops idempotency schema: {e}",
+                         exc_info=True)
+            raise
+
         # Squad Hub 2.0: команды, приглашения, заявки, LFG, аудит
         try:
             from storage.squad_schema import ensure_squad_schema
