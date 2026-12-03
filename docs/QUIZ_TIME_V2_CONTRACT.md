@@ -76,7 +76,9 @@ Discord-чата. Не merge/deploy в production. Никаких изменен
   `params` сохраняется в `QuestionIR.extra["params"]`.
 - **Ответы** (`AnswerSpec`, серверное): `kind ∈ {aliases, composite,
   choice, numeric}`; `aliases`, `composite` (упорядоченные части),
-  `choices`, `NumericRule{minimum,maximum,step,tolerance,unit}`,
+  `choices` — typed `Choice{id,text,correct,asset_key}` (reveal
+  читает `correct=True`, не позицию; без метки — `empty_answer_reveal`),
+  `NumericRule{minimum,maximum,step,tolerance,unit}`,
   `case_sensitive`, `extra`.
 - **Неизвестные поля**: все `from_dict` сливают неизвестные ключи в
   `extra` (`_extra_from`). Семантика не выдумывается.
@@ -91,8 +93,11 @@ Discord-чата. Не merge/deploy в production. Никаких изменен
   **Фазовый leak guard** (структурная изоляция, не substring):
   `reveal` существует только у ANSWER-фазы — post-close план обязан
   содержать правильный ответ (`answer_display_text`); QUESTION и
-  EXPLANATION всегда имеют `reveal=None`. Совпадение текста вопроса
-  с alias — не утечка: легитимный контент не исключается. Защита:
+  EXPLANATION всегда имеют `reveal=None`. ANSWER-фаза обязательна
+  post-close **даже без answer-scenario**: отсутствующая ANSWER-фаза
+  даёт reveal-only шаг (`items=()`, `extra.reveal_only=True`), а не
+  `missing_phase`. Совпадение текста вопроса с alias — не утечка:
+  легитимный контент не исключается. Защита:
   `_assert_public_invariants` + `plan_is_public` (тесты).
 - **PublishReceipt**: multi-message подтверждение публикации шага —
   `messages: tuple[PublishMessage]` (текст + attachments и т.п.),
@@ -116,8 +121,10 @@ Legacy `quiz_*` таблицы не меняются. V2-слой (`V2_DDL`):
   digest создаёт новую ревизию** без удаления истории.
   **Ревизии не обновляются и не удаляются** — rollback = repin.
 - `quiz_v2_assets` — строки манифеста на ревизию (key, kind,
-  source_ref, archive_path, storage_path, mime, size, sha256, status
-  `pending|stored|missing|rejected`), пишутся в той же транзакции.
+  source_ref, archive_path, storage_path, prepared_path, mime, size,
+  sha256, status `pending|stored|missing|rejected`), пишутся в той же
+  транзакции. Path contract — §8.8 (source_ref/archive_path —
+  importer; storage_path/prepared_path — Media Engine).
 - `quiz_v2_session_revisions` — **multi-pack immutable pin**:
   `(session_id, pack_id) → revision_id`; сессия с несколькими
   пакетами имеет отдельный pin на каждый. `quiz_sessions.v2_revision_id`
@@ -192,13 +199,25 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
 3. **Confirm**: `PublishReceipt` → `publish_journal` (first-receipt-
    wins, все `message_ids`) + `publish_events → published` +
    `save_playback`.
-4. **Failure**: `failed`/`unknown` в events + `last_error`; `unknown`
-   (send ушёл, receipt потерян) — recovery (06) сверяет журнал и
-   помечает `published` только при подтверждённых message_ids,
-   иначе безопасный retry с тем же idempotency_key.
-5. **Crash-окно**: состояние `sending` при рестарте = `unknown` →
-   reconciliation до любой повторной отправки. Дублей сообщений
-   не бывает: claim-гарантия UNIQUE key.
+4. **Failure**: `failed`/`unknown` в events + `last_error`.
+   **Exactly-once Discord delivery НЕ гарантируется**: UNIQUE
+   `idempotency_key` + CAS claim предотвращают лишь конкурентную
+   повторную *отправку*, но не доставку после crash/HTTP timeout —
+   сообщение могло уйти, а receipt потерян.
+5. **Crash-окно / reconciliation**: `sending`/`unknown` при рестарте
+   → reconciliation ДО любой повторной отправки. `unknown`/`sending`
+   без достоверного подтверждения отсутствия сообщения **нельзя
+   автоматически resend** — только reconcile: recovery (06) сверяет
+   `publish_journal.message_ids` и состояние Discord; `published`
+   ставится лишь при подтверждённых `message_ids`.
+   **Partial success**: receipts хранятся **per-message**
+   (`PublishReceipt.messages[]` → `message_ids` JSONB) — частично
+   опубликованный шаг фиксирует уже полученные `message_id`, а не
+   теряет их. Если reconciliation невозможен (не удалось достоверно
+   установить, какие сообщения дошли) — **безопасный abort с
+   cleanup**: шаг/раунд помечается `failed`/`cancelled`, частичные
+   сообщения удаляются или помечаются, playback не продолжается.
+   Автоматический безусловный retry multi-message шага запрещён.
 6. `payload_digest` в events — защита от подмены payload между
    intent и confirm.
 - **Cancellation/cleanup**: `PlaybackCancelled` → обязательный cleanup:
@@ -342,22 +361,48 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
    `quiz_v2_publish_journal` (подтверждённые receipts). Слияние
    запрещено; единый publication/recovery контракт — §5.1.
 6. **Canonical import pipeline** — единственный основной путь
-   миграции пакетов:
+   миграции пакетов, **обязателен и для Agent 06**:
    `Original SIQ → Universal Importer (Agent 01) → Typed IR →
    Media Engine (Agent 02) → immutable revision → preflight (07) →
-   playable`. Legacy-адаптер Agent 06 (`recovery.py`, SiqPack→IR
+   playable`. Reimport-оркестрация Agent 06 вызывает importer 01 как
+   canonical path; legacy-адаптер (`recovery.py`, SiqPack→IR
    migration-quality) — **не основной путь**: он консервативен и
-   теряет семантику SIGame; используется только как fallback/
-   recovery для пакетов, которые importer 01 ещё не покрывает.
-   Полноценная семантика SIGame сохраняется только через importer 01.
-7. **Round-start serialization & revision repin — единый механизм**:
-   сериализация старта раунда и pin/repin ревизий выполняются
-   **только через `QuizTimeV2Store`** (Agent 06):
-   `pin_session_revision`/`repin_session_revision` для revision
-   mapping; advisory-lock (`pg_advisory_xact_lock`, как в
-   `record_answer`/`begin_round_close`) внутри store-методов для
-   round-start. Агентам 03/04 **запрещено** реализовывать собственные
-   lock/repin механизмы — только вызовы store API.
+   теряет семантику SIGame; только fallback/recovery для пакетов,
+   которые importer 01 ещё не покрывает. Новых параллельных
+   реализаций импорта не создавать.
+7. **Сериализация — два уровня locks, фиксированный порядок**
+   (все locks только через `QuizTimeV2Store`, Agent 06):
+   - **Session-level** `pg_advisory_xact_lock(hashtext('quiz_v2_session'),
+     hashtext(session_id))` — для revision pin/repin, round creation,
+     active playback binding. Round-ID lock недостаточен: repin vs
+     new round start — разные ресурсы, гонка возможна.
+   - **Round-level** `pg_advisory_xact_lock(hashtext('quiz_round'),
+     hashtext(round_id))` — сохраняется для answer/close операций
+     (существующий контракт `record_answer`/`begin_round_close`).
+   - **Порядок захвата фиксирован: session → round.** Обратный
+     порядок запрещён (deadlock). Store-методы, трогающие оба
+     ресурса, обязаны брать session-lock первым; методы только
+     round-scope берут только round-lock.
+   - pin/repin — только `pin_session_revision`/
+     `repin_session_revision`; round creation и playback binding —
+     store-методы под session-lock. Агентам 03/04 **запрещено**
+     реализовывать собственные lock/repin механизмы.
+8. **Contract fixes по ревью PR #94 (ратифицированы, additive)**:
+   - ANSWER-фаза обязательна post-close **независимо от наличия
+     answer-scenario/медиа**: `build_render_plan` для вопроса без
+     ANSWER-фазы строит reveal-only шаг (`items=()`, `steps_total=1`,
+     `extra.reveal_only=True`). QUESTION/EXPLANATION по-прежнему
+     требуют явной фазы.
+   - `AnswerSpec.choices` — typed `Choice{id,text,correct,asset_key}`:
+     `answer_display_text` возвращает текст варианта с `correct=True`,
+     а не `choices[0]`; без корректной метки — пустой reveal →
+     `empty_answer_reveal` (честный отказ, не угадывание).
+   - `AssetManifestEntry` — единый path contract для Agents 01/02/06:
+     `source_ref` (как в SIQ, importer, иммутабельно) /
+     `archive_path` (нормализованный путь в архиве, importer) /
+     `storage_path` (оригинал в media_dir, Agent 02, не удаляется) /
+     `prepared_path` (производный файл, Agent 02, LRU-cleanable;
+     пусто = используется `storage_path`).
 
 Открытых блокеров для старта Agents 01–06 нет; оставшиеся риски —
 в §9 (smoke только после реального прогона Agent 07).

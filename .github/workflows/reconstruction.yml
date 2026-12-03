@@ -2,7 +2,9 @@ name: r!z3 reconstruction checks
 
 on:
   pull_request:
-    branches: [feat/classic-riz3-cv2]
+    branches:
+      - feat/classic-riz3-cv2
+      - integration/quiz-time-v2
   workflow_dispatch:
 
 permissions:
