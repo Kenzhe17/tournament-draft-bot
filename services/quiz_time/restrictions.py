@@ -37,13 +37,63 @@ class RestrictionManager:
     def __init__(self, channel: discord.TextChannel | discord.Thread) -> None:
         self.channel = channel
 
-    async def _member_overwrite(self, member: discord.Member
-                                ) -> discord.PermissionOverwrite | None:
+    async def _fresh_channel(self
+                             ) -> tuple[Any, str | None]:
+        """Свежий канал через API (не cached overwrites).
+
+        Возвращает (channel, None) или (None, reason):
+        channel_not_found | forbidden | http | error | timeout.
+        """
         try:
-            ow = self.channel.overwrites_for(member)
-            return ow if not ow.is_empty() else None
+            ch = await self.channel.guild.fetch_channel(self.channel.id)
+            return ch, None
+        except discord.NotFound:
+            return None, "channel_not_found"
+        except discord.Forbidden:
+            return None, "forbidden"
+        except TimeoutError:
+            return None, "timeout"
+        except discord.HTTPException:
+            return None, "http"
         except Exception:
-            return None
+            return None, "error"
+
+    async def _member_overwrite(self, member: discord.Member,
+                                channel: Any | None = None
+                                ) -> tuple[discord.PermissionOverwrite | None,
+                                           str | None]:
+        """Overwrite участника на СВЕЖЕМ состоянии канала.
+
+        (overwrite|None, error|None). Ошибки fetch не маскируем под
+        «нет overwrite» — иначе recovery obligation теряется.
+        """
+        ch = channel if channel is not None else self.channel
+        try:
+            ow = ch.overwrites_for(member)
+            return (ow if not ow.is_empty() else None), None
+        except Exception:
+            return None, "overwrites_error"
+
+    async def _fetch_member(self, guild_id: int, user_id: int
+                            ) -> tuple[Any, str | None]:
+        """(member, None) или (None, reason). NotFound — member_left
+        (терминально), прочее — временная ошибка, obligation сохраняем."""
+        guild = self.channel.guild
+        member = guild.get_member(user_id)
+        if member is not None:
+            return member, None
+        try:
+            return await guild.fetch_member(user_id), None
+        except discord.NotFound:
+            return None, "member_left"
+        except TimeoutError:
+            return None, "timeout"
+        except discord.Forbidden:
+            return None, "forbidden"
+        except discord.HTTPException:
+            return None, "http"
+        except Exception:
+            return None, "error"
 
     async def apply(self, *, guild_id: int, user_id: int,
                     session_id: str, round_id: str,
@@ -65,16 +115,25 @@ class RestrictionManager:
 
         Возвращает dict с restriction_id и исходным overwrite (или None).
         """
-        member = self.channel.guild.get_member(user_id)
-        if member is None:
-            try:
-                member = await self.channel.guild.fetch_member(user_id)
-            except Exception:
-                member = None
-        if member is None:
+        # Свежее состояние канала и участника: cached overwrites могут
+        # быть устаревшими, а временные ошибки не должны маскироваться
+        # под «нет overwrite»/«участник вышел».
+        fresh_ch, ch_err = await self._fresh_channel()
+        if ch_err == "channel_not_found":
+            return {"ok": False, "reason": "channel_gone"}
+        if ch_err is not None:
+            # Временная ошибка — не применяем mute вслепую и не создаём
+            # ledger-запись: восстанавливать будет нечего.
+            return {"ok": False, "reason": f"state_unavailable:{ch_err}"}
+        member, m_err = await self._fetch_member(guild_id, user_id)
+        if m_err == "member_left":
             return {"ok": False, "reason": "member_not_found"}
+        if m_err is not None:
+            return {"ok": False, "reason": f"member_unavailable:{m_err}"}
 
-        existing = await self._member_overwrite(member)
+        existing, ow_err = await self._member_overwrite(member, fresh_ch)
+        if ow_err is not None:
+            return {"ok": False, "reason": f"state_unavailable:{ow_err}"}
         original_send = None
         if existing is not None:
             original_send = existing.send_messages  # True/False/None
@@ -108,14 +167,16 @@ class RestrictionManager:
                     if val is not None:
                         setattr(new_ow, name, val)
             new_ow.send_messages = False
-            await self.channel.set_permissions(
+            await fresh_ch.set_permissions(
                 member, overwrite=new_ow,
                 reason=f"Quiz Time restrict {session_id[:8]} round {round_id[:8]}")
             applied = await quiz_time_store.mark_restriction_applied(rid)
             if not applied:
                 # Ledger уже ушёл дальше (release/conflict) — откатываем mute,
                 # чтобы не осталось «запоздалого» ограничения после раунда.
-                await self.release_one({
+                # Lock уже удерживается — вызываем внутреннюю версию,
+                # иначе deadlock на нереентерабельном asyncio.Lock.
+                await self._release_one_locked({
                     "id": rid, "user_id": user_id,
                     "original_send_messages": original_send,
                     "applied_send_messages": False,
@@ -124,7 +185,7 @@ class RestrictionManager:
                         "restriction_id": rid}
             if release_dt is not None and release_dt <= datetime.now(UTC):
                 # Дедлайн прошёл за время HTTP-вызова — снимаем сразу.
-                await self.release_one({
+                await self._release_one_locked({
                     "id": rid, "user_id": user_id,
                     "original_send_messages": original_send,
                     "applied_send_messages": False,
@@ -149,24 +210,49 @@ class RestrictionManager:
     async def release_one(self, row: dict[str, Any]) -> dict[str, Any]:
         """Снять одно ограничение. Не трогаем чужие overwrite."""
         async with _member_lock(self.channel.id, int(row["user_id"])):
-            return await self._release_one_locked(row)
+            # Ledger мог измениться, пока ждали lock (другой release уже
+            # отработал) — перечитываем актуальную запись.
+            fresh = await quiz_time_store.get_restriction(int(row["id"]))
+            if fresh is None:
+                return {"ok": True, "released": False,
+                        "reason": "already_gone"}
+            if fresh.get("status") not in {
+                    "pending_apply", "active", "pending_release", "failed"}:
+                return {"ok": True, "released": False,
+                        "reason": "already_done",
+                        "status": fresh.get("status")}
+            return await self._release_one_locked(fresh)
 
     async def _release_one_locked(self, row: dict[str, Any]) -> dict[str, Any]:
-        """Снять одно ограничение. Не трогаем чужие overwrite."""
-        guild = self.channel.guild
-        member = guild.get_member(int(row["user_id"]))
-        if member is None:
-            try:
-                member = await guild.fetch_member(int(row["user_id"]))
-            except Exception:
-                member = None
-        if member is None:
+        """Снять одно ограничение. Вызывается с удерживаемым member lock."""
+        member, m_err = await self._fetch_member(self.channel.guild.id,
+                                                 int(row["user_id"]))
+        if m_err == "member_left":
             await quiz_time_store.mark_restriction_released(
                 int(row["id"]), conflict="member_left")
             return {"ok": True, "released": False, "reason": "member_left"}
+        if m_err is not None:
+            # Временная ошибка — obligation сохраняем, не помечаем released.
+            await quiz_time_store.mark_restriction_failed(
+                int(row["id"]), f"member_unavailable:{m_err}")
+            return {"ok": False, "reason": f"member_unavailable:{m_err}"}
+
+        fresh_ch, ch_err = await self._fresh_channel()
+        if ch_err == "channel_not_found":
+            # Канал удалён — восстанавливать overwrite некуда.
+            await quiz_time_store.mark_restriction_released(
+                int(row["id"]), conflict="channel_deleted")
+            return {"ok": True, "released": False,
+                    "reason": "channel_deleted"}
+        if ch_err is not None:
+            await quiz_time_store.mark_restriction_failed(
+                int(row["id"]), f"state_unavailable:{ch_err}")
+            return {"ok": False, "reason": f"state_unavailable:{ch_err}"}
 
         try:
-            current = await self._member_overwrite(member)
+            current, ow_err = await self._member_overwrite(member, fresh_ch)
+            if ow_err is not None:
+                raise RuntimeError(f"overwrites_error:{ow_err}")
             cur_send = current.send_messages if current is not None else None
             applied = row.get("applied_send_messages")
             # Если модератор поменял send_messages после нас — конфликт,
@@ -201,11 +287,11 @@ class RestrictionManager:
                 new_ow.send_messages = bool(original)
 
             if new_ow.is_empty():
-                await self.channel.set_permissions(member, overwrite=None,
-                                                    reason="Quiz Time release")
+                await fresh_ch.set_permissions(member, overwrite=None,
+                                               reason="Quiz Time release")
             else:
-                await self.channel.set_permissions(member, overwrite=new_ow,
-                                                    reason="Quiz Time release")
+                await fresh_ch.set_permissions(member, overwrite=new_ow,
+                                               reason="Quiz Time release")
             await quiz_time_store.mark_restriction_released(int(row["id"]))
             return {"ok": True, "released": True}
         except discord.Forbidden:

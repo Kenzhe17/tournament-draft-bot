@@ -139,10 +139,14 @@ def answer_matches(message: str, accepted: Iterable[str]) -> str | None:
     # Однозначность: ровно один кандидат, без отрицания и без слов другого
     # принятого ответа (перечисления «Москва или Санкт-Петербург» не считаем).
     if len(subseq) == 1:
-        negation = {"не", "нет", "not", "never", "isn't", "no", "без"}
+        # normalize_answer транслитерирует кириллицу в LAT — маркеры
+        # даны в обеих формах.
+        negation = {"не", "нет", "not", "never", "isn't", "no", "без",
+                    "ne", "net", "bez"}
         # Маркеры перечисления: «Москва или Санкт-Петербург», «X vs Y» —
         # не однозначный ответ, даже если совпал только один вариант.
-        enumeration = {"или", "or", "либо", "vs", "versus", "/"}
+        enumeration = {"или", "or", "либо", "vs", "versus", "/",
+                       "ili", "libo"}
         if not (negation & set(words)) and not (enumeration & set(words)):
             only = subseq[0]
             ambiguous = False

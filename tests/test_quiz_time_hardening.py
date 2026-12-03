@@ -1,0 +1,260 @@
+"""P0 regression tests: restriction lock/fetch integrity, answer matcher
+unambiguity. Discord API errors инъецируются моками."""
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import discord
+import pytest
+
+from services.quiz_time import engine as qm_engine
+from services.quiz_time import restrictions as qm_restrictions
+
+# ---------------------------------------------------------------- fakes
+
+class _OW:
+    """Минимальный PermissionOverwrite-совместимый объект для fake-канала."""
+
+    def __init__(self, send_messages=None):
+        self.send_messages = send_messages
+        self._empty = send_messages is None
+
+    def is_empty(self):
+        return self._empty
+
+
+class _Member:
+    def __init__(self, uid: int):
+        self.id = uid
+
+
+class _Guild:
+    id = 1
+
+    def __init__(self, member=None, fetch_error=None, channel=None):
+        self._member = member
+        self._fetch_error = fetch_error
+        self._channel = channel
+        self.fetch_member = AsyncMock(
+            side_effect=fetch_error) if fetch_error else AsyncMock(
+            return_value=member)
+        self.fetch_channel = AsyncMock(return_value=channel)
+
+    def get_member(self, uid):
+        return self._member if self._member and self._member.id == uid else None
+
+
+class _Channel:
+    def __init__(self, cid: int = 42, guild=None, overwrite=None):
+        self.id = cid
+        self.guild = guild
+        self._overwrite = overwrite
+        self.set_permissions = AsyncMock()
+        self.slowmode_delay = 0
+        self.type = discord.ChannelType.text
+
+    def overwrites_for(self, member):
+        if isinstance(self._overwrite, Exception):
+            raise self._overwrite
+        return self._overwrite
+
+
+def _mgr(channel):
+    return qm_restrictions.RestrictionManager(channel)
+
+
+def _row(**kw):
+    base = {"id": 7, "user_id": 100, "original_send_messages": None,
+            "applied_send_messages": False,
+            "status": "active", "session_id": "s", "round_id": "r",
+            "guild_id": 1, "channel_id": 42}
+    base.update(kw)
+    return base
+
+
+@pytest.fixture(autouse=True)
+def _clean_member_locks():
+    qm_restrictions._MEMBER_LOCKS.clear()
+    yield
+    qm_restrictions._MEMBER_LOCKS.clear()
+
+
+# ------------------------------------------------------- P0.1 deadlock
+
+@pytest.mark.asyncio
+async def test_apply_fenced_out_no_deadlock(monkeypatch):
+    """mark_restriction_applied=False → внутренний release под тем же
+    member lock. Раньше release_one реентерабельно захватывал lock →
+    deadlock; wait_for(2s) ловит регрессию."""
+    ow = _OW(send_messages=True)
+    ch = _Channel(overwrite=ow)
+    member = _Member(100)
+    guild = _Guild(member=member, channel=ch)
+    ch.guild = guild
+    guild._channel = ch
+    mgr = _mgr(ch)
+
+    calls = []
+
+    async def fake_add(**kw):
+        calls.append("add")
+        return 7
+
+    async def fake_applied(rid):
+        calls.append("applied")
+        return False  # ledger уже ушёл дальше → fenced_out
+
+    async def fake_get(rid):
+        return _row()
+
+    async def fake_released(rid, conflict=None):
+        calls.append("released")
+
+    async def fake_failed(rid, note):
+        calls.append(("failed", note))
+
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "add_restriction", fake_add)
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_applied", fake_applied)
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "get_restriction", fake_get)
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_released", fake_released)
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_failed", fake_failed)
+
+    import datetime as _dt
+    res = await asyncio.wait_for(
+        mgr.apply(guild_id=1, user_id=100, session_id="s" * 32,
+                  round_id="r" * 32,
+                  release_after=_dt.datetime.now(_dt.UTC)
+                  + _dt.timedelta(seconds=30)),
+        timeout=2.0)
+    assert res["ok"] is False and res["reason"] == "fenced_out"
+    assert "released" in calls  # внутренний release отработал
+
+
+# ------------------------------------------------- P0.2 fresh fetch
+
+@pytest.mark.asyncio
+async def test_apply_forbidden_fetch_keeps_no_blind_mute(monkeypatch):
+    """Forbidden при fetch_channel → state_unavailable, ledger не создаётся,
+    mute не ставится."""
+    ch = _Channel(overwrite=_OW(send_messages=True))
+    member = _Member(100)
+    guild = _Guild(member=member, channel=ch)
+    resp = SimpleNamespace(status=403, reason="Forbidden")
+    guild.fetch_channel = AsyncMock(
+        side_effect=discord.Forbidden(response=resp, message="no"))
+    ch.guild = guild
+    mgr = _mgr(ch)
+    add = AsyncMock()
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "add_restriction", add)
+    res = await mgr.apply(guild_id=1, user_id=100, session_id="s" * 32,
+                          round_id="r" * 32, release_after=None)
+    assert res["ok"] is False
+    assert res["reason"].startswith("state_unavailable:forbidden")
+    add.assert_not_called()
+    ch.set_permissions.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_release_member_fetch_transient_keeps_obligation(
+        monkeypatch):
+    """Timeout/HTTP при fetch_member → obligation сохраняется (failed),
+    а не member_left/released."""
+    ch = _Channel(overwrite=None)
+    guild = _Guild(member=None,
+                   fetch_error=TimeoutError("slow"), channel=ch)
+    ch.guild = guild
+    mgr = _mgr(ch)
+    failed = AsyncMock()
+    released = AsyncMock()
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "get_restriction", AsyncMock(return_value=_row()))
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_failed", failed)
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_released", released)
+    res = await mgr.release_one(_row())
+    assert res["ok"] is False
+    failed.assert_awaited_once()
+    released.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_release_skips_when_ledger_already_done(monkeypatch):
+    """После lock ledger перечитывается: released/conflict → no-op."""
+    ch = _Channel(overwrite=_OW(send_messages=False))
+    member = _Member(100)
+    guild = _Guild(member=member, channel=ch)
+    ch.guild = guild
+    mgr = _mgr(ch)
+    monkeypatch.setattr(
+        qm_restrictions.quiz_time_store, "get_restriction",
+        AsyncMock(return_value=_row(status="released")))
+    sp = ch.set_permissions
+    res = await mgr.release_one(_row())
+    assert res["reason"] == "already_done"
+    sp.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_apply_release_serialized(monkeypatch):
+    """apply и release одного member не пересекаются (per-member lock)."""
+    ch = _Channel(overwrite=_OW(send_messages=True))
+    member = _Member(100)
+    guild = _Guild(member=member, channel=ch)
+    ch.guild = guild
+    mgr = _mgr(ch)
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "get_restriction",
+                        AsyncMock(return_value=_row(status="released")))
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "add_restriction", AsyncMock(return_value=7))
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_applied", AsyncMock(
+                            return_value=True))
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_released", AsyncMock())
+    monkeypatch.setattr(qm_restrictions.quiz_time_store,
+                        "mark_restriction_failed", AsyncMock())
+
+    async def slow_apply(**kw):
+        await asyncio.sleep(0.05)
+        return {"ok": True, "restriction_id": 7}
+
+    # apply через mgr.apply напрямую (статический путь уже покрыт),
+    # здесь проверяем что release_one не падает при параллельном apply.
+    async def apply_bg():
+        async with qm_restrictions._member_lock(ch.id, 100):
+            await asyncio.sleep(0.05)
+
+    async def release_bg():
+        return await mgr.release_one(_row())
+
+    await asyncio.wait_for(
+        asyncio.gather(apply_bg(), release_bg()), timeout=2.0)
+
+
+# ------------------------------------------------------- P0.9 matcher
+
+def test_answer_matches_rejects_negation_and_enumeration():
+    acc = ["Москва"]
+    assert qm_engine.answer_matches("Москва", acc) == "Москва"
+    assert qm_engine.answer_matches("Это точно не Москва", acc) is None
+    assert qm_engine.answer_matches("Москва или Санкт-Петербург", acc) is None
+    assert qm_engine.answer_matches("не Москва", acc) is None
+    # Длинная подсказка с ответом внутри — не очки.
+    long_msg = "я долго думал и наконец-то вспомнил что ответ это Москва"
+    assert qm_engine.answer_matches(long_msg, acc) is None
+    # Перечисление двух принятых ответов — неоднозначно.
+    acc2 = ["Москва", "Санкт-Петербург"]
+    assert qm_engine.answer_matches("Москва или Санкт-Петербург",
+                                    acc2) is None
+    assert qm_engine.answer_matches("Санкт-Петербург", acc2) == \
+        "Санкт-Петербург"

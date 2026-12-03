@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS quiz_sessions (
     question_index INTEGER NOT NULL DEFAULT 0,
     prize_pool INTEGER NOT NULL DEFAULT 0,
     slowmode_original INTEGER,
+    finalized_at TIMESTAMPTZ,
+    stats_applied BOOLEAN NOT NULL DEFAULT FALSE,
     announcement_message_id BIGINT,
     current_round_id UUID,
     started_at TIMESTAMPTZ,
@@ -226,6 +228,15 @@ class QuizTimeStore:
     async def _ensure_ddl(self, conn) -> None:
         if not self._ddl_done:
             await conn.execute(DDL)
+            # Миграции для существующих БД (CREATE TABLE IF NOT EXISTS
+            # не добавляет колонки в уже созданные таблицы).
+            await conn.execute(
+                "ALTER TABLE quiz_sessions "
+                "ADD COLUMN IF NOT EXISTS finalized_at TIMESTAMPTZ")
+            await conn.execute(
+                "ALTER TABLE quiz_sessions "
+                "ADD COLUMN IF NOT EXISTS stats_applied BOOLEAN "
+                "NOT NULL DEFAULT FALSE")
             self._ddl_done = True
 
     # ------------------------------------------------ packs/questions
@@ -446,6 +457,13 @@ class QuizTimeStore:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                # Тот же advisory lock, что и record_answer/begin_round_close:
+                # settlement либо успел закоммититься (ответы удалятся ниже),
+                # либо будет отклонён guard'ом после cancelled.
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock("
+                    "hashtext('quiz_round'), hashtext($1::text))",
+                    round_id)
                 res = await conn.execute(
                     "DELETE FROM quiz_answers WHERE round_id=$1::uuid",
                     round_id)
@@ -645,44 +663,72 @@ class QuizTimeStore:
     async def record_answer(self, *, session_id: str, round_id: str,
                             user_id: int, answer_source: str,
                             score: int, elapsed_ms: int,
-                            matched_answer: str) -> dict[str, Any] | None:
+                            matched_answer: str,
+                            received_at: float) -> dict[str, Any] | None:
         """Атомарно сохранить правильный ответ. None — дубликат/фенсинг.
 
-        Settlement атомарен с состоянием раунда: ответ принимается только
-        если сессия активна, раунд в ``question_open``, дедлайн не прошёл,
-        раунд не аннулирован (state != cancelled) и закрытие не началось.
-        Это отсекает ответы после pause/stop/cancel и после дедлайна даже
-        при гонке gateway-событий с cleanup.
+        Settlement сериализован с close/annul общим advisory lock на
+        round_id: либо ответ коммитится до перевода раунда в closing
+        (и попадает в snapshot), либо после — и отсекается EXISTS-guard.
+        Своевременность проверяется по ``received_at`` (время поступления
+        события), а не по времени выполнения SQL.
         """
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            row = await conn.fetchrow(
-                """
-                INSERT INTO quiz_answers
-                    (session_id, round_id, user_id, answer_source,
-                     score, elapsed_ms, matched_answer)
-                SELECT $1::uuid,$2::uuid,$3,$4,$5,$6,$7
-                WHERE EXISTS (
-                    SELECT 1
-                    FROM quiz_rounds r
-                    JOIN quiz_sessions s ON s.id = r.session_id
-                    WHERE r.id = $2::uuid
-                      AND r.session_id = $1::uuid
-                      AND r.state = 'question_open'
-                      AND r.deadline_at IS NOT NULL
-                      AND r.deadline_at > now()
-                      AND r.closed_at IS NULL
-                      AND r.automod_generation > 0
-                      AND s.state NOT IN ('finished','cancelled','failed')
+            async with conn.transaction():
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock("
+                    "hashtext('quiz_round'), hashtext($1::text))",
+                    round_id)
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO quiz_answers
+                        (session_id, round_id, user_id, answer_source,
+                         score, elapsed_ms, matched_answer)
+                    SELECT $1::uuid,$2::uuid,$3,$4,$5,$6,$7
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM quiz_rounds r
+                        JOIN quiz_sessions s ON s.id = r.session_id
+                        WHERE r.id = $2::uuid
+                          AND r.session_id = $1::uuid
+                          AND r.state = 'question_open'
+                          AND r.deadline_at IS NOT NULL
+                          AND r.deadline_at > to_timestamp($8)
+                          AND r.closed_at IS NULL
+                          AND r.automod_generation > 0
+                          AND s.state NOT IN ('finished','cancelled','failed')
+                    )
+                    ON CONFLICT (session_id, round_id, user_id) DO NOTHING
+                    RETURNING *
+                    """,
+                    session_id, round_id, user_id, answer_source,
+                    score, elapsed_ms, matched_answer[:200], received_at,
                 )
-                ON CONFLICT (session_id, round_id, user_id) DO NOTHING
-                RETURNING *
-                """,
-                session_id, round_id, user_id, answer_source,
-                score, elapsed_ms, matched_answer[:200],
-            )
             return dict(row) if row else None
+
+    async def begin_round_close(self, round_id: str) -> bool:
+        """Атомарно перевести раунд question_open → closing под тем же
+        advisory lock, что и record_answer. True — переход наш.
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            async with conn.transaction():
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock("
+                    "hashtext('quiz_round'), hashtext($1::text))",
+                    round_id)
+                row = await conn.fetchrow(
+                    """
+                    UPDATE quiz_rounds
+                    SET state='closing', closed_at=now(), updated_at=now()
+                    WHERE id=$1::uuid AND state='question_open'
+                    RETURNING id
+                    """,
+                    round_id)
+                return row is not None
 
     async def answers_for_round(self, round_id: str) -> list[dict[str, Any]]:
         pool = await get_pool()
@@ -855,6 +901,16 @@ class QuizTimeStore:
                     """,
                     restriction_id)
 
+    async def get_restriction(self, restriction_id: int
+                              ) -> dict[str, Any] | None:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                "SELECT * FROM quiz_restrictions WHERE id=$1",
+                restriction_id)
+            return dict(row) if row else None
+
     async def overdue_restrictions(self, limit: int = 200) -> list[dict[str, Any]]:
         pool = await get_pool()
         async with pool.acquire() as conn:
@@ -862,13 +918,70 @@ class QuizTimeStore:
             rows = await conn.fetch(
                 """
                 SELECT * FROM quiz_restrictions
-                WHERE status IN ('active','pending_apply','failed')
+                WHERE status IN ('active','pending_apply','pending_release','failed')
                   AND release_after IS NOT NULL
                   AND release_after < now() - interval '2 minutes'
                 ORDER BY release_after LIMIT $1
                 """,
                 limit)
             return [dict(r) for r in rows]
+
+    async def sessions_with_slowmode_original(self, guild_id: int | None = None
+                                              ) -> list[dict[str, Any]]:
+        """Все сессии с невосстановленным slowmode — независимо от state.
+
+        Обязательство восстановления не должно теряться после перехода
+        сессии в finished/cancelled/failed.
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if guild_id is None:
+                rows = await conn.fetch(
+                    "SELECT * FROM quiz_sessions "
+                    "WHERE slowmode_original IS NOT NULL")
+            else:
+                rows = await conn.fetch(
+                    "SELECT * FROM quiz_sessions "
+                    "WHERE guild_id=$1 AND slowmode_original IS NOT NULL",
+                    guild_id)
+            return [dict(r) for r in rows]
+
+    async def claim_session_stats(self, session_id: str) -> bool:
+        """Атомарно claim'нуть применение player stats (один раз)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            res = await conn.execute(
+                """
+                UPDATE quiz_sessions SET stats_applied=TRUE, updated_at=now()
+                WHERE id=$1::uuid AND stats_applied=FALSE
+                """,
+                session_id)
+            return res == "UPDATE 1"
+
+    async def finalize_session_state(self, session_id: str,
+                                     cancelled: bool) -> bool:
+        """Терминальный переход сессии. True — переход выполнен нами.
+
+        failed→finished/cancelled запрещён: failed считается терминальным.
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            target = "cancelled" if cancelled else "finished"
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_sessions
+                SET state=$2, finished_at=now(), finalized_at=now(),
+                    updated_at=now()
+                WHERE id=$1::uuid
+                  AND state NOT IN ('cancelled','failed')
+                  AND finalized_at IS NULL
+                RETURNING id
+                """,
+                session_id, target)
+            return row is not None
 
     # ------------------------------------------------ automod state
 
@@ -923,6 +1036,50 @@ class QuizTimeStore:
                 rows = await conn.fetch(
                     "SELECT * FROM quiz_automod_state WHERE guild_id=$1 AND status='active' ORDER BY id",
                     guild_id)
+            return [dict(r) for r in rows]
+
+    async def automod_states_for_session(self, session_id: str,
+                                         statuses: tuple = ("active",)
+                                         ) -> list[dict[str, Any]]:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT * FROM quiz_automod_state
+                WHERE session_id=$1::uuid AND status = ANY($2)
+                ORDER BY id
+                """,
+                session_id, list(statuses))
+            return [dict(r) for r in rows]
+
+    async def creating_automod_states(self, older_than_seconds: int = 600,
+                                      guild_id: int | None = None
+                                      ) -> list[dict[str, Any]]:
+        """Ledger-строки 'creating' старше порога — кандидаты на failed
+        (падение между create intent и сохранением rule_id либо зависший
+        create)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if guild_id is None:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_automod_state
+                    WHERE status='creating'
+                      AND created_at < now() - make_interval(secs => $1)
+                    ORDER BY id
+                    """,
+                    older_than_seconds)
+            else:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_automod_state
+                    WHERE status='creating' AND guild_id=$2
+                      AND created_at < now() - make_interval(secs => $1)
+                    ORDER BY id
+                    """,
+                    older_than_seconds, guild_id)
             return [dict(r) for r in rows]
 
     # ------------------------------------------------ rewards

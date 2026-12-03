@@ -2,7 +2,9 @@
 идемпотентные ответы/награды, restriction ledger, automod state."""
 from __future__ import annotations
 
+import asyncio
 import contextlib
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
@@ -123,18 +125,18 @@ async def test_answers_idempotent_scores_rewards_restrictions(store):
     a1 = await store.record_answer(
         session_id=sid, round_id=rid, user_id=1001,
         answer_source="automod", score=900, elapsed_ms=3000,
-        matched_answer="4")
+        matched_answer="4", received_at=time.time())
     assert a1 is not None
     # Повторное событие того же игрока не даёт вторую запись/очки.
     a1_dup = await store.record_answer(
         session_id=sid, round_id=rid, user_id=1001,
         answer_source="automod", score=900, elapsed_ms=3000,
-        matched_answer="4")
+        matched_answer="4", received_at=time.time())
     assert a1_dup is None
     a2 = await store.record_answer(
         session_id=sid, round_id=rid, user_id=1002,
         answer_source="admin", score=700, elapsed_ms=9000,
-        matched_answer="4")
+        matched_answer="4", received_at=time.time())
     assert a2 is not None
 
     answers = await store.answers_for_round(rid)
@@ -217,7 +219,7 @@ async def test_record_answer_atomic_fencing(store):
     # Раунд ещё prepared — ответ не принимается.
     assert await store.record_answer(
         session_id=sid, round_id=rid, user_id=1, answer_source="automod",
-        score=10, elapsed_ms=1, matched_answer="4") is None
+        score=10, elapsed_ms=1, matched_answer="4", received_at=time.time()) is None
 
     await store.update_round(
         rid, state="question_open", opened_at=datetime.now(UTC),
@@ -225,14 +227,14 @@ async def test_record_answer_atomic_fencing(store):
         automod_generation=1)
     assert await store.record_answer(
         session_id=sid, round_id=rid, user_id=1, answer_source="automod",
-        score=10, elapsed_ms=1, matched_answer="4") is not None
+        score=10, elapsed_ms=1, matched_answer="4", received_at=time.time()) is not None
 
     # Дедлайн в прошлом — отказ.
     await store.update_round(
         rid, deadline_at=datetime.now(UTC) - timedelta(seconds=1))
     assert await store.record_answer(
         session_id=sid, round_id=rid, user_id=2, answer_source="automod",
-        score=10, elapsed_ms=1, matched_answer="4") is None
+        score=10, elapsed_ms=1, matched_answer="4", received_at=time.time()) is None
     await store.update_round(
         rid, deadline_at=datetime.now(UTC) + timedelta(seconds=60))
 
@@ -240,14 +242,14 @@ async def test_record_answer_atomic_fencing(store):
     await store.update_round(rid, closed_at=datetime.now(UTC))
     assert await store.record_answer(
         session_id=sid, round_id=rid, user_id=3, answer_source="automod",
-        score=10, elapsed_ms=1, matched_answer="4") is None
+        score=10, elapsed_ms=1, matched_answer="4", received_at=time.time()) is None
     await store.update_round(rid, closed_at=None)
 
     # Аннулирование — отказ и для новых, и состояние cancelled.
     await store.annul_round(rid)
     assert await store.record_answer(
         session_id=sid, round_id=rid, user_id=4, answer_source="automod",
-        score=10, elapsed_ms=1, matched_answer="4") is None
+        score=10, elapsed_ms=1, matched_answer="4", received_at=time.time()) is None
 
     # Терминальная сессия — отказ.
     sid2 = str(uuid4())
@@ -265,4 +267,52 @@ async def test_record_answer_atomic_fencing(store):
     await store.update_session(sid2, state="cancelled")
     assert await store.record_answer(
         session_id=sid2, round_id=rid2, user_id=5, answer_source="automod",
-        score=10, elapsed_ms=1, matched_answer="4") is None
+        score=10, elapsed_ms=1, matched_answer="4", received_at=time.time()) is None
+
+
+@pytest.mark.asyncio
+async def test_settlement_close_serialization(store):
+    """P0.3: record_answer и begin_round_close сериализованы общим
+    advisory lock — ответ либо попадает в snapshot до closing, либо
+    отклоняется. Реальные конкурентные соединения через пул."""
+    pack_id = await store.import_pack(
+        _pack(), guild_id=4, zip_path="p4.zip", media_dir="m4")
+    await store.set_pack_status(pack_id, "approved")
+    q = (await store.list_questions(pack_id))[0]
+    sid = str(uuid4())
+    rid = str(uuid4())
+    await store.create_session(
+        session_id=sid, guild_id=4, channel_id=40, owner_id=96,
+        config={}, pack_ids=[pack_id], topic_filter=[],
+        question_count=1, prize_pool=100)
+    await store.create_round(
+        round_id=rid, session_id=sid, seq=1, question_id=q["id"])
+    await store.update_round(
+        rid, state="question_open", opened_at=datetime.now(UTC),
+        deadline_at=datetime.now(UTC) + timedelta(seconds=60),
+        automod_generation=1)
+
+    async def ans(uid: int):
+        return await store.record_answer(
+            session_id=sid, round_id=rid, user_id=uid,
+            answer_source="automod", score=10, elapsed_ms=1,
+            matched_answer="4", received_at=time.time())
+
+    # Burst ответов одновременно с закрытием раунда.
+    tasks = [asyncio.create_task(ans(3000 + i)) for i in range(10)]
+    close_res = await store.begin_round_close(rid)
+    results = await asyncio.gather(*tasks)
+    assert close_res is True
+    answers = await store.answers_for_round(rid)
+    accepted = sum(1 for r in results if r is not None)
+    # Инвариант: snapshot содержит ровно закоммиченные до closing ответы.
+    assert len(answers) == accepted
+    # После closing новые ответы отклоняются.
+    assert await ans(3999) is None
+    # begin_round_close идемпотентен: повторный вызов — False.
+    assert await store.begin_round_close(rid) is False
+    # annul_round под тем же lock: удаляет ответы и cancelled.
+    await store.annul_round(rid)
+    assert await store.answers_for_round(rid) == []
+    row = await store.get_round(rid)
+    assert row["state"] == "cancelled"
