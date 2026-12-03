@@ -164,6 +164,8 @@ _KNOWN_PHASE = frozenset({
     "kind", "items", "duration_ms", "duration", "options", "extra"})
 _KNOWN_NUMERIC = frozenset({
     "minimum", "maximum", "step", "tolerance", "unit", "extra"})
+_KNOWN_CHOICE = frozenset({
+    "id", "text", "label", "correct", "asset_key", "extra"})
 _KNOWN_ANSWER = frozenset({
     "kind", "aliases", "composite", "choices", "numeric",
     "case_sensitive", "extra"})
@@ -181,8 +183,8 @@ _KNOWN_PACKAGE = frozenset({
     "comments", "tags", "logo_asset_key", "rounds", "warnings",
     "source_digest", "extra"})
 _KNOWN_ASSET = frozenset({
-    "key", "kind", "source_ref", "archive_path", "storage_path", "mime",
-    "size", "sha256", "status", "extra"})
+    "key", "kind", "source_ref", "archive_path", "storage_path",
+    "prepared_path", "mime", "size", "sha256", "status", "extra"})
 _KNOWN_COMPAT_ISSUE = frozenset({
     "code", "severity", "detail", "question_key", "extra"})
 _KNOWN_COMPAT = frozenset({"status", "issues", "extra"})
@@ -304,12 +306,54 @@ class NumericRule:
 
 
 @dataclass(frozen=True)
+class Choice:
+    """Полный контент одного варианта choice-вопроса.
+
+    ``correct`` — серверная пометка правильного ответа: единственный
+    источник истины для ANSWER-reveal (``answer_display_text`` читает
+    именно её, а не позицию в списке). ``AnswerSpec`` — серверная
+    структура: ни ``Choice``, ни флаг ``correct`` не попадают в
+    QUESTION-RenderPlan (leak guard гарантирует структурно).
+    """
+
+    id: str = ""
+    text: str = ""                # публичная метка варианта
+    correct: bool = False
+    asset_key: str | None = None  # вариант-картинка и т.п.
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, d: Any) -> Choice:
+        # Легаси-форма: голая строка = текст варианта без метки
+        # правильности (correct=False — reveal не угадывает).
+        if isinstance(d, str):
+            return cls(text=d)
+        if not isinstance(d, dict):
+            return cls(text=str(d))
+        return cls(
+            id=str(d.get("id") or ""),
+            text=str(d.get("text") or d.get("label") or ""),
+            correct=bool(d.get("correct", False)),
+            asset_key=(str(d["asset_key"]) if d.get("asset_key") else None),
+            extra=_extra_from(d, _KNOWN_CHOICE),
+        )
+
+
+def _choice_tuple(value: Any) -> tuple[Choice, ...]:
+    if not value:
+        return ()
+    if isinstance(value, (str, dict)):
+        value = [value]
+    return tuple(Choice.from_dict(v) for v in value)
+
+
+@dataclass(frozen=True)
 class AnswerSpec:
     """Серверная семантика ответа. НИКОГДА не попадает в RenderPlan.
 
     ``aliases`` — равноправные строки; ``composite`` — упорядоченные части,
     ответ засчитывается только при полном совпадении всех частей;
-    ``choices`` — варианты choice-вопроса (label -> внутренний id);
+    ``choices`` — typed ``Choice`` варианты (id/text/correct/asset_key);
     ``numeric`` — явные числовые правила. Неизвестные answer-параметры
     сохраняются в ``extra`` без интерпретации.
     """
@@ -317,7 +361,7 @@ class AnswerSpec:
     kind: AnswerKind = AnswerKind.ALIASES
     aliases: tuple[str, ...] = ()
     composite: tuple[str, ...] = ()
-    choices: tuple[str, ...] = ()
+    choices: tuple[Choice, ...] = ()
     numeric: NumericRule | None = None
     case_sensitive: bool = False
     extra: dict[str, Any] = field(default_factory=dict)
@@ -329,7 +373,7 @@ class AnswerSpec:
             kind=_enum(AnswerKind, d.get("kind"), AnswerKind.ALIASES),
             aliases=_str_tuple(d.get("aliases")),
             composite=_str_tuple(d.get("composite")),
-            choices=_str_tuple(d.get("choices")),
+            choices=_choice_tuple(d.get("choices")),
             numeric=NumericRule.from_dict(num) if isinstance(num, dict) else None,
             case_sensitive=bool(d.get("case_sensitive", False)),
             extra=_extra_from(d, _KNOWN_ANSWER),
@@ -506,8 +550,20 @@ class PackageIR:
 class AssetManifestEntry:
     """Один медиа-актив пакета. ``key`` — стабильный ключ ссылки из
     ContentItem.asset_key (``{question_key}/media/{n}`` или архивный путь).
-    ``storage_path`` — относительный путь внутри media_dir пакета;
-    наружу актив отдаётся только через контролируемый media-эндпоинт
+
+    Единый path contract (Agents 01/02/06):
+    - ``source_ref`` — ссылка как в исходном SIQ (путь внутри архива
+      или external URL); пишет importer, иммутабельно.
+    - ``archive_path`` — нормализованный путь внутри .siq архива;
+      пишет importer после резолва ссылок.
+    - ``storage_path`` — путь РАСПАКОВАННОГО ОРИГИНАЛА в media_dir
+      пакета; пишет Media Engine (Agent 02). Оригиналы не удаляются
+      автоматически и не трогаются активной игрой.
+    - ``prepared_path`` — путь ПОДГОТОВЛЕННОГО ПРОИЗВОДНОГО файла
+      ( transcoded/optimized для Discord ); пишет Agent 02. Может
+      быть пустым — тогда используется ``storage_path``. Производные
+      чистятся по LRU, оригинал — никогда.
+    Наружу актив отдаётся только через контролируемый media-эндпоинт
     и только после reveal-фазы вопроса (см. контракт, раздел Assets)."""
 
     key: str
@@ -515,6 +571,7 @@ class AssetManifestEntry:
     source_ref: str = ""           # путь внутри .siq или external URL
     archive_path: str = ""
     storage_path: str = ""
+    prepared_path: str = ""
     mime: str = ""
     size: int = 0
     sha256: str = ""
@@ -529,6 +586,7 @@ class AssetManifestEntry:
             source_ref=str(d.get("source_ref") or ""),
             archive_path=str(d.get("archive_path") or ""),
             storage_path=str(d.get("storage_path") or ""),
+            prepared_path=str(d.get("prepared_path") or ""),
             mime=str(d.get("mime") or ""),
             size=int(d.get("size") or 0),
             sha256=str(d.get("sha256") or ""),
@@ -703,8 +761,17 @@ def answer_display_text(spec: AnswerSpec) -> str:
             return f"≥{n.minimum:g}"
         if n.maximum is not None:
             return f"≤{n.maximum:g}"
+    if spec.kind is AnswerKind.CHOICE and spec.choices:
+        correct = [c for c in spec.choices if c.correct]
+        if correct:
+            return ", ".join(c.text or c.id for c in correct)
+        # Нет помеченного правильного варианта — НЕ угадываем
+        # choices[0]: честный отказ лучше неверного раскрытия.
+        return ""
     if spec.choices:
-        return spec.choices[0]
+        correct = [c for c in spec.choices if c.correct]
+        if correct:
+            return ", ".join(c.text or c.id for c in correct)
     return spec.aliases[0] if spec.aliases else ""
 
 
@@ -741,17 +808,30 @@ def build_render_plan(
     — не все будущие подсказки фазы. QUESTION — единственная фаза,
     доступная до дедлайна; ANSWER и EXPLANATION строятся только после
     подтверждённого закрытия окна (ответственность engine-адаптера).
+    Обычный вопрос без отдельного answer-scenario: ANSWER-фаза
+    ОБЯЗАТЕЛЬНА post-close и строится как reveal-only шаг
+    (``items=()``, ``steps_total=1``) — отсутствие answer-медиа не
+    отменяет раскрытие правильного ответа. Для QUESTION/EXPLANATION
+    отсутствие фазы/шагов остаётся ``UnsupportedScenario``.
     Для ANSWER-фазы ``reveal`` обязан содержать правильный ответ —
     post-close публикация без него бессмысленна и запрещена.
     """
     target = question.phase(phase)
+    reveal_only = False
     if target is None:
-        raise UnsupportedScenario(
-            "missing_phase", f"{question.question_key}:{phase.value}")
-    steps = phase_steps(target)
-    if not steps:
-        raise UnsupportedScenario(
-            "empty_phase", f"{question.question_key}:{phase.value}")
+        if phase is not PhaseKind.ANSWER:
+            raise UnsupportedScenario(
+                "missing_phase", f"{question.question_key}:{phase.value}")
+        steps: tuple[tuple[ContentItem, ...], ...] = ((),)
+        reveal_only = True
+    else:
+        steps = phase_steps(target)
+        if not steps:
+            if phase is not PhaseKind.ANSWER:
+                raise UnsupportedScenario(
+                    "empty_phase", f"{question.question_key}:{phase.value}")
+            steps = ((),)
+            reveal_only = True
     if step_index < 0 or step_index >= len(steps):
         raise UnsupportedScenario(
             "step_out_of_range",
@@ -766,7 +846,12 @@ def build_render_plan(
             kind=question.answer.kind, display_text=display,
             extra={"answer_kind": question.answer.kind.value})
     idx = (next((p.sort_key() for p in question.phases
-                 if p.kind == phase), 0))
+                 if p.kind == phase), _PHASE_RANK.get(phase, 0)))
+    plan_extra: dict[str, Any] = {}
+    if target is not None:
+        plan_extra["phase_extra"] = dict(target.extra)
+    if reveal_only:
+        plan_extra["reveal_only"] = True
     plan = RenderPlan(
         question_key=question.question_key,
         phase=phase,
@@ -774,13 +859,13 @@ def build_render_plan(
         step_index=step_index,
         steps_total=len(steps),
         items=steps[step_index],
-        duration_ms=target.duration_ms,
+        duration_ms=(target.duration_ms if target is not None else None),
         published_at_ms=published_at_ms,
         deadline_ms=deadline_ms,
         idempotency_key=idempotency_key,
         reveal=reveal,
-        options=dict(target.options),
-        extra={"phase_extra": dict(target.extra)},
+        options=(dict(target.options) if target is not None else {}),
+        extra=plan_extra,
     )
     _assert_public_invariants(plan, phase)
     return plan
