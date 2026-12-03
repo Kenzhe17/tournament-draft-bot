@@ -102,9 +102,9 @@ async def pg_pool(pg_uri):
     async with pool.acquire() as conn:
         await conn.execute(_SCHEMA)
         await game_sessions.ensure_schema()
-        for t in ("minigame_sessions", "user_balance", "match_coin_grants",
-                  "admin_config_values", "admin_config_history",
-                  "admin_audit_log"):
+        for t in ("minigame_sessions", "minigame_actions", "user_balance",
+                  "match_coin_grants", "admin_config_values",
+                  "admin_config_history", "admin_audit_log"):
             await conn.execute(f"DELETE FROM {t}")
     try:
         yield pool
@@ -306,3 +306,365 @@ async def test_set_game_enabled_concurrent_no_lost_update(pg_pool):
     assert isinstance(disabled, dict)
     # значение — валидный JSON-объект, ключи только известные игры
     assert set(disabled) <= {"guess_number", "high_low"}
+
+
+# ---------------------------------------------------------------------------
+# P0.1–P0.4: transactional action engine on REAL postgres
+# ---------------------------------------------------------------------------
+
+def _guess_compute(guess: int, secret: int = 42):
+    """Минимальная копия guess_number compute для тестов engine."""
+    def compute(st, sess):
+        if st.get("game_over"):
+            raise game_sessions.ActionReject("game_over")
+        mn, mx = int(st.get("min_range", 1)), int(st.get("max_range", 100))
+        if guess < mn or guess > mx:
+            raise game_sessions.ActionReject("out_of_range")
+        attempts = int(st.get("attempts", 0))
+        max_att = int(st.get("max_attempts", 5))
+        bet = int(sess["player1_bet"])
+        ns = dict(st)
+        ns["attempts"] = attempts + 1
+        if guess == secret:
+            ns["game_over"] = True
+            w = bet * 5 // 2
+            return {"state": ns, "counts_attempt": True,
+                    "action_result": {"kind": "won", "winnings": w},
+                    "terminal": {"result": "won", "reason": "win",
+                                 "credit_amount": w}}
+        if attempts + 1 >= max_att:
+            ns["game_over"] = True
+            return {"state": ns, "counts_attempt": True,
+                    "action_result": {"kind": "lost"},
+                    "terminal": {"result": "lost",
+                                 "reason": "attempts_exhausted",
+                                 "credit_amount": 0}}
+        if guess < secret:
+            ns["min_range"] = guess + 1
+            hint = "bigger"
+        else:
+            ns["max_range"] = guess - 1
+            hint = "smaller"
+        return {"state": ns, "counts_attempt": True,
+                "action_result": {"kind": "hint", "hint": hint},
+                "terminal": None}
+    return compute
+
+
+_GUESS_STATE = {"secret_number": 42, "min_range": 1, "max_range": 100,
+                "attempts": 0, "max_attempts": 5, "game_over": False,
+                "_gen": 0}
+
+
+async def _start_guess(pool, bet=100, user=U, state=None):
+    await _set_balance(pool, user, 5000)
+    return await game_sessions.start_paid_session(
+        guild_id=G, user_id=user, game_id="guess_number", bet=bet,
+        state=state if state is not None else dict(_GUESS_STATE))
+
+
+@pytest.mark.asyncio
+async def test_apply_action_win_atomic_and_replay(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="a1", guild_id=G, user_id=U,
+        compute=_guess_compute(42))
+    assert out.ok and not out.replayed
+    assert out.terminal["result"] == "won" and out.terminal["credited"] == 250
+    assert await _balance(pg_pool, U) == 5150
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "completed" and sess["attempts"] == 1
+    assert sess["ended_reason"] == "win" and sess["settled_amount"] == 250
+
+    rep = await game_sessions.apply_action(
+        res.session_id, action_id="a1", guild_id=G, user_id=U,
+        compute=_guess_compute(43))
+    assert rep.ok and rep.replayed
+    assert rep.action_result == out.action_result
+    assert rep.terminal["result"] == "won"
+    assert await _balance(pg_pool, U) == 5150
+    sess2 = await game_sessions.get_session(res.session_id)
+    assert sess2["attempts"] == 1
+
+
+@pytest.mark.asyncio
+async def test_apply_action_hint_extends_deadline(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    before = (await game_sessions.get_session(res.session_id))["deadline"]
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="h1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    assert out.ok and out.terminal is None
+    assert out.state["min_range"] == 11 and out.state["attempts"] == 1
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["committed_at"] is not None
+    assert sess["deadline"] > before
+    bad = await game_sessions.apply_action(
+        res.session_id, action_id="h2", guild_id=G, user_id=U,
+        compute=_guess_compute(5))
+    assert not bad.ok and bad.error == "out_of_range"
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["attempts"] == 1
+
+
+@pytest.mark.asyncio
+async def test_apply_action_expired_rejected(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE minigame_sessions SET deadline = now() - interval '1s'"
+            " WHERE session_id=$1", res.session_id)
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="x1", guild_id=G, user_id=U,
+        compute=_guess_compute(42))
+    assert not out.ok and out.error == "expired"
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "active" and sess["attempts"] == 0
+
+
+@pytest.mark.asyncio
+async def test_apply_action_wrong_user_rejected(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="w1", guild_id=G, user_id=U2,
+        compute=_guess_compute(42))
+    assert not out.ok and out.error == "forbidden"
+
+
+@pytest.mark.asyncio
+async def test_apply_action_terminal_rolls_back_on_bad_payout(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+
+    def bad_compute(st, sess):
+        return {"state": {**st, "game_over": True},
+                "counts_attempt": True,
+                "action_result": {"kind": "won"},
+                "terminal": {"result": "won", "reason": "win",
+                             "credit_amount": 999999}}
+
+    with pytest.raises(ValueError):
+        await game_sessions.apply_action(
+            res.session_id, action_id="bad1", guild_id=G, user_id=U,
+            compute=bad_compute)
+    assert await _balance(pg_pool, U) == 4900
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "active" and sess["attempts"] == 0
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT count(*) FROM minigame_actions WHERE session_id=$1",
+            res.session_id)
+    assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_concurrent_actions_single_outcome(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    barrier = asyncio.Event()
+
+    async def fire(guess, aid):
+        await barrier.wait()
+        return await game_sessions.apply_action(
+            res.session_id, action_id=aid, guild_id=G, user_id=U,
+            compute=_guess_compute(guess))
+
+    t1 = asyncio.create_task(fire(42, "c1"))
+    t2 = asyncio.create_task(fire(50, "c2"))
+    barrier.set()
+    o1, o2 = await asyncio.gather(t1, t2)
+    oks = [o for o in (o1, o2) if o.ok]
+    assert len(oks) == 1
+    win = oks[0]
+    assert win.terminal["result"] == "won" and win.terminal["credited"] == 250
+    other = o2 if o1 is win else o1
+    assert not other.ok and other.error == "not_active"
+    assert await _balance(pg_pool, U) == 5150
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["attempts"] == 1
+
+
+@pytest.mark.asyncio
+async def test_action_vs_timeout_single_outcome(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    barrier = asyncio.Event()
+
+    async def fire_action():
+        await barrier.wait()
+        return await game_sessions.apply_action(
+            res.session_id, action_id="tw1", guild_id=G, user_id=U,
+            compute=_guess_compute(42))
+
+    async def fire_timeout():
+        await barrier.wait()
+        return await game_sessions.finish_session(
+            res.session_id, result="timeout", reason="timeout")
+
+    ta = asyncio.create_task(fire_action())
+    tt = asyncio.create_task(fire_timeout())
+    barrier.set()
+    out, t_out = await asyncio.gather(ta, tt)
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "completed"
+    if out.ok and out.terminal and out.terminal["result"] == "won":
+        assert t_out is None
+        assert sess["ended_reason"] == "win"
+        assert await _balance(pg_pool, U) == 5150
+    else:
+        assert sess["ended_reason"] == "timeout"
+        assert await _balance(pg_pool, U) == 4900
+
+
+@pytest.mark.asyncio
+async def test_gen_fencing_stale_view_rejected(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    sess = await game_sessions.get_session(res.session_id)
+    st = dict(sess["state"]); st["_gen"] = int(st.get("_gen", 0)) + 1
+    new_ver = await game_sessions.claim_orphan(
+        res.session_id,
+        expected_state_version=int(sess["state_version"] or 0),
+        new_state=st, claim_seconds=240)
+    assert new_ver is not None
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="f1", guild_id=G, user_id=U,
+        compute=_guess_compute(42), expected_gen=0)
+    assert not out.ok and out.error == "stale_view"
+    out2 = await game_sessions.apply_action(
+        res.session_id, action_id="f2", guild_id=G, user_id=U,
+        compute=_guess_compute(42), expected_gen=1)
+    assert out2.ok
+
+
+@pytest.mark.asyncio
+async def test_claim_orphan_cas_and_no_state_overwrite(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    await game_sessions.apply_action(
+        res.session_id, action_id="p1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    sess = await game_sessions.get_session(res.session_id)
+    v = int(sess["state_version"])
+    bad = await game_sessions.claim_orphan(
+        res.session_id, expected_state_version=v - 1,
+        new_state={**sess["state"], "_gen": 99}, claim_seconds=100)
+    assert bad is None
+    st = dict(sess["state"]); st["_gen"] = int(st.get("_gen", 0)) + 1
+    ok = await game_sessions.claim_orphan(
+        res.session_id, expected_state_version=v, new_state=st,
+        claim_seconds=100)
+    assert ok == v + 1
+    sess2 = await game_sessions.get_session(res.session_id)
+    assert sess2["state"]["min_range"] == 11
+    assert sess2["state"]["_gen"] == 1
+    assert sess2["recovery_claimed_at"] is not None
+
+
+@pytest.mark.asyncio
+async def test_settle_cas_failure_rolls_back_credit(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    # RuntimeError должен выйти за пределы transaction context —
+    # тогда весь tx (включая credit) откатывается.
+    with pytest.raises(RuntimeError):
+        async with pg_pool.acquire() as conn:
+            async with conn.transaction():
+                sess = await conn.fetchrow(
+                    "SELECT * FROM minigame_sessions WHERE session_id=$1"
+                    " FOR UPDATE", res.session_id)
+                credited1 = await game_sessions._settle_in_tx(
+                    conn, dict(sess), result="won", credit_amount=250,
+                    reason="win")
+                assert credited1 == 250
+                await game_sessions._settle_in_tx(
+                    conn, dict(sess), result="won", credit_amount=250,
+                    reason="win")
+    assert await _balance(pg_pool, U) == 4900
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "active" and sess["payout_processed"] is False
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT count(*) FROM match_coin_grants"
+            " WHERE match_id=$1", f"mgsettle:{res.session_id}")
+    assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_technical_refund_committed_and_idempotent(pg_pool):
+    res = await _start_guess(pg_pool, bet=300)
+    await game_sessions.apply_action(
+        res.session_id, action_id="t1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    c1 = await game_sessions.technical_refund(
+        res.session_id, reason="owner_abort")
+    assert c1 == 300 and await _balance(pg_pool, U) == 5000
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "completed"
+    assert sess["ended_reason"] == "technical_refund:owner_abort"
+    c2 = await game_sessions.technical_refund(
+        res.session_id, reason="owner_abort")
+    assert c2 is None and await _balance(pg_pool, U) == 5000
+
+
+@pytest.mark.asyncio
+async def test_finish_session_forbids_refunded_and_bad_payout(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(
+            res.session_id, result="refunded", credit_amount=100)
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(
+            res.session_id, result="cancelled")
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(
+            res.session_id, result="lost", credit_amount=50)
+    with pytest.raises(ValueError):
+        await game_sessions.finish_session(
+            res.session_id, result="won", credit_amount=2000)
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "active"
+    assert await _balance(pg_pool, U) == 4900
+
+
+@pytest.mark.asyncio
+async def test_invalid_bet_rejected(pg_pool):
+    await _set_balance(pg_pool, U, 5000)
+    for bad in (0, -50, 2_000_000, "100"):
+        res = await game_sessions.start_paid_session(
+            guild_id=G, user_id=U, game_id="guess_number", bet=bad)
+        assert not res.ok and res.error == "invalid_bet"
+    assert await _balance(pg_pool, U) == 5000
+
+
+@pytest.mark.asyncio
+async def test_kill_switch_concurrent_both_games_preserved(pg_pool):
+    await asyncio.gather(
+        game_sessions.set_game_enabled(G, "guess_number", False, actor_id=1),
+        game_sessions.set_game_enabled(G, "high_low", False, actor_id=2),
+    )
+    disabled = await game_sessions.get_disabled_games(G)
+    assert disabled.get("guess_number") is True
+    assert disabled.get("high_low") is True
+
+
+@pytest.mark.asyncio
+async def test_extend_deadline_no_state_overwrite(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    await game_sessions.apply_action(
+        res.session_id, action_id="e1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    sess = await game_sessions.get_session(res.session_id)
+    v, st = sess["state_version"], dict(sess["state"])
+    ok = await game_sessions.extend_deadline(res.session_id, 9999)
+    assert ok
+    sess2 = await game_sessions.get_session(res.session_id)
+    assert sess2["state_version"] == v
+    assert sess2["state"] == st
+    assert sess2["deadline"] > sess["deadline"]
+
+
+@pytest.mark.asyncio
+async def test_recovery_coordless_backoff_via_extend(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE minigame_sessions SET deadline = now() - interval '1s'"
+            " WHERE session_id=$1", res.session_id)
+    assert await game_sessions.extend_deadline(res.session_id, 600)
+    expired = await game_sessions.expired_active_sessions()
+    assert res.session_id not in {r["session_id"] for r in expired}

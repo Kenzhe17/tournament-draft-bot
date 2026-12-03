@@ -79,8 +79,15 @@ class GameControlCog(commands.Cog):
                 allowed_mentions=discord.AllowedMentions.none())
             return
         guild_id = interaction.guild_id or 0
-        await game_sessions.set_game_enabled(
-            guild_id, game, False, actor_id=interaction.user.id)
+        try:
+            await game_sessions.set_game_enabled(
+                guild_id, game, False, actor_id=interaction.user.id)
+        except Exception as e:
+            logger.error(f"game_off failed: {e}")
+            await interaction.response.send_message(
+                "Не удалось обновить настройку (конфликт версий). Повторите.",
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            return
         logger.warning("game_off %s by %s guild=%s", game, interaction.user.id, guild_id)
         await interaction.response.send_message(
             f"Игра `{game}` отключена: новые платные сессии блокируются. "
@@ -97,11 +104,50 @@ class GameControlCog(commands.Cog):
                 allowed_mentions=discord.AllowedMentions.none())
             return
         guild_id = interaction.guild_id or 0
-        await game_sessions.set_game_enabled(
-            guild_id, game, True, actor_id=interaction.user.id)
+        try:
+            await game_sessions.set_game_enabled(
+                guild_id, game, True, actor_id=interaction.user.id)
+        except Exception as e:
+            logger.error(f"game_on failed: {e}")
+            await interaction.response.send_message(
+                "Не удалось обновить настройку (конфликт версий). Повторите.",
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            return
         logger.warning("game_on %s by %s guild=%s", game, interaction.user.id, guild_id)
         await interaction.response.send_message(
             f"Игра `{game}` включена.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
+    @admin_group.command(name="game_abort", description="Принудительно завершить зависшую игровую сессию тех-возвратом (owner)")
+    @app_commands.describe(session_id="ID сессии из minigame_sessions")
+    async def game_abort(self, interaction: discord.Interaction, session_id: str):
+        if not self._check_owner(interaction):
+            await interaction.response.send_message(
+                "Только владелец бота.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        try:
+            credited = await game_sessions.technical_refund(
+                session_id, reason="owner_abort")
+        except Exception as e:
+            logger.error(f"game_abort failed for {session_id}: {e}")
+            await interaction.response.send_message(
+                "Ошибка завершения сессии.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        if credited is None:
+            await interaction.response.send_message(
+                "Сессия не найдена или уже завершена.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        logger.warning(
+            "game_abort %s by %s guild=%s credited=%s",
+            session_id, interaction.user.id,
+            interaction.guild_id, credited)
+        await interaction.response.send_message(
+            f"Сессия `{session_id}` завершена техническим возвратом: "
+            f"возвращено **{credited}** монет.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 

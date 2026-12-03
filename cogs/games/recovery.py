@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
 
 import discord
 from discord.ext import commands
@@ -87,11 +86,41 @@ class GameRecoveryCog(commands.Cog):
         channel_id = row.get("channel_id")
         message_id = row.get("message_id")
         if not state or not channel_id or not message_id:
+            # Coord-less committed orphan: back off the deadline so it
+            # cannot starve the recovery queue; owner resolves it via
+            # /admin game_abort (technical refund).
             logger.warning(
                 "game recovery: committed orphan %s lacks state/coords "
-                "(game=%s user=%s) — left active for manual resolution",
+                "(game=%s user=%s) — deadline pushed, awaiting owner",
                 sid, row["game_id"], row["player1_id"])
+            try:
+                await game_sessions.extend_deadline(sid, 600)
+            except Exception as e:
+                logger.error(f"game recovery: coord-less backoff failed {sid}: {e}")
             return
+
+        # Fencing claim: bump state['_gen'] so any stale View is
+        # rejected by apply_action, extend deadline, stamp
+        # recovery_claimed_at — CAS on state_version so a concurrent
+        # live action makes the claim fail instead of being overwritten.
+        new_state = dict(state)
+        new_state["_gen"] = int(state.get("_gen", 0)) + 1
+        claim_secs = game_sessions._action_deadline_seconds(row["game_id"])
+        try:
+            new_ver = await game_sessions.claim_orphan(
+                sid,
+                expected_state_version=int(row["state_version"] or 0),
+                new_state=new_state,
+                claim_seconds=claim_secs,
+            )
+        except Exception as e:
+            logger.error(f"game recovery: claim failed for {sid}: {e}")
+            return
+        if new_ver is None:
+            # Session changed under us — a live handler owns it.
+            logger.info("game recovery: claim lost for %s — skipping", sid)
+            return
+        state = new_state
 
         try:
             channel = self.bot.get_channel(channel_id)
@@ -119,16 +148,6 @@ class GameRecoveryCog(commands.Cog):
                 "game recovery: resume edit failed for %s: %s", sid, e)
             return
 
-        # Fresh discord.View timeout => push the deadline forward so the
-        # session is not re-processed while the resumed view is alive.
-        new_deadline = datetime.now(timezone.utc) + timedelta(
-            seconds=game_sessions.GAME_VIEW_TIMEOUT.get(
-                row["game_id"], 120)
-            + game_sessions.DEADLINE_GRACE_SECONDS)
-        try:
-            await game_sessions.save_state(sid, state, deadline=new_deadline)
-        except Exception as e:
-            logger.error(f"game recovery: deadline extend failed {sid}: {e}")
         logger.warning(
             "game recovery: resumed committed session %s (game=%s user=%s)",
             sid, row["game_id"], row["player1_id"])

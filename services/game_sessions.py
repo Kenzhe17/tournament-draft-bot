@@ -22,6 +22,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from storage.db import get_pool
@@ -44,6 +45,15 @@ TERMINAL_RESULTS = {
 }
 # Results that never move coins.
 NO_CREDIT_RESULTS = {"lost", "surrendered", "timeout", "interrupted"}
+# Results finish_session may NOT produce: 'cancelled' is the
+# pre-commitment refund path, 'refunded' is the audited technical
+# refund path — neither may bypass commitment checks.
+_FINISH_FORBIDDEN = {"cancelled", "refunded"}
+
+MIN_BET = 1
+MAX_BET = 1_000_000
+# Service-level payout sanity cap relative to stake.
+MAX_PAYOUT_MULTIPLIER = 10
 
 _SCHEMA_READY = False
 
@@ -59,6 +69,16 @@ ALTER TABLE minigame_sessions ADD COLUMN IF NOT EXISTS state_version INTEGER NOT
 ALTER TABLE minigame_sessions ADD COLUMN IF NOT EXISTS deadline TIMESTAMPTZ;
 ALTER TABLE minigame_sessions ADD COLUMN IF NOT EXISTS channel_id BIGINT;
 ALTER TABLE minigame_sessions ADD COLUMN IF NOT EXISTS message_id BIGINT;
+ALTER TABLE minigame_sessions ADD COLUMN IF NOT EXISTS recovery_claimed_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS minigame_actions (
+    session_id TEXT NOT NULL,
+    action_id TEXT NOT NULL,
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    result JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (session_id, action_id)
+);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_minigame_sessions_active_user
     ON minigame_sessions (guild_id, player1_id, game_id)
     WHERE status = 'active';
@@ -167,7 +187,10 @@ async def set_game_enabled(
         if current is not None and not isinstance(current, dict):
             current = {}
         current = dict(current or {})
-        version = row.get("version") if row else None
+        # expected_version=-1 => create-if-absent CAS (sentinel in
+        # admin_config_store.set_value): параллельные первые записи
+        # не теряют обновления.
+        version = row.get("version") if row else -1
         if enabled:
             current.pop(game_id, None)
         else:
@@ -197,6 +220,10 @@ async def start_paid_session(
     at cog_load (lazy one-shot fallback only)."""
     if game_id not in SESSION_GAMES:
         return SessionStart(ok=False, error="unsupported_game")
+    # Service-boundary validation: no negative/absurd stakes.
+    if not isinstance(bet, int) or isinstance(bet, bool) \
+            or bet < MIN_BET or bet > MAX_BET:
+        return SessionStart(ok=False, error="invalid_bet")
     await _ensure_schema_once()
     if not await is_game_enabled(guild_id, game_id):
         return SessionStart(ok=False, error="disabled")
@@ -418,6 +445,55 @@ async def _credit_once(
 _TERMINAL_WINNER = {"won"}
 
 
+async def _settle_in_tx(
+    conn, sess: dict, *, result: str, credit_amount: int,
+    reason: str,
+) -> int:
+    """Credit + terminal CAS inside an OPEN transaction where the
+    session row is already locked FOR UPDATE. Any failure raises —
+    the caller's transaction context rolls EVERYTHING back (credit
+    included). Returns actually credited amount."""
+    session_id = sess["session_id"]
+    user_id = sess["player1_id"]
+    guild_id = sess["guild_id"]
+    bet = int(sess["player1_bet"] or 0)
+
+    # Financial sanity at service boundary.
+    if result == "won":
+        if credit_amount <= 0 or credit_amount > bet * MAX_PAYOUT_MULTIPLIER:
+            raise ValueError(
+                f"invalid payout {credit_amount} for bet {bet}")
+    elif credit_amount:
+        raise ValueError(f"{result} cannot credit coins")
+
+    settle_op = f"mgsettle:{session_id}"
+    credited = await _credit_once(
+        conn, guild_id=guild_id, user_id=user_id,
+        amount=credit_amount, op_id=settle_op,
+    )
+    winner = user_id if (result == "won" and credited > 0) else None
+    upd = await conn.fetchrow(
+        """
+        UPDATE minigame_sessions
+        SET status='completed', completed_at=now(),
+            winner_id=$2, winnings=$3, ended_reason=$4,
+            settled_amount=$5, settle_op_id=$6,
+            payout_processed=TRUE
+        WHERE session_id=$1 AND status='active'
+        RETURNING session_id
+        """,
+        session_id, winner, credit_amount,
+        reason or result, credited, settle_op,
+    )
+    if upd is None:
+        # Under FOR UPDATE this 'cannot happen' — if it does, raise so
+        # the transaction ROLLS BACK the credit too. Never commit a
+        # credit without its terminal settlement.
+        raise RuntimeError(
+            f"settlement CAS failed for session {session_id}")
+    return credited
+
+
 async def finish_session(
     session_id: str,
     *,
@@ -434,20 +510,24 @@ async def finish_session(
     - session row locked FOR UPDATE before any financial op;
     - single settle op id `mgsettle:{session_id}` for ALL outcomes;
     - credit deduped via match_coin_grants in the same transaction;
-    - CAS on status='active': if it fails, the whole tx rolls back —
-      no financial changes;
-    - one terminal outcome per session.
+    - CAS on status='active': unexpected CAS failure RAISES inside
+      the transaction — credit rolls back with it;
+    - one terminal outcome per session;
+    - 'cancelled'/'refunded' rejected here (dedicated paths only).
     """
-    if result not in TERMINAL_RESULTS:
+    if result not in TERMINAL_RESULTS or result in _FINISH_FORBIDDEN:
         raise ValueError(f"invalid terminal result: {result}")
     if credit_amount < 0:
         raise ValueError("credit_amount must be >= 0")
-    if result == "cancelled":
-        # 'cancelled' is only the pre-commitment refund path;
-        # committed sessions must go through explicit results.
-        raise ValueError("use refund_if_uncommitted for cancels")
-    if result in NO_CREDIT_RESULTS and credit_amount:
-        raise ValueError(f"{result} cannot credit coins")
+    if credit_user_id is not None:
+        # payout only ever goes to the session owner in this PR
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            owner = await conn.fetchval(
+                "SELECT player1_id FROM minigame_sessions"
+                " WHERE session_id=$1", session_id)
+        if owner is None or credit_user_id != owner:
+            raise ValueError("credit_user_id must be session owner")
 
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -459,36 +539,10 @@ async def finish_session(
             )
             if not sess or sess["status"] != "active":
                 return None
-            guild_id = sess["guild_id"]
-            user_id = credit_user_id or sess["player1_id"]
-            # payout only ever goes to the session owner in this PR
-            if user_id != sess["player1_id"]:
-                raise ValueError("credit_user_id must be session owner")
-
-            settle_op = f"mgsettle:{session_id}"
-            credited = await _credit_once(
-                conn, guild_id=guild_id, user_id=user_id,
-                amount=credit_amount, op_id=settle_op,
+            return await _settle_in_tx(
+                conn, dict(sess), result=result,
+                credit_amount=credit_amount, reason=reason,
             )
-            winner = user_id if (result == "won" and credited > 0) else None
-            upd = await conn.fetchrow(
-                """
-                UPDATE minigame_sessions
-                SET status='completed', completed_at=now(),
-                    winner_id=$2, winnings=$3, ended_reason=$4,
-                    settled_amount=$5, settle_op_id=$6,
-                    payout_processed=TRUE
-                WHERE session_id=$1 AND status='active'
-                RETURNING session_id
-                """,
-                session_id, winner, credit_amount,
-                reason or result, credited, settle_op,
-            )
-            if upd is None:
-                # Cannot happen under FOR UPDATE, but if it does the
-                # transaction rolls back — credit included.
-                return None
-            return credited
 
 
 async def refund_if_uncommitted(session_id: str) -> Optional[int]:
@@ -531,5 +585,306 @@ async def refund_if_uncommitted(session_id: str) -> Optional[int]:
                 session_id, credited, op,
             )
             if upd is None:
+                raise RuntimeError(
+                    f"refund CAS failed for session {session_id}")
+            return credited
+
+
+# ---------------------------------------------------------------------------
+# Transactional action engine (P0.1)
+# ---------------------------------------------------------------------------
+
+class ActionReject(Exception):
+    """Compute callback rejects the action — tx rolls back cleanly,
+    nothing is consumed."""
+
+
+@dataclass
+class ActionOutcome:
+    ok: bool
+    replayed: bool = False
+    state_version: int = 0
+    state: Optional[dict] = None
+    action_result: Optional[dict] = None
+    terminal: Optional[dict] = None   # {"result","reason","credited"}
+    ended_reason: Optional[str] = None
+    error: Optional[str] = None
+
+
+def _parse_state(raw) -> dict:
+    if raw is None:
+        return {}
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except Exception:
+            return {}
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
+def _action_deadline_seconds(game_id: str) -> int:
+    return GAME_VIEW_TIMEOUT.get(game_id, 120) + DEADLINE_GRACE_SECONDS
+
+
+async def apply_action(
+    session_id: str,
+    *,
+    action_id: str,
+    guild_id: int,
+    user_id: int,
+    compute,
+    expected_state_version: Optional[int] = None,
+    expected_gen: Optional[int] = None,
+    extend_deadline: bool = True,
+) -> ActionOutcome:
+    """One atomic game action:
+
+    SELECT session FOR UPDATE -> owner/guild/status/deadline/gen checks
+    -> action_id dedup (replay returns STORED result, no new RNG)
+    -> compute(state, sess) derives the outcome from AUTHORITATIVE DB
+       state -> attempts/state_version/deadline update -> action row
+       insert -> optional terminal settlement — ALL in one tx.
+
+    compute(state: dict, sess: dict) -> dict with keys:
+      state          full replacement state JSON (must keep "_gen")
+      counts_attempt bool (default True; False for pure UI actions)
+      action_result  JSON-serialisable payload stored & returned
+      terminal       None | {"result","reason","credit_amount"}
+    Raises ActionReject(msg) to refuse without consuming anything.
+    """
+    await _ensure_schema_once()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            sess = await conn.fetchrow(
+                "SELECT * FROM minigame_sessions"
+                " WHERE session_id=$1 FOR UPDATE",
+                session_id,
+            )
+            if not sess:
+                return ActionOutcome(ok=False, error="not_found")
+            if int(sess["guild_id"]) != int(guild_id) \
+                    or int(sess["player1_id"]) != int(user_id):
+                return ActionOutcome(ok=False, error="forbidden")
+
+            # Idempotent replay: same action_id -> stored result,
+            # regardless of current session status.
+            prior = await conn.fetchrow(
+                "SELECT result FROM minigame_actions"
+                " WHERE session_id=$1 AND action_id=$2",
+                session_id, action_id,
+            )
+            if prior is not None:
+                stored = _parse_state(prior["result"])
+                term = stored.get("terminal")
+                return ActionOutcome(
+                    ok=True, replayed=True,
+                    state_version=int(sess["state_version"] or 0),
+                    state=_parse_state(sess["state"]),
+                    action_result=stored.get("action_result"),
+                    terminal=term,
+                    ended_reason=sess["ended_reason"],
+                )
+
+            if sess["status"] != "active":
+                return ActionOutcome(ok=False, error="not_active",
+                                     ended_reason=sess["ended_reason"])
+
+            # Deadline check under the row lock: an action accepted
+            # before the deadline commits; a late one is rejected.
+            dl = sess["deadline"]
+            if dl is not None and dl < datetime.now(timezone.utc):
+                return ActionOutcome(ok=False, error="expired")
+
+            state = _parse_state(sess["state"])
+            cur_gen = state.get("_gen")
+            if expected_gen is not None and cur_gen != expected_gen:
+                # Fencing: session was recovered -> old View is stale.
+                return ActionOutcome(ok=False, error="stale_view")
+            if expected_state_version is not None \
+                    and int(sess["state_version"] or 0) \
+                    != int(expected_state_version):
+                return ActionOutcome(ok=False, error="version_conflict")
+
+            try:
+                comp = compute(state, dict(sess))
+            except ActionReject as e:
+                return ActionOutcome(ok=False, error=str(e) or "rejected")
+            if not isinstance(comp, dict) or "state" not in comp:
+                raise ValueError("compute must return dict with 'state'")
+
+            new_state = comp["state"]
+            if not isinstance(new_state, dict):
+                raise ValueError("compute state must be a dict")
+            counts_attempt = bool(comp.get("counts_attempt", True))
+            terminal = comp.get("terminal")
+            action_result = comp.get("action_result") or {}
+
+            # Terminal validation mirrors finish_session rules.
+            credited = 0
+            if terminal is not None:
+                t_result = terminal.get("result")
+                t_credit = int(terminal.get("credit_amount") or 0)
+                t_reason = terminal.get("reason") or t_result
+                if t_result not in {"won", "lost", "surrendered",
+                                    "timeout", "interrupted"}:
+                    raise ValueError(f"bad terminal result {t_result}")
+                if t_result == "won":
+                    if t_credit <= 0 or t_credit > int(
+                            sess["player1_bet"] or 0) * MAX_PAYOUT_MULTIPLIER:
+                        raise ValueError("invalid terminal payout")
+                elif t_credit:
+                    raise ValueError(f"{t_result} cannot credit")
+
+            # Atomic state + attempt + deadline update. CAS on
+            # state_version when the caller pinned one.
+            new_ver = int(sess["state_version"] or 0) + 1
+            upd = await conn.fetchrow(
+                """
+                UPDATE minigame_sessions
+                SET state=$2::jsonb,
+                    state_version=state_version+1,
+                    attempts=attempts+$3,
+                    committed_at=CASE WHEN $3 > 0
+                        THEN COALESCE(committed_at, now())
+                        ELSE committed_at END,
+                    deadline=CASE WHEN $4 > 0
+                        THEN now() + make_interval(secs => $4)
+                        ELSE deadline END
+                WHERE session_id=$1 AND status='active'
+                  AND ($5::int IS NULL OR state_version=$5)
+                RETURNING state_version, attempts
+                """,
+                session_id, json.dumps(new_state),
+                1 if counts_attempt else 0,
+                _action_deadline_seconds(sess["game_id"])
+                if extend_deadline else 0,
+                expected_state_version,
+            )
+            if upd is None:
+                raise RuntimeError(
+                    f"action CAS failed for session {session_id}")
+
+            stored_payload = {
+                "action_result": action_result,
+                "terminal": terminal,
+                "state_version": new_ver,
+            }
+            await conn.execute(
+                """
+                INSERT INTO minigame_actions
+                    (session_id, action_id, guild_id, user_id, result)
+                VALUES ($1,$2,$3,$4,$5::jsonb)
+                """,
+                session_id, action_id, guild_id, user_id,
+                json.dumps(stored_payload),
+            )
+
+            ended_reason = None
+            if terminal is not None:
+                credited = await _settle_in_tx(
+                    conn, dict(sess), result=terminal["result"],
+                    credit_amount=int(terminal.get("credit_amount") or 0),
+                    reason=t_reason,
+                )
+                ended_reason = t_reason
+
+            return ActionOutcome(
+                ok=True, replayed=False,
+                state_version=new_ver, state=new_state,
+                action_result=action_result, terminal=(
+                    {**terminal, "credited": credited}
+                    if terminal is not None else None),
+                ended_reason=ended_reason,
+            )
+
+
+# ---------------------------------------------------------------------------
+# Recovery helpers (P0.2)
+# ---------------------------------------------------------------------------
+
+async def extend_deadline(session_id: str, seconds: int) -> bool:
+    """Push the orphan deadline forward WITHOUT touching state —
+    used for coord-less retry backoff and post-resume extension."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE minigame_sessions
+            SET deadline = now() + make_interval(secs => $2)
+            WHERE session_id=$1 AND status='active'
+            RETURNING session_id
+            """,
+            session_id, seconds,
+        )
+    return row is not None
+
+
+async def claim_orphan(
+    session_id: str, *, expected_state_version: int,
+    new_state: dict, claim_seconds: int = 600,
+) -> Optional[int]:
+    """CAS-claim an expired committed session for recovery:
+    bumps state['_gen'] (fencing stale Views), extends deadline,
+    stamps recovery_claimed_at — atomically, only if the session is
+    still active AND state_version unchanged (no concurrent action).
+    Returns new state_version or None."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE minigame_sessions
+            SET state=$2::jsonb,
+                state_version=state_version+1,
+                recovery_claimed_at=now(),
+                deadline=now() + make_interval(secs => $3)
+            WHERE session_id=$1 AND status='active'
+              AND state_version=$4
+            RETURNING state_version
+            """,
+            session_id, json.dumps(new_state), claim_seconds,
+            expected_state_version,
+        )
+    return int(row["state_version"]) if row else None
+
+
+async def technical_refund(
+    session_id: str, *, reason: str,
+) -> Optional[int]:
+    """Audited technical refund for verified system failures / owner
+    abort. Works on committed sessions too — this is THE explicit
+    escape hatch, idempotent via the same settle op id. Returns
+    credited amount or None (already settled/missing)."""
+    await _ensure_schema_once()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            sess = await conn.fetchrow(
+                "SELECT * FROM minigame_sessions"
+                " WHERE session_id=$1 FOR UPDATE",
+                session_id,
+            )
+            if not sess or sess["status"] != "active":
                 return None
+            credited = await _credit_once(
+                conn, guild_id=sess["guild_id"],
+                user_id=sess["player1_id"],
+                amount=int(sess["player1_bet"] or 0),
+                op_id=f"mgsettle:{session_id}",
+            )
+            upd = await conn.fetchrow(
+                """
+                UPDATE minigame_sessions
+                SET status='completed', completed_at=now(),
+                    ended_reason=$2, settled_amount=$3,
+                    settle_op_id=$4, payout_processed=TRUE
+                WHERE session_id=$1 AND status='active'
+                RETURNING session_id
+                """,
+                session_id, f"technical_refund:{reason}",
+                credited, f"mgsettle:{session_id}",
+            )
+            if upd is None:
+                raise RuntimeError(
+                    f"technical refund CAS failed for {session_id}")
             return credited

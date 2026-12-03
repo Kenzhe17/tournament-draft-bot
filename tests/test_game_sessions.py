@@ -41,13 +41,14 @@ class _Tx:
             copy.deepcopy(self._db.balances),
             copy.deepcopy(self._db.sessions),
             copy.deepcopy(self._db.grants),
+            copy.deepcopy(self._db.actions),
         )
         return self
 
     async def __aexit__(self, exc_type, exc, tb):
         if exc_type is not None:
             (self._db.balances, self._db.sessions,
-             self._db.grants) = self._snap
+             self._db.grants, self._db.actions) = self._snap
         self._db.mu.release()
         return False
 
@@ -102,9 +103,13 @@ class FakeConn:
                 "settle_op_id": None, "state": _parse_state(state),
                 "state_version": 0, "deadline": deadline,
                 "channel_id": channel_id, "message_id": message_id,
+                "recovery_claimed_at": None,
             }
             return "INSERT 0 1"
-        if s.startswith("UPDATE match_coin_grants SET amount="):
+        if s.startswith("INSERT INTO minigame_actions"):
+            self.db.actions[(args[0], args[1])] = _parse_state(args[4])
+            return "INSERT 0 1"
+        if s.startswith("UPDATE match_coin_grants SET amount="): 
             self.db.grants[(args[1], args[2])] = args[0]
             return "UPDATE 1"
         if "UPDATE minigame_sessions SET channel_id" in s:
@@ -172,6 +177,51 @@ class FakeConn:
                 "settle_op_id": args[5], "payout_processed": True,
             })
             return {"session_id": args[0]}
+        if "UPDATE minigame_sessions" in s and "attempts=attempts" in s:
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] != "active":
+                return None
+            if args[4] is not None and sess["state_version"] != args[4]:
+                return None
+            sess["state"] = _parse_state(args[1])
+            sess["state_version"] += 1
+            sess["attempts"] += args[2]
+            if args[2] > 0 and sess["committed_at"] is None:
+                sess["committed_at"] = datetime.now(timezone.utc)
+            if args[3] > 0:
+                sess["deadline"] = datetime.now(timezone.utc) + timedelta(
+                    seconds=args[3])
+            return {"state_version": sess["state_version"],
+                    "attempts": sess["attempts"]}
+        if "UPDATE minigame_sessions" in s and "recovery_claimed_at=now()" in s:
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] != "active" \
+                    or sess["state_version"] != args[3]:
+                return None
+            sess["state"] = _parse_state(args[1])
+            sess["state_version"] += 1
+            sess["recovery_claimed_at"] = datetime.now(timezone.utc)
+            sess["deadline"] = datetime.now(timezone.utc) + timedelta(
+                seconds=args[2])
+            return {"state_version": sess["state_version"]}
+        if "UPDATE minigame_sessions" in s and "SET deadline = now()" in s:
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] != "active":
+                return None
+            sess["deadline"] = datetime.now(timezone.utc) + timedelta(
+                seconds=args[1])
+            return {"session_id": args[0]}
+        if "UPDATE minigame_sessions" in s and "ended_reason=$2" in s:
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] != "active":
+                return None
+            sess.update({
+                "status": "completed",
+                "completed_at": datetime.now(timezone.utc),
+                "ended_reason": args[1], "settled_amount": args[2],
+                "settle_op_id": args[3], "payout_processed": True,
+            })
+            return {"session_id": args[0]}
         if "UPDATE minigame_sessions" in s and "state=$2::jsonb" in s:
             sess = self.db.sessions.get(args[0])
             if not sess or sess["status"] != "active":
@@ -181,6 +231,8 @@ class FakeConn:
             if args[2] is not None:
                 sess["deadline"] = args[2]
             return {"session_id": args[0]}
+        if "FROM minigame_actions" in s and "SELECT result" in s:
+            return {"result": self.db.actions.get((args[0], args[1]))}
         if "FROM match_coin_grants" in s and "SELECT amount" in s:
             return {"amount": self.db.grants.get((args[0], args[1]), 0)}
         if "FROM minigame_sessions" in s and "SELECT *" in s:
@@ -220,6 +272,7 @@ class FakeDB:
         self.balances = {}
         self.sessions = {}
         self.grants = {}
+        self.actions = {}
         self.conn = FakeConn(self)
         self.pool = FakePool(self)
 
