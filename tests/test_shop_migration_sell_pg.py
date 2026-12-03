@@ -383,23 +383,24 @@ async def test_sell_recovery_no_double_credit(env):
             VALUES ($1,$2,0)
             ON CONFLICT (guild_id, user_id) DO UPDATE SET balance=0
             """, G, U)
-    # Имитируем: credit уже прошёл (charged + credited).
-    credited = await user_balance_store.add_balance_once(
-        G, U, 500, "sellop:preseeded")
-    assert credited == 500
-
     op_id = purchase_ops_store.new_op_id()
     await purchase_ops_store.create(
         op_id, G, U, "sell", "tag_y", 500,
         payload={"credited": 500,
                  "cosmetic": {"item_id": "tag_y"}},
     )
+    # Имитируем: credit уже прошёл — authoritative доказательство
+    # это грант sellop:{op_id} (payload.credited — лишь маркер,
+    # записанный ПОСЛЕ гранта). Грант под ДРУГИМ ключом не
+    # считается оплатой.
+    credited = await user_balance_store.add_balance_once(
+        G, U, 500, f"sellop:{op_id}")
+    assert credited == 500
     await purchase_ops_store.set_status(op_id, "charged")
 
     op = await purchase_ops_store.get(op_id)
-    # Подменяем ключ гранта: recovery использует sellop:{op_id} —
-    # другой ключ → было бы двойное начисление. Проверяем, что
-    # payload.credited защищает от этого.
+    # Recovery пробует sellop:{op_id} → грант уже существует →
+    # возвращает зафиксированные 500, двойного начисления нет.
     result = await svc._recover_sell_op(op)
     assert result == "done"
     bal = await user_balance_store.get_balance(G, U)
@@ -408,9 +409,11 @@ async def test_sell_recovery_no_double_credit(env):
 
 
 @pytest.mark.asyncio
-async def test_sell_recovery_shortfall_marks_unknown(env):
-    """Баланс у cap → зачисление 0 → op unknown с shortfall,
-    предмет НЕ удаляется."""
+async def test_sell_recovery_shortfall_stays_charged_with_debt(env):
+    """Баланс у cap → зачисление 0 → op остаётся charged с
+    refund_pending-долгом (sellopp-топ-апы), предмет НЕ
+    удаляется. После освобождения баланса recovery доводит
+    продажу до done БЕЗ двойного кредита."""
     from config import MAX_BALANCE
     inv = env["inv"]
     from models.shop_item import PlayerCosmetic
@@ -427,17 +430,33 @@ async def test_sell_recovery_shortfall_marks_unknown(env):
             G, U, MAX_BALANCE,
         )
 
-    op_id = await _mk_sell_op(env, price=1000)
+    op_id = await _mk_sell_op(env, price=1000, item_id="tag_z")
     await purchase_ops_store.set_status(op_id, "charged")
     op = await purchase_ops_store.get(op_id)
     result = await svc._recover_sell_op(op)
-    assert result == "unknown"
+    # Частичная/нулевая выплата — обязательство, не «unknown
+    # для ручного разбора»: op ждёт досчёта долга.
+    assert result == "charged"
     op = await purchase_ops_store.get(op_id)
-    assert op["status"] == "unknown"
-    assert op["payload"].get("shortfall") == 1000
+    assert op["status"] == "charged"
+    assert op["payload"].get("refund_pending") == 1000
+    assert op["payload"].get("sell_credit_settled") == 0
     # Предмет на месте — ничего не потеряно.
     cosmetics = inv.get_player_inventory(G, U)
     assert any(c.item_id == "tag_z" for c in cosmetics)
+
+    # Освобождаем баланс → следующий recovery гасит долг
+    # sellopp-топ-апом и завершает продажу.
+    await _reset_balance(env, 0)
+    op = await purchase_ops_store.get(op_id)
+    result = await svc._recover_sell_op(op)
+    assert result == "done"
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "done"
+    assert op["payload"].get("refund_pending") == 0
+    assert await user_balance_store.get_balance(G, U) == 1000
+    cosmetics = inv.get_player_inventory(G, U)
+    assert not any(c.item_id == "tag_z" for c in cosmetics)
 
 
 # ------------------------------------------- sell state machine crashes
@@ -775,8 +794,9 @@ async def test_sell_precheck_role_unknown_waits(env):
 @pytest.mark.asyncio
 async def test_sell_partial_credit_no_subtract(env):
     """Частичная выплата (баланс у cap): recovery фиксирует
-    unknown + shortfall, предмет сохранён, обычное вычитание
-    баланса НЕ выполняется — зачисленная часть остаётся."""
+    charged + refund_pending-долг, предмет сохранён, зачисленная
+    часть НЕ вычитается обратно — досчитывается sellopp-топ-апом
+    при следующем проходе."""
     from config import MAX_BALANCE
     _add_item(env, "tag_pc")
     # Запас места ровно 300 при цене 1000.
@@ -787,21 +807,32 @@ async def test_sell_partial_credit_no_subtract(env):
                  "cosmetic": {"item_id": "tag_pc"}})
     op = await purchase_ops_store.get(op_id)
     result = await svc._recover_sell_op(op)
-    assert result == "unknown"
+    assert result == "charged"
     op = await purchase_ops_store.get(op_id)
-    assert op["status"] == "unknown"
-    assert op["payload"].get("shortfall") == 700
-    assert op["payload"].get("credited") == 300
+    assert op["status"] == "charged"
+    assert op["payload"].get("refund_pending") == 700
+    # sell_credit_settled — прогресс ТОП-АПОВ; базовый грант
+    # sellop:{op} зафиксировал фактические 300 отдельной строкой.
+    assert op["payload"].get("sell_credit_settled") == 0
     # 300 зачислены и НЕ вычтены обратно — баланс у cap.
     assert await user_balance_store.get_balance(G, U) == MAX_BALANCE
     assert _has_item(env, "tag_pc")
-    # Повторный recovery: грант записан (300) — не дублируется,
-    # статус остаётся unknown для ручного разбора.
+    # Повторный recovery при заполненном балансе: грант
+    # записан (300), топ-ап не проходит — долг сохраняется,
+    # двойного начисления нет.
     op = await purchase_ops_store.get(op_id)
     await svc._recover_sell_op(op)
-    assert (await purchase_ops_store.get(op_id))["status"] == "unknown"
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "charged"
+    assert op["payload"].get("refund_pending") == 700
     assert await _grant_count(env, op_id) == 1
     assert await user_balance_store.get_balance(G, U) == MAX_BALANCE
+    # Освобождаем место → долг гасится остатком, продажа done.
+    await _reset_balance(env, 0)
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    assert await user_balance_store.get_balance(G, U) == 700
+    assert not _has_item(env, "tag_pc")
 
 
 @pytest.mark.asyncio

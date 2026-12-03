@@ -73,10 +73,13 @@ def env(monkeypatch, tmp_path):
     # функций тоже должны видеть тестовый каталог.
     monkeypatch.setattr(shop_store_mod, "shop_store", store)
     monkeypatch.setattr(shop_store_mod, "inventory_store", inv)
+    import services.shop_purchase_service as svc
     for mod, names in (
         (shop_store_mod, {"shop_store": store, "inventory_store": inv}),
         (cs, {"shop_store": store, "inventory_store": inv,
               "shop_ops_store": ops, "purchase_ops_store": pops}),
+        (svc, {"shop_store": store, "inventory_store": inv,
+               "shop_ops_store": ops, "purchase_ops_store": pops}),
         (ops_mod, {"shop_ops_store": ops}),
         (pops_mod, {"purchase_ops_store": pops}),
         (shop2, {"shop_store": store, "inventory_store": inv,
@@ -110,9 +113,10 @@ def env(monkeypatch, tmp_path):
             "bal": bal, "item": item}
 
 
-def _give(env, gid, uid, item_id="tag_test"):
+def _give(env, gid, uid, item_id="tag_test", origin_op=None):
     env["inv"].add_cosmetic(PlayerCosmetic(
         guild_id=gid, user_id=uid, item_id=item_id, equipped=False,
+        origin_op=origin_op,
     ))
 
 
@@ -229,9 +233,10 @@ async def test_gift_insufficient_fee(env):
 
 @pytest.mark.asyncio
 async def test_gift_recovery_item_with_recipient(env):
-    """charged gift-op, предмет у получателя → done."""
-    _give(env, 1, 20, "tag_test")
+    """charged gift-op, предмет у получателя С provenance-меткой
+    этой операции → done."""
     op_id = env["pops"].new_op_id()
+    _give(env, 1, 20, "tag_test", origin_op=f"gift:{op_id}")
     await env["pops"].create(
         op_id, 1, 10, "gift", "tag_test", 50,
         payload={"item_id": "tag_test", "from_user": 10,
@@ -241,6 +246,68 @@ async def test_gift_recovery_item_with_recipient(env):
     op = await env["pops"].get(op_id)
     status = await cs.recover_gift_op(op)
     assert status == "done"
+    assert (await env["pops"].get(op_id))["status"] == "done"
+
+
+@pytest.mark.asyncio
+async def test_gift_recovery_reserved_no_charge_no_refund(env):
+    """P0.1: reserved gift-op БЕЗ подтверждённого charge —
+    recovery не начисляет возврат и закрывает операцию."""
+    env["bal"].balances[(1, 10)] = 0
+    op_id = env["pops"].new_op_id()
+    await env["pops"].create(
+        op_id, 1, 10, "gift", "tag_test", 50,
+        payload={"item_id": "tag_test", "from_user": 10,
+                 "to_user": 20, "to_guild": 1, "fee": 50},
+    )
+    # status остаётся reserved — charge() не вызывался.
+    op = await env["pops"].get(op_id)
+    status = await cs.recover_gift_op(op)
+    assert status == "failed"
+    assert (await env["pops"].get(op_id))["status"] == "failed"
+    # Баланс не изменился — возврата не было.
+    assert env["bal"].balances[(1, 10)] == 0
+    assert env["bal"].grants == {}
+
+
+@pytest.mark.asyncio
+async def test_gift_recovery_stale_snapshot_terminal(env):
+    """Stale snapshot: op уже done — recovery не обрабатывает
+    повторно и не трогает состояние."""
+    op_id = env["pops"].new_op_id()
+    _give(env, 1, 20, "tag_test", origin_op=f"gift:{op_id}")
+    await env["pops"].create(
+        op_id, 1, 10, "gift", "tag_test", 50,
+        payload={"item_id": "tag_test", "from_user": 10,
+                 "to_user": 20, "to_guild": 1, "fee": 50},
+    )
+    await env["pops"].set_status(op_id, "done")
+    # Устаревший snapshot со статусом charged.
+    stale = dict(await env["pops"].get(op_id))
+    stale["status"] = "charged"
+    status = await cs.recover_gift_op(stale)
+    assert status == "done"
+    assert (await env["pops"].get(op_id))["status"] == "done"
+
+
+@pytest.mark.asyncio
+async def test_gift_recovery_untagged_item_is_review(env):
+    """P1.1: предмет у получателя БЕЗ provenance-метки — факт
+    передачи недоказуем → manual review, без авто-refund."""
+    _give(env, 1, 20, "tag_test")  # без origin_op
+    env["bal"].balances[(1, 10)] = 0
+    op_id = env["pops"].new_op_id()
+    await env["pops"].create(
+        op_id, 1, 10, "gift", "tag_test", 50,
+        payload={"item_id": "tag_test", "from_user": 10,
+                 "to_user": 20, "to_guild": 1, "fee": 50},
+    )
+    await env["pops"].set_status(op_id, "charged")
+    op = await env["pops"].get(op_id)
+    status = await cs.recover_gift_op(op)
+    assert status == "review"
+    # Автоматического возврата нет.
+    assert env["bal"].balances[(1, 10)] == 0
 
 
 @pytest.mark.asyncio
@@ -263,7 +330,8 @@ async def test_gift_recovery_item_with_sender_refunds(env):
 
 @pytest.mark.asyncio
 async def test_gift_recovery_ambiguous_review(env):
-    """Предмет нигде → refund fee + review."""
+    """P1.1: предмет нигде — факт мутации недоказуем →
+    manual review БЕЗ автоматического возврата комиссии."""
     env["bal"].balances[(1, 10)] = 0
     op_id = env["pops"].new_op_id()
     await env["pops"].create(
@@ -275,7 +343,7 @@ async def test_gift_recovery_ambiguous_review(env):
     op = await env["pops"].get(op_id)
     status = await cs.recover_gift_op(op)
     assert status == "review"
-    assert env["bal"].balances[(1, 10)] == 50
+    assert env["bal"].balances[(1, 10)] == 0
 
 
 # ------------------------------------------------------- move_cosmetic
@@ -378,3 +446,5 @@ async def test_inventory_view_builds(env):
     _give(env, 1, 10)
     view = await inv2.build_inventory_view(1, 10)
     assert view is not None
+
+

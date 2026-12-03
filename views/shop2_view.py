@@ -758,12 +758,15 @@ async def _card_body(
 class _CardButton(discord.ui.Button):
     def __init__(self, action: str, label: str, style,
                  gid: int, uid: int, item_id: str,
-                 back=None, confirm_item=None):
+                 back=None, confirm_item=None, expected_price=None):
         super().__init__(label=label, style=style)
         self.action, self.gid, self.uid = action, gid, uid
         self.item_id = item_id
         self.back = back
         self.confirm_item = confirm_item
+        # Цена, показанная пользователю при подтверждении —
+        # service сверяет её с актуальной внутри lock (P1.2).
+        self.expected_price = expected_price
 
     async def callback(self, interaction: discord.Interaction) -> None:
         # Re-auth на каждом действии: карточка эфемерна, но
@@ -832,7 +835,10 @@ class _CardButton(discord.ui.Button):
             ))
             return
         if self.action == "buy":
-            await _do_purchase(interaction, gid, uid, item, self.back)
+            await _do_purchase(
+                interaction, gid, uid, item, self.back,
+                expected_price=self.expected_price,
+            )
             return
         if self.action == "equip":
             await _do_equip(interaction, gid, uid, item, self.back)
@@ -848,11 +854,17 @@ class _CardButton(discord.ui.Button):
             ))
             return
         if self.action == "sell":
-            await _do_sell(interaction, gid, uid, item, self.back)
+            await _do_sell(
+                interaction, gid, uid, item, self.back,
+                expected_price=self.expected_price,
+            )
             return
         if self.action == "gift":
             await interaction.response.send_modal(
-                _GiftModal(gid, uid, item.id, self.back)
+                _GiftModal(
+                    gid, uid, item.id, self.back,
+                    expected_price=self.expected_price,
+                )
             )
             return
         if self.action == "service":
@@ -864,8 +876,12 @@ class _CardButton(discord.ui.Button):
 async def _do_purchase(
     interaction: discord.Interaction,
     gid: int, uid: int, item: ShopItem, back,
+    expected_price: int | None = None,
 ) -> None:
-    result = await purchase_svc.purchase(gid, uid, item.id, interaction.guild)
+    result = await purchase_svc.purchase(
+        gid, uid, item.id, interaction.guild,
+        expected_price=expected_price,
+    )
     if result.ok and not result.refunded:
         view = DesignView(title="ПОКУПКА УСПЕШНА", accent=colors.SUCCESS)
         granted = ", ".join(result.granted) or item.id
@@ -956,12 +972,34 @@ async def _do_equip(
                 ),
             )
             return
+    # Резервация предмета: pending sell/gift/purchase блокирует
+    # смену экипировки — иначе recovery мог бы удалить/перенести
+    # предмет в противоречивом состоянии.
+    from services.collection_service import item_op_pending
+    if await item_op_pending(gid, uid, item.id):
+        await respond(
+            interaction,
+            render_result(
+                title="Экипировка",
+                body=[
+                    "По этому предмету уже выполняется операция — "
+                    "дождитесь её завершения."
+                ],
+                kind="warning",
+                ephemeral=True,
+            ),
+        )
+        return
     if cos is not None and cos.equipped:
-        inventory_store.unequip_cosmetic(gid, uid, item.id)
-        msg = "Снято с экипировки."
+        ok = inventory_store.unequip_cosmetic(gid, uid, item.id)
+        msg = "Снято с экипировки." if ok else (
+            "Не удалось сохранить снятие — повторите позже."
+        )
     else:
-        inventory_store.equip_cosmetic(gid, uid, item.id)
-        msg = "Экипировано."
+        ok = inventory_store.equip_cosmetic(gid, uid, item.id)
+        msg = "Экипировано." if ok else (
+            "Не удалось сохранить экипировку — повторите позже."
+        )
     await edit_card(interaction, await build_item_card_view(
         gid, uid, item, back=back
     ))
@@ -970,7 +1008,7 @@ async def _do_equip(
         render_result(
             title="Экипировка",
             body=[msg],
-            kind="success" if msg in ("Экипировано.", "Снято с экипировки.") else "warning",
+            kind="success" if ok else "warning",
             ephemeral=True,
         ),
     )
@@ -979,11 +1017,36 @@ async def _do_equip(
 async def _do_sell(
     interaction: discord.Interaction,
     gid: int, uid: int, item: ShopItem, back,
+    expected_price: int | None = None,
 ) -> None:
     """Продажа из карточки — тот же service, что и /economy sell."""
     from services.collection_service import sell_item
 
-    result = await sell_item(gid, uid, item.id, interaction.guild)
+    result = await sell_item(
+        gid, uid, item.id, interaction.guild,
+        expected_price=expected_price,
+    )
+    if result.pending or result.unknown:
+        # Операция не завершена/не подтверждена — показываем
+        # честный статус, а не ложный успех.
+        view = DesignView(
+            title="ПРОДАЖА",
+            accent=colors.WARNING if result.pending else colors.ERROR,
+        )
+        view.text(result.message)
+        row = discord.ui.ActionRow()
+        b = discord.ui.Button(
+            label="К коллекции", style=discord.ButtonStyle.secondary
+        )
+
+        async def _cbp(i):
+            from views.inventory2_view import build_collection_view
+            await edit_card(i, await build_collection_view(gid, uid))
+        b.callback = _cbp
+        row.add_item(b)
+        view.container.add_item(row)
+        await edit_card(interaction, view)
+        return
     if result.ok:
         view = DesignView(title="ПРОДАЖА", accent=colors.ECONOMY)
         view.text(
@@ -1026,11 +1089,12 @@ class _GiftModal(discord.ui.Modal, title="Подарить предмет"):
         max_length=20,
     )
 
-    def __init__(self, gid, uid, item_id, back):
+    def __init__(self, gid, uid, item_id, back, expected_price=None):
         super().__init__()
         self.gid, self.uid, self.item_id, self.back = (
             gid, uid, item_id, back
         )
+        self.expected_price = expected_price
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         # Re-auth: modal submit — отдельное взаимодействие.
@@ -1082,7 +1146,8 @@ class _GiftModal(discord.ui.Modal, title="Подарить предмет"):
         await interaction.response.defer(ephemeral=True)
         from services.collection_service import gift_item
         result = await gift_item(
-            self.gid, self.uid, recipient_id, self.item_id
+            self.gid, self.uid, recipient_id, self.item_id,
+            expected_price=self.expected_price,
         )
         if result.ok:
             await respond(
@@ -1140,14 +1205,16 @@ async def build_item_card_view(
         from services.collection_service import sell_price_for
         row.add_item(_CardButton(
             "sell", f"Подтвердить продажу — {sell_price_for(item):,}",
-            discord.ButtonStyle.danger, guild_id, user_id, item.id, back))
+            discord.ButtonStyle.danger, guild_id, user_id, item.id, back,
+            expected_price=item.price))
         row.add_item(_CardButton(
             "sell_cancel", "Отмена", discord.ButtonStyle.secondary,
             guild_id, user_id, item.id, back))
     elif confirm:
         row.add_item(_CardButton(
             "buy", f"Подтвердить — {_money(item.price)} + {rep_price_for_item(item)} REP",
-            discord.ButtonStyle.success, guild_id, user_id, item.id, back))
+            discord.ButtonStyle.success, guild_id, user_id, item.id, back,
+            expected_price=item.price))
         row.add_item(_CardButton(
             "buy_cancel", "Отмена", discord.ButtonStyle.secondary,
             guild_id, user_id, item.id, back))
@@ -1182,7 +1249,8 @@ async def build_item_card_view(
         if kind not in ("role", "service", "bundle"):
             row.add_item(_CardButton(
                 "gift", "Подарить", discord.ButtonStyle.secondary,
-                guild_id, user_id, item.id, back))
+                guild_id, user_id, item.id, back,
+                expected_price=item.price))
 
     if kind != "service":
         row.add_item(_CardButton(

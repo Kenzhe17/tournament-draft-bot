@@ -247,6 +247,81 @@ class ShopPurchaseOpsStore:
             op["updated_at"] = time.time()
             self._save_json()
 
+    async def transition(
+        self,
+        op_id: str,
+        from_statuses: tuple[str, ...] | list[str],
+        status: str,
+        payload: dict[str, Any] | None = None,
+    ) -> bool:
+        """CAS-переход статуса: UPDATE только если текущий статус
+        входит в from_statuses.
+
+        Возвращает True при подтверждённой записи. При ошибке PG
+        перечитывает операцию: переход мог закоммититься при
+        потерянном ответе — тогда True. False — переход не
+        подтверждён (вызывающий обязан считать исход
+        неопределённым и НЕ повторять финансовые мутации).
+        """
+        if self._use_db:
+            try:
+                pool = await self._pool()
+                async with pool.acquire() as conn:
+                    await self._ensure_ddl(conn)
+                    if payload:
+                        row = await conn.fetchrow(
+                            """
+                            UPDATE shop_operations
+                            SET status=$3, updated_at=now(),
+                                payload = payload || $4::jsonb
+                            WHERE op_id=$1 AND status = ANY($2::text[])
+                            RETURNING op_id
+                            """,
+                            op_id, list(from_statuses), status,
+                            json.dumps(payload),
+                        )
+                    else:
+                        row = await conn.fetchrow(
+                            """
+                            UPDATE shop_operations
+                            SET status=$3, updated_at=now()
+                            WHERE op_id=$1 AND status = ANY($2::text[])
+                            RETURNING op_id
+                            """,
+                            op_id, list(from_statuses), status,
+                        )
+                    return row is not None
+            except Exception:
+                logger.exception("shop ops transition: PG failed")
+            # Неопределённый исход — проверяем фактическое состояние.
+            try:
+                op = await self.get(op_id)
+            except Exception:
+                return False
+            if op is None:
+                return False
+            if op.get("status") == status:
+                cur = op.get("payload") or {}
+                if payload:
+                    return all(
+                        cur.get(k) == v for k, v in payload.items()
+                    )
+                return True
+            return False
+        op = self._json_ops.get(op_id)
+        if op is None or op.get("status") not in from_statuses:
+            return False
+        op["status"] = status
+        if payload:
+            op.setdefault("payload", {}).update(payload)
+        op["updated_at"] = time.time()
+        try:
+            self._save_json()
+        except Exception:
+            logger.exception("transition json save failed")
+            return False
+        return True
+
     async def merge_payload(
         self, op_id: str, payload: dict[str, Any]
     ) -> bool:
@@ -471,10 +546,26 @@ class ShopPurchaseOpsStore:
             "credited": 0, "pending": 0,
             "rep_credited": 0, "rep_pending": 0,
         }
+        op_row = None
+        if rep_amount is None or True:
+            # kind нужен и для sell/gift-гарда, и для rep_amount —
+            # читаем операцию один раз.
+            try:
+                op_row = await self.get(op_id)
+            except Exception:
+                op_row = None
+        # sell/gift имеют собственные refund/credit-контракты
+        # (sellop:/giftref: ключи) — shopref-грант здесь был бы
+        # двойным возвратом. Ничего не начисляем: возвращаем
+        # текущий зафиксированный долг.
+        if (op_row or {}).get("kind") in ("sell", "gift"):
+            payload0 = (op_row or {}).get("payload") or {}
+            res["pending"] = int(payload0.get("refund_pending") or 0)
+            res["rep_pending"] = int(payload0.get("rep_pending") or 0)
+            return res
         if rep_amount is None:
-            op = await self.get(op_id)
             rep_amount = int(
-                ((op or {}).get("payload") or {}).get("rep_amount") or 0
+                ((op_row or {}).get("payload") or {}).get("rep_amount") or 0
             )
         rep_amount = int(rep_amount or 0)
 
@@ -522,6 +613,13 @@ class ShopPurchaseOpsStore:
         Возвращает оставшийся pending. Каждая попытка досчёта —
         новый ключ `shoprefp:{op_id}:{n}`, повторный вызов безопасен.
         """
+        # sell/gift — собственные контракты (sellopp:/giftrefp:),
+        # shopref-досчёт здесь был бы двойным начислением.
+        if op.get("kind") in ("sell", "gift"):
+            payload_g = op.get("payload") or {}
+            return int(payload_g.get("refund_pending") or 0) + int(
+                payload_g.get("rep_pending") or 0
+            )
         payload = op.get("payload") or {}
         pending = int(payload.get("refund_pending") or 0)
         rep_pending = int(payload.get("rep_pending") or 0)

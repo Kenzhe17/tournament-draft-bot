@@ -75,18 +75,28 @@ special→`shop_special`. Шесть редкостей Whoami не смешив
 reserved → (role-check для role-предметов) → merge_payload{ready}
         → credit sellop:{op_id} (idempotent, add_balance_once)
         → charged → remove_cosmetic + подтверждение отсутствия
-        → done | unknown (shortfall/role_unconfirmed) → _recover_sell_op
+        → done | charged+refund_pending (частичная выплата)
+        → _recover_sell_op / settle_sell_credit
 ```
 
 - Коэффициент выкупа не менялся: **50% floor** от цены каталога.
 - Все проверки (catalog existence, `item_allowed`, `is_sellable`,
   владение, pending-op на тот же предмет) повторяются внутри
   per-user `_user_lock` непосредственно перед мутацией.
-- `MAX_BALANCE` проверяется до списания предмета — продажа не
-  «съедает» предмет без полной выплаты (`balance_cap` → failed).
+- **P1.3 balance cap**: частичная выплата — не «unknown для
+  ручного разбора», а обязательство. `settle_sell_credit`
+  пробует `sellop:{op_id}` (probe возвращает ФАКТИЧЕСКИ
+  зачисленное), остаток гасится топ-апами
+  `sellopp:{op_id}:{n}`; предмет НЕ удаляется до ПОЛНОГО
+  кредита. Долг виден `with_refund_debt`/`settle_refund_debts`.
+- `expected_price` из подтверждения сверяется с актуальной
+  ценой каталога внутри lock — смена цены требует нового
+  подтверждения (P1.2).
+- `SellResult.ok=True` только при подтверждённой durable-мутации
+  И done; pending/unknown — отдельные `state` (P0.4).
 - Role-предметы: Discord-роль снимается и подтверждается
-  фактически (`_role_absent_state`: absent/present/unknown)
-  до ready-маркера; неопределённость → unknown → recovery.
+  фактически (`_role_absent_state`) до ready-маркера;
+  неопределённость → unknown → recovery.
 - `/economy sell` (`cogs/sell.py`) делегирует в тот же
   `collection_service.sell_item` — единый UX и settlement.
   Хелперы `_role_absent_state`, `_ensure_role_removed`,
@@ -106,11 +116,25 @@ reserved → charge(комиссия 10%, сгорает) → move_cosmetic
 - Проверки до списания комиссии: обе стороны сыграли ≥1 игру,
   владение отправителя, **отсутствие предмета у получателя**
   (нет двух экземпляров уникального предмета), policy.
-- Возврат комиссии идемпотентен по `giftref:{op_id}` —
-  `settle_pending_refund` (shopref:) gift-операции не трогает;
-  `recover_pending` маршрутизирует kind="gift" в
-  `recover_gift_op`, который различает «у получателя»→done,
-  «у отправителя»→refunded, «нигде/у обоих»→refunded+review.
+- Возврат комиссии идемпотентен по `giftref:{op_id}` +
+  cap-aware топ-апы `giftrefp:{op_id}:{n}`; `settle_pending_refund`
+  (shopref:) gift-операции не трогает — двойной возврат
+  исключён по построению ключей.
+- **P0.1**: reserved gift (charge не подтверждён атомарно) →
+  recovery закрывает `failed`, refund ЗАПРЕЩЁН — деньги не
+  списывались. Только charged/unknown проходят refund-ветку.
+- **P0.5**: `_refund_incomplete` исправлен — любая
+  положительная непогашенная задолженность = incomplete;
+  `settle_gift_refund` хранит `gift_refund_settled`/`attempts`,
+  повторный вызов возвращает только остаток по НОВЫМ ключам.
+- **P1.1 provenance**: факт передачи доказывается меткой
+  `origin_op="gift:{op_id}"` на предмете получателя, а не
+  фактом наличия item_id. Неоднозначное состояние →
+  `_mark_review` БЕЗ автоматического refund/grant.
+- **P0.2 locking**: live `gift_item` и `recover_gift_op`
+  используют один контракт — обе стороны в стабильном
+  порядке user_id, после lock op перечитывается из
+  authoritative store; терминальные статусы пропускаются.
 - Роли и услуги не передаются.
 - `/economy gift` (`cogs/tournament.py`) и инвентарь используют
   один `gift_item`.
@@ -131,21 +155,32 @@ policy-фильтрация компонентов бандлов на пути 
 
 - `shop_operations`: те же статусы reserved/charged/done/
   refunded/failed/unknown; новые kind="sell" и kind="gift".
+  `transition()` — CAS-переходы (UPDATE … WHERE status = ANY),
+  `merge_payload` — durable jsonb-merge; оба используются
+  во всех live- и recovery-путях sell/gift.
+- **Item reservation (P1.1)**: `pending_item_ops` блокирует
+  конфликтующие sell/gift/purchase/equip над предметом, пока
+  есть pending-операция (item_id + payload.components для
+  бандлов, user_id + payload.to_user для gift). Проверка идёт
+  против того же ops-store, что и запись операции.
 - Sell-оп хранит `cosmetic` snapshot + `role_present_before` +
-  `ready` маркер; `_recover_sell_op` (существующий) разрешает
-  все ветки, `recover_sell_pending` sweeper покрывает sell/gift.
-- Gift-оп хранит `from_user/to_user/to_guild/fee`; refund-ключ
-  `giftref:{op_id}` отделён от `shopref:{op_id}` покупок.
+  `ready` маркер + `credited`/`refund_pending`/
+  `sell_credit_settled`/`sell_credit_attempts`; кредит —
+  грант `sellop:{op_id}`, долг — `sellopp:{op_id}:{n}`.
+- Gift-оп хранит `from_user/to_user/to_guild/fee`; предмет
+  получателя несёт `origin_op="gift:{op_id}"` — durable
+  идентичность мутации для recovery.
 - `merge_payload` в JSON-fallback режиме `shop_purchase_ops_store`
-  исправлен: раньше всегда возвращал False (ломал sell/case без
-  PG), теперь merge выполняется и персистится в JSON-файл.
-- `InventoryStore.move_cosmetic` — новый атомарный
-  (в пределах процесса) двухсторонний перенос с одним save():
-  проверка владения отправителя и отсутствия у получателя ДО
-  мутации; экипировка не переносится.
+  исправлен: merge выполняется и персистится в JSON-файл.
+- `InventoryStore` — copy-on-write durable writes (P0.3):
+  `_clone_state` → `_persist` (atomic write) → подмена памяти
+  только при подтверждённой записи; ошибка записи возвращает
+  False без изменения памяти. Повреждённый JSON → `_corrupt`,
+  fail-closed, файл не затирается; `_refresh_if_changed`
+  подхватывает внешние правки по mtime.
 - Инвентарь остаётся JSON-backed (`player_inventory.json`) —
-  тот же durability-контракт, что и раньше; PG используется для
-  баланса/операций/грантов.
+  single-writer contract в пределах процесса; PG используется
+  для баланса/операций/грантов.
 
 ## Retired items — enforcement
 
@@ -161,20 +196,30 @@ read-contract не тронут), admin grant (shop2_view owner view).
 
 ## Тесты
 
-- `tests/test_collection4.py` (новый, ~20 тестов): sell
-  success/not-owned/policy-denied/not-sellable/concurrent,
-  gift success/self/duplicate/role/insufficient/recovery×3,
-  `move_cosmetic` atomicity, rarity mapping, dynamic sections,
-  case pool без removed-наград, inventory views.
-- `tests/test_collection4_pg.py` (новый, 5 тестов, реальный
-  PG через pgserver): sell durable done + идемпотентная выплата,
-  crash-between-charge-and-remove recovery, gift durable done +
-  идемпотентная комиссия, gift recovery по положению предмета
-  (done у получателя / refunded у отправителя).
+- `tests/test_collection4.py` (~30 тестов): sell/gift
+  success+все отказы, recovery×3, `move_cosmetic`,
+  rarity mapping, dynamic sections, case pool, views.
+- `tests/test_collection4_hardening.py` (новый, 9 тестов,
+  JSON-режим): concurrent gift/sell vs sweeper, pending-op
+  блокировка повторных sell/gift, save-failure memory
+  consistency, corrupt-JSON fail-closed, restart consistency,
+  частичный gift-refund + settle остатка, дедупликация
+  refund-путей.
+- `tests/test_collection4_pg.py` (11 тестов, реальный PG
+  через pgserver): durable sell/gift lifecycle, crash
+  recovery по item location, reserved-gift без charge →
+  failed без refund, concurrent sweeper, stale recovery после
+  done, частичный gift-refund cap-aware, дедупликация
+  giftref-грантов.
+- `tests/test_shop_migration_sell_pg.py` — обновлён под
+  credit-debt контракт: partial payout = charged +
+  `refund_pending` + `sellopp:`-топ-апы (auto-settle), а не
+  unknown/manual review; `payload.credited` — только маркер,
+  authoritative proof кредита — грант `sellop:{op_id}`.
 - `tests/test_shop2.py` — обновлён assert под новый брендинг.
 - `tests/test_shop_audit_fixes.py` — `_ensure_role_removed`
   ре-экспортирован, все P0/P1 проверки проходят.
-- Полный прогон: **2616 passed, 7 skipped** (~14 мин).
+- Полный прогон: **2639 passed, 7 skipped** (~12.5 мин).
 
 ## Shared-file changes
 
@@ -182,20 +227,36 @@ read-contract не тронут), admin grant (shop2_view owner view).
   (−403 строк legacy-реализации, сохранён UX embed).
 - `cogs/tournament.py` — `/gift` делегирует в `gift_item`;
   `/shop`, `/inventory` без изменений точек входа.
-- `storage/shop_store.py` — `InventoryStore.move_cosmetic`.
-- `storage/shop_purchase_ops_store.py` — JSON merge fix.
+- `storage/shop_store.py` — `InventoryStore.move_cosmetic` +
+  copy-on-write durable writes (`_clone_state`/`_persist`/
+  `_writable`/`_corrupt`/`_refresh_if_changed`).
+- `storage/shop_purchase_ops_store.py` — JSON merge fix +
+  `transition()` CAS.
 - `services/shop_purchase_service.py` — dispatch sell/gift в
-  recovery, policy re-check на grant-путях.
+  recovery, policy re-check на grant-путях, `_recover_sell_op`
+  под общим locking contract + authoritative re-read,
+  `settle_sell_credit`/`settle_gift_refund` debt routing в
+  `settle_refund_debts`, pending-op reservation на purchase.
+- `models/shop_item.py` — `PlayerCosmetic.origin_op`
+  (provenance-метка durable-мутации).
+- `views/shop2_view.py` / `views/inventory2_view.py` —
+  `expected_price` plumbing, equip return-value/pending-op
+  guards, owner-check на card actions.
 - Общие storage/bot.py/settings_registry/renderer НЕ тронуты.
 
 ## Известные ограничения
 
-- Инвентарь JSON-backed: `move_cosmetic` атомарен в пределах
-  процесса + один save(); межпроцессной атомарности нет — тот
-  же контракт, что у существующего инвентаря.
+- Инвентарь JSON-backed с single-writer contract в пределах
+  процесса: COW + atomic write + fail-closed corrupt; при
+  неоднозначном исходе записи `_refresh_if_changed` читает
+  фактическое состояние с диска (reconciliation по mtime).
+  Межпроцессной атомарности нет — миграция в PG не выполнялась
+  (вне scope, по OWNER_DECISIONS).
 - Продажа начисляет монеты ДО удаления предмета (кредит →
   charged → remove → done): крах между credit и remove
-  разрешается `_recover_sell_op` без потери/дублирования.
+  разрешается `_recover_sell_op` без потери/дублирования;
+  частичная выплата при MAX_BALANCE — долг `refund_pending`,
+  предмет сохраняется до полного кредита.
 - `badge_*` emoji-ключи — только presentation; PNG/GIF будут
   позже, отсутствие custom emoji не блокирует.
 - Legacy `/economy gift` показывает только icon/tag-предметы в

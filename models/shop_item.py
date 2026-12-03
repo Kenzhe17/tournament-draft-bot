@@ -103,6 +103,10 @@ class PlayerCosmetic:
     user_id: int
     item_id: str
     equipped: bool = False  # Экипирован или нет
+    # Provenance durable-операции, породившей эту запись
+    # (напр. "gift:{op_id}", "purchase:{op_id}"). None — запись
+    # создана до введения provenance или внешним путём.
+    origin_op: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Сериализовать в словарь."""
@@ -111,6 +115,7 @@ class PlayerCosmetic:
             "user_id": self.user_id,
             "item_id": self.item_id,
             "equipped": self.equipped,
+            "origin_op": self.origin_op,
         }
 
     @classmethod
@@ -121,4 +126,5 @@ class PlayerCosmetic:
             user_id=data.get("user_id", 0),
             item_id=data.get("item_id", ""),
             equipped=data.get("equipped", False),
+            origin_op=data.get("origin_op"),
         )

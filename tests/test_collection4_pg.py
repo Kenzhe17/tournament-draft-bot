@@ -145,6 +145,17 @@ def env(monkeypatch, tmp_path, pg_pool):
     monkeypatch.setattr(cs, "shop_store", shop)
     monkeypatch.setattr(cs, "inventory_store", inv)
     monkeypatch.setattr(cs, "shop_ops_store", ops)
+    # Recovery-контур (shop_purchase_service) и ленивые
+    # `from storage.shop_store import inventory_store` должны
+    # видеть ТЕ ЖЕ хранилища, что и live-поток — иначе COW/mtime
+    # дают расхождение памяти и файла между инстансами.
+    import services.shop_purchase_service as svc_mod
+    monkeypatch.setattr(svc_mod, "shop_store", shop)
+    monkeypatch.setattr(svc_mod, "inventory_store", inv)
+    monkeypatch.setattr(svc_mod, "shop_ops_store", ops)
+    monkeypatch.setattr(svc_mod, "purchase_ops_store", purchase_ops_store)
+    monkeypatch.setattr(shop_store_mod, "shop_store", shop)
+    monkeypatch.setattr(shop_store_mod, "inventory_store", inv)
     purchase_ops_store._use_db = True
     purchase_ops_store._ddl_done = False
     user_balance_store._use_db = True
@@ -310,7 +321,10 @@ async def test_gift_pg_crash_recovers_by_item_location(env):
     assert await _balance(env["pool"], u=U1) == 1900
 
     # Имитация: move выполнен, set_status(done) потерян.
-    env["inv"].move_cosmetic(G, U1, G, U2, item.id)
+    # Provenance-метка операции — как в live move_cosmetic.
+    env["inv"].move_cosmetic(
+        G, U1, G, U2, item.id, origin_op=f"gift:{op_id}"
+    )
     await purchase_ops_store.set_status(op_id, "charged")
 
     op = await purchase_ops_store.get(op_id)
@@ -346,3 +360,214 @@ async def test_gift_pg_not_transferred_refunds_fee(env):
     assert outcome == "refunded"
     assert _owns(env, U1) and not _owns(env, U2)
     assert await _balance(env["pool"], u=U1) == 2000
+
+
+# ------------------------------------------------- hardening regressions
+
+
+@pytest.mark.asyncio
+async def test_gift_pg_reserved_no_charge_no_refund(env):
+    """P0.1: reserved gift (charge не подтверждён) → recovery
+    закрывает op failed, баланс и предметы НЕ меняются."""
+    await _set_balance(env["pool"], 1000, u=U1)
+    _grant(env, U1)
+
+    op_id = purchase_ops_store.new_op_id()
+    await purchase_ops_store.create(
+        op_id, G, U1, "gift", "icon_pg", 100,
+        payload={
+            "item_id": "icon_pg", "from_user": U1, "to_user": U2,
+            "to_guild": G, "fee": 100,
+        },
+    )
+    # charge() не вызывался — статус остаётся reserved.
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "reserved"
+
+    outcome = await cs.recover_gift_op(op)
+    assert outcome == "failed"
+    assert (await purchase_ops_store.get(op_id))["status"] == "failed"
+    assert await _balance(env["pool"], u=U1) == 1000
+    assert _owns(env, U1) and not _owns(env, U2)
+    # Никаких giftref-грантов в match_coin_grants.
+    async with env["pool"].acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM match_coin_grants "
+            "WHERE match_id LIKE 'giftref%'"
+        )
+    assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_gift_pg_concurrent_sweeper(env):
+    """Live gift vs periodic sweeper: один исход — done с одной
+    передачей либо refunded; двойной комиссии/экземпляра нет."""
+    import asyncio
+    from services.shop_purchase_service import recover_sell_pending
+
+    await _set_balance(env["pool"], 1000, u=U1)
+    _grant(env, U1)
+
+    async def _sweep():
+        await asyncio.sleep(0.01)
+        return await recover_sell_pending(None)
+
+    res, _ = await asyncio.gather(
+        cs.gift_item(G, U1, U2, "icon_pg"),
+        _sweep(),
+    )
+    assert res.ok
+    tagged = [
+        c for c in env["inv"].get_player_inventory(G, U2)
+        if c.item_id == "icon_pg"
+    ]
+    assert len(tagged) == 1
+    assert tagged[0].origin_op == f"gift:{res.op_id}"
+    assert not _owns(env, U1)
+    # Комиссия 100 списана ровно один раз.
+    assert await _balance(env["pool"], u=U1) == 900
+    op = await purchase_ops_store.get(res.op_id)
+    assert op["status"] == "done"
+
+
+@pytest.mark.asyncio
+async def test_sell_pg_concurrent_sweeper(env):
+    """Live sell vs sweeper: одна выплата sellop:{op_id},
+    предмет удалён, op done."""
+    import asyncio
+    from services.shop_purchase_service import recover_sell_pending
+
+    await _set_balance(env["pool"], 100, u=U1)
+    _grant(env, U1)
+
+    async def _sweep():
+        await asyncio.sleep(0.01)
+        return await recover_sell_pending(None)
+
+    res, _ = await asyncio.gather(
+        cs.sell_item(G, U1, "icon_pg", guild=None),
+        _sweep(),
+    )
+    assert res.ok
+    assert await _balance(env["pool"], u=U1) == 600
+    assert not _owns(env, U1)
+    op = await purchase_ops_store.get(res.op_id)
+    assert op["status"] == "done"
+    # Ровно один грант выручки.
+    async with env["pool"].acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM match_coin_grants "
+            "WHERE match_id = $1", f"sellop:{res.op_id}"
+        )
+    assert n == 1
+
+
+@pytest.mark.asyncio
+async def test_gift_pg_stale_recovery_after_done(env):
+    """Stale recovery после done: терминальная операция не
+    обрабатывается повторно — ни refund, ни повторной мутации."""
+    await _set_balance(env["pool"], 1000, u=U1)
+    _grant(env, U1)
+
+    res = await cs.gift_item(G, U1, U2, "icon_pg")
+    assert res.ok
+    op_id = res.op_id
+    bal_after = await _balance(env["pool"], u=U1)
+
+    # «Устаревший» snapshot со статусом charged.
+    stale = dict(await purchase_ops_store.get(op_id))
+    stale["status"] = "charged"
+    outcome = await cs.recover_gift_op(stale)
+    assert outcome == "done"
+    assert (await purchase_ops_store.get(op_id))["status"] == "done"
+    assert await _balance(env["pool"], u=U1) == bal_after
+    assert _owns(env, U2) and not _owns(env, U1)
+
+
+@pytest.mark.asyncio
+async def test_gift_pg_partial_refund_debt(env):
+    """P0.5: cap-aware частичный возврат комиссии — долг
+    refund_pending сохраняется и досчитывается только остатком
+    по новым giftrefp-ключам."""
+    # Баланс у cap → возврат 100 зачислит лишь часть.
+    await _set_balance(env["pool"], 100000, u=U1)
+    _grant(env, U1)
+
+    op_id = purchase_ops_store.new_op_id()
+    await purchase_ops_store.create(
+        op_id, G, U1, "gift", "icon_pg", 100,
+        payload={
+            "item_id": "icon_pg", "from_user": U1, "to_user": U2,
+            "to_guild": G, "fee": 100,
+        },
+    )
+    assert await purchase_ops_store.charge(op_id, G, U1, 100) == "charged"
+    # После списания 99900; «поднимаем» баланс к cap, чтобы
+    # возврат уперся в MAX_BALANCE.
+    await _set_balance(env["pool"], 99990, u=U1)
+
+    op = await purchase_ops_store.get(op_id)
+    outcome = await cs.recover_gift_op(op)
+    # Предмет у отправителя, не передан → возврат; cap → частично.
+    assert outcome == "charged"
+    op = await purchase_ops_store.get(op_id)
+    assert op["payload"].get("refund_pending", 0) > 0
+    assert await _balance(env["pool"], u=U1) == 100000
+
+    # Освобождаем место — досчёт возвращает ТОЛЬКО остаток.
+    await _set_balance(env["pool"], 0, u=U1)
+    op = await purchase_ops_store.get(op_id)
+    remaining = await cs.settle_gift_refund(op)
+    assert remaining == 0
+    # 10 уже зачислено первым проходом + 90 топ-апом = fee 100.
+    assert await _balance(env["pool"], u=U1) == 90
+    # Суммарно giftref* вернуло ровно fee=100, без повторов.
+    async with env["pool"].acquire() as conn:
+        total = await conn.fetchval(
+            "SELECT COALESCE(SUM(amount),0) FROM match_coin_grants "
+            "WHERE match_id LIKE 'giftref%' AND user_id=$1",
+            U1,
+        )
+        keys = await conn.fetch(
+            "SELECT match_id, amount FROM match_coin_grants "
+            "WHERE match_id LIKE 'giftref%' AND user_id=$1",
+            U1,
+        )
+    assert total == 100
+    assert len(keys) >= 1
+
+
+@pytest.mark.asyncio
+async def test_gift_pg_duplicate_refund_paths_single_credit(env):
+    """P0.5: возврат через recover_gift_op и прямой
+    settle_gift_refund — ровно один набор giftref-грантов."""
+    await _set_balance(env["pool"], 1000, u=U1)
+    _grant(env, U1)
+
+    op_id = purchase_ops_store.new_op_id()
+    await purchase_ops_store.create(
+        op_id, G, U1, "gift", "icon_pg", 100,
+        payload={
+            "item_id": "icon_pg", "from_user": U1, "to_user": U2,
+            "to_guild": G, "fee": 100,
+        },
+    )
+    await purchase_ops_store.charge(op_id, G, U1, 100)
+
+    # Путь 1 — settlement напрямую.
+    op = await purchase_ops_store.get(op_id)
+    assert await cs.settle_gift_refund(op) == 0
+    # Путь 2 — recovery по «старому» snapshot.
+    stale = dict(await purchase_ops_store.get(op_id))
+    stale["status"] = "charged"
+    outcome = await cs.recover_gift_op(stale)
+    assert outcome == "refunded"
+
+    assert await _balance(env["pool"], u=U1) == 1000
+    async with env["pool"].acquire() as conn:
+        total = await conn.fetchval(
+            "SELECT COALESCE(SUM(amount),0) FROM match_coin_grants "
+            "WHERE match_id LIKE 'giftref%' AND user_id=$1",
+            U1,
+        )
+    assert total == 100

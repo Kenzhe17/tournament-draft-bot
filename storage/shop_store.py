@@ -1,6 +1,7 @@
 """Storage для системы магазина и косметики."""
 
 import json
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,6 +14,8 @@ from config import DATA_DIR  # noqa: E402 — единый путь из config
 from storage.json_atomic import atomic_write_json
 SHOP_FILE = DATA_DIR / "shop_items.json"
 INVENTORY_FILE = DATA_DIR / "player_inventory.json"
+
+logger = logging.getLogger(__name__)
 
 
 class ShopStore:
@@ -119,6 +122,10 @@ class InventoryStore:
         self._inventory: dict[str, list[PlayerCosmetic]] = {}  # guild_id:user_id -> list of cosmetics
         self._use_db = True  # Использовать PostgreSQL
         self._mtime: float | None = None
+        # Fail-closed: файл существует, но не парсится — мутации
+        # запрещены, иначе ближайший save() затёр бы данные пустым
+        # инвентарём. Читаем только то, что удалось загрузить.
+        self._corrupt = False
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self.load()
 
@@ -131,6 +138,7 @@ class InventoryStore:
     def load(self) -> None:
         """Загрузить инвентарь из файла."""
         self._inventory = {}
+        self._corrupt = False
         self._mtime = self._file_mtime()
         if self._mtime is None:
             return
@@ -140,8 +148,16 @@ class InventoryStore:
                 data = json.load(f)
                 for key, cosmetics_data in data.items():
                     self._inventory[key] = [PlayerCosmetic.from_dict(c) for c in cosmetics_data]
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            # Битый файл: НЕ обнуляем «успешно» — фиксируем
+            # повреждение, мутации fail-closed до восстановления
+            # файла (внешняя правка изменит mtime → load() повторится).
             self._inventory = {}
+            self._corrupt = True
+            logger.error(
+                "Инвентарь %s повреждён — мутации заблокированы "
+                "до восстановления файла", INVENTORY_FILE,
+            )
 
     def _refresh_if_changed(self) -> None:
         """Подхватить внешние изменения файла (CLI-сброс и т.п.).
@@ -153,14 +169,52 @@ class InventoryStore:
         if self._file_mtime() != self._mtime:
             self.load()
 
-    def save(self) -> None:
-        """Сохранить инвентарь в файл."""
-        data = {
-            key: [cosmetic.to_dict() for cosmetic in cosmetics]
+    def _clone_state(self) -> dict[str, list[PlayerCosmetic]]:
+        """Глубокая (по записям) копия состояния для copy-on-write."""
+        import copy as _copy
+        return {
+            key: [_copy.copy(c) for c in cosmetics]
             for key, cosmetics in self._inventory.items()
         }
-        atomic_write_json(INVENTORY_FILE, data)
+
+    def _persist(self, state: dict[str, list[PlayerCosmetic]]) -> bool:
+        """Durable-запись нового состояния ДО подтверждения мутации.
+
+        Сначала атомарная запись файла, потом — и только при успехе —
+        подмена in-memory состояния. Исключение/сбой записи оставляет
+        память нетронутой: вызывающий код получает False и НЕ считает
+        мутацию выполненной. При неоднозначном исходе os.replace
+        (_mtime изменился, а _persist вернул False) следующий
+        _refresh_if_changed перечитает файл и reconciliation
+        произойдёт по фактическому состоянию на диске.
+        """
+        data = {
+            key: [cosmetic.to_dict() for cosmetic in cosmetics]
+            for key, cosmetics in state.items()
+        }
+        try:
+            atomic_write_json(INVENTORY_FILE, data)
+        except Exception:  # noqa: BLE001
+            logger.exception(
+                "Inventory save failed — in-memory state unchanged"
+            )
+            return False
+        self._inventory = state
         self._mtime = self._file_mtime()
+        return True
+
+    def save(self) -> None:
+        """Сохранить инвентарь в файл (legacy-точка входа).
+
+        Fail-closed: при повреждённом файле или ошибке записи
+        исключение пробрасывается, in-memory состояние не меняется.
+        """
+        if self._corrupt:
+            raise RuntimeError(
+                "Inventory file corrupt — refusing to overwrite"
+            )
+        if not self._persist(self._clone_state()):
+            raise RuntimeError("Inventory save failed")
 
     def _get_key(self, guild_id: int, user_id: int) -> str:
         """Получить ключ для хранения."""
@@ -172,33 +226,43 @@ class InventoryStore:
         key = self._get_key(guild_id, user_id)
         return self._inventory.get(key, [])
 
-    def add_cosmetic(self, cosmetic: PlayerCosmetic) -> None:
-        """Добавить косметический предмет в инвентарь."""
-        self._refresh_if_changed()
-        key = self._get_key(cosmetic.guild_id, cosmetic.user_id)
-        if key not in self._inventory:
-            self._inventory[key] = []
+    def _writable(self) -> bool:
+        """True — мутация допустима (файл читаем, не corrupt)."""
+        return not self._corrupt
 
-        # Проверяем есть ли уже такой предмет
-        for existing in self._inventory[key]:
+    def add_cosmetic(self, cosmetic: PlayerCosmetic) -> bool:
+        """Добавить косметический предмет в инвентарь.
+
+        Copy-on-write: durable-запись файла предшествует подмене
+        in-memory состояния. Сбой записи → False, память не
+        изменена — фантомного «предмет есть в памяти, нет на
+        диске» не возникает.
+        """
+        self._refresh_if_changed()
+        if not self._writable():
+            return False
+        key = self._get_key(cosmetic.guild_id, cosmetic.user_id)
+        for existing in self._inventory.get(key, []):
             if existing.item_id == cosmetic.item_id:
                 return False  # Уже есть
-
-        self._inventory[key].append(cosmetic)
-        self.save()
-        return True
+        state = self._clone_state()
+        state.setdefault(key, []).append(cosmetic)
+        return self._persist(state)
 
     def equip_cosmetic(self, guild_id: int, user_id: int, item_id: str) -> bool:
-        """Экипировать косметический предмет."""
+        """Экипировать косметический предмет (copy-on-write)."""
         self._refresh_if_changed()
+        if not self._writable():
+            return False
         key = self._get_key(guild_id, user_id)
-        if key not in self._inventory:
+        src = self._inventory.get(key)
+        if not src:
             return False
 
         # Найти предмет и его тип
         target_cosmetic = None
         target_type = None
-        for cosmetic in self._inventory[key]:
+        for cosmetic in src:
             if cosmetic.item_id == item_id:
                 target_cosmetic = cosmetic
                 # Получить тип предмета
@@ -210,32 +274,38 @@ class InventoryStore:
         if not target_cosmetic or not target_type:
             return False
 
+        state = self._clone_state()
+        new_list = state[key]
         # Снять все предметы того же типа (кроме текущего)
-        for cosmetic in self._inventory[key]:
+        for cosmetic in new_list:
             if cosmetic.item_id != item_id:
                 item = shop_store.get_item(cosmetic.item_id)
                 if item and item.cosmetic_type.value == target_type:
                     cosmetic.equipped = False
-
         # Экипировать текущий предмет
-        target_cosmetic.equipped = True
-        self.save()
-        return True
+        for cosmetic in new_list:
+            if cosmetic.item_id == item_id:
+                cosmetic.equipped = True
+                break
+        return self._persist(state)
 
     def unequip_cosmetic(self, guild_id: int, user_id: int, item_id: str) -> bool:
-        """Снять косметический предмет."""
+        """Снять косметический предмет (copy-on-write)."""
         self._refresh_if_changed()
-        key = self._get_key(guild_id, user_id)
-        if key not in self._inventory:
+        if not self._writable():
             return False
-
-        for cosmetic in self._inventory[key]:
+        key = self._get_key(guild_id, user_id)
+        src = self._inventory.get(key)
+        if not src:
+            return False
+        if not any(c.item_id == item_id for c in src):
+            return False
+        state = self._clone_state()
+        for cosmetic in state[key]:
             if cosmetic.item_id == item_id:
                 cosmetic.equipped = False
-                self.save()
-                return True
-
-        return False
+                break
+        return self._persist(state)
 
     def get_equipped_cosmetics(self, guild_id: int, user_id: int) -> list[PlayerCosmetic]:
         """Получить экипированные косметические предметы."""
@@ -243,19 +313,21 @@ class InventoryStore:
         return [cosmetic for cosmetic in inventory if cosmetic.equipped]
 
     def remove_cosmetic(self, guild_id: int, user_id: int, item_id: str) -> bool:
-        """Удалить косметический предмет из инвентаря."""
+        """Удалить косметический предмет из инвентаря (copy-on-write)."""
         self._refresh_if_changed()
-        key = self._get_key(guild_id, user_id)
-        if key not in self._inventory:
+        if not self._writable():
             return False
-
-        for i, cosmetic in enumerate(self._inventory[key]):
-            if cosmetic.item_id == item_id:
-                self._inventory[key].pop(i)
-                self.save()
-                return True
-
-        return False
+        key = self._get_key(guild_id, user_id)
+        src = self._inventory.get(key)
+        if not src:
+            return False
+        if not any(c.item_id == item_id for c in src):
+            return False
+        state = self._clone_state()
+        state[key] = [
+            c for c in state[key] if c.item_id != item_id
+        ]
+        return self._persist(state)
 
     def remove_item(self, guild_id: int, user_id: int, item_id: str) -> bool:
         """Удалить предмет из инвентаря (алиас для remove_cosmetic)."""
@@ -268,17 +340,27 @@ class InventoryStore:
         to_guild: int,
         to_user: int,
         item_id: str,
+        origin_op: str | None = None,
     ) -> bool:
         """Атомарно (в пределах процесса) перенести предмет.
 
         Проверяет владение отправителя и отсутствие предмета у
-        получателя ДО мутации; обе стороны изменяются в памяти и
-        сохраняются одним save() — получатель не может оказаться
-        владельцем двух экземпляров, отправитель не теряет предмет
-        без записи у получателя. Экипировка не переносится:
-        запись у получателя всегда equipped=False.
+        получателя ДО мутации; обе стороны изменяются в копии
+        состояния и сохраняются одним durable write — получатель
+        не может оказаться владельцем двух экземпляров, отправитель
+        не теряет предмет без записи у получателя. Экипировка не
+        переносится: запись у получателя всегда equipped=False.
+
+        ``origin_op`` — durable-идентификатор операции переноса
+        (напр. "gift:{op_id}"): provenance-запись у получателя,
+        доказывающая именно ЭТУ мутацию.
+
+        Copy-on-write: при сбое записи возвращает False и
+        in-memory состояние обеих сторон остаётся прежним.
         """
         self._refresh_if_changed()
+        if not self._writable():
+            return False
         from_key = self._get_key(from_guild, from_user)
         to_key = self._get_key(to_guild, to_user)
         src = self._inventory.get(from_key)
@@ -289,19 +371,22 @@ class InventoryStore:
         )
         if src_cos is None:
             return False
-        dst = self._inventory.setdefault(to_key, [])
+        dst = self._inventory.get(to_key, [])
         if any(c.item_id == item_id for c in dst):
             return False
-        src.remove(src_cos)
+        state = self._clone_state()
+        state[from_key] = [
+            c for c in state[from_key] if c.item_id != item_id
+        ]
         from models.shop_item import PlayerCosmetic
-        dst.append(PlayerCosmetic(
+        state.setdefault(to_key, []).append(PlayerCosmetic(
             guild_id=to_guild,
             user_id=to_user,
             item_id=item_id,
             equipped=False,
+            origin_op=origin_op,
         ))
-        self.save()
-        return True
+        return self._persist(state)
 
     def transfer_cosmetic(self, from_guild: int, from_user: int, to_guild: int, to_user: int, item_id: str) -> dict:
         """Перенести предмет от одного игрока к другому.
