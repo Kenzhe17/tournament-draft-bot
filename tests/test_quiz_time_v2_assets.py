@@ -13,7 +13,7 @@ import wave
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageSequence, PngImagePlugin
 
 from services.quiz_time.v2 import assets as A
 from services.quiz_time.v2 import contracts as C
@@ -197,24 +197,29 @@ def test_upload_filename_has_no_source_leak(tmp_path):
     assert re.fullmatch(r"a[0-9a-f]{16}\.[a-z0-9]+", att.filename)
 
 
-def test_html_becomes_static_text(tmp_path):
+def test_html_rejected_unsupported_media_kind(tmp_path):
+    """§12.1/§12.3: HTML не допускается к gameplay — canonical
+    unsupported_media_kind, файл не готовится и не загружается."""
     media = tmp_path / "media_src"
     (media / "Html").mkdir(parents=True)
     (media / "Html" / "page.html").write_text(
-        "<html><head><script>alert(1)</script><style>x{}</style></head>"
-        "<body><h1>Question text</h1><p>hint &amp; more</p></body></html>",
+        "<html><body><h1>Question text</h1></body></html>",
         encoding="utf-8",
     )
     store = _store(tmp_path)
     out = _pipeline(store).prepare_entry(
         _entry(kind=C.ItemKind.HTML, archive_path="Html/page.html"), media
     )
-    assert out.status is C.AssetStatus.STORED
-    att = A.AssetResolver(store, [out]).resolve(out.key)
-    assert att.filename.endswith(".txt")
-    body = att.path.read_bytes().decode("utf-8")
-    assert "Question text" in body and "alert" not in body
-    assert "<" not in body
+    assert out.status is C.AssetStatus.REJECTED
+    assert out.extra["reject_reason"] == "unsupported_media_kind"
+    assert not out.prepared_path
+    # .htm по расширению — тоже rejected, даже если kind=image.
+    (media / "Html" / "page2.htm").write_text("<p>x</p>", encoding="utf-8")
+    out2 = _pipeline(_store(tmp_path / "s2")).prepare_entry(
+        _entry(archive_path="Html/page2.htm"), media
+    )
+    assert out2.status is C.AssetStatus.REJECTED
+    assert out2.extra["reject_reason"] == "unsupported_media_kind"
 
 
 def test_upload_limit_rejects_oversize(tmp_path):
@@ -1511,3 +1516,144 @@ def test_storage_path_is_original_prepared_path_is_derivative(tmp_path):
     assert "/" not in out.prepared_path
     assert out.prepared_path.startswith("a")
     assert (media / "Images" / "pic.png").is_file()
+
+
+# ------------------------------------------------- media fidelity (final)
+
+
+def test_animated_gif_sanitize_preserves_fidelity(tmp_path):
+    """P0.2: animated GIF идёт byte-sanitize путём — кадры,
+    durations, disposal, loop сохраняются bit-exact; comment
+    extension с URL/секретом удалён; duration_ms в manifest."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    frames = []
+    for i, c in enumerate([(255, 0, 0), (0, 255, 0), (0, 0, 255)]):
+        f = Image.new("P", (24, 24), i + 1)
+        f.putpalette([0, 0, 0] + list(c) + [9, 9, 9]
+                     + [0, 0, 0] * 252)
+        frames.append(f)
+    frames[0].save(
+        media / "Images" / "f.gif", save_all=True,
+        append_images=frames[1:], duration=[100, 200, 150],
+        loop=1, disposal=[0, 1, 2], transparency=0,
+        comment=b"SECRET_LEAK http://evil.example")
+    assert b"SECRET_LEAK" in (media / "Images" / "f.gif").read_bytes()
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/f.gif"), media)
+    assert out.status is C.AssetStatus.STORED
+    assert out.extra["frames"] == 3
+    assert out.extra["duration_ms"] == 450
+    dst = store.prepared_path(out.prepared_path)
+    dst_bytes = dst.read_bytes()
+    assert b"SECRET_LEAK" not in dst_bytes
+    assert b"evil.example" not in dst_bytes
+    with Image.open(dst) as im:
+        assert im.n_frames == 3
+        assert im.info.get("loop") == 1
+        durs = [f.info.get("duration")
+                for f in ImageSequence.Iterator(im)]
+        assert durs == [100, 200, 150]
+        disps = [getattr(f, "disposal_method", None)
+                 for f in ImageSequence.Iterator(im)]
+        assert disps == [0, 1, 2]
+
+
+def test_animation_not_preserved_fail_closed(tmp_path):
+    """P0.2: post-prepare validator ловит подмену анимации —
+    статичные/неполные кадры -> animation_not_preserved."""
+    src = tmp_path / "a.gif"
+    frames = [Image.new("RGB", (16, 16), c)
+              for c in [(255, 0, 0), (0, 255, 0), (0, 0, 255)]]
+    frames[0].save(src, save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
+    _img, src_frames, _n, _w, _h, anim = A._load_image_frames(src)
+    assert anim is not None and len(src_frames) == 3
+    # Все кадры одинаковые — визуальная последовательность потеряна.
+    bad = tmp_path / "bad.gif"
+    same = Image.new("RGB", (16, 16), (1, 2, 3))
+    same.save(bad, save_all=True,
+              append_images=[same.copy(), same.copy()],
+              duration=100, loop=0)
+    with pytest.raises(A.AssetPrepareError) as ei:
+        A._assert_animation_preserved(bad, src_frames, anim)
+    assert ei.value.reason == "animation_not_preserved"
+    # Меньше кадров.
+    fewer = tmp_path / "fewer.gif"
+    frames[0].save(fewer, save_all=True, append_images=[frames[1]],
+                   duration=100, loop=0)
+    with pytest.raises(A.AssetPrepareError) as ei2:
+        A._assert_animation_preserved(fewer, src_frames, anim)
+    assert ei2.value.reason == "animation_not_preserved"
+    # Корректная копия проходит.
+    good = tmp_path / "good.gif"
+    frames[0].save(good, save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
+    A._assert_animation_preserved(good, src_frames, anim)
+
+
+def test_png_text_chunks_rejected_by_clean_check(tmp_path):
+    """P0.3: PNG tEXt чанки (Title/Author/URL) — metadata_residue."""
+    p = tmp_path / "t.png"
+    pi = PngImagePlugin.PngInfo()
+    pi.add_text("Title", "SECRET http://evil.example")
+    pi.add_text("Author", "leak")
+    Image.new("RGB", (8, 8)).save(p, "PNG", pnginfo=pi)
+    with pytest.raises(A.AssetPrepareError) as ei:
+        A._assert_clean_image(p)
+    assert ei.value.reason == "metadata_residue"
+
+
+def test_av_non_av_streams_and_url_tags_rejected(tmp_path):
+    """P0.3: subtitle/data/attachment streams и публичные URL в
+    tag-значениях — metadata_residue (fail-closed)."""
+
+    class _FakeTools:
+        def __init__(self, info):
+            self._info = info
+
+        def probe(self, path):
+            return self._info
+
+    base = {"duration_ms": 1000, "has_video": True, "has_audio": True,
+            "video_codec": "h264", "audio_codec": "aac"}
+    p = tmp_path / "x.mp4"
+    with pytest.raises(A.AssetPrepareError) as ei:
+        A._assert_clean_av(
+            p, _FakeTools(A.MediaInfo(**base, non_av_streams=1)))
+    assert ei.value.reason == "metadata_residue"
+    with pytest.raises(A.AssetPrepareError):
+        A._assert_clean_av(
+            p, _FakeTools(A.MediaInfo(
+                **base, tags={"handler_name": "http://evil.example"})))
+    # Чистый файл проходит.
+    A._assert_clean_av(
+        p, _FakeTools(A.MediaInfo(**base, tags={"encoder": "Lavf"})))
+
+
+@needs_av
+def test_subtitle_stream_stripped_real(tmp_path):
+    """P0.3 real media: MKV с subrip-субтитрами -> MP4 без
+    non-AV streams; текст субтитров не попадает в output."""
+    media = tmp_path / "media_src"
+    (media / "Video").mkdir(parents=True)
+    (media / "subs.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\nSECRET_SUBTITLE_ANSWER\n",
+        encoding="utf-8")
+    src = media / "Video" / "v.mkv"
+    subprocess.run(
+        [FFMPEG, "-nostdin", "-v", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=red:s=64x64:d=1:r=5",
+         "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
+         "-i", str(media / "subs.srt"),
+         "-c:v", "mpeg4", "-c:a", "aac", "-c:s", "srt", str(src)],
+        check=True, timeout=60)
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(kind=C.ItemKind.VIDEO, archive_path="Video/v.mkv"), media)
+    assert out.status is C.AssetStatus.STORED, out.extra
+    dst = store.prepared_path(out.prepared_path)
+    info = _tools().probe(dst)
+    assert info is not None and info.non_av_streams == 0
+    assert b"SECRET_SUBTITLE" not in dst.read_bytes()

@@ -20,9 +20,12 @@ Hardening (PR #90 review):
 - **Metadata secrecy (fail-closed)**: native passthrough без ffmpeg
   ЗАПРЕЩЁН — A/V без инструментов очистки rejected. После remux/
   transcode/compose метаданные верифицируются ffprobe: tags, chapters,
-  attached_pic (cover art) обязаны отсутствовать. Изображения всегда
-  пересохраняются через Pillow (EXIF/комментарии срезаются) +
-  post-check.
+  attached_pic (cover art), non-AV streams (subtitles/data/attachments)
+  и публичные URL в tag-значениях обязаны отсутствовать. Изображения
+  всегда пересохраняются через Pillow (EXIF/XMP/комментарии/PNG
+  text-чанки срезаются, info-ключи — allowlist) + post-check.
+  HTML/interactive контент gameplay'ю не допускается (§12.1) —
+  entry rejected с каноническим ``unsupported_media_kind``.
 - **Volume safety**: shared reservation ledger (``.quota_ledger.json``
   + lockfile) — общая квота 500 MB для ВСЕХ AssetStore-инстансов и
   workers на одном root, включая ``external_usage_bytes`` (legacy
@@ -65,7 +68,10 @@ Hardening (PR #90 review):
   теряются), EXIF orientation, codec/container checks, adaptive
   compression для превышающих upload limit файлов (качество ->
   размер, без обрезания контента), проверка длительности результата,
-  порядок элементов сохраняется.
+  порядок элементов сохраняется. Анимации проходят post-prepare
+  re-decode валидацию (frame count/durations/loop/transparency/
+  disposal/визуальная последовательность) — потеря ->
+  ``animation_not_preserved``.
 
 Seam для Agent 03 (renderer): ``AssetResolver.attachments_for_plan(plan)``
 (или ``attachments_for_step``/``attachments_for_phase``) возвращает
@@ -186,11 +192,27 @@ ALLOWED_AV_TAGS = frozenset({
     "encoder", "major_brand", "minor_version", "compatible_brands",
     "isft", "tsse", "language", "handler_name", "vendor_id",
 })
+# Ключи image.info, разрешённые после prepare. Всё остальное
+# (EXIF/XMP/комментарии/PNG tEXt-чанки Title/Author/...) —
+# пользовательские метаданные, ЗАПРЕЩЕНЫ (fail-closed allowlist).
+SAFE_IMAGE_INFO_KEYS = frozenset({
+    # PNG
+    "gamma", "srgb", "transparency", "duration", "loop", "background",
+    "dpi", "aspect", "chromaticity",
+    # JPEG
+    "jfif", "jfif_version", "jfif_unit", "jfif_density",
+    "progression", "progressive",
+    # GIF/WebP технические
+    "version", "extension", "quality", "method", "exact",
+    "use_sharp_yuv", "alpha_quality", "timestamp",
+})
 # Ключи image.info, запрещённые после prepare (метаданные).
 FORBIDDEN_IMAGE_INFO = frozenset({
     "exif", "comment", "icc_profile", "photoshop", "xmp",
     "xml:com.adobe.xmp", "XML:com.adobe.xmp",
 })
+# Публичные URL в метаданных — запрещены (утечка внешних ссылок).
+_URL_RE = re.compile(r"(?:https?://|www\.)", re.IGNORECASE)
 # Минимальное окружение для subprocess: allowlist, без секретов бота.
 _ENV_ALLOW = frozenset({
     "PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE",
@@ -251,6 +273,10 @@ class MediaInfo:
     tags: Mapping[str, str] = field(default_factory=dict)
     chapters: int = 0
     attached_pic: bool = False
+    # Стримы не-A/V типов (subtitle/data/attachment/timed_id3/...):
+    # в prepared-файле запрещены — могут нести субтитры, имена
+    # вложений и скрытые дорожки.
+    non_av_streams: int = 0
 
 
 def _minimal_env() -> dict[str, str]:
@@ -525,11 +551,15 @@ class MediaTools:
             for k, v in (src.get("tags") or {}).items():
                 tags[str(k)] = str(v)
         chapters = len(data.get("chapters") or [])
+        non_av = sum(
+            1 for s in (data.get("streams") or [])
+            if str(s.get("codec_type") or "") not in ("video", "audio"))
         return MediaInfo(
             duration_ms=duration_ms, width=width, height=height,
             video_codec=vcodec, audio_codec=acodec, has_video=has_v,
             has_audio=has_a, format_name=fmt, tags=tags,
-            chapters=chapters, attached_pic=attached_pic)
+            chapters=chapters, attached_pic=attached_pic,
+            non_av_streams=non_av)
 
     def remux_strip(
         self, src: Path, dst: Path, kind: str, *,
@@ -1482,9 +1512,11 @@ def _save_image_candidate(img, out_ext: str, out: Path,
                           *, quality: int = 92,
                           frames: list | None = None,
                           durations: list[int] | None = None,
-                          loop: int = 0) -> None:
+                          loop: int = 0,
+                          disposals: list | None = None) -> None:
     """Сохранить Pillow-изображение без метаданных. ``frames`` — все
-    кадры анимации (первый = ``img``); сохраняются ВСЕ, без потерь."""
+    кадры анимации (первый = ``img``); сохраняются ВСЕ, без потерь.
+    ``disposals`` — per-frame GIF disposal methods исходника."""
     from PIL import Image
 
     target_fmt = {"png": "PNG", "jpg": "JPEG", "gif": "GIF",
@@ -1514,7 +1546,12 @@ def _save_image_candidate(img, out_ext: str, out: Path,
         if animated:
             kwargs.update(save_all=True, append_images=frames[1:],
                           duration=durations or [100] * len(frames),
-                          loop=loop, disposal=2)
+                          loop=loop,
+                          # Исходные disposal-методы сохраняем; без
+                          # данных — безопасный restore-to-bg (2).
+                          disposal=(disposals if disposals
+                                    and len(disposals) == len(frames)
+                                    else 2))
 
     work.save(out, format=target_fmt, **kwargs)
 
@@ -1524,9 +1561,19 @@ def _resample():
     return Image.Resampling.LANCZOS
 
 
+def _frame_has_transparency(f) -> bool:
+    """Кадр несёт прозрачность: P-режим с transparency-индексом,
+    alpha-канал (RGBA/LA/PA) или GIF transparency info."""
+    if "transparency" in f.info:
+        return True
+    return f.mode in ("RGBA", "LA", "PA")
+
+
 def _load_image_frames(src: Path, *, cancel=None):
     """Открыть изображение, применить EXIF orientation, вернуть
-    (first_frame, all_frames|None, n_frames, width, height)."""
+    (first_frame, all_frames|None, n_frames, width, height, anim).
+    ``anim`` — метаданные анимации {durations, loop, disposals,
+    transparency} или None для статичных."""
     from PIL import Image, ImageOps, ImageSequence
 
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
@@ -1546,6 +1593,7 @@ def _load_image_frames(src: Path, *, cancel=None):
         raise AssetPrepareError(
             "image_too_complex", f"{src.name}: frames={n_frames}")
     frames = None
+    anim = None
     if n_frames > 1:
         frames = []
         for f in ImageSequence.Iterator(img):
@@ -1555,6 +1603,24 @@ def _load_image_frames(src: Path, *, cancel=None):
             fc = ImageOps.exif_transpose(fc)
             frames.append(fc)
         img = frames[0]
+        try:
+            _disp = [getattr(f, "disposal_method", None)
+                     for f in frames]
+            anim = {
+                "durations": [
+                    int(f.info.get("duration") or 100)
+                    for f in frames],
+                "loop": int(img.info.get("loop") or 0),
+                # None-элементы ломают Pillow save — храним список
+                # только если ВСЕ кадры отдают метод (GIF).
+                "disposals": (_disp if all(d is not None for d in _disp)
+                              else None),
+                "transparency": any(
+                    _frame_has_transparency(f) for f in frames),
+            }
+        except Exception:
+            anim = {"durations": None, "loop": 0, "disposals": None,
+                    "transparency": False}
     else:
         img = ImageOps.exif_transpose(img)
     width, height = img.size
@@ -1562,28 +1628,118 @@ def _load_image_frames(src: Path, *, cancel=None):
         raise AssetPrepareError(
             "image_too_complex",
             f"{src.name}: {width}x{height}x{n_frames}")
-    return img, frames, n_frames, width, height
+    return img, frames, n_frames, width, height, anim
 
 
 def _assert_clean_image(path: Path) -> None:
-    """Post-check: в подготовленном изображении нет EXIF/комментариев/
-    ICC/XMP — утечка метаданных исключена (fail-closed)."""
+    """Post-check: в подготовленном изображении нет EXIF/XMP/
+    комментариев/ICC/PNG text-чанков/URL — утечка метаданных
+    исключена (fail-closed allowlist info-ключей)."""
     from PIL import Image
 
     try:
         with Image.open(path) as img:
             img.load()
             info_keys = {str(k).lower() for k in img.info}
-            bad = info_keys & {k.lower() for k in FORBIDDEN_IMAGE_INFO}
+            bad = info_keys - {k.lower() for k in SAFE_IMAGE_INFO_KEYS}
+            bad |= {k for k in info_keys
+                    if k in {f.lower() for f in FORBIDDEN_IMAGE_INFO}}
             if bad:
                 raise AssetPrepareError(
                     "metadata_residue", f"image:{sorted(bad)}")
             if img.getexif():
                 raise AssetPrepareError("metadata_residue", "image:exif")
+            url_keys = [k for k, v in img.info.items()
+                        if isinstance(v, str) and _URL_RE.search(v)]
+            if url_keys:
+                raise AssetPrepareError(
+                    "metadata_residue", f"image:url:{url_keys[:3]}")
+            text_chunks = getattr(img, "text", None)
+            if text_chunks:
+                raise AssetPrepareError(
+                    "metadata_residue", "image:text_chunks")
     except AssetPrepareError:
         raise
     except Exception as e:
         raise AssetPrepareError("bad_image_output", str(e)[:200]) from e
+
+
+def _sanitize_gif(data: bytes) -> bytes:
+    """Побайтовая очистка GIF: удаляет Comment (0xFE), Plain Text
+    (0x01) и произвольные Application extensions (XMP Data и пр.),
+    сохраняя NETSCAPE2.0/ANIMEXTS loop-данные, GCE (delay/disposal/
+    transparency), кадры и trailer bit-exact. Никакого re-encode —
+    fidelity анимации не страдает."""
+    if len(data) < 13 or data[:6] not in (b"GIF87a", b"GIF89a"):
+        raise AssetPrepareError("bad_image", "not a gif")
+    out = bytearray(data[:13])
+    packed = data[10]
+    pos = 13
+    if packed & 0x80:  # global color table
+        pos += 3 * (2 ** ((packed & 0x07) + 1))
+    out += data[13:pos]
+
+    def _skip_subblocks(p: int) -> int:
+        while p < len(data):
+            n = data[p]
+            p += 1
+            if n == 0:
+                return p
+            p += n
+        raise AssetPrepareError("bad_image", "gif_truncated")
+
+    while pos < len(data):
+        b = data[pos]
+        if b == 0x3B:  # trailer
+            out += data[pos:]
+            return bytes(out)
+        if b == 0x21:  # extension
+            if pos + 1 >= len(data):
+                raise AssetPrepareError("bad_image", "gif_truncated")
+            label = data[pos + 1]
+            drop = label in (0xFE, 0x01)  # comment / plain text
+            if label == 0xFF and not drop:  # application ext
+                # Первый sub-block — app identifier; сохраняем только
+                # NETSCAPE (loop) и ANIMEXTS, остальное (XMP и пр.)
+                # — метаданные, удаляем.
+                p = pos + 2
+                if p >= len(data):
+                    raise AssetPrepareError("bad_image", "gif_truncated")
+                n1 = data[p]
+                app_id = data[p + 1:p + 1 + n1] \
+                    if p + 1 + n1 <= len(data) else b""
+                drop = not app_id.startswith(
+                    (b"NETSCAPE", b"ANIMEXTS"))
+            if drop:
+                pos = _skip_subblocks(pos + 2)
+                continue
+            end = _skip_subblocks(pos + 2)
+            out += data[pos:end]
+            pos = end
+            continue
+        if b == 0x2C:  # image descriptor
+            if pos + 10 > len(data):
+                raise AssetPrepareError("bad_image", "gif_truncated")
+            desc = data[pos + 1:pos + 10]
+            p = pos + 10
+            if desc[8] & 0x80:  # local color table
+                p += 3 * (2 ** ((desc[8] & 0x07) + 1))
+            if p >= len(data):
+                raise AssetPrepareError("bad_image", "gif_truncated")
+            p += 1  # LZW min code size
+            while p < len(data):
+                n = data[p]
+                p += 1
+                if n == 0:
+                    break
+                p += n
+            else:
+                raise AssetPrepareError("bad_image", "gif_truncated")
+            out += data[pos:p]
+            pos = p
+            continue
+        raise AssetPrepareError("bad_image", f"gif_block_{b:#x}")
+    raise AssetPrepareError("bad_image", "gif_no_trailer")
 
 
 def _prepare_image(
@@ -1592,36 +1748,58 @@ def _prepare_image(
 ) -> tuple[Path, dict[str, Any]]:
     """Pillow: verify -> EXIF transpose -> strip metadata ->
     PNG/JPEG/WEBP/GIF. Анимированные сохраняют ВСЕ кадры (gif/webp
-    нативно, прочие -> gif). Adaptive fit под upload_limit: качество
-    -> разрешение, без обрезания контента."""
-    img, frames, n_frames, width, height = _load_image_frames(
+    нативно, прочие -> gif). Animated GIF берёт byte-sanitize путь
+    (fidelity bit-exact, Pillow не умеет per-frame transparency).
+    Adaptive fit под upload_limit: качество -> разрешение, без
+    обрезания контента."""
+    img, frames, n_frames, width, height, anim = _load_image_frames(
         src, cancel=cancel)
     animated = n_frames > 1
     out_ext = _image_out_ext(src, animated)
-    durations = None
-    loop = 0
-    if animated:
-        try:
-            durations = [
-                int(f.info.get("duration", 100)) or 100
-                for f in frames or []]
-            loop = int(img.info.get("loop", 0) or 0)
-        except Exception:
-            durations, loop = None, 0
+    durations = anim["durations"] if anim else None
+    loop = anim["loop"] if anim else 0
+    disposals = anim["disposals"] if anim else None
 
     out = dst_dir / f"image.{out_ext}"
     extra: dict[str, Any] = {
         "width": width, "height": height, "frames": n_frames,
     }
+    if animated and durations:
+        extra["duration_ms"] = int(sum(durations))
+
+    # Animated GIF -> byte-sanitize: bit-exact fidelity (кадры,
+    # durations, disposal, transparency, loop), comment/plaintext/
+    # XMP-extensions удалены. Влезает в upload limit — готово;
+    # иначе — Pillow adaptive path ниже.
+    if animated and _ext_of(src.name) == ".gif":
+        try:
+            out.write_bytes(_sanitize_gif(src.read_bytes()))
+        except AssetPrepareError:
+            raise
+        except Exception as e:
+            raise AssetPrepareError("bad_image", str(e)[:200]) from e
+        if out.stat().st_size <= upload_limit:
+            _assert_clean_image(out)
+            _assert_animation_preserved(out, frames, anim)
+            return out, {
+                "mime": _mime_for(".gif"),
+                "out_ext": "gif",
+                **{k: v for k, v in extra.items() if v is not None},
+            }
+        # Превышает лимит -> Pillow re-encode (может отклонить
+        # transparency — fail-closed через validator).
 
     # Кандидат 1: полное качество.
     _save_image_candidate(
-        img, out_ext, out, frames=frames, durations=durations, loop=loop)
+        img, out_ext, out, frames=frames, durations=durations, loop=loop,
+        disposals=disposals)
     size = out.stat().st_size
+    saved_frames = frames
 
     if size > upload_limit:
-        fitted, scale, quality = _fit_image_under_limit(
-            img, frames, durations, loop, out_ext, out, upload_limit)
+        fitted, scale, quality, saved_frames = _fit_image_under_limit(
+            img, frames, durations, loop, out_ext, out, upload_limit,
+            disposals=disposals)
         if not fitted:
             raise AssetPrepareError(
                 "attachment_too_large",
@@ -1631,6 +1809,11 @@ def _prepare_image(
             extra["quality"] = quality
 
     _assert_clean_image(out)
+    if animated:
+        # Post-prepare re-decode: анимация обязана сохраниться
+        # (кадры/длительности/loop/transparency/disposal/визуальная
+        # последовательность) — иначе animation_not_preserved.
+        _assert_animation_preserved(out, saved_frames or frames, anim)
     return out, {
         "mime": _mime_for("." + out_ext),
         "out_ext": out_ext,
@@ -1648,22 +1831,24 @@ def _resize_frames(frames: list, scale: float) -> list:
 
 def _fit_image_under_limit(
     img, frames, durations, loop, out_ext: str, out: Path,
-    upload_limit: int,
-) -> tuple[bool, float, int | None]:
+    upload_limit: int, *, disposals=None,
+) -> tuple[bool, float, int | None, list | None]:
     """Adaptive compression под upload_limit: JPEG/WebP — quality
     ladder, затем resize; GIF/PNG — resize всех кадров. Кадры и
-    контент не обрезаются. Возвращает (fitted, scale, quality)."""
+    контент не обрезаются. Возвращает (fitted, scale, quality,
+    saved_frames) — кадры, реально записанные в последний save."""
     animated = frames is not None and len(frames) > 1
     scale = 1.0
     quality: int | None = None
+    saved_frames = frames
     # Фаза 1: для jpg/webp — понижение quality до минимума.
     if out_ext in ("jpg", "webp"):
         for q in (85, 70, 55, 40):
             _save_image_candidate(
                 img, out_ext, out, quality=q, frames=frames,
-                durations=durations, loop=loop)
+                durations=durations, loop=loop, disposals=disposals)
             if out.stat().st_size <= upload_limit:
-                return True, 1.0, q
+                return True, 1.0, q, saved_frames
         quality = 40
     # Фаза 2: resize 0.85^n (мин. размер 64px по большей стороне,
     # максимум 8 итераций).
@@ -1671,9 +1856,11 @@ def _fit_image_under_limit(
         scale *= 0.85
         if animated and frames:
             rf = _resize_frames(frames, scale)
+            saved_frames = rf
             _save_image_candidate(
                 rf[0], out_ext, out, quality=quality or 85,
-                frames=rf, durations=durations, loop=loop)
+                frames=rf, durations=durations, loop=loop,
+                disposals=disposals)
         else:
             rs = _resample()
             nw = max(64, int(img.width * scale))
@@ -1682,27 +1869,129 @@ def _fit_image_under_limit(
             _save_image_candidate(
                 small, out_ext, out, quality=quality or 85)
         if out.stat().st_size <= upload_limit:
-            return True, scale, quality
+            return True, scale, quality, saved_frames
         if min(img.width, img.height) * scale < 96:
             break
-    return False, scale, quality
+    return False, scale, quality, saved_frames
+
+
+# ------------------------------------------------- animation fidelity
+
+_ANIM_DIFF_EPS = 4.0       # mean-abs diff порог «кадр изменился»
+_ANIM_DIFF_REL_TOL = 0.2   # допустимое относительное расхождение
+
+
+def _frame_sig(f, size: int = 16) -> bytes:
+    """Грубая сигнатура кадра для сравнения визуальной
+    последовательности (независимо от итогового разрешения)."""
+    return f.convert("L").resize((size, size)).tobytes()
+
+
+def _sig_diff(a: bytes, b: bytes) -> float:
+    return sum(abs(x - y) for x, y in zip(a, b)) / max(1, len(a))
+
+
+def _changed_count(sigs: list[bytes]) -> int:
+    return sum(
+        1 for i in range(1, len(sigs))
+        if _sig_diff(sigs[i], sigs[i - 1]) > _ANIM_DIFF_EPS)
+
+
+def _assert_animation_preserved(
+    out: Path, src_frames: list, anim: dict | None,
+) -> None:
+    """Post-prepare re-decode анимации: кадры, длительности, loop,
+    transparency, disposal и визуальная последовательность обязаны
+    сохраниться. Иначе — animation_not_preserved (fail-closed)."""
+    from PIL import Image, ImageSequence
+
+    try:
+        im = Image.open(out)
+        im.load()
+        out_loop = int(im.info.get("loop", 0) or 0)
+        out_frames = [f.copy() for f in ImageSequence.Iterator(im)]
+        im.close()
+    except Exception as e:
+        raise AssetPrepareError(
+            "animation_not_preserved", f"redecode:{e}") from e
+
+    n = len(src_frames)
+    if n < 2 or len(out_frames) != n:
+        raise AssetPrepareError(
+            "animation_not_preserved",
+            f"frame_count:{len(out_frames)}!={n}")
+
+    anim = anim or {}
+    # Длительности покадрово (GIF квантует в centiseconds -> допуск).
+    exp_d = anim.get("durations")
+    if exp_d and len(exp_d) == n:
+        got_d = [int(f.info.get("duration", 0) or 0)
+                 for f in out_frames]
+        for i, (e, g) in enumerate(zip(exp_d, got_d)):
+            tol = max(25, int(e * 0.20) + 15)
+            if abs(g - e) > tol:
+                raise AssetPrepareError(
+                    "animation_not_preserved",
+                    f"duration[{i}]:{g}!={e}")
+    # Loop count.
+    if out_loop != int(anim.get("loop", 0) or 0):
+        raise AssetPrepareError(
+            "animation_not_preserved",
+            f"loop:{out_loop}!={anim.get('loop')}")
+    # Transparency: потеря недопустима, появление — нет.
+    if anim.get("transparency") and not any(
+            _frame_has_transparency(f) for f in out_frames):
+        raise AssetPrepareError(
+            "animation_not_preserved", "transparency_lost")
+    # Disposal (GIF): сравниваем, если обе стороны его отдают.
+    exp_disp = anim.get("disposals")
+    if exp_disp and len(exp_disp) == n and any(
+            d is not None for d in exp_disp):
+        got_disp = [getattr(f, "disposal_method", None)
+                    for f in out_frames]
+        if all(d is not None for d in got_disp) and got_disp != [
+                int(d or 0) for d in exp_disp]:
+            raise AssetPrepareError(
+                "animation_not_preserved",
+                f"disposal:{got_disp}!={exp_disp}")
+    # Визуальная последовательность: паттерн «кадр изменился»
+    # и first/last кадры обязаны совпадать по структуре.
+    src_sigs = [_frame_sig(f) for f in src_frames]
+    out_sigs = [_frame_sig(f) for f in out_frames]
+    src_changed = _changed_count(src_sigs)
+    out_changed = _changed_count(out_sigs)
+    tol = max(2, int(src_changed * _ANIM_DIFF_REL_TOL) + 1)
+    if abs(out_changed - src_changed) > tol:
+        raise AssetPrepareError(
+            "animation_not_preserved",
+            f"sequence:{out_changed}vs{src_changed}")
+    if _sig_diff(src_sigs[0], out_sigs[0]) > 60 or _sig_diff(
+            src_sigs[-1], out_sigs[-1]) > 60:
+        raise AssetPrepareError(
+            "animation_not_preserved", "sequence:edge_frames")
 
 
 # ------------------------------------------------------------------ A/V checks
 
 def _assert_clean_av(path: Path, tools: MediaTools) -> MediaInfo:
     """Fail-closed проверка очищенного A/V файла: tags/chapters/
-    attached_pic обязаны отсутствовать (кроме технического allowlist)."""
+    attached_pic/non-AV streams (subtitles, data, attachments)
+    обязаны отсутствовать (кроме технического allowlist), а
+    публичные URL в tag-значениях — запрещены."""
     info = tools.probe(path)
     if info is None:
         raise AssetPrepareError("probe_failed", path.name)
     bad_tags = [t for t in info.tags
                 if str(t).lower() not in ALLOWED_AV_TAGS]
-    if bad_tags or info.chapters or info.attached_pic:
+    url_tags = [k for k, v in info.tags.items()
+                if _URL_RE.search(str(v))]
+    if (bad_tags or info.chapters or info.attached_pic
+            or info.non_av_streams or url_tags):
         raise AssetPrepareError(
             "metadata_residue",
-            f"tags={bad_tags[:5]} chapters={info.chapters} "
-            f"cover={info.attached_pic}")
+            f"tags={bad_tags[:5]} url_tags={url_tags[:3]} "
+            f"chapters={info.chapters} cover={info.attached_pic} "
+            f"non_av={info.non_av_streams}")
     return info
 
 
@@ -2163,7 +2452,8 @@ class AssetPipeline:
             src, tmp_dir, upload_limit=self.upload_limit, cancel=cancel)
         return out, info["out_ext"], info["mime"], {
             k: v for k, v in info.items()
-            if k in ("width", "height", "frames", "downscaled", "quality")
+            if k in ("width", "height", "frames", "downscaled",
+                     "quality", "duration_ms")
         }
 
     def _audio_codec_ok(self, ext: str, info: MediaInfo | None
@@ -2273,26 +2563,6 @@ class AssetPipeline:
             extra["duration_ms"] = dur
         return out, "mp4", "video/mp4", extra
 
-    def _prepare_html_entry(
-        self, entry: C.AssetManifestEntry, src: Path, tmp_dir: Path,
-        cancel,
-    ) -> tuple[Path, str, str, dict[str, Any]]:
-        """HTML -> статический текст. Файл .html никогда не готовится
-        к upload: только извлечённый текст."""
-        text = html_to_static_text(src.read_bytes())
-        if not text:
-            raise AssetPrepareError("html_empty", entry.key)
-        out = tmp_dir / "html.txt"
-        out.write_text(text, encoding="utf-8")
-        return (
-            out,
-            "txt",
-            "text/plain; charset=utf-8",
-            {
-                "prepared_from": "html",
-            },
-        )
-
     # -- main per-entry ----------------------------------------------------
     def prepare_entry(
         self,
@@ -2321,6 +2591,20 @@ class AssetPipeline:
             kind = "image" if _kind_of_ext(ext) in ("", "image") else _kind_of_ext(ext)
         elif kind in ("audio", "video") and _kind_of_ext(ext) not in ("", kind):
             kind = _kind_of_ext(ext) or kind
+
+        # §12.1/§12.3: HTML и интерактивный контент НЕ playable —
+        # канонический reason code unsupported_media_kind. Файл не
+        # готовится и не загружается.
+        if kind == "html":
+            return replace(
+                entry,
+                status=C.AssetStatus.REJECTED,
+                extra={
+                    **entry.extra,
+                    "reject_reason": "unsupported_media_kind",
+                    "reject_detail": f"{entry.key}: html not playable",
+                },
+            )
 
         src_size = src.stat().st_size
         est = self._estimate_reservation(src_size)
@@ -2355,13 +2639,10 @@ class AssetPipeline:
                         out, out_ext, mime, extra = \
                             self._prepare_video_entry(
                                 entry, src, tmp_dir, cancel, fs_limit)
-                    elif kind == "html":
-                        out, out_ext, mime, extra = \
-                            self._prepare_html_entry(
-                                entry, src, tmp_dir, cancel)
                     else:
                         raise AssetPrepareError(
-                            "unsupported_kind", f"{entry.key}:{kind}")
+                            "unsupported_media_kind",
+                            f"{entry.key}:{kind}")
                     self._check_upload_limit(
                         out.stat().st_size, entry.key)
                     if out.stat().st_size > MAX_PREPARED_FILE_BYTES:
@@ -2589,8 +2870,13 @@ class AssetPipeline:
             stored = self.store.put_prepared(
                 comp_key, out, ext="mp4", mime="video/mp4",
                 size_hint=out.stat().st_size, reservation=res)
-        # Чистота метаданных + реальная длительность результата.
-        _assert_clean_av(stored["path"], self.tools)
+        # Чистота метаданных + реальная длительность результата +
+        # обе дорожки (video+audio) обязаны сохраниться — иначе
+        # композиция теряет существенную информацию.
+        comp_info = _assert_clean_av(stored["path"], self.tools)
+        if not (comp_info.has_video and comp_info.has_audio):
+            raise AssetPrepareError(
+                "compose_streams_missing", comp_key)
         dur = _verify_duration(
             stored["path"], self.tools, duration_ms, kind="video")
         return PreparedAttachment(
