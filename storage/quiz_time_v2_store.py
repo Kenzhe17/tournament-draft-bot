@@ -17,12 +17,14 @@ codec не меняется (как в quiz_time_store).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
+from storage import db as _dbmod
 from storage.db import get_pool
 
 logger = logging.getLogger(__name__)
@@ -284,24 +286,36 @@ CREATE INDEX IF NOT EXISTS quiz_v2_publish_event_msgs_state_idx
 class QuizTimeV2Store:
     """Store V2-слоя. Все multi-write операции — в одной транзакции."""
 
-    def __init__(self) -> None:
-        self._ddl_done = False
+    # DDL-gate per DATABASE_URL: [asyncio.Lock, done]. Все экземпляры
+    # store и все корутины процесса проходят через один прогон V2_DDL
+    # на базу — DDL (AccessExclusive/ShareLock от CREATE INDEX/ALTER/
+    # DROP INDEX) никогда не пересекается с конкурентным DML этого
+    # процесса: ожидающие вызовы продолжаются только после коммита
+    # DDL. Ключ по DSN — тесты поднимают разные БД в одном процессе.
+    _ddl_guards: ClassVar[dict[str, list]] = {}
 
     async def _ensure_ddl(self, conn) -> None:
-        """DDL один раз на store instance; между instances —
-        session-level advisory lock, чтобы конкурентные _ensure_ddl не
-        гонялись за одними и теми же CREATE/ALTER (все операторы
-        идемпотентны, повторный прогон — дешёвый no-op)."""
-        if self._ddl_done:
+        """DDL один раз на (процесс × базу); между процессами —
+        session-level advisory lock. Все операторы V2_DDL
+        идемпотентны — повторный прогон безопасен."""
+        key = _dbmod.DATABASE_URL or "default"
+        guard = self._ddl_guards.get(key)
+        if guard is None:
+            guard = [asyncio.Lock(), False]
+            self._ddl_guards[key] = guard
+        if guard[1]:
             return
-        await conn.execute(
-            "SELECT pg_advisory_lock($1)", _DDL_LOCK_KEY)
-        try:
-            await conn.execute(V2_DDL)
-        finally:
+        async with guard[0]:
+            if guard[1]:
+                return
             await conn.execute(
-                "SELECT pg_advisory_unlock($1)", _DDL_LOCK_KEY)
-        self._ddl_done = True
+                "SELECT pg_advisory_lock($1)", _DDL_LOCK_KEY)
+            try:
+                await conn.execute(V2_DDL)
+            finally:
+                await conn.execute(
+                    "SELECT pg_advisory_unlock($1)", _DDL_LOCK_KEY)
+            guard[1] = True
 
     # ---------------------------------------------------------- revisions
 
