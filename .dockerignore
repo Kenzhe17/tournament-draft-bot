@@ -9,6 +9,7 @@ __pycache__
 !.env.example
 logs
 scripts
+!scripts/ffmpeg_smoke.py
 README.md
 DEPLOY.md
 data/tournaments.json
