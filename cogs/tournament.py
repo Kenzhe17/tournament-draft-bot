@@ -42,6 +42,8 @@ from cogs.groups import (
     games_group,
     bind_commands,
 )
+from services.help_guide import main_embed as _help_main_embed
+from views.help_view import GuideView, HelpGuideView
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -905,12 +907,8 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="help", description="Показать справку по командам")
     async def help_command(self, interaction: discord.Interaction) -> None:
-        """Показать интерактивную справку."""
-        embed = discord.Embed(
-            title=f"СПРАВКА ПО КОМАНДАМ",
-            description=f" **Добро пожаловать в справку!**\nЗдесь вы найдёте информацию о всех командах бота.\n\n **Выберите категорию в меню ниже:**\nТурниры — Топ, Battle Royale, Ультиматум и история\nПрофиль — Карточка игрока, ранг и история матчей\nСоциальное — Репутация, брак и дни рождения\nЭкономика — Баланс, сейф, переводы и криминал\nМагазин — Покупка предметов и инвентарь\nМини-игры — Игры с дилером и игры на монеты\nСистема рангов — Ранги, уровни и ELO\nОрганизаторам — Турниры, инфо-центр и баннер\nПравила сервера — Свод правил и регламент",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
+        """Показать интерактивную справку (Help 5.0, permission-aware)."""
+        embed = _help_main_embed(interaction.user, interaction.guild)
         view = HelpGuideView(current=None)
         await interaction.response.send_message( view=compose(embed, view), ephemeral=False)
 
@@ -3261,208 +3259,6 @@ async def send_tournament_notification(tournament, guild, action: str) -> None:
         logger.error(f"Failed to send tournament notification: {e}")
 
 
-def _help_category_embed(value: str) -> discord.Embed | None:
-    """Embed раздела /help. Общий контент для Guide и HelpGuide меню."""
-    from utils.ranks import RANKS
-
-    dot = replace_emojis('a_dot_smaller')
-    money = get_emoji('money')
-    gray = discord.Color.from_rgb(69, 69, 69)
-    org_color = discord.Color.from_rgb(100, 38, 56)
-    footer = f"\n\n{dot}  Используйте выпадающее меню ниже для перехода в другие разделы "
-
-    # Тиры (без поддивизионов): первая ступень каждого тира
-    from utils.ranks import rank_tier_name
-
-    tier_first: dict[str, tuple[str, int]] = {}
-    for _rank_name, min_level_, _badge in RANKS:
-        tier_ = rank_tier_name(min_level_)
-        if tier_ not in tier_first:
-            tier_first[tier_] = (tier_, min_level_)
-    rank_lines = "\n".join(
-        f"{dot} {get_emoji(tier)} **{tier}:** `{min_level}+ lvl`"
-        for tier, min_level in reversed(list(tier_first.values()))
-    )
-
-    if value == "tournaments":
-        return discord.Embed(
-            title="РАЗДЕЛ: ТУРНИРЫ",
-            description=(
-                f" **Турниры, рейтинговые матчи и статистика**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/top` — Таблица лидеров `(уровень / монеты / ELO / репутация)`\n"
-                f"{dot}  `/booyah` — Зал славы, рекорды и история турниров\n"
-                + f"{dot}  `/tournament create|delete` — Турнирная сетка (орг)\n"
-                f"{dot}  `/br create|delete` — Battle Royale (орг)\n"
-                f"{dot}  `/tournament ультиматум создать|удалить` — Ультиматум (орг)\n"
-                f"{dot}  `/team create|status|delete` — Команды для BR\n"
-                f"{dot}  `/ff info|stats` — Статистика Free Fire\n"
-                f"{dot}  `/player ulti`, `/player ulti_history` — Рейтинг Ультиматума (Соло/Дуо)\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "profile":
-        return discord.Embed(
-            title="РАЗДЕЛ: ПРОФИЛЬ",
-            description=(
-                f" **Персональный аккаунт и матчи**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/player profile` — Профиль игрока (хаб: соцкарта, стата, история, Free Fire, коллекция)\n"
-                f"{dot}  `/player history` — История матчей\n"
-                f"{dot}  `/player rank` — Ранг и прогресс до следующего\n"
-                f"{dot}  `/player set bio|birthday` — Поля профиля `(кулдаун 7 дней)`\n"
-                f"{dot}  `/whoami` — Кто ты на самом деле\n"
-                f"{dot}  `/birthdaytest` — Тест поздравления `(админ)`\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "social":
-        return discord.Embed(
-            title="РАЗДЕЛ: СОЦИАЛЬНОЕ",
-            description=(
-                f" **Репутация, брак и дни рождения**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/rep` — +1 репутация `(1 раз на человека, раз в 24ч)`\n"
-                f"{dot}  `/reputation profile|history|stats` — Репутация\n"
-                f"{dot}  `/reputation adjust` — Корректировка REP `(админ)`\n"
-                f"{dot}  `/tag claim` — +5 REP за серверный тег\n"
-                f"{dot}  `/invites` — Статистика приглашений\n"
-                f"{dot}  `/marry @user` — Предложение руки и сердца\n"
-                f"{dot}  `/player divorce` — Расторгнуть брак\n"
-                f"{dot}  `/birthdays` — Дни рождения участников сервера\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "economy":
-        return discord.Embed(
-            title="РАЗДЕЛ: ЭКОНОМИКА",
-            description=(
-                f" **Финансы, сейф и криминал**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/economy balance` — Баланс `(наличные + сейф)`\n"
-                f"{dot}  `/daily` — Ежедневный бонус\n"
-                f"{dot}  `/economy pay @user сумма` — Перевод монет\n"
-                f"{dot}  `/economy gift @user предмет` — Подарить предмет\n"
-                f"{dot}  `/economy sell предмет` — Продать за 50% стоимости\n"
-                f"{dot}  `/economy bet` — Статистика ставок\n"
-                f"{dot}  `/economy bank status|deposit|withdraw` — Сейф `(комиссия 5% на пополнение)`\n"
-                f"{dot}  `/crime rob @user` — Одиночное ограбление\n"
-                f"{dot}  `/crime robgroup @user` — Групповое ограбление\n\n"
-                f" **Защита средств:**\n"
-                f"{dot} Наличные уязвимы для ограблений, сейф — нет\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "shop":
-        return discord.Embed(
-            title="РАЗДЕЛ: МАГАЗИН",
-            description=(
-                f" **Покупка товаров и инвентарь**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/shop` — Магазин: роли, значки, теги и кейсы\n"
-                f"{dot}  `/inventory` — Ваш инвентарь\n\n"
-                f" **Редкости предметов:**\n"
-                f"{dot} Basic → Special — от `700` до `5,950` {money}\n\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "games":
-        return discord.Embed(
-            title="РАЗДЕЛ: МИНИ-ИГРЫ",
-            description=(
-                f" **Игры с дилером и игры на монеты**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/games list` — Меню игр\n"
-                f"{dot}  `/games blackjack` — Блэкджек 2.0 `(ставки 2× или бесплатно)`\n"
-                f"{dot}  `/games stats` — Статистика казино `(админ)`\n\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "ranks":
-        return discord.Embed(
-            title="СИСТЕМА РАНГОВ",
-            description=(
-                f" **Система рангов по уровням:**\n{rank_lines}\n\n"
-                f"{dot} `/top` — ELO-таблица лидеров\n"
-                f"{dot} `/player rank` — Текущий ранг и прогресс\n"
-                f"{dot} `/player ulti` — Рейтинг Ультиматума"
-            ),
-            color=gray,
-        )
-
-    if value == "organizers":
-        return discord.Embed(
-            title="РАЗДЕЛ: ОРГАНИЗАТОРАМ",
-            description=(
-                f" **Турниры, инфо-центр и баннер `(админы/орги)`**\n\n"
-                f" **Турниры:**\n"
-                f"{dot}  `/tournament create|delete|deleteall|test` — Сетка турнира\n"
-                f"{dot}  `/br create|delete|test_fill|test_teams|test_stats` — Battle Royale\n"
-                f"{dot}  `/tournament ультиматум создать|удалить|сетка|статус|история|исправить` — Ультиматум\n"
-                + f"{dot}  `/team create|delete|status` — Команды BR\n\n"
-                f" **Сервер и контент:**\n"
-                f"{dot}  `/server role|welcome|check2fa|off` — Настройки сервера\n"
-                f"{dot}  `/info publish|update|status|validate` — Информационный центр\n"
-                f"{dot}  `/banner preview|update|status|leaderboard|auto` — Дневной баннер\n"
-                f"{dot}  `/getemojiid` — ID всех эмодзи сервера\n\n"
-                f" **Админ-инструменты:**\n"
-                f"{dot}  `/admin edit|fix|fix_userid|reset|debug_emoji` — Игроки и отладка\n"
-                f"{dot}  `/admin forcedrop|isolate|delete_thread` — Экстренные действия\n"
-                + footer
-            ),
-            color=org_color,
-        )
-
-    if value == "rules":
-        embed = discord.Embed(
-            title="СВОД ПРАВИЛ И РЕГЛАМЕНТ R1Z3",
-            color=gray,
-        )
-        embed.add_field(
-            name="  1. Базовые правила сервера",
-            value="• **Уважение.** Без оскорблений, провокаций и токсичности — нарушение: **мьют 3 часа**, при повторе бан.\n\n• **Без рекламы и спама.** Сторонние серверы и ссылки — **мьют или пермабан**.\n\n• **Без 18+, шок-контента и вредоносных файлов** — **мьют или пермабан**.",
-            inline=False
-        )
-        embed.add_field(
-            name="  2. Регламент турниров",
-            value="Запись на турнир является обязательством участвовать:\n\n• **Неявка, уход с матча, игнор тиммейтов** — **VAC 30 минут**.\n\n• **Читы, багоюз, оскорбление организаторов** — **дисквалификация и пермабан**.",
-            inline=False
-        )
-        embed.add_field(
-            name="  3. Шкала варнов",
-            value="**1, 2, 3 варна** — только **VAC 30 минут**, без мьюта.\n**4 варн** — **1 час мьюта**, дальше удвоение за каждый варн.\n\n> 📝 **Примечание:** Точные определения нарушений — на усмотрение администрации.",
-            inline=False
-        )
-        return embed
-
-    return None
-
-
-_HELP_OPTIONS = [
-    discord.SelectOption(label="Правила сервера", description="Свод правил и регламент турниров", value="rules"),
-    discord.SelectOption(label="Турниры", description="Топ, BR, Ультиматум и история", value="tournaments"),
-    discord.SelectOption(label="Профиль", description="Карточка игрока, ранг и история матчей", value="profile"),
-    discord.SelectOption(label="Социальное", description="Репутация, брак и дни рождения", value="social"),
-    discord.SelectOption(label="Экономика", description="Баланс, сейф, переводы и криминал", value="economy"),
-    discord.SelectOption(label="Магазин", description="Покупка предметов и инвентарь", value="shop"),
-    discord.SelectOption(label="Мини-игры", description="Игры с дилером и игры на монеты", value="games"),
-    discord.SelectOption(label="Система рангов", description="Ранги, уровни и ELO", value="ranks"),
-    discord.SelectOption(label="Организаторам", description="Турниры, инфо-центр и баннер", value="organizers"),
-]
-
-
 class _ResetProgressConfirmView(discord.ui.View):
     """Подтверждение полного сброса прогресса (только для вызвавшего)."""
 
@@ -3530,79 +3326,6 @@ class _ResetProgressConfirmView(discord.ui.View):
             item.disabled = True
         await interaction.response.edit_message(
             content="Сброс отменён.", view=self)
-
-
-class GuideSelectMenu(discord.ui.Select):
-    """Выпадающее меню для гайда."""
-
-    def __init__(self, current=None):
-        options = [
-            discord.SelectOption(
-                label=opt.label,
-                description=opt.description,
-                value=opt.value,
-                default=(opt.value == current),
-            )
-            for opt in _HELP_OPTIONS
-        ]
-        super().__init__(
-            placeholder="Выберите категорию...",
-            min_values=1,
-            max_values=1,
-            options=options
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        embed = _help_category_embed(self.values[0])
-        if embed is None:
-            await interaction.response.defer(ephemeral=True)
-            return
-        view = GuideView(current=self.values[0])
-        await interaction.response.send_message(view=compose(embed, view), ephemeral=True)
-
-
-class GuideView(discord.ui.View):
-    """View для гайда с выпадающим меню."""
-
-    def __init__(self, current=None):
-        super().__init__(timeout=None)
-        self.add_item(GuideSelectMenu(current=current))
-
-
-class HelpGuideSelectMenu(discord.ui.Select):
-    """Выпадающее меню для справки (без главного экрана)."""
-    def __init__(self, current=None):
-        options = [
-            discord.SelectOption(
-                label=opt.label,
-                description=opt.description,
-                value=opt.value,
-                default=(opt.value == current),
-            )
-            for opt in _HELP_OPTIONS
-        ]
-        super().__init__(
-            placeholder="Выберите категорию...",
-            min_values=1,
-            max_values=1,
-            options=options
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        embed = _help_category_embed(self.values[0])
-        if embed is None:
-            await interaction.response.defer(ephemeral=True)
-            return
-        view = HelpGuideView(current=self.values[0])
-        await interaction.response.send_message(view=compose(embed, view), ephemeral=True)
-
-
-class HelpGuideView(discord.ui.View):
-    """View для справки с выпадающим меню (без главного экрана)."""
-
-    def __init__(self, current=None):
-        super().__init__(timeout=None)
-        self.add_item(HelpGuideSelectMenu(current=current))
 
 
 # Модульный алиас: cogs.ultimatum присоединяет свою группу

@@ -1,9 +1,13 @@
 """Рендер карточек информационного центра (Components V2).
 
-Структура сообщения: MediaGallery(баннер) → сепаратор → по каждому
-блоку контента «> ## Заголовок» + текст. Отправка:
-channel.send(view=view, file=discord.File(banner)) — banner
+Структура сообщения: MediaGallery(баннер) → сепаратор → заголовок
+раздела → по каждому блоку контента «> ## Заголовок» + текст.
+Отправка: channel.send(view=view, file=discord.File(banner)) — banner
 подставляется через attachment://.
+
+Навигационная кнопка «Навигация» (custom_id ``info:nav``) добавляется
+через ``services.info_panel.add_nav_row`` — только когда включён
+feature.info_panel_enabled.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ def build_info_view(section: InfoSection) -> discord.ui.LayoutView:
         )
     )
     view.container.add_item(separator(large=True))
+
+    view.text(f"> ### {section.title[:80]}")
+    view.container.add_item(separator())
 
     for heading, body in parse_blocks(section):
         view.text(f"> ## {heading[:80]}")
