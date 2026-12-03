@@ -13,7 +13,7 @@ Scope exclusions SESSION 10 (не проектировать новые инте
 Реализовано в foundation batch:
 
 - `utils/design/colors.py` — approved Social 5.0 tokens + legacy aliases.
-- `utils/design/emojis.py` — provisional `rz_*` registry, aliases, env prod/staging, validation, fallback, `emoji_component()`.
+- `utils/design/emojis.py` — финальный `rz_*` registry (104 ключа), aliases, env prod/staging, validation, fallback, `emoji_component()`.
 - `utils/design/card_families.py` — `social|utility|competitive|system` family views.
 - `services/response_renderer.py` — `family`/`thumbnail`, `social_result`/`utility_result`/`competitive_result`/`system_result`/`status_result`, serialization thumbnails/emoji.
 - `utils/design/components.py` — `btn(..., emoji=...)`, `option(..., emoji=...)`.

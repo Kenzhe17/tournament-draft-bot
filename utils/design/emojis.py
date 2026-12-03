@@ -4,9 +4,12 @@ EMOJI_IDS — словарь «имя -> ID кастомного эмодзи Di
 Пользователь заполняет ID после загрузки эмодзи на сервер.
 Пока ID не задан — используется unicode-fallback из FALLBACKS.
 
-RZ_EMOJI_SPECS — provisional registry для Soft Matte / Duotone
-эмодзи с префиксом ``rz_``. Окончательный каталог формируется после
-SESSION 10; до этого все записи работают через Unicode fallback.
+RZ_EMOJI_SPECS — финальный каталог Social Experience 5.0
+(104 логических ключа): 54 основных, 10 ранговых, 6 редкостей
+Whoami, 4 редкости магазина, 6 анимированных, 24 коллекционных.
+Графические файлы и Discord IDs не требуются — все записи
+работают через Unicode fallback до загрузки ассетов.
+Полный каталог и примеры: docs/design/EMOJI_REGISTRY.md.
 
 Формат значения:
 - "1234567890123456789" — ID, имя эмодзи на сервере = ключу/``rz_*``
@@ -213,7 +216,15 @@ FALLBACKS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
-# r!z3 Social 5.0 emoji registry (provisional until SESSION 10 catalog)
+# r!z3 Social 5.0 emoji registry — ФИНАЛЬНЫЙ каталог (104 ключа)
+#
+# Группы:
+#   основные       — decorative/social/gaming/economy/system (54)
+#   rank           — 10 тиров рейтинга (config.RANK_EMOJIS)
+#   whoami         — 6 редкостей ответов Whoami
+#   shop_rarity    — 4 редкости магазина (models.shop_item.CosmeticRarity)
+#   animated       — 6 анимированных (animated=True)
+#   collection     — 24 коллекционных бейджа/достижения
 # ---------------------------------------------------------------------------
 
 
@@ -252,6 +263,8 @@ def _rz(
     decorative: bool = False,
     hierarchy: str = "base",
 ) -> EmojiSpec:
+    if category == "animated" and not animated:
+        raise ValueError(f"rz_{key}: category 'animated' requires animated=True")
     return EmojiSpec(
         key=key,
         discord_name=f"rz_{key}",
@@ -262,47 +275,132 @@ def _rz(
         style=style,
         decorative=decorative,
         hierarchy=hierarchy,
+        provisional=False,
     )
 
 
 RZ_EMOJI_SPECS: dict[str, EmojiSpec] = {
     spec.key: spec
     for spec in (
-        # Decorative — Soft Matte, минимум в тексте.
+        # ===================== ОСНОВНЫЕ (54) =====================
+        # --- Decorative (9) — Soft Matte, минимум в тексте.
         _rz("heart", "decorative", "❤️", aliases=("favorite",), decorative=True),
         _rz("sparkle", "decorative", "✨", aliases=("a_sparkle",), decorative=True),
         _rz("moon", "decorative", "🌙", decorative=True),
         _rz("flower", "decorative", "🌸", decorative=True),
         _rz("star", "decorative", "⭐", aliases=("a_star",), decorative=True),
         _rz("cloud", "decorative", None, decorative=True),
-        # Social — duotone, социальная идентичность важнее рейтинга.
+        _rz("clover", "decorative", "🍀", decorative=True),
+        _rz("balloon", "decorative", "🎈", decorative=True),
+        _rz("party", "decorative", "🎉", decorative=True),
+        # --- Social (9) — duotone, социальная идентичность.
         _rz("profile", "social", "👤", style="duotone"),
         _rz("friends", "social", "👥", aliases=("team", "partners"), style="duotone"),
         _rz("ring", "social", "💍", style="duotone"),
         _rz("cake", "social", "🎂", style="duotone"),
         _rz("chat", "social", "💬", aliases=("comment",), style="duotone"),
         _rz("rep", "social", "🌟", style="duotone", hierarchy="social"),
-        # Gaming — duotone functional icons.
+        _rz("invite", "social", "📩", aliases=("dm",), style="duotone"),
+        _rz("online", "social", "🟢", style="duotone"),
+        _rz("group", "social", "👪", aliases=("squad",), style="duotone"),
+        # --- Gaming (11) — duotone functional icons.
         _rz("trophy", "gaming", "🏆", aliases=("tournament",), style="duotone"),
         _rz("match", "gaming", "⚔️", aliases=("sword",), style="duotone"),
         _rz("shield", "gaming", "🛡️", aliases=("moderation",), style="duotone"),
         _rz("kill", "gaming", "💀", aliases=("skull",), style="duotone"),
         _rz("crown", "gaming", "👑", aliases=("winner",), style="duotone", hierarchy="rank"),
         _rz("streak", "gaming", "🔥", aliases=("fire",), style="matte"),
-        # Economy — duotone functional icons.
+        _rz("dice", "gaming", "🎲", style="duotone"),
+        _rz("slots", "gaming", "🎰", style="duotone"),
+        _rz("target", "gaming", "🎯", style="duotone"),
+        _rz("controller", "gaming", "🎮", aliases=("game",), style="duotone"),
+        _rz("screenshot", "gaming", "📸", style="duotone"),
+        # --- Economy (11) — duotone functional icons.
         _rz("coin", "economy", "🪙", aliases=("money",), style="duotone"),
-        _rz("wallet", "economy", "👛", aliases=("bank",), style="duotone"),
+        _rz("wallet", "economy", "👛", style="duotone"),
         _rz("gift", "economy", "🎁", style="duotone"),
         _rz("shop", "economy", "🛒", style="duotone"),
         _rz("item", "economy", "🎒", aliases=("inventory",), style="duotone"),
         _rz("gem", "economy", "💎", aliases=("case_elite",), style="duotone", hierarchy="reward"),
-        # System — duotone functional icons.
+        _rz("daily", "economy", "📅", style="duotone"),
+        _rz("bet", "economy", "🎲", style="duotone"),
+        _rz("bank", "economy", "🏦", style="duotone"),
+        _rz("case", "economy", "📦", aliases=("case_basic",), style="duotone"),
+        _rz("chest", "economy", "🧰", style="duotone"),
+        # --- System (14) — duotone functional icons.
         _rz("check", "system", "✅", aliases=("success",), style="duotone"),
         _rz("cross", "system", "❌", aliases=("error",), style="duotone"),
         _rz("warn", "system", "⚠️", aliases=("warning",), style="duotone"),
         _rz("time", "system", "🕐", aliases=("clock",), style="duotone"),
         _rz("lock", "system", "🔒", aliases=("security", "block"), style="duotone"),
         _rz("info", "system", "ℹ️", style="duotone"),
+        _rz("settings", "system", "⚙️", style="duotone"),
+        _rz("eye", "system", "👁️", style="duotone"),
+        _rz("pin", "system", "📌", style="duotone"),
+        _rz("bell", "system", "🔔", aliases=("megaphone", "announce"), style="duotone"),
+        _rz("question", "system", "❓", style="duotone"),
+        _rz("link", "system", "🔗", style="duotone"),
+        _rz("search", "system", "🔍", style="duotone"),
+        _rz("filter", "system", "🎚️", style="duotone"),
+        # ===================== РАНГИ (10) =====================
+        # 10 тиров рейтинга — зеркало config.RANK_EMOJIS.
+        _rz("rank_bronze", "rank", "🥉", style="duotone", hierarchy="rank"),
+        _rz("rank_silver", "rank", "🥈", style="duotone", hierarchy="rank"),
+        _rz("rank_gold", "rank", "🥇", style="duotone", hierarchy="rank"),
+        _rz("rank_platinum", "rank", "💠", style="duotone", hierarchy="rank"),
+        _rz("rank_diamond", "rank", "💎", style="duotone", hierarchy="rank"),
+        _rz("rank_heroic", "rank", "🔱", style="duotone", hierarchy="rank"),
+        _rz("rank_elite_heroic", "rank", "🌪️", style="duotone", hierarchy="rank"),
+        _rz("rank_master", "rank", "🎯", style="duotone", hierarchy="rank"),
+        _rz("rank_elite_master", "rank", "👑", style="duotone", hierarchy="rank"),
+        _rz("rank_grandmaster", "rank", "🏆", style="duotone", hierarchy="rank"),
+        # ============ РЕДКОСТИ WHOAMI (6) ============
+        # Редкости ответов/карточек Whoami 2.0.
+        _rz("whoami_common", "whoami", "⚪", style="duotone", hierarchy="rarity"),
+        _rz("whoami_uncommon", "whoami", "🟢", style="duotone", hierarchy="rarity"),
+        _rz("whoami_rare", "whoami", "🔵", style="duotone", hierarchy="rarity"),
+        _rz("whoami_epic", "whoami", "🟣", style="duotone", hierarchy="rarity"),
+        _rz("whoami_legendary", "whoami", "🟠", style="duotone", hierarchy="rarity"),
+        _rz("whoami_mythic", "whoami", "🔴", style="duotone", hierarchy="rarity"),
+        # ============ РЕДКОСТИ МАГАЗИНА (4) ============
+        # CosmeticRarity: basic / premium / elite / special.
+        _rz("shop_basic", "shop_rarity", "📦", style="duotone", hierarchy="rarity"),
+        _rz("shop_premium", "shop_rarity", "⭐", style="duotone", hierarchy="rarity"),
+        _rz("shop_elite", "shop_rarity", "💠", style="duotone", hierarchy="rarity"),
+        _rz("shop_special", "shop_rarity", "✨", style="duotone", hierarchy="rarity"),
+        # ============ АНИМИРОВАННЫЕ (6) ============
+        _rz("fireworks", "animated", "🎆", animated=True, style="matte", decorative=True),
+        _rz("confetti", "animated", "🎊", animated=True, style="matte", decorative=True),
+        _rz("rocket", "animated", "🚀", animated=True, style="matte"),
+        _rz("tada", "animated", "🎉", animated=True, style="matte", decorative=True),
+        _rz("disco", "animated", "🪩", animated=True, style="matte", decorative=True),
+        _rz("jackpot", "animated", "🎰", animated=True, style="duotone"),
+        # ============ КОЛЛЕКЦИОННЫЕ (24) ============
+        # Бейджи достижений и коллекционные метки профиля.
+        _rz("badge_duelist", "collection", "⚔️", style="duotone", decorative=True),
+        _rz("badge_hunter", "collection", "🏹", style="duotone", decorative=True),
+        _rz("badge_streak", "collection", "🔥", style="duotone", decorative=True),
+        _rz("badge_marathon", "collection", "🏃", style="duotone", decorative=True),
+        _rz("badge_night_owl", "collection", "🦉", style="duotone", decorative=True),
+        _rz("badge_early_bird", "collection", "🐦", style="duotone", decorative=True),
+        _rz("badge_socialite", "collection", "🗣️", style="duotone", decorative=True),
+        _rz("badge_economist", "collection", "📊", style="duotone", decorative=True),
+        _rz("badge_sniper", "collection", "🎯", style="duotone", decorative=True),
+        _rz("badge_speedster", "collection", "⚡", style="duotone", decorative=True),
+        _rz("badge_perfectionist", "collection", "💯", style="duotone", decorative=True),
+        _rz("badge_explorer", "collection", "🧭", style="duotone", decorative=True),
+        _rz("badge_veteran", "collection", "🎖️", style="duotone", decorative=True),
+        _rz("badge_spring", "collection", "🌷", style="duotone", decorative=True),
+        _rz("badge_summer", "collection", "☀️", style="duotone", decorative=True),
+        _rz("badge_autumn", "collection", "🍂", style="duotone", decorative=True),
+        _rz("badge_winter", "collection", "⛄", style="duotone", decorative=True),
+        _rz("badge_anniversary", "collection", "🎂", style="duotone", decorative=True),
+        _rz("badge_beta", "collection", "🧪", style="duotone", decorative=True),
+        _rz("badge_founder", "collection", "🏛️", style="duotone", decorative=True),
+        _rz("badge_streamer", "collection", "🎙️", style="duotone", decorative=True),
+        _rz("badge_mvp", "collection", "🥇", style="duotone", decorative=True),
+        _rz("badge_legend", "collection", "🌟", style="duotone", decorative=True),
+        _rz("badge_collector", "collection", "🗃️", style="duotone", decorative=True),
     )
 }
 
@@ -311,6 +409,34 @@ _RZ_ALIASES: dict[str, str] = {}
 for _spec in RZ_EMOJI_SPECS.values():
     for _alias in (_spec.key, _spec.discord_name, *_spec.aliases):
         _RZ_ALIASES[_alias] = _spec.key
+
+
+def _validate_rz_registry(
+    specs: dict[str, EmojiSpec] | None = None,
+) -> None:
+    """Fail-fast проверка целостности каталога при импорте.
+
+    Ловит edge-case'ы, которые иначе молча ломают разрешение:
+    дубли discord_name и любые коллизии имён — каждый alias,
+    key и discord_name может принадлежать только одной
+    спецификации. Fallback-строки могут повторяться
+    (unicode-fallback'и), это допустимо.
+    """
+    if specs is None:
+        specs = RZ_EMOJI_SPECS
+    owner: dict[str, str] = {}
+    for spec in specs.values():
+        if not spec.key or spec.discord_name != f"rz_{spec.key}":
+            raise ValueError(f"invalid rz spec key/name: {spec!r}")
+        names = (spec.key, spec.discord_name, *spec.aliases)
+        for name in names:
+            prev = owner.get(name)
+            if prev is not None and prev != spec.key:
+                raise ValueError(
+                    f"emoji name {name!r} claimed by both "
+                    f"rz_{prev} and rz_{spec.key}"
+                )
+            owner[name] = spec.key
 
 
 @dataclass(frozen=True)

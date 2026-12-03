@@ -34,7 +34,7 @@
 Реализовано:
 
 1. `utils/design/colors.py` — Social 5.0 tokens + `FAMILY_ACCENTS` + legacy aliases.
-2. `utils/design/emojis.py` — `RZ_EMOJI_SPECS` provisional 30, `resolve_rz_emoji`/`resolve_legacy_emoji`/`resolve_emoji`/`rz_em`/`em`/`emoji_component`, env prod/staging/generic isolation, snowflake/animated validation, exact guild-cache checks.
+2. `utils/design/emojis.py` — `RZ_EMOJI_SPECS` финальный каталог 104, `resolve_rz_emoji`/`resolve_legacy_emoji`/`resolve_emoji`/`rz_em`/`em`/`emoji_component`, env prod/staging/generic isolation, snowflake/animated validation, exact guild-cache checks.
 3. `utils/design/components.py` — `emoji` param для `btn`/`option`.
 4. `utils/design/card_families.py` — `family_view`, `CARD_FAMILIES`, `FAMILY_ACCENTS`.
 5. `services/response_renderer.py` — `family`/`thumbnail`, family helpers, `status_result`, `UiAction.emoji`, generator-safe actions/`has_confirm`, serialization thumbnails/emoji/real payload checks.

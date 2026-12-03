@@ -66,18 +66,85 @@ def test_legacy_color_aliases_map_to_social_5_tokens():
 # ---------------------------------------------------------------------------
 
 
-def test_rz_registry_has_provisional_social_5_collection():
-    assert len(emojis.RZ_EMOJI_SPECS) == 30
+def test_rz_registry_final_catalog_104():
+    """Финальный каталог Social 5.0: 104 логических ключа.
+
+    54 основных + 10 ранговых + 6 whoami + 4 shop rarity +
+    6 анимированных + 24 коллекционных.
+    """
+    assert len(emojis.RZ_EMOJI_SPECS) == 104
+    from collections import Counter
+
+    counts = Counter(s.category for s in emojis.RZ_EMOJI_SPECS.values())
+    assert counts == {
+        "decorative": 9,
+        "social": 9,
+        "gaming": 11,
+        "economy": 11,
+        "system": 14,
+        "rank": 10,
+        "whoami": 6,
+        "shop_rarity": 4,
+        "animated": 6,
+        "collection": 24,
+    }
+    main = sum(
+        counts[c]
+        for c in ("decorative", "social", "gaming", "economy", "system")
+    )
+    assert main == 54
     for spec in emojis.RZ_EMOJI_SPECS.values():
         assert spec.discord_name == f"rz_{spec.key}"
-        assert spec.provisional is True
-        assert spec.category in {
-            "decorative",
-            "social",
-            "gaming",
-            "economy",
-            "system",
-        }
+        assert spec.provisional is False
+
+
+def test_rz_registry_rank_and_rarity_groups():
+    specs = emojis.RZ_EMOJI_SPECS
+    # 10 тиров — зеркало config.RANK_EMOJIS
+    for tier in (
+        "bronze", "silver", "gold", "platinum", "diamond",
+        "heroic", "elite_heroic", "master", "elite_master",
+        "grandmaster",
+    ):
+        spec = specs[f"rank_{tier}"]
+        assert spec.category == "rank"
+        assert spec.hierarchy == "rank"
+        assert spec.fallback
+    # 6 whoami + 4 shop rarities
+    assert {s.key for s in specs.values()
+            if s.category == "whoami"} == {
+        "whoami_common", "whoami_uncommon", "whoami_rare",
+        "whoami_epic", "whoami_legendary", "whoami_mythic",
+    }
+    assert {s.key for s in specs.values()
+            if s.category == "shop_rarity"} == {
+        "shop_basic", "shop_premium", "shop_elite", "shop_special",
+    }
+    # 6 анимированных — все animated=True
+    anim = [s for s in specs.values() if s.category == "animated"]
+    assert len(anim) == 6
+    assert all(s.animated for s in anim)
+    # 24 коллекционных
+    assert sum(1 for s in specs.values()
+               if s.category == "collection") == 24
+
+
+def test_rz_registry_name_collisions_rejected():
+    """Edge-case: alias, совпадающий с чужим key, — ошибка каталога."""
+    import pytest
+
+    fake_a = emojis.EmojiSpec(
+        key="x_a", discord_name="rz_x_a", category="system",
+        fallback="✅", aliases=("x_b",),
+    )
+    fake_b = emojis.EmojiSpec(
+        key="x_b", discord_name="rz_x_b", category="system",
+        fallback="❌",
+    )
+    with pytest.raises(ValueError, match="claimed by both"):
+        emojis._validate_rz_registry({"x_a": fake_a, "x_b": fake_b})
+    # Реальный каталог уже провалидирован при импорте — не падает.
+    emojis._validate_rz_registry()
 
 
 def test_rz_keys_aliases_and_fallbacks():
@@ -88,7 +155,8 @@ def test_rz_keys_aliases_and_fallbacks():
     assert emojis.rz_em("team") == "👥"
     assert emojis.rz_em("comment") == "💬"
     assert emojis.rz_em("money") == "🪙"
-    assert emojis.rz_em("bank") == "👛"
+    assert emojis.rz_em("bank") == "🏦"  # bank — самостоятельный ключ
+    assert emojis.rz_em("wallet") == "👛"
     assert emojis.rz_em("winner") == "👑"
     assert emojis.rz_em("fire") == "🔥"
     assert emojis.rz_em("cloud") == ""       # decorative может отсутствовать
@@ -301,7 +369,10 @@ def test_emoji_component_unicode_and_empty():
     assert emojis.emoji_component("info") == "ℹ️"
     assert emojis.emoji_component("rz_heart") == "❤️"
     assert emojis.emoji_component("cloud") is None
-    assert emojis.emoji_component("game") is None      # legacy decorative
+    # "game" — alias rz_controller в финальном каталоге → 🎮
+    assert emojis.emoji_component("game") == "🎮"
+    # legacy decorative-ключ без rz-alias по-прежнему пуст:
+    assert emojis.emoji_component("grow") is None
     assert emojis.emoji_component("definitely_unknown_key") is None
 
 

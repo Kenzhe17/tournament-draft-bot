@@ -100,7 +100,7 @@ Footer:
 
 ## 5. Emoji Registry
 
-Архитектура `rz_*` registry утверждена с изменениями: финальный каталог — после SESSION 10. Foundation реализует provisional registry в `utils/design/emojis.py`:
+Архитектура `rz_*` registry утверждена; финальный каталог — 104 ключа (54 основных + 10 ранговых + 6 whoami + 4 shop rarity + 6 анимированных + 24 коллекционных), реализован в `utils/design/emojis.py` (см. `EMOJI_REGISTRY.md`):
 
 - Discord-имена с префиксом `rz_`; aliases действуют в registry (`favorite→heart`, `team→friends`, `money→coin`, `winner→crown`, `fire→streak` и т.д.), но не меняют legacy `em()` для старых ключей.
 - Static/animated custom emoji; Unicode fallback для функциональных элементов; декоративные эмодзи могут отсутствовать без поломки текста (`cloud` → `""`).
