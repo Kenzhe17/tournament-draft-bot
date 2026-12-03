@@ -69,7 +69,10 @@ Discord-чата. Не merge/deploy в production. Никаких изменен
   `value` (текст или исходная ссылка), `asset_key` (ключ манифеста),
   `duration_ms`, `placement ∈ {screen,replic,background}`,
   `wait_for_finish` (default true), `parallel_group`, `options`,
-  `extra` (неизвестные атрибуты).
+  `extra` (неизвестные атрибуты). `parallel_group` объединяет
+  items **одного вопроса** в один одновременный шаг показа —
+  это НЕ параллельные вопросы/раунды: в одном чате одновременно
+  активен максимум один вопрос (см. §6.11).
 - **siq4 vs siq5**: `source_format` различает их. Для siq4 исходные
   `scenario/atom` сохраняются в `QuestionIR.scenario_atoms` — marker-
   атомы это граница question/answer, не мусор. Для siq5 структура
@@ -275,6 +278,11 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
    сессию; SNI/Host сохраняются от исходного URL.
 10. Секретность: media-URL правильных ответов не публичны до reveal;
     у admin-сообщений секретности нет (см. механику).
+11. **Один активный вопрос на чат**: параллельных активных
+    вопросов/раундов в одном чате нет и не вводится.
+    `parallel_group` — только группировка items **одного вопроса**
+    для одновременного шага показа (§3); одновременные раунды или
+    вопросы в разных каналах одной сессии не поддерживаются.
 
 ## 7. Ownership и API seams (Agents 01–07)
 
@@ -290,8 +298,8 @@ SHA**, PR в `integration/quiz-time-v2`. Никаких параллельных
 | **02 Assets** | `services/quiz_time/v2/assets.py`, prepared-files pipeline (native attachments), manifest fill, sandbox/лимиты, storage quota/leases/bounded LRU cache | importer, contracts schema |
 | **03 Renderer** | `services/quiz_time/v2/render.py` (RenderPlan→Discord CV2), publish receipts | engine, store |
 | **04 Session engine** | `services/quiz_time/v2/session.py` — фазы, таймеры, скоринг через существующий `QuizTimeStore`/`engine.py` | automod, renderer internals |
-| **05 AutoMod/restrictions** | адаптер `automod.py`/`restrictions.py` под V2-раунды | engine, store |
-| **06 Persistence/recovery** | `storage/quiz_time_v2_store.py` расширения, миграции, reimport-оркестрация | contracts, renderer |
+| **05 AutoMod/restrictions** | адаптер `automod.py`/`restrictions.py` под V2-раунды, **`guard_recovery.py`** (watchdog/orphan sweep — бывший `recovery.py` переименован) | engine, store, `recovery.py` (имя закреплено за Agent 06) |
+| **06 Persistence/recovery** | `storage/quiz_time_v2_store.py` расширения, миграции, reimport-оркестрация, **`recovery.py`** (reimport/publish-recovery — имя закреплено за Agent 06) | contracts, renderer, AutoMod guard-recovery |
 | **07 Integration/staging** | `services/quiz_time/v2/preflight.py`, compat-классификатор, **интеграция в `cogs/quiz_time.py`** (slash-команды, библиотека вопросов, реальный preview, feature-flag routing V1↔V2), staging E2E/smoke | production anything, contracts schema |
 
 **Seams (read-only зависимости)**:
@@ -403,6 +411,34 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
      `storage_path` (оригинал в media_dir, Agent 02, не удаляется) /
      `prepared_path` (производный файл, Agent 02, LRU-cleanable;
      пусто = используется `storage_path`).
+9. **Module naming — `recovery.py` conflict resolved**: Agent 05
+   переименовывает свой AutoMod watchdog/orphan-sweep модуль в
+   **`guard_recovery.py`**; Agent 06 сохраняет **`recovery.py`**
+   (reimport/publish-recovery orchestration). Других модулей с
+   этими именами в `v2/` быть не должно.
+10. **AnswerSpec alignment (Importer 01 / Engine 04 / AutoMod 05)**:
+    - `kind=numeric`: `NumericRule{minimum,maximum,step,tolerance,
+      unit}` — авторитетный источник правил приёма; `aliases`
+      хранят канонические строковые формы для display/equivalence.
+      Engine валидирует по NumericRule + aliases; reveal —
+      `answer_display_text` (диапазон/единица).
+    - `kind=choice`: **что видят игроки** — варианты из
+      QUESTION-фазы (`Phase.items`/`options`, публичный контент).
+      `AnswerSpec.choices` — серверная карта корректности:
+      стабильный `id`, `text` = каноническая метка для reveal,
+      `correct=True` — принимаемые варианты (может быть несколько),
+      `asset_key` — вариант-картинка. Engine принимает ответ по
+      `id`/`text` совпадению с correct-вариантами; reveal показывает
+      `text` всех correct-вариантов.
+    - **AutoMod не интерпретирует AnswerSpec**: для guard/restrictions
+      весь answer-bearing контент opaque — AutoMod применяет только
+      rate/channel правила, семантику ответов не парсит и не хранит.
+    - Importer 01 обязан заполнять `correct`/`NumericRule` из
+      исходного SIQ; отсутствие корректной метки — не importer bug,
+      а explicit `empty_answer_reveal` на reveal-стадии.
+11. **parallel_group scope** — см. §6.11: группирует items одного
+    вопроса; параллельные активные вопросы/раунды в одном чате не
+    поддерживаются и не вводятся.
 
 Открытых блокеров для старта Agents 01–06 нет; оставшиеся риски —
 в §9 (smoke только после реального прогона Agent 07).
