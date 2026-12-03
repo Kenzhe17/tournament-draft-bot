@@ -85,6 +85,16 @@ def _mocks(monkeypatch, *, robber_pet=None, victim_pet=None,
     monkeypatch.setattr(
         rob_mod.user_balance_store, "subtract_balance", _sub
     )
+
+    async def _move(g1, u1, g2, u2, amount, **kw):
+        paid = min(amount, balances.get(u1, 0))
+        balances[u1] = balances.get(u1, 0) - paid
+        balances[u2] = balances.get(u2, 0) + paid
+        return {"status": "applied", "paid": paid, "credited": paid}
+
+    monkeypatch.setattr(
+        rob_mod.user_balance_store, "move_balance", _move
+    )
     monkeypatch.setattr(
         rob_mod.user_bank_store, "get_bank_balance",
         AsyncMock(return_value=0),
