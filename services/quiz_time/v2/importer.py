@@ -15,10 +15,29 @@
   ``group``/``numberSet``. ``question`` — тело вопроса, ``answer`` —
   контент экрана ответа, ``answerType`` — ``text``/``number``/``point``/
   ``select``/``client``, ``answerOptions`` (group) — варианты select,
-  ``answerDeviation`` — допуск числового ответа.
+  ``answerDeviation`` — допуск числового ответа. Канонические имена
+  params — ``SIPackages.Core.QuestionParameterNames`` (question,
+  answer, answerType, answerOptions, answerDeviation, theme, price,
+  selectionMode, answerDuration, completionMode); прочие top-level
+  params — неизвестная семантика, fail-closed.
 - v4: ``<scenario><atom>``; ``marker``-атом отделяет вопрос от ответа
   (C# ``Question.Upgrade``); ``say``/``oral`` -> text+replic,
   ``voice``/``audio`` -> audio+background, ``@``-префикс -> isRef.
+- Механики вопроса (``QuestionTypes`` SIGame): playable только
+  ``""``/``simple``/``forAll`` (default = simple; ``simple``
+  нормализуется в default при upgrade). Известные, но неплейable
+  механики — ``withButton``, ``stake``, ``stakeAll``, ``secret``,
+  ``secretPublicPrice``, ``secretNoQuestion``, ``noRisk``,
+  ``forYourself`` и legacy-имена ``auction``/``sponsored``/``cat``/
+  ``bagcat`` (Question.Upgrade: auction->stake, sponsored->noRisk,
+  cat/bagcat->secret*). Неизвестные имена — ``unsupported_qtype``.
+- Playable answers — только open-text aliases
+  (``PLAYABLE_ANSWER_KINDS``): ``answerType`` text/отсутствует ->
+  ``ALIASES``; точные числа — обычные текстовые строки. ``number``
+  (NumericRule/deviation), ``select`` (Choice) и прочие kinds
+  сохраняются в IR для diagnostics, но playable admission их
+  отклоняет (``answer_kind_not_playable``); ``point``/``client``/
+  неизвестные -> ``unsupported_answer_kind``.
 - ``<right>/<wrong><answer>`` — это ВСЕГДА альтернативы (aliases), а не
   обязательные части составного ответа: в SIGame ``Answers`` —
   ``List<string>`` равноправных вариантов. Отдельной конструкции
@@ -51,7 +70,9 @@ from services.quiz_time.v2 import contracts as C
 
 #: Версия парсера для ``quiz_v2_revisions.parser_version``
 #: (идемпотентность reimport по (pack_id, source_digest, parser_version)).
-PARSER_VERSION = "siq-importer/1"
+#: v2: final scope baseline — playable admission, canonical R_* reasons,
+#: typed Choice, version-specific mechanic normalization.
+PARSER_VERSION = "siq-importer/2"
 
 #: Дефолты квот (см. _Importer — читаются на каждый импорт, чтобы
 #: env-override работал и в тестах).
@@ -155,12 +176,30 @@ _ATOM_MAP = {  # v4 atom type -> (item kind, placement override or None)
     "marker": (None, None),
 }
 
-# Типы вопросов SIGame, которые наша плоская механика «все отвечают,
-# первый верный» выразить не может (ставки, секретные отвечающие,
-# выбор цены и т.п.). "" / "simple" / "text" — обычный вопрос.
-_SUPPORTED_QTYPES = {"", "simple", "text"}
+# Механики SIGame (SIPackages.Core.QuestionTypes + legacy-имена до
+# Question.Upgrade). Playable — только ""/simple/forAll; остальные
+# известные — unsupported_mechanic, неизвестные — unsupported_qtype.
+_PLAYABLE_QTYPES = {"", "simple", "forall"}
+_KNOWN_MECHANIC_QTYPES = {
+    "withbutton", "stake", "stakeall",
+    "secret", "secretpublicprice", "secretnoquestion",
+    "norisk", "foryourself",
+    # legacy pre-upgrade имена (Question.Upgrade -> stake/noRisk/secret*)
+    "auction", "sponsored", "cat", "bagcat",
+}
+# Нормализация legacy-имён для diagnostics (как в C# Upgrade).
+_QTYPE_UPGRADED = {
+    "auction": "stake", "sponsored": "noRisk",
+    "cat": "secret", "bagcat": "secret",
+}
 
-_ANSWER_TYPES_SUPPORTED = {"", "text", "number", "select"}
+# Канонические top-level params v5 (SIPackages.Core.
+# QuestionParameterNames). Неизвестное имя = неизвестная семантика.
+_KNOWN_V5_PARAMS = {
+    "question", "answer", "answertype", "answeroptions",
+    "answerdeviation", "theme", "price", "selectionmode",
+    "answerduration", "completionmode",
+}
 
 
 @dataclass
@@ -718,35 +757,38 @@ def _build_answer_spec(
                             aliases=tuple(right), numeric=numeric), None
     if at == "select":
         right_norm = {_norm_txt(r) for r in right}
-        correct_labels: list[str] = []
         serialized: list[dict[str, Any]] = []
+        choices: list[C.Choice] = []
         for opt in choice_options or []:
             is_correct = (_norm_txt(opt["text"]) in right_norm
                           or _norm_txt(opt["label"]) in right_norm)
-            entry = {
+            keys = list(opt.get("asset_keys") or ())
+            serialized.append({
                 "label": opt["label"],
                 "index": opt["index"],
                 "text": opt["text"],
-                "asset_keys": list(opt.get("asset_keys") or ()),
+                "asset_keys": keys,
                 "correct": is_correct,
-            }
-            serialized.append(entry)
-            if is_correct:
-                correct_labels.append(opt["label"])
-        # choices = ПРАВИЛЬНЫЕ варианты (label), не все подряд:
-        # answer_display_text берёт choices[0] как reveal — он обязан
-        # быть корректным. Полный список вариантов — в extra
-        # ["choice_options"] (label/text/media/order/correct).
-        # Typed ChoiceOption model — отдельная поправка контракта
-        # (Agent 00), до неё этот формат стабилен.
+            })
+            # Typed Choice (контракт §8.10): correct — единственный
+            # источник истины reveal; asset_key — вариант-картинка.
+            choices.append(C.Choice(
+                id=opt["label"], text=opt["text"],
+                correct=is_correct,
+                asset_key=keys[0] if keys else None,
+                extra={"index": opt["index"],
+                       "asset_keys": keys}))
+        # Полный список вариантов — в AnswerSpec.extra["choice_options"]
+        # (порядок/все media); typed choices — каноническая карта
+        # корректности для Engine/reveal.
         return C.AnswerSpec(
             kind=C.AnswerKind.CHOICE,
             aliases=tuple(right),
-            choices=tuple(correct_labels),
+            choices=tuple(choices),
             extra={"choice_options": serialized}), None
     # point / client / unknown — невыразимо в text-окне V2.
     return C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=tuple(right)), (
-        f"unsupported_answer_type:{answer_type.strip() or 'unknown'}")
+        C.R_UNSUPPORTED_ANSWER_KIND)
 
 
 # --------------------------------------------------------- media resolve
@@ -811,7 +853,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="external_media", severity="error",
                 detail=req.ref, question_key=qkey))
-            return key, "external_media"
+            return key, C.R_ASSET_NOT_READY
         if not req.is_ref:
             # inline-значение (напр. html source) — актива нет.
             return None, None
@@ -824,7 +866,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="ambiguous_media", severity="error",
                 detail=req.ref, question_key=qkey))
-            return key, "missing_media"
+            return key, C.R_ASSET_NOT_READY
         if not hit.archive_path:
             self.assets.append(C.AssetManifestEntry(
                 key=key, kind=req.item_kind, source_ref=req.ref,
@@ -832,7 +874,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="missing_media", severity="error",
                 detail=req.ref, question_key=qkey))
-            return key, "missing_media"
+            return key, C.R_ASSET_NOT_READY
         arc = hit.archive_path.replace("\\", "/")
         ext = Path(arc).suffix.lower()
         if ext not in _siq._ALLOWED_MEDIA_EXT:
@@ -843,7 +885,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="disallowed_media_ext", severity="error",
                 detail=f"{req.ref} ({ext})", question_key=qkey))
-            return key, "missing_media"
+            return key, C.R_ASSET_NOT_READY
         info = self.safe.get(arc) or self.safe.get(arc.replace("/", "\\"))
         if info is None:
             self.assets.append(C.AssetManifestEntry(
@@ -852,7 +894,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="missing_media", severity="error",
                 detail=req.ref, question_key=qkey))
-            return key, "missing_media"
+            return key, C.R_ASSET_NOT_READY
         # Резервация места ДО распаковки: file_size известен из
         # ZipInfo; при превышении квоты/диска импорт падает,
         # частичных записей нет (staging ещё не тронут).
@@ -869,7 +911,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="unreadable_media", severity="error",
                 detail=req.ref, question_key=qkey))
-            return key, "missing_media"
+            return key, C.R_ASSET_NOT_READY
         if req.item_kind == C.ItemKind.IMAGE and not _siq._is_valid_image(blob):
             self._volume_reserved -= int(info.file_size)
             self.assets.append(C.AssetManifestEntry(
@@ -882,7 +924,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="invalid_media", severity="error",
                 detail=req.ref, question_key=qkey))
-            return key, "missing_media"
+            return key, C.R_ASSET_NOT_READY
         return self._store_blob(req, arc, blob, qkey)
 
     # -- storage / quota / atomic commit -------------------------------
@@ -940,7 +982,7 @@ class _Importer:
             self.issues.append(C.CompatIssue(
                 code="unsafe_media_path", severity="error",
                 detail=req.ref, question_key=qkey))
-            return req.key, "missing_media"
+            return req.key, C.R_ASSET_NOT_READY
         storage_rel = f"{self.digest[:16]}/{rel_dec}"
         ext = Path(arc).suffix.lower()
         already_stored = storage_rel in self._stored_rels
@@ -958,7 +1000,7 @@ class _Importer:
                     self.issues.append(C.CompatIssue(
                         code="unsafe_media_path", severity="error",
                         detail=req.ref, question_key=qkey))
-                    return req.key, "missing_media"
+                    return req.key, C.R_ASSET_NOT_READY
                 stage_path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = stage_path.with_name(
                     stage_path.name + f".tmp-{os.getpid()}")
@@ -1045,20 +1087,25 @@ class _Importer:
 
     # -- content items ---------------------------------------------------
 
-    _UNSUPPORTED_ITEM_FLAGS = (
-        "unknown_atom", "unknown_item_type", "unknown_placement",
-        "media_item_without_ref", "empty_media_item", "text_item_is_ref",
-    )
+    # fail-closed flags -> канонические reason codes (§12.3).
+    # detail сохраняет исходную семантику (тип/значение) в CompatIssue.
+    _FLAG_REASONS = {
+        "unknown_atom": (C.R_UNSUPPORTED_MEDIA_KIND, "atom_type"),
+        "unknown_item_type": (C.R_UNSUPPORTED_MEDIA_KIND, None),
+        "unknown_placement": (C.R_UNSUPPORTED_MECHANIC, None),
+        "media_item_without_ref": (C.R_INVALID_QUESTION, None),
+        "empty_media_item": (C.R_INVALID_QUESTION, None),
+        "text_item_is_ref": (C.R_INVALID_QUESTION, None),
+    }
 
     def _build_items(self, specs: list[_ItemSpec],
                      qkey: str, media_counter: list[int]
                      ) -> tuple[tuple[C.ContentItem, ...],
-                                list[str]]:
-        """-> (items, problems). problems — exclude-reasons
-        (``missing_media``/``external_media``) ИЛИ unsupported-reasons
-        с точным кодом (``unknown_item_type:x`` и т.п.)."""
+                                list[tuple[str, str]]]:
+        """-> (items, problems). problems — (canonical_reason, detail)
+        пары; detail — человекочитаемая специфика для diagnostics."""
         items: list[C.ContentItem] = []
-        problems: list[str] = []
+        problems: list[tuple[str, str]] = []
         for spec in specs:
             asset_key = None
             value = spec.value
@@ -1075,24 +1122,27 @@ class _Importer:
                     or bool(spec.extra.get("external_url"))
                     or _is_external(spec.value))
                 asset_key, reason = self._register_asset(req, qkey)
-                if reason and reason not in problems:
-                    problems.append(reason)
+                if reason:
+                    problems.append((reason, req.ref))
             # fail-closed: неизвестная семантика item/atom — точный
             # compatibility reason, вопрос не может остаться active.
-            for flag in self._UNSUPPORTED_ITEM_FLAGS:
+            for flag, (code, _detail_key) in self._FLAG_REASONS.items():
                 if flag in spec.extra:
                     detail = spec.extra.get(flag)
                     if flag == "unknown_atom":
-                        reason = (f"unknown_atom_type:"
-                                  f"{spec.extra.get('atom_type', '?')}")
-                    elif flag == "unknown_item_type":
-                        reason = f"unknown_item_type:{detail}"
-                    elif flag == "unknown_placement":
-                        reason = f"unknown_placement:{detail}"
+                        detail = (f"atom:{spec.extra.get('atom_type', '?')}"
+                                  f" value={str(detail)[:60]}")
+                    elif flag in {"unknown_item_type",
+                                  "unknown_placement"}:
+                        detail = f"{flag.split('_')[1]}:{detail}"
                     else:
-                        reason = flag
-                    if reason not in problems:
-                        problems.append(reason)
+                        detail = f"{flag} value={str(value)[:60]}"
+                    problems.append((code, detail))
+            if spec.kind == C.ItemKind.HTML:
+                # HTML/interactive контент — вне playable scope (§12.1),
+                # но item сохраняется в IR без потери семантики.
+                problems.append((C.R_UNSUPPORTED_MEDIA_KIND,
+                                 f"html_item value={str(value)[:60]}"))
             if "invalid_duration" in spec.extra:
                 self.issues.append(C.CompatIssue(
                     code="invalid_duration", severity="warning",
@@ -1134,6 +1184,7 @@ def _parse_v5_question(qelem: Any) -> dict[str, Any]:
         "deviation": "",
         "choice_labels": [],
         "choice_options": [],
+        "unknown_params": [],
         "has_script": _first(qelem, "script") is not None,
         "script_xml": "",
         "type_el": None,
@@ -1171,6 +1222,10 @@ def _parse_v5_question(qelem: Any) -> dict[str, Any]:
                 out["choice_options"] = _choice_options(p)
                 out["choice_labels"] = [o["label"]
                                         for o in out["choice_options"]]
+            elif pname not in _KNOWN_V5_PARAMS:
+                # Неизвестный значимый param — fail-closed (§12.1/§12.3);
+                # исходное значение сохранено в params_raw/extra.
+                out["unknown_params"].append(pname or "?")
     # Варианты choice — часть QUESTION-контента: все пункты попадают в
     # QUESTION RenderPlan БЕЗ пометки правильного (correct живёт
     # только в AnswerSpec.extra — server-side).
@@ -1392,6 +1447,7 @@ def _import_body(imp: "_Importer",
             deviation = parsed["deviation"]
             choice_labels = parsed["choice_labels"]
             choice_options = parsed["choice_options"]
+            unknown_params = parsed["unknown_params"]
             has_script = parsed["has_script"]
             script_xml = parsed["script_xml"]
             type_el = parsed["type_el"]
@@ -1406,6 +1462,7 @@ def _import_body(imp: "_Importer",
             deviation = ""
             choice_labels = []
             choice_options = []
+            unknown_params = []
             has_script = _first(qelem, "script") is not None
             script_xml = ""
             type_el = None
@@ -1443,16 +1500,19 @@ def _import_body(imp: "_Importer",
                 "label": opt["label"], "index": opt["index"],
                 "text": opt["text"], "asset_keys": list(keys)})
 
-        a_specs_eff = list(a_specs)
-        # P0.1: вопрос с right-ответами, но без answer-scenario
-        # контента всё равно обязан иметь ANSWER-фазу — synth
-        # placeholder с canonical reveal-текстом (post-close only).
-        answer_spec_tmp, _ = _build_answer_spec(
+        answer_spec, ans_unsupported = _build_answer_spec(
             right, answer_type, deviation,
             choice_options=serialized_options)
+
+        a_specs_eff = list(a_specs)
+        # ANSWER-фаза обязательна post-close для playable-вопроса с
+        # right-ответами: при отсутствии answer-scenario контента
+        # синтезируем reveal-only item (canonical display text).
+        # Для неплейable kinds reveal всё равно строится из IR —
+        # сохранение семантики важнее playable admission.
         if right and not a_specs_eff:
             try:
-                reveal = C.answer_display_text(answer_spec_tmp)
+                reveal = C.answer_display_text(answer_spec)
             except Exception:
                 reveal = ""
             if not reveal:
@@ -1462,10 +1522,6 @@ def _import_body(imp: "_Importer",
                 extra={"synthetic_answer_reveal": True}))
         a_items, a_problems = imp._build_items(
             a_specs_eff, qkey, media_counter)
-
-        answer_spec, ans_unsupported = _build_answer_spec(
-            right, answer_type, deviation,
-            choice_options=serialized_options)
 
         phases: list[C.Phase] = []
         if q_items:
@@ -1479,56 +1535,80 @@ def _import_body(imp: "_Importer",
         # EXPLANATION-фазы из них НЕ создаём.
 
         cost = _question_cost(qelem)
+        if cost is None:
+            # v5: price может быть param name="price" (simple-значение).
+            for p in params_raw:
+                if p.get("name") == "price":
+                    try:
+                        cost = int(str(p.get("value") or "").strip())
+                    except (TypeError, ValueError):
+                        cost = None
+                    break
         price_attr = _attr(qelem, "price")
 
         diagnostics: list[str] = []
-        status = "active"
+        # reasons — канонические §12.3 коды (dedup, порядок-first-wins);
+        # reason_details — первая человекочитаемая деталь на код.
         reasons: list[str] = []
+        reason_details: dict[str, str] = {}
 
-        # --- классификация -------------------------------------
+        def flag(code: str, detail: str = "") -> None:
+            if code not in reasons:
+                reasons.append(code)
+                reason_details[code] = detail or code
+            if detail:
+                diagnostics.append(detail)
+
+        # --- классификация (canonical reason codes §12.3) --------
         if cost == -1:
-            status = "excluded"
-            reasons.append("invalid_price")
-            diagnostics.append("price=-1 (empty question slot)")
-        if qtype not in _SUPPORTED_QTYPES:
-            status = "unsupported"
-            reasons.append(f"unsupported_question_type:{qtype or '?'}")
-            diagnostics.append(f"question type {qtype!r} меняет "
-                               "механику (ставки/секрет/выбор)")
+            flag(C.R_INVALID_QUESTION, "price=-1 (empty question slot)")
+        if qtype not in _PLAYABLE_QTYPES:
+            if qtype in _KNOWN_MECHANIC_QTYPES:
+                up = _QTYPE_UPGRADED.get(qtype, qtype)
+                flag(C.R_UNSUPPORTED_MECHANIC,
+                     f"question type {qtype!r} -> {up!r} "
+                     "(меняет механику)")
+            else:
+                flag(C.R_UNSUPPORTED_QTYPE, f"question type {qtype!r}")
         if has_script:
-            status = "unsupported"
-            reasons.append("unsupported_scenario:script")
-            diagnostics.append("custom <script> scenario")
+            flag(C.R_UNSUPPORTED_MEDIA_KIND, "custom <script> scenario")
         if saw_group:
-            status = "unsupported"
-            reasons.append("unsupported_scenario:group_atoms")
-            diagnostics.append("v4 groupStart/groupEnd choice atoms")
+            flag(C.R_UNSUPPORTED_MECHANIC,
+                 "v4 groupStart/groupEnd choice atoms")
+        if unknown_params:
+            flag(C.R_UNSUPPORTED_MECHANIC,
+                 f"unknown v5 params: {', '.join(unknown_params)}")
         if ans_unsupported:
-            status = "unsupported"
-            reasons.append(ans_unsupported)
-            diagnostics.append(f"answerType={answer_type!r}")
+            flag(ans_unsupported, f"answerType={answer_type!r}")
+        # Playable admission (§12.1): kind обязан быть в
+        # PLAYABLE_ANSWER_KINDS. IR-семантика (NumericRule/Choice)
+        # сохранена выше — отказ только на уровне playable.
+        if (answer_spec.kind not in C.PLAYABLE_ANSWER_KINDS
+                and C.R_ANSWER_KIND_NOT_PLAYABLE not in reasons):
+            flag(C.R_ANSWER_KIND_NOT_PLAYABLE,
+                 f"answer kind {answer_spec.kind.value} "
+                 "not in playable scope")
         if not right:
-            if status == "active":
-                status = "excluded"
-            reasons.append("no_right_answer")
-            diagnostics.append("no right answers")
-        # P0.3/0.1: без полноценной QUESTION-фазы вопрос не playable.
+            flag(C.R_EMPTY_ANSWER, "no right answers")
+        # Без полноценной QUESTION-фазы вопрос не playable.
         if not q_items:
-            if status == "active":
-                status = "excluded"
-            reasons.append("no_question_phase")
-            diagnostics.append("no question content items")
-        # problems: exclude-reasons vs unsupported-reasons.
-        _EXCLUDE_REASONS = {"missing_media", "external_media"}
-        for r in q_problems + a_problems:
-            if r in reasons:
-                continue
-            reasons.append(r)
-            if status == "active":
-                status = ("excluded" if r in _EXCLUDE_REASONS
-                          else "unsupported")
-            if r not in _EXCLUDE_REASONS:
-                diagnostics.append(f"unsupported content: {r}")
+            flag(C.R_MISSING_PHASE, "no question content items")
+        for code, detail in q_problems + a_problems:
+            flag(code, detail)
+        # Итоговый status = пересечение уровней (§12.2): любой
+        # unsupported-код -> unsupported; иначе любой отказ ->
+        # excluded; иначе active (playable решает preflight 07).
+        _UNSUPPORTED_CODES = {
+            C.R_UNSUPPORTED_QTYPE, C.R_UNSUPPORTED_MECHANIC,
+            C.R_UNSUPPORTED_ANSWER_KIND, C.R_ANSWER_KIND_NOT_PLAYABLE,
+            C.R_UNSUPPORTED_MEDIA_KIND,
+        }
+        if any(c in _UNSUPPORTED_CODES for c in reasons):
+            status = "unsupported"
+        elif reasons:
+            status = "excluded"
+        else:
+            status = "active"
         # media-only / text diagnostics — только QUESTION-фаза:
         # synth answer-reveal не должен маскировать media-only вопрос.
         has_text = any(i.kind == C.ItemKind.TEXT and i.value.strip()
@@ -1599,15 +1679,16 @@ def _import_body(imp: "_Importer",
             extra=extra_q,
         )
         questions_flat.append(q)
-        # issues этого вопроса уже добавлены в _build_items;
-        # добавим issue на уровне вопроса для status != active.
+        # Полный diagnostic report: ОДИН CompatIssue на каждый
+        # канонический reason code вопроса (не склейка в одну строку).
         if status != "active":
-            imp.issues.append(C.CompatIssue(
-                code=f"question_{status}",
-                severity="error" if status == "unsupported"
-                else "warning",
-                detail=";".join(reasons),
-                question_key=qkey))
+            severity = ("error" if status == "unsupported"
+                        else "warning")
+            for code in reasons:
+                imp.issues.append(C.CompatIssue(
+                    code=code, severity=severity,
+                    detail=reason_details.get(code, code),
+                    question_key=qkey))
 
     # walk rounds/themes/questions в порядке документа
     rounds_el = _first(package, "rounds")

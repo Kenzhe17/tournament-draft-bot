@@ -185,7 +185,7 @@ def test_v5_hierarchy_phases_and_answers():
     # unsupported тип
     q2 = qs[1]
     assert q2.status == "unsupported"
-    assert "unsupported_question_type:stake" in (
+    assert "unsupported_mechanic" in (
         q2.exclude_reason or "")
     # package report — partial
     assert res.report.status == C.CompatStatus.PARTIAL
@@ -211,7 +211,7 @@ _V4_XML = """<?xml version="1.0" encoding="UTF-8"?>
   <info><author>V4 Author</author></info>
   <round name="R1">
     <theme name="T1">
-      <question type="text" price="100">
+      <question type="simple" price="100">
         <scenario>
           <atom type="text">Вопрос?</atom>
           <atom type="say">Анонс ведущего</atom>
@@ -275,7 +275,7 @@ def test_v4_scenario_marker_split_and_atoms():
     # cat — legacy type, unsupported механика
     q2 = qs[1]
     assert q2.status == "unsupported"
-    assert "unsupported_question_type:cat" in (q2.exclude_reason or "")
+    assert "unsupported_mechanic" in (q2.exclude_reason or "")
     assert q2.extra["type"]["params"].get("cost") == "[100;500]/100"
     assert res.report.status == C.CompatStatus.PARTIAL
 
@@ -309,7 +309,9 @@ def test_numeric_answer_type():
     assert q.answer.numeric is not None
     assert q.answer.numeric.tolerance == 5.0
     assert q.answer.aliases == ("42",)
-    assert q.status == "active"
+    # NumericRule сохранён в IR, но kind=NUMERIC вне playable scope.
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "answer_kind_not_playable"
 
 
 def test_select_answer_type_choice():
@@ -324,8 +326,14 @@ def test_select_answer_type_choice():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.answer.kind == C.AnswerKind.CHOICE
-    # choices = ПРАВИЛЬНЫЕ варианты (label), reveal корректен.
-    assert q.answer.choices == ("A",)
+    # typed Choice: correct-флаг — источник истины reveal (§8.10).
+    assert len(q.answer.choices) == 2
+    assert q.answer.choices[0].id == "A"
+    assert q.answer.choices[0].correct is True
+    assert q.answer.choices[0].text == "Раз"
+    assert q.answer.choices[1].id == "B"
+    assert q.answer.choices[1].correct is False
+    assert C.answer_display_text(q.answer) == "Раз"
     assert q.answer.aliases == ("A",)
     # полный typed список вариантов — в extra, с correct-маппингом.
     opts = q.answer.extra["choice_options"]
@@ -338,7 +346,9 @@ def test_select_answer_type_choice():
     opt_items = [i for i in qitems if i.extra.get("choice_option")]
     assert [i.extra["choice_option"] for i in opt_items] == ["A", "B"]
     assert all("correct" not in i.extra for i in opt_items)
-    assert q.status == "active"
+    # choice kind сохранён в IR, но не playable (§12.1).
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "answer_kind_not_playable"
 
 
 def test_point_and_client_answer_types_unsupported():
@@ -348,7 +358,7 @@ def test_point_and_client_answer_types_unsupported():
         res = import_siq_v2(_zip_bytes({"content.xml": xml}))
         q = list(res.package.iter_questions())[0]
         assert q.status == "unsupported", at
-        assert q.exclude_reason == f"unsupported_answer_type:{at}"
+        assert q.exclude_reason == "unsupported_answer_kind"
 
 
 def test_script_question_unsupported():
@@ -358,7 +368,7 @@ def test_script_question_unsupported():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.status == "unsupported"
-    assert "unsupported_scenario:script" in (q.exclude_reason or "")
+    assert "unsupported_media_kind" in (q.exclude_reason or "")
     assert "script_xml" in q.extra
 
 
@@ -368,7 +378,7 @@ def test_cyrillic_percent_encoded_names():
     fname = "Images/" + quote("Мииила.JPG")
     xml = """<?xml version="1.0"?>
 <package version="4" name="P"><round name="R"><theme name="T">
-<question type="text"><scenario>
+<question type="simple"><scenario>
 <atom type="image">@%s</atom>
 <atom type="text">Что это?</atom>
 </scenario><right><answer>кот</answer></right></question>
@@ -395,7 +405,7 @@ def test_ambiguous_media_match_rejected():
     неоднозначность детектируется, вопрос исключается."""
     xml = """<?xml version="1.0"?>
 <package version="4" name="P"><round name="R"><theme name="T">
-<question type="text"><scenario>
+<question type="simple"><scenario>
 <atom type="image">@x.png</atom>
 <atom type="text">Q?</atom>
 </scenario><right><answer>a</answer></right></question>
@@ -408,14 +418,14 @@ def test_ambiguous_media_match_rejected():
     res = import_siq_v2(data)
     q = list(res.package.iter_questions())[0]
     assert q.status == "excluded"
-    assert "missing_media" in (q.exclude_reason or "")
+    assert "asset_not_ready" in (q.exclude_reason or "")
     assert any(i.code == "ambiguous_media" for i in res.report.issues)
 
 
 def test_external_media_not_downloaded():
     xml = """<?xml version="1.0"?>
 <package version="4" name="P"><round name="R"><theme name="T">
-<question type="text"><scenario>
+<question type="simple"><scenario>
 <atom type="image">https://evil.example/x.png</atom>
 <atom type="text">Q?</atom>
 </scenario><right><answer>a</answer></right></question>
@@ -423,7 +433,7 @@ def test_external_media_not_downloaded():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.status == "excluded"
-    assert q.exclude_reason == "external_media"
+    assert q.exclude_reason == "asset_not_ready"
     assert res.media_files == {}
     ext = [a for a in res.assets
            if a.extra.get("external_url")]
@@ -433,18 +443,18 @@ def test_external_media_not_downloaded():
 def test_missing_media_and_no_right_answer():
     xml = """<?xml version="1.0"?>
 <package version="4" name="P"><round name="R"><theme name="T">
-<question type="text"><scenario>
+<question type="simple"><scenario>
 <atom type="image">@Images/nope.png</atom>
 <atom type="text">Q?</atom>
 </scenario><right><answer>a</answer></right></question>
-<question type="text"><scenario>
+<question type="simple"><scenario>
 <atom type="text">Q2?</atom>
 </scenario><right/></question>
 </theme></round></package>"""
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     qs = list(res.package.iter_questions())
-    assert qs[0].exclude_reason == "missing_media"
-    assert qs[1].exclude_reason == "no_right_answer"
+    assert qs[0].exclude_reason == "asset_not_ready"
+    assert qs[1].exclude_reason == "empty_answer"
     assert res.report.status == C.CompatStatus.UNSUPPORTED
 
 
@@ -463,7 +473,9 @@ def test_html_item_non_executable():
     })
     res = import_siq_v2(data)
     q = list(res.package.iter_questions())[0]
-    assert q.status == "active"
+    # HTML — unsupported_media_kind, но item сохраняется в IR.
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "unsupported_media_kind"
     html_item = q.phase(C.PhaseKind.QUESTION).items[0]
     assert html_item.kind == C.ItemKind.HTML
     asset = next(a for a in res.assets
@@ -561,7 +573,7 @@ def test_empty_question_price_minus_one():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     qs = list(res.package.iter_questions())
     assert qs[0].status == "excluded"
-    assert "invalid_price" in (qs[0].exclude_reason or "")
+    assert "invalid_question" in (qs[0].exclude_reason or "")
     assert qs[1].status == "active"
 
 
@@ -620,7 +632,7 @@ def test_file_import_with_media_dir(tmp_path):
 def _simple_v4(qinner: str, right: str = "<answer>a</answer>") -> bytes:
     return _zip_bytes({"content.xml": f"""<?xml version="1.0"?>
 <package version="4" name="P"><round name="R"><theme name="T">
-<question type="text"><scenario>{qinner}</scenario>
+<question type="simple"><scenario>{qinner}</scenario>
 <right>{right}</right></question>
 </theme></round></package>"""})
 
@@ -647,7 +659,7 @@ def test_p01_media_only_question_answer_coverage():
     """Media-only вопрос: ANSWER RenderPlan тоже доступен."""
     xml = """<?xml version="1.0"?>
 <package version="4" name="P"><round name="R"><theme name="T">
-<question type="text"><scenario>
+<question type="simple"><scenario>
 <atom type="image">@Images/x.png</atom>
 </scenario><right><answer>x</answer></right></question>
 </theme></round></package>"""
@@ -678,10 +690,15 @@ def test_p02_choice_options_with_media():
     res = import_siq_v2(_zip_bytes({
         "content.xml": xml, "Images/b.png": _png()}))
     q = list(res.package.iter_questions())[0]
-    assert q.status == "active"
+    # choice не playable, но typed Choice с correct-флагами в IR.
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "answer_kind_not_playable"
     assert q.answer.kind == C.AnswerKind.CHOICE
-    # choices = правильные label -> reveal = "B" (корректно).
-    assert q.answer.choices == ("B",)
+    correct = [c for c in q.answer.choices if c.correct]
+    assert [c.id for c in correct] == ["B"]
+    assert correct[0].text == "Вариант Б"
+    assert C.answer_display_text(q.answer) == "Вариант Б"
+    assert correct[0].asset_key is not None
     opts = q.answer.extra["choice_options"]
     assert [o["label"] for o in opts] == ["A", "B"]
     assert opts[0]["correct"] is False
@@ -704,7 +721,8 @@ def test_p03_fail_closed_unknown_semantics():
         "<atom type='text'>Q?</atom><atom type='hologram'>x</atom>"))
     q = list(res.package.iter_questions())[0]
     assert q.status == "unsupported"
-    assert "unknown_atom_type:hologram" in (q.exclude_reason or "")
+    assert q.exclude_reason == "unsupported_media_kind"
+    assert any("hologram" in d for d in q.diagnostics)
     # v5 unknown item type
     xml = _v5_answer_xml(
         '<param name="question" type="content">'
@@ -712,7 +730,7 @@ def test_p03_fail_closed_unknown_semantics():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.status == "unsupported"
-    assert "unknown_item_type:hologram" in (q.exclude_reason or "")
+    assert q.exclude_reason == "unsupported_media_kind"
     # invalid placement
     xml = _v5_answer_xml(
         '<param name="question" type="content">'
@@ -720,15 +738,15 @@ def test_p03_fail_closed_unknown_semantics():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.status == "unsupported"
-    assert "unknown_placement:sideways" in (q.exclude_reason or "")
+    assert q.exclude_reason == "unsupported_mechanic"
     # media item без isRef
     xml = _v5_answer_xml(
         '<param name="question" type="content">'
         '<item type="image">pic.png</item></param>')
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
-    assert q.status == "unsupported"
-    assert "media_item_without_ref" in (q.exclude_reason or "")
+    assert q.status == "excluded"
+    assert q.exclude_reason == "invalid_question"
     # invalid duration -> warning issue, вопрос остаётся active
     xml = _v5_answer_xml(
         '<param name="question" type="content">'
@@ -749,7 +767,7 @@ def test_p03_fail_closed_unknown_semantics():
     res = import_siq_v2(_zip_bytes({"content.xml": xml}))
     q = list(res.package.iter_questions())[0]
     assert q.status == "excluded"
-    assert "no_question_phase" in (q.exclude_reason or "")
+    assert "missing_phase" in (q.exclude_reason or "")
 
 
 def test_p05_quota_and_no_revision_overwrite(tmp_path, monkeypatch):
@@ -788,3 +806,187 @@ def test_p06_showman_never_in_render_plans():
         blob = str(plan.to_public_dict())
         assert "пояснение ведущего" not in blob
         assert C.plan_is_public(plan)
+
+
+# ================================================== final scope (§12)
+
+def _v4_q(qattrs: str, inner: str,
+          right: str = "<answer>a</answer>") -> bytes:
+    return _zip_bytes({"content.xml": f"""<?xml version="1.0"?>
+<package version="4" name="P"><round name="R"><theme name="T">
+<question {qattrs}><scenario>{inner}</scenario>
+<right>{right}</right></question>
+</theme></round></package>"""})
+
+
+def test_forall_mechanic_playable_both_versions():
+    """forAll — разрешённая механика (§12.1): v4 attr и v5 attr."""
+    for ver, qopen in (
+            ("4", '<question type="forAll">'),
+            ("5", '<question type="forAll"><params>'
+                  '<param name="question" type="content">'
+                  '<item type="text">Q?</item></param></params>')):
+        close = "</question>"
+        inner = ("<scenario><atom type='text'>Q?</atom></scenario>"
+                 if ver == "4" else "")
+        xml = f"""<?xml version="1.0"?>
+<package version="{ver}" name="P"><round name="R"><theme name="T">
+{qopen}{inner}<right><answer>a</answer></right>{close}
+</theme></round></package>"""
+        res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+        q = list(res.package.iter_questions())[0]
+        assert q.status == "active", (ver, q.exclude_reason)
+        assert q.question_type == "forAll"
+
+
+def test_simple_default_and_legacy_type_element():
+    """default(simple) playable; legacy <type name=simple> -> simple;
+    неизвестный тип НЕ превращается в simple."""
+    # v4 deprecated <type name="simple"> -> default mechanic
+    xml = """<?xml version="1.0"?>
+<package version="4" name="P"><round name="R"><theme name="T">
+<question><type name="simple"/><scenario>
+<atom type="text">Q?</atom></scenario>
+<right><answer>a</answer></right></question>
+</theme></round></package>"""
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    # неизвестный qtype -> unsupported_qtype, не simple
+    res = import_siq_v2(_v4_q('type="mysteryMechanic"',
+                              "<atom type='text'>Q?</atom>"))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "unsupported_qtype"
+    # legacy auction -> unsupported_mechanic (upgrade->stake)
+    res = import_siq_v2(_v4_q('type="auction"',
+                              "<atom type='text'>Q?</atom>"))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "unsupported_mechanic"
+
+
+def test_plain_numeric_alias_is_playable():
+    """Точный числовой ответ как обычная строка — playable alias."""
+    xml = _v5_answer_xml(_q_param(), right="<answer>42</answer>")
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    assert q.answer.kind == C.AnswerKind.ALIASES
+    assert q.answer.aliases == ("42",)
+    # number БЕЗ deviation — всё равно NumericRule -> not playable
+    xml = _v5_answer_xml(
+        _q_param() + '<param name="answerType">number</param>')
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "answer_kind_not_playable"
+    assert q.answer.kind == C.AnswerKind.NUMERIC
+
+
+def test_forall_v5_type_element_and_unknown_param():
+    """Неизвестный top-level v5 param -> unsupported_mechanic;
+    известные params (theme/price/selectionMode/answerDuration/
+    completionMode) не блокируют."""
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<package id="p" name="P" version="5"><rounds><round name="R">
+<themes><theme name="T"><questions><question>
+<params>""" + _q_param() + """
+<param name="theme">Кино</param>
+<param name="price">250</param>
+<param name="selectionMode">sequential</param>
+<param name="answerDuration">30</param>
+<param name="completionMode">firstCorrect</param>
+</params><right><answer>a</answer></right></question>
+</questions></theme></themes></round></rounds></package>"""
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    # price из param -> cost
+    assert q.cost == 250
+    # неизвестный param
+    xml = _v5_answer_xml(_q_param() + '<param name="mystery">x</param>')
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "unsupported"
+    assert q.exclude_reason == "unsupported_mechanic"
+    assert any("mystery" in d for d in q.diagnostics)
+
+
+def test_ordered_media_sequence_preserved():
+    """Порядок медиа-вопроса = порядок документа; asset_keys
+    последовательны, phases не перемешиваются."""
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="text">Шаг 1</item>'
+        '<item type="image" isRef="True">@Images/1.png</item>'
+        '<item type="text">Шаг 2</item>'
+        '<item type="image" isRef="True">@Images/2.png</item>'
+        '<item type="audio" isRef="True">@Audio/a.mp3</item>'
+        '</param>')
+    res = import_siq_v2(_zip_bytes({
+        "content.xml": xml,
+        "Images/1.png": _png(), "Images/2.png": _png(),
+        "Audio/a.mp3": b"ID3" + b"\x00" * 32}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    items = q.phase(C.PhaseKind.QUESTION).items
+    assert [i.kind for i in items] == [
+        C.ItemKind.TEXT, C.ItemKind.IMAGE, C.ItemKind.TEXT,
+        C.ItemKind.IMAGE, C.ItemKind.AUDIO]
+    assert [i.value for i in items if i.kind == C.ItemKind.TEXT] == [
+        "Шаг 1", "Шаг 2"]
+    arcs = [a.archive_path for a in res.assets
+            if a.key != f"{res.package.package_key}/logo"]
+    assert arcs == ["Images/1.png", "Images/2.png", "Audio/a.mp3"]
+
+
+def test_answer_only_media_missing_phase():
+    """Вопрос только с answer-медиа без QUESTION-контента:
+    missing_phase + asset_not_ready не теряются."""
+    xml = """<?xml version="1.0"?>
+<package version="5" name="P"><rounds><round name="R"><themes>
+<theme name="T"><questions><question price="1"><params>
+<param name="answer" type="content">
+<item type="image" isRef="True">@Images/ans.png</item></param>
+</params><right><answer>a</answer></right></question>
+</questions></theme></themes></round></rounds></package>"""
+    res = import_siq_v2(_zip_bytes({
+        "content.xml": xml, "Images/ans.png": _png()}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "excluded"
+    assert q.exclude_reason == "missing_phase"
+    # answer-медиа сохранено в IR/манифесте — семантика не потеряна.
+    aitems = q.phase(C.PhaseKind.ANSWER).items
+    assert aitems and aitems[0].asset_key
+
+
+def test_mixed_scenario_multiple_reasons():
+    """Один вопрос с несколькими независимыми отказами ->
+    несколько canonical reasons/issues."""
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="image">no-ref.png</item>'   # invalid_question
+        '<item type="html" isRef="True">@Html/p.html</item>'
+        '</param>' +
+        '<param name="answerType">select</param>',
+        right="<answer>a</answer>")
+    res = import_siq_v2(_zip_bytes({
+        "content.xml": xml, "Html/p.html": "<p>x</p>"}))
+    q = list(res.package.iter_questions())[0]
+    codes = {i.code for i in res.report.issues
+             if i.question_key == q.question_key}
+    assert "invalid_question" in codes
+    assert "unsupported_media_kind" in codes
+    assert "answer_kind_not_playable" in codes
+    assert q.status == "unsupported"
+    assert len(q.diagnostics) >= 3
+
+
+def test_missing_answer_canonical_code():
+    """Нет right-ответов -> empty_answer (canonical)."""
+    res = import_siq_v2(_simple_v4("<atom type='text'>Q?</atom>",
+                                   right=""))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "excluded"
+    assert q.exclude_reason == "empty_answer"
