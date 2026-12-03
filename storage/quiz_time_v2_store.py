@@ -36,6 +36,26 @@ _DDL_LOCK_KEY = 0x71745F7632  # 'qt_v2'
 _ACTIVE_PLAYBACK_STATES = ("pending", "publishing", "published")
 _ACTIVE_ROUND_STATES = ("question_open", "closing")
 
+
+async def _lock_session(conn, session_id) -> None:
+    """Session-level advisory xact lock — контракт §7.7: pin/repin,
+    round creation и playback binding. Ключ
+    ``hashtext('quiz_v2_session')/hashtext(session_id)``."""
+    await conn.execute(
+        "SELECT pg_advisory_xact_lock("
+        "hashtext('quiz_v2_session'), hashtext($1::text))",
+        str(session_id))
+
+
+async def _lock_round(conn, round_id) -> None:
+    """Round-level advisory xact lock — answer/close операции.
+    Порядок захвата фиксирован: ТОЛЬКО после session-lock
+    (обратный порядок запрещён — deadlock)."""
+    await conn.execute(
+        "SELECT pg_advisory_xact_lock("
+        "hashtext('quiz_round'), hashtext($1::text))",
+        str(round_id))
+
 _JSONB_KEYS = frozenset({
     "ir", "asset_manifest", "compat_reasons", "issues", "message_ids",
     "detail",
@@ -118,6 +138,8 @@ CREATE TABLE IF NOT EXISTS quiz_v2_assets (
     source_ref TEXT NOT NULL DEFAULT '',
     archive_path TEXT NOT NULL DEFAULT '',
     storage_path TEXT NOT NULL DEFAULT '',
+    prepared_path TEXT NOT NULL DEFAULT '',  -- §8.8: prepared derivative
+                                           -- (Agent 02; '' = storage_path)
     mime TEXT NOT NULL DEFAULT '',
     size BIGINT NOT NULL DEFAULT 0,
     sha256 TEXT NOT NULL DEFAULT '',
@@ -126,6 +148,8 @@ CREATE TABLE IF NOT EXISTS quiz_v2_assets (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (revision_id, asset_key)
 );
+ALTER TABLE quiz_v2_assets
+    ADD COLUMN IF NOT EXISTS prepared_path TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS quiz_v2_assets_status_idx
     ON quiz_v2_assets (revision_id, status);
 
@@ -352,9 +376,9 @@ class QuizTimeV2Store:
                         """
                         INSERT INTO quiz_v2_assets
                             (revision_id, asset_key, kind, source_ref,
-                             archive_path, storage_path, mime, size,
-                             sha256, status)
-                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                             archive_path, storage_path, prepared_path,
+                             mime, size, sha256, status)
+                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
                         ON CONFLICT (revision_id, asset_key) DO NOTHING
                         """,
                         revision_id,
@@ -363,6 +387,7 @@ class QuizTimeV2Store:
                         str(a.get("source_ref") or ""),
                         str(a.get("archive_path") or ""),
                         str(a.get("storage_path") or ""),
+                        str(a.get("prepared_path") or ""),
                         str(a.get("mime") or ""),
                         int(a.get("size") or 0),
                         str(a.get("sha256") or ""),
@@ -459,6 +484,8 @@ class QuizTimeV2Store:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                # Session advisory lock — контракт §7.7 (pin).
+                await _lock_session(conn, session_id)
                 rev = await conn.fetchrow(
                     "SELECT pack_id FROM quiz_v2_revisions WHERE id=$1",
                     revision_id)
@@ -539,6 +566,10 @@ class QuizTimeV2Store:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                # Session advisory lock — контракт §7.7 (repin).
+                # Сериализуется с start_round_playback: repin vs
+                # round start не может разойтись.
+                await _lock_session(conn, session_id)
                 rev = await conn.fetchrow(
                     "SELECT pack_id FROM quiz_v2_revisions WHERE id=$1",
                     revision_id)
@@ -719,6 +750,9 @@ class QuizTimeV2Store:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                # §7.7: session → round advisory, затем row locks.
+                await _lock_session(conn, session_id)
+                await _lock_round(conn, round_id)
                 existing = await conn.fetchrow(
                     """
                     SELECT revision_id, question_key, phase_state
@@ -809,6 +843,11 @@ class QuizTimeV2Store:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                # §7.7: session advisory → round advisory → row locks.
+                # Session-lock сериализует с repin/pin; round-lock —
+                # с answer/close операциями других агентов.
+                await _lock_session(conn, session_id)
+                await _lock_round(conn, round_id)
                 sess = await conn.fetchrow(
                     "SELECT state, pack_ids FROM quiz_sessions "
                     "WHERE id=$1 FOR UPDATE",

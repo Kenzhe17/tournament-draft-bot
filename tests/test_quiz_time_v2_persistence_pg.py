@@ -22,6 +22,7 @@ review-блокеры PR #91:
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import io
 import json
@@ -44,7 +45,11 @@ from services.quiz_time.siq import (
     import_siq,
 )
 from services.quiz_time.v2.contracts import RevisionConflict, V2Error
-from services.quiz_time.v2.recovery import migrate_pack_archive, siq_pack_to_ir
+from services.quiz_time.v2.recovery import (
+    _legacy_import,
+    migrate_pack_archive,
+    siq_pack_to_ir,
+)
 from storage.quiz_time_store import DDL as LEGACY_DDL
 from storage.quiz_time_store import QuizTimeStore
 from storage.quiz_time_v2_store import V2_DDL, QuizTimeV2Store
@@ -720,8 +725,14 @@ async def test_migrate_pack_from_local_archive(stores, tmp_path):
         media_dir=str(media_dir))
     digest = siq_pack.zip_sha256
 
-    res1 = await migrate_pack_archive(legacy, v2, pack_id=pack_id,
-                                      created_by=55)
+    # Явный legacy producer — детерминированный adapter-fallback
+    # независимо от доступности canonical importer'а.
+    def legacy_producer(p):
+        return _legacy_import(p, None)
+
+    res1 = await migrate_pack_archive(
+        legacy, v2, pack_id=pack_id, created_by=55,
+        producer=legacy_producer)
     assert res1["created"] is True
     assert res1["questions"] == 2
     # Adapter-ревизия НЕ playable — ждёт canonical importer.
@@ -744,7 +755,8 @@ async def test_migrate_pack_from_local_archive(stores, tmp_path):
     assert len(await legacy.list_questions(pack_id)) == 2
 
     # Повторная миграция — идемпотентно.
-    res2 = await migrate_pack_archive(legacy, v2, pack_id=pack_id)
+    res2 = await migrate_pack_archive(
+        legacy, v2, pack_id=pack_id, producer=legacy_producer)
     assert res2["created"] is False
     assert res2["revision_id"] == res1["revision_id"]
     assert len(await v2.list_revisions(pack_id)) == 1
@@ -919,6 +931,150 @@ def test_siq_pack_to_ir_noncontiguous_names_not_merged():
     assert themes[0]["theme_key"] != themes[2]["theme_key"]
     assert ([q["ordinal"] for q in themes[0]["questions"]] == [1])
     assert ([q["ordinal"] for q in themes[2]["questions"]] == [3])
+
+
+# ------------------------------------------- canonical importer (real)
+
+_V5_RICH_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<package id="canon" name="Canon Pack" version="5" language="ru">
+<rounds><round name="R"><themes><theme name="T"><questions>
+<question price="100">
+  <params>
+    <param name="question" type="content">
+      <item type="text">Столица Франции?</item>
+      <item type="image" isRef="True">@Images/paris.png</item>
+    </param>
+    <param name="answer" type="content">
+      <item type="image" isRef="True">@Images/ans.png</item>
+    </param>
+  </params>
+  <right><answer>Париж</answer><answer>Paris</answer></right>
+  <wrong><answer>Лондон</answer></wrong>
+</question>
+<question price="200">
+  <params>
+    <param name="question" type="content">
+      <item type="text">2+2?</item>
+    </param>
+    <param name="answerType">number</param>
+    <param name="answerDeviation">0.5</param>
+  </params>
+  <right><answer>4</answer></right>
+</question>
+<question price="300">
+  <params>
+    <param name="question" type="content">
+      <item type="text">Выбери вариант</item>
+    </param>
+    <param name="answerType">select</param>
+    <param name="answerOptions" type="group">
+      <param name="A" type="content"><item type="text">Раз</item></param>
+      <param name="B" type="content"><item type="text">Два</item></param>
+    </param>
+  </params>
+  <right><answer>A</answer></right>
+</question>
+<question price="400">
+  <params>
+    <param name="question" type="content">
+      <item type="text">Невыразимый тип</item>
+    </param>
+    <param name="answerType">point</param>
+  </params>
+  <right><answer>x</answer></right>
+</question>
+</questions></theme></themes></round></rounds>
+</package>
+"""
+
+
+def _v5_rich_zip() -> bytes:
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
+        "z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("content.xml", _V5_RICH_XML)
+        zf.writestr("Images/paris.png", png)
+        zf.writestr("Images/ans.png", png)
+    return buf.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_canonical_importer_real_integration(stores, tmp_path):
+    """Реальный importer Agent 01 (без mock producer): typed IR →
+    immutable revision. Пропускается, пока importer не влит."""
+    importer = pytest.importorskip("services.quiz_time.v2.importer")
+    from services.quiz_time.v2 import contracts as C
+
+    legacy, v2 = stores
+    data = _v5_rich_zip()
+    zip_path = tmp_path / "canon.siq"
+    zip_path.write_bytes(data)
+    siq_pack = import_siq(data)
+    pack_id = await legacy.import_pack(
+        siq_pack, guild_id=37, zip_path=str(zip_path),
+        media_dir=str(tmp_path / "lm"))
+
+    asset_root = tmp_path / "v2assets"
+    res = await migrate_pack_archive(
+        legacy, v2, pack_id=pack_id, asset_root=asset_root)
+    assert res["canonical"] is True
+    assert res["parser_version"] == getattr(
+        importer, "PARSER_VERSION", "siq-importer/1")
+    assert res["compat_status"] in ("supported", "partial")
+
+    rev = await v2.get_revision(res["revision_id"])
+    # IR переживает round-trip через контракты (typed serialization).
+    pkg = C.ir_package_from_dict(rev["ir"])
+    questions = list(pkg.iter_questions())
+    assert len(questions) >= 3
+
+    # Typed NumericRule.
+    num_q = next(q for q in questions
+                 if q.answer.kind == C.AnswerKind.NUMERIC)
+    assert num_q.answer.numeric is not None
+    assert num_q.answer.numeric.tolerance == 0.5
+
+    # Choice: typed Choice serialization — reveal читает correct=True,
+    # не позицию; без метки — empty reveal (не угадывание).
+    choice_q = next((q for q in questions
+                     if q.answer.kind == C.AnswerKind.CHOICE), None)
+    if choice_q is not None:
+        for ch in choice_q.answer.choices:
+            assert isinstance(ch, C.Choice)
+        # answer_display_text не должен угадывать первую позицию.
+        disp = C.answer_display_text(choice_q.answer)
+        assert disp == "" or any(c.correct for c in choice_q.answer.choices)
+
+    # Unsupported question exclusion.
+    unsup = [q for q in questions if q.status == "unsupported"]
+    assert unsup, "point-type question must be excluded, not silent"
+
+    # Asset manifest: prepared_path — поле Agent 02 (пусто до pipeline),
+    # storage_path — importer contract, archive_path сохранён.
+    assets = await v2.list_assets(res["revision_id"])
+    assert assets, "media assets expected"
+    for a in assets:
+        assert "prepared_path" in a
+        assert a["status"] in ("stored", "pending", "missing",
+                               "rejected")
+    stored = [a for a in assets if a["status"] == "stored"]
+    assert stored and all(a["storage_path"] for a in stored)
+
+    # media_files → asset_root staging (не legacy media_dir).
+    staged = list((asset_root / str(pack_id)).rglob("*"))
+    staged = [p for p in staged if p.is_file()]
+    assert staged, "canonical media_files must be staged"
+
+    # Immutable revision: повторная миграция идемпотентна.
+    res2 = await migrate_pack_archive(legacy, v2, pack_id=pack_id)
+    assert res2["created"] is False
+    assert res2["revision_id"] == res["revision_id"]
+    # А adapter fallback никогда не создаёт playable revision —
+    # даже если canonical недоступен, compat остаётся unsupported.
+    _, _, comp_a = siq_pack_to_ir(siq_pack)
+    assert comp_a["status"] == "unsupported"
 
 
 # ------------------------------------------------- P0.6 pool concurrency
