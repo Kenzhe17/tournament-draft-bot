@@ -786,6 +786,7 @@ class _Importer:
             "QUIZ_SIQ_MAX_MEDIA_RAM_BYTES",
             str(MEDIA_RAM_LIMIT_BYTES_DEFAULT)))
         self._staged: list[tuple[Path, str]] = []  # (stage_path, storage_rel)
+        self._stored_rels: set[str] = set()  # storage_rel уже записан
         self._stage_root: Path | None = None
         if self.media_dir is not None:
             self.media_dir.mkdir(parents=True, exist_ok=True)
@@ -942,26 +943,30 @@ class _Importer:
             return req.key, "missing_media"
         storage_rel = f"{self.digest[:16]}/{rel_dec}"
         ext = Path(arc).suffix.lower()
+        already_stored = storage_rel in self._stored_rels
         if self.media_dir is not None and self._stage_root is not None:
-            # staging: tmp+os.replace внутри stage_root, финальный
-            # commit — в commit_media() после успешного импорта.
-            stage_path = _siq._safe_join(self._stage_root, rel_dec)
-            if stage_path is None:
-                self.assets.append(C.AssetManifestEntry(
-                    key=req.key, kind=req.item_kind, source_ref=req.ref,
-                    archive_path=arc, status=C.AssetStatus.REJECTED,
-                    extra={"unsafe_path": True}))
-                self.issues.append(C.CompatIssue(
-                    code="unsafe_media_path", severity="error",
-                    detail=req.ref, question_key=qkey))
-                return req.key, "missing_media"
-            stage_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = stage_path.with_name(
-                stage_path.name + f".tmp-{os.getpid()}")
-            tmp.write_bytes(blob)
-            os.replace(tmp, stage_path)
-            self._staged.append((stage_path, storage_rel))
-        else:
+            if not already_stored:
+                # staging: tmp+os.replace внутри stage_root, финальный
+                # commit — в commit_media() после успешного импорта.
+                stage_path = _siq._safe_join(self._stage_root, rel_dec)
+                if stage_path is None:
+                    self.assets.append(C.AssetManifestEntry(
+                        key=req.key, kind=req.item_kind,
+                        source_ref=req.ref,
+                        archive_path=arc, status=C.AssetStatus.REJECTED,
+                        extra={"unsafe_path": True}))
+                    self.issues.append(C.CompatIssue(
+                        code="unsafe_media_path", severity="error",
+                        detail=req.ref, question_key=qkey))
+                    return req.key, "missing_media"
+                stage_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = stage_path.with_name(
+                    stage_path.name + f".tmp-{os.getpid()}")
+                tmp.write_bytes(blob)
+                os.replace(tmp, stage_path)
+                self._staged.append((stage_path, storage_rel))
+                self._stored_rels.add(storage_rel)
+        elif not already_stored:
             # bytes-API: bounded RAM.
             self._ram_bytes += len(blob)
             if self._ram_bytes > self.ram_limit:
@@ -969,6 +974,7 @@ class _Importer:
                     "media_ram_limit",
                     f"{self._ram_bytes}>{self.ram_limit}")
             self.media_files[storage_rel] = blob
+            self._stored_rels.add(storage_rel)
         self._check_declared_hash(arc, rel_dec, sha, qkey)
         self.assets.append(C.AssetManifestEntry(
             key=req.key, kind=req.item_kind, source_ref=req.ref,
