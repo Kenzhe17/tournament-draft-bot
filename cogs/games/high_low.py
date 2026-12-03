@@ -54,6 +54,7 @@ class HighLowView(discord.ui.View):
         # rev.5: unknown COMMIT + unreachable DB -> block new actions
         # until reconciliation; actual credited shown on payout.
         self._db_blocked = False
+        self._pending_action_id = None
         self._last_credited = None
         if state:
             self.current_number = int(state.get("current_number", 1))
@@ -260,17 +261,8 @@ class HighLowView(discord.ui.View):
                             "round": rnd + 1, "wins": ns["wins"]},
                         "terminal": None}
 
-                if gv._db_blocked:
-                    try:
-                        await game_sessions.get_session(gv.session_id)
-                        gv._db_blocked = False
-                    except Exception:
-                        await interaction.followup.send(
-                            "Технические неполадки. Действия временно "
-                            "недоступны — не повторяйте ход.",
-                            ephemeral=True,
-                            allowed_mentions=discord.AllowedMentions.none())
-                        return
+                if await _db_blocked_gate(interaction, gv):
+                    return
                 action_id = f"hlg:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
@@ -439,17 +431,8 @@ class HighLowStartButton(discord.ui.Button):
                         "action_result": {"kind": "started"},
                         "terminal": None}
 
-                if gv._db_blocked:
-                    try:
-                        await game_sessions.get_session(gv.session_id)
-                        gv._db_blocked = False
-                    except Exception:
-                        await interaction.followup.send(
-                            "Технические неполадки. Действия временно "
-                            "недоступны — не повторяйте ход.",
-                            ephemeral=True,
-                            allowed_mentions=discord.AllowedMentions.none())
-                        return
+                if await _db_blocked_gate(interaction, gv):
+                    return
                 action_id = f"hlstart:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
@@ -693,6 +676,27 @@ async def _sync_hl_view_from_db(game_view: "HighLowView") -> bool:
     return True
 
 
+async def _db_blocked_gate(interaction, game_view) -> bool:
+    """True => view stays blocked. Verifies the PENDING action_id,
+    restores authoritative state, then clears the block."""
+    if not getattr(game_view, "_db_blocked", False):
+        return False
+    pend = getattr(game_view, "_pending_action_id", None)
+    try:
+        if pend:
+            await game_sessions.peek_action(game_view.session_id, pend)
+        await _sync_hl_view_from_db(game_view)
+    except Exception:
+        await interaction.followup.send(
+            "Технические неполадки. Действия временно недоступны — "
+            "не повторяйте ход.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    game_view._db_blocked = False
+    game_view._pending_action_id = None
+    return False
+
+
 async def _reconcile_hl_action(interaction, game_view, action_id):
     """Unknown COMMIT outcome: перечитать сохранённое действие —
     без повторного RNG и без лишней попытки."""
@@ -702,6 +706,7 @@ async def _reconcile_hl_action(interaction, game_view, action_id):
     except Exception as e:
         logger.error(f"HighLow reconcile failed: {e}")
         game_view._db_blocked = True
+        game_view._pending_action_id = action_id
         await interaction.followup.send(
             "Не удалось проверить статус хода. Не повторяйте действие — "
             "сессия будет восстановлена автоматически.",

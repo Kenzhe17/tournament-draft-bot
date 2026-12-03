@@ -101,8 +101,16 @@ class GameRecoveryCog(commands.Cog):
         #   state['_recoveries'] < MAX_SESSION_RESUMES; afterwards the
         #   session is settled terminally too.
         recoveries = int((state or {}).get("_recoveries", 0) or 0)
+        resume_fails = int((state or {}).get("_resume_failures", 0) or 0)
         same_boot = bool(state) and state.get("_boot") == game_sessions.BOOT_ID
-        if state and (same_boot or recoveries >= game_sessions.MAX_SESSION_RESUMES):
+        # technical = cross-restart failure eligible for ONE bounded
+        # resume; retry_delivery = claimed resume whose card edit
+        # failed — retry delivery (bounded), NEVER a forfeit.
+        technical = (not same_boot
+                     and recoveries < game_sessions.MAX_SESSION_RESUMES)
+        retry_delivery = (0 < resume_fails
+                          < game_sessions.MAX_RESUME_DELIVERY_FAILURES)
+        if state and not (technical or retry_delivery):
             try:
                 res = await game_sessions.lifecycle_settle(
                     sid, kind="timeout")
@@ -123,17 +131,31 @@ class GameRecoveryCog(commands.Cog):
         channel_id = row.get("channel_id")
         message_id = row.get("message_id")
         if not state or not channel_id or not message_id:
-            # Coord-less committed orphan: back off the deadline so it
-            # cannot starve the recovery queue; owner resolves it via
-            # /admin game_abort (technical refund).
+            # Coord-less committed orphan: BOUNDED backoff — after
+            # MAX_ORPHAN_DEFERS pushes the session is frozen into
+            # manual_review for the owner (audited game_abort remains
+            # the escape hatch). No infinite silent waiting.
             logger.warning(
                 "game recovery: committed orphan %s lacks state/coords "
-                "(game=%s user=%s) — deadline pushed, awaiting owner",
+                "(game=%s user=%s) — bounded backoff",
                 sid, row["game_id"], row["player1_id"])
             try:
-                await game_sessions.extend_deadline(sid, 600)
+                n = await game_sessions.defer_orphan(sid, 600)
             except Exception as e:
                 logger.error(f"game recovery: coord-less backoff failed {sid}: {e}")
+                return
+            if n is not None and n >= game_sessions.MAX_ORPHAN_DEFERS:
+                try:
+                    await game_sessions.mark_manual_review(
+                        sid, reason="coord_less_orphan", actor_id=0)
+                    await self._notify_owner(
+                        f"🎮 Сессия {sid} ({row['game_id']}, "
+                        f"user={row['player1_id']}, bet={row['player1_bet']}) "
+                        f"переведена в manual_review: нет coords для "
+                        f"восстановления. Разбор: /admin game_abort {sid}")
+                except Exception as e:
+                    logger.error(
+                        f"game recovery: manual_review failed {sid}: {e}")
             return
 
         # Fencing claim: bump state['_gen'] so any stale View is
@@ -184,14 +206,56 @@ class GameRecoveryCog(commands.Cog):
         embed = game_view.create_embed("playing")
         try:
             await message.edit(view=compose(embed, game_view))
+            # Delivery confirmed — a later normal timeout is terminal.
+            try:
+                await game_sessions.clear_resume_failures(sid)
+            except Exception as e:
+                logger.warning(
+                    "game recovery: clear_resume_failures failed %s: %s",
+                    sid, e)
         except Exception as e:
+            # Claim succeeded but delivery failed — this is NOT a normal
+            # timeout/loss. Bounded retry via note_resume_failure;
+            # after MAX_RESUME_DELIVERY_FAILURES the session is frozen
+            # for manual owner review instead of being forfeited.
             logger.warning(
                 "game recovery: resume edit failed for %s: %s", sid, e)
+            try:
+                n = await game_sessions.note_resume_failure(sid, 120)
+            except Exception as e2:
+                logger.error(
+                    f"game recovery: resume-failure note failed {sid}: {e2}")
+                return
+            if n is not None \
+                    and n >= game_sessions.MAX_RESUME_DELIVERY_FAILURES:
+                try:
+                    await game_sessions.mark_manual_review(
+                        sid, reason="resume_delivery_failed", actor_id=0)
+                    await self._notify_owner(
+                        f"🎮 Сессия {sid} ({row['game_id']}, "
+                        f"user={row['player1_id']}, bet={row['player1_bet']}) "
+                        f"не доставлена после {n} попыток — manual_review. "
+                        f"Разбор: /admin game_abort {sid}")
+                except Exception as e3:
+                    logger.error(
+                        f"game recovery: manual_review failed {sid}: {e3}")
             return
 
         logger.warning(
             "game recovery: resumed committed session %s (game=%s user=%s)",
             sid, row["game_id"], row["player1_id"])
+
+    async def _notify_owner(self, text: str) -> None:
+        """Best-effort DM to BOT_OWNER_ID — never breaks recovery."""
+        try:
+            from config import BOT_OWNER_ID
+            if not BOT_OWNER_ID:
+                return
+            user = self.bot.get_user(BOT_OWNER_ID) \
+                or await self.bot.fetch_user(BOT_OWNER_ID)
+            await user.send(text)
+        except Exception as e:
+            logger.warning("game recovery: owner notify failed: %s", e)
 
     def _build_view(self, row: dict, state: dict):
         from cogs.games.guess_number import (

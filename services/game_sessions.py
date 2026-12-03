@@ -895,7 +895,8 @@ async def technical_refund(
                 " WHERE session_id=$1 FOR UPDATE",
                 session_id,
             )
-            if not sess or sess["status"] != "active":
+            if not sess or sess["status"] not in (
+                    "active", MANUAL_REVIEW_STATUS):
                 return None
             if expected_guild_id is not None \
                     and int(sess["guild_id"]) != int(expected_guild_id):
@@ -912,7 +913,8 @@ async def technical_refund(
                 SET status='completed', completed_at=now(),
                     ended_reason=$2, settled_amount=$3,
                     settle_op_id=$4, payout_processed=TRUE
-                WHERE session_id=$1 AND status='active'
+                WHERE session_id=$1
+                  AND status IN ('active','manual_review')
                 RETURNING session_id
                 """,
                 session_id, f"technical_refund:{reason}",
@@ -1071,3 +1073,141 @@ async def peek_action(session_id: str, action_id: str) -> Optional[dict]:
     if not row:
         return None
     return _parse_state(row["result"])
+
+
+# ---------------------------------------------------------------------------
+# Post-release hardening: manual review, bounded deferral, stuck list
+# ---------------------------------------------------------------------------
+
+MANUAL_REVIEW_STATUS = "manual_review"
+MAX_ORPHAN_DEFERS = 5          # ~50 min of coord-less auto-wait
+MAX_RESUME_DELIVERY_FAILURES = 2
+
+
+async def mark_manual_review(session_id: str, *, reason: str,
+                             actor_id: int = 0) -> bool:
+    """Freeze a session for owner review: status -> 'manual_review'
+    (non-active => apply_action/lifecycle_settle reject it), durable
+    audit row written in the same tx. Idempotent-ish: only transitions
+    from 'active'. Returns True if transitioned."""
+    await _ensure_schema_once()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            sess = await conn.fetchrow(
+                "SELECT * FROM minigame_sessions"
+                " WHERE session_id=$1 FOR UPDATE",
+                session_id,
+            )
+            if not sess or sess["status"] != "active":
+                return False
+            upd = await conn.fetchrow(
+                """
+                UPDATE minigame_sessions
+                SET status=$2, ended_reason=$3
+                WHERE session_id=$1 AND status='active'
+                RETURNING session_id
+                """,
+                session_id, MANUAL_REVIEW_STATUS, f"manual_review:{reason}",
+            )
+            if upd is None:
+                raise RuntimeError(
+                    f"manual_review CAS failed for {session_id}")
+            await conn.execute(
+                """
+                INSERT INTO admin_audit_log
+                    (guild_id, actor_id, action, object_type, object_id,
+                     new_value, result, correlation_id)
+                VALUES ($1,$2,'game.manual_review','minigame_session',$3,
+                        $4::jsonb,'success',$5)
+                """,
+                sess["guild_id"], actor_id, session_id,
+                json.dumps({
+                    "reason": reason,
+                    "bet": int(sess["player1_bet"] or 0),
+                    "committed": sess["committed_at"] is not None,
+                    "game_id": sess["game_id"],
+                    "user_id": sess["player1_id"],
+                }),
+                uuid.uuid4().hex[:16],
+            )
+            return True
+
+
+async def defer_orphan(session_id: str, seconds: int) -> Optional[int]:
+    """Coord-less orphan backoff WITH a bound: bumps
+    state['_defer_count'] and pushes deadline forward atomically.
+    Returns the new defer count, None if session not active."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE minigame_sessions
+            SET state = COALESCE(state,'{}'::jsonb)
+                       || jsonb_build_object(
+                            '_defer_count',
+                            COALESCE((state->>'_defer_count')::int,0)+1),
+                deadline = now() + make_interval(secs => $2)
+            WHERE session_id=$1 AND status='active'
+            RETURNING (state->>'_defer_count')::int AS n
+            """,
+            session_id, seconds,
+        )
+    return int(row["n"]) if row else None
+
+
+async def note_resume_failure(session_id: str, seconds: int) -> Optional[int]:
+    """Claimed-for-resume but card delivery failed: bump
+    state['_resume_failures'] and re-arm deadline (bounded retries
+    owned by the caller). Returns new failure count or None."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE minigame_sessions
+            SET state = COALESCE(state,'{}'::jsonb)
+                       || jsonb_build_object(
+                            '_resume_failures',
+                            COALESCE((state->>'_resume_failures')::int,0)+1),
+                deadline = now() + make_interval(secs => $2)
+            WHERE session_id=$1 AND status='active'
+            RETURNING (state->>'_resume_failures')::int AS n
+            """,
+            session_id, seconds,
+        )
+    return int(row["n"]) if row else None
+
+
+async def stuck_sessions(limit: int = 50) -> list[dict]:
+    """Sessions frozen for manual owner review."""
+    await _ensure_schema_once()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT session_id, game_id, guild_id, player1_id, player1_bet,
+                   committed_at, ended_reason, created_at
+            FROM minigame_sessions
+            WHERE status='manual_review'
+            ORDER BY created_at ASC
+            LIMIT $1
+            """,
+            limit,
+        )
+    return [dict(r) for r in rows]
+
+
+async def clear_resume_failures(session_id: str) -> None:
+    """Resume card delivered successfully — reset the delivery-failure
+    counter so a later normal timeout settles terminally."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            UPDATE minigame_sessions
+            SET state = COALESCE(state,'{}'::jsonb)
+                       || '{"_resume_failures":0}'::jsonb
+            WHERE session_id=$1 AND status='active'
+            """,
+            session_id,
+        )

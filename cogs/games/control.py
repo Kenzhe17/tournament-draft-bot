@@ -36,7 +36,9 @@ class GameControlCog(commands.Cog):
         self.bot = bot
 
     async def cog_load(self) -> None:
-        bind_commands(admin_group, self, ["games_status", "game_off", "game_on"])
+        bind_commands(admin_group, self, [
+            "games_status", "game_off", "game_on", "game_abort",
+            "games_stuck"])
 
     def _check_owner(self, interaction: discord.Interaction) -> bool:
         return (
@@ -162,6 +164,37 @@ class GameControlCog(commands.Cog):
         await interaction.response.send_message(
             f"Сессия `{session_id}` завершена техническим возвратом: "
             f"возвращено **{credited}** монет.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+    @admin_group.command(name="games_stuck", description="Список сессий, ожидающих ручного разбора (owner)")
+    async def games_stuck(self, interaction: discord.Interaction):
+        if not self._check_owner(interaction):
+            await interaction.response.send_message(
+                "Только владелец бота.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        try:
+            rows = await game_sessions.stuck_sessions()
+        except Exception as e:
+            logger.error(f"games_stuck failed: {e}")
+            await interaction.response.send_message(
+                "Ошибка чтения списка.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        if not rows:
+            await interaction.response.send_message(
+                "Зависших сессий нет.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
+        lines = [
+            f"`{r['session_id'][:8]}` {r['game_id']} user={r['player1_id']} "
+            f"bet={r['player1_bet']} committed={'yes' if r['committed_at'] else 'no'} "
+            f"— {r['ended_reason']}"
+            for r in rows[:15]
+        ]
+        await interaction.response.send_message(
+            "**Сессии manual_review** (разбор: `/admin game_abort <id>`):\n"
+            + "\n".join(lines),
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 

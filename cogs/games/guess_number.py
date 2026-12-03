@@ -55,6 +55,7 @@ class GuessNumberView(discord.ui.View):
         # rev.5: set when a COMMIT outcome is unknown AND the DB is
         # unreachable — blocks new actions until reconciliation.
         self._db_blocked = False
+        self._pending_action_id = None
         # Actual credited amount from the last settlement (MAX_BALANCE
         # cap aware) — shown instead of the theoretical payout.
         self._last_credited = None
@@ -267,19 +268,8 @@ class GuessNumberInput(discord.ui.Modal):
                             "attempts": attempts + 1},
                         "terminal": None}
 
-                if gv._db_blocked:
-                    # Unknown COMMIT + unreachable DB: no new actions
-                    # until reconciliation succeeds.
-                    try:
-                        await game_sessions.get_session(gv.session_id)
-                        gv._db_blocked = False
-                    except Exception:
-                        await interaction.followup.send(
-                            "Технические неполадки. Действия временно "
-                            "недоступны — не повторяйте ход.",
-                            ephemeral=True,
-                            allowed_mentions=discord.AllowedMentions.none())
-                        return
+                if await _db_blocked_gate(interaction, gv):
+                    return
                 action_id = f"guess:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
@@ -578,6 +568,31 @@ async def _sync_view_from_db(game_view: "GuessNumberView") -> bool:
     return True
 
 
+async def _db_blocked_gate(interaction, game_view) -> bool:
+    """True => view stays blocked (caller must return). Verifies the
+    PENDING action_id specifically, restores authoritative state,
+    then clears the block. No extra attempt, no new RNG."""
+    if not getattr(game_view, "_db_blocked", False):
+        return False
+    pend = getattr(game_view, "_pending_action_id", None)
+    try:
+        if pend:
+            # Row present => pending action DID commit (its outcome is
+            # already in authoritative state); absent => it never
+            # committed and consumed no attempt.
+            await game_sessions.peek_action(game_view.session_id, pend)
+        await _sync_view_from_db(game_view)
+    except Exception:
+        await interaction.followup.send(
+            "Технические неполадки. Действия временно недоступны — "
+            "не повторяйте ход.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    game_view._db_blocked = False
+    game_view._pending_action_id = None
+    return False
+
+
 async def _reconcile_guess_action(interaction, game_view, action_id):
     """Unknown COMMIT outcome: перечитать сохранённое действие.
     - action row exists -> COMMIT был, возвращаем сохранённый outcome;
@@ -589,8 +604,10 @@ async def _reconcile_guess_action(interaction, game_view, action_id):
     except Exception as e:
         logger.error(f"GuessNumber reconcile failed: {e}")
         # COMMIT outcome unknown AND DB unreachable: block further
-        # actions until a successful reconciliation.
+        # actions; the PENDING action_id must be reconciled before
+        # any new move is allowed.
         game_view._db_blocked = True
+        game_view._pending_action_id = action_id
         await interaction.followup.send(
             "Не удалось проверить статус хода. Не повторяйте действие — "
             "сессия будет восстановлена автоматически.",
