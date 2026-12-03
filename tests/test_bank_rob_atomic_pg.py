@@ -575,3 +575,38 @@ async def test_concurrent_duplicate_ops_single_application(pg_pool):
     assert statuses.count("duplicate") == 5
     assert await _cash(pg_pool, U) == 900
     assert await _cash(pg_pool, U2) == 100
+
+
+@pytest.mark.asyncio
+async def test_move_balance_zero_and_invalid_amounts(pg_pool):
+    """Прямые нулевые/невалидные входы: amount=0 -> zero outcome;
+    negative/bool/float -> ValueError; idempotency не затронута."""
+    await _seed(pg_pool, U, 100)
+    await _seed(pg_pool, V, 0)
+    r = await user_balance_store.move_balance(
+        G, U, G, V, 0, op_id="mv_in0")
+    assert r["status"] == "applied" and r["paid"] == 0 \
+        and r["credited"] == 0
+    assert await _cash(pg_pool, U) == 100
+    assert await _cash(pg_pool, V) == 0
+    for bad in (-5, True, 1.5, "10"):
+        with pytest.raises(ValueError):
+            await user_balance_store.move_balance(
+                G, U, G, V, bad, op_id=f"mv_bad_{bad!r}")
+
+
+@pytest.mark.asyncio
+async def test_distribute_zero_total_and_invalid(pg_pool):
+    """distribute_balance: все legs по нулю -> zero outcome;
+    negative/bool legs по-прежнему отклоняются."""
+    U2, U3 = 3010, 3011
+    await _seed(pg_pool, V, 100)
+    r = await user_balance_store.distribute_balance(
+        G, V, [(G, U2, 0), (G, U3, 0)], op_id="dist_in0")
+    assert r["status"] == "applied" and r["paid"] == 0
+    assert all(l["credited"] == 0 for l in r["legs"])
+    assert await _cash(pg_pool, V) == 100
+    for bad in (-1, True, 2.5):
+        with pytest.raises(ValueError):
+            await user_balance_store.distribute_balance(
+                G, V, [(G, U2, bad)], op_id=f"dist_bad_{bad!r}")

@@ -864,9 +864,16 @@ class UserBalanceStore:
         В отличие от transfer_balance НЕ падает при недостатке
         средств — списывает сколько есть (нужно для ограблений).
         Начисляется ровно фактически списанная сумма.
+        amount=0 — легитимный zero-value outcome (paid=0,
+        credited=0), без исключений и без обращения к БД.
         """
-        if amount <= 0:
-            raise ValueError("Amount must be positive")
+        if not isinstance(amount, int) or isinstance(amount, bool) \
+                or amount < 0:
+            raise ValueError("Amount must be a non-negative int")
+        if amount == 0:
+            return {"status": "applied", "requested": 0,
+                    "paid": 0, "credited": 0,
+                    "from_balance": None, "to_balance": None}
         if from_user == to_user and from_guild == to_guild:
             raise ValueError("Cannot transfer to yourself")
         if self._use_db:
@@ -931,8 +938,13 @@ class UserBalanceStore:
             if not isinstance(a, int) or isinstance(a, bool) or a < 0:
                 raise ValueError("leg amount must be a non-negative int")
         total = sum(a for _, _, a in legs)
-        if total <= 0:
-            raise ValueError("Amount must be positive")
+        if total == 0:
+            # Все ноги по нулю — легитимный zero-value outcome.
+            return {"status": "applied", "requested": 0, "paid": 0,
+                    "from_balance": None,
+                    "legs": [{"to": [g, u], "requested": a,
+                              "credited": 0}
+                             for g, u, a in legs]}
         if self._use_db:
             from storage.db import get_pool
             import uuid as _uuid
