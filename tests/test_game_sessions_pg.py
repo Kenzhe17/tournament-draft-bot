@@ -924,3 +924,67 @@ async def test_timeout_vs_action_deterministic(pg_pool):
         res2.session_id, kind="timeout")
     assert t2.settled and t2.ended_reason == "timeout"
     assert await _balance(pg_pool, U2) == 4900
+
+
+@pytest.mark.asyncio
+async def test_manual_review_lifecycle_pg(pg_pool):
+    """manual_review: CAS freeze, audited, tech-refund escape hatch,
+    stuck_sessions listing — на реальном PG."""
+    res = await _start_guess(pg_pool, bet=100)
+    await game_sessions.record_attempt(
+        res.session_id, state={"_gen": 0, "_boot": "x"})
+    assert await game_sessions.mark_manual_review(
+        res.session_id, reason="coord_less", actor_id=7) is True
+    assert await game_sessions.mark_manual_review(
+        res.session_id, reason="again") is False
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "manual_review"
+    assert sess["ended_reason"] == "manual_review:coord_less"
+    # apply_action/lifecycle отвергают frozen session.
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="mr1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    assert not out.ok
+    # stuck list
+    stuck = await game_sessions.stuck_sessions()
+    assert res.session_id in [r["session_id"] for r in stuck]
+    # audit row
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT count(*) FROM admin_audit_log"
+            " WHERE action='game.manual_review' AND object_id=$1",
+            res.session_id)
+    assert n == 1
+    # game_abort escape hatch работает и для manual_review.
+    credited = await game_sessions.technical_refund(
+        res.session_id, reason="owner_abort", actor_id=7,
+        expected_guild_id=G)
+    assert credited == 100
+    assert await _balance(pg_pool, U) == 5000
+
+
+@pytest.mark.asyncio
+async def test_defer_orphan_bounded_pg(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    await game_sessions.record_attempt(
+        res.session_id, state={"_gen": 0})
+    n1 = await game_sessions.defer_orphan(res.session_id, 600)
+    n2 = await game_sessions.defer_orphan(res.session_id, 600)
+    assert n1 == 1 and n2 == 2
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["state"]["_defer_count"] == 2
+    assert sess["status"] == "active"
+    # resume-failure counter
+    r1 = await game_sessions.fail_resume_delivery(
+        res.session_id, 120, escalate_after=2)
+    assert r1 == (1, False)
+    # Успешная доставка до лимита сбрасывает счётчик и pending.
+    await game_sessions.clear_resume_failures(res.session_id)
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["state"]["_resume_failures"] == 0
+    assert sess["state"]["_delivery_pending"] is False
+    r2 = await game_sessions.fail_resume_delivery(
+        res.session_id, 120, escalate_after=1)
+    assert r2 == (1, True)
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "manual_review"

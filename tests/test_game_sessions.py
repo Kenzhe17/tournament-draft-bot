@@ -109,6 +109,14 @@ class FakeConn:
         if s.startswith("INSERT INTO minigame_actions"):
             self.db.actions[(args[0], args[1])] = _parse_state(args[4])
             return "INSERT 0 1"
+        if "INSERT INTO admin_audit_log" in s:
+            return "INSERT 0 1"
+        if "_resume_failures" in s and "SET state" in s:
+            sess = self.db.sessions.get(args[0])
+            if sess and sess["status"] == "active":
+                sess.setdefault("state", {})["_resume_failures"] = 0
+                sess["state"]["_delivery_pending"] = False
+            return "UPDATE 1"
         if s.startswith("UPDATE match_coin_grants SET amount="): 
             self.db.grants[(args[1], args[2])] = args[0]
             return "UPDATE 1"
@@ -133,10 +141,11 @@ class FakeConn:
         if "FROM minigame_sessions" in s and "FOR UPDATE" in s:
             return self.db.sessions.get(args[0])
         if "FROM minigame_sessions" in s and "SELECT session_id" in s \
-                and "status='active'" in s:
+                and ("status='active'" in s or "manual_review" in s):
             for sess in self.db.sessions.values():
                 if (sess["guild_id"] == args[0] and sess["player1_id"] == args[1]
-                        and sess["game_id"] == args[2] and sess["status"] == "active"):
+                        and sess["game_id"] == args[2]
+                        and sess["status"] in ("active", "manual_review")):
                     return {"session_id": sess["session_id"]}
             return None
         if "UPDATE minigame_sessions" in s and "attempts = attempts + 1" in s:
@@ -211,9 +220,38 @@ class FakeConn:
             sess["deadline"] = datetime.now(timezone.utc) + timedelta(
                 seconds=args[1])
             return {"session_id": args[0]}
-        if "UPDATE minigame_sessions" in s and "ended_reason=$2" in s:
+        if "UPDATE minigame_sessions" in s and "jsonb_build_object" in s:
+            # defer_orphan / fail_resume_delivery
             sess = self.db.sessions.get(args[0])
             if not sess or sess["status"] != "active":
+                return None
+            key = ("_defer_count" if "_defer_count" in s
+                   else "_resume_failures")
+            sess.setdefault("state", {})
+            sess["state"][key] = int(sess["state"].get(key, 0)) + 1
+            sess["deadline"] = datetime.now(timezone.utc) + timedelta(
+                seconds=args[1])
+            if "manual_review" in s and key == "_resume_failures"                     and sess["state"][key] >= args[2]:
+                sess["status"] = "manual_review"
+                sess["ended_reason"] = "manual_review:resume_delivery_failed"
+            return {"n": sess["state"][key], "status": sess["status"],
+                    "guild_id": sess["guild_id"],
+                    "player1_id": sess["player1_id"],
+                    "player1_bet": sess["player1_bet"],
+                    "game_id": sess["game_id"]}
+        if "UPDATE minigame_sessions" in s and "SET status=$2" in s \
+                and "ended_reason=$3" in s:
+            # mark_manual_review
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] != "active":
+                return None
+            sess["status"] = args[1]
+            sess["ended_reason"] = args[2]
+            return {"session_id": args[0]}
+        if "UPDATE minigame_sessions" in s and "ended_reason=$2" in s:
+            sess = self.db.sessions.get(args[0])
+            if not sess or sess["status"] not in (
+                    "active", "manual_review"):
                 return None
             sess.update({
                 "status": "completed",
@@ -232,7 +270,8 @@ class FakeConn:
                 sess["deadline"] = args[2]
             return {"session_id": args[0]}
         if "FROM minigame_actions" in s and "SELECT result" in s:
-            return {"result": self.db.actions.get((args[0], args[1]))}
+            v = self.db.actions.get((args[0], args[1]))
+            return {"result": v} if v is not None else None
         if "FROM match_coin_grants" in s and "SELECT amount" in s:
             return {"amount": self.db.grants.get((args[0], args[1]), 0)}
         if "FROM minigame_sessions" in s and "SELECT *" in s:
@@ -255,6 +294,9 @@ class FakeConn:
                 if expired:
                     out.append(dict(x))
             return out[: args[0] if args else None]
+        if "status='manual_review'" in s:
+            return [dict(x) for x in self.db.sessions.values()
+                    if x["status"] == "manual_review"][: args[0] if args else None]
         return []
 
 
@@ -768,3 +810,196 @@ async def test_view_on_timeout_before_deadline_noop(db):
     sess = db.sessions[res.session_id]
     assert sess["status"] == "active"
     assert _bal(db) == 9900
+
+
+# ---------------------------------------------------------------------------
+# Post-release hardening: manual_review, bounded defer, resume failures
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_coord_less_orphan_bounded_to_manual_review(db):
+    """Coord-less committed orphan: MAX_ORPHAN_DEFERS backoffs, затем
+    manual_review — не бесконечное ожидание."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    # Coord-less + cross-boot (технический сбой без coords) —
+    # same-boot timeout завершился бы раньше terminal settle.
+    db.sessions[res.session_id]["state"]["_boot"] = "old-boot"
+    _expire(db, res.session_id)
+    cog = _recovery()
+    for i in range(game_sessions.MAX_ORPHAN_DEFERS):
+        rows = await game_sessions.expired_active_sessions()
+        assert len(rows) == 1
+        await cog._handle(rows[0])
+        if i < game_sessions.MAX_ORPHAN_DEFERS - 1:
+            assert db.sessions[res.session_id]["status"] == "active"
+            _expire(db, res.session_id)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "manual_review"
+    assert sess["ended_reason"] == "manual_review:coord_less_orphan"
+    # expired_active_sessions больше не видит её.
+    assert await game_sessions.expired_active_sessions() == []
+    # stuck_sessions видит.
+    stuck = await game_sessions.stuck_sessions()
+    assert [r["session_id"] for r in stuck] == [res.session_id]
+
+
+@pytest.mark.asyncio
+async def test_resume_delivery_failure_not_forfeit_then_manual(db):
+    """Resume claim успешен, но edit упал: НЕ поражение — bounded
+    retry, затем manual_review."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST),
+                       channel_id=111, message_id=222)
+    await game_sessions.record_attempt(res.session_id)
+    sess = db.sessions[res.session_id]
+    sess["state"]["_boot"] = "old-boot"
+    _expire(db, res.session_id)
+
+    # Бот с падающим edit.
+    class _BadBot(_Bot):
+        class _BadChan(_Chan):
+            async def fetch_message(self, mid):
+                m = _Msg()
+                async def _edit(**kw):
+                    raise RuntimeError("discord down")
+                m.edit = _edit
+                return m
+        def __init__(self):
+            super().__init__()
+            self.channel = self._BadChan()
+    from cogs.games.recovery import GameRecoveryCog
+    cog = GameRecoveryCog(_BadBot())
+
+    for i in range(game_sessions.MAX_RESUME_DELIVERY_FAILURES + 1):
+        rows = await game_sessions.expired_active_sessions()
+        if not rows:
+            break
+        await cog._handle(rows[0])
+        if db.sessions[res.session_id]["status"] != "active":
+            break
+        _expire(db, res.session_id)
+    sess = db.sessions[res.session_id]
+    # После всех неудачных доставок — manual_review, НЕ forfeit.
+    assert sess["status"] == "manual_review"
+    assert sess["ended_reason"] == "manual_review:resume_delivery_failed"
+    assert _bal(db) == 9900  # ставка не сгорела
+
+
+@pytest.mark.asyncio
+async def test_technical_refund_on_manual_review(db):
+    """game_abort работает и для manual_review сессий."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    await game_sessions.mark_manual_review(res.session_id,
+                                           reason="test", actor_id=1)
+    credited = await game_sessions.technical_refund(
+        res.session_id, reason="owner_abort", actor_id=1,
+        expected_guild_id=G)
+    assert credited == 100
+    assert _bal(db) == 10000
+    assert db.sessions[res.session_id]["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_mark_manual_review_idempotent_and_blocks_actions(db):
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    assert await game_sessions.mark_manual_review(
+        res.session_id, reason="x") is True
+    assert await game_sessions.mark_manual_review(
+        res.session_id, reason="y") is False
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="a1", guild_id=G, user_id=U,
+        compute=lambda st, sess: {"state": dict(st)})
+    assert not out.ok and out.error == "not_active"
+    lc = await game_sessions.lifecycle_settle(
+        res.session_id, kind="cancel")
+    assert not lc.settled
+
+
+@pytest.mark.asyncio
+async def test_recovery_fetch_failure_bounded_manual_review(db):
+    """fetch_channel failure после claim — тот же bounded путь,
+    manual_review вместо forfeit."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST),
+                       channel_id=111, message_id=222)
+    await game_sessions.record_attempt(res.session_id)
+    db.sessions[res.session_id]["state"]["_boot"] = "old"
+    _expire(db, res.session_id)
+
+    class _NoChanBot:
+        def get_channel(self, cid):
+            return None
+        async def fetch_channel(self, cid):
+            raise RuntimeError("channel gone")
+    from cogs.games.recovery import GameRecoveryCog
+    cog = GameRecoveryCog(_NoChanBot())
+    for _ in range(game_sessions.MAX_RESUME_DELIVERY_FAILURES + 1):
+        rows = await game_sessions.expired_active_sessions()
+        if not rows:
+            break
+        await cog._handle(rows[0])
+        if db.sessions[res.session_id]["status"] != "active":
+            break
+        _expire(db, res.session_id)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "manual_review"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_start_blocked_by_unresolved_manual_review(db):
+    """Новый старт той же игры блокируется unresolved manual_review."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    await game_sessions.mark_manual_review(res.session_id, reason="x")
+    r2 = await _start(db, bet=100, state=dict(_GUESS_ST))
+    assert not r2.ok and r2.error == "already_active"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_timeout_blocked_during_delivery_pending(db):
+    """lifecycle_settle timeout не форфейтит сессию с неподтверждённой
+    доставкой восстановленной карточки."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    sess = db.sessions[res.session_id]
+    sess["state"]["_delivery_pending"] = True
+    _expire(db, res.session_id)
+    res_l = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert not res_l.settled and res_l.error == "delivery_pending"
+    assert db.sessions[res.session_id]["status"] == "active"
+    assert _bal(db) == 9900
+    # После подтверждения доставки таймаут работает нормально.
+    sess["state"]["_delivery_pending"] = False
+    res_l2 = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert res_l2.settled and res_l2.ended_reason == "timeout"
+
+
+def test_stuck_pager_first_page_and_nav():
+    from cogs.games.control import _StuckPager
+    rows = [{"session_id": f"sid-{i:04d}-full-id", "game_id": "guess_number",
+             "player1_id": U, "player1_bet": 100, "committed_at": None,
+             "ended_reason": "manual_review:x"} for i in range(25)]
+    p = _StuckPager(rows, G)
+    text = p._page_text()
+    assert "sid-0000-full-id" in text and "стр. 1/3" in text
+    # prev disabled on first page, next enabled
+    states = {getattr(i, "label", ""): i.disabled for i in p.children}
+    assert states.get("◀") is True and states.get("▶") is False
+    p.page = 2
+    p._clamp(); p._sync_nav()
+    states = {getattr(i, "label", ""): i.disabled for i in p.children}
+    assert states.get("◀") is False and states.get("▶") is True
+    p.page = 99
+    p._clamp()
+    assert p.page == 2
