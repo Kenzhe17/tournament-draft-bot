@@ -79,7 +79,14 @@ def _dealer_display(stored) -> tuple[str, str]:
 
 
 def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
-    """DesignView + опциональный PNG-файл для сообщения раздачи."""
+    """BLACKJACK 3.0 — компактная карточка раунда (CV2 + PNG).
+
+    Структура: состояние раунда → руки дилера/игрока с очками →
+    сумма ставки → фактический результат → фактически начисленная
+    выплата. Кнопки рендерятся только для реально доступных
+    действий (hit/stand в игре, again/change/close после расчёта,
+    ничего после «Закрыть»).
+    """
     game = stored.game
     done = game.phase == "done"
     reveal = done
@@ -103,35 +110,42 @@ def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
     p_total = hand_total(game.player) if game.player else 0
     p_natural = is_natural(game.player)
 
+    from games.blackjack_engine import REASON_TEXT
     if done and game.reason:
-        from games.blackjack_engine import REASON_TEXT
+        status = f"**{REASON_TEXT.get(game.reason, game.reason)}**"
+    elif done:
+        status = "**Раунд завершён**"
+    else:
+        status = "**Ваш ход** — «Взять карту» или «Стоп»"
+
+    if done and stored.stake:
         gross = gross_payout(game.outcome, stored.stake)
         net = gross - stored.stake
-        status = f"**{REASON_TEXT.get(game.reason, game.reason)}**"
-        if stored.stake:
-            money = (
-                f"Ставка: **{stored.stake:,}**\n"
-                f"Выплата (gross): **{gross:,}**\n"
-                f"Изменение (net): **{net:+,}**"
-            )
-        else:
-            money = "Бесплатная игра — без ставки и выплаты"
+        money_lines = [
+            f"Ставка: **{stored.stake:,}**",
+            f"Выплата (начислено на баланс): **{gross:,}**",
+            f"Изменение (net): **{net:+,}**",
+        ]
+    elif done:
+        money_lines = ["Бесплатная игра — без ставки и выплаты"]
+    elif stored.stake:
+        money_lines = [
+            f"Ставка: **{stored.stake:,}**",
+            f"Возможная выплата: **{2 * stored.stake:,}**",
+        ]
     else:
-        status = "Ваш ход — «Взять карту» или «Стоп»"
-        money = (
-            f"Ставка: **{stored.stake:,}**\n"
-            f"Возможная выплата: **{2 * stored.stake:,}**"
-            if stored.stake else "Бесплатная игра (без ставки)"
-        )
+        money_lines = ["Бесплатная игра (без ставки)"]
 
+    state = "завершён" if done else "идёт"
     lines = [
+        f"**Раунд:** {state}",
         f"**Дилер** {dealer_txt} · {dealer_total}",
         f"**Игрок** {_fmt_hand(game.player)} · **{p_total}**"
         + (" · БЛЭКДЖЕК" if p_natural else ""),
         "",
         status,
         "",
-        money,
+        *money_lines,
         f"-# правила v{game.rules_version or RULES_VERSION}",
         # маркер доставки: recovery/reconcile находит сообщение
         # по этой строке в history канала (Components V2 content)
@@ -140,7 +154,7 @@ def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
     if not done and stored.deadline:
         now = datetime.now(UTC)
         left = max(0, int((stored.deadline - now).total_seconds()))
-        lines.insert(4, f"-# авто-Stand через {left} сек")
+        lines.insert(5, f"-# авто-Stand через {left} сек")
     view.lines(*lines)
     view.sep()
 

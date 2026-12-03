@@ -55,6 +55,18 @@ logger = logging.getLogger(__name__)
 # per-process asyncio.Lock не является гарантией атомарности.
 
 
+# Whoami 2.0 — helpers/card живут в services.whoami (общие для
+# /whoami и кнопки Entertainment Hub). Имена ре-экспортированы
+# для обратной совместимости (тесты, старые импорты).
+from services.whoami import (  # noqa: E402
+    _whoami_ambiguous_notice,
+    _whoami_card,
+    _whoami_private_notice,
+    _whoami_refund_or_log,
+    _whoami_rarity_emoji,
+)
+
+
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
 # остаются валидными для уже созданных турниров.
@@ -1084,26 +1096,15 @@ class TournamentCog(commands.Cog):
 
     #     await interaction.response.send_modal(DiceBetModal())
 
-    @games_group.command(name="list", description="Показать доступные мини-игры")
+    @games_group.command(name="list", description="Развлечения: блэкджек, whoami, события")
     async def games(self, interaction: discord.Interaction) -> None:
-        """Показать список мини-игр."""
-        from views.games_view import GamesMainView
+        """Entertainment Hub: Blackjack, Whoami 2.0, внезапные события."""
+        from views.games_view import GamesMainView, main_embed
         from storage.user_balance_store import user_balance_store
-        from storage.games_config import get_all_games
 
-        # Получить баланс
-        balance = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-
-        # Получить список игр по статусу
-        all_games = get_all_games()
-        ready_games = [g for g in all_games if g.status in ("ready", "available")]
-
-        embed = discord.Embed(
-            title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nДоступно игр: **{len(ready_games)}**\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nБлэкджек и карточные игры.\n\nВыберите категорию в меню ниже для просмотра списка игр",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
+        balance = await user_balance_store.get_balance(
+            interaction.guild_id, interaction.user.id)
+        embed = main_embed(interaction.user, balance)
 
         view = GamesMainView(interaction.user.id, interaction.guild_id)
         await interaction.response.send_message( view=compose(embed, view), ephemeral=True)
@@ -2727,84 +2728,10 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="whoami", description="Узнать кто ты на самом деле")
     async def whoami(self, interaction: discord.Interaction) -> None:
-        """Узнать кто ты на самом деле."""
-        from storage.db import get_pool
-        import random
-        from storage.whoami_responses import WHOAMI_RESPONSES
-
-        guild_id = interaction.guild_id
-        user_id = interaction.user.id
-
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            # Get last use time
-            record = await conn.fetchrow(
-                "SELECT last_use FROM whoami_cooldowns WHERE guild_id = $1 AND user_id = $2",
-                guild_id, user_id
-            )
-
-            now = datetime.now()
-            cooldown_hours = 3
-
-            if record and record["last_use"]:
-                last_use = record["last_use"]
-                time_passed = now - last_use
-
-                if time_passed < timedelta(hours=cooldown_hours):
-                    # Calculate remaining time
-                    remaining = timedelta(hours=cooldown_hours) - time_passed
-                    hours = int(remaining.total_seconds() // 3600)
-                    minutes = int((remaining.total_seconds() % 3600) // 60)
-
-                    await interaction.response.send_message(
-                        replace_emojis(f"• Вы уже узнали кто ты!\nСледующий вопрос: <t:{int((last_use + timedelta(hours=cooldown_hours)).timestamp())}:R>"),
-                        ephemeral=True
-                    )
-                    return
-
-            # Get random response
-            response = random.choice(WHOAMI_RESPONSES)
-
-            # Update last use time
-            await conn.execute(
-                """
-                INSERT INTO whoami_cooldowns (guild_id, user_id, last_use)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (guild_id, user_id) DO UPDATE SET last_use = $3
-                """,
-                guild_id, user_id, now
-            )
-
-        embed = discord.Embed(
-            title=f"**Кто я?**",
-            description=f"  {response} ",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-
-        # Squad Hub: компактный блок команды / поиска команды
-        try:
-            from storage.team_store import team_store
-            from storage import squad_store
-            team = await team_store.get_membership(
-                guild_id, user_id)
-            if team is not None:
-                role = ("Капитан" if team.is_captain(user_id)
-                        else "Участник")
-                embed.add_field(
-                    name="Команда",
-                    value=f"**{team.team_name}** · {role}",
-                    inline=False)
-            else:
-                lfg = await squad_store.get_lfg(guild_id, user_id)
-                if lfg is not None and lfg.is_active:
-                    embed.add_field(
-                        name="Статус",
-                        value="**Ищу команду**",
-                        inline=False)
-        except Exception:
-            pass
-
-        await interaction.response.send_message( view=compose(embed))
+        """Whoami 2.0 — делегировано services.whoami.run_whoami
+        (общий flow для /whoami и кнопки Entertainment Hub)."""
+        from services.whoami import run_whoami
+        await run_whoami(interaction)
 
     @app_commands.command(name="daily", description="Получить ежедневный бонус (лимит 500 монет)")
     async def daily(self, interaction: discord.Interaction) -> None:
