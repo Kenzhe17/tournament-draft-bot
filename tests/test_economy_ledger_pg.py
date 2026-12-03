@@ -577,3 +577,119 @@ async def test_reconciliation_repeatable_read(pg_pool):
     # Mint-baseline account: no opening, mint 0->100 + add 50.
     assert rec["wallet"]["discrepancies"] == []
     assert rec["wallet"]["sequence_breaks"] == []
+
+
+# ------------------------------------------------- cutover rev3
+
+@pytest.mark.asyncio
+async def test_snapshot_baseline_epoch_immutable(pg_pool):
+    """Первый snapshot создаёт единственный is_baseline epoch;
+    повторные прогоны — supplemental audit rows, openings всегда
+    тегируются исходным baseline — новый watermark невозможен."""
+    await _seed(pg_pool, U, 700)
+    async with pg_pool.acquire() as conn:
+        c1 = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert c1["is_baseline"] is True
+    base_epoch = c1["epoch_id"]
+    assert c1["run_epoch_id"] == base_epoch
+    # Баланс меняется + появляется новый аккаунт.
+    await user_balance_store.add_balance(G, U, 100)
+    await user_balance_store.get_balance(G, 7101)
+    async with pg_pool.acquire() as conn:
+        c2 = await el.snapshot_opening_balances(conn, guild_id=G)
+        n_base = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_cutover_epochs"
+            " WHERE is_baseline AND guild_id=$1", G)
+        epochs = await conn.fetch(
+            "SELECT epoch_id, is_baseline FROM economy_cutover_epochs"
+            " WHERE guild_id=$1 ORDER BY created_at", G)
+        meta = await conn.fetch(
+            "SELECT DISTINCT metadata->>'epoch' AS e"
+            " FROM economy_ledger WHERE op_type='opening'")
+    assert c2["is_baseline"] is False
+    assert c2["epoch_id"] == base_epoch       # исходный baseline
+    assert c2["run_epoch_id"] != base_epoch   # новый audit row
+    assert n_base == 1
+    assert sum(1 for e in epochs if e["is_baseline"]) == 1
+    assert {r["e"] for r in meta} == {base_epoch}
+
+
+@pytest.mark.asyncio
+async def test_snapshot_rejects_in_transaction_conn(pg_pool):
+    """Caller-owned tx запрещён: snapshot сам владеет REPEATABLE
+    READ транзакцией — иначе уровень изоляции не гарантирован."""
+    await _seed(pg_pool, U, 10)
+    async with pg_pool.acquire() as conn:
+        async with conn.transaction():
+            with pytest.raises(RuntimeError, match="owns its"):
+                await el.snapshot_opening_balances(conn, guild_id=G)
+
+
+@pytest.mark.asyncio
+async def test_snapshot_crash_midway_rolls_back_all(pg_pool,
+                                                    monkeypatch):
+    """Сбой посередине snapshot: ни одной opening-записи, ни epoch
+    row — всё в одной tx. После восстановления прогон чистый."""
+    await _seed(pg_pool, U, 500)
+    await _seed(pg_pool, U2, 300)
+    real_record = el.record
+    calls = {"n": 0}
+
+    async def flaky(conn, **kw):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("crash mid-snapshot")
+        return await real_record(conn, **kw)
+
+    monkeypatch.setattr(el, "record", flaky)
+    async with pg_pool.acquire() as conn:
+        with pytest.raises(RuntimeError, match="mid-snapshot"):
+            await el.snapshot_opening_balances(conn, guild_id=G)
+        n_open = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE op_type='opening'")
+        n_ep = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_cutover_epochs")
+    assert n_open == 0 and n_ep == 0
+    monkeypatch.setattr(el, "record", real_record)
+    async with pg_pool.acquire() as conn:
+        c = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert c["wallet"] == 2 and c["is_baseline"] is True
+
+
+@pytest.mark.asyncio
+async def test_snapshot_concurrent_with_financial_writes(pg_pool):
+    """Snapshot и финансовые мутации на независимых connections:
+    RR snapshot либо видит мутацию целиком, либо нет — reconciliation
+    после прогона чистая (нет discrepancies/sequence_breaks)."""
+    users = [7100 + i for i in range(12)]
+    for u in users:
+        await _seed(pg_pool, u, 100 + u % 7)
+
+    async def writer():
+        for u in users:
+            await user_balance_store.add_balance(G, u, 5)
+            await user_balance_store.subtract_balance(G, u, 2)
+
+    async def snap():
+        async with pg_pool.acquire() as conn:
+            return await el.snapshot_opening_balances(conn, guild_id=G)
+
+    _, s1, s2 = await asyncio.gather(writer(), snap(), snap())
+    assert s1["wallet"] >= 0 and s2["wallet"] >= 0
+    async with pg_pool.acquire() as conn:
+        rec = await el.reconciliation(conn, guild_id=G)
+    w_rec = rec["wallet"]
+    assert w_rec["discrepancies"] == []
+    assert w_rec["sequence_breaks"] == []
+    # Каждый аккаунт имеет согласованный баланс: opening + journal
+    # == фактический баланс (coverage_gap допустим только для
+    # аккаунтов без opening — здесь все покрыты snapshot'ом).
+    async with pg_pool.acquire() as conn:
+        bad = await conn.fetch(
+            "SELECT user_id FROM user_balance b"
+            " WHERE guild_id=$1 AND NOT EXISTS ("
+            "   SELECT 1 FROM economy_ledger l"
+            "   WHERE l.guild_id=b.guild_id AND l.user_id=b.user_id"
+            "   AND l.account='wallet')", G)
+    assert bad == []

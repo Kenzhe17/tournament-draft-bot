@@ -112,14 +112,32 @@ ledger coverage before then.
 1. Deploy additive migration — `ensure_schema()` runs at pool init
    (`storage/db.py::get_pool`): table + indexes + append-only trigger.
    Failure fails pool init — the bot must not run unjournaled.
-   `record()` still runs `CREATE TABLE IF NOT EXISTS` inside the
-   caller's tx as a safety net for repointed pools.
-2. Run `snapshot_opening_balances(conn)` once per guild inside one
-   transaction → `opening` entries at a consistent watermark; both
-   balance tables are read `FOR UPDATE`. Accounts that already have an
-   `opening` entry are SKIPPED — re-running after balance changes
-   creates no conflict and no duplicate history; accounts created
-   after the first snapshot get their opening entry on the next run.
+   `record()`/`reserve_op()` keep a `to_regclass` catalog check as a
+   self-heal for exotic pools that bypassed `get_pool` — in normal
+   execution the table exists and the check is one cheap catalog
+   read, never DDL. Self-heal LIMITATION: if the ledger tables are
+   missing AND a concurrent first-writer races the heal, one tx may
+   fail and must be retried by the caller; snapshot retries
+   internally, hot paths surface the error (fail closed, no silent
+   unjournaled write).
+2. Run `snapshot_opening_balances(conn)` once per guild. The function
+   OWNS its transaction: pass a connection outside any tx — it opens
+   `conn.transaction(isolation="repeatable_read")` itself, so wallet,
+   bank and the already-opened set are read from ONE committed
+   snapshot. The whole tx is retried (bounded, 3 attempts) on
+   serialization failures, deadlocks and baseline-epoch races.
+   Opening entries and the epoch row commit atomically.
+   - BASELINE: the first successful run per scope writes the single
+     `is_baseline` epoch row — the immutable cutover watermark
+     (partial unique index enforces one per guild/global scope).
+     Every run also writes a run-audit epoch row
+     (`is_baseline=false`); later runs tag openings with the
+     ORIGINAL baseline epoch — a later snapshot can never mint a new
+     watermark or conceal missing operations.
+   - Accounts that already have an `opening` entry are SKIPPED —
+     re-running after balance changes creates no conflict and no
+     duplicate history; accounts created after the first snapshot
+     get their opening entry on the next run.
    Historical movements before the watermark are UNKNOWN and are
    never fabricated.
 3. `reconciliation()` returns per-account buckets:

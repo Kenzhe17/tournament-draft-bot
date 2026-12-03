@@ -119,16 +119,28 @@ CREATE TABLE IF NOT EXISTS economy_ops (
 );
 """
 
-# Immutable cutover epochs: one row per snapshot run, written in the
-# SAME tx as the opening entries — the epoch is the watermark.
+# Cutover epochs: every snapshot RUN writes an audit row in the SAME
+# tx as its opening entries. Exactly ONE row per scope (guild_id,
+# NULL = global) is marked is_baseline — the immutable cutover
+# watermark. Later runs write supplemental (is_baseline=false) rows
+# and tag their openings with the ORIGINAL baseline epoch, so a later
+# snapshot can never be mistaken for — or used to hide — a new
+# cutover.
 _EPOCHS_DDL = """
 CREATE TABLE IF NOT EXISTS economy_cutover_epochs (
     epoch_id TEXT PRIMARY KEY,
     guild_id BIGINT,
     wallet_count INTEGER NOT NULL DEFAULT 0,
     bank_count INTEGER NOT NULL DEFAULT 0,
+    is_baseline BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE economy_cutover_epochs
+    ADD COLUMN IF NOT EXISTS is_baseline
+    BOOLEAN NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS economy_cutover_epochs_baseline_uq
+    ON economy_cutover_epochs (COALESCE(guild_id, 0))
+    WHERE is_baseline;
 """
 
 _schema_ready = False  # informational only — ensure_schema never skips
@@ -320,52 +332,87 @@ async def complete_op(conn, op_id: str, result: dict) -> None:
 # ---------------------------------------------------------------------------
 
 async def snapshot_opening_balances(
-    conn, *, guild_id: Optional[int] = None
+    conn, *, guild_id: Optional[int] = None, _attempts: int = 3
 ) -> dict:
     """Write 'opening' entries for every current balance row.
 
-    Runs inside the caller's transaction so the snapshot is taken at a
-    consistent point: balances read FOR UPDATE are journaled with
-    balance_before=balance_after=current value, amount=0. Historical
-    movements before this watermark are unknown and are NEVER
-    fabricated.
+    OWNERSHIP: this function owns its transaction. Pass a connection
+    OUTSIDE any transaction — it opens
+    ``conn.transaction(isolation="repeatable_read")`` itself, so the
+    wallet rows, bank rows and the already-opened set are read from
+    ONE committed snapshot. Passing an in-transaction connection
+    raises (there is no way to guarantee the isolation level or the
+    first-statement position from inside a caller tx).
 
-    Idempotent AND safe to re-run after balances change:
+    RETRY: the whole transaction is retried (bounded, default 3
+    attempts, linear backoff) on serialization failures (40001),
+    deadlocks (40P01) and baseline-epoch unique races — a snapshot
+    that loses a race simply re-reads a fresher committed state.
+
+    IDEMPOTENT AND SAFE TO RE-RUN after balances change:
     - accounts that already have an 'opening' entry are SKIPPED —
       re-running after balance changes creates no conflict and no
       duplicated history;
     - accounts created after the first snapshot (no opening entry yet)
-      get one on the next run; reconciliation orders by entry_id so
-      their earlier journaled mint/moves stay correct.
+      get one on the next run, tagged with the ORIGINAL baseline
+      epoch — reconciliation orders by entry_id so their earlier
+      journaled mint/moves stay correct.
 
-    Returns {"wallet": n, "bank": n} rows journaled THIS call.
+    Returns {"wallet": n, "bank": n, "epoch_id": <baseline>,
+    "run_epoch_id": <this run's audit row>} — counts are rows
+    journaled THIS call.
 
-    CONSISTENCY PROTOCOL — call this as the FIRST statement inside a
-    fresh transaction (it issues SET TRANSACTION ISOLATION LEVEL
-    REPEATABLE READ). Under REPEATABLE READ every read in the tx sees
-    one committed snapshot: wallet rows, bank rows and the
-    already-opened set are mutually consistent. Concurrent writers
-    either commit before the snapshot (their rows are locked by
-    FOR UPDATE and their journal entries precede the opening entries
-    in entry_id order) or after it (their mint/move entries exist
-    with no opening — reconciliation's mint-baseline path covers
-    them). New accounts created mid-snapshot are never half-seen.
-
-    Each run writes an immutable `economy_cutover_epochs` row in the
-    SAME tx — the epoch is the durable watermark; opening entries
-    carry it in metadata. Re-snapshotting NEVER rewrites or hides
-    existing openings (skip logic) — it can only add openings for
-    accounts that had none, which is additive information, not
-    concealment of missing journal entries.
+    BASELINE: the FIRST successful snapshot per scope (guild_id,
+    NULL = global) writes the single is_baseline epoch row — the
+    immutable cutover watermark. Every run (including the baseline
+    run) also writes a run-audit epoch row; later runs are
+    is_baseline=false and CANNOT mint a new baseline (partial unique
+    index), so later snapshots can never conceal missing operations
+    behind a fresh watermark. Historical movements before the
+    baseline are unknown and NEVER fabricated.
     """
+    if conn.is_in_transaction():
+        raise RuntimeError(
+            "snapshot_opening_balances owns its REPEATABLE READ "
+            "transaction — pass a connection outside any tx")
+    import asyncio
+    import asyncpg
+    last_exc: Optional[BaseException] = None
+    for attempt in range(_attempts):
+        try:
+            async with conn.transaction(
+                    isolation="repeatable_read"):
+                return await _snapshot_body(conn, guild_id=guild_id)
+        except (asyncpg.SerializationError,
+                asyncpg.DeadlockDetectedError,
+                asyncpg.UniqueViolationError) as e:
+            last_exc = e
+            if attempt + 1 >= _attempts:
+                raise
+            await asyncio.sleep(0.05 * (attempt + 1))
+    raise last_exc  # unreachable, keeps type-checkers happy
+
+
+async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
     counts = {"wallet": 0, "bank": 0}
-    # Must be the first statement of the caller's tx.
-    await conn.execute(
-        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-    await conn.execute(_DDL)
-    await conn.execute(_OPS_DDL)
-    await conn.execute(_EPOCHS_DDL)
-    epoch_id = f"epoch:{uuid.uuid4().hex}"
+    # Rare admin path — self-heal via catalog check only; normal
+    # execution relies on ensure_schema() at pool init (no DDL in
+    # the snapshot's read tx beyond this one-time guard).
+    if not await conn.fetchval(
+            "SELECT to_regclass('economy_cutover_epochs') IS NOT NULL"):
+        await conn.execute(_EPOCHS_DDL)
+    # Immutable baseline epoch for this scope (NULL guild = global).
+    base = await conn.fetchrow(
+        "SELECT epoch_id FROM economy_cutover_epochs"
+        " WHERE is_baseline AND guild_id IS NOT DISTINCT FROM $1"
+        " ORDER BY created_at, epoch_id LIMIT 1",
+        guild_id)
+    baseline_id = str(base["epoch_id"]) if base else None
+    is_baseline = baseline_id is None
+    run_epoch_id = f"epoch:{uuid.uuid4().hex}"
+    # On the baseline run the audit row IS the baseline epoch;
+    # later runs keep tagging openings with the original baseline.
+    epoch_id = baseline_id or run_epoch_id
     gw = "WHERE guild_id=$1" if guild_id is not None else ""
     gargs = (guild_id,) if guild_id is not None else ()
     existing = {
@@ -425,12 +472,18 @@ async def snapshot_opening_balances(
             metadata={"epoch": epoch_id},
         )
         counts["bank"] += 1
+    # Run-audit epoch row — ALWAYS written (baseline run marked
+    # is_baseline; the partial unique index guarantees at most one
+    # baseline per scope even under concurrent snapshots).
     await conn.execute(
         "INSERT INTO economy_cutover_epochs"
-        " (epoch_id, guild_id, wallet_count, bank_count)"
-        " VALUES ($1,$2,$3,$4)",
-        epoch_id, guild_id, counts["wallet"], counts["bank"])
+        " (epoch_id, guild_id, wallet_count, bank_count, is_baseline)"
+        " VALUES ($1,$2,$3,$4,$5)",
+        run_epoch_id, guild_id, counts["wallet"], counts["bank"],
+        is_baseline)
     counts["epoch_id"] = epoch_id
+    counts["run_epoch_id"] = run_epoch_id
+    counts["is_baseline"] = is_baseline
     return counts
 
 
