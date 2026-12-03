@@ -526,21 +526,22 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
             await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Создать новую игру
-        game_view = GuessNumberView(guild_id, user_id, self.bet, secret_number,
-                                    session_id=start.session_id)
-
-        # Добавить кнопки
-        game_view.add_item(GuessNumberGuessButton(game_view))
-        game_view.add_item(GuessNumberCancelButton(game_view))
-        game_view._sync_cancel_label()
-
-        embed = game_view.create_embed("playing")
+        # Создание карточки — внутри защищённого блока: любая ошибка
+        # (view/buttons/embed/compose/edit) после списания ставки
+        # ведёт к идемпотентному refund_if_uncommitted.
         try:
+            game_view = GuessNumberView(guild_id, user_id, self.bet,
+                                        secret_number,
+                                        session_id=start.session_id)
+            game_view.add_item(GuessNumberGuessButton(game_view))
+            game_view.add_item(GuessNumberCancelButton(game_view))
+            game_view._sync_cancel_label()
+            embed = game_view.create_embed("playing")
             await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
         except Exception as e:
-            # Карточка не обновилась — сессия не committed: идемпотентный возврат.
-            logger.error(f"GuessNumber replay edit failed: {e}")
+            # Карточка не создана/не обновилась — сессия не committed:
+            # идемпотентный возврат.
+            logger.error(f"GuessNumber replay card failed: {e}")
             try:
                 await game_sessions.refund_if_uncommitted(start.session_id)
             except Exception as e2:
@@ -773,17 +774,15 @@ class GuessNumberCog(commands.Cog):
             await interaction.response.send_message(msg, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Создать игру
-        game_view = GuessNumberView(guild_id, user_id, bet, secret_number,
-                                    session_id=start.session_id)
-
-        # Добавить кнопки
-        game_view.add_item(GuessNumberGuessButton(game_view))
-        game_view.add_item(GuessNumberCancelButton(game_view))
-        game_view._sync_cancel_label()
-
-        embed = game_view.create_embed("playing")
+        # Создание карточки — внутри защищённого блока (см. replay):
+        # ошибка view/buttons/embed/compose/send -> идемпотентный refund.
         try:
+            game_view = GuessNumberView(guild_id, user_id, bet, secret_number,
+                                        session_id=start.session_id)
+            game_view.add_item(GuessNumberGuessButton(game_view))
+            game_view.add_item(GuessNumberCancelButton(game_view))
+            game_view._sync_cancel_label()
+            embed = game_view.create_embed("playing")
             await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
             try:
                 card = await interaction.original_response()
@@ -792,8 +791,9 @@ class GuessNumberCog(commands.Cog):
             except Exception as e:
                 logger.error(f"GuessNumber bind_message failed: {e}")
         except Exception as e:
-            # Карточка не ушла — сессия ещё не committed: идемпотентный возврат.
-            logger.error(f"GuessNumber card send failed: {e}")
+            # Карточка не создана/не ушла — сессия ещё не committed:
+            # идемпотентный возврат.
+            logger.error(f"GuessNumber card create/send failed: {e}")
             try:
                 await game_sessions.refund_if_uncommitted(start.session_id)
             except Exception as e2:
