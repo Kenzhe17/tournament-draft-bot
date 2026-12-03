@@ -1240,13 +1240,20 @@ class TournamentBot(commands.Bot):
 
         # SESSION 10: погасить незавершённые сессии скрытых/удалённых
         # мини-игр (возврат ставок, идемпотентно).
+        # P0 migration gate: запуск ТОЛЬКО при явном разрешении
+        # (migration.operations_enabled / env). Default OFF —
+        # сессии остаются в БД как migration blocker'ы.
         try:
-            from storage.minigame_store import (
-                drain_blocked_minigame_sessions,
-            )
-            drained = await drain_blocked_minigame_sessions()
-            if drained:
-                logger.info("minigame drain: %d сессий погашено", drained)
+            from services.migration_gate import migration_ops_enabled
+            if await migration_ops_enabled():
+                from storage.minigame_store import (
+                    drain_blocked_minigame_sessions,
+                )
+                drained = await drain_blocked_minigame_sessions()
+                if drained:
+                    logger.info("minigame drain: %d сессий погашено", drained)
+            else:
+                logger.info("minigame drain: migration gate OFF — пропуск")
         except Exception as e:
             logger.error(f"minigame drain failed: {e}")
 

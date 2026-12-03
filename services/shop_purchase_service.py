@@ -1097,6 +1097,12 @@ async def settle_refund_debts(page_size: int = 200) -> int:
     """
     if _sweep_lock.locked():
         return 0
+    from services.migration_gate import (
+        is_migration_op_kind,
+        migration_ops_enabled,
+    )
+
+    gate_on = await migration_ops_enabled()
     async with _sweep_lock:
         settled = 0
         after = None
@@ -1108,6 +1114,11 @@ async def settle_refund_debts(page_size: int = 200) -> int:
                 break
             for op in page:
                 try:
+                    if not gate_on and is_migration_op_kind(op.get("kind")):
+                        # Migration gate OFF: minigame_refund-долги
+                        # не досчитываются — обязательство сохраняется
+                        # до явного разрешения владельца.
+                        continue
                     remaining = await purchase_ops_store.settle_pending_refund(op)
                     if remaining <= 0 and op.get("status") == "unknown":
                         await purchase_ops_store.set_status(
@@ -1156,6 +1167,12 @@ async def recover_pending(bot=None) -> int:
 
     Вызывается из bot.on_ready. Возвращает число обработанных.
     """
+    from services.migration_gate import (
+        is_migration_op_kind,
+        migration_ops_enabled,
+    )
+
+    gate_on = await migration_ops_enabled()
     ops = await purchase_ops_store.pending()
     resolved = 0
     for op in ops:
@@ -1192,6 +1209,11 @@ async def recover_pending(bot=None) -> int:
                 if kind == "nickname":
                     # Свой контур восстановления — не трогаем.
                     continue
+                if is_migration_op_kind(kind) and not gate_on:
+                    # Migration gate OFF: операции вида
+                    # minigame_refund не сеттлятся автоматически —
+                    # обязательство сохраняется до явного разрешения.
+                    continue
                 # settle вернёт 0 когда обе задолженности погашены;
                 # тогда unknown → refunded (см. settle_refund_debts).
                 remaining = await purchase_ops_store.settle_pending_refund(op)
@@ -1219,7 +1241,11 @@ async def recover_pending(bot=None) -> int:
                 elif kind in _REMOVED_OP_KINDS:
                     # Drain удалённых систем: read-only проверка
                     # факта выдачи, затем done/refund.
-                    await _recover_removed_op(op)
+                    # P0 migration gate: при выключенном флаге
+                    # операция остаётся charged — обязательство
+                    # сохранено для миграционного отчёта.
+                    if gate_on:
+                        await _recover_removed_op(op)
                 else:
                     # Неизвестный kind — не трогаем, оставляем
                     # charged для ручного разбора.

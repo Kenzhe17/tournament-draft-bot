@@ -98,6 +98,21 @@ _reg(key="feature.info_panel_enabled", type="bool", default=False,
      description="Информационные панели (Experience 4.0, Session 07)")
 
 # ------------------------------------------------------------------
+# Social Experience 5.0 — migration gate (P0, fail-closed).
+# Разрешает ОДНОРАЗОВЫЕ миграционные операции: drain сессий
+# удалённых мини-игр, recovery pet/egg/wardrobe-операций,
+# migration settlements (minigame_refund), компенсации.
+# Обычный recovery сохранённых функций от флага НЕ зависит.
+# Включение — только явным решением владельца (Control Center /
+# settings.manage) или env MIGRATION_OPERATIONS_ENABLED=1 для
+# изолированного ops-запуска. Default OFF.
+# ------------------------------------------------------------------
+_reg(key="migration.operations_enabled", type="bool", default=False,
+     module="migration", scope="global", permission="settings.manage",
+     description="Migration gate: одноразовые миграционные операции "
+                 "Social Experience 5.0 (default OFF, fail-closed)")
+
+# ------------------------------------------------------------------
 # ELO / Skill Rating — зеркало utils/elo_config.py::ELO_CONFIG.
 # Применяется к новым расчётам; завершённые матчи не пересчитываются.
 # ------------------------------------------------------------------

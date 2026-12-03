@@ -72,7 +72,10 @@ def pg_uri(tmp_path_factory):
 
 
 @pytest_asyncio.fixture
-async def pool(pg_uri):
+async def pool(pg_uri, monkeypatch):
+    # Drain — migration-операция: тесты миграционного drain
+    # явно включают gate (default OFF, fail-closed).
+    monkeypatch.setenv("MIGRATION_OPERATIONS_ENABLED", "1")
     p = await asyncpg.create_pool(pg_uri, min_size=1, max_size=4)
     async with p.acquire() as conn:
         await conn.execute(SCHEMA_DDL)
@@ -153,22 +156,27 @@ async def test_drain_active_refunds_both_and_is_idempotent(pool):
 
 
 @pytest.mark.asyncio
-async def test_drain_completed_unpaid_payout(pool):
-    """completed + payout_processed=FALSE: winnings выплачиваются,
-    bets НЕ возвращаются повторно."""
+async def test_drain_completed_unpaid_payout_held_for_review(pool):
+    """P0 §3: completed + payout_processed=FALSE — ambiguous.
+
+    Legacy process_payout начислял монеты ДО установки флага:
+    crash между ними неотличим от «не выплачено». Авто-выплата
+    запрещена — обязательство сохраняется для manual review,
+    баланс и payout_processed не меняются."""
     await _set_balance(pool, U1, 0)
-    # completed: обе ставки уже разыграны, winner получил 0.
     await _add_session(pool, "s_done", "completed", b1=100,
                        p2=U2, b2=100, winner=U1, winnings=180,
                        paid=False)
     n = await drain_blocked_minigame_sessions()
-    assert n == 1
-    # Только winnings, без возврата ставок.
-    assert await _balance(pool, U1) == 180
+    assert n == 0
+    # Никаких начислений: ни winnings, ни возврата ставок.
+    assert await _balance(pool, U1) == 0
+    assert await _balance(pool, U2) == 0
     row = await pool.fetchrow(
-        "SELECT payout_processed FROM minigame_sessions "
+        "SELECT status, payout_processed FROM minigame_sessions "
         "WHERE session_id='s_done'")
-    assert row["payout_processed"] is True
+    assert row["status"] == "completed"
+    assert row["payout_processed"] is False
 
 
 @pytest.mark.asyncio

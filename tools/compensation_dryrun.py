@@ -265,6 +265,19 @@ async def pg_report() -> dict:
                                      'refund_pending','completed')
                     GROUP BY game_id, status
                 """))
+                out["minigame_ambiguous_payouts"] = (
+                    _result(UNAVAILABLE, None,
+                            f"schema broken: {broken}")
+                    if "minigame_sessions" in broken else await _q(
+                        conn, "minigame_ambiguous_payouts", """
+                    SELECT session_id, game_id, guild_id,
+                           player1_id, player2_id, winner_id,
+                           winnings, completed_at
+                    FROM minigame_sessions
+                    WHERE status = 'completed'
+                      AND payout_processed = FALSE
+                    ORDER BY completed_at
+                """))
                 if {"moderation_cases", "moderation_reports",
                         "moderation_appeals"} & set(broken):
                     out["moderation_counts"] = _result(
@@ -371,7 +384,8 @@ def summarize(rep: dict) -> None:
     for key in ("pets", "pet_invites_pending", "removed_inventory",
                 "purchase_history", "all_pending_ops", "pet_safe_items",
                 "mm_queues", "ready_checks_open",
-                "minigame_sessions_open", "moderation_counts",
+                "minigame_sessions_open", "minigame_ambiguous_payouts",
+                "moderation_counts",
                 "event_obligations"):
         if key in rep:
             line(key, rep[key])

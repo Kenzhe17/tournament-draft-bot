@@ -435,24 +435,6 @@ async def _refund_minigame_bet(
     return left
 
 
-async def _settle_completed_session(session_id: str, row) -> bool:
-    """Выплата winnings завершённой сессии заблокированной игры.
-
-    payout_processed=FALSE означает, что победитель не получил
-    выигрыш (крэш между complete и process_payout). Выплата —
-    через тот же durable-механизм, идемпотентно. True — выплачено
-    полностью, можно закрывать; False — остался pending."""
-    gid = row["guild_id"]
-    winner = row["winner_id"]
-    winnings = int(row["winnings"] or 0)
-    if not winner or winnings <= 0:
-        return True
-    pending = await _refund_minigame_bet(
-        gid, winner, winnings, f"{session_id}:win"
-    )
-    return pending == 0
-
-
 async def drain_blocked_minigame_sessions() -> int:
     """Погасить сессии игр, которые нельзя запустить.
 
@@ -460,15 +442,25 @@ async def drain_blocked_minigame_sessions() -> int:
     - Ставка считается списанной только если сессия дошла до
       соответствующего статуса: 'waiting' — списан только
       player1_bet; 'active' — обе ставки. 'completed' с
-      payout_processed=FALSE — выплачиваем winnings победителю.
-    - Возвраты/выплаты — durable shop_operations (kind
+      payout_processed=FALSE — AMBIGUOUS: авто-выплата запрещена,
+      сессия остаётся для manual review (см. §3 gate).
+    - Возвраты ставок — durable shop_operations (kind
       minigame_refund), идемпотентны, MAX_BALANCE-остаток уходит в
       refund_pending и досчитывается settle_refund_debts.
     - Сессия закрывается ('cancelled') только когда все долги
       погашены; иначе 'refund_pending' — следующий запуск повторит.
     - Concurrent recovery безопасен: UPDATE гардится статусом,
       гранты идемпотентны по детерминированным ключам.
+
+    P0 migration gate: функция сама проверяет флаг — вызов
+    возможен только из доверенного кода, но fail-closed guard
+    защищает от обхода через ручные callbacks/скрипты.
     """
+    from services.migration_gate import migration_ops_enabled
+
+    if not await migration_ops_enabled():
+        logger.info("minigame drain: migration gate OFF — no-op")
+        return 0
     store = minigame_store
     if not getattr(store, "_use_db", False):
         return 0
@@ -481,6 +473,7 @@ async def drain_blocked_minigame_sessions() -> int:
             "'completed')"
         )
     drained = 0
+    ambiguous = 0
     for row in rows:
         session_id = row["session_id"]
         status = row["status"]
@@ -493,17 +486,22 @@ async def drain_blocked_minigame_sessions() -> int:
         gid = row["guild_id"]
 
         if status == "completed":
-            # Уже завершённая сессия: нужен только payout.
-            if row["payout_processed"]:
-                continue
-            if await _settle_completed_session(session_id, row):
-                async with pool.acquire() as conn:
-                    await conn.execute(
-                        "UPDATE minigame_sessions SET "
-                        "payout_processed = TRUE WHERE session_id = $1",
-                        session_id,
-                    )
-                drained += 1
+            # payout_processed=FALSE НЕ доказывает отсутствие
+            # выплаты: legacy process_payout начислял монеты ДО
+            # установки флага — crash между ними оставляет
+            # ambiguous-операцию. Авто-выплата запрещена (P0):
+            # обязательство сохраняется, сессия попадает в
+            # migration review report (compensation_dryrun →
+            # minigame_ambiguous_payouts). Ручное решение —
+            # за владельцем после проверки балансовых следов.
+            if not row["payout_processed"]:
+                ambiguous += 1
+                logger.warning(
+                    "minigame drain: session %s completed with "
+                    "payout_processed=FALSE — ambiguous legacy "
+                    "settlement, manual review required",
+                    session_id,
+                )
             continue
 
         # waiting/active/refund_pending: возврат списанных ставок.
@@ -547,4 +545,12 @@ async def drain_blocked_minigame_sessions() -> int:
             )
     if drained:
         logger.info("minigame drain: %d blocked sessions refunded", drained)
+    if ambiguous:
+        logger.warning(
+            "minigame drain: %d completed sessions have ambiguous "
+            "payout state (payout_processed=FALSE) — held for "
+            "manual review, see compensation_dryrun "
+            "minigame_ambiguous_payouts",
+            ambiguous,
+        )
     return drained

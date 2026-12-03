@@ -530,6 +530,7 @@ async def test_old_inventory_preserved(env):
 @pytest.mark.asyncio
 async def test_removed_pet_op_drains_to_refund(env, monkeypatch):
     """SESSION 10: charged pet-op без питомца → идемпотентный refund."""
+    monkeypatch.setenv("MIGRATION_OPERATIONS_ENABLED", "1")
     async def _no_pet(u, pet_type, since):
         return False
     monkeypatch.setattr(svc, "_pet_grant_confirmed", _no_pet)
@@ -550,6 +551,7 @@ async def test_removed_pet_op_drains_to_refund(env, monkeypatch):
 @pytest.mark.asyncio
 async def test_removed_pet_op_granted_stays_done(env, monkeypatch):
     """charged pet-op + питомец подтверждён → done, без refund."""
+    monkeypatch.setenv("MIGRATION_OPERATIONS_ENABLED", "1")
     async def _has_pet(u, pet_type, since):
         return True
     monkeypatch.setattr(svc, "_pet_grant_confirmed", _has_pet)
