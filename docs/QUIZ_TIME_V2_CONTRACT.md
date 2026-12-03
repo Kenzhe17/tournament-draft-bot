@@ -504,10 +504,19 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
       excluded с причиной, пул не загрязняется.
 - [ ] **PostgreSQL concurrency**: session→round lock ordering,
       pin/repin vs round start, publish claim races.
+- [ ] **Joint publication pipeline test (03+04+06)**: реальный
+      прогон intent → CAS claim → Discord send → per-message
+      receipt → confirmation → recovery на одном SHA — не сумма
+      модульных тестов.
+- [ ] **Joint Answer Engine ↔ AutoMod test (04+05)**: equivalence
+      принятия ответов и channel isolation (ноль влияния на
+      другие каналы) на реальном gate.
 - [ ] **CI 4/4** на итоговом integration SHA (python-and-postgres,
       panel-build, docker-smoke, docker-build).
 - [ ] **Agent 07 E2E** на staging: реальный preview, feature-flag
       routing, smoke в Discord.
+- [ ] **Финальный integration audit** — один SHA, все worktrees
+      чисты, ownership files проверен, нет foreign changes.
 
 ## 12. Final scope ratification (owner, действует поверх всего выше)
 
