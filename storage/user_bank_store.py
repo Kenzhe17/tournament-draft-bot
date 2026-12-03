@@ -1,4 +1,11 @@
-"""Хранилище баланса банковского сейфа пользователей."""
+"""Хранилище баланса банковского сейфа пользователей.
+
+Ledger 1.0: все DB-мутации выполняются в одной транзакции с
+SELECT ... FOR UPDATE и пишут строку economy_ledger (account='bank')
+в той же транзакции — read-modify-write гонки исключены, журнал и
+баланс коммитятся атомарно. JSON-fallback (single-process dev)
+остаётся без журнала.
+"""
 
 import os
 import json
@@ -8,6 +15,7 @@ from typing import Optional
 from config import DATA_DIR
 from storage.db import get_pool
 from storage.json_atomic import atomic_write_json
+from storage import economy_ledger as el
 
 
 class UserBankStore:
@@ -53,33 +61,121 @@ class UserBankStore:
             key = self._get_key(guild_id, user_id)
             return self._data.get(key, 0)
 
-    async def set_bank_balance(self, guild_id: int, user_id: int, balance: int) -> None:
-        """Установить баланс в сейфе."""
+    async def set_bank_balance(
+        self, guild_id: int, user_id: int, balance: int, *,
+        ledger: Optional[dict] = None,
+    ) -> None:
+        """Установить баланс в сейфе (tx + FOR UPDATE + ledger)."""
         if self._db_mode:
             pool = await get_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
-                    """
-                    INSERT INTO user_bank (guild_id, user_id, bank_balance)
-                    VALUES ($1, $2, $3)
-                    ON CONFLICT (guild_id, user_id) DO UPDATE SET bank_balance = $3
-                    """,
-                    guild_id, user_id, balance
-                )
+                async with conn.transaction():
+                    row = await conn.fetchrow(
+                        "SELECT bank_balance FROM user_bank"
+                        " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
+                        guild_id, user_id)
+                    before = int(row["bank_balance"]) if row else 0
+                    await conn.execute(
+                        """
+                        INSERT INTO user_bank (guild_id, user_id, bank_balance)
+                        VALUES ($1, $2, $3)
+                        ON CONFLICT (guild_id, user_id) DO UPDATE SET bank_balance = $3
+                        """,
+                        guild_id, user_id, balance
+                    )
+                    if balance != before:
+                        spec = dict(ledger or {})
+                        spec.setdefault("operation_id", el.new_operation_id())
+                        spec.setdefault("op_type", "adjust")
+                        spec.setdefault("source", "user_bank_store.set")
+                        await el.record(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="bank", amount=balance - before,
+                            balance_before=before, balance_after=balance,
+                            **spec)
         else:
             key = self._get_key(guild_id, user_id)
             self._data[key] = balance
             self._save_to_file()
 
-    async def add_to_bank(self, guild_id: int, user_id: int, amount: int) -> None:
-        """Добавить монеты в сейф."""
+    async def add_to_bank(
+        self, guild_id: int, user_id: int, amount: int, *,
+        ledger: Optional[dict] = None,
+    ) -> int:
+        """Добавить монеты в сейф. Возвращает новый баланс."""
+        if self._db_mode:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    row = await conn.fetchrow(
+                        "SELECT bank_balance FROM user_bank"
+                        " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
+                        guild_id, user_id)
+                    before = int(row["bank_balance"]) if row else 0
+                    after = before + amount
+                    await conn.execute(
+                        """
+                        INSERT INTO user_bank (guild_id, user_id, bank_balance)
+                        VALUES ($1, $2, $3)
+                        ON CONFLICT (guild_id, user_id) DO UPDATE SET bank_balance = $3
+                        """,
+                        guild_id, user_id, after
+                    )
+                    if amount:
+                        spec = dict(ledger or {})
+                        spec.setdefault("operation_id", el.new_operation_id())
+                        spec.setdefault("op_type", "adjust")
+                        spec.setdefault("source", "user_bank_store.add")
+                        await el.record(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="bank", amount=amount,
+                            balance_before=before, balance_after=after,
+                            **spec)
+                    return after
         current = await self.get_bank_balance(guild_id, user_id)
-        await self.set_bank_balance(guild_id, user_id, current + amount)
+        new = current + amount
+        await self.set_bank_balance(guild_id, user_id, new)
+        return new
 
-    async def subtract_from_bank(self, guild_id: int, user_id: int, amount: int) -> None:
-        """Вычесть монеты из сейфа."""
+    async def subtract_from_bank(
+        self, guild_id: int, user_id: int, amount: int, *,
+        ledger: Optional[dict] = None,
+    ) -> int:
+        """Вычесть монеты из сейфа. Возвращает новый баланс."""
+        if self._db_mode:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    row = await conn.fetchrow(
+                        "SELECT bank_balance FROM user_bank"
+                        " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
+                        guild_id, user_id)
+                    before = int(row["bank_balance"]) if row else 0
+                    after = max(0, before - amount)
+                    await conn.execute(
+                        """
+                        INSERT INTO user_bank (guild_id, user_id, bank_balance)
+                        VALUES ($1, $2, $3)
+                        ON CONFLICT (guild_id, user_id) DO UPDATE SET bank_balance = $3
+                        """,
+                        guild_id, user_id, after
+                    )
+                    delta = after - before
+                    if delta:
+                        spec = dict(ledger or {})
+                        spec.setdefault("operation_id", el.new_operation_id())
+                        spec.setdefault("op_type", "adjust")
+                        spec.setdefault("source", "user_bank_store.sub")
+                        await el.record(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="bank", amount=delta,
+                            balance_before=before, balance_after=after,
+                            **spec)
+                    return after
         current = await self.get_bank_balance(guild_id, user_id)
-        await self.set_bank_balance(guild_id, user_id, max(0, current - amount))
+        new = max(0, current - amount)
+        await self.set_bank_balance(guild_id, user_id, new)
+        return new
 
 
 # Глобальный экземпляр хранилища

@@ -93,6 +93,8 @@ class FakeConn:
             db.settlements[params[0]] = {
                 "guild_id": params[1], "payouts": json.loads(params[6]),
             }
+        elif "economy_ledger" in s:
+            return "OK"
         else:
             raise AssertionError(f"unexpected execute: {s[:100]}")
         return "OK"
@@ -111,6 +113,8 @@ class FakeConn:
             return None
         if "FROM match_odds" in s:
             return db.odds.get(params[0])
+        if "economy_ledger" in s:
+            return {"entry_id": 1}
         raise AssertionError(f"unexpected fetchrow: {s[:100]}")
 
     async def fetch(self, sql: str, *params):

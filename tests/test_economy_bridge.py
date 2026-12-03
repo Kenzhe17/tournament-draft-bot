@@ -88,6 +88,8 @@ class FakeConn:
         if "UPDATE arcade_escrow SET state = 'refunded'" in s:
             self.db.escrows[args[0]]["state"] = "refunded"
             return "UPDATE 1"
+        if "economy_ledger" in s:
+            return "OK"
         raise AssertionError("unexpected execute: " + s[:80])
 
     async def fetchrow(self, sql: str, *args):
@@ -103,6 +105,8 @@ class FakeConn:
         if "FROM user_balance" in s:
             balance = self.db.balances.get((args[0], args[1]))
             return {"balance": balance} if balance is not None else None
+        if "economy_ledger" in s:
+            return {"entry_id": 1}
         raise AssertionError("unexpected fetchrow: " + s[:80])
 
     async def fetch(self, sql: str, *args):

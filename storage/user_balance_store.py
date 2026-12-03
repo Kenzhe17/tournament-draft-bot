@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -126,6 +127,26 @@ class DecayTracker:
 
 decay_tracker = DecayTracker()
 
+
+async def _journal(conn, *, guild_id, user_id, account, amount,
+                   before, after, method, ledger):
+    """Append economy_ledger row inside the caller's transaction.
+
+    `ledger` — optional caller-supplied spec (operation_id, op_type,
+    source, entity_id, actor_id, reason, tx_id, metadata). Defaults:
+    fresh operation_id (non-retryable one-shot) + op_type='adjust'.
+    """
+    from storage import economy_ledger as el
+    spec = dict(ledger or {})
+    spec.setdefault("operation_id", el.new_operation_id())
+    spec.setdefault("op_type", "adjust")
+    spec.setdefault("source", f"user_balance_store.{method}")
+    await el.record(
+        conn, guild_id=guild_id, user_id=user_id, account=account,
+        amount=amount, balance_before=before, balance_after=after,
+        **spec)
+
+
 # DB-backed decay marks: INSERT внутри той же транзакции, что и
 # изменение баланса → откат откатывает и отметку (нет «пропущенного»
 # decay из-за rollback), а UNIQUE(guild,user,day) делает decay
@@ -217,11 +238,22 @@ class UserBalanceStore:
         if marked is None:
             return balance
         decay_amount = int(balance * DECAY_PERCENT)
+        before = balance
         balance -= decay_amount
         await conn.execute(
             "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
             balance, guild_id, user_id
         )
+        await _journal(
+            conn, guild_id=guild_id, user_id=user_id, account="wallet",
+            amount=-decay_amount, before=before, after=balance,
+            method="_apply_decay",
+            ledger={
+                "operation_id":
+                    f"decay:{guild_id}:{user_id}:{date.today().isoformat()}",
+                "op_type": "decay",
+                "reason": "daily decay",
+            })
         return balance
 
     async def get_balance(self, guild_id: int, user_id: int) -> int:
@@ -254,7 +286,8 @@ class UserBalanceStore:
 
             return balance
 
-    async def add_balance(self, guild_id: int, user_id: int, amount: int) -> int:
+    async def add_balance(self, guild_id: int, user_id: int, amount: int,
+                          *, ledger: dict | None = None) -> int:
         """Add coins to user balance. Returns new balance."""
         if amount < 0:
             raise ValueError("Amount must be positive")
@@ -283,6 +316,12 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         new_balance, guild_id, user_id
                     )
+                    if add:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=add, before=balance,
+                            after=new_balance, method="add_balance",
+                            ledger=ledger)
                     return new_balance
         else:
             if key not in self._balances:
@@ -291,7 +330,8 @@ class UserBalanceStore:
             self.save()
             return self._balances[key]
 
-    async def deduct_balance(self, guild_id: int, user_id: int, amount: int) -> int:
+    async def deduct_balance(self, guild_id: int, user_id: int, amount: int,
+                             *, ledger: dict | None = None) -> int:
         """Списать монеты (админ-операции). Пол не ниже 0.
 
         Возвращает фактически списанную сумму. Транзакция с
@@ -320,6 +360,12 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         balance - taken, guild_id, user_id
                     )
+                    if taken:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=-taken, before=balance,
+                            after=balance - taken, method="deduct_balance",
+                            ledger=ledger)
                     return taken
         else:
             if key not in self._balances:
@@ -401,6 +447,18 @@ class UserBalanceStore:
                         "UPDATE admin_finance_ops SET applied=$2,"
                         " new_balance=$3 WHERE op_id=$1",
                         op_id, applied, new_balance)
+                    if applied:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=applied,
+                            before=balance, after=new_balance,
+                            method="admin_adjust",
+                            ledger={
+                                "operation_id": f"adminadj:{op_id}",
+                                "op_type": "adjust",
+                                "actor_id": actor_id,
+                                "reason": reason,
+                            })
                     return {"status": "applied", "applied": applied,
                             "new_balance": new_balance}
         # non-DB fallback: in-memory + файл ops не поддерживается —
@@ -498,6 +556,17 @@ class UserBalanceStore:
                         "WHERE match_id = $2 AND user_id = $3",
                         add, match_id, user_id,
                     )
+                    if add:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=add, before=balance,
+                            after=balance + add, method="add_balance_once",
+                            ledger={
+                                "operation_id":
+                                    f"matchgrant:{match_id}:{user_id}",
+                                "op_type": "grant",
+                                "entity_id": match_id,
+                            })
                     return add
 
         # JSON-режим: PG нет — фолбэк на обычное начисление
@@ -505,7 +574,8 @@ class UserBalanceStore:
         await self.add_balance(guild_id, user_id, amount)
         return amount
 
-    async def subtract_balance(self, guild_id: int, user_id: int, amount: int) -> int:
+    async def subtract_balance(self, guild_id: int, user_id: int, amount: int,
+                               *, ledger: dict | None = None) -> int:
         """Subtract coins from user balance. Returns new balance.
 
         Проверка достаточности и списание выполняются атомарно
@@ -537,6 +607,11 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         new_balance, guild_id, user_id
                     )
+                    await _journal(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        account="wallet", amount=-amount, before=balance,
+                        after=new_balance, method="subtract_balance",
+                        ledger=ledger)
                     return new_balance
         else:
             if key not in self._balances:
@@ -555,7 +630,8 @@ class UserBalanceStore:
             self.save()
             return self._balances[key]
 
-    async def set_balance(self, guild_id: int, user_id: int, balance: int) -> int:
+    async def set_balance(self, guild_id: int, user_id: int, balance: int,
+                          *, ledger: dict | None = None) -> int:
         """Set user balance to specific value."""
         if balance < 0:
             raise ValueError("Balance cannot be negative")
@@ -577,10 +653,11 @@ class UserBalanceStore:
                 # раздача. Row-lock на user_balance сериализует с
                 # blackjack debit/credit: новый bet не может
                 # закоммититься, пока мы держим блокировку.
-                await conn.fetchrow(
+                bal_row = await conn.fetchrow(
                     "SELECT balance FROM user_balance "
                     "WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
                     guild_id, user_id)
+                before = int(bal_row["balance"])
                 obligation = await _payout_obligation(
                     conn, guild_id, user_id)
                 if balance + obligation > HARD_BALANCE_LIMIT:
@@ -595,13 +672,19 @@ class UserBalanceStore:
                     """,
                     guild_id, user_id, balance
                 )
+                if balance != before:
+                    await _journal(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        account="wallet", amount=balance - before,
+                        before=before, after=balance,
+                        method="set_balance", ledger=ledger)
                 return balance
         else:
             self._balances[key] = balance
             self.save()
             return balance
 
-    async def transfer_balance(self, from_guild: int, from_user: int, to_guild: int, to_user: int, amount: int, fee_percent: float = 0.1) -> dict:
+    async def transfer_balance(self, from_guild: int, from_user: int, to_guild: int, to_user: int, amount: int, fee_percent: float = 0.1, *, ledger: dict | None = None) -> dict:
         """Transfer coins from one user to another with fee.
         
         Args:
@@ -635,6 +718,7 @@ class UserBalanceStore:
             # FOR UPDATE — списание и начисление либо обе, либо ни одной.
             from storage.db import get_pool
             pool = await get_pool()
+            tx_id = (ledger or {}).get("tx_id") or f"tx:{uuid.uuid4().hex}"
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await self._ensure_row(conn, from_guild, from_user)
@@ -653,6 +737,14 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         sender_balance - total, from_guild, from_user
                     )
+                    await _journal(
+                        conn, guild_id=from_guild, user_id=from_user,
+                        account="wallet", amount=-total,
+                        before=sender_balance, after=sender_balance - total,
+                        method="transfer_balance",
+                        ledger={**(ledger or {}), "tx_id": tx_id,
+                                "op_type": "transfer",
+                                "entity_id": f"{to_guild}:{to_user}"})
 
                     await self._ensure_row(conn, to_guild, to_user)
                     row = await conn.fetchrow(
@@ -687,6 +779,16 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         receiver_new, to_guild, to_user
                     )
+                    credited = receiver_new - receiver_balance
+                    if credited:
+                        await _journal(
+                            conn, guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=credited,
+                            before=receiver_balance, after=receiver_new,
+                            method="transfer_balance",
+                            ledger={**(ledger or {}), "tx_id": tx_id,
+                                    "op_type": "transfer",
+                                    "entity_id": f"{from_guild}:{from_user}"})
 
                     return {
                         'amount': amount,
@@ -716,16 +818,28 @@ class UserBalanceStore:
             'to_balance': receiver_new_balance
         }
 
-    async def reset_user(self, guild_id: int, user_id: int) -> None:
+    async def reset_user(self, guild_id: int, user_id: int,
+                         *, ledger: dict | None = None) -> None:
         """Reset user balance to default (100 coins)."""
         if self._use_db:
             from storage.db import get_pool
             pool = await get_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
-                    "DELETE FROM user_balance WHERE guild_id = $1 AND user_id = $2",
-                    guild_id, user_id
-                )
+                async with conn.transaction():
+                    row = await conn.fetchrow(
+                        "SELECT balance FROM user_balance"
+                        " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
+                        guild_id, user_id)
+                    before = int(row["balance"]) if row else 0
+                    await conn.execute(
+                        "DELETE FROM user_balance WHERE guild_id = $1 AND user_id = $2",
+                        guild_id, user_id
+                    )
+                    await _journal(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        account="wallet", amount=-before, before=before,
+                        after=0, method="reset_user",
+                        ledger={**(ledger or {}), "op_type": "reset"})
         else:
             key = f"{guild_id}:{user_id}"
             if key in self._balances:
