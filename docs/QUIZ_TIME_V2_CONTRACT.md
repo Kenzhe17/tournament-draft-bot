@@ -455,3 +455,53 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
 - [x] CI зелёный (pytest, включая pgserver PG-тесты — 3160 passed,
       7 skipped на foundation SHA).
 - [ ] Smoke в Discord — **не заявляем** до реального прогона Agent 07.
+
+## 10. Question compatibility matrix (обязательный deliverable)
+
+**Совместный артефакт Agents 01 (Importer) + 04 (Engine)**, публикуется
+в PR-описании или `docs/` до открытия финальных PR. По каждому типу
+вопроса SIQ:
+
+| Поле | Содержание |
+|---|---|
+| исходный тип SIQ | сырое имя типа/атрибута из пакета |
+| способ определения | как importer классифицирует (scenario/atom/params) |
+| обязательные поля | что должно присутствовать для playable |
+| поддерживаемые форматы медиа | image/audio/video/html-допустимость |
+| способ воспроизведения | phases/items/parallel_group/placement |
+| приём и проверка ответа | AnswerSpec.kind + правила Engine |
+| раскрытие ответа | answer_display_text / reveal-only |
+| причины отклонения | стабильные коды `UnsupportedScenario.reason` |
+
+Классификация: **SUPPORTED / UNSUPPORTED / INVALID**.
+Неподдерживаемые и некорректные вопросы **не попадают в игровой
+пул** (`status=excluded|unsupported` + `exclude_reason`). Запрещено:
+молча преобразовывать в другой тип вопроса, угадывать правильный
+ответ, терять медиаэлементы без compat-issue. Новые игровые механики
+на этом этапе не добавляются.
+
+## 11. Integration gate (финальная проверка перед merge)
+
+Зелёные agent PR по отдельности **не являются** доказательством
+работоспособности системы. Integration принимается только при:
+
+- [ ] **Contract baseline**: все agent-ветки содержат минимум
+      `519c1b38` (или новее) — merge/rebase до финальных PR.
+- [ ] **Ownership**: ни один файл не изменён двумя агентами
+      (`recovery.py`=06, `guard_recovery.py`=05 и т.д.).
+- [ ] **Сериализация**: IR↔store JSONB round-trip идентичен
+      (`ir_package_to_dict`/`from_dict`, asdict-совместимость).
+- [ ] **Сквозной тест** Import → Validate → Prepare → Render →
+      Answer → Reveal → Close на реальном пакете.
+- [ ] **Restart recovery**: kill между publish-шагами →
+      reconciliation без дублей и без lost receipts (§5.1).
+- [ ] **Partial Discord send**: multi-message шаг, часть сообщений
+      ушла → per-message receipts + safe abort path.
+- [ ] **Unknown/unsupported types**: вопросы вне matrix →
+      excluded с причиной, пул не загрязняется.
+- [ ] **PostgreSQL concurrency**: session→round lock ordering,
+      pin/repin vs round start, publish claim races.
+- [ ] **CI 4/4** на итоговом integration SHA (python-and-postgres,
+      panel-build, docker-smoke, docker-build).
+- [ ] **Agent 07 E2E** на staging: реальный preview, feature-flag
+      routing, smoke в Discord.
