@@ -477,8 +477,7 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
 уровнями совместимости и каноническими reason codes — §12.2/§12.3.
 Матрица обязана включать version-specific default mappings
 механик `simple`/`forAll` (§12.1). Неподдерживаемые и некорректные
-вопросы **не попадают в игровой
-пул** (`status=excluded|unsupported` + `exclude_reason`). Запрещено:
+вопросы **не попадают в игровой пул** (`status=excluded|unsupported` + `exclude_reason`). Запрещено:
 молча преобразовывать в другой тип вопроса, угадывать правильный
 ответ, терять медиаэлементы без compat-issue. Новые игровые механики
 на этом этапе не добавляются.
@@ -489,7 +488,8 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
 работоспособности системы. Integration принимается только при:
 
 - [ ] **Contract baseline**: все agent-ветки содержат минимум
-      `519c1b38` (или новее) — merge/rebase до финальных PR.
+      `9261cd20` (final scope ratification) — merge/rebase до
+      финальных PR.
 - [ ] **Ownership**: ни один файл не изменён двумя агентами
       (`recovery.py`=06, `guard_recovery.py`=05 и т.д.).
 - [ ] **Сериализация**: IR↔store JSONB round-trip идентичен
