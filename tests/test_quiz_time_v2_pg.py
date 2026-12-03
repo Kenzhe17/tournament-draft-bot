@@ -3,6 +3,7 @@ revisions, idempotent reimport, session pin, playback progress."""
 from __future__ import annotations
 
 import contextlib
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -60,7 +61,7 @@ async def stores(pg_uri):
         await pool.close()
 
 
-def _pack():
+def _pack(sha: str = "v2sha", name: str = "V2 Pack"):
     q = SimpleNamespace(
         ordinal=1, round_name="R", theme_name="T", question_type="text",
         text="2+2?", right_answers=["4"], wrong_answers=["5"],
@@ -68,10 +69,10 @@ def _pack():
         media=[], fingerprint="fp1", image_phash=None,
         status="active", exclude_reason=None)
     return SimpleNamespace(
-        name="V2 Pack", version=5, package_id="v2pkg", language="ru",
+        name=name, version=5, package_id="v2pkg", language="ru",
         difficulty=None, publisher="", restriction="", date="",
         authors=[], sources=[], comments="", tags=[],
-        questions=[q], media_files={}, zip_sha256="v2sha", zip_size=1,
+        questions=[q], media_files={}, zip_sha256=sha, zip_size=1,
         warnings=[])
 
 
@@ -137,25 +138,40 @@ async def test_revision_lifecycle_and_idempotent_reimport(stores):
     assert assets[0]["status"] == "stored"
     assert assets[0]["sha256"] == "ab" * 32
 
-    # Повторный reimport того же digest — идемпотентно, новой ревизии нет.
+    # Повторный reimport того же digest тем же parser — идемпотентно.
     r2 = await v2.create_revision(
         pack_id=pack_id, ir=_ir(), source_digest="d" * 64)
     assert r2["created"] is False
     assert r2["revision"]["id"] == rev["id"]
 
-    # Новый digest → revision 2, revision 1 нетронут (immutable).
+    # Новый parser_version для того же digest — осознанная новая
+    # ревизия, история не удаляется.
+    r2b = await v2.create_revision(
+        pack_id=pack_id, ir=_ir(), source_digest="d" * 64,
+        parser_version="siq-importer/2")
+    assert r2b["created"] is True
+    assert r2b["revision"]["revision"] == 2
+    assert r2b["revision"]["parser_version"] == "siq-importer/2"
+    # Тот же parser_version повторно — снова идемпотентно.
+    r2c = await v2.create_revision(
+        pack_id=pack_id, ir=_ir(), source_digest="d" * 64,
+        parser_version="siq-importer/2")
+    assert r2c["created"] is False
+    assert r2c["revision"]["id"] == r2b["revision"]["id"]
+
+    # Новый digest → revision 3, старые ревизии нетронуты (immutable).
     r3 = await v2.create_revision(
         pack_id=pack_id, ir=_ir("e" * 64), source_digest="e" * 64)
     assert r3["created"] is True
-    assert r3["revision"]["revision"] == 2
+    assert r3["revision"]["revision"] == 3
     assert r3["revision"]["id"] != rev["id"]
 
     got = await v2.get_revision(rev["id"])
     assert got is not None and got["revision"] == 1
     latest = await v2.latest_revision(pack_id)
-    assert latest["revision"] == 2
+    assert latest["revision"] == 3
     revs = await v2.list_revisions(pack_id)
-    assert [r["revision"] for r in revs] == [2, 1]
+    assert [r["revision"] for r in revs] == [3, 2, 1]
 
 
 @pytest.mark.asyncio
@@ -177,7 +193,7 @@ async def test_legacy_rows_untouched_and_question_stability(stores):
 
 
 @pytest.mark.asyncio
-async def test_session_pin_immutable_and_repin(stores):
+async def test_session_pin_immutable_multi_pack_and_repin(stores):
     legacy, v2 = stores
     pack_id = await legacy.import_pack(
         _pack(), guild_id=13, zip_path="v2c.zip", media_dir="m")
@@ -192,26 +208,55 @@ async def test_session_pin_immutable_and_repin(stores):
         config={}, pack_ids=[pack_id], topic_filter=[],
         question_count=1, prize_pool=0)
 
-    pinned = await v2.pin_session_revision(sid, r1["revision"]["id"])
+    pinned = await v2.pin_session_revision(
+        sid, pack_id, r1["revision"]["id"], actor_id=1)
     assert pinned == r1["revision"]["id"]
     # Идемпотентный повтор — тот же pin.
     assert await v2.pin_session_revision(
-        sid, r1["revision"]["id"]) == r1["revision"]["id"]
-    # Pin на другую ревизию — RevisionConflict (immutable).
+        sid, pack_id, r1["revision"]["id"]) == r1["revision"]["id"]
+    # Pin на другую ревизию того же pack — RevisionConflict (immutable).
     from services.quiz_time.v2.contracts import RevisionConflict
     with pytest.raises(RevisionConflict):
-        await v2.pin_session_revision(sid, r2["revision"]["id"])
-    # Admin rollback на старую ревизию того же pack — разрешён.
-    await v2.repin_session_revision(
-        sid, r2["revision"]["id"], actor_id=1)
-    assert await v2.session_revision(sid) == r2["revision"]["id"]
-    # Чужой pack_id — отказ.
+        await v2.pin_session_revision(
+            sid, pack_id, r2["revision"]["id"])
+    # Pack_id, не совпадающий с revision.pack_id — отказ.
     other_pack = await legacy.import_pack(
         _pack(), guild_id=99, zip_path="other.zip", media_dir="m")
     r_other = await v2.create_revision(
         pack_id=other_pack, ir=_ir("3" * 64), source_digest="3" * 64)
-    with pytest.raises(ValueError, match="pack_mismatch"):
-        await v2.repin_session_revision(sid, r_other["revision"]["id"])
+    with pytest.raises(RevisionConflict, match="pack_mismatch"):
+        await v2.pin_session_revision(sid, pack_id, r_other["revision"]["id"])
+
+    # Multi-pack: вторая pack того же guild — отдельный pin на сессию.
+    # Другой zip_sha256 → другая строка quiz_packs (UNIQUE guild+sha).
+    pack2 = await legacy.import_pack(
+        _pack(sha="v2sha-b", name="V2 Pack B"), guild_id=13,
+        zip_path="v2c2.zip", media_dir="m")
+    await legacy.set_pack_status(pack2, "approved")
+    # Расширяем pack_ids сессии (multi-pack mapping).
+    async with dbmod._pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE quiz_sessions SET pack_ids=$2::jsonb WHERE id=$1",
+            sid, json.dumps([pack_id, pack2]))
+    r_p2 = await v2.create_revision(pack_id=pack2, ir=_ir("4" * 64),
+                                    source_digest="4" * 64)
+    await v2.pin_session_revision(sid, pack2, r_p2["revision"]["id"])
+    revs = await v2.session_revisions(sid)
+    assert revs == {pack_id: r1["revision"]["id"],
+                    pack2: r_p2["revision"]["id"]}
+    # v2_revision_id — back-compat зеркало первой pin-ревизии.
+    assert await v2.session_revision(sid) is None  # multi-pack → ambiguous
+    assert await v2.session_revision(sid, pack_id) == r1["revision"]["id"]
+    assert await v2.session_revision(sid, pack2) == r_p2["revision"]["id"]
+
+    # Admin rollback на ревизию того же pack — разрешён per-pack.
+    await v2.repin_session_revision(
+        sid, pack_id, r2["revision"]["id"], actor_id=1)
+    assert await v2.session_revision(sid, pack_id) == r2["revision"]["id"]
+    # Pack вне pack_ids сессии — отказ.
+    with pytest.raises(ValueError, match="pack_not_in_session"):
+        await v2.repin_session_revision(
+            sid, other_pack, r_other["revision"]["id"], actor_id=1)
 
 
 @pytest.mark.asyncio
@@ -257,3 +302,57 @@ async def test_playback_progress_upsert(stores):
     assert pb2["phase_kind"] == "answer"
     # published_message_id сохраняется через COALESCE.
     assert pb2["published_message_id"] == 555
+
+
+@pytest.mark.asyncio
+async def test_publish_journal_durable_per_step(stores):
+    """Multi-message PublishReceipt → durable per-step journal:
+    одна строка на (session, round, phase, step), message_ids —
+    полный список; повторный record не затирает первый receipt."""
+    legacy, v2 = stores
+    pack_id = await legacy.import_pack(
+        _pack(), guild_id=15, zip_path="v2e.zip", media_dir="m")
+    rev = (await v2.create_revision(
+        pack_id=pack_id, ir=_ir("5" * 64), source_digest="5" * 64)
+    )["revision"]
+    sid = str(uuid4())
+    rid = str(uuid4())
+    await legacy.create_session(
+        session_id=sid, guild_id=15, channel_id=150, owner_id=15,
+        config={}, pack_ids=[pack_id], topic_filter=[],
+        question_count=1, prize_pool=0)
+    await legacy.create_round(round_id=rid, session_id=sid, seq=1,
+                              question_id=None)
+
+    # Шаг 0 QUESTION: два сообщения (text + attachment).
+    p1 = await v2.record_publish(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_kind="question", step_index=0,
+        idempotency_key="qt2:s:r:0:q:0:g1",
+        message_ids=[101, 102])
+    assert p1["created"] is True
+    assert p1["row"]["message_ids"] == [101, 102]
+
+    # Шаг 1 QUESTION (следующая подсказка) — отдельная строка.
+    p2 = await v2.record_publish(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_kind="question", step_index=1,
+        idempotency_key="qt2:s:r:0:q:1:g1",
+        message_ids=[103])
+    assert p2["created"] is True
+
+    # Повторная запись того же шага — НЕ дубль и НЕ перезапись:
+    # первый подтверждённый receipt сохраняется.
+    p1_retry = await v2.record_publish(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_kind="question", step_index=0,
+        idempotency_key="qt2:s:r:0:q:0:g1",
+        message_ids=[999])
+    assert p1_retry["created"] is False
+    assert p1_retry["row"]["message_ids"] == [101, 102]
+
+    pubs = await v2.list_publishes(sid, rid)
+    assert len(pubs) == 2
+    assert {(p["phase_kind"], p["step_index"]) for p in pubs} == {
+        ("question", 0), ("question", 1)}
+    assert pubs[0]["idempotency_key"].startswith("qt2:")

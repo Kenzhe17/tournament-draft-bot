@@ -14,7 +14,6 @@ parallel groups, семантику ответов (aliases/composite/choice/num
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any
@@ -580,46 +579,85 @@ class CompatReport:
 
 
 @dataclass(frozen=True)
-class RenderPlan:
-    """ПУБЛИЧНЫЙ план отображения одной фазы вопроса.
+class AnswerReveal:
+    """Каноническое раскрытие правильного ответа.
 
-    Строится ``build_render_plan`` и содержит только то, что можно
-    публиковать в Discord в данной фазе. По построению здесь нет
-    ``AnswerSpec``, правильных ответов и содержимого будущих фаз
-    (showman-комментарии, ответы, скрытые подсказки).
+    Заполняется в ``RenderPlan.reveal`` ТОЛЬКО для PhaseKind.ANSWER —
+    эта фаза публикуется после подтверждённого закрытия окна ответов.
+    Для QUESTION/EXPLANATION ``reveal`` всегда None, и leak guard это
+    проверяет (фазовая, а не substring-проверка: структурная изоляция
+    важнее совпадения текста — легитимный вопрос не исключается из-за
+    случайного вхождения alias).
+    """
+
+    kind: AnswerKind = AnswerKind.ALIASES
+    display_text: str = ""
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RenderPlan:
+    """ПУБЛИЧНЫЙ план ОДНОГО разрешённого шага одной фазы вопроса.
+
+    Строится ``build_render_plan`` и содержит только items текущего
+    шага (``step_index`` из ``steps_total``): будущие шаги и фазы в
+    план не попадают. ``reveal`` присутствует только у ANSWER-фазы
+    (post-close). По построению здесь нет ``AnswerSpec`` для
+    QUESTION/EXPLANATION, showman-контента будущих фаз и скрытых
+    подсказок.
     """
 
     question_key: str
     phase: PhaseKind
     phase_index: int
+    step_index: int = 0
+    steps_total: int = 1
     items: tuple[ContentItem, ...] = ()
     duration_ms: int | None = None
     published_at_ms: int | None = None
     deadline_ms: int | None = None
     idempotency_key: str = ""
+    reveal: AnswerReveal | None = None
     options: dict[str, Any] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_public_dict(self) -> dict[str, Any]:
-        """JSON-представление для сообщений/логов. По контракту не
-        содержит полей ответа — проверяется тестом redaction."""
+        """JSON-представление для сообщений/логов."""
         return asdict(self)
 
 
 @dataclass(frozen=True)
+class PublishMessage:
+    """Одно сообщение Discord, опубликованное в рамках шага
+    (их может быть несколько: текст + attachments, replic и т.п.)."""
+
+    message_id: int
+    content_kind: str = "text"      # text|image|audio|video|html|mixed
+    detail: str = ""
+
+
+@dataclass(frozen=True)
 class PublishReceipt:
-    """Подтверждение публикации фазы в Discord. Выдаётся renderer'ом
-    только после успешного ``channel.send``; до этого состояние —
-    ``publishing`` без receipt. ``idempotency_key`` связывает receipt
-    с RenderPlan и quiz_v2_playback."""
+    """Подтверждение публикации шага (НЕ обязательно одно сообщение).
+
+    Выдаётся renderer'ом только после успешной публикации ВСЕХ
+    сообщений шага; до этого состояние — ``publishing`` без receipt.
+    ``idempotency_key`` связывает receipt с RenderPlan и журналом
+    ``quiz_v2_publish_journal`` (per-step durable record).
+    """
 
     question_key: str
     phase: PhaseKind
+    step_index: int
     channel_id: int
-    message_id: int
-    published_at_ms: int
+    messages: tuple[PublishMessage, ...] = ()
+    published_at_ms: int = 0
     idempotency_key: str = ""
-    generation: int = 0           # automod/playback generation fence
+    generation: int = 0             # automod/playback generation fence
+
+    @property
+    def message_ids(self) -> tuple[int, ...]:
+        return tuple(m.message_id for m in self.messages)
 
 
 # ------------------------------------------------------- render plan API
@@ -630,56 +668,121 @@ _FORBIDDEN_PLAN_KEYS = {
 }
 
 
-def _assert_no_answer_leak(plan: RenderPlan, question: QuestionIR) -> None:
-    """Защита инварианта: ни один alias/часть ответа не должен
-    просочиться в публичный план текстом."""
-    blob = json.dumps(plan.to_public_dict(), ensure_ascii=False,
-                      default=str).lower()
-    candidates: list[str] = []
-    for a in question.answer.aliases + question.answer.composite:
-        if len(a.strip()) >= 3:
-            candidates.append(a.strip().lower())
-    for c in candidates:
-        if c in blob:
-            raise V2Error(
-                f"render_plan_leak: answer alias {c!r} in public plan")
+def phase_steps(phase: Phase) -> tuple[tuple[ContentItem, ...], ...]:
+    """Разбить items фазы на последовательные шаги показа.
+
+    Items с общим ``parallel_group`` образуют один шаг (показываются
+    одновременно); item без группы — отдельный шаг. Порядок шагов =
+    порядок первого вхождения группы; порядок items внутри шага —
+    порядок документа. Детерминированно, без догадок о семантике.
+    """
+    steps: list[list[ContentItem]] = []
+    groups: dict[str, list[ContentItem]] = {}
+    for item in phase.items:
+        g = item.parallel_group
+        if g is None:
+            steps.append([item])
+        elif g in groups:
+            groups[g].append(item)
+        else:
+            groups[g] = [item]
+            steps.append(groups[g])
+    return tuple(tuple(s) for s in steps)
+
+
+def answer_display_text(spec: AnswerSpec) -> str:
+    """Канонический текст правильного ответа для ANSWER-фазы."""
+    if spec.kind == AnswerKind.COMPOSITE and spec.composite:
+        return " + ".join(spec.composite)
+    if spec.kind == AnswerKind.NUMERIC and spec.numeric is not None:
+        n = spec.numeric
+        if n.minimum is not None and n.maximum is not None:
+            rng = f"{n.minimum:g}–{n.maximum:g}"
+            return f"{rng} {n.unit}".strip() if n.unit else rng
+        if n.minimum is not None:
+            return f"≥{n.minimum:g}"
+        if n.maximum is not None:
+            return f"≤{n.maximum:g}"
+    if spec.choices:
+        return spec.choices[0]
+    return spec.aliases[0] if spec.aliases else ""
+
+
+def _assert_public_invariants(plan: RenderPlan,
+                              phase: PhaseKind) -> None:
+    """Фазовый leak guard (структурная изоляция, не substring).
+
+    - Ключи ответа/ showman / scenario никогда не сериализуются ни в
+      одну фазу (``plan_is_public``).
+    - ``reveal`` существует только у ANSWER-фазы: для QUESTION и
+      EXPLANATION обязан быть None — будущие раскрытия не утекают
+      в вопросы, а EXPLANATION не дублирует ответ.
+    Подстрока alias в тексте вопроса НЕ является утечкой: легитимный
+    контент не исключается из-за совпадения текста.
+    """
+    if not plan_is_public(plan):
+        raise V2Error("render_plan_private_keys")
+    if phase is not PhaseKind.ANSWER and plan.reveal is not None:
+        raise V2Error("render_plan_reveal_leak")
 
 
 def build_render_plan(
     question: QuestionIR,
     phase: PhaseKind,
     *,
-    phase_index: int | None = None,
+    step_index: int = 0,
     published_at_ms: int | None = None,
     deadline_ms: int | None = None,
     idempotency_key: str = "",
 ) -> RenderPlan:
-    """Построить публичный RenderPlan для фазы вопроса.
+    """Построить публичный RenderPlan одного шага фазы вопроса.
 
-    QUESTION-фаза — единственная, доступная до дедлайна. ANSWER и
-    EXPLANATION строятся только после подтверждённого закрытия окна
-    (ответственность engine-адаптера, не этого pure-контракта).
+    План содержит только items шага ``step_index`` (0..steps_total-1)
+    — не все будущие подсказки фазы. QUESTION — единственная фаза,
+    доступная до дедлайна; ANSWER и EXPLANATION строятся только после
+    подтверждённого закрытия окна (ответственность engine-адаптера).
+    Для ANSWER-фазы ``reveal`` обязан содержать правильный ответ —
+    post-close публикация без него бессмысленна и запрещена.
     """
     target = question.phase(phase)
     if target is None:
         raise UnsupportedScenario(
             "missing_phase", f"{question.question_key}:{phase.value}")
-    idx = (phase_index if phase_index is not None
-           else next((p.sort_key() for p in question.phases
-                      if p.kind == phase), 0))
+    steps = phase_steps(target)
+    if not steps:
+        raise UnsupportedScenario(
+            "empty_phase", f"{question.question_key}:{phase.value}")
+    if step_index < 0 or step_index >= len(steps):
+        raise UnsupportedScenario(
+            "step_out_of_range",
+            f"{question.question_key}:{phase.value}:{step_index}")
+    reveal = None
+    if phase is PhaseKind.ANSWER:
+        display = answer_display_text(question.answer)
+        if not display:
+            raise UnsupportedScenario(
+                "empty_answer_reveal", question.question_key)
+        reveal = AnswerReveal(
+            kind=question.answer.kind, display_text=display,
+            extra={"answer_kind": question.answer.kind.value})
+    idx = (next((p.sort_key() for p in question.phases
+                 if p.kind == phase), 0))
     plan = RenderPlan(
         question_key=question.question_key,
         phase=phase,
         phase_index=idx,
-        items=target.items,
+        step_index=step_index,
+        steps_total=len(steps),
+        items=steps[step_index],
         duration_ms=target.duration_ms,
         published_at_ms=published_at_ms,
         deadline_ms=deadline_ms,
         idempotency_key=idempotency_key,
+        reveal=reveal,
         options=dict(target.options),
         extra={"phase_extra": dict(target.extra)},
     )
-    _assert_no_answer_leak(plan, question)
+    _assert_public_invariants(plan, phase)
     return plan
 
 

@@ -84,36 +84,58 @@ Discord-чата. Не merge/deploy в production. Никаких изменен
   severity, detail, question_key}`, `CompatReport{status, issues}`.
   Статусы: `supported | partial | unsupported`. Неизвестный/невыразимый
   сценарий — `unsupported` с причиной; **no silent truncation**.
-- **RenderPlan**: `build_render_plan(question, phase)` — публичный
-  план одной фазы. По построению не содержит `AnswerSpec`, ответов и
-  содержимого будущих фаз; `_assert_no_answer_leak` + `plan_is_public`
-  — защита инварианта (проверяется тестом).
-- **PublishReceipt**: подтверждение публикации фазы
-  (`channel_id`, `message_id`, `published_at_ms`, `idempotency_key`,
-  `generation`). До receipt состояние `publishing`, не `published`.
+- **RenderPlan**: `build_render_plan(question, phase, step_index)` —
+  публичный план **одного разрешённого шага** одной фазы
+  (`phase_steps` группирует items по `parallel_group`; items без
+  группы — отдельные шаги). Будущие шаги и фазы в план не попадают.
+  **Фазовый leak guard** (структурная изоляция, не substring):
+  `reveal` существует только у ANSWER-фазы — post-close план обязан
+  содержать правильный ответ (`answer_display_text`); QUESTION и
+  EXPLANATION всегда имеют `reveal=None`. Совпадение текста вопроса
+  с alias — не утечка: легитимный контент не исключается. Защита:
+  `_assert_public_invariants` + `plan_is_public` (тесты).
+- **PublishReceipt**: multi-message подтверждение публикации шага —
+  `messages: tuple[PublishMessage]` (текст + attachments и т.п.),
+  `step_index`, `idempotency_key`, `generation`. Выдаётся только после
+  успешной публикации ВСЕХ сообщений шага; до этого `publishing`.
+  Каждый шаг дополнительно фиксируется в durable
+  `quiz_v2_publish_journal` (per-step, message_ids, first-receipt
+  wins) — восстановление после рестарта не дублирует сообщения.
 
 ## 4. Хранение (additive PostgreSQL)
 
 Legacy `quiz_*` таблицы не меняются. V2-слой (`V2_DDL`):
 
 - `quiz_v2_revisions` — immutable ревизия: `pack_id`, `revision`
-  (max+1 на пакет), `source_format`, `source_digest`, `ir` JSONB,
+  (max+1 на пакет), `source_format`, `source_digest`,
+  `parser_version` (default `siq-importer/1`), `ir` JSONB,
   `asset_manifest` JSONB, `compat_status`, `compat_reasons` JSONB,
-  `created_by`. UNIQUE `(pack_id, revision)` и `(pack_id,
-  source_digest)` → повторный reimport того же архива идемпотентен.
+  `created_by`. UNIQUE `(pack_id, revision)`; идемпотентность reimport —
+  `(pack_id, source_digest, parser_version)`: повтор тем же парсером
+  возвращает существующую ревизию, **новый parser_version для того же
+  digest создаёт новую ревизию** без удаления истории.
   **Ревизии не обновляются и не удаляются** — rollback = repin.
 - `quiz_v2_assets` — строки манифеста на ревизию (key, kind,
   source_ref, archive_path, storage_path, mime, size, sha256, status
   `pending|stored|missing|rejected`), пишутся в той же транзакции.
+- `quiz_v2_session_revisions` — **multi-pack immutable pin**:
+  `(session_id, pack_id) → revision_id`; сессия с несколькими
+  пакетами имеет отдельный pin на каждый. `quiz_sessions.v2_revision_id`
+  — back-compat зеркало первой pin-ревизии, не перезаписывается.
+- `quiz_v2_publish_journal` — durable per-step журнал публикаций:
+  `(session_id, round_id, phase_kind, step_index)` UNIQUE,
+  `message_ids` JSONB, `idempotency_key`, `published_at`.
+  `record_publish` — first-receipt-wins (повтор не затирает).
 - `quiz_v2_playback` — прогресс на `(session_id, round_id)` PK:
   revision, question_key, phase_index/kind/state
   (`pending|publishing|published|failed|done`), published_message_id,
   deadline_at, idempotency_key, last_error. Upsert — повторная
   публикация шага не создаёт дублей.
-- `quiz_sessions.v2_revision_id` — **immutable pin** активной сессии
-  (`pin_session_revision`: ставится один раз, конфликт →
+- Session pin API: `pin_session_revision(session_id, pack_id,
+  revision_id)` — один раз на (session, pack), конфликт →
   `RevisionConflict`; `repin_session_revision` — admin rollback между
-  ревизиями того же pack, история playback сохраняется).
+  ревизиями того же pack (pack обязан входить в `pack_ids` сессии);
+  `session_revisions()` — полный mapping.
 
 Store: `storage/quiz_time_v2_store.py::QuizTimeV2Store`. Все
 multi-write — в одной транзакции. Глобальный asyncpg codec не трогаем;
@@ -143,10 +165,12 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
 - **Typed failures**: `UnsupportedScenario`, `AssetNotReady`,
   `PreflightFailed`, `PublishFailed`, `PlaybackCancelled`,
   `RevisionConflict` — все наследуют `V2Error`, несут `reason`/`detail`.
-- **Publish receipts**: renderer публикует фазу → получает
-  `PublishReceipt` → `save_playback(phase_state="published",
-  published_message_id=...)` с `idempotency_key`. Таймер вопроса
-  стартует **только после подтверждённой публикации** QUESTION-фазы.
+- **Publish receipts**: renderer публикует шаг (может быть несколько
+  сообщений) → `PublishReceipt{messages[]}` → `record_publish` в
+  `quiz_v2_publish_journal` (first-receipt-wins) +
+  `save_playback(phase_state="published")` с `idempotency_key`.
+  Шаги публикуются последовательно; таймер вопроса стартует **только
+  после подтверждённой публикации всех обязательных QUESTION-шагов**.
 - **Cancellation/cleanup**: `PlaybackCancelled` → обязательный cleanup:
   восстановить slowmode/права, удалить индивидуальные overwrite,
   снять AutoMod-правило, записать `failed/cancelled` в playback.
@@ -155,8 +179,8 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
 - **Deadlines**: `deadline_at` в `quiz_v2_playback` — источник истины
   дедлайна раунда наряду с `quiz_rounds.deadline_at`.
 - **Idempotency keys**: формат `qt2:{session_id}:{round_seq}:
-  {question_key}:{phase}:{generation}`. Одна публикация = один ключ;
-  retry с тем же ключом не дублирует сообщения/очки.
+  {question_key}:{phase}:{step_index}:{generation}`. Одна публикация
+  шага = один ключ; retry с тем же ключом не дублирует сообщения/очки.
 
 ## 6. Политики (зафиксированы, не обсуждаются повторно)
 
@@ -171,6 +195,13 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
    завершения обязательных медиа (`wait_for_finish`). Fairness: все
    игроки видят одинаковый RenderPlan и одинаковый deadline.
    Синхронное воспроизведение на клиентах Discord **не обещается**.
+   **Без двойного учёта длительности**: в формулу окна ответа входит
+   только фактическая длительность обязательных медиа QUESTION-фазы
+   (`wait_for_finish`); длительности ANSWER/EXPLANATION-фаз,
+   background/replic-контента и пост-игровых шагов в окно НЕ входят.
+   Окно ответа = подтверждённая публикация последнего обязательного
+   QUESTIONшага → `deadline_at`; `elapsed_ms` для скоринга меряется
+   один раз от этого момента до ответа/дедлайна.
 6. **Media window (утверждено)**: базовые 30с; для мультимедиа —
    `max(configured_duration, playback_duration + 10с)`; default
    maximum window **180с**, расширяется owner-only настройкой.
@@ -189,7 +220,10 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
    контекст, **никакого HTML/JS исполнения**.
 9. SSRF/DNS pinning: импорт только из локального файла/owner-URL через
    существующий `fetch.py` (SSRF-safe); внешние медиа-ссылки в пакете
-   не резолвятся в загрузки.
+   не резолвятся в загрузки. **DNS rebinding закрыт**:
+   `_PinnedPublicResolver` фильтрует приватные адреса на этапе
+   connect (вторая линия после `_check_url`), результат пинится на
+   сессию; SNI/Host сохраняются от исходного URL.
 10. Секретность: media-URL правильных ответов не публичны до reveal;
     у admin-сообщений секретности нет (см. механику).
 
@@ -209,7 +243,7 @@ SHA**, PR в `integration/quiz-time-v2`. Никаких параллельных
 | **04 Session engine** | `services/quiz_time/v2/session.py` — фазы, таймеры, скоринг через существующий `QuizTimeStore`/`engine.py` | automod, renderer internals |
 | **05 AutoMod/restrictions** | адаптер `automod.py`/`restrictions.py` под V2-раунды | engine, store |
 | **06 Persistence/recovery** | `storage/quiz_time_v2_store.py` расширения, миграции, reimport-оркестрация | contracts, renderer |
-| **07 Preflight/staging** | `services/quiz_time/v2/preflight.py`, compat-классификатор, staging smoke/E2E | production anything |
+| **07 Integration/staging** | `services/quiz_time/v2/preflight.py`, compat-классификатор, **интеграция в `cogs/quiz_time.py`** (slash-команды, библиотека вопросов, реальный preview, feature-flag routing V1↔V2), staging E2E/smoke | production anything, contracts schema |
 
 **Seams (read-only зависимости)**:
 - 01→contracts: производит `PackageIR`/`AssetManifestEntry`/
@@ -221,7 +255,10 @@ SHA**, PR в `integration/quiz-time-v2`. Никаких параллельных
   `quiz_v2_playback`, `QuizTimeStore` timers/scoring/rewards.
 - 05→store: restrictions/automod ledger по `round_id`.
 - 06→store: ревизии/pin/playback.
-- 07→все read-only контракты + staging env.
+- 07→все read-only контракты + staging env + единоличный владелец
+  интеграционного seam в `cogs/quiz_time.py` (остальные агенты
+  поставляют модули, 07 подключает их к командам/preview/flag).
+  Feature flag `QUIZ_TIME_V2_ENABLED` routing — только через 07.
 
 V2 **выключен по умолчанию** (feature flag `QUIZ_TIME_V2_ENABLED=0`);
 включение на staging не удаляет legacy-данные и не переключает
@@ -256,6 +293,19 @@ production. Переключение V1↔V2 — только через pin/rev
    MP4. Для сложных синхронных сценариев — безопасная адаптация либо
    explicit `unsupported` reason. **Будущие подсказки и ответы не
    помещаются в доступное для перемотки видео.**
+
+**Поправки по независимому review (ратифицированы централизованно,
+аддитивно, без расширения scope механики)**: фазовый leak guard вместо
+substring (ANSWER post-close обязан содержать ответ; совпадение
+текста вопроса с alias — не утечка); RenderPlan = один текущий шаг,
+не все будущие подсказки; multi-message `PublishReceipt` + durable
+per-step `quiz_v2_publish_journal`; multi-pack immutable revision
+mapping (`quiz_v2_session_revisions`); `parser_version` для новой
+ревизии того же `source_digest`; media playback vs scoring window без
+двойного учёта (§6.5); DNS rebinding закрыт в `fetch.py`; Agent 07 —
+владелец интеграции в `cogs/quiz_time.py`, slash-команд, библиотеки,
+preview, feature-flag routing и staging E2E. Контрактные правки —
+только через Agent 00; несовместимые правки агентов не допускаются.
 
 Открытых блокеров для старта Agents 01–06 нет; оставшиеся риски —
 в §9 (smoke только после реального прогона Agent 07).

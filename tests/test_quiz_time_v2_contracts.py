@@ -22,7 +22,8 @@ def _question() -> C.QuestionIR:
             C.Phase(kind=C.PhaseKind.ANSWER, items=(
                 C.ContentItem(kind=C.ItemKind.TEXT, value="42"),)),
             C.Phase(kind=C.PhaseKind.QUESTION, items=(
-                C.ContentItem(kind=C.ItemKind.TEXT, value="What is the answer?"),
+                C.ContentItem(kind=C.ItemKind.TEXT, value="What is the answer?",
+                              parallel_group="g1"),
                 C.ContentItem(kind=C.ItemKind.IMAGE, value="Images/a.png",
                               asset_key="pack1#7/media/1",
                               duration_ms=5000,
@@ -136,17 +137,78 @@ def test_render_plan_contains_no_answer_text():
         assert C.plan_is_public(plan)
 
 
-def test_render_plan_rejects_answer_leak():
+def test_render_plan_is_single_step_only():
+    """RenderPlan содержит только текущий разрешённый шаг фазы,
+    а не все будущие подсказки QUESTION-фазы."""
     q = C.QuestionIR(
         question_key="k#1", ordinal=1,
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="step0",
+                          parallel_group="a"),
+            C.ContentItem(kind=C.ItemKind.TEXT, value="step0b",
+                          parallel_group="a"),
+            C.ContentItem(kind=C.ItemKind.TEXT, value="step1",
+                          parallel_group="b"),
+            C.ContentItem(kind=C.ItemKind.TEXT, value="step2"),
+        )),),
+    )
+    steps = C.phase_steps(q.phase(C.PhaseKind.QUESTION))
+    assert len(steps) == 3
+    assert {i.value for i in steps[0]} == {"step0", "step0b"}
+
+    p0 = C.build_render_plan(q, C.PhaseKind.QUESTION, step_index=0)
+    assert p0.step_index == 0 and p0.steps_total == 3
+    assert {i.value for i in p0.items} == {"step0", "step0b"}
+    p1 = C.build_render_plan(q, C.PhaseKind.QUESTION, step_index=1)
+    assert [i.value for i in p1.items] == ["step1"]
+    p2 = C.build_render_plan(q, C.PhaseKind.QUESTION, step_index=2)
+    assert [i.value for i in p2.items] == ["step2"]
+    with pytest.raises(C.UnsupportedScenario) as ei:
+        C.build_render_plan(q, C.PhaseKind.QUESTION, step_index=3)
+    assert ei.value.reason == "step_out_of_range"
+
+
+def test_answer_reveal_only_in_answer_phase():
+    """Фазовый leak guard: ANSWER post-close обязан содержать ответ,
+    QUESTION/EXPLANATION — никогда. Substring alias в тексте вопроса
+    НЕ считается утечкой (структурная изоляция)."""
+    q = _question()
+    q_plan = C.build_render_plan(q, C.PhaseKind.QUESTION)
+    assert q_plan.reveal is None
+    e_plan = C.build_render_plan(q, C.PhaseKind.EXPLANATION)
+    assert e_plan.reveal is None
+
+    a_plan = C.build_render_plan(q, C.PhaseKind.ANSWER)
+    assert a_plan.reveal is not None
+    assert a_plan.reveal.display_text == "42"
+    # ANSWER-план публичен по ключам (reveal — разрешённая структура).
+    assert C.plan_is_public(a_plan)
+
+    # Совпадение текста вопроса с alias — не утечка, план строится.
+    coincidental = C.QuestionIR(
+        question_key="k#2", ordinal=2,
+        question_type="text",
         answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES,
-                            aliases=("secretword",)),
+                            aliases=("42",)),
         phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
             C.ContentItem(kind=C.ItemKind.TEXT,
-                          value="hint secretword here"),)),),
+                          value="В каком году — 42?"),)),),
     )
-    with pytest.raises(C.V2Error, match="render_plan_leak"):
-        C.build_render_plan(q, C.PhaseKind.QUESTION)
+    plan = C.build_render_plan(coincidental, C.PhaseKind.QUESTION)
+    assert plan.reveal is None
+    assert C.plan_is_public(plan)
+
+
+def test_answer_phase_requires_reveal():
+    q = C.QuestionIR(
+        question_key="k#3", ordinal=3,
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=()),
+        phases=(C.Phase(kind=C.PhaseKind.ANSWER, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="shown"),)),),
+    )
+    with pytest.raises(C.UnsupportedScenario) as ei:
+        C.build_render_plan(q, C.PhaseKind.ANSWER)
+    assert ei.value.reason == "empty_answer_reveal"
 
 
 def test_render_plan_missing_phase_raises_typed():

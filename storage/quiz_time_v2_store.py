@@ -27,7 +27,7 @@ from storage.db import get_pool
 logger = logging.getLogger(__name__)
 
 _JSONB_KEYS = frozenset({
-    "ir", "asset_manifest", "compat_reasons", "issues",
+    "ir", "asset_manifest", "compat_reasons", "issues", "message_ids",
 })
 
 
@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS quiz_v2_revisions (
     revision INTEGER NOT NULL,
     source_format TEXT NOT NULL,             -- siq4 | siq5
     source_digest TEXT NOT NULL,             -- sha256 .siq
+    parser_version TEXT NOT NULL DEFAULT 'siq-importer/1',
     ir_schema_version TEXT NOT NULL,
     ir JSONB NOT NULL,
     asset_manifest JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -73,9 +74,15 @@ CREATE TABLE IF NOT EXISTS quiz_v2_revisions (
 );
 CREATE INDEX IF NOT EXISTS quiz_v2_revisions_pack_idx
     ON quiz_v2_revisions (pack_id, revision DESC);
--- Идемпотентность reimport: один digest = одна ревизия на пакет.
+-- Идемпотентность reimport: один (digest, parser_version) = одна
+-- ревизия на пакет; новый parser_version для того же digest
+-- допускает осознанную новую ревизию без удаления истории.
+ALTER TABLE quiz_v2_revisions
+    ADD COLUMN IF NOT EXISTS parser_version TEXT NOT NULL
+    DEFAULT 'siq-importer/1';
+DROP INDEX IF EXISTS quiz_v2_revisions_digest_idx;
 CREATE UNIQUE INDEX IF NOT EXISTS quiz_v2_revisions_digest_idx
-    ON quiz_v2_revisions (pack_id, source_digest);
+    ON quiz_v2_revisions (pack_id, source_digest, parser_version);
 
 CREATE TABLE IF NOT EXISTS quiz_v2_assets (
     id BIGSERIAL PRIMARY KEY,
@@ -122,6 +129,39 @@ CREATE INDEX IF NOT EXISTS quiz_v2_playback_rev_idx
 ALTER TABLE quiz_sessions
     ADD COLUMN IF NOT EXISTS v2_revision_id BIGINT
     REFERENCES quiz_v2_revisions(id);
+
+-- Multi-pack mapping: сессия может играть несколько пакетов, у каждого
+-- свой immutable pin на ревизию. Источник истины для V2; колонка
+-- quiz_sessions.v2_revision_id — зеркало первой закреплённой ревизии
+-- (back-compat), не перезаписывается после первого pin.
+CREATE TABLE IF NOT EXISTS quiz_v2_session_revisions (
+    session_id UUID NOT NULL REFERENCES quiz_sessions(id) ON DELETE CASCADE,
+    pack_id BIGINT NOT NULL,
+    revision_id BIGINT NOT NULL REFERENCES quiz_v2_revisions(id),
+    pinned_by BIGINT,
+    pinned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (session_id, pack_id)
+);
+
+-- Durable per-step publication journal: каждая публикация шага
+-- (фаза × step_index) фиксируется один раз с полным списком
+-- message_ids — восстановление после рестарта не дублирует сообщения.
+CREATE TABLE IF NOT EXISTS quiz_v2_publish_journal (
+    id BIGSERIAL PRIMARY KEY,
+    session_id UUID NOT NULL REFERENCES quiz_sessions(id) ON DELETE CASCADE,
+    round_id UUID NOT NULL REFERENCES quiz_rounds(id) ON DELETE CASCADE,
+    revision_id BIGINT NOT NULL REFERENCES quiz_v2_revisions(id),
+    question_key TEXT NOT NULL DEFAULT '',
+    phase_kind TEXT NOT NULL,
+    step_index INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT NOT NULL,
+    message_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    published_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (session_id, round_id, phase_kind, step_index)
+);
+CREATE INDEX IF NOT EXISTS quiz_v2_publish_journal_key_idx
+    ON quiz_v2_publish_journal (idempotency_key);
 """
 
 
@@ -145,12 +185,15 @@ class QuizTimeV2Store:
         compat_reasons: list[dict[str, Any]] | None = None,
         source_format: str = "siq5",
         source_digest: str = "",
+        parser_version: str = "siq-importer/1",
         ir_schema_version: str = "quiz-time-v2.ir/1",
         created_by: int | None = None,
     ) -> dict[str, Any]:
         """Создать immutable IR-ревизию. Идемпотентно по
-        (pack_id, source_digest): повторный reimport того же архива
-        возвращает существующую ревизию без новой записи.
+        (pack_id, source_digest, parser_version): повторный reimport
+        тем же парсером возвращает существующую ревизию; новый
+        parser_version для того же digest создаёт новую ревизию
+        (осознанная реимплементация без удаления истории).
 
         Всё (revision row + asset rows) пишется одной транзакцией —
         manifest не может существовать без родительской ревизии.
@@ -165,8 +208,9 @@ class QuizTimeV2Store:
                         """
                         SELECT * FROM quiz_v2_revisions
                         WHERE pack_id=$1 AND source_digest=$2
+                          AND parser_version=$3
                         """,
-                        pack_id, source_digest)
+                        pack_id, source_digest, parser_version)
                 if existing is not None:
                     return {"revision": _decode_row(existing),
                             "created": False}
@@ -180,13 +224,14 @@ class QuizTimeV2Store:
                     """
                     INSERT INTO quiz_v2_revisions
                         (pack_id, revision, source_format, source_digest,
-                         ir_schema_version, ir, asset_manifest,
-                         compat_status, compat_reasons, created_by)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                         parser_version, ir_schema_version, ir,
+                         asset_manifest, compat_status, compat_reasons,
+                         created_by)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
                     RETURNING *
                     """,
                     pack_id, int(nxt), source_format, source_digest,
-                    ir_schema_version,
+                    parser_version, ir_schema_version,
                     json.dumps(ir, ensure_ascii=False),
                     json.dumps(asset_manifest or [], ensure_ascii=False),
                     compat_status,
@@ -293,92 +338,206 @@ class QuizTimeV2Store:
     # --------------------------------------------------- session revision
 
     async def pin_session_revision(self, session_id: UUID | str,
-                                   revision_id: int) -> int:
-        """Закрепить immutable ревизию за сессией. Один раз: если pin уже
-        стоит — возвращает существующий и НЕ перезаписывает (даже если
-        совпадает — идемпотентно). Для смены ревизии нужна новая сессия
-        или явный admin rollback через repin_session_revision."""
+                                   pack_id: int, revision_id: int,
+                                   *, actor_id: int | None = None
+                                   ) -> int:
+        """Закрепить immutable ревизию за (session, pack). Один раз на
+        пару: повторный pin тем же revision_id идемпотентен, на другую
+        ревизию — RevisionConflict. Колонка quiz_sessions.v2_revision_id
+        зеркалит первую закреплённую ревизию (back-compat)."""
         from services.quiz_time.v2.contracts import RevisionConflict
 
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            row = await conn.fetchrow(
-                """
-                UPDATE quiz_sessions
-                SET v2_revision_id = COALESCE(v2_revision_id, $2),
-                    updated_at = now()
-                WHERE id=$1
-                RETURNING v2_revision_id
-                """,
-                str(session_id), revision_id)
-            if row is None:
-                raise RevisionConflict(f"session_not_found:{session_id}")
-            pinned = int(row["v2_revision_id"])
-            if pinned != int(revision_id):
-                # Не откатываем здесь: pin immutable для сессии.
-                raise RevisionConflict(
-                    f"session_already_pinned:{pinned}!={revision_id}")
-            return pinned
+            async with conn.transaction():
+                rev = await conn.fetchrow(
+                    "SELECT pack_id FROM quiz_v2_revisions WHERE id=$1",
+                    revision_id)
+                if rev is None:
+                    raise RevisionConflict(
+                        f"revision_not_found:{revision_id}")
+                if int(rev["pack_id"]) != int(pack_id):
+                    raise RevisionConflict("revision_pack_mismatch")
+                sess = await conn.fetchrow(
+                    "SELECT id FROM quiz_sessions WHERE id=$1",
+                    str(session_id))
+                if sess is None:
+                    raise RevisionConflict(f"session_not_found:{session_id}")
+                await conn.execute(
+                    """
+                    INSERT INTO quiz_v2_session_revisions
+                        (session_id, pack_id, revision_id, pinned_by)
+                    VALUES ($1,$2,$3,$4)
+                    ON CONFLICT (session_id, pack_id) DO NOTHING
+                    """,
+                    str(session_id), int(pack_id), revision_id, actor_id)
+                row = await conn.fetchrow(
+                    """
+                    SELECT revision_id FROM quiz_v2_session_revisions
+                    WHERE session_id=$1 AND pack_id=$2
+                    """,
+                    str(session_id), int(pack_id))
+                pinned = int(row["revision_id"])
+                if pinned != int(revision_id):
+                    raise RevisionConflict(
+                        f"session_already_pinned:{pinned}!={revision_id}")
+                # Back-compat зеркало: только первая pin-ревизия.
+                await conn.execute(
+                    """
+                    UPDATE quiz_sessions
+                    SET v2_revision_id = COALESCE(v2_revision_id, $2),
+                        updated_at = now()
+                    WHERE id=$1
+                    """,
+                    str(session_id), revision_id)
+                return pinned
 
-    async def session_revision(self, session_id: UUID | str
-                               ) -> int | None:
+    async def session_revisions(self, session_id: UUID | str
+                                ) -> dict[int, int]:
+        """Все pin'ы сессии: {pack_id: revision_id}."""
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            return await conn.fetchval(
-                "SELECT v2_revision_id FROM quiz_sessions WHERE id=$1",
+            rows = await conn.fetch(
+                """
+                SELECT pack_id, revision_id FROM quiz_v2_session_revisions
+                WHERE session_id=$1 ORDER BY pack_id
+                """,
                 str(session_id))
+            return {int(r["pack_id"]): int(r["revision_id"])
+                    for r in rows}
+
+    async def session_revision(self, session_id: UUID | str,
+                               pack_id: int | None = None
+                               ) -> int | None:
+        """Pin для конкретного pack_id; без pack_id — единственный pin
+        сессии (или None при multi-pack неоднозначности)."""
+        if pack_id is not None:
+            return (await self.session_revisions(session_id)).get(
+                int(pack_id))
+        revs = await self.session_revisions(session_id)
+        if len(revs) == 1:
+            return next(iter(revs.values()))
+        return None
 
     async def repin_session_revision(self, session_id: UUID | str,
-                                     revision_id: int,
+                                     pack_id: int, revision_id: int,
                                      *, actor_id: int | None = None
                                      ) -> int:
-        """Admin rollback: переключить pin на старую immutable ревизию.
-        Разрешено только между уже существующими ревизиями того же
-        pack_id; история playback не удаляется."""
+        """Admin rollback: переключить pin (session, pack) на другую
+        ревизию того же pack_id. История playback/journal не удаляется."""
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
-                sess = await conn.fetchrow(
-                    """
-                    SELECT s.v2_revision_id AS old_rev, s.pack_ids,
-                           r.pack_id AS pinned_pack_id
-                    FROM quiz_sessions s
-                    LEFT JOIN quiz_v2_revisions r
-                        ON r.id = s.v2_revision_id
-                    WHERE s.id=$1
-                    """,
-                    str(session_id))
-                if sess is None:
-                    raise ValueError(f"session_not_found:{session_id}")
                 rev = await conn.fetchrow(
                     "SELECT pack_id FROM quiz_v2_revisions WHERE id=$1",
                     revision_id)
                 if rev is None:
                     raise ValueError(f"revision_not_found:{revision_id}")
-                # Пакет ревизии должен совпадать с пакетом текущего pin
-                # либо входить в pack_ids сессии (для первого pin).
+                if int(rev["pack_id"]) != int(pack_id):
+                    raise ValueError("revision_pack_mismatch")
+                sess = await conn.fetchrow(
+                    "SELECT pack_ids FROM quiz_sessions WHERE id=$1",
+                    str(session_id))
+                if sess is None:
+                    raise ValueError(f"session_not_found:{session_id}")
                 pack_ids = sess["pack_ids"]
                 if isinstance(pack_ids, str):
                     pack_ids = json.loads(pack_ids)
-                pack_ids = {int(p) for p in (pack_ids or [])}
-                allowed = {int(sess["pinned_pack_id"])} if sess[
-                    "pinned_pack_id"] is not None else set()
-                allowed |= pack_ids
-                if allowed and int(rev["pack_id"]) not in allowed:
-                    raise ValueError("revision_pack_mismatch")
+                if pack_ids and int(pack_id) not in {
+                        int(p) for p in pack_ids}:
+                    raise ValueError("pack_not_in_session")
+                old = await conn.fetchval(
+                    """
+                    SELECT revision_id FROM quiz_v2_session_revisions
+                    WHERE session_id=$1 AND pack_id=$2
+                    """,
+                    str(session_id), int(pack_id))
                 await conn.execute(
                     """
-                    UPDATE quiz_sessions
-                    SET v2_revision_id=$2, updated_at=now() WHERE id=$1
+                    INSERT INTO quiz_v2_session_revisions
+                        (session_id, pack_id, revision_id, pinned_by)
+                    VALUES ($1,$2,$3,$4)
+                    ON CONFLICT (session_id, pack_id)
+                    DO UPDATE SET revision_id=EXCLUDED.revision_id,
+                                  pinned_by=EXCLUDED.pinned_by,
+                                  pinned_at=now()
                     """,
-                    str(session_id), revision_id)
+                    str(session_id), int(pack_id), revision_id, actor_id)
                 logger.info(
-                    "quiz_v2 repin session=%s rev=%s->%s actor=%s",
-                    session_id, sess["old_rev"], revision_id, actor_id)
+                    "quiz_v2 repin session=%s pack=%s rev=%s->%s actor=%s",
+                    session_id, pack_id, old, revision_id, actor_id)
                 return revision_id
+
+    # ------------------------------------------------ publish journal
+
+    async def record_publish(
+        self, *, session_id: UUID | str, round_id: UUID | str,
+        revision_id: int, question_key: str,
+        phase_kind: str, step_index: int,
+        idempotency_key: str,
+        message_ids: list[int] | tuple[int, ...] | None = None,
+    ) -> dict[str, Any]:
+        """Зафиксировать durable per-step публикацию.
+
+        Идемпотентно по (session_id, round_id, phase_kind, step_index):
+        повторная запись того же шага возвращает существующую строку
+        и НЕ перезаписывает message_ids (первый подтверждённый
+        receipt — источник истины). Возвращает {row, created}."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                INSERT INTO quiz_v2_publish_journal
+                    (session_id, round_id, revision_id, question_key,
+                     phase_kind, step_index, idempotency_key, message_ids)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+                ON CONFLICT (session_id, round_id, phase_kind, step_index)
+                DO NOTHING
+                RETURNING *
+                """,
+                str(session_id), str(round_id), revision_id, question_key,
+                phase_kind, int(step_index), idempotency_key,
+                json.dumps(list(message_ids or []), ensure_ascii=False))
+            if row is not None:
+                return {"row": _decode_row(row), "created": True}
+            existing = await conn.fetchrow(
+                """
+                SELECT * FROM quiz_v2_publish_journal
+                WHERE session_id=$1 AND round_id=$2
+                  AND phase_kind=$3 AND step_index=$4
+                """,
+                str(session_id), str(round_id), phase_kind,
+                int(step_index))
+            return {"row": _decode_row(existing) if existing else None,
+                    "created": False}
+
+    async def list_publishes(self, session_id: UUID | str,
+                             round_id: UUID | str | None = None
+                             ) -> list[dict[str, Any]]:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if round_id is not None:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_publish_journal
+                    WHERE session_id=$1 AND round_id=$2
+                    ORDER BY phase_kind, step_index, id
+                    """,
+                    str(session_id), str(round_id))
+            else:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_publish_journal
+                    WHERE session_id=$1
+                    ORDER BY round_id, phase_kind, step_index, id
+                    """,
+                    str(session_id))
+            return _decode_rows(rows)
 
     # ------------------------------------------------------------ playback
 

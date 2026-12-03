@@ -7,6 +7,7 @@ Nothing in this package talks to Discord or PostgreSQL directly.
 from services.quiz_time.v2.contracts import (
     SCHEMA_VERSION,
     AnswerKind,
+    AnswerReveal,
     AnswerSpec,
     AssetManifestEntry,
     AssetStatus,
@@ -22,6 +23,7 @@ from services.quiz_time.v2.contracts import (
     Placement,
     PlaybackCancelled,
     PublishFailed,
+    PublishMessage,
     PublishReceipt,
     QuestionIR,
     RenderPlan,
@@ -31,15 +33,18 @@ from services.quiz_time.v2.contracts import (
     ThemeIR,
     UnsupportedScenario,
     V2Error,
+    answer_display_text,
     build_render_plan,
     ir_package_from_dict,
     ir_package_to_dict,
+    phase_steps,
     question_ir_from_dict,
 )
 
 __all__ = [
     "SCHEMA_VERSION",
     "AnswerKind",
+    "AnswerReveal",
     "AnswerSpec",
     "AssetManifestEntry",
     "AssetStatus",
@@ -55,6 +60,7 @@ __all__ = [
     "Placement",
     "PlaybackCancelled",
     "PublishFailed",
+    "PublishMessage",
     "PublishReceipt",
     "QuestionIR",
     "RenderPlan",
@@ -64,8 +70,10 @@ __all__ = [
     "ThemeIR",
     "UnsupportedScenario",
     "V2Error",
+    "answer_display_text",
     "build_render_plan",
     "ir_package_from_dict",
     "ir_package_to_dict",
+    "phase_steps",
     "question_ir_from_dict",
 ]
