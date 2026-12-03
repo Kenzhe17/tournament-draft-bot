@@ -191,11 +191,6 @@ def _rob_env(monkeypatch):
         rob.inventory_store, "get_player_inventory", lambda *a, **k: []
     )
 
-    import storage.pet_store as pet_mod
-
-    monkeypatch.setattr(
-        pet_mod.pet_store, "get_user_pet", AsyncMock(return_value=None)
-    )
     rob._robgroup_cooldowns.clear()
     yield
     rob._robgroup_lobbies.pop(5550001, None)

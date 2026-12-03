@@ -26,7 +26,7 @@ const NAV: { id: string; label: string }[] = [
   { id: "audit", label: "Audit Log" },
   { id: "tournaments", label: "Tournaments" },
   { id: "matchmaking", label: "Matchmaking" },
-  { id: "moderation", label: "Moderation" },
+  { id: "moderation", label: "VAC" },
   { id: "ocr", label: "OCR" },
   { id: "discord", label: "Discord Settings" },
   { id: "design", label: "Design" },

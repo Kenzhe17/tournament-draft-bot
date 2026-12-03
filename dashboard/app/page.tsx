@@ -2,14 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
-import PetCard from '@/components/PetCard';
 import Leaderboard from '@/components/Leaderboard';
 import UserProfile from '@/components/UserProfile';
 
 const GUILD_ID = '1196165488565289012';
 
+type Tab = 'leaderboard' | 'profile';
+
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'pets' | 'leaderboard' | 'profile'>('pets');
+  const [activeTab, setActiveTab] = useState<Tab>('leaderboard');
   const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,7 +53,6 @@ export default function Home() {
           </div>
         ) : (
           <>
-            {activeTab === 'pets' && <PetCard userId={userId} guildId={GUILD_ID} />}
             {activeTab === 'leaderboard' && <Leaderboard guildId={GUILD_ID} />}
             {activeTab === 'profile' && <UserProfile userId={userId} guildId={GUILD_ID} />}
           </>

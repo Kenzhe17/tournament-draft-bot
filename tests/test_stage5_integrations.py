@@ -54,21 +54,6 @@ def test_rating_kd_bonus_weights(patched_settings):
     assert calculate_kd_bonus(10, 5) == 20  # 10*3 - 5*2
 
 
-def test_smart_balance_weights(patched_settings):
-    from utils.smart_balance import _cfg_weights
-    w = _cfg_weights()
-    assert w["sum"] == pytest.approx(0.40)
-    patched_settings[(None, "matchmaking.balance_weight_sum")] = 0.9
-    assert _cfg_weights()["sum"] == pytest.approx(0.9)
-
-
-def test_smart_balance_tolerance(patched_settings):
-    from utils.smart_balance import _cfg_sum_tolerance
-    assert _cfg_sum_tolerance() == pytest.approx(1.0)
-    patched_settings[(None, "matchmaking.balance_sum_tolerance")] = 5.0
-    assert _cfg_sum_tolerance() == pytest.approx(5.0)
-
-
 def test_reputation_amount_dynamic(patched_settings):
     from services.reputation import _setting_int
     assert _setting_int("reputation.manual_amount", 1) == 1

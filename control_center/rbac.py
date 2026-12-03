@@ -39,8 +39,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "admin": frozenset({
         PERM_PANEL_VIEW, PERM_SETTINGS_VIEW, PERM_SETTINGS_MANAGE,
         PERM_AUDIT_VIEW, PERM_ACTIONS_EXECUTE,
-        "feature_flags.manage", "tournament.manage", "matchmaking.manage",
-        "shop.manage", "players.manage", "ocr.manage", "games.manage",
+        "feature_flags.manage", "tournament.manage",
+        "shop.manage", "players.manage", "games.manage",
         "discord.manage", "design.manage", "moderation.manage",
         "economy.manage", "vac.manage",
     }),
@@ -52,7 +52,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "organizer": frozenset({
         PERM_PANEL_VIEW, PERM_SETTINGS_VIEW,
         PERM_ACTIONS_EXECUTE,
-        "tournament.manage", "matchmaking.manage",
+        "tournament.manage",
     }),
     "viewer": frozenset({
         PERM_PANEL_VIEW, PERM_SETTINGS_VIEW, PERM_AUDIT_VIEW,

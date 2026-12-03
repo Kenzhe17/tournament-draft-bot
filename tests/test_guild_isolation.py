@@ -19,12 +19,12 @@ _ID_ENV_KEYS = [
     "BOT_OWNER_ID", "ORG_ROLE_ID", "MANAGER_ROLE_ID",
     "ORG_1_ROLE_ID", "ORG_2_ROLE_ID", "ORG_3_ROLE_ID", "ORG_ROLE_MAP",
     "TOURNAMENT_CHANNELS", "MATCH_FOUND_CHANNEL_ID",
-    "MM_MATCH_CHANNEL_POOL", "NOTIFICATION_ROLE_ID",
+    "NOTIFICATION_ROLE_ID",
     "NOTIFICATION_CHANNEL_ID", "MOD_LOG_WEBHOOK_URL",
     "MOD_LOG_CHANNEL_ID", "MUTE_ROLE_ID", "BR_ROLE_ID",
     "BR_ROOM_CHANNEL_ID", "BR_DATA_CHANNEL_ID", "BR_TEAM_CHANNEL_ID",
     "ULT_ROLE_ID", "ULT_ROOM_CHANNEL_ID",
-    "WELCOME_CHANNEL_ID", "PET_HUNGER_CHANNEL_ID",
+    "WELCOME_CHANNEL_ID",
     "ROOM_DATA_CHANNEL_ID", "GAMES_CHANNEL_ID", "INFO_CHANNEL_ID",
     "REP_LOG_CHANNEL_ID", "GIF_TRIGGER_USER_IDS",
 ]
@@ -51,7 +51,7 @@ class TestNoProdDefaults:
             "BR_ROOM_CHANNEL_ID", "BR_DATA_CHANNEL_ID",
             "BR_TEAM_CHANNEL_ID",
             "ULT_ROLE_ID", "ULT_ROOM_CHANNEL_ID",
-            "WELCOME_CHANNEL_ID", "PET_HUNGER_CHANNEL_ID",
+            "WELCOME_CHANNEL_ID",
             "GAMES_CHANNEL_ID",
             "INFO_CHANNEL_ID", "REP_LOG_CHANNEL_ID",
         ):
@@ -63,11 +63,6 @@ class TestNoProdDefaults:
         cfg = clean_env
         assert cfg.ORG_ROLE_MAP == {}
         assert cfg.TOURNAMENT_CHANNELS == []
-        # CLASSIC: без env — ровно два постоянных канала r!z3.
-        assert cfg.MM_MATCH_CHANNEL_POOL == [
-            1569282744909824061, 1569282781270245417,
-        ]
-        assert cfg.MATCH_FOUND_CHANNEL_ID == 0
         assert cfg.ADMIN_USER_IDS == set()
         assert cfg.ALLOWED_GUILD_IDS == set()
 
@@ -114,20 +109,6 @@ class TestEnvParsing:
         finally:
             importlib.reload(config)
 
-    def test_match_found_fallback_to_first_tournament_channel(
-        self, monkeypatch, clean_env
-    ):
-        monkeypatch.setenv("TOURNAMENT_CHANNELS", "10,20,30")
-        importlib.reload(config)
-        try:
-            assert config.MATCH_FOUND_CHANNEL_ID == 10
-            monkeypatch.setenv("MATCH_FOUND_CHANNEL_ID", "99")
-            importlib.reload(config)
-            assert config.MATCH_FOUND_CHANNEL_ID == 99
-        finally:
-            importlib.reload(config)
-
-
 class TestIsolationBehavior:
     def test_permissions_use_admin_user_ids(self):
         """utils.permissions не содержит hardcoded user ID —
@@ -136,15 +117,6 @@ class TestIsolationBehavior:
         import inspect
         src = inspect.getsource(perm)
         assert "1032544122600423427" not in src
-        assert "ADMIN_USER_IDS" in src
-
-    def test_moderation_gif_users_from_config(self):
-        import cogs.moderation as mod
-        import inspect
-        src = inspect.getsource(mod)
-        assert "1032544122600423427" not in src
-        assert "582145013358657549" not in src
-        assert "575937439147753472" not in src
         assert "ADMIN_USER_IDS" in src
 
     def test_no_hardcoded_channel_ids_in_runtime_code(self):
@@ -158,13 +130,13 @@ class TestIsolationBehavior:
             "1561707634938351728", "1196165488565289012",
         }
         files = [
-            "bot.py", "cogs/mm.py",
+            "bot.py",
             "cogs/coin_drop.py", "cogs/ultimatum.py",
             "views/br_view.py", "views/games_view.py",
             "views/ultimatum_view.py", "ultimatum/service.py",
             "ultimatum/store.py", "ultimatum/bracket.py",
-            "services/welcome_card.py", "storage/pet_store.py",
-            "utils/permissions.py", "cogs/moderation.py",
+            "services/welcome_card.py",
+            "utils/permissions.py",
         ]
         for f in files:
             src = open(f, encoding="utf8").read()

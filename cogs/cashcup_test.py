@@ -19,7 +19,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from services import moderation_service
 from services.cashcup_bracket import (
     BracketError,
     disqualify,
@@ -40,7 +39,15 @@ _MAX_BUTTONS_PER_ROW = 5
 
 
 def _is_admin(user) -> bool:
-    return isinstance(user, discord.Member) and moderation_service.is_admin(user)
+    if not isinstance(user, discord.Member):
+        return False
+    from config import ADMIN_USER_IDS, BOT_OWNER_ID
+    return bool(
+        user.guild_permissions.administrator
+        or user.id == user.guild.owner_id
+        or user.id == BOT_OWNER_ID
+        or user.id in ADMIN_USER_IDS
+    )
 
 
 def _cid(sid: str, action: str) -> str:

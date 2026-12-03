@@ -113,15 +113,9 @@ async def _grant_item(
     guild: discord.Guild | None,
 ) -> tuple[bool, str]:
     """Выдать один предмет. Возвращает (успех, деталь ошибки)."""
-    # Цветные роли не выдаются при покупке — только владение;
-    # Discord-роль назначается отдельной активацией.
-    if item.item_type == "role" and item.category == "color_roles":
-        ok = inventory_store.add_cosmetic(PlayerCosmetic(
-            guild_id=guild_id, user_id=user_id,
-            item_id=item.id, equipped=False,
-        ))
-        return ok, "" if ok else "уже есть"
-
+    from services.collection_policy import item_allowed
+    if not item_allowed(item):
+        return False, "предмет недоступен"
     if item.item_type == "role":
         if not item.role_id or guild is None:
             return False, "нет role_id/guild"
@@ -238,7 +232,6 @@ async def _revoke_grant(
     if (
         item is not None
         and item.item_type == "role"
-        and item.category != "color_roles"
         and item.role_id
         and guild is not None
     ):
@@ -266,6 +259,9 @@ async def purchase(
         item = shop_store.get_item(item_id)
         if item is None:
             return PurchaseResult(False, "Товар не найден.")
+        from services.collection_policy import DENIED_MESSAGE, item_allowed
+        if not item_allowed(item):
+            return PurchaseResult(False, DENIED_MESSAGE, item=item)
         if item.item_type == "service":
             return PurchaseResult(
                 False, "Услуга покупается через свой сценарий.", item=item
@@ -290,9 +286,9 @@ async def purchase(
                 )
             for cid in missing_ids:
                 comp = shop_store.get_item(cid)
-                if comp is None:
+                if comp is None or not item_allowed(comp):
                     return PurchaseResult(
-                        False, "Набор повреждён: компонент не найден.",
+                        False, "Набор повреждён: компонент недоступен.",
                         item=item,
                     )
                 components.append(comp)
@@ -398,130 +394,6 @@ async def purchase(
         )
 
 
-async def activate_color_role(
-    guild: discord.Guild,
-    user_id: int,
-    item_id: str,
-) -> tuple[bool, str]:
-    """Назначить Discord-роль цвета. Один активный цвет за раз.
-
-    Не снимает купленные цвета из коллекции — только Discord-роли.
-    Возвращает (ok, предупреждение/ошибка).
-    """
-    item = shop_store.get_item(item_id)
-    if item is None or item.category != "color_roles" or not item.role_id:
-        return False, "Это не цветная роль."
-
-    async with await _user_lock(guild.id, user_id):
-        owned = owned_item_ids(guild.id, user_id)
-        if item_id not in owned:
-            return False, "Вы ещё не приобрели этот цвет."
-
-        # Все купленные цветные роли
-        color_items = [
-            i for i in shop_store.get_items_by_category("color_roles")
-            if i.role_id and i.id in owned
-        ]
-        target_role = guild.get_role(item.role_id)
-        if target_role is None:
-            return False, "Роль цвета не найдена на сервере."
-        bot_member = guild.me
-        if bot_member is None:
-            return False, "Бот ещё не готов."
-        if not bot_member.guild_permissions.manage_roles:
-            return False, "У бота нет права управления ролями."
-        if target_role.position >= bot_member.top_role.position:
-            return (
-                False,
-                "Роль цвета выше роли бота — назначить нельзя. "
-                "Попросите администратора поднять роль бота.",
-            )
-
-        member = guild.get_member(user_id)
-        if member is None:
-            try:
-                member = await guild.fetch_member(user_id)
-            except Exception:
-                return False, "Участник не найден."
-
-        warnings: list[str] = []
-        # Снять остальные активные цветные роли
-        for other in color_items:
-            if other.id == item_id or not other.role_id:
-                continue
-            other_role = guild.get_role(other.role_id)
-            if other_role is None:
-                continue
-            if any(r.id == other.role_id for r in member.roles):
-                if other_role.position >= bot_member.top_role.position:
-                    warnings.append(
-                        f"Не удалось снять {other.name}: "
-                        "роль выше роли бота."
-                    )
-                    continue
-                try:
-                    await member.remove_roles(other_role)
-                except discord.Forbidden:
-                    warnings.append(
-                        f"Нет прав снять {other.name}."
-                    )
-                except discord.HTTPException:
-                    warnings.append(
-                        f"Ошибка Discord при снятии {other.name}."
-                    )
-
-        try:
-            await member.add_roles(target_role)
-        except discord.Forbidden:
-            return False, "Discord запретил назначение роли (права/иерархия)."
-        except discord.HTTPException as exc:
-            return False, f"Ошибка Discord: {exc.status}"
-
-        # Экипировка в инвентаре: активный цвет один
-        inventory_store.equip_cosmetic(guild.id, user_id, item_id)
-        shop_ops_store.record(
-            guild_id=guild.id, user_id=user_id, kind="equip",
-            item_id=item_id, price=0, status="done",
-            detail="color_role",
-        )
-        warn = (" " + " ".join(warnings)) if warnings else ""
-        return True, warn
-
-
-async def deactivate_color_role(
-    guild: discord.Guild, user_id: int, item_id: str
-) -> tuple[bool, str]:
-    """Снять активный цвет (Discord-роль + экипировка)."""
-    item = shop_store.get_item(item_id)
-    if item is None or item.category != "color_roles" or not item.role_id:
-        return False, "Это не цветная роль."
-    async with await _user_lock(guild.id, user_id):
-        role = guild.get_role(item.role_id)
-        member = guild.get_member(user_id)
-        if member is None:
-            try:
-                member = await guild.fetch_member(user_id)
-            except Exception:
-                member = None
-        if role is not None and member is not None and any(
-            r.id == role.id for r in member.roles
-        ):
-            bot_member = guild.me
-            if (
-                bot_member is not None
-                and role.position < bot_member.top_role.position
-            ):
-                try:
-                    await member.remove_roles(role)
-                except discord.HTTPException:
-                    pass
-        inventory_store.unequip_cosmetic(guild.id, user_id, item_id)
-        return True, ""
-
-
-# ---------------------------------------------------------------- pets/cases
-
-
 async def _begin_op(
     kind: str, guild_id: int, user_id: int, item_id: str,
     price: int, payload: dict | None = None,
@@ -579,59 +451,6 @@ async def _refund_op(
     else:
         await _record_refund(op_id, res)
     return res
-
-
-async def purchase_pet(
-    guild_id: int, user_id: int, pet_type: str, price: int
-) -> tuple[bool, str, object | None]:
-    """Купить питомца через durable-операцию."""
-    from storage.pet_store import pet_store
-
-    async with await _user_lock(guild_id, user_id):
-        if not await pet_store.has_pet_slot(user_id):
-            return False, "У вас уже есть питомец.", None
-        rep_price = rep_price_for_amount(price)
-        op_id, charge = await _begin_op(
-            "pet", guild_id, user_id, pet_type, price,
-            payload={"pet_type": pet_type}, rep_amount=rep_price,
-        )
-        if charge != "charged":
-            return await _fail_charge(
-                charge, price, rep_price, guild_id, user_id
-            )
-        try:
-            pet_def = pet_store._catalog.get_pet(pet_type)
-            if pet_def is None:
-                raise ValueError("unknown pet")
-            pet = await pet_store.create_pet(
-                owner_1_id=user_id,
-                owner_2_id=None,
-                pet_type=pet_type,
-                pet_name=pet_type.replace("_", " ").title(),
-            )
-        except Exception as exc:
-            res = await _refund_op(op_id, guild_id, user_id, price)
-            return False, _refund_message(
-                res, f"Не удалось создать питомца ({exc})."
-            ), None
-        await purchase_ops_store.set_status(op_id, "done")
-        shop_ops_store.record(
-            guild_id=guild_id, user_id=user_id, kind="pet",
-            item_id=pet_type, price=price, status="done",
-        )
-        return True, "Питомец приобретён.", pet
-
-
-class RewardPersistUncertain(Exception):
-    """Не удалось подтвердить запись case_reward в PostgreSQL.
-
-    Награда не выдаётся, возврат не выполняется — операция
-    остаётся charged и разрешается recover_pending по факту
-    наличия case_reward в payload."""
-
-    def __init__(self, op_id: str):
-        super().__init__(f"case_reward persist unconfirmed op={op_id}")
-        self.op_id = op_id
 
 
 async def open_case_safe(
@@ -725,58 +544,16 @@ async def open_case_safe(
         return result or {"type": "error", "value": "Нет результата"}
 
 
-async def open_egg_safe(
-    guild_id: int, user_id: int, price: int
-) -> tuple[bool, str, object | None]:
-    """Открыть яйцо загадки через durable-операцию."""
-    from storage.pet_store import pet_store
+class RewardPersistUncertain(Exception):
+    """Не удалось подтвердить запись case_reward в PostgreSQL.
 
-    async with await _user_lock(guild_id, user_id):
-        if not await pet_store.has_pet_slot(user_id):
-            return False, "У вас уже есть питомец — яйцо не нужно.", None
-        rep_price = rep_price_for_amount(price)
-        op_id, charge = await _begin_op(
-            "egg", guild_id, user_id, "mystery_egg", price,
-            rep_amount=rep_price,
-        )
-        if charge != "charged":
-            return await _fail_charge(
-                charge, price, rep_price, guild_id, user_id
-            )
-        try:
-            drop = await pet_store.open_mystery_egg()
-            pet_def = (
-                drop.get("pet") if isinstance(drop, dict) else None
-            )
-            pet_type = pet_def.get("id") if isinstance(pet_def, dict) else None
-            if pet_type:
-                pet = await pet_store.create_pet(
-                    owner_1_id=user_id,
-                    owner_2_id=None,
-                    pet_type=pet_type,
-                    pet_name=pet_type.replace("_", " ").title(),
-                )
-            else:
-                pet = None
-        except Exception as exc:
-            res = await _refund_op(op_id, guild_id, user_id, price)
-            return False, _refund_message(
-                res, f"Ошибка открытия ({exc})."
-            ), None
-        await purchase_ops_store.set_status(
-            op_id, "done", payload={"egg_result": "won" if pet else "nothing"}
-        )
-        shop_ops_store.record(
-            guild_id=guild_id, user_id=user_id, kind="egg",
-            item_id="mystery_egg", price=price, status="done",
-            detail="won" if pet else "nothing",
-        )
-        if pet is None:
-            return True, "Пусто — в следующий раз повезёт больше.", None
-        return True, "Яйцо выдало питомца!", pet
+    Награда не выдаётся, возврат не выполняется — операция
+    остаётся charged и разрешается recover_pending по факту
+    наличия case_reward в payload."""
 
-
-# ------------------------------------------------------------- recovery
+    def __init__(self, op_id: str):
+        super().__init__(f"case_reward persist unconfirmed op={op_id}")
+        self.op_id = op_id
 
 
 async def _recover_purchase_op(op: dict, bot) -> str:
@@ -796,6 +573,30 @@ async def _recover_purchase_op(op: dict, bot) -> str:
         if not missing:
             await purchase_ops_store.set_status(op["op_id"], "done")
             return "done"
+        # SESSION 10 safety gate: charged purchase для предметов
+        # удалённых категорий (frames/colors) и бандлов с удалёнными
+        # компонентами нельзя до-выдать «частично»: policy-denied
+        # компонент не выдаётся _grant_item → операция навсегда
+        # остаётся charged, а auto-refund полной цены при частичной
+        # выдаче был бы необоснованным. Выводим в явный review —
+        # решение за миграционным отчётом владельца.
+        from services.collection_policy import item_allowed
+        denied: list[str] = []
+        unknown_comps: list[str] = []
+        for cid in missing:
+            comp = shop_store.get_item(cid)
+            if comp is None:
+                unknown_comps.append(cid)
+            elif not item_allowed(comp):
+                denied.append(cid)
+        if denied:
+            return await _mark_review(
+                op, "removed_component:" + ",".join(denied[:5])
+            )
+        if unknown_comps:
+            return await _mark_review(
+                op, "component_not_in_catalog:" + ",".join(unknown_comps[:5])
+            )
         # Довыдать недостающие компоненты (идемпотентно)
         granted_now: list[str] = []
         try:
@@ -829,36 +630,6 @@ async def _recover_purchase_op(op: dict, bot) -> str:
             return "charged"
         await purchase_ops_store.set_status(op["op_id"], "done")
         return "done"
-
-
-async def _recover_wardrobe_op(op: dict) -> str:
-    """Восстановить wardrobe-операцию (гардероб Free Fire).
-
-    payload.ff_item — id предмета FF. Если предмет уже в
-    гардеробе — операция завершена (done). Иначе выдача не
-    подтверждена → безопасный refund обеих валют."""
-    gid, uid = op["guild_id"], op["user_id"]
-    payload = op.get("payload") or {}
-    if payload.get("refund_done"):
-        await purchase_ops_store.settle_pending_refund(op)
-        return "refunded"
-    from storage.wardrobe_store import wardrobe_store
-    try:
-        ff_item = int(payload.get("ff_item") or op["item_id"])
-    except (TypeError, ValueError):
-        ff_item = None
-    if ff_item is not None and wardrobe_store.is_owned(gid, uid, ff_item):
-        await purchase_ops_store.set_status(op["op_id"], "done")
-        return "done"
-    res = await _refund_once(gid, uid, op["price"], op["op_id"])
-    if _refund_incomplete(res):
-        await purchase_ops_store.set_status(
-            op["op_id"], "unknown",
-            payload={"refund_pending": op["price"], "rep_pending": res.get("rep_pending", 0)},
-        )
-        return "unknown"
-    await _record_refund(op["op_id"], res)
-    return "refunded"
 
 
 async def _restore_sell_role(guild, user_id: int, role_id: int) -> bool:
@@ -1063,36 +834,6 @@ async def _recover_sell_op(op: dict, bot=None) -> str:
     return "done"
 
 
-async def _recover_pet_op(op: dict) -> str:
-    """Восстановить pet/egg операцию."""
-    gid, uid = op["guild_id"], op["user_id"]
-    payload = op.get("payload") or {}
-    if payload.get("refund_done"):
-        await purchase_ops_store.settle_pending_refund(op)
-        return "refunded"
-    from storage.pet_store import pet_store
-    async with await _user_lock(gid, uid):
-        pet = await pet_store.get_user_pet(gid, uid)
-        if pet is not None:
-            await purchase_ops_store.set_status(op["op_id"], "done")
-            return "done"
-        # Питомца нет: для egg «nothing» — легитимный исход;
-        # для pet — выдача не завершилась → вернуть деньги.
-        if op["kind"] == "egg":
-            if payload.get("egg_result") == "nothing":
-                await purchase_ops_store.set_status(op["op_id"], "done")
-                return "done"
-        res = await _refund_once(gid, uid, op["price"], op["op_id"])
-        if _refund_incomplete(res):
-            await purchase_ops_store.set_status(
-                op["op_id"], "unknown",
-                payload={"refund_pending": op["price"], "rep_pending": res.get("rep_pending", 0)},
-            )
-            return "unknown"
-        await _record_refund(op["op_id"], res)
-        return "refunded"
-
-
 def case_grant_key(op_id: str, suffix: str = "") -> str:
     """Единая генерация идемпотентного ключа гранта кейса.
 
@@ -1137,6 +878,11 @@ async def _complete_case_reward(op: dict, desc: dict) -> bool:
         item = shop_store.get_item(item_id)
         if item is None:
             return False
+        from services.collection_policy import item_allowed
+        if not item_allowed(item):
+            # Награда выведена из каталога — выдача невозможна,
+            # операция безопасно вернётся в refund.
+            return False
         from models.shop_item import PlayerCosmetic
         return inventory_store.add_cosmetic(PlayerCosmetic(
             guild_id=gid, user_id=uid, item_id=item_id, equipped=False,
@@ -1178,6 +924,153 @@ async def _recover_case_op(op: dict) -> str:
         await purchase_ops_store.set_status(
             op["op_id"], "unknown",
             payload={"refund_pending": op["price"], "rep_pending": res.get("rep_pending", 0)},
+        )
+        return "unknown"
+    await _record_refund(op["op_id"], res)
+    return "refunded"
+
+
+# ------------------------------------------- removed-system op drain
+#
+# Виды операций удалённых систем (pet/egg/wardrobe), оставшиеся в
+# shop_purchase_ops после SESSION 10. Модули pet_store/wardrobe_store
+# удалены, поэтому проверка владения — read-only по PG-таблице pets
+# и JSON-файлу data/wardrobes.json. Никаких записей в пользовательские
+# данные: только чтение для классификации charged-операции.
+
+_REMOVED_OP_KINDS = frozenset({"pet", "egg", "wardrobe"})
+
+
+async def _pet_grant_confirmed(
+    uid: int, pet_type: str | None, since_epoch: float
+) -> bool | None:
+    """True — питомок, соответствующий ЭТОЙ покупке, есть в pets.
+
+    Доказательство исполнения: владелец + pet_type (если известен
+    из payload/item_id) + created_at не раньше операции. Любой
+    питомец владельца НЕ считается доказательством — питомец мог
+    быть куплен раньше или позже. None — БД недоступна (transient,
+    операция остаётся charged для retry)."""
+    try:
+        from storage.db import get_pool
+        pool = await get_pool()
+        if pet_type:
+            row = await pool.fetchrow(
+                "SELECT 1 FROM pets WHERE (owner_1_id = $1 OR owner_2_id = $1) "
+                "AND pet_type = $2 AND created_at >= to_timestamp($3) LIMIT 1",
+                uid, pet_type, float(since_epoch),
+            )
+        else:
+            # pet_type неизвестен (старые операции) — допускаем
+            # любого питомца, созданного после операции.
+            row = await pool.fetchrow(
+                "SELECT 1 FROM pets WHERE (owner_1_id = $1 OR owner_2_id = $1) "
+                "AND created_at >= to_timestamp($2) LIMIT 1",
+                uid, float(since_epoch),
+            )
+        return row is not None
+    except Exception:
+        logger.exception("removed-op drain: pets lookup failed")
+        return None
+
+
+def _wardrobe_item_owned(
+    gid: int, uid: int, item_id: int | None
+) -> bool | None:
+    """Read-only проверка data/wardrobes.json.
+
+    None — файл отсутствует/нечитаем: это НЕ доказательство
+    отсутствия выдачи (файл мог быть перемещён/повреждён) —
+    операция уходит в review, а не в refund."""
+    if item_id is None:
+        return False
+    try:
+        import json
+        from config import DATA_DIR
+        path = DATA_DIR / "wardrobes.json"
+        if not path.exists():
+            logger.warning(
+                "removed-op drain: wardrobes.json absent — "
+                "cannot prove grant absence"
+            )
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        wardrobe = data.get(f"{gid}:{uid}", {})
+        return str(item_id) in wardrobe
+    except Exception:
+        logger.exception("removed-op drain: wardrobes.json unreadable")
+        return None
+
+
+async def _mark_review(op: dict, reason: str) -> str:
+    """Явное состояние migration review: операция выведена из
+    авто-recovery, решение — за миграционным отчётом владельца."""
+    await purchase_ops_store.set_status(
+        op["op_id"], "review",
+        payload={"review_reason": reason},
+    )
+    logger.warning(
+        "shop ops migration review: op=%s kind=%s reason=%s",
+        op["op_id"], op["kind"], reason,
+    )
+    return "review"
+
+
+async def _recover_removed_op(op: dict) -> str:
+    """Drain-совместимый recovery для операций удалённых систем.
+
+    pet: грант подтверждается питомцем с совпадающим pet_type,
+    владельцем и created_at >= операции. egg: 'nothing' — легитимный
+    done; иначе любой питомец, созданный после операции.
+    wardrobe: item_id в wardrobes.json.
+    Подтверждённая выдача → done (деньги НЕ возвращаются повторно).
+    Опровергнутая → идемпотентный refund. Неопределённая → review.
+    """
+    gid, uid = op["guild_id"], op["user_id"]
+    payload = op.get("payload") or {}
+    if payload.get("refund_done"):
+        await purchase_ops_store.settle_pending_refund(op)
+        return "refunded"
+
+    kind = op["kind"]
+    since = float(op.get("created_at") or 0)
+    granted: bool | None = None
+    review_reason: str | None = None
+    if kind == "pet":
+        pet_type = payload.get("pet_type") or op["item_id"] or None
+        granted = await _pet_grant_confirmed(uid, pet_type, since)
+    elif kind == "egg":
+        if payload.get("egg_result") == "nothing":
+            granted = True  # легитимный исход «ничего не выпало»
+        else:
+            granted = await _pet_grant_confirmed(uid, None, since)
+    elif kind == "wardrobe":
+        try:
+            ff_item = int(payload.get("ff_item") or op["item_id"])
+        except (TypeError, ValueError):
+            ff_item = None
+        granted = _wardrobe_item_owned(gid, uid, ff_item)
+        if granted is None:
+            review_reason = "wardrobe_evidence_unavailable"
+
+    if granted is None:
+        if review_reason:
+            return await _mark_review(op, review_reason)
+        # Транзиентный сбой (PG недоступна) — оставляем charged
+        # для следующего прохода recovery.
+        return "charged"
+    if granted:
+        await purchase_ops_store.set_status(
+            op["op_id"], "done",
+            payload={"result": "drained_removed_system"},
+        )
+        return "done"
+    res = await _refund_once(gid, uid, op["price"], op["op_id"])
+    if _refund_incomplete(res):
+        await purchase_ops_store.set_status(
+            op["op_id"], "unknown",
+            payload={"refund_pending": op["price"],
+                     "rep_pending": res.get("rep_pending", 0)},
         )
         return "unknown"
     await _record_refund(op["op_id"], res)
@@ -1313,12 +1206,8 @@ async def recover_pending(bot=None) -> int:
                 kind = op["kind"]
                 if kind == "purchase":
                     await _recover_purchase_op(op, bot)
-                elif kind in ("pet", "egg"):
-                    await _recover_pet_op(op)
                 elif kind == "case":
                     await _recover_case_op(op)
-                elif kind == "wardrobe":
-                    await _recover_wardrobe_op(op)
                 elif kind == "sell":
                     await _recover_sell_op(op, bot)
                 elif kind == "nickname":
@@ -1327,6 +1216,10 @@ async def recover_pending(bot=None) -> int:
                     # recovery не трогает, иначе возможен refund
                     # при уже применённой смене ника.
                     pass
+                elif kind in _REMOVED_OP_KINDS:
+                    # Drain удалённых систем: read-only проверка
+                    # факта выдачи, затем done/refund.
+                    await _recover_removed_op(op)
                 else:
                     # Неизвестный kind — не трогаем, оставляем
                     # charged для ручного разбора.

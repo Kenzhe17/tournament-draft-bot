@@ -92,16 +92,6 @@ def _parse_channel_role_map(raw: str) -> dict[int, int]:
 # Production: "1549809898643001484:1569740403522142258,..."
 ORG_ROLE_MAP = _parse_channel_role_map(os.getenv("ORG_ROLE_MAP", ""))
 
-# Пул постоянных каналов MM-матчей: вместо create/delete на каждый
-# матч канал берётся из пула, чистится и переназначается.
-# Переопределяется env MM_MATCH_CHANNEL_POOL (csv id); без env —
-# ровно два постоянных канала r!z3.
-_DEFAULT_MM_MATCH_CHANNEL_POOL = (1569282744909824061, 1569282781270245417)
-MM_MATCH_CHANNEL_POOL = [
-    int(x) for x in os.getenv("MM_MATCH_CHANNEL_POOL", "").split(",")
-    if x.strip()
-] or list(_DEFAULT_MM_MATCH_CHANNEL_POOL)
-
 # Notification role ID for tournament announcements
 NOTIFICATION_ROLE_ID = int(os.getenv("NOTIFICATION_ROLE_ID", "0"))
 
@@ -111,12 +101,6 @@ NOTIFICATION_CHANNEL_ID = int(os.getenv("NOTIFICATION_CHANNEL_ID", "0"))
 # Tournament channels for organizer management (comma-separated list)
 TOURNAMENT_CHANNELS_RAW = os.getenv("TOURNAMENT_CHANNELS", "")
 TOURNAMENT_CHANNELS = [int(x.strip()) for x in TOURNAMENT_CHANNELS_RAW.split(",") if x.strip()]
-
-# Единый канал карточек «НАЙДЕН МАТЧ» (Ready Check) для Ranked MM.
-# По умолчанию — первый турнирный канал, если не задан явно.
-MATCH_FOUND_CHANNEL_ID = int(os.getenv("MATCH_FOUND_CHANNEL_ID", "0")) or (
-    TOURNAMENT_CHANNELS[0] if TOURNAMENT_CHANNELS else 0
-)
 
 # Канал журнала аудита турниров (CV2-карточки событий).
 # 0 = публикация отключена, записи остаются в PostgreSQL.
@@ -172,9 +156,8 @@ ULT_ROLE_ID = int(os.getenv("ULT_ROLE_ID", "0"))
 ULT_ROOM_CHANNEL_ID = int(os.getenv("ULT_ROOM_CHANNEL_ID", "0"))
 
 # Прочие серверные каналы
-PET_HUNGER_CHANNEL_ID = int(os.getenv("PET_HUNGER_CHANNEL_ID", "0"))
 # Канал публикации карточки «🔓 Комната открыта» для обычных
-# турниров (/tournament create). MM-матчи шлют в свой канал матча.
+# турниров (/tournament create).
 ROOM_DATA_CHANNEL_ID = int(
     os.getenv("ROOM_DATA_CHANNEL_ID") or "1561683314480255057"
 )
@@ -218,13 +201,6 @@ MAX_CAPTAINS = 4
 MAX_PLAYERS_PER_CIRCLE = 4
 CIRCLES = (2, 3, 4)
 
-# Smart Balance (r!z3 Ranked 4×4): веса критериев и допуски.
-# SR в диапазоне 0–10, команды по 4 игрока.
-
-# MM_ENABLED=0 скрывает Matchmaking от игроков: новые поиски и вход
-# в очереди запрещены, существующие матчи доигрываются, история и
-# инфраструктура сохраняются. Включение обратно — env + редеплой
-# (или runtime-флаг Control Center после его интеграции).
 # Voice Control Center (r!z3 CLASSIC): административная панель
 # управления голосовыми каналами. По умолчанию ВЫКЛЮЧЕНА —
 # включается env VOICE_CONTROL_ENABLED=1. При выключенном флаге
@@ -245,10 +221,6 @@ VOICE_CONTROL_PROTECTED_CHANNEL_IDS = {
     int(x) for x in os.getenv("VOICE_CONTROL_PROTECTED_CHANNEL_IDS", "").split(",")
     if x.strip().isdigit()
 }
-
-MM_ENABLED = os.getenv("MM_ENABLED", "1").strip().lower() not in (
-    "0", "false", "no", "off",
-)
 
 # CASHCUP_ENABLED=0 (по умолчанию) не регистрирует /cashcup и его
 # persistent views. Состояние турнира в PostgreSQL (cashcup_*) при этом
@@ -274,18 +246,6 @@ CASHCUP_BRACKET_CHANNEL_ID = int(
     os.getenv("CASHCUP_BRACKET_CHANNEL_ID") or "0")
 CASHCUP_MATCH_CHANNEL_ID = int(
     os.getenv("CASHCUP_MATCH_CHANNEL_ID") or "0")
-
-MM_BALANCE_WEIGHTS = {
-    "sum": float(os.getenv("MM_BALANCE_W_SUM", "0.40")),
-    "top": float(os.getenv("MM_BALANCE_W_TOP", "0.30")),
-    "dist": float(os.getenv("MM_BALANCE_W_DIST", "0.20")),
-    "spread": float(os.getenv("MM_BALANCE_W_SPREAD", "0.10")),
-}
-# Допустимое превышение минимальной разницы суммарного SR
-# на первом этапе отбора комбинаций.
-MM_BALANCE_SUM_TOLERANCE = float(os.getenv("MM_BALANCE_SUM_TOLERANCE", "1.0"))
-# Порог «практически равного» balance_score для случайного выбора.
-MM_BALANCE_EPSILON = float(os.getenv("MM_BALANCE_EPSILON", "0.001"))
 
 # Custom emoji IDs for ranks (get these from Discord server settings)
 # Leave empty to use standard emojis: 👑 🔱 🎯 💎 🌪️ 🥇 🥈 🥉

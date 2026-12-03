@@ -133,21 +133,7 @@ def test_seed_is_upsert_not_wipe(env):
     initialize_shop_items()
     assert env["shop"].get_item("admin_custom") is not None
     assert env["shop"].get_item("tag_pro") is not None
-    assert env["shop"].get_item("frame_void") is not None
-    assert env["shop"].get_item("bundle_shadow") is not None
-
-
-def test_color_roles_seeded_from_env(env, monkeypatch):
-    monkeypatch.setenv("SHOP_COLOR_ROLES", json.dumps({
-        "emerald": {"name": "Emerald", "role_id": 111,
-                    "price": 2000, "color": "#57F287"}
-    }))
-    from storage.shop_items import _color_role_items
-    items = _color_role_items()
-    assert len(items) == 1
-    assert items[0].item_type == "role"
-    assert items[0].role_id == 111
-    assert items[0].category == "color_roles"
+    assert env["shop"].get_item("tag_shadow") is not None
 
 
 def test_seasonal_window():
@@ -315,19 +301,6 @@ def test_case_custom_rates_preserved(tmp_path, monkeypatch):
     case = store.get_case("custom")
     assert case.drop_rates["coins_100"] == 0.9
     assert case.drop_rates["nothing"] == 0.1
-
-
-# ---------------------------------------------------------------- wardrobe
-
-
-def test_wardrobe_add_dedupes(tmp_path, monkeypatch):
-    import storage.wardrobe_store as ws
-    monkeypatch.setattr(ws, "FILE", tmp_path / "wardrobes.json")
-    store = ws.WardrobeStore()
-    assert store.add(1, 2, 123)
-    assert not store.add(1, 2, 123)
-    assert store.is_owned(1, 2, 123)
-    assert not store.is_owned(1, 3, 123)
 
 
 # ---------------------------------------------------------------- views

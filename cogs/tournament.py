@@ -55,7 +55,7 @@ logger = logging.getLogger(__name__)
 
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
-# остаются валидными для уже созданных турниров и /mmsquad.
+# остаются валидными для уже созданных турниров.
 ALLOWED_CREATE_FORMATIONS = (
     FormationMode.DRAFT, FormationMode.BALANCED_SR, FormationMode.RANDOM,
 )
@@ -160,17 +160,6 @@ async def _perform_tournament_delete(
         before={"phase": tournament.phase.value},
         dedup_key=f"tdelete:{tournament.id}",
     )
-
-    # Разблокировать канал если он был заблокирован поиском
-    if hasattr(bot, 'mm_cog'):
-        from cogs.mm import LOCKED_CHANNELS
-        if channel_id in LOCKED_CHANNELS:
-            del LOCKED_CHANNELS[channel_id]
-            logger.info(f"Channel {channel_id} unlocked after tournament deletion")
-
-    # Сбросить лимит поиска если освободился турнир
-    if hasattr(bot, 'mm_cog'):
-        await bot.mm_cog.reset_search_limit(guild.id)
 
     # Update organizer setup embed if it exists
     from storage.organizer_store import organizer_store as org_store
@@ -283,23 +272,6 @@ class TournamentCog(commands.Cog):
                 return
         except Exception:
             pass
-        # Проверить если канал заблокирован поиском (только если есть активные игроки)
-        from cogs.mm import LOCKED_CHANNELS
-        if interaction.channel_id in LOCKED_CHANNELS:
-            # Проверить если поиск действительно активен (есть игроки)
-            from storage.mm_search_store import mm_search_store
-            search_channel_id = LOCKED_CHANNELS[interaction.channel_id]
-            search = mm_search_store.get(interaction.guild_id, search_channel_id)
-            if search and search.players:
-                await interaction.response.send_message(
-                    "Этот канал заблокирован для поиска MM. Используйте другой канал или дождитесь завершения поиска.",
-                    ephemeral=True
-                )
-                return
-            else:
-                # Поиск пустой, разблокировать канал
-                del LOCKED_CHANNELS[interaction.channel_id]
-
         # Валидация аргументов и состояния — до архивации и до defer:
         # невалидный ввод не должен архивировать предыдущий турнир
         # или занимать слот канала.
@@ -315,7 +287,7 @@ class TournamentCog(commands.Cog):
 
         # Validate formation mode — r!z3 CLASSIC: только draft,
         # balanced-sr и random. Legacy-значения FormationMode
-        # сохраняются для старых турниров и /mmsquad, но создание
+        # сохраняются для старых турниров, но создание
         # через /tournament create ими запрещено (проверка и на
         # сервере, не только в UI).
         formation_mode = parse_create_formation(formation)
@@ -625,12 +597,6 @@ class TournamentCog(commands.Cog):
             except Exception as e:
                 logger.error(f"deleteall: store.delete failed for {t.guild_id}:{t.channel_id}: {e}")
 
-        if getattr(self.bot, "mm_cog", None):
-            try:
-                await self.bot.mm_cog.reset_search_limit(interaction.guild_id)
-            except Exception:
-                pass
-
         suffix = (
             f" · завершённых защищено: **{skipped_completed}**"
             if skipped_completed else ""
@@ -934,7 +900,7 @@ class TournamentCog(commands.Cog):
         """Показать интерактивную справку."""
         embed = discord.Embed(
             title=f"СПРАВКА ПО КОМАНДАМ",
-            description=f" **Добро пожаловать в справку!**\nЗдесь вы найдёте информацию о всех командах бота.\n\n **Выберите категорию в меню ниже:**\nТурниры — Топ, Battle Royale, Ультиматум и Ranked Matchmaking\nПрофиль — Карточка игрока, ранг и история матчей\nСоциальное — Репутация, брак и дни рождения\nЭкономика — Баланс, сейф, переводы и криминал\nМагазин — Покупка предметов и инвентарь\nПитомцы — RPG-питомцы сами\nМини-игры — Игры с дилером и игры на монеты\nСистема рангов — Ранги, уровни и ELO\nОрганизаторам — Турниры, инфо-центр и баннер\nПравила сервера — Свод правил и регламент",
+            description=f" **Добро пожаловать в справку!**\nЗдесь вы найдёте информацию о всех командах бота.\n\n **Выберите категорию в меню ниже:**\nТурниры — Топ, Battle Royale, Ультиматум и история\nПрофиль — Карточка игрока, ранг и история матчей\nСоциальное — Репутация, брак и дни рождения\nЭкономика — Баланс, сейф, переводы и криминал\nМагазин — Покупка предметов и инвентарь\nМини-игры — Игры с дилером и игры на монеты\nСистема рангов — Ранги, уровни и ELO\nОрганизаторам — Турниры, инфо-центр и баннер\nПравила сервера — Свод правил и регламент",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         view = HelpGuideView(current=None)
@@ -1125,11 +1091,10 @@ class TournamentCog(commands.Cog):
         # Получить список игр по статусу
         all_games = get_all_games()
         ready_games = [g for g in all_games if g.status in ("ready", "available")]
-        dev_games = [g for g in all_games if g.status == "dev"]
 
         embed = discord.Embed(
             title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
+            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nДоступно игр: **{len(ready_games)}**\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nБлэкджек и карточные игры.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -2447,33 +2412,6 @@ class TournamentCog(commands.Cog):
 
         # Базовая комиссия 10%
         base_fee_percent = 0.1
-        pet_bonus_text = ""
-
-        # Применить бонус питомца (Щедрый перевод) через новый сервис
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-
-            if pet and pet.fullness > 0:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(interaction.guild_id, interaction.user.id, "pay", interaction.client)
-
-                if energy_consumed:
-                    # Получаем каталог питомца
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Щедрый перевод":
-                            bonus_value = ability.get("max_val", 0)
-
-                            fee_reduction = bonus_value / 100
-                            base_fee_percent = base_fee_percent * (1 - fee_reduction)
-                            logger.info(f"Applied pay fee reduction: {bonus_value}% from {pet.pet_name}")
-                            pet_bonus_text = f"\n\n🐾 **Золотой лис ({pet.pet_name}):** Скидка **-{bonus_value:.1f}%** на комиссию перевода!"
-        except Exception as e:
-            logger.error(f"Error getting pet bonus: {e}")
 
         try:
             result = await user_balance_store.transfer_balance(
@@ -2488,7 +2426,7 @@ class TournamentCog(commands.Cog):
                 color=discord.Color.green()
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
-            embed.description = f"{interaction.user.mention}, Вы успешно **передали** {get_emoji('money')}\n\n**Комиссия:** {fee_display}%\n**Списалось:** {result['total_deducted']:,} {get_emoji('money')}{pet_bonus_text}"
+            embed.description = f"{interaction.user.mention}, Вы успешно **передали** {get_emoji('money')}\n\n**Комиссия:** {fee_display}%\n**Списалось:** {result['total_deducted']:,} {get_emoji('money')}"
             embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {result['amount']:,} {get_emoji('money')}", inline=False)
 
             try:
@@ -2536,6 +2474,14 @@ class TournamentCog(commands.Cog):
             await interaction.response.send_message(replace_emojis("• Предмет не найден"), ephemeral=True)
             return
 
+        from services.collection_policy import item_allowed
+        if not item_allowed(item):
+            await interaction.response.send_message(
+                replace_emojis("• Этот предмет больше недоступен"),
+                ephemeral=True,
+            )
+            return
+
         # Discord-роли нельзя передавать как предметы: роль —
         # отдельная сущность аккаунта, инвентарная запись без
         # переноса роли привела бы к рассинхронизации.
@@ -2556,32 +2502,6 @@ class TournamentCog(commands.Cog):
 
         # Calculate fee
         base_fee_percent = 0.1  # 10% комиссия
-
-        # Применить бонус питомца (Торговый нюх)
-        pet_bonus_text = ""
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-
-            if pet and pet.fullness > 0:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(interaction.guild_id, interaction.user.id, "gift", interaction.client)
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Торговый нюх":
-                            bonus_value = ability.get("max_val", 0)
-
-                            fee_reduction = bonus_value / 100
-                            base_fee_percent = base_fee_percent * (1 - fee_reduction)
-                            logger.info(f"Applied gift fee reduction: {bonus_value}% from {pet.pet_name}")
-                            pet_bonus_text = f"\n\n🐾 **Мимик-собиратель ({pet.pet_name}):** Торговый сбор уменьшен на **-{bonus_value:.1f}%**!"
-        except Exception as e:
-            logger.error(f"Error getting pet bonus for gift: {e}")
 
         fee = int(item.price * base_fee_percent)
 
@@ -2641,7 +2561,7 @@ class TournamentCog(commands.Cog):
 
             embed = discord.Embed(
                 title="Передача предмета",
-                description=f"{interaction.user.mention}, Вы успешно **подарили** {item_display} • {replace_emojis(rare_emoji)}\n\n• **Комиссия:** {int(base_fee_percent * 100)}% ({fee} {get_emoji('money')})\n• **Стоимость:** {item.price} {get_emoji('money')}\n\n**Пользователь**\n {user.mention} **получил** — {item_display}{pet_bonus_text}",
+                description=f"{interaction.user.mention}, Вы успешно **подарили** {item_display} • {replace_emojis(rare_emoji)}\n\n• **Комиссия:** {int(base_fee_percent * 100)}% ({fee} {get_emoji('money')})\n• **Стоимость:** {item.price} {get_emoji('money')}\n\n**Пользователь**\n {user.mention} **получил** — {item_display}",
                 color=discord.Color.green()
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -3305,9 +3225,6 @@ def _help_category_embed(value: str) -> discord.Embed | None:
                 f" **Доступные команды:**\n"
                 f"{dot}  `/top` — Таблица лидеров `(уровень / монеты / ELO / репутация)`\n"
                 f"{dot}  `/booyah` — Зал славы, рекорды и история турниров\n"
-                + (f"{dot}  `/mm squad` — Поиск матча 4×4 (Ranked Matchmaking)\n"
-                   f"{dot}  `/mm delete` — Удалить поиски на сервере (орг)\n"
-                   if _cfg.MM_ENABLED else "")
                 + f"{dot}  `/tournament create|delete` — Турнирная сетка (орг)\n"
                 f"{dot}  `/br create|delete` — Battle Royale (орг)\n"
                 f"{dot}  `/tournament ультиматум создать|удалить` — Ультиматум (орг)\n"
@@ -3383,34 +3300,10 @@ def _help_category_embed(value: str) -> discord.Embed | None:
             description=(
                 f" **Покупка товаров и инвентарь**\n\n"
                 f" **Доступные команды:**\n"
-                f"{dot}  `/shop` — Магазин: роли, питомцы и предметы\n"
+                f"{dot}  `/shop` — Магазин: роли, значки, теги и кейсы\n"
                 f"{dot}  `/inventory` — Ваш инвентарь\n\n"
                 f" **Редкости предметов:**\n"
                 f"{dot} Basic → Special — от `700` до `5,950` {money}\n\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "pets":
-        return discord.Embed(
-            title="РАЗДЕЛ: ПИТОМЦЫ",
-            description=(
-                f" **RPG-система питомцев с уникальными способностями**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/pet profile` — Профиль питомца, сытость, энергия\n"
-                f"{dot}  `/pet catalog` — Каталог всех питомцев\n"
-                f"{dot}  `/pet top` — Топ питомцев по уровню\n"
-                f"{dot}  `/pet release` — Отпустить питомца `(удалить навсегда)`\n"
-                f"{dot}  `/pet coowner @игрок` — Со-опекунство\n"
-                f"{dot}  `/pet coowner_remove` — Убрать со-опекуна / выйти\n\n"
-                f" **Покупка и уход:**\n"
-                f"{dot} Питомцы покупаются через `/shop`, категория «Питомцы»\n"
-                f"{dot} Кормление — 30 монет `(сытость, энергия, EXP)`\n"
-                f"{dot} Таинственное яйцо — 500 монет, шанс 20%\n\n"
-                f" **Цены по редкости:**\n"
-                f"{dot} Обычный `3,000` / Необычный `8,000` {money}\n"
-                f"{dot} Эпический `15,000` / Легендарный `30,000` {money}\n"
                 + footer
             ),
             color=gray,
@@ -3422,14 +3315,8 @@ def _help_category_embed(value: str) -> discord.Embed | None:
             description=(
                 f" **Игры с дилером и игры на монеты**\n\n"
                 f" **Доступные команды:**\n"
-                f"{dot}  `/games list` — Меню всех игр\n"
-                f"{dot}  `/games coin_flip` — Монетка `(1.6x)`\n"
-                f"{dot}  `/games dice_roll` — Кубик 1-6 `(4.8x)`\n"
-                f"{dot}  `/games guess_number` — Число 1-100 `(2.5x)`\n"
-                f"{dot}  `/games high_low` — Выше или ниже `(до 3.7x)`\n"
+                f"{dot}  `/games list` — Меню игр\n"
                 f"{dot}  `/games blackjack` — Блэкджек 2.0 `(ставки 2× или бесплатно)`\n"
-                f"{dot}  `/games roulette` — Рулетка `(1.6x-30x)`\n"
-                f"{dot}  `/games mathquiz` — Математическая дуэль\n"
                 f"{dot}  `/games stats` — Статистика казино `(админ)`\n\n"
                 + footer
             ),
@@ -3457,8 +3344,6 @@ def _help_category_embed(value: str) -> discord.Embed | None:
                 f"{dot}  `/tournament create|delete|deleteall|test` — Сетка турнира\n"
                 f"{dot}  `/br create|delete|test_fill|test_teams|test_stats` — Battle Royale\n"
                 f"{dot}  `/tournament ультиматум создать|удалить|сетка|статус|история|исправить` — Ультиматум\n"
-                + (f"{dot}  `/mm squad|delete|test` — Matchmaking 4×4\n"
-                   if _cfg.MM_ENABLED else "")
                 + f"{dot}  `/team create|delete|status` — Команды BR\n\n"
                 f" **Сервер и контент:**\n"
                 f"{dot}  `/server role|welcome|check2fa|off` — Настройки сервера\n"
@@ -3500,12 +3385,11 @@ def _help_category_embed(value: str) -> discord.Embed | None:
 
 _HELP_OPTIONS = [
     discord.SelectOption(label="Правила сервера", description="Свод правил и регламент турниров", value="rules"),
-    discord.SelectOption(label="Турниры", description="Топ, BR, Ультиматум и Ranked MM", value="tournaments"),
+    discord.SelectOption(label="Турниры", description="Топ, BR, Ультиматум и история", value="tournaments"),
     discord.SelectOption(label="Профиль", description="Карточка игрока, ранг и история матчей", value="profile"),
     discord.SelectOption(label="Социальное", description="Репутация, брак и дни рождения", value="social"),
     discord.SelectOption(label="Экономика", description="Баланс, сейф, переводы и криминал", value="economy"),
     discord.SelectOption(label="Магазин", description="Покупка предметов и инвентарь", value="shop"),
-    discord.SelectOption(label="Питомцы", description="RPG-питомцы с способностями", value="pets"),
     discord.SelectOption(label="Мини-игры", description="Игры с дилером и игры на монеты", value="games"),
     discord.SelectOption(label="Система рангов", description="Ранги, уровни и ELO", value="ranks"),
     discord.SelectOption(label="Организаторам", description="Турниры, инфо-центр и баннер", value="organizers"),

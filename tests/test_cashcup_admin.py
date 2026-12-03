@@ -1,13 +1,13 @@
 """ADMIN ONLY для CASH CUP (ТЗ §7): ORG/MANAGER/MODERATOR/HEAD MODERATOR
 не дают административный доступ. Проверяется серверная функция
-_cashcup_admin → moderation_service.is_admin на каждом действии."""
+_cashcup_admin → локальной проверке администратора на каждом действии."""
 import re
 from types import SimpleNamespace
 
 import pytest
 from discord.ext import commands
 
-import services.moderation_service as ms
+import config as ms
 from cogs import cashcup
 
 
@@ -93,21 +93,12 @@ def test_captain_commands_not_admin_gated():
         assert "_is_cashcup_admin" not in body, f"{name} ошибочно admin-gated"
 
 
-def test_no_command_name_conflicts_with_mod():
-    """CASH CUP не регистрирует команды, пересекающиеся с /mod, /report, /appeal."""
-    import cogs.mod as mod_cog
+def test_no_command_name_conflicts_with_reserved():
+    """CASH CUP не регистрирует команды, пересекающиеся с зарезервированными именами."""
     cashcup_names = {"cashcup"}
     for ch in cashcup.CashCupCog.cashcup._children.values():
         cashcup_names.add(ch.name)
         cashcup_names.update(getattr(ch, "_children", {}).keys())
-    # Имена slash-команд MODERATION (GroupCog 'mod' + публичные /report /appeal).
-    mod_commands = {"mod", "report", "appeal"}
-    for cls_name in dir(mod_cog):
-        cls = getattr(mod_cog, cls_name)
-        if isinstance(cls, type) and issubclass(cls, commands.GroupCog):
-            for cmd in getattr(cls, "__cog_app_commands__", []):
-                mod_commands.add(cmd.name)
-    # Конфликт возможен только на верхнем уровне: /cashcup vs /mod, /report, /appeal.
-    # Листовые имена внутри разных групп (/cashcup info panel vs /mod panel) не конфликтуют.
+    reserved = {"mod", "report", "appeal"}
     top_level = {"cashcup"}
-    assert not (top_level & mod_commands), top_level & mod_commands
+    assert not (top_level & reserved), top_level & reserved

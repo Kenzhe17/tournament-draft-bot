@@ -155,6 +155,9 @@ def format_player_name(guild_id: int, user_id: int, base_name: str) -> str:
         item = shop_store.get_item(cosmetic.item_id)
         if not item:
             continue
+        from services.collection_policy import item_allowed
+        if not item_allowed(item):
+            continue
 
         if item.cosmetic_type.value == "tag":
             tag = item.value

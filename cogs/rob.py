@@ -138,101 +138,13 @@ class RobStartButton(discord.ui.Button):
                 stealable_items.append(item)
 
         has_items = len(stealable_items) > 0
-        
+
         # Базовый шанс кражи предмета 50%
         base_item_steal_chance = 0.5
-
-        # Бонусы питомцев для отслеживания — инициализируем ДО
-        # первого использования (иначе UnboundLocalError при
-        # питомце «Охотник за вещами»).
-        pet_bonuses = {
-            "robber_success_bonus": 0,
-            "robber_success_name": None,
-            "robber_loot_bonus": 0,
-            "robber_loot_name": None,
-            "victim_defense_bonus": 0,
-            "victim_defense_name": None,
-            "victim_defense_saved": 0,
-            "victim_item_protect_chance": 0,
-            "victim_item_protect_name": None,
-            "black_market_bonus": 0,
-            "black_market_name": None,
-            "item_steal_bonus": 0,
-            "item_steal_name": None,
-        }
-
-        # Применить бонус Охотник за вещами (увеличивает шанс кражи предмета)
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-            
-            if pet:
-                energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-                
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-                    
-                    if pet_def:
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Охотник за вещами":
-                            item_steal_bonus = ability.get("max_val", 0)
-                            base_item_steal_chance += item_steal_bonus / 100
-                            pet_bonuses["item_steal_bonus"] = item_steal_bonus
-                            pet_bonuses["item_steal_name"] = pet.pet_name
-        except Exception as e:
-            logger.error(f"Error applying item steal bonus: {e}")
-        
         use_item_steal = has_items and random.random() < base_item_steal_chance
 
         # Базовый шанс успеха 50%
         base_success_chance = 0.5
-
-        # Применить бонус питомца грабителя к шансу успеха (Ловкие лапы)
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-
-            if pet:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][1]
-                        if ability["name"] == "Ловкие лапы":
-                            bonus_value = ability.get("max_val", 0)
-                            base_success_chance += bonus_value / 100
-                            pet_bonuses["robber_success_bonus"] = bonus_value
-                            pet_bonuses["robber_success_name"] = pet.pet_name
-        except Exception as e:
-            logger.error(f"Error applying pet bonus to rob: {e}")
-
-        # Применить защиту жертвы (Крепкий панцирь)
-        try:
-            from storage.pet_store import pet_store
-            victim_pet = await pet_store.get_user_pet(self.guild_id, self.victim_id)
-
-            if victim_pet:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.victim_id, "rob_defense")
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    victim_pet_def = pet_catalog.get_pet(victim_pet.pet_type.value)
-
-                    if victim_pet_def:  # Способности открыты с 1 возраста
-                        ability = victim_pet_def["abilities"][1]
-                        if ability["name"] == "Крепкий панцирь":
-                            defense_value = ability.get("max_val", 0)
-                            base_success_chance -= defense_value / 100
-                            pet_bonuses["victim_defense_bonus"] = defense_value
-                            pet_bonuses["victim_defense_name"] = victim_pet.pet_name
-        except Exception as e:
-            logger.error(f"Error applying victim pet defense: {e}")
 
         # Ограничить шанс 0-100%
         base_success_chance = max(0.0, min(1.0, base_success_chance))
@@ -242,168 +154,26 @@ class RobStartButton(discord.ui.Button):
 
         if success:
             if use_item_steal:
-                # Проверить защиту предмета жертвы (Тайный сейф - абсолютная защита, Цепкие когти - шанс защиты)
-                item_protected = False
-                absolute_protected = False
-                protect_pet_name = None
+                # Кража предмета
+                stolen_item = random.choice(stealable_items)
+                inventory_store.remove_item(self.guild_id, self.victim_id, stolen_item.id)
 
-                try:
-                    from storage.pet_store import pet_store
-                    victim_pet = await pet_store.get_user_pet(self.guild_id, self.victim_id)
+                # Продажа за 30% стоимости
+                sale_price = int(stolen_item.price * 0.3)
+                await user_balance_store.add_balance(self.guild_id, self.robber_id, sale_price)
 
-                    if victim_pet:
-                        # Списать энергию за использование способности
-                        energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.victim_id, "rob_defense")
+                embed = discord.Embed(
+                    title=f"**УСПЕШНОЕ ОГРАБЛЕНИЕ | ТРОФЕЙ!**",
+                    description=(
+                        f" **Грабитель:** <@{self.robber_id}>\n"
+                        f" **Жертва:** <@{self.victim_id}>\n"
+                        f" **Предмет:** {stolen_item.name}\n"
+                        f" **Продан за:** `{sale_price}` {get_emoji('money')}\n"
+                    ),
+                    color=0x2ECC71  # Green for success
+                )
 
-                        if energy_consumed:
-                            from storage.pet_store import pet_catalog
-                            victim_pet_def = pet_catalog.get_pet(victim_pet.pet_type.value)
-
-                            if victim_pet_def:  # Способности открыты с 1 возраста
-                                # Проверить Тайный сейф (Guardian Turtle) - абсолютная защита
-                                ability = victim_pet_def["abilities"].get(2)
-                                if ability and ability["name"] == "Тайный сейф":
-                                    # Проверить защищаемый предмет
-                                    protected_item_id = victim_pet.protected_item_id
-                                    if protected_item_id:
-                                        # Проверить будет ли украден защищаемый предмет
-                                        if stealable_items:
-                                            for item in stealable_items:
-                                                if item.id == protected_item_id:
-                                                    absolute_protected = True
-                                                    protect_pet_name = victim_pet.pet_name
-                                                    break
-                                # Проверить Цепкие когти (Treasury Owl) - шанс защиты
-                                ability_1 = victim_pet_def["abilities"].get(1)
-                                if ability_1 and ability_1["name"] == "Цепкие когти":
-                                    protect_chance = ability_1.get("max_val", 0)
-                                    pet_bonuses["victim_item_protect_chance"] = protect_chance
-                                    pet_bonuses["victim_item_protect_name"] = victim_pet.pet_name
-
-                                    if random.random() < (protect_chance / 100):
-                                        item_protected = True
-                except Exception as e:
-                    logger.error(f"Error applying item protection: {e}")
-
-                if absolute_protected:
-                    # Абсолютная защита - предмет точно защищён
-                    percent = random.uniform(0.1, 0.5)
-                    potential = int(victim_balance * percent)
-
-                    # Применить бонус к добыче (Чужой кошелёк)
-                    try:
-                        from storage.pet_store import pet_store
-                        robber_pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-
-                        if robber_pet:
-                            # Списать энергию за использование способности
-                            energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-
-                            if energy_consumed:
-                                from storage.pet_store import pet_catalog
-                                robber_pet_def = pet_catalog.get_pet(robber_pet.pet_type.value)
-
-                                if robber_pet_def:  # Способности открыты с 1 возраста
-                                    ability = robber_pet_def["abilities"][1]
-                                    if ability["name"] == "Чужой кошелёк":
-                                        loot_bonus = ability.get("max_val", 0)
-                                        pet_bonuses["robber_loot_bonus"] = loot_bonus
-                                        pet_bonuses["robber_loot_name"] = robber_pet.pet_name
-                                        potential = int(potential * (1 + loot_bonus / 100))
-                    except Exception as e:
-                        logger.error(f"Error applying loot bonus: {e}")
-
-                    stolen = min(potential, robber_balance)
-
-                    await user_balance_store.subtract_balance(self.guild_id, self.victim_id, stolen)
-                    await user_balance_store.add_balance(self.guild_id, self.robber_id, stolen)
-
-                    # Формировать текст бонусов
-                    bonus_text = f"\n\n🐾 **Черепаха-хранитель ({protect_pet_name}):** Абсолютная защита предмета!"
-                    if pet_bonuses["robber_loot_bonus"] > 0:
-                        bonus_text += f"\n\n🐾 **Енот-грабитель ({pet_bonuses['robber_loot_name']}):** Увеличил куш на +{pet_bonuses['robber_loot_bonus']:.1f}%!"
-
-                    embed = discord.Embed(
-                        title=f"**УСПЕШНОЕ ОГРАБЛЕНИЕ** | `/rob`",
-                        description=(
-                            f" **Грабитель:** <@{self.robber_id}>\n"
-                            f" **Жертва:** <@{self.victim_id}>\n"
-                            f" **Предмет защищён (абсолютно)!**\n"
-                            f" **Украдено:** `{stolen}` {get_emoji('money')}{bonus_text}"
-                        ),
-                        color=0x2ECC71
-                    )
-                    await interaction.response.edit_message( view=compose(embed, None))
-
-                if item_protected:
-                    # Цепкие когти - предмет остаётся у жертвы, грабитель ничего не получает (15% шанс)
-                    stolen_item = random.choice(stealable_items)
-
-                    embed = discord.Embed(
-                        title=f"**УСПЕШНОЕ ОГРАБЛЕНИЕ | ТРОФЕЙ ЗАЩИЩЁН**",
-                        description=(
-                            f" **Грабитель:** <@{self.robber_id}>\n"
-                            f" **Жертва:** <@{self.victim_id}>\n"
-                            f" **Предмет:** {stolen_item.name}\n"
-                            f" **Результат:** Предмет защищён!\n\n"
-                            f"🐾 **Сова-казначей ({pet_bonuses['victim_item_protect_name']}):** Защитил предмет от кражи!"
-                        ),
-                        color=0x2ECC71  # Green for success
-                    )
-                    await interaction.response.edit_message( view=compose(embed, None))
-                else:
-                    # Кража предмета
-                    stolen_item = random.choice(stealable_items)
-                    inventory_store.remove_item(self.guild_id, self.victim_id, stolen_item.id)
-
-                    # Продажа за 30% стоимости
-                    sale_price = int(stolen_item.price * 0.3)
-                    
-                    # Применить способность Чёрный рынок (уменьшение комиссии = увеличение цены продажи)
-                    try:
-                        from storage.pet_store import pet_store
-                        robber_pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-
-                        if robber_pet:
-                            # Списать энергию за использование способности
-                            energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-
-                            if energy_consumed:
-                                from storage.pet_store import pet_catalog
-                                robber_pet_def = pet_catalog.get_pet(robber_pet.pet_type.value)
-
-                                if robber_pet_def:  # Способности открыты с 1 возраста
-                                    ability = robber_pet_def["abilities"][2]
-                                    if ability["name"] == "Чёрный рынок":
-                                        commission_reduction = ability.get("max_val", 0)
-                                        # Уменьшение комиссии на 35% = увеличение цены продажи на 35%
-                                        sale_price = int(sale_price * (1 + commission_reduction / 100))
-                                        pet_bonuses["black_market_bonus"] = commission_reduction
-                                        pet_bonuses["black_market_name"] = robber_pet.pet_name
-                    except Exception as e:
-                        logger.error(f"Error applying black market bonus: {e}")
-                    
-                    await user_balance_store.add_balance(self.guild_id, self.robber_id, sale_price)
-
-                    # Build success embed
-                    bonus_text = ""
-                    if pet_bonuses.get("item_steal_bonus", 0) > 0:
-                        bonus_text += f"\n\n🐾 **Ворон-контрабандист ({pet_bonuses['item_steal_name']}):** Повысил шанс кражи предмета на +{pet_bonuses['item_steal_bonus']:.1f}%!"
-                    if pet_bonuses.get("black_market_bonus", 0) > 0:
-                        bonus_text += f"\n\n🐾 **Енот-грабитель ({pet_bonuses['black_market_name']}):** Уменьшил комиссию на -{pet_bonuses['black_market_bonus']:.1f}%!"
-                    
-                    embed = discord.Embed(
-                        title=f"**УСПЕШНОЕ ОГРАБЛЕНИЕ | ТРОФЕЙ!**",
-                        description=(
-                            f" **Грабитель:** <@{self.robber_id}>\n"
-                            f" **Жертва:** <@{self.victim_id}>\n"
-                            f" **Предмет:** {stolen_item.name}\n"
-                            f" **Продан за:** `{sale_price}` {get_emoji('money')}{bonus_text}\n"
-                        ),
-                        color=0x2ECC71  # Green for success
-                    )
-
-                    await interaction.response.edit_message( view=compose(embed, None))
+                await interaction.response.edit_message( view=compose(embed, None))
             else:
                 # Кража монет
                 if victim_balance == 0:
@@ -425,68 +195,10 @@ class RobStartButton(discord.ui.Button):
                     # Кража монет
                     percent = random.uniform(0.1, 0.5)  # 10% - 50%
                     potential = int(victim_balance * percent)
-
-                    # Применить бонус к добыче (Чужой кошелёк)
-                    try:
-                        from storage.pet_store import pet_store
-                        robber_pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-
-                        if robber_pet:
-                            # Списать энергию за использование способности
-                            energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-
-                            if energy_consumed:
-                                from storage.pet_store import pet_catalog
-                                robber_pet_def = pet_catalog.get_pet(robber_pet.pet_type.value)
-
-                                if robber_pet_def:  # Способности открыты с 1 возраста
-                                    ability = robber_pet_def["abilities"][1]
-                                    if ability["name"] == "Чужой кошелёк":
-                                        loot_bonus = ability.get("max_val", 0)
-                                        potential = int(potential * (1 + loot_bonus / 100))
-                                        pet_bonuses["robber_loot_bonus"] = loot_bonus
-                                        pet_bonuses["robber_loot_name"] = robber_pet.pet_name
-                    except Exception as e:
-                        logger.error(f"Error applying loot bonus: {e}")
-
                     stolen = min(potential, robber_balance)  # Кап: максимум баланс грабителя
-                    original_stolen = stolen  # Сохраняем исходную сумму для расчёта сохранённых монет
-
-                    # Применить снижение потерь жертвы (Сохранность капитала)
-                    try:
-                        from storage.pet_store import pet_store
-                        victim_pet = await pet_store.get_user_pet(self.guild_id, self.victim_id)
-
-                        if victim_pet:
-                            # Списать энергию за использование способности
-                            energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.victim_id, "rob_defense")
-
-                            if energy_consumed:
-                                from storage.pet_store import pet_catalog
-                                victim_pet_def = pet_catalog.get_pet(victim_pet.pet_type.value)
-
-                                if victim_pet_def:  # Способности открыты с 1 возраста
-                                    ability = victim_pet_def["abilities"][1]
-                                    if ability["name"] == "Сохранность капитала":
-                                        loss_reduction = ability.get("max_val", 0)
-                                        saved_amount = int(original_stolen * loss_reduction / 100)
-                                        stolen = int(stolen * (1 - loss_reduction / 100))
-                                        pet_bonuses["victim_defense_bonus"] = loss_reduction
-                                        pet_bonuses["victim_defense_name"] = victim_pet.pet_name
-                                        pet_bonuses["victim_defense_saved"] = saved_amount
-                    except Exception as e:
-                        logger.error(f"Error applying loss reduction: {e}")
 
                     await user_balance_store.subtract_balance(self.guild_id, self.victim_id, stolen)
                     await user_balance_store.add_balance(self.guild_id, self.robber_id, stolen)
-
-                    # Формировать текст бонусов
-                    bonus_text = ""
-                    if pet_bonuses["robber_loot_bonus"] > 0:
-                        bonus_text += f"\n\n🐾 **Енот-грабитель ({pet_bonuses['robber_loot_name']}):** Увеличил куш на +{pet_bonuses['robber_loot_bonus']:.1f}%!"
-                    if pet_bonuses["victim_defense_bonus"] > 0:
-                        saved_amount = pet_bonuses.get("victim_defense_saved", 0)
-                        bonus_text += f"\n\n🐾 **Сова-казначей ({pet_bonuses['victim_defense_name']}):** Защитил {saved_amount} {get_emoji('money')} ({pet_bonuses['victim_defense_bonus']:.1f}%)!"
 
                     # Build success embed
                     embed = discord.Embed(
@@ -494,7 +206,7 @@ class RobStartButton(discord.ui.Button):
                         description=(
                             f" **Грабитель:** <@{self.robber_id}>\n"
                             f" **Жертва:** <@{self.victim_id}>\n"
-                            f" **Украдено:** `{stolen}` {get_emoji('money')}{bonus_text}"
+                            f" **Украдено:** `{stolen}` {get_emoji('money')}"
                         ),
                         color=0x2ECC71  # Green for success
                     )
@@ -506,53 +218,10 @@ class RobStartButton(discord.ui.Button):
             potential = int(victim_balance * percent)
             penalty = min(potential, int(robber_balance * 0.7))  # Максимум 70% от баланса грабителя
 
-            # Применить снижение штрафа (План отхода)
-            penalty_reduction_pct = 0
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-
-                if pet:
-                    # Списать энергию за использование способности
-                    energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-
-                    if energy_consumed:
-                        from storage.pet_store import pet_catalog
-                        pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                        if pet_def:  # Способности открыты с 1 возраста
-                            ability = pet_def["abilities"][1]
-                            if ability["name"] == "План отхода":
-                                penalty_reduction_pct = ability.get("max_val", 0)
-                                penalty = int(penalty * (1 - penalty_reduction_pct / 100))
-            except Exception as e:
-                logger.error(f"Error applying penalty reduction: {e}")
-
             await user_balance_store.subtract_balance(self.guild_id, self.robber_id, penalty)
             await user_balance_store.add_balance(self.guild_id, self.victim_id, penalty)
 
-            # Применить снижение времени тюрьмы (Побег из тюрьмы)
             jail_hours = 2
-            jail_reduction_pct = 0
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(self.guild_id, self.robber_id)
-
-                if pet:
-                    # Списать энергию за использование способности
-                    energy_consumed = await pet_store.consume_energy_for_ability(self.guild_id, self.robber_id, "rob")
-
-                    if energy_consumed:
-                        from storage.pet_store import pet_catalog
-                        pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                        if pet_def:  # Способности открыты с 1 возраста
-                            ability = pet_def["abilities"][2]
-                            if ability["name"] == "Побег из тюрьмы":
-                                jail_reduction_pct = ability.get("max_val", 0)
-                                jail_hours = jail_hours * (1 - jail_reduction_pct / 100)
-            except Exception as e:
-                logger.error(f"Error applying jail reduction: {e}")
 
             # Форматирование времени тюрьмы
             if jail_hours >= 1:
@@ -561,19 +230,13 @@ class RobStartButton(discord.ui.Button):
                 jail_text = f"{int(jail_hours * 60)}мин"
 
             # Build failure embed
-            bonus_text = ""
-            if penalty_reduction_pct > 0:
-                bonus_text += f"\n\n🐾 **Ворон-контрабандист ({pet.pet_name}):** Снизил штраф на -{penalty_reduction_pct:.1f}%!"
-            if jail_reduction_pct > 0:
-                bonus_text += f"\n\n🐾 **Лис-разведчик ({pet.pet_name}):** Сократил срок тюрьмы на -{jail_reduction_pct:.1f}%!"
-
             embed = discord.Embed(
                 title=f"**ОГРАБЛЕНИЕ ПРОВАЛЕНО** | `/rob`",
                 description=(
                     f" **Грабитель:** <@{self.robber_id}>\n"
                     f" **Жертва:** <@{self.victim_id}>\n"
                     f" **Штраф:** `{penalty}` {get_emoji('money')}\n"
-                    f" **Тюрьма:** {jail_text}{bonus_text}"
+                    f" **Тюрьма:** {jail_text}"
                 ),
                 color=0xE74C3C  # Red for failure
             )
@@ -632,21 +295,7 @@ class RobCog(commands.Cog):
             )
             return
 
-        # Рассчитать базовый шанс успеха с учётом питомца
         base_success_chance = 0.5
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-            if pet and pet.energy >= 7:  # Проверяем энергию для способности
-                from storage.pet_store import pet_catalog
-                pet_def = pet_catalog.get_pet(pet.pet_type.value)
-                if pet_def:
-                    ability = pet_def["abilities"][1]
-                    if ability["name"] == "Ловкие лапы":
-                        bonus_value = ability.get("max_val", 0)
-                        base_success_chance += bonus_value / 100
-        except Exception as e:
-            logger.error(f"Error calculating success chance: {e}")
 
         # Создать view
         view = RobView(interaction.guild_id, interaction.user.id, user.id, user.display_name)
@@ -761,25 +410,12 @@ class RobGroupView(discord.ui.View):
                 pass
 
     async def build_embed_async(self) -> discord.Embed:
-        """Построить embed для группового ограбления с учётом питомца жертвы."""
+        """Построить embed для группового ограбления."""
         # Рассчитать шанс успеха: 50% для 1 участника, +6% за каждого следующего
         member_count = len(self.members)
         base_chance = 50  # 50% для 1 участника
         bonus = (member_count - 1) * 6  # +6% за каждого дополнительного участника
         success_chance = min(base_chance + bonus, 90)  # Максимум 90%
-
-        # Проверить питомца жертвы (Крепкий панцирь)
-        from storage.pet_store import pet_store
-        victim_pet = await pet_store.get_user_pet(self.guild_id, self.victim_id)
-        defense_bonus = 0
-        if victim_pet:
-            from storage.pet_store import pet_catalog
-            victim_pet_def = pet_catalog.get_pet(victim_pet.pet_type.value)
-            if victim_pet_def:
-                ability = victim_pet_def["abilities"].get(1)
-                if ability and ability["name"] == "Крепкий панцирь":
-                    defense_bonus = ability.get("max_val", 0)
-                    success_chance = max(0, success_chance - defense_bonus)
 
         # Оставшееся время
         remaining = timedelta(seconds=120) - (datetime.now() - self.start_time)
@@ -1002,40 +638,6 @@ class RobGroupStartButton(discord.ui.Button):
         bonus = (member_count - 1) * 6
         success_chance = min(base_chance + bonus, 90) / 100
 
-        # Бонусы питомцев для группового ограбления ОТКЛЮЧЕНЫ
-        # В групповых ограблениях питомцы не дают бонусов к шансу ограбления
-        group_pet_bonuses = {
-            "success_bonus": 0,
-            "success_names": [],
-            "loot_bonus": 0,
-            "loot_names": [],
-            "victim_defense_bonus": 0,
-            "victim_defense_name": None,
-        }
-
-        # Применить защиту жертвы
-        try:
-            from storage.pet_store import pet_store
-            victim_pet = await pet_store.get_user_pet(guild_id, victim_id)
-
-            if victim_pet:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(guild_id, victim_id, "rob_defense")
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    victim_pet_def = pet_catalog.get_pet(victim_pet.pet_type.value)
-
-                    if victim_pet_def:  # Способности открыты с 1 возраста
-                        ability = victim_pet_def["abilities"][1]
-                        if ability["name"] == "Крепкий панцирь":
-                            defense_value = ability.get("max_val", 0)
-                            success_chance -= defense_value / 100
-                            group_pet_bonuses["victim_defense_bonus"] = defense_value
-                            group_pet_bonuses["victim_defense_name"] = victim_pet.pet_name
-        except Exception as e:
-            logger.error(f"Error applying victim pet defense in group rob: {e}")
-
         success_chance = max(0.0, success_chance)  # Минимум 0%
 
         # Проверка инвентаря жертвы (по балансу лидера)
@@ -1065,54 +667,7 @@ class RobGroupStartButton(discord.ui.Button):
         success = random.random() < success_chance
 
         if success:
-            # Проверить Тайный сейф жертвы (Guardian Turtle)
-            absolute_protected = False
-            protect_pet_name = None
-            try:
-                from storage.pet_store import pet_store
-                victim_pet = await pet_store.get_user_pet(guild_id, victim_id)
-                if victim_pet:
-                    from storage.pet_store import pet_catalog
-                    victim_pet_def = pet_catalog.get_pet(victim_pet.pet_type.value)
-                    if victim_pet_def:
-                        ability = victim_pet_def["abilities"].get(2)
-                        if ability and ability["name"] == "Тайный сейф":
-                            protected_item_id = victim_pet.protected_item_id
-                            if protected_item_id and stealable_items:
-                                for item in stealable_items:
-                                    if item.id == protected_item_id:
-                                        absolute_protected = True
-                                        protect_pet_name = victim_pet.pet_name
-                                        break
-            except Exception as e:
-                logger.error(f"Error checking safe in group rob: {e}")
-
             if use_item_steal:
-                # Проверить защищаем ли предмет
-                if absolute_protected:
-                    # Абсолютная защита - предмет не крадётся
-                    percent = random.uniform(0.1, 0.5)
-                    potential = int(leader_balance * percent)
-                    share = potential // len(members)
-                    
-                    for member_id in members:
-                        await user_balance_store.add_balance(guild_id, member_id, share)
-                    
-                    party_list = "\n".join([f" <@{mid}>" for mid in members])
-                    embed = discord.Embed(
-                        title=f"**ГРУППОВОЕ ОГРАБЛЕНИЕ УСПЕХ** | `/robgroup`",
-                        description=(
-                            f" **Цель:** <@{victim_id}>\n"
-                            f" **Результат:** Предмет защищён сейфом!\n"
-                            f" **Получено:** `{share}` {get_emoji('money')} (каждому)\n"
-                            f" **Банда ({len(members)}):**\n{party_list}\n\n"
-                            f"🐾 **Черепаха-хранитель ({protect_pet_name}):** Абсолютная защита предмета!"
-                        ),
-                        color=0x2ECC71
-                    )
-                    await interaction.response.edit_message( view=compose(embed, None))
-                    return
-                
                 # Кража предмета
                 stolen_item = random.choice(stealable_items)
                 inventory_store.remove_item(guild_id, victim_id, stolen_item.id)
@@ -1147,9 +702,6 @@ class RobGroupStartButton(discord.ui.Button):
                     # Кража монет
                     percent = random.uniform(0.1, 0.5)
                     potential = int(victim_balance * percent)
-
-                    # Питомцы в групповых ограблениях не работают - бонусы отключены
-                    # Бонус к добыче и защита жертвы не применяются
 
                     loot = min(potential, group_cap)
 
@@ -1214,16 +766,13 @@ class RobGroupStartButton(discord.ui.Button):
             else:
                 stolen_amount = loot
 
-            # Питомцы в групповых ограблениях больше не работают - бонусы отключены
-            bonus_text = ""
-
             embed = discord.Embed(
                 title=f"**ГРУППОВОЕ ОГРАБЛЕНИЕ УСПЕХ** | `/robgroup`",
                 description=(
                     f" **Цель:** <@{victim_id}>\n"
                     f" **Украдено:** `{stolen_amount}` {get_emoji('money')}\n"
                     f" **Доля каждого:** `{share}` {get_emoji('money')}\n"
-                    f" **Банда ({len(members)}):**\n{party_list}{bonus_text}"
+                    f" **Банда ({len(members)}):**\n{party_list}"
                 ),
                 color=0x2ECC71  # Green for success
             )
@@ -1233,43 +782,8 @@ class RobGroupStartButton(discord.ui.Button):
             # Failure embed
             party_list = "\n".join([f" <@{mid}>" for mid in members])
 
-            # Apply jail time reduction from pets (Scout Fox - Побег из тюрьмы)
-            jail_hours = 2
-            jail_reduction_pct = 0
-            jail_pet_name = None
-
-            for member_id in members:
-                try:
-                    from storage.pet_store import pet_store
-                    pet = await pet_store.get_user_pet(guild_id, member_id)
-
-                    if pet:
-                        # Списать энергию за использование способности
-                        energy_consumed = await pet_store.consume_energy_for_ability(guild_id, member_id, "rob")
-
-                        if energy_consumed:
-                            from storage.pet_store import pet_catalog
-                            pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                            if pet_def:  # Способности открыты с 1 возраста
-                                ability = pet_def["abilities"][2]
-                                if ability["name"] == "Побег из тюрьмы":
-                                    reduction = ability.get("max_val", 0)
-                                    if reduction > jail_reduction_pct:
-                                        jail_reduction_pct = reduction
-                                        jail_pet_name = pet.pet_name
-                except Exception as e:
-                    logger.error(f"Error applying jail reduction in group rob: {e}")
-
-            jail_hours = jail_hours * (1 - jail_reduction_pct / 100)
-
             # Форматирование времени тюрьмы
-            if jail_hours >= 1:
-                jail_text = f"{int(jail_hours)}ч {int((jail_hours % 1) * 60)}мин"
-            else:
-                jail_text = f"{int(jail_hours * 60)}мин"
-            if jail_reduction_pct > 0:
-                jail_text += f" (-{jail_reduction_pct:.1f}% от {jail_pet_name})"
+            jail_text = "2ч 0мин"
 
             embed = discord.Embed(
                 title=f"**ГРУППОВОЕ ОГРАБЛЕНИЕ ПРОВАЛ** | `/robgroup`",

@@ -83,9 +83,12 @@ def eligible_items(exclude_categories: list[str] | None = None
                    ) -> list[Any]:
     """Allowlist предметов, допустимых как приз (см. docstring)."""
     from storage.shop_store import shop_store
+    from services.collection_policy import item_allowed
     excluded = {str(c).lower() for c in (exclude_categories or [])}
     out = []
     for item in shop_store.get_all_items():
+        if not item_allowed(item):
+            continue
         if not getattr(item, "is_active", False):
             continue
         if getattr(item, "item_type", "cosmetic") != "cosmetic":
@@ -246,6 +249,10 @@ async def _settle_item(guild_id: int, user_id: int,
     if item is None or not getattr(item, "is_active", False):
         raise RuntimeError(
             f"event item prize unavailable: {item_id}")
+    from services.collection_policy import item_allowed
+    # Фиксированный mode не меняем: comp-выплата идёт своим путём
+    # независимо от policy. Policy проверяется только при mode='item'.
+    item_denied = not item_allowed(item)
 
     def _cosmetic() -> "PlayerCosmetic":
         return PlayerCosmetic(
@@ -281,6 +288,19 @@ async def _settle_item(guild_id: int, user_id: int,
         return "owned"
     if owned is None:
         raise RuntimeError("inventory file unreadable")
+
+    if item_denied:
+        # Предмет выведен из каталога после фиксации награды и
+        # у игрока его нет: обязательство нельзя исполнить текущей
+        # политикой, но и «owned» ставить нельзя — награда
+        # фактически отсутствует. Фиксируем review-результат:
+        # обязательство закрывается без выдачи и попадает в
+        # migration report (result LIKE 'review:%'). Mode и
+        # компенсация не меняются — решение за владельцем.
+        logger.warning(
+            "event item prize unresolved (removed item): "
+            "guild=%s user=%s item=%s", guild_id, user_id, item_id)
+        return "review:removed_item"
 
     try:
         added = inventory_store.add_cosmetic(_cosmetic())

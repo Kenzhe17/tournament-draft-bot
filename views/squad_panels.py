@@ -292,7 +292,7 @@ async def open_catalog(interaction: discord.Interaction) -> None:
         return
     st = _state(guild.id, interaction.user.id)
     st["cat"] = {"sort": "new", "page": 0,
-                 "purpose": "", "join": "", "sr_min": 0.0,
+                 "join": "", "sr_min": 0.0,
                  "device": ""}
     await _render_catalog(interaction)
 
@@ -302,8 +302,6 @@ async def _catalog_list(guild: discord.Guild,
     teams = await squad_store.catalog_teams(guild.id)
     out = []
     for t in teams:
-        if filt.get("purpose") and t["purpose"] != filt["purpose"]:
-            continue
         if filt.get("join") and t["join_mode"] != filt["join"]:
             continue
         req = t.get("requirements") or {}
@@ -406,11 +404,6 @@ async def _render_catalog(interaction: discord.Interaction,
         _state(guild.id, i.user.id).setdefault("cat", {})["sort"] = val
         await _render_catalog_edit(i)
 
-    async def _purpose_cb(i):
-        val = (i.data.get("values") or [""])[0]
-        _state(guild.id, i.user.id).setdefault("cat", {})["purpose"] = val
-        await _render_catalog_edit(i)
-
     async def _join_cb(i):
         val = (i.data.get("values") or [""])[0]
         _state(guild.id, i.user.id).setdefault("cat", {})["join"] = val
@@ -429,10 +422,6 @@ async def _render_catalog(interaction: discord.Interaction,
     view.row(_sel(
         [option(label=v, value=k) for k, v in _SORTS.items()],
         "squad:cat:sort", "Сортировка", _sort_cb))
-    view.row(_sel(
-        [option(label="Все цели", value="")] +
-        [option(label=PURPOSE_LABELS[p], value=p) for p in PURPOSES],
-        "squad:cat:purpose", "Цель команды", _purpose_cb))
     view.row(_sel(
         [option(label="Все типы", value="")] +
         [option(label=JOIN_MODE_LABELS[m], value=m) for m in JOIN_MODES
@@ -907,7 +896,7 @@ async def open_player_search(interaction: discord.Interaction,
                 "Только капитан может искать игроков.", ephemeral=True)
             return
     st = _state(guild.id, interaction.user.id)
-    st["ps"] = {"device": "", "role": "", "purpose": "", "page": 0}
+    st["ps"] = {"device": "", "role": "", "page": 0}
     await _render_player_search(interaction)
 
 
@@ -926,7 +915,7 @@ async def _render_player_search(interaction: discord.Interaction,
     profiles = await squad_store.list_lfg(
         guild.id, exclude_user_ids=member_ids,
         device=ps.get("device", ""), play_role=ps.get("role", ""),
-        purpose=ps.get("purpose", ""), limit=50)
+        limit=50)
 
     view = DesignView(title="Поиск игроков", accent=colors.BRAND)
     if not profiles:
@@ -969,10 +958,6 @@ async def _render_player_search(interaction: discord.Interaction,
         ps["role"] = (i.data.get("values") or [""])[0]
         await _render_ps_edit(i)
 
-    async def _purpose_cb(i):
-        ps["purpose"] = (i.data.get("values") or [""])[0]
-        await _render_ps_edit(i)
-
     view.row(_sel(
         [option(label="Любое", value="")] +
         [option(label=DEVICE_LABELS[d], value=d) for d in DEVICES],
@@ -981,10 +966,6 @@ async def _render_player_search(interaction: discord.Interaction,
         [option(label="Любая", value="")] +
         [option(label=r, value=r) for r in PLAY_ROLES],
         "squad:ps:role", "Роль", _role_cb))
-    view.row(_sel(
-        [option(label="Любая", value="")] +
-        [option(label=PURPOSE_LABELS[p], value=p) for p in PURPOSES],
-        "squad:ps:purpose", "Цель", _purpose_cb))
 
     async def _back(i):
         from views.team_panel_view import open_team_panel

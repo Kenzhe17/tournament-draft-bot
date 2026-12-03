@@ -2,7 +2,7 @@
 
 Экраны: сводка экипировки → коллекция (фильтр по типу +
 пагинация) → карточка предмета (экипировка/снятие/цвета) →
-история покупок / гардероб / назад в магазин.
+история покупок / назад в магазин.
 """
 
 from __future__ import annotations
@@ -54,10 +54,15 @@ def _kind_of(item: ShopItem) -> str:
 
 def _owned_items(guild_id: int, user_id: int) -> list[tuple[object, ShopItem]]:
     """(PlayerCosmetic, ShopItem) только для существующих товаров."""
+    from services.collection_policy import item_allowed
     out = []
     for cos in inventory_store.get_player_inventory(guild_id, user_id):
         item = shop_store.get_item(cos.item_id)
-        if item is not None and item.item_type != "service":
+        if (
+            item is not None
+            and item.item_type != "service"
+            and item_allowed(item)
+        ):
             out.append((cos, item))
     return out
 
@@ -91,26 +96,12 @@ async def build_inventory_view(guild_id: int, user_id: int) -> DesignView:
     owned = _owned_items(guild_id, user_id)
     equipped_count = sum(1 for c, _ in owned if c.equipped)
 
-    # Активный образ Free Fire (если есть)
-    ff_line = ""
-    try:
-        from storage.wardrobe_store import wardrobe_store
-        from services import ff_catalog
-        ff_id = wardrobe_store.get_equipped_id(guild_id, user_id)
-        if ff_id:
-            ff_item = ff_catalog.get_item(ff_id)
-            if ff_item:
-                ff_line = f"Образ FF: **{_esc(ff_item.get('name', ff_id))}**\n"
-    except Exception:
-        pass
-
     view = DesignView(title="ИНВЕНТАРЬ", accent=colors.CASE)
     view.text(
         "**r!z3 · ИНВЕНТАРЬ**\n"
         f"Баланс: **{_money(balance)}** монет · "
         f"Предметов: {len(owned)} · Экипировано: {equipped_count}\n\n"
         "**ЭКИПИРОВАНО**\n" + "\n".join(_equipped_lines(guild_id, user_id))
-        + ("\n\n" + ff_line.rstrip() if ff_line else "")
     )
     view.sep()
     view.text("**РАЗДЕЛЫ**")
@@ -120,7 +111,6 @@ async def build_inventory_view(guild_id: int, user_id: int) -> DesignView:
         ("collection", "КОЛЛЕКЦИЯ"),
         ("favorites", "ИЗБРАННОЕ"),
         ("history", "ИСТОРИЯ"),
-        ("wardrobe", "ГАРДЕРОБ"),
         ("shop", "В МАГАЗИН"),
     ]:
         btn = discord.ui.Button(
@@ -142,9 +132,6 @@ async def build_inventory_view(guild_id: int, user_id: int) -> DesignView:
                 await edit_card(interaction, await build_purchases_view(
                     guild_id, user_id
                 ))
-            elif _key == "wardrobe":
-                from views.shop2_view import _open_wardrobe
-                await _open_wardrobe(interaction)
             elif _key == "shop":
                 from views.shop2_view import build_main_view
                 await edit_card(interaction, await build_main_view(
@@ -153,10 +140,6 @@ async def build_inventory_view(guild_id: int, user_id: int) -> DesignView:
         btn.callback = _cb
         row.add_item(btn)
     view.container.add_item(row)
-    view.text(
-        "Питомцы управляются через `/pet`. "
-        "Цветные роли назначаются кнопкой «Активировать» в коллекции."
-    )
     return view
 
 

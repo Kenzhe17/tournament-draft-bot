@@ -26,7 +26,6 @@ from services.cashcup_bracket import (BracketError, create_bracket, ready_matche
                                       record_result, record_final_game, disqualify)
 from services.cashcup_store import CashCupError, cashcup_store
 from services import vac_service
-from services import moderation_service
 from storage.team_store import (
     TeamStoreError, membership_error_text, team_store)
 from utils.ff_profile_formatter import safe_text
@@ -54,7 +53,13 @@ REGION_CHOICES = [
 def _is_cashcup_admin(user: discord.Member) -> bool:
     """CASH CUP: только ADMIN (владелец/Administrator/BOT_OWNER_ID/ADMIN_USER_IDS).
     ORG, MANAGER, MODERATOR, HEAD MODERATOR прав не дают (ТЗ §7)."""
-    return moderation_service.is_admin(user)
+    from config import ADMIN_USER_IDS, BOT_OWNER_ID
+    return bool(
+        user.guild_permissions.administrator
+        or user.id == user.guild.owner_id
+        or user.id == BOT_OWNER_ID
+        or user.id in ADMIN_USER_IDS
+    )
 
 
 def _team(state: dict, name: str) -> dict:

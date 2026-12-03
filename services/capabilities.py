@@ -123,9 +123,7 @@ _ENV_CAPABILITIES: tuple[tuple[str, Any, str], ...] = (
 
 # Env-гейты, которые дополнительно ограничивают feature-флаги:
 # capability → config attr, который должен быть True.
-_FEATURE_ENV_GATES: dict[str, str] = {
-    "matchmaking": "MM_ENABLED",
-}
+_FEATURE_ENV_GATES: dict[str, str] = {}
 
 _FEATURE_PREFIX = "feature."
 _FEATURE_SUFFIX = "_enabled"

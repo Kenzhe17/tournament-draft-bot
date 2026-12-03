@@ -157,8 +157,6 @@ async def refresh_announced_cards(bot: "discord.Client") -> None:
             continue
         if not (tournament.match_cards or {}):
             continue
-        if getattr(tournament, "mm_search_channel_id", 0):
-            continue
         guild = bot.get_guild(tournament.guild_id)
         if guild is None:
             continue
@@ -233,10 +231,6 @@ async def announce_phase_matches(
     """
     matches = _phase_matches(tournament)
     if not matches:
-        return
-    # MM-матчи публикуют собственную карточку в канале пула —
-    # здесь их не дублируем и не трогаем.
-    if getattr(tournament, "mm_search_channel_id", 0):
         return
     await delete_announced_cards(tournament, guild)
     return

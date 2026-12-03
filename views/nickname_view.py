@@ -83,8 +83,11 @@ class ShopBackToListButton(discord.ui.Button):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        from views.shop_view import show_roles_list
-        await show_roles_list(interaction)
+        from utils.design.layouts import edit_card
+        from views.shop2_view import build_main_view
+        await edit_card(interaction, await build_main_view(
+            interaction.guild_id, interaction.user.id
+        ))
 
 
 async def show_nickname_service_card(
