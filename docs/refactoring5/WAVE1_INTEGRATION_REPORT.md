@@ -209,9 +209,11 @@ No new shop items or achievements were introduced by the
 
 ## 9. CI
 
-- Final HEAD: see git log / PR #87 checks.
-- Required jobs: python-and-postgres, panel-build, docker-build,
-  docker-smoke — status reported in PR #87.
+- Code HEAD `04fe4da8` + test/report commit — final pushed HEAD
+  recorded in git log and PR #87.
+- On pushed HEAD `43d1757f`: **4/4 green** —
+  python-and-postgres, panel-build, docker-build, docker-smoke
+  (GitHub check-runs, verified via API).
 
 ## 10. Known limitations
 
@@ -237,6 +239,8 @@ No new shop items or achievements were introduced by the
 
 ## 12. Frozen SHA
 
-`integration/social-experience5` — final HEAD recorded in git
-log and PR #87 (see commit messages; docs commit follows code
-HEAD).
+`integration/social-experience5` @ `43d1757fc587c787e063bd52cda70b3995680eff`
+— pushed; draft PR #87 → `integration/experience4` updated with
+Wave I summary. Code HEAD `04fe4da8`; `43d1757f` adds the updated
+social-views test + this report (docs/test-only delta on top of
+the hardened code).
