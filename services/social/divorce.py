@@ -17,6 +17,7 @@ import logging
 import discord
 
 from services.social.cards import em, ui_button
+from storage import marriage_store as _ms
 from storage.player_stats_store import player_stats_store
 from utils.design.containers import CardBuilder
 
@@ -30,9 +31,12 @@ def build_divorce_view(
     spouse_id: int,
     *,
     state: str = "confirm",
+    married_at=None,
+    guild_id: int | None = None,
 ) -> "DivorceView":
     return DivorceView(
         user=user, spouse_id=spouse_id, state=state,
+        married_at=married_at, guild_id=guild_id,
         timeout=_TIMEOUT if state == "confirm" else None,
     )
 
@@ -43,12 +47,16 @@ class DivorceView(discord.ui.LayoutView):
         user,
         spouse_id: int,
         state: str = "confirm",
+        married_at=None,
+        guild_id: int | None = None,
         timeout: float | None = _TIMEOUT,
     ) -> None:
         super().__init__(timeout=timeout)
         self.user = user
         self.spouse_id = spouse_id
         self.state = state
+        self.married_at = married_at
+        self.guild_id = guild_id
         self._lock = asyncio.Lock()
 
         card = CardBuilder(title=f"{em('cross')} Развод")
@@ -90,7 +98,8 @@ class DivorceView(discord.ui.LayoutView):
 
     async def _refresh(self, interaction: discord.Interaction) -> None:
         new_view = build_divorce_view(
-            self.user, self.spouse_id, state=self.state)
+            self.user, self.spouse_id, state=self.state,
+            married_at=self.married_at, guild_id=self.guild_id)
         try:
             await interaction.response.edit_message(view=new_view)
         except Exception:
@@ -112,8 +121,33 @@ class DivorceView(discord.ui.LayoutView):
                     "Это действие уже обработано.", ephemeral=True)
                 return
             guild_id = interaction.guild_id
-            ok = await player_stats_store.try_divorce(
-                guild_id, self.user.id, self.spouse_id)
+            if self.guild_id is not None and guild_id != self.guild_id:
+                await interaction.response.send_message(
+                    "Это действие недоступно в этом сервере.",
+                    ephemeral=True,
+                )
+                return
+            gid = guild_id if guild_id is not None else self.guild_id
+            # Проверка версии союза: married_at, показанный при
+            # открытии карточки. Если брак был перезаключён —
+            # 'stale', устаревшее подтверждение не расторгает
+            # новый союз. Без записи о браке (legacy) — старый
+            # путь через try_divorce.
+            if self.married_at is not None:
+                try:
+                    result = await _ms.marriage_store.try_divorce_versioned(
+                        gid, self.user.id, self.spouse_id,
+                        self.married_at)
+                except Exception:
+                    logger.exception("versioned divorce failed")
+                    await interaction.response.send_message(
+                        "Не удалось проверить состояние брака. "
+                        "Попробуйте позже.", ephemeral=True)
+                    return
+                ok = result == "divorced"
+            else:
+                ok = await player_stats_store.try_divorce(
+                    gid, self.user.id, self.spouse_id)
             self.state = "done" if ok else "changed"
         await self._refresh(interaction)
 

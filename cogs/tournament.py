@@ -1687,16 +1687,25 @@ class TournamentCog(commands.Cog):
             )
             return
 
-        # PG-резерв: не более одного активного предложения на
-        # участника — гонки и повторные команды отклоняются.
+        # PG-резерв с токеном: не более одного активного предложения
+        # на участника; accept/decline адресуются proposal_id.
+        # Fail-closed: сбой БД — отказ, а не «считаем что ок».
         try:
-            claimed = await marriage_store.try_claim_proposal(
+            proposal_id = await marriage_store.try_claim_proposal(
                 guild_id, interaction.user.id, user.id,
                 ttl_seconds=PROPOSAL_TTL_SECONDS,
             )
         except Exception:
-            claimed = True  # fail-open: try_marry — финальная защита
-        if not claimed:
+            logger.exception("marry claim failed")
+            await interaction.response.send_message(
+                view=error_card(
+                    "Не удалось создать предложение",
+                    "Хранилище временно недоступно. Попробуйте позже.",
+                ),
+                ephemeral=True,
+            )
+            return
+        if not proposal_id:
             await interaction.response.send_message(
                 view=error_card(
                     "Предложение уже активно",
@@ -1707,12 +1716,13 @@ class TournamentCog(commands.Cog):
             )
             return
 
-        view = build_proposal_view(interaction.user, user, guild_id=guild_id)
+        view = build_proposal_view(
+            interaction.user, user, guild_id=guild_id,
+            proposal_id=proposal_id)
         try:
             await interaction.response.send_message(view=view)
         except Exception:
-            await marriage_store.resolve_proposal(
-                guild_id, interaction.user.id, user.id)
+            await marriage_store.release_proposal(guild_id, proposal_id)
             raise
 
     @player_group.command(name="divorce", description="Разорвать брак")
@@ -1728,9 +1738,20 @@ class TournamentCog(commands.Cog):
             )
             return
 
+        # Версия союза для проверки при подтверждении развода:
+        # married_at из реестра marriages (None — legacy без записи).
+        from storage.marriage_store import marriage_store as _mstore
+        try:
+            married_at = await _mstore.get_marriage(
+                interaction.guild_id, interaction.user.id, spouse_id)
+        except Exception:
+            married_at = None
+
         from services.social.divorce import build_divorce_view
 
-        view = build_divorce_view(interaction.user, spouse_id)
+        view = build_divorce_view(
+            interaction.user, spouse_id,
+            married_at=married_at, guild_id=interaction.guild_id)
         await interaction.response.send_message(view=view, ephemeral=True)
 
     @app_commands.command(name="birthdays", description="Дни рождения на сервере (по ближайшим)")

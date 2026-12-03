@@ -3,14 +3,19 @@
 Состояния: pending / accepted / declined / expired / failed.
 Кнопки активны только в pending и только для адресата.
 
-Гонки и дубли:
-- ``marriage_store.try_claim_proposal`` резервирует слот в PG до
-  отправки карточки — одновременные предложения и повторные
-  нажатия не создают второй брак;
-- принятие перепроверяет pending-слот и ``spouse_id`` обоих
-  участников непосредственно перед подтверждением;
-- сам брак записывается атомарно через ``player_stats_store.try_marry``;
-- уведомление дедуплицируется через ``marriage_store.record_marriage``.
+Гонки, дубли и целостность (P0):
+- ``marriage_store.try_claim_proposal`` возвращает уникальный
+  ``proposal_id`` — accept/decline/timeout/release адресуются
+  токеном; старый callback не может тронуть новый резерв.
+- ``accept_proposal`` — единая PG-транзакция: проверка TTL,
+  взаимных резервов, адресата и spouse_id=0 (FOR UPDATE в
+  стабильном порядке user_id) → снятие резерва → UPDATE обоих
+  → запись marriages. DB-ошибка = fail-closed, ничего не
+  коммитится, состояние не меняется.
+- ``decline_proposal``/``release_proposal`` — только по
+  proposal_id; чужой/просроченный токен → 'invalid'.
+- Уведомление дедуплицируется: повторная обработка невозможна
+  (резерв снят в той же транзакции).
 """
 
 from __future__ import annotations
@@ -59,12 +64,14 @@ def build_proposal_view(
     *,
     state: str = "pending",
     guild_id: int | None = None,
+    proposal_id: str | None = None,
 ) -> "ProposalView":
     view = ProposalView(
         guild_id=guild_id or proposer.guild.id,
         proposer=proposer,
         target=target,
         state=state,
+        proposal_id=proposal_id,
         timeout=PROPOSAL_TTL_SECONDS if state == "pending" else None,
     )
     return view
@@ -80,6 +87,7 @@ class ProposalView(discord.ui.LayoutView):
         proposer,
         target,
         state: str = "pending",
+        proposal_id: str | None = None,
         timeout: float | None = PROPOSAL_TTL_SECONDS,
     ) -> None:
         super().__init__(timeout=timeout)
@@ -87,6 +95,7 @@ class ProposalView(discord.ui.LayoutView):
         self.proposer = proposer
         self.target = target
         self.state = state
+        self.proposal_id = proposal_id
         self._lock = asyncio.Lock()
 
         card = CardBuilder(title="Предложение руки и сердца")
@@ -120,29 +129,18 @@ class ProposalView(discord.ui.LayoutView):
         self.add_item(card.build())
 
     async def _release_pending(self) -> None:
-        """Снять PG-резерв предложения (best-effort, не роняет flow)."""
+        """Снять PG-резерв предложения по токену (best-effort)."""
         try:
-            await marriage_store.resolve_proposal(
-                self.guild_id, self.proposer.id, self.target.id
-            )
+            if self.proposal_id:
+                await marriage_store.release_proposal(
+                    self.guild_id, self.proposal_id
+                )
+            else:
+                await marriage_store.resolve_proposal(
+                    self.guild_id, self.proposer.id, self.target.id
+                )
         except Exception:
             logger.debug("proposal release failed", exc_info=True)
-
-    async def _pending_valid(self) -> bool:
-        """Pending-слот ещё актуален для этой пары."""
-        try:
-            peer_t = await marriage_store.proposal_peer(
-                self.guild_id, self.target.id
-            )
-            peer_p = await marriage_store.proposal_peer(
-                self.guild_id, self.proposer.id
-            )
-            return peer_t == self.proposer.id and peer_p == self.target.id
-        except Exception:
-            # При сбое БД не блокируем принятие: атомарный try_marry
-            # остаётся финальной защитой от двойного брака.
-            logger.debug("proposal peer check failed", exc_info=True)
-            return True
 
     async def on_timeout(self) -> None:
         if self.state != "pending":
@@ -160,7 +158,7 @@ class ProposalView(discord.ui.LayoutView):
             return
         new_view = build_proposal_view(
             self.proposer, self.target, state=self.state,
-            guild_id=self.guild_id)
+            guild_id=self.guild_id, proposal_id=self.proposal_id)
         try:
             await msg.edit(view=new_view)
         except Exception:
@@ -169,6 +167,13 @@ class ProposalView(discord.ui.LayoutView):
     # -- обработчики кнопок (привязаны в __init__) --
 
     async def _check_target(self, interaction: discord.Interaction) -> bool:
+        # Guild-изоляция: callback из другого guild/DM отклоняется.
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message(
+                "Это предложение недоступно в этом сервере.",
+                ephemeral=True,
+            )
+            return False
         if interaction.user.id != self.target.id:
             await interaction.response.send_message(
                 "Это предложение адресовано другому участнику.",
@@ -189,20 +194,53 @@ class ProposalView(discord.ui.LayoutView):
             if self.state != "pending":
                 await self._already(interaction)
                 return
-            if not await self._pending_valid():
+            if not self.proposal_id:
+                # Legacy-view без токена — атомарный accept невозможен,
+                # fail-closed: не подтверждаем предложение.
                 self.state = "expired"
-                await self._release_pending()
                 await self._refresh(interaction)
                 return
-            self.state = "accepted"
+            # Строки player_stats должны существовать для UPDATE в
+            # accept_proposal — создаём при отсутствии (идемпотентно).
             try:
-                ok = await _accept(self)
+                await _get_or_create_stats(
+                    self.guild_id, self.proposer.id,
+                    self.proposer.display_name)
+                await _get_or_create_stats(
+                    self.guild_id, self.target.id,
+                    self.target.display_name)
+            except Exception:
+                logger.exception("proposal stats ensure failed")
+                # Fail-closed: БД недоступна — состояние не меняем,
+                # пользователь может повторить.
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "Не удалось проверить состояние. Попробуйте позже.",
+                        ephemeral=True)
+                return
+            try:
+                status, married_at, is_new = (
+                    await marriage_store.accept_proposal(
+                        self.guild_id, self.proposal_id,
+                        self.target.id)
+                )
             except Exception:
                 logger.exception("marry accept failed")
-                ok = False
-            if not ok:
+                # Fail-closed: транзакция откачена, состояние
+                # предложения в PG сохранено — повтор возможен.
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "Не удалось заключить брак. Попробуйте позже.",
+                        ephemeral=True)
+                return
+            if status == "accepted":
+                self.state = "accepted"
+                self._married_at = married_at
+                self._marriage_is_new = is_new
+            elif status == "busy":
                 self.state = "failed"
-            await self._release_pending()
+            else:  # invalid — резерв уже снят/просрочен
+                self.state = "expired"
         await self._refresh(interaction)
         if self.state == "accepted":
             await _send_marriage_notice(interaction, self)
@@ -214,14 +252,30 @@ class ProposalView(discord.ui.LayoutView):
             if self.state != "pending":
                 await self._already(interaction)
                 return
-            self.state = "declined"
-            await self._release_pending()
+            if not self.proposal_id:
+                self.state = "expired"
+                await self._release_pending()
+                await self._refresh(interaction)
+                return
+            try:
+                result = await marriage_store.decline_proposal(
+                    self.guild_id, self.proposal_id, self.target.id)
+            except Exception:
+                logger.exception("proposal decline failed")
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "Не удалось обработать отказ. Попробуйте позже.",
+                        ephemeral=True)
+                return
+            self.state = "declined" if result == "declined" else "expired"
+            if result != "declined":
+                await self._release_pending()
         await self._refresh(interaction)
 
     async def _refresh(self, interaction: discord.Interaction) -> None:
         new_view = build_proposal_view(
             self.proposer, self.target, state=self.state,
-            guild_id=self.guild_id)
+            guild_id=self.guild_id, proposal_id=self.proposal_id)
         try:
             await interaction.response.edit_message(view=new_view)
         except Exception:
@@ -229,29 +283,6 @@ class ProposalView(discord.ui.LayoutView):
             if not interaction.response.is_done():
                 await interaction.response.send_message(
                     "Предложение обработано.", ephemeral=True)
-
-
-async def _accept(p: ProposalView) -> bool:
-    """Атомарно сохранить брак + запись в marriages."""
-    proposer = p.proposer
-    target = p.target
-    p_stats = await _get_or_create_stats(
-        p.guild_id, proposer.id, proposer.display_name)
-    t_stats = await _get_or_create_stats(
-        p.guild_id, target.id, target.display_name)
-    if p_stats.spouse_id or t_stats.spouse_id:
-        return False
-    if not await player_stats_store.try_marry(
-        p.guild_id, proposer.id, target.id
-    ):
-        return False
-    p_stats.spouse_id = target.id
-    t_stats.spouse_id = proposer.id
-    is_new, married_at = await marriage_store.record_marriage(
-        p.guild_id, proposer.id, target.id)
-    p._married_at = married_at
-    p._marriage_is_new = is_new
-    return True
 
 
 async def _send_marriage_notice(
