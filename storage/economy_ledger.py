@@ -143,6 +143,47 @@ CREATE UNIQUE INDEX IF NOT EXISTS economy_cutover_epochs_baseline_uq
     WHERE is_baseline;
 """
 
+# Cutover epochs are insert-only evidence: UPDATE/DELETE/TRUNCATE
+# are forbidden at runtime so a baseline watermark can never be
+# rewritten, hidden or removed. economy_ops legitimately UPDATEs
+# `result` once (reserve -> complete), so it only forbids
+# DELETE/TRUNCATE.
+_EPOCHS_GUARD_DDL = """
+CREATE OR REPLACE FUNCTION economy_epochs_immutable() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'economy_cutover_epochs is append-only';
+END;
+$$;
+DROP TRIGGER IF EXISTS economy_epochs_no_mutation
+    ON economy_cutover_epochs;
+CREATE TRIGGER economy_epochs_no_mutation
+    BEFORE UPDATE OR DELETE ON economy_cutover_epochs
+    FOR EACH ROW EXECUTE FUNCTION economy_epochs_immutable();
+DROP TRIGGER IF EXISTS economy_epochs_no_truncate
+    ON economy_cutover_epochs;
+CREATE TRIGGER economy_epochs_no_truncate
+    BEFORE TRUNCATE ON economy_cutover_epochs
+    FOR EACH STATEMENT EXECUTE FUNCTION economy_epochs_immutable();
+"""
+
+_OPS_GUARD_DDL = """
+CREATE OR REPLACE FUNCTION economy_ops_nodelete() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'economy_ops rows cannot be deleted';
+END;
+$$;
+DROP TRIGGER IF EXISTS economy_ops_no_delete ON economy_ops;
+CREATE TRIGGER economy_ops_no_delete
+    BEFORE DELETE ON economy_ops
+    FOR EACH ROW EXECUTE FUNCTION economy_ops_nodelete();
+DROP TRIGGER IF EXISTS economy_ops_no_truncate ON economy_ops;
+CREATE TRIGGER economy_ops_no_truncate
+    BEFORE TRUNCATE ON economy_ops
+    FOR EACH STATEMENT EXECUTE FUNCTION economy_ops_nodelete();
+"""
+
 _schema_ready = False  # informational only — ensure_schema never skips
 
 
@@ -155,6 +196,8 @@ async def ensure_schema(conn=None) -> None:
         await conn.execute(_OPS_DDL)
         await conn.execute(_EPOCHS_DDL)
         await conn.execute(_GUARD_DDL)
+        await conn.execute(_EPOCHS_GUARD_DDL)
+        await conn.execute(_OPS_GUARD_DDL)
     else:
         from storage.db import get_pool
         pool = await get_pool()
@@ -163,6 +206,8 @@ async def ensure_schema(conn=None) -> None:
             await c.execute(_OPS_DDL)
             await c.execute(_EPOCHS_DDL)
             await c.execute(_GUARD_DDL)
+            await c.execute(_EPOCHS_GUARD_DDL)
+            await c.execute(_OPS_GUARD_DDL)
 
 
 def new_operation_id() -> str:

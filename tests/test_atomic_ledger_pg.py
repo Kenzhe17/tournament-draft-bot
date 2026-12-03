@@ -243,7 +243,14 @@ async def test_bank_deposit_withdraw_legs_and_replay(pg_pool):
     fee = (200 * 5 + 99) // 100  # 10
     net = 200 - fee             # 190
     legs = {l["operation_id"]: l for l in await _legs(pg_pool, op)}
-    assert set(legs) == {f"{op}:fee", f"{op}:wallet", f"{op}:bank"}
+    # Первый deposit создаёт bank-счёт -> provable zero-baseline
+    # opening-строка 0->0 в той же tx.
+    assert set(legs) == {f"{op}:fee", f"{op}:wallet", f"{op}:bank",
+                         f"{op}:bankopen"}
+    bo = legs[f"{op}:bankopen"]
+    assert bo["account"] == "bank" and bo["op_type"] == "opening"
+    assert bo["amount"] == 0 and bo["balance_before"] == 0 \
+        and bo["balance_after"] == 0
     assert legs[f"{op}:fee"]["amount"] == -fee
     assert legs[f"{op}:wallet"]["amount"] == -net
     assert legs[f"{op}:bank"]["account"] == "bank"
@@ -276,3 +283,33 @@ async def test_bank_deposit_withdraw_legs_and_replay(pg_pool):
     assert await _ledger_sum(pg_pool, 40, "bank") == 90
     assert await _bal(pg_pool, 40) == 900
     assert await _bank(pg_pool, 40) == 90
+
+
+@pytest.mark.asyncio
+async def test_epoch_and_ops_guards(pg_pool):
+    """Cutover epochs: UPDATE/DELETE/TRUNCATE запрещены.
+    economy_ops: DELETE/TRUNCATE запрещены (UPDATE result — легален)."""
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO economy_cutover_epochs"
+            " (epoch_id, guild_id, is_baseline)"
+            " VALUES ('ep-guard-test', $1, true)", G)
+        await conn.execute(
+            "INSERT INTO economy_ops (op_id, kind, fingerprint)"
+            " VALUES ('ops-guard-test', 't', '{}'::jsonb)")
+    async with pg_pool.acquire() as conn:
+        for sql in (
+            "UPDATE economy_cutover_epochs SET is_baseline=false"
+            " WHERE epoch_id='ep-guard-test'",
+            "DELETE FROM economy_cutover_epochs"
+            " WHERE epoch_id='ep-guard-test'",
+            "TRUNCATE economy_cutover_epochs",
+            "DELETE FROM economy_ops WHERE op_id='ops-guard-test'",
+            "TRUNCATE economy_ops",
+        ):
+            with pytest.raises(Exception):
+                await conn.execute(sql)
+        # economy_ops UPDATE (complete) remains legal.
+        await conn.execute(
+            "UPDATE economy_ops SET result='{\"ok\":1}'::jsonb"
+            " WHERE op_id='ops-guard-test'")

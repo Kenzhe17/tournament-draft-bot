@@ -298,13 +298,25 @@ class UserBankStore:
             conn, guild_id, user_id, row["balance"])
 
     @staticmethod
-    async def _lock_bank(conn, guild_id: int, user_id: int) -> int:
-        await conn.execute(
+    async def _lock_bank(conn, guild_id: int, user_id: int, *,
+                         open_op_id: str | None = None) -> int:
+        ins = await conn.fetchrow(
             """
             INSERT INTO user_bank (guild_id, user_id, bank_balance)
             VALUES ($1, $2, 0)
             ON CONFLICT (guild_id, user_id) DO NOTHING
+            RETURNING guild_id
             """, guild_id, user_id)
+        if ins is not None and open_op_id:
+            # Провable zero-baseline: создание счёта журналируется
+            # opening-строкой 0->0 в той же tx — reconciliation может
+            # отличить «счёт создан с нулём» от «счёт отсутствует».
+            await el.record(
+                conn, operation_id=f"{open_op_id}:bankopen",
+                tx_id=f"tx:{open_op_id}", guild_id=guild_id,
+                user_id=user_id, account="bank", amount=0,
+                balance_before=0, balance_after=0, op_type="opening",
+                source="user_bank_store.ensure_row")
         row = await conn.fetchrow(
             "SELECT bank_balance FROM user_bank"
             " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
@@ -341,7 +353,8 @@ class UserBankStore:
                         return replay
                     # Lock order: wallet FIRST, then bank.
                     cash = await self._lock_wallet(conn, guild_id, user_id)
-                    bank = await self._lock_bank(conn, guild_id, user_id)
+                    bank = await self._lock_bank(conn, guild_id, user_id,
+                                         open_op_id=op_id)
                     if cash < amount:
                         raise ValueError("Insufficient wallet balance")
                     # Комиссия 5% с округлением вверх — как в /bank.
@@ -435,7 +448,8 @@ class UserBankStore:
                         return replay
                     # Lock order: wallet FIRST, then bank.
                     cash = await self._lock_wallet(conn, guild_id, user_id)
-                    bank = await self._lock_bank(conn, guild_id, user_id)
+                    bank = await self._lock_bank(conn, guild_id, user_id,
+                                         open_op_id=op_id)
                     if bank < amount:
                         raise ValueError("Insufficient bank balance")
                     cap = _max_balance()
