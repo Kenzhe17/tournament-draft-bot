@@ -203,6 +203,13 @@ class DiscordAnswerGate:
             if spec is None:
                 self._unsupported[q.question_key] = "missing_answer_spec"
                 continue
+            # §12.6/final scope: playable — только ALIASES/COMPOSITE;
+            # numeric/choice не playable -> gate для них не открывается
+            # (даже если покрытие формально выразимо).
+            if getattr(spec, "kind", None) not in c.PLAYABLE_ANSWER_KINDS:
+                self._unsupported[q.question_key] = \
+                    c.R_ANSWER_KIND_NOT_PLAYABLE
+                continue
             self._specs[q.question_key] = spec
             try:
                 self._coverages[q.question_key] = require_coverage(
@@ -326,6 +333,10 @@ class DiscordAnswerGate:
             raise c.PreflightFailed(
                 f"automod_unsafe:{question_key}:"
                 f"{self._unsupported[question_key]}")
+        if getattr(spec, "kind", None) not in c.PLAYABLE_ANSWER_KINDS:
+            raise c.PreflightFailed(
+                f"automod_unsafe:{question_key}:"
+                f"{c.R_ANSWER_KIND_NOT_PLAYABLE}")
         cov = self._coverages.get(question_key)
         if cov is not None:
             return cov
