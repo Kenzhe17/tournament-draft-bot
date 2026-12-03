@@ -365,13 +365,27 @@ class QuizTimeV2Host:
                 pkg, manifest,
                 revision_id=int(rev.get("id") or 0),
                 config=config)
+            # §12 canonical admission gate — финальный арбитр
+            # playable-допуска (PLAYABLE_ANSWER_KINDS, R_* reasons).
+            adm = PF.admission_report(
+                pkg, manifest,
+                revision_id=int(rev.get("id") or 0), config=config)
+            playable_keys = {
+                v.question_key for v in adm.questions if v.playable}
+            supported_keys = {
+                v.question_key for v in adm.questions
+                if v.status == PF.AdmissionStatus.SUPPORTED}
+            admitted = [q for q in questions
+                        if q.question_key in playable_keys
+                        or q.question_key in supported_keys]
             reports.append({"pack_id": pid,
                             "revision_id": int(rev.get("id") or 0),
                             "revision": int(rev.get("revision") or 0),
                             "compat_status": rev.get("compat_status"),
-                            "preflight": rep.to_dict()})
+                            "preflight": rep.to_dict(),
+                            "admission": adm.to_dict()})
             pins[int(pid)] = int(rev["id"])
-            all_questions.extend(questions[:max(count, 1)])
+            all_questions.extend(admitted[:max(count, 1)])
 
         if config is None:
             config = S.V2SessionConfig()

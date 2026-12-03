@@ -6,16 +6,22 @@
 что engine применяет в ``session.build_session_plan`` (Agent 04), но
 без запуска игры и без Discord.
 
-Классификация по каждому вопросу:
+§12 canonical admission gate (``admission_report``/``classify_admission``)
+— финальный арбитр playable-допуска поверх трёх уровней:
+structural / prepared-technical / runtime readiness. Использует
+канонические reason codes ``contracts.R_*`` и
+``contracts.PLAYABLE_ANSWER_KINDS``. Статусы вопросов:
+``supported`` | ``unsupported`` | ``invalid`` | ``pending`` |
+``playable`` | ``runtime_blocked``. Дефект вопроса не смешивается
+с временной невозможностью запуска (pending/runtime_blocked).
+
+Классификация по каждому вопросу (legacy API):
 - ``playable`` — все обязательные условия выполнены;
-- ``excluded`` — с стабильной причиной ``skipped_reason``
-  (``question_inactive``, ``missing_question_phase``, ``empty_answer``,
-  ``unsupported:choice``, ``asset_not_ready:<key>``,
-  ``window_exceeded:<ms>``, ``empty_question_content``).
+- ``excluded`` — с причиной ``skipped_reason``.
 
 Никаких молчаливых преобразований: вопрос либо playable, либо
-исключён с причиной. Engine (04) остаётся финальным арбитром —
-preflight лишь заранее показывает тот же результат.
+исключён с причиной. Engine (04) остаётся исполнителем плана —
+preflight лишь заранее показывает результат admission gate.
 """
 from __future__ import annotations
 
@@ -308,3 +314,441 @@ def preflight_package(
         questions_total=len(questions), questions_playable=playable,
         excluded=tuple(excluded), issues=_collect_issues(questions),
         max_window_ms=int(max_window_ms))
+
+
+# ============================================================ §12 gate
+#
+# Canonical admission gate: Supported / Unsupported / Invalid /
+# Pending / Playable / Runtime Blocked. Три уровня — structural
+# (IR выразим), prepared technical (media sandbox/limits), runtime
+# readiness (engine plan + window + coverage). Канонические reason
+# codes — contracts.R_*; PLAYABLE_ANSWER_KINDS — contracts.
+
+
+class AdmissionStatus:
+    """Итоговые статусы вопроса/пакета (§12 + TZ Agent 07)."""
+
+    SUPPORTED = "supported"             # structural+technical ok, runtime не оценён
+    UNSUPPORTED = "unsupported"         # детерминированное исключение
+    INVALID = "invalid"                 # дефект вопроса (не playable никогда)
+    PENDING = "pending"                 # временная невозможность (assets не готовы)
+    PLAYABLE = "playable"               # все уровни пройдены
+    RUNTIME_BLOCKED = "runtime_blocked"  # runtime-уровень fail (gate/coverage)
+
+
+@dataclass(frozen=True)
+class LevelResult:
+    """Результат одного уровня совместимости (§12.2)."""
+
+    name: str                        # structural | technical | runtime
+    ok: bool | None                  # None — уровень не оценивался
+    reason: str = ""
+    stage: str = ""
+
+
+@dataclass(frozen=True)
+class QuestionAdmission:
+    """Полный admission-вердикт одного вопроса."""
+
+    question_key: str
+    ordinal: int
+    status: str                      # AdmissionStatus.*
+    primary_reason: str = ""         # канонический R_* код
+    primary_stage: str = ""          # structural|media|timeline|coverage|runtime
+    structural: LevelResult = field(
+        default_factory=lambda: LevelResult("structural", None))
+    technical: LevelResult = field(
+        default_factory=lambda: LevelResult("technical", None))
+    runtime: LevelResult = field(
+        default_factory=lambda: LevelResult("runtime", None))
+    answer_kind: str = ""
+    media_kinds: tuple[str, ...] = ()
+    mechanism: str = ""
+    playback_ms: int = 0
+    window_ms: int = 0
+    playable: bool = False
+    engine_reason: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "question_key": self.question_key,
+            "ordinal": self.ordinal,
+            "status": self.status,
+            "primary_reason": self.primary_reason,
+            "primary_stage": self.primary_stage,
+            "structural_ok": self.structural.ok,
+            "structural_reason": self.structural.reason,
+            "technical_ok": self.technical.ok,
+            "technical_reason": self.technical.reason,
+            "runtime_ok": self.runtime.ok,
+            "runtime_reason": self.runtime.reason,
+            "answer_kind": self.answer_kind,
+            "media_kinds": list(self.media_kinds),
+            "mechanism": self.mechanism,
+            "playback_ms": self.playback_ms,
+            "window_ms": self.window_ms,
+            "playable": self.playable,
+            "engine_reason": self.engine_reason,
+        }
+
+
+@dataclass(frozen=True)
+class AdmissionReport:
+    """Сводный admission-отчёт пакета/ревизии."""
+
+    package_key: str
+    revision_id: int | None
+    status: str                      # playable|partial|blocked|pending
+    questions: tuple[QuestionAdmission, ...] = ()
+    counts: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def questions_total(self) -> int:
+        return len(self.questions)
+
+    @property
+    def playable_count(self) -> int:
+        return self.counts.get(AdmissionStatus.PLAYABLE, 0)
+
+    def reason_counts(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for q in self.questions:
+            if q.primary_reason:
+                out[q.primary_reason] = out.get(q.primary_reason, 0) + 1
+        return out
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "package_key": self.package_key,
+            "revision_id": self.revision_id,
+            "status": self.status,
+            "questions_total": self.questions_total,
+            "counts": dict(self.counts),
+            "reason_counts": self.reason_counts(),
+            "questions": [q.to_dict() for q in self.questions],
+        }
+
+
+def _map_importer_reason(q: C.QuestionIR) -> tuple[str, str]:
+    """status/exclude_reason/diagnostics импортёра -> (canonical code,
+    invalid|unsupported)."""
+    status = getattr(q, "status", "active")
+    reason = getattr(q, "exclude_reason", None) or ""
+    diag = " ".join(getattr(q, "diagnostics", ()) or ())
+    blob = f"{reason} {diag}".lower()
+    if status == "excluded":
+        if "no_question_phase" in blob or "missing_phase" in blob:
+            return C.R_MISSING_PHASE, "invalid"
+        if "empty" in blob:
+            return C.R_EMPTY_ANSWER, "invalid"
+        return C.R_INVALID_QUESTION, "invalid"
+    if status == "unsupported":
+        if "question_type" in blob or "mechanic" in blob \
+                or "scenario" in blob or "script" in blob \
+                or "group_atoms" in blob:
+            return C.R_UNSUPPORTED_MECHANIC, "unsupported"
+        if "media" in blob and ("html" in blob or "interactive" in blob):
+            return C.R_UNSUPPORTED_MEDIA_KIND, "unsupported"
+        if "answer" in blob:
+            kind = getattr(getattr(q, "answer", None), "kind", None)
+            if kind in (C.AnswerKind.CHOICE, C.AnswerKind.NUMERIC):
+                return C.R_ANSWER_KIND_NOT_PLAYABLE, "unsupported"
+            return C.R_UNSUPPORTED_ANSWER_KIND, "unsupported"
+        return C.R_UNSUPPORTED_QTYPE, "unsupported"
+    return "", ""
+
+
+def _phase_has_required_items(phase: C.Phase | None) -> bool:
+    """Есть ли обязательные (не publish_after_ms-hint) items в фазе."""
+    if phase is None:
+        return False
+    for it in phase.items:
+        if _hint_offset_ms(it) is not None:
+            continue
+        return True
+    return False
+
+
+def _hint_offset_ms(item: Any) -> int | None:
+    try:
+        from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
+        return _sess._hint_offset_ms(item)
+    except Exception:
+        opts = getattr(item, "options", None) or {}
+        ext = getattr(item, "extra", None) or {}
+        off = opts.get("publish_after_ms", ext.get("publish_after_ms"))
+        try:
+            v = int(off) if off is not None else None
+        except (TypeError, ValueError):
+            v = None
+        return v if v is not None and v > 0 else None
+
+
+def _question_media_kinds(q: C.QuestionIR) -> tuple[str, ...]:
+    kinds = {C.ItemKind.TEXT.value}
+    for p in q.phases:
+        for it in p.items:
+            if it.kind is not None:
+                kinds.add(it.kind.value)
+    return tuple(sorted(kinds))
+
+
+def _question_mechanism(q: C.QuestionIR) -> str:
+    extra = getattr(q, "extra", {}) or {}
+    at = str(extra.get("answer_type") or "").strip().lower()
+    qt = str(getattr(q, "question_type", "") or "").strip().lower()
+    if at:
+        return f"answer_type:{at}"
+    return qt or "simple"
+
+
+def classify_admission(
+    q: C.QuestionIR,
+    assets: Mapping[str, C.AssetManifestEntry] | None = None,
+    *,
+    question_ms: int = DEFAULT_QUESTION_MS,
+    media_buffer_ms: int = BUFFER_AFTER_MEDIA_MS,
+    max_window_ms: int = DEFAULT_MAX_WINDOW_MS,
+    config: Any = None,
+) -> QuestionAdmission:
+    """Canonical admission gate для одного QuestionIR (§12).
+
+    Три уровня: structural → technical (media) → runtime (engine
+    plan + window). Playable answer kinds ограничены
+    ``PLAYABLE_ANSWER_KINDS``; механики — simple/text (default
+    mappings). Дефект вопроса (INVALID) не смешивается с временной
+    невозможностью (PENDING) и runtime-блокировкой."""
+    key = q.question_key
+    ordinal = int(getattr(q, "ordinal", 0) or 0)
+    spec = q.answer
+    answer_kind = spec.kind.value if spec is not None else ""
+    media_kinds = _question_media_kinds(q)
+    mechanism = _question_mechanism(q)
+
+    structural_reason = ""
+    structural_invalid = False
+
+    # --- уровень 1: structural -------------------------------------
+    mapped_code, mapped_kind = _map_importer_reason(q)
+    if mapped_code:
+        structural_reason = mapped_code
+        structural_invalid = mapped_kind == "invalid"
+    else:
+        qphase = q.phase(C.PhaseKind.QUESTION)
+        aphase = q.phase(C.PhaseKind.ANSWER)
+        if qphase is None:
+            structural_reason = C.R_MISSING_PHASE
+            structural_invalid = True
+        elif not _phase_has_required_items(qphase):
+            structural_reason = C.R_EMPTY_PHASE
+            structural_invalid = True
+        elif aphase is None:
+            # §12.4: ANSWER-фаза обязательна (reveal-only допустим,
+            # но фаза должна существовать).
+            structural_reason = C.R_MISSING_PHASE
+            structural_invalid = True
+        elif spec is None:
+            structural_reason = C.R_EMPTY_ANSWER
+            structural_invalid = True
+        elif spec.kind not in C.PLAYABLE_ANSWER_KINDS:
+            structural_reason = C.R_ANSWER_KIND_NOT_PLAYABLE
+        elif spec.kind == C.AnswerKind.COMPOSITE:
+            if not spec.composite:
+                structural_reason = C.R_EMPTY_ANSWER
+                structural_invalid = True
+        elif not tuple(a for a in spec.aliases if str(a).strip()):
+            structural_reason = C.R_EMPTY_ANSWER
+            structural_invalid = True
+        if not structural_reason:
+            for p in q.phases:
+                for it in p.items:
+                    if it.kind is C.ItemKind.HTML:
+                        structural_reason = C.R_UNSUPPORTED_MEDIA_KIND
+                        break
+                if structural_reason:
+                    break
+        if not structural_reason:
+            qt = str(getattr(q, "question_type", "") or "").strip().lower()
+            if qt not in ("", "simple", "text"):
+                structural_reason = C.R_UNSUPPORTED_MECHANIC
+
+    structural = LevelResult(
+        "structural", ok=(structural_reason == ""),
+        reason=structural_reason, stage="structural")
+
+    # --- уровень 2: prepared technical (media/assets) --------------
+    tech_pending = False
+    tech_reason = ""
+    if not structural.ok:
+        technical = LevelResult("technical", None,
+                                "skipped:structural_fail", "media")
+    elif assets is None:
+        tech_pending = True
+        tech_reason = "not_evaluated"
+        technical = LevelResult("technical", None, tech_reason, "media")
+    else:
+        amap = dict(assets)
+        required: list[str] = []
+        for k in getattr(q, "media_asset_keys", ()) or ():
+            required.append(k)
+        qphase = q.phase(C.PhaseKind.QUESTION)
+        for it in (qphase.items if qphase else ()):
+            if it.asset_key:
+                required.append(it.asset_key)
+        for k in dict.fromkeys(required):
+            entry = amap.get(k)
+            if entry is None:
+                tech_pending = True
+                tech_reason = f"{C.R_ASSET_NOT_READY}:{k}"
+                break
+            st = getattr(entry.status, "value", entry.status)
+            if st == C.AssetStatus.PENDING.value:
+                tech_pending = True
+                tech_reason = f"{C.R_ASSET_NOT_READY}:{k}"
+                break
+            if st != C.AssetStatus.STORED.value:
+                tech_reason = f"{C.R_ASSET_NOT_READY}:{k}"
+                break
+        if tech_pending:
+            technical = LevelResult("technical", None, tech_reason, "media")
+        elif tech_reason:
+            technical = LevelResult("technical", False, tech_reason, "media")
+        else:
+            technical = LevelResult("technical", True, "", "media")
+
+    # --- timeline validation (window) -------------------------------
+    playback = _playback_ms(q)
+    window = _window_ms(playback, question_ms=question_ms,
+                        media_buffer_ms=media_buffer_ms)
+    window_exceeded = window > int(max_window_ms)
+
+    # --- уровень 3: runtime readiness -------------------------------
+    runtime = LevelResult("runtime", None)
+    engine_reason = ""
+    runtime_evaluated = False
+    if structural.ok and technical.ok:
+        try:
+            from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
+            cfg = config or _sess.V2SessionConfig(
+                question_ms=int(question_ms),
+                media_buffer_ms=int(media_buffer_ms),
+                max_window_ms=int(max_window_ms))
+            plan = _sess.build_session_plan(
+                [q], config=cfg, assets=dict(assets or {}))
+            qp = plan.questions[0] if plan.questions else None
+            runtime_evaluated = True
+            if qp is not None and qp.usable:
+                runtime = LevelResult("runtime", True, "", "runtime")
+            else:
+                engine_reason = (
+                    qp.skipped_reason if qp else "not_in_plan") or "unknown"
+                if "window_exceeded" in engine_reason:
+                    runtime = LevelResult("runtime", False,
+                                          C.R_WINDOW_EXCEEDED, "timeline")
+                else:
+                    runtime = LevelResult("runtime", False,
+                                          C.R_ASSET_NOT_READY, "runtime")
+        except ImportError:
+            runtime = LevelResult("runtime", None,
+                                  "engine_unavailable", "runtime")
+        except Exception as exc:  # engine failure — fail closed
+            runtime = LevelResult("runtime", False, "engine_error",
+                                  "runtime")
+            engine_reason = f"engine_error:{exc}"
+
+    # --- итоговый статус --------------------------------------------
+    if not structural.ok:
+        status = (AdmissionStatus.INVALID if structural_invalid
+                  else AdmissionStatus.UNSUPPORTED)
+        primary_reason = structural.reason
+        primary_stage = "structural"
+    elif tech_pending:
+        status = AdmissionStatus.PENDING
+        primary_reason = tech_reason or C.R_ASSET_NOT_READY
+        primary_stage = "media"
+    elif not technical.ok:
+        status = AdmissionStatus.UNSUPPORTED
+        primary_reason = tech_reason or C.R_ASSET_NOT_READY
+        primary_stage = "media"
+    elif window_exceeded:
+        status = AdmissionStatus.UNSUPPORTED
+        primary_reason = C.R_WINDOW_EXCEEDED
+        primary_stage = "timeline"
+    elif runtime.ok is False:
+        status = (AdmissionStatus.UNSUPPORTED
+                  if runtime.reason == C.R_WINDOW_EXCEEDED
+                  else AdmissionStatus.RUNTIME_BLOCKED)
+        primary_reason = runtime.reason or C.R_ASSET_NOT_READY
+        primary_stage = runtime.stage
+    elif runtime.ok is True:
+        status = AdmissionStatus.PLAYABLE
+        primary_reason = ""
+        primary_stage = ""
+    else:
+        status = AdmissionStatus.SUPPORTED
+        primary_reason = ""
+        primary_stage = ""
+
+    return QuestionAdmission(
+        question_key=key, ordinal=ordinal, status=status,
+        primary_reason=primary_reason, primary_stage=primary_stage,
+        structural=structural, technical=technical, runtime=runtime,
+        answer_kind=answer_kind, media_kinds=media_kinds,
+        mechanism=mechanism, playback_ms=int(playback),
+        window_ms=int(window),
+        playable=(status == AdmissionStatus.PLAYABLE),
+        engine_reason=engine_reason)
+
+
+def admission_report(
+    ir: Any,
+    asset_manifest: Iterable[C.AssetManifestEntry]
+        | Mapping[str, C.AssetManifestEntry] | None = None,
+    *,
+    revision_id: int | None = None,
+    question_ms: int = DEFAULT_QUESTION_MS,
+    media_buffer_ms: int = BUFFER_AFTER_MEDIA_MS,
+    max_window_ms: int = DEFAULT_MAX_WINDOW_MS,
+    config: Any = None,
+) -> AdmissionReport:
+    """Canonical admission gate для всего пакета/IR ревизии.
+
+    Каждый вопрос проходит ``classify_admission`` — реальный
+    canonical pipeline (IR → asset status → engine session plan →
+    window). Пакет: playable — все PLAYABLE; partial — есть
+    playable; pending — только pending без definitive-отказов;
+    blocked — иначе."""
+    questions = list(_iter_questions(ir))
+    assets = _asset_map(asset_manifest)
+    package_key = ""
+    if isinstance(ir, C.PackageIR):
+        package_key = ir.package_key
+    elif isinstance(ir, Mapping):
+        package_key = str(ir.get("package_key") or "")
+
+    verdicts = tuple(
+        classify_admission(
+            q, assets if asset_manifest is not None else None,
+            question_ms=question_ms, media_buffer_ms=media_buffer_ms,
+            max_window_ms=max_window_ms, config=config)
+        for q in questions)
+    counts: dict[str, int] = {}
+    for v in verdicts:
+        counts[v.status] = counts.get(v.status, 0) + 1
+    playable = counts.get(AdmissionStatus.PLAYABLE, 0)
+    pending = counts.get(AdmissionStatus.PENDING, 0)
+    definitive_fail = sum(
+        counts.get(s, 0) for s in (
+            AdmissionStatus.UNSUPPORTED, AdmissionStatus.INVALID,
+            AdmissionStatus.RUNTIME_BLOCKED))
+    if playable == len(verdicts) and verdicts:
+        status = "playable"
+    elif playable:
+        status = "partial"
+    elif pending and not definitive_fail:
+        status = "pending"
+    else:
+        status = "blocked"
+    return AdmissionReport(
+        package_key=package_key, revision_id=revision_id, status=status,
+        questions=verdicts, counts=counts)

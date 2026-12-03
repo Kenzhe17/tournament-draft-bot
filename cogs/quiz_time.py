@@ -764,6 +764,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     for a in (rev.get("asset_manifest") or [])]
         rep = PF.preflight_package(pkg, manifest,
                                    revision_id=int(rev.get("id") or 0))
+        adm = PF.admission_report(pkg, manifest,
+                                  revision_id=int(rev.get("id") or 0))
+        verdicts = {v.question_key: v for v in adm.questions}
         lines = [
             f"**{pack['name']}** — V2 rev{rev.get('revision')} "
             f"(id `{rev.get('id')}`) [{rev.get('compat_status')}]",
@@ -771,11 +774,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             f"digest `{str(rev.get('source_digest') or '')[:12]}`",
             f"Preflight: **{rep.status}** — playable "
             f"{rep.questions_playable}/{rep.questions_total}",
+            f"Admission (§12): **{adm.status}** — " + ", ".join(
+                f"{k}={v}" for k, v in sorted(adm.counts.items())),
         ]
         reasons = rep.excluded_reasons()
         if reasons:
             lines.append("Исключено: " + ", ".join(
                 f"{k}×{v}" for k, v in sorted(reasons.items())))
+        adm_reasons = adm.reason_counts()
+        if adm_reasons:
+            lines.append("Admission reasons: " + ", ".join(
+                f"`{k}`×{v}" for k, v in sorted(adm_reasons.items())))
         shown = 0
         for rnd in pkg.rounds:
             for theme in rnd.themes:
@@ -788,11 +797,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                         if it.kind == C.ItemKind.TEXT and it.value:
                             text = str(it.value)
                             break
+                    verdict = verdicts.get(q.question_key)
                     gate = next(
                         (g for g in rep.excluded
                          if g.question_key == q.question_key), None)
-                    mark = "" if gate is None or gate.playable else \
-                        f" ✗{gate.reason}"
+                    if verdict is not None and not verdict.playable:
+                        mark = f" ✗{verdict.status}:{verdict.primary_reason}"
+                    elif gate is not None and not gate.playable:
+                        mark = f" ✗{gate.reason}"
+                    else:
+                        mark = ""
                     lines.append(
                         f"#{q.ordinal} [{q.status}]{mark} "
                         f"{q.theme_name or q.round_name} — "

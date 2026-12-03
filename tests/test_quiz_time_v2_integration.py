@@ -149,8 +149,19 @@ def test_render_plan_question_has_no_answer_leak(question):
 def test_assets_prepare_real_media(imported, tmp_path):
     media_root = tmp_path / "media"
     media_root.mkdir()
-    for arc, data in imported.media_files.items():
-        dest = media_root / arc
+    # media_files ключи — storage_path (<pkg>/media/N или hash-prefixed);
+    # pipeline резолвит entry.archive_path/source_ref — раскладываем
+    # файлы по manifest-relative путям.
+    by_suffix = {arc: data for arc, data in imported.media_files.items()}
+    for e in imported.assets:
+        rel = e.archive_path or e.source_ref
+        data = by_suffix.get(rel)
+        if data is None:
+            data = next(
+                (d for a, d in by_suffix.items()
+                 if a.endswith("/" + str(rel))), None)
+        assert data is not None, f"no media bytes for {e.key} ({rel})"
+        dest = media_root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
     store = assets_mod.AssetStore(tmp_path / "store")
@@ -261,3 +272,108 @@ def test_preflight_matches_engine_skips(imported):
     pf_skips = {g.question_key: g.reason for g in rep.excluded}
     assert pf_skips == engine_skips, (
         f"preflight/engine divergence: {pf_skips} != {engine_skips}")
+
+
+# ------------------------------------------- §12 canonical admission gate
+
+
+def _adm_question(**kw):
+    """Минимальный QuestionIR для admission-тестов."""
+    base = dict(
+        question_key="t#1", ordinal=1,
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),)),
+            C.Phase(kind=C.PhaseKind.ANSWER, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="A"),))),
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES,
+                            aliases=("answer",)),
+    )
+    base.update(kw)
+    return C.QuestionIR(**base)
+
+
+def test_admission_playable_aliases():
+    v = preflight_mod.classify_admission(_adm_question())
+    # runtime может быть не оценён без engine — допустимы
+    # playable|supported; structural/technical обязаны ok.
+    assert v.structural.ok and v.technical.ok is not False
+    assert v.status in (preflight_mod.AdmissionStatus.PLAYABLE,
+                        preflight_mod.AdmissionStatus.SUPPORTED,
+                        preflight_mod.AdmissionStatus.PENDING)
+
+
+def test_admission_numeric_not_playable():
+    q = _adm_question(answer=C.AnswerSpec(
+        kind=C.AnswerKind.NUMERIC,
+        numeric=C.NumericRule(unit="points", minimum=1, maximum=10)))
+    v = preflight_mod.classify_admission(q)
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert v.primary_reason == C.R_ANSWER_KIND_NOT_PLAYABLE
+
+
+def test_admission_choice_not_playable():
+    q = _adm_question(answer=C.AnswerSpec(
+        kind=C.AnswerKind.CHOICE,
+        choices=(C.Choice(id="a", text="A", correct=True),)))
+    v = preflight_mod.classify_admission(q)
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert v.primary_reason == C.R_ANSWER_KIND_NOT_PLAYABLE
+
+
+def test_admission_missing_answer_phase_invalid():
+    q = _adm_question(phases=(C.Phase(
+        kind=C.PhaseKind.QUESTION,
+        items=(C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),)),))
+    v = preflight_mod.classify_admission(q)
+    assert v.status == preflight_mod.AdmissionStatus.INVALID
+    assert v.primary_reason == C.R_MISSING_PHASE
+
+
+def test_admission_empty_answer_invalid():
+    q = _adm_question(answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES))
+    v = preflight_mod.classify_admission(q)
+    assert v.status == preflight_mod.AdmissionStatus.INVALID
+    assert v.primary_reason == C.R_EMPTY_ANSWER
+
+
+def test_admission_pending_assets():
+    q = _adm_question(media_asset_keys=("k1",))
+    pending = C.AssetManifestEntry(
+        key="k1", kind=C.ItemKind.IMAGE, status=C.AssetStatus.PENDING)
+    v = preflight_mod.classify_admission(q, {pending.key: pending})
+    assert v.status == preflight_mod.AdmissionStatus.PENDING
+    assert "asset_not_ready" in v.primary_reason
+
+
+def test_admission_failed_asset_unsupported():
+    q = _adm_question(media_asset_keys=("k1",))
+    bad = C.AssetManifestEntry(
+        key="k1", kind=C.ItemKind.IMAGE, status=C.AssetStatus.REJECTED)
+    v = preflight_mod.classify_admission(q, {bad.key: bad})
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert "asset_not_ready" in v.primary_reason
+
+
+def test_admission_html_media_unsupported():
+    q = _adm_question(phases=(
+        C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.HTML, value="<b>x</b>"),)),
+        C.Phase(kind=C.PhaseKind.ANSWER, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="A"),))))
+    v = preflight_mod.classify_admission(q)
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert v.primary_reason == C.R_UNSUPPORTED_MEDIA_KIND
+
+
+def test_admission_report_counts():
+    qs = [_adm_question(question_key="a#1", ordinal=1),
+          _adm_question(question_key="a#2", ordinal=2,
+                        answer=C.AnswerSpec(kind=C.AnswerKind.NUMERIC,
+                                            numeric=C.NumericRule()))]
+    pkg = C.PackageIR(package_key="a", siq_version=5,
+                      rounds=(C.RoundIR(round_key="r", name="r", themes=(
+                          C.ThemeIR(theme_key="t", name="t",
+                                    questions=tuple(qs)),)),))
+    rep = preflight_mod.admission_report(pkg)
+    assert rep.questions_total == 2
+    assert rep.counts.get(preflight_mod.AdmissionStatus.UNSUPPORTED) == 1
