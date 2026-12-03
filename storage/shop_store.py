@@ -261,6 +261,48 @@ class InventoryStore:
         """Удалить предмет из инвентаря (алиас для remove_cosmetic)."""
         return self.remove_cosmetic(guild_id, user_id, item_id)
 
+    def move_cosmetic(
+        self,
+        from_guild: int,
+        from_user: int,
+        to_guild: int,
+        to_user: int,
+        item_id: str,
+    ) -> bool:
+        """Атомарно (в пределах процесса) перенести предмет.
+
+        Проверяет владение отправителя и отсутствие предмета у
+        получателя ДО мутации; обе стороны изменяются в памяти и
+        сохраняются одним save() — получатель не может оказаться
+        владельцем двух экземпляров, отправитель не теряет предмет
+        без записи у получателя. Экипировка не переносится:
+        запись у получателя всегда equipped=False.
+        """
+        self._refresh_if_changed()
+        from_key = self._get_key(from_guild, from_user)
+        to_key = self._get_key(to_guild, to_user)
+        src = self._inventory.get(from_key)
+        if not src:
+            return False
+        src_cos = next(
+            (c for c in src if c.item_id == item_id), None
+        )
+        if src_cos is None:
+            return False
+        dst = self._inventory.setdefault(to_key, [])
+        if any(c.item_id == item_id for c in dst):
+            return False
+        src.remove(src_cos)
+        from models.shop_item import PlayerCosmetic
+        dst.append(PlayerCosmetic(
+            guild_id=to_guild,
+            user_id=to_user,
+            item_id=item_id,
+            equipped=False,
+        ))
+        self.save()
+        return True
+
     def transfer_cosmetic(self, from_guild: int, from_user: int, to_guild: int, to_user: int, item_id: str) -> dict:
         """Перенести предмет от одного игрока к другому.
         

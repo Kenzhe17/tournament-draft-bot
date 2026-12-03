@@ -1150,14 +1150,21 @@ async def recover_sell_pending(bot=None) -> int:
     ops = await purchase_ops_store.pending()
     resolved = 0
     for op in ops:
-        if op.get("kind") != "sell":
+        kind = op.get("kind")
+        if kind not in ("sell", "gift"):
             continue
         try:
-            await _recover_sell_op(op, bot)
+            if kind == "gift":
+                from services.collection_service import (
+                    recover_gift_op,
+                )
+                await recover_gift_op(op)
+            else:
+                await _recover_sell_op(op, bot)
             resolved += 1
         except Exception:  # noqa: BLE001
             logger.exception(
-                "sell op recovery failed op=%s", op.get("op_id")
+                "sell/gift op recovery failed op=%s", op.get("op_id")
             )
     return resolved
 
@@ -1197,6 +1204,18 @@ async def recover_pending(bot=None) -> int:
                 resolved += 1
                 continue
             if status == "unknown":
+                if kind == "gift":
+                    # У gift возврат комиссии идёт по ключу
+                    # giftref:{op_id} — стандартный settle через
+                    # shopref:{op_id} зачислил бы второй раз.
+                    # recover_gift_op идемпотентно разрешает по
+                    # фактическому расположению предмета.
+                    from services.collection_service import (
+                        recover_gift_op,
+                    )
+                    await recover_gift_op(op)
+                    resolved += 1
+                    continue
                 if kind == "sell":
                     # У sell нет refund-задолженностей: стандартный
                     # settle→refunded закрыл бы op при предмете
@@ -1232,6 +1251,14 @@ async def recover_pending(bot=None) -> int:
                     await _recover_case_op(op)
                 elif kind == "sell":
                     await _recover_sell_op(op, bot)
+                elif kind == "gift":
+                    # Collection 4.0: комиссия подарка списана
+                    # durable-операцией; recovery сверяет
+                    # фактическое расположение предмета.
+                    from services.collection_service import (
+                        recover_gift_op,
+                    )
+                    await recover_gift_op(op)
                 elif kind == "nickname":
                     # Свой контур восстановления (nickname_ops_store
                     # + фактический ник в Discord) — generic

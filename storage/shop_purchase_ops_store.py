@@ -260,7 +260,19 @@ class ShopPurchaseOpsStore:
         возвращать деньги автоматически).
         """
         if not self._use_db:
-            return False
+            # JSON-фолбэк: merge в durable-файл с подтверждением
+            # записи — та же гарантия, что и у PG jsonb ||.
+            op = self._json_ops.get(op_id)
+            if op is None:
+                return False
+            op.setdefault("payload", {}).update(payload)
+            op["updated_at"] = time.time()
+            try:
+                self._save_json()
+            except Exception:
+                logger.exception("merge_payload json save failed")
+                return False
+            return True
         try:
             pool = await self._pool()
             async with pool.acquire() as conn:
