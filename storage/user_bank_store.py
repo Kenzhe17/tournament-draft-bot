@@ -361,6 +361,32 @@ class UserBankStore:
                         "UPDATE user_bank SET bank_balance=$1"
                         " WHERE guild_id=$2 AND user_id=$3",
                         bank_new, guild_id, user_id)
+                    # Ledger legs в той же tx: wallet -amount
+                    # (fee + net), bank +net. tx_id группирует legs.
+                    await el.record(
+                        conn, operation_id=f"{op_id}:fee",
+                        tx_id=f"tx:{op_id}", guild_id=guild_id,
+                        user_id=user_id, account="wallet",
+                        amount=-fee, balance_before=cash,
+                        balance_after=cash - fee, op_type="fee",
+                        source="user_bank_store.deposit_to_bank",
+                        metadata={"deposit_amount": amount})
+                    await el.record(
+                        conn, operation_id=f"{op_id}:wallet",
+                        tx_id=f"tx:{op_id}", guild_id=guild_id,
+                        user_id=user_id, account="wallet",
+                        amount=-net, balance_before=cash - fee,
+                        balance_after=cash_new, op_type="deposit",
+                        source="user_bank_store.deposit_to_bank",
+                        entity_id="bank")
+                    await el.record(
+                        conn, operation_id=f"{op_id}:bank",
+                        tx_id=f"tx:{op_id}", guild_id=guild_id,
+                        user_id=user_id, account="bank",
+                        amount=net, balance_before=bank,
+                        balance_after=bank_new, op_type="deposit",
+                        source="user_bank_store.deposit_to_bank",
+                        entity_id="wallet")
                     result = {
                         "status": "applied", "amount": amount,
                         "fee": fee, "net": net,
@@ -432,6 +458,27 @@ class UserBankStore:
                         "UPDATE user_bank SET bank_balance=$1"
                         " WHERE guild_id=$2 AND user_id=$3",
                         bank_new, guild_id, user_id)
+                    # Ledger legs: bank -credited, wallet +credited.
+                    # Запрошенная сумма свыше credited остаётся в банке
+                    # (cap) — burn-строка не нужна, консервация держится.
+                    await el.record(
+                        conn, operation_id=f"{op_id}:bank",
+                        tx_id=f"tx:{op_id}", guild_id=guild_id,
+                        user_id=user_id, account="bank",
+                        amount=-credited, balance_before=bank,
+                        balance_after=bank_new, op_type="withdraw",
+                        source="user_bank_store.withdraw_from_bank",
+                        entity_id="wallet",
+                        metadata={"requested": amount})
+                    await el.record(
+                        conn, operation_id=f"{op_id}:wallet",
+                        tx_id=f"tx:{op_id}", guild_id=guild_id,
+                        user_id=user_id, account="wallet",
+                        amount=credited, balance_before=cash,
+                        balance_after=cash_new, op_type="withdraw",
+                        source="user_bank_store.withdraw_from_bank",
+                        entity_id="bank",
+                        metadata={"requested": amount})
                     result = {
                         "status": "applied", "requested": amount,
                         "credited": credited,
