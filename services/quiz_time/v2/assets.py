@@ -184,7 +184,7 @@ ALLOWED_PROTOCOLS = "file,pipe"
 # пользовательские метаданные, ЗАПРЕЩЕНЫ.
 ALLOWED_AV_TAGS = frozenset({
     "encoder", "major_brand", "minor_version", "compatible_brands",
-    "isft", "tsse", "language", "handler_name",
+    "isft", "tsse", "language", "handler_name", "vendor_id",
 })
 # Ключи image.info, запрещённые после prepare (метаданные).
 FORBIDDEN_IMAGE_INFO = frozenset({
