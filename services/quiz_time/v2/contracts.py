@@ -100,6 +100,33 @@ class CompatStatus(str, Enum):
     UNSUPPORTED = "unsupported"  # пакет/вопрос не выразим вообще
 
 
+# ------------------------------------------- final playable scope (ratified)
+#
+# Quiz Time V2 — СУЖЕНИЕ scope существующего проекта, не новая
+# разработка. Playable admission: только open free-text aliases
+# (точные числа — обычные текстовые строки). IR сохраняет
+# NumericRule/Choice/composite-правила для diagnostics, backward
+# compatibility и immutable revision history — но они НЕ являются
+# playable. Канонические reason codes — контракт §12; новые коды
+# добавляет только Agent 00.
+
+PLAYABLE_ANSWER_KINDS = frozenset(
+    {AnswerKind.ALIASES, AnswerKind.COMPOSITE})
+
+R_UNSUPPORTED_QTYPE = "unsupported_qtype"
+R_UNSUPPORTED_ANSWER_KIND = "unsupported_answer_kind"
+R_UNSUPPORTED_MEDIA_KIND = "unsupported_media_kind"  # html/interactive
+R_UNSUPPORTED_MECHANIC = "unsupported_mechanic"      # ставки/secret/etc
+R_INVALID_QUESTION = "invalid_question"
+R_ANSWER_KIND_NOT_PLAYABLE = "answer_kind_not_playable"
+R_MISSING_PHASE = "missing_phase"
+R_EMPTY_PHASE = "empty_phase"
+R_EMPTY_ANSWER = "empty_answer"
+R_ASSET_NOT_READY = "asset_not_ready"
+R_WINDOW_EXCEEDED = "window_exceeded"
+R_STEP_OUT_OF_RANGE = "step_out_of_range"
+
+
 class AssetStatus(str, Enum):
     PENDING = "pending"
     STORED = "stored"
