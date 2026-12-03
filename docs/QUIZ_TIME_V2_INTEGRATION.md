@@ -283,25 +283,55 @@ Branch readiness vs `b608e1f3`: **01, 06** содержат foundation;
   на integration seam (не дублируя код engine).
 - `/quiz preview` показывает admission verdicts + reason counts.
 
-### Real SIQ corpus (в работе)
+### Real SIQ corpus — финальный прогон
 
-Источник: SIBrowser (`sibrowser.ru/packages`, публичный каталог,
-разрешён TZ). Fetcher: `scripts/quiz_v2_corpus_fetch.py`
-(manifest.jsonl: package_id, source_url, sha256, size, status).
-Audit: `scripts/quiz_v2_corpus_audit.py` — canonical pipeline
-importer → ffmpeg `AssetPipeline.prepare_package` →
-`admission_report`; выход `quiz_v2_corpus_{packs,questions}.csv`,
-`quiz_v2_corpus_summary.json`, `QUIZ_TIME_V2_CORPUS_REPORT.md`.
+Источники: SIBrowser (`sibrowser.ru/packages`, публичный каталог)
++ firepacks.net (`/api/packages` → прямые VK-doc ссылки).
+Fetchers: `scripts/quiz_v2_corpus_fetch.py`,
+`scripts/quiz_v2_corpus_fetch_firepacks.py`. Дедупликация по
+SHA-256, оригиналы не модифицированы. SIQ-версия определяется по
+root-element `version` attr в content.xml.
 
-Пилотный прогон (2 реальных пака):
-- `Khoroshy_Pak_Ne_Pizdi.siq` (256 q): **256/256 playable**
-  (text+image/audio, aliases).
-- SIBrowser pkg 25020 (108 q, v5): **81 playable, 27 unsupported**
-  — `unsupported_mechanic`×23 (stake/forall/norisk/secret/
-  stakeall/secretpublicprice), `answer_kind_not_playable`×4
-  (choice). ⚠️ Finding: importer `_SUPPORTED_QTYPES` не включает
-  `forall`, хотя §12.1 разрешает forAll — кандидат на фикс
-  Agent 01 (НЕ исправлял).
+**Итог: 194 пака, 21 892 вопроса** (цели 30+30 паков / 5000+
+вопросов перевыполнены):
+
+| SIQ ver | packs imported | questions | playable | unsupported | invalid |
+|---|---|---|---|---|---|
+| v4 | 109 | 13 108 | 10 870 (82.9%) | 1 798 (13.7%) | 440 (3.4%) |
+| v5 | 67 | 8 784 | 7 596 (86.5%) | 946 (10.8%) | 242 (2.8%) |
+| **total** | **176/194** | **21 892** | **18 466 (84.4%)** | **2 744 (12.5%)** | **682 (3.1%)** |
+
+Доли — от denominator = imported questions (21 892). Pending /
+runtime_blocked = 0: runtime-этап не тестировался (нет staging
+credentials) → вердикт по runtime NOT_TESTED, не PASS.
+
+Pipeline: importer → `AssetPipeline.prepare_package` (реальный
+ffmpeg 9.1, 20 346 assets: stored 18 407 / rejected 898 /
+missing 1 041) → `admission_report` (§12 gate). Время аудита
+~50 мин, corpus 7.5 GB.
+
+Top primary reasons: `unsupported_mechanic` 1 732
+(cat/auction/bagcat/sponsored/stake/norisk/forall/secret*/
+answer_type:*), `invalid_question` 682, `answer_kind_not_playable`
+176 (choice/number), `unsupported_answer_kind` 20,
+`unsupported_media_kind` 7 (HTML), `asset_not_ready:*` —
+единичные Media Engine отказы.
+
+**Importer defects найдены аудитом (НЕ исправлены — Agent 01):**
+- `AttributeError: 'NoneType'.text` — ~7 паков (fp_10640,
+  fp_10973, fp_11063, fp_11824, fp_13181, fp_5141, sib_23372):
+  `_siq._text_of(None)` при пустом `<name/>` в team-элементе;
+  весь пак падает вместо invalid-question.
+- `duplicate_entry` — 5 паков (fp_11762, fp_11951, fp_12922,
+  fp_7364, sib_23343, sib_23366): дубликаты zip entries.
+- `unsupported_version` — 1 пак v3 (fp_4640); `no_version` — 4
+  файла не-SIQ (fp_27258/27260/27326/27327 — VK отдал не-siq).
+
+Machine-readable outputs: `reports/quiz_v2_corpus/`
+(`QUIZ_TIME_V2_CORPUS_REPORT.md`, `quiz_v2_corpus_packs.csv`,
+`quiz_v2_corpus_questions.csv`, `quiz_v2_corpus_summary.json`).
+Вопрос-уровень CSV содержит status/primary_reason/primary_stage/
+answer_kind/media_kinds/mechanism/playback_ms/engine_reason.
 
 ### Discord E2E — статус
 
@@ -324,3 +354,20 @@ Mobile rendering — не проверялось (нет устройства/к
 - Feature-flag routing: `QUIZ_TIME_V2_ENABLED` + staging guard.
 - No destructive migrations: DDL additive (Agent 06).
 - Production untouched: да.
+- Single active question / publication-cleanup state machine:
+  покрыто engine+session тестами на merged tree; live-верификация
+  в Discord — NOT_TESTED (см. выше).
+- §12 admission gate: реализован, enforced в host
+  `_collect_plan` + `/quiz preview`; корпусный аудит —
+  18 466/21 892 playable (84.4%), ложных playable-допусков
+  по критериям gate не выявлено (каждый playable прошёл
+  structural+technical+runtime-checks оффлайн; live-runtime —
+  NOT_TESTED).
+
+### Итоговый вердикт Agent 07: **NOT READY** (для production)
+
+Блокеры: (1) ветки 02/03/04/05 не содержат foundation
+`b608e1f3` — нужен rebase владельцами; (2) нет CI на exact
+integration SHA; (3) Discord E2E на staging не выполнен —
+нет credentials; (4) importer defects (выше) — решение за
+Agent 01/00. Corpus-аудит и §12 gate — выполнены и готовы.
