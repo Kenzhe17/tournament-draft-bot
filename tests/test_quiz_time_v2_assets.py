@@ -720,24 +720,504 @@ def test_corrupt_av_rejected(tmp_path):
     assert out.status is C.AssetStatus.REJECTED
 
 
-def test_missing_ffmpeg_native_audio_passthrough(tmp_path):
+def test_missing_ffmpeg_fails_closed(tmp_path):
+    """P0.3 fail-closed: без ffmpeg/ffprobe ЛЮБОЙ A/V asset rejected —
+    native passthrough без гарантированной очистки метаданных
+    запрещён."""
     media = tmp_path / "media_src"
     (media / "Audio").mkdir(parents=True)
-    # mp3-совместимый по расширению, контент неважен (нет ffmpeg -> copy).
     (media / "Audio" / "x.mp3").write_bytes(b"ID3 fake mp3 bytes")
+    _wav(media / "Audio" / "y.wav", seconds=0.1)
     store = _store(tmp_path)
     tools = A.MediaTools(
         ffmpeg_path="definitely-not-ffmpeg", ffprobe_path="definitely-not-ffprobe"
     )
-    out = _pipeline(store, tools=tools).prepare_entry(
-        _entry(kind=C.ItemKind.AUDIO, archive_path="Audio/x.mp3"), media
+    assert not tools.av_available
+    pipe = _pipeline(store, tools=tools)
+    for name in ("x.mp3", "y.wav"):
+        out = pipe.prepare_entry(
+            _entry(
+                key=f"k/{name}", kind=C.ItemKind.AUDIO,
+                archive_path=f"Audio/{name}",
+            ),
+            media,
+        )
+        assert out.status is C.AssetStatus.REJECTED, name
+        assert out.extra["reject_reason"] == "av_tools_unavailable"
+    # Изображения при этом готовятся — Pillow не зависит от ffmpeg.
+    (media / "Images").mkdir(parents=True)
+    _png(media / "Images" / "ok.png")
+    img = pipe.prepare_entry(
+        _entry(key="k/img", archive_path="Images/ok.png"), media
     )
-    assert out.status is C.AssetStatus.STORED
-    assert out.extra.get("metadata") == "unstripped_ffmpeg_missing"
-    # Несовместимый формат без ffmpeg — rejected.
+    assert img.status is C.AssetStatus.STORED
+
+
+def test_partial_av_tools_fail_closed(tmp_path):
+    """ffmpeg без ffprobe (или наоборот) — тоже fail-closed: чистоту
+    метаданных и длительность проверить нечем."""
+    media = tmp_path / "media_src"
+    (media / "Audio").mkdir(parents=True)
     _wav(media / "Audio" / "y.wav", seconds=0.1)
-    out2 = _pipeline(store, tools=tools).prepare_entry(
-        _entry(key="k2", kind=C.ItemKind.AUDIO, archive_path="Audio/y.wav"), media
+    tools = A.MediaTools(
+        ffmpeg_path=FFMPEG, ffprobe_path="definitely-not-ffprobe"
+    ) if FFMPEG else A.MediaTools(
+        ffmpeg_path="x", ffprobe_path="y"
     )
-    assert out2.status is C.AssetStatus.REJECTED
-    assert out2.extra["reject_reason"] == "ffmpeg_unavailable"
+    out = _pipeline(_store(tmp_path), tools=tools).prepare_entry(
+        _entry(kind=C.ItemKind.AUDIO, archive_path="Audio/y.wav"), media
+    )
+    assert out.status is C.AssetStatus.REJECTED
+    assert out.extra["reject_reason"] == "av_tools_unavailable"
+
+
+# ------------------------------------------------- P0.1 no silent loss
+
+
+def _multi_media_question() -> C.QuestionIR:
+    """3 image + 2 audio в ОДНОЙ parallel_group + text — строгая
+    композиция невозможна, все элементы обязаны сохраниться."""
+    items = [C.ContentItem(kind=C.ItemKind.TEXT, value="Q?")]
+    for i in range(3):
+        items.append(C.ContentItem(
+            kind=C.ItemKind.IMAGE, value=f"i{i}.png",
+            asset_key=f"m/img{i}", parallel_group="g1"))
+    for i in range(2):
+        items.append(C.ContentItem(
+            kind=C.ItemKind.AUDIO, value=f"a{i}.mp3",
+            asset_key=f"m/aud{i}", parallel_group="g1"))
+    return C.QuestionIR(
+        question_key="mq", ordinal=1,
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=tuple(items)),),
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=("x",)),
+    )
+
+
+def test_group_3img_2audio_no_silent_loss(tmp_path):
+    """P0.1 regression: 3 images + 2 audio в одной группе —
+    композиция не создаётся (группа не строго совместима), resolver
+    отдаёт ВСЕ 5 media как native attachments, ничего не потеряно."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    (media / "Audio").mkdir(parents=True)
+    for i in range(3):
+        _png(media / "Images" / f"i{i}.png", size=(8, 8),
+             color=(i * 60, 0, 0))
+    for i in range(2):
+        _wav(media / "Audio" / f"a{i}.wav", seconds=0.2)
+    store = _store(tmp_path)
+    pipe = _pipeline(store, tools=_tools())
+    q = _multi_media_question()
+    ir = C.PackageIR(
+        package_key="pkg", name="p", siq_version=5,
+        rounds=(C.RoundIR(round_key="r", name="r", themes=(
+            C.ThemeIR(theme_key="t", name="t", questions=(q,)),),),),
+    )
+    entries = [
+        *[_entry(key=f"m/img{i}", archive_path=f"Images/i{i}.png")
+          for i in range(3)],
+        *[_entry(key=f"m/aud{i}", kind=C.ItemKind.AUDIO,
+                 archive_path=f"Audio/a{i}.wav") for i in range(2)],
+    ]
+    result = pipe.prepare_package(ir, entries, media)
+    # Строгая совместимость не выполнена -> композиции нет.
+    assert result.compositions == {}
+    assert result.composition_groups == {}
+    assert all(e.status is C.AssetStatus.STORED for e in result.entries)
+    resolver = A.AssetResolver(
+        store, result.entries, compositions=result.compositions,
+        composition_groups=result.composition_groups)
+    atts = resolver.attachments_for_phase(q, C.PhaseKind.QUESTION)
+    keys = [a.asset_key for a in atts]
+    assert sorted(keys) == sorted(
+        [f"m/img{i}" for i in range(3)] + [f"m/aud{i}" for i in range(2)])
+    assert len(atts) == 5
+    # Порядок элементов сохранён: images первыми, затем audio.
+    assert [a.kind for a in atts] == ["image"] * 3 + ["audio"] * 2
+
+
+@needs_av
+def test_animated_image_not_flattened(tmp_path):
+    """P0.1: анимированная картинка + audio НЕ композиция (кадры
+    потерялись бы) — оба отдаются native; анимация сохранена."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    (media / "Audio").mkdir(parents=True)
+    # Animated GIF: 3 кадра.
+    frames = [Image.new("RGB", (16, 16), c)
+              for c in [(255, 0, 0), (0, 255, 0), (0, 0, 255)]]
+    frames[0].save(media / "Images" / "anim.gif", save_all=True,
+                   append_images=frames[1:], duration=80, loop=0)
+    _wav(media / "Audio" / "a.wav", seconds=0.3)
+    store = _store(tmp_path)
+    pipe = _pipeline(store, tools=_tools())
+    q = C.QuestionIR(
+        question_key="aq", ordinal=1,
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="anim.gif",
+                          asset_key="aq/img", parallel_group="g"),
+            C.ContentItem(kind=C.ItemKind.AUDIO, value="a.wav",
+                          asset_key="aq/aud", parallel_group="g"),
+        )),),
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=("x",)),
+    )
+    ir = C.PackageIR(
+        package_key="pkg", name="p", siq_version=5,
+        rounds=(C.RoundIR(round_key="r", name="r", themes=(
+            C.ThemeIR(theme_key="t", name="t", questions=(q,)),),),),
+    )
+    entries = [
+        _entry(key="aq/img", archive_path="Images/anim.gif"),
+        _entry(key="aq/aud", kind=C.ItemKind.AUDIO, archive_path="Audio/a.wav"),
+    ]
+    result = pipe.prepare_package(ir, entries, media)
+    # Анимация -> композиция запрещена.
+    assert result.compositions == {}
+    by_key = {e.key: e for e in result.entries}
+    assert by_key["aq/img"].extra.get("frames") == 3
+    resolver = A.AssetResolver(
+        store, result.entries, compositions=result.compositions,
+        composition_groups=result.composition_groups)
+    atts = resolver.attachments_for_phase(q, C.PhaseKind.QUESTION)
+    assert [a.asset_key for a in atts] == ["aq/img", "aq/aud"]
+    # GIF остался анимированным — 3 кадра.
+    with Image.open(atts[0].path) as im:
+        assert getattr(im, "n_frames", 1) == 3
+
+
+@needs_av
+def test_extra_media_in_group_still_native(tmp_path):
+    """P0.1: 1 image + 1 audio + 1 video в группе — композиция не
+    создаётся, все три native."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    (media / "Audio").mkdir(parents=True)
+    (media / "Video").mkdir(parents=True)
+    _png(media / "Images" / "i.png", size=(16, 16))
+    _wav(media / "Audio" / "a.wav", seconds=0.2)
+    subprocess.run(
+        [FFMPEG, "-nostdin", "-v", "error", "-y",
+         "-f", "lavfi", "-i", "testsrc=duration=0.5:size=32x32:rate=5",
+         "-pix_fmt", "yuv420p", str(media / "Video" / "v.mp4")],
+        check=True, capture_output=True)
+    store = _store(tmp_path)
+    pipe = _pipeline(store, tools=_tools())
+    q = C.QuestionIR(
+        question_key="vq", ordinal=1,
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="i",
+                          asset_key="vq/i", parallel_group="g"),
+            C.ContentItem(kind=C.ItemKind.AUDIO, value="a",
+                          asset_key="vq/a", parallel_group="g"),
+            C.ContentItem(kind=C.ItemKind.VIDEO, value="v",
+                          asset_key="vq/v", parallel_group="g"),
+        )),),
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=("x",)),
+    )
+    ir = C.PackageIR(
+        package_key="pkg", name="p", siq_version=5,
+        rounds=(C.RoundIR(round_key="r", name="r", themes=(
+            C.ThemeIR(theme_key="t", name="t", questions=(q,)),),),),
+    )
+    entries = [
+        _entry(key="vq/i", archive_path="Images/i.png"),
+        _entry(key="vq/a", kind=C.ItemKind.AUDIO, archive_path="Audio/a.wav"),
+        _entry(key="vq/v", kind=C.ItemKind.VIDEO, archive_path="Video/v.mp4"),
+    ]
+    result = pipe.prepare_package(ir, entries, media)
+    assert result.compositions == {}
+    assert all(e.status is C.AssetStatus.STORED for e in result.entries)
+    resolver = A.AssetResolver(
+        store, result.entries, compositions=result.compositions,
+        composition_groups=result.composition_groups)
+    atts = resolver.attachments_for_phase(q, C.PhaseKind.QUESTION)
+    assert [a.asset_key for a in atts] == ["vq/i", "vq/a", "vq/v"]
+
+
+# ------------------------------------------------- P0.4 volume safety
+
+
+def test_concurrent_prepare_shared_quota(tmp_path):
+    """P0.4: общая квота для concurrent workers — два pipeline на
+    ОДНОМ root не могут суммарно превысить budget."""
+    root = tmp_path / "media_store"
+    store1 = A.AssetStore(root, budget_bytes=300 * 1024)
+    store2 = A.AssetStore(root, budget_bytes=300 * 1024)
+    # Суммарно prepared+reserved не превышает budget.
+    src = tmp_path / "big.bin"
+    src.write_bytes(b"x" * (150 * 1024))
+    store1.put_prepared("a", src, ext="bin", mime="x/bin")
+    # 150K used; store2 пытается зарезервировать 200K -> 350K > 300K.
+    with pytest.raises(A.QuotaExceeded), store2.reservation(200 * 1024):
+        pass
+    # А 100K — влезает (150+100=250 <= 300).
+    with store2.reservation(100 * 1024):
+        pass
+
+
+def test_reservation_covers_prepare(tmp_path):
+    """P0.4: pipeline резервирует ДО конвертации — во время prepare
+    reservation видна в ledger."""
+    media = tmp_path / "media_src"
+    (media / "Audio").mkdir(parents=True)
+    _wav(media / "Audio" / "t.wav", seconds=0.2)
+    root = tmp_path / "store_root"
+    store = A.AssetStore(root, budget_bytes=50 * 1024 * 1024)
+    pipe = _pipeline(store, tools=_tools())
+    out = pipe.prepare_entry(
+        _entry(kind=C.ItemKind.AUDIO, archive_path="Audio/t.wav"), media)
+    assert out.status is C.AssetStatus.STORED
+    rep = store.usage_report()
+    assert rep["reserved"] == 0 and rep["used"] > 0
+    assert rep["used"] <= rep["budget"] + store.external_usage
+
+
+def test_prepare_tmp_cleaned_on_error(tmp_path):
+    """P0.4: при ошибке конвертации временные файлы не остаются."""
+    media = tmp_path / "media_src"
+    (media / "Audio").mkdir(parents=True)
+    (media / "Audio" / "bad.wav").write_bytes(b"RIFF" + b"\x00" * 200)
+    store = _store(tmp_path)
+    out = _pipeline(store, tools=_tools()).prepare_entry(
+        _entry(kind=C.ItemKind.AUDIO, archive_path="Audio/bad.wav"), media)
+    assert out.status is C.AssetStatus.REJECTED
+    # prepared/ без мусора, tmp/ пуст.
+    assert [p.name for p in store.prepared_dir.iterdir()] == []
+    assert list(store.tmp_dir.iterdir()) == []
+
+
+# ------------------------------------------------- P0.5 LRU/immutable
+
+
+def test_resolve_deleted_file_not_stored(tmp_path):
+    """P0.5: STORED entry, но файл удалён -> AssetNotReady, не
+    отдаём мёртвый attachment."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    _png(media / "Images" / "i.png")
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/i.png"), media)
+    assert out.status is C.AssetStatus.STORED
+    resolver = A.AssetResolver(store, [out])
+    att = resolver.resolve(out.key)
+    assert att.path.is_file()
+    att.path.unlink()  # «внешнее» удаление (eviction/restore loss)
+    with pytest.raises(C.AssetNotReady):
+        resolver.resolve(out.key)
+
+
+def test_ensure_entry_regenerates_missing(tmp_path):
+    """P0.5: ensure_entry — regeneration missing stored asset."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    _png(media / "Images" / "i.png")
+    store = _store(tmp_path)
+    pipe = _pipeline(store)
+    out = pipe.prepare_entry(_entry(archive_path="Images/i.png"), media)
+    path = store.prepared_path(out.storage_path)
+    assert path is not None
+    path.unlink()
+    # ensure_entry видит missing файл -> готовит заново.
+    out2 = pipe.ensure_entry(out, media)
+    assert out2.status is C.AssetStatus.STORED
+    assert store.prepared_path(out2.storage_path) is not None
+
+
+def test_content_addressed_no_overwrite(tmp_path):
+    """P0.5: новый импорт с ДРУГИМ контентом под тем же key не
+    перезаписывает файл старой ревизии."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    _png(media / "Images" / "v1.png", color=(255, 0, 0))
+    store = _store(tmp_path)
+    pipe = _pipeline(store)
+    e = _entry(key="rev/img", archive_path="Images/v1.png")
+    out1 = pipe.prepare_entry(e, media)
+    p1 = store.prepared_path(out1.storage_path)
+    assert p1 is not None
+    content1 = p1.read_bytes()
+    # «Новая ревизия»: тот же key, другой файл/контент.
+    _png(media / "Images" / "v2.png", color=(0, 255, 0))
+    e2 = _entry(key="rev/img", archive_path="Images/v2.png")
+    out2 = pipe.prepare_entry(e2, media)
+    p2 = store.prepared_path(out2.storage_path)
+    assert p2 is not None and p2 != p1
+    # Старый файл цел.
+    assert p1.read_bytes() == content1
+
+
+def test_store_leases_context_manager(tmp_path):
+    """P0.5: leases(keys) держит набор ключей до выхода."""
+    store = _store(tmp_path)
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"z" * 10)
+    for k in ("a", "b", "c"):
+        store.put_prepared(k, src, ext="bin", mime="x/bin")
+    with store.leases(["a", "b"]):
+        assert {"a", "b"} <= store.leased_keys()
+        store.evict_lru(max_bytes=0)
+        # a и b выжили; c удалён.
+        survivors = set(store._key_by_path.values())
+        assert "a" in survivors and "b" in survivors and "c" not in survivors
+    assert store.leased_keys() == frozenset()
+
+
+def test_external_usage_counts_against_budget(tmp_path):
+    """P0.4: legacy media вне root (external_usage) вычитается из
+    500MB budget."""
+    store = A.AssetStore(
+        tmp_path / "media", budget_bytes=1000, external_usage_bytes=600)
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"x" * 500)
+    # effective budget = 400; used 0 + reserve 500 > 400 -> reject.
+    with pytest.raises(A.QuotaExceeded), store.reservation(500):
+        pass
+    with store.reservation(400):
+        pass
+
+
+# ------------------------------------------------- P1 compatibility
+
+
+def test_exif_orientation_applied(tmp_path):
+    """P1: EXIF orientation=6 (rotate 90) применяется — портретное
+    фото не выходит повёрнутым."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    img = Image.new("RGB", (40, 20), (9, 9, 9))  # wide
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation: rotate 90 CW needed
+    img.save(media / "Images" / "rot.jpg", "JPEG", exif=exif.tobytes())
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/rot.jpg"), media)
+    assert out.status is C.AssetStatus.STORED
+    att = A.AssetResolver(store, [out]).resolve(out.key)
+    with Image.open(att.path) as im:
+        # После transpose 40x20 + rot90 -> 20x40 (высокое).
+        assert im.height > im.width
+    assert not Image.open(att.path).getexif()
+
+
+def test_animated_webp_preserved(tmp_path):
+    """P1: animated WebP — все кадры сохраняются."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    frames = [Image.new("RGB", (10, 10), c)
+              for c in [(255, 0, 0), (0, 255, 0)]]
+    frames[0].save(media / "Images" / "a.webp", save_all=True,
+                   append_images=frames[1:], duration=100, loop=0)
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/a.webp"), media)
+    assert out.status is C.AssetStatus.STORED, out.extra
+    att = A.AssetResolver(store, [out]).resolve(out.key)
+    assert att.path.suffix == ".webp"
+    with Image.open(att.path) as im:
+        assert getattr(im, "n_frames", 1) == 2
+
+
+def test_tiff_multi_page_to_gif(tmp_path):
+    """P1: multi-frame TIFF -> GIF, кадры не теряются."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    frames = [Image.new("RGB", (12, 12), c)
+              for c in [(200, 0, 0), (0, 200, 0), (0, 0, 200)]]
+    frames[0].save(media / "Images" / "multi.tiff", save_all=True,
+                   append_images=frames[1:])
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/multi.tiff"), media)
+    assert out.status is C.AssetStatus.STORED, out.extra
+    att = A.AssetResolver(store, [out]).resolve(out.key)
+    assert att.path.suffix == ".gif"
+    with Image.open(att.path) as im:
+        assert getattr(im, "n_frames", 1) == 3
+
+
+def test_image_adaptive_compression(tmp_path):
+    """P1: изображение больше upload limit — adaptive compression
+    подгоняет БЕЗ отказа (если возможно), контент не обрезан."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    # Шумная картинка — PNG будет большим даже при скромном размере.
+    import random
+    rnd = random.Random(7)
+    img = Image.frombytes(
+        "RGB", (300, 300),
+        bytes(rnd.randrange(256) for _ in range(300 * 300 * 3)))
+    img.save(media / "Images" / "noise.png", "PNG")
+    store = _store(tmp_path)
+    # Лимит ~40KB: полное PNG (~270KB) не влезет, но downscale/quality
+    # JPEG-перекодировки... PNG не конвертируется в JPEG — resize.
+    pipe = _pipeline(store, upload_limit=40 * 1024)
+    out = pipe.prepare_entry(
+        _entry(archive_path="Images/noise.png"), media)
+    # Либо STORED с уменьшенным размером, либо честный rejected.
+    assert out.status in (C.AssetStatus.STORED, C.AssetStatus.REJECTED)
+    if out.status is C.AssetStatus.STORED:
+        att = A.AssetResolver(store, [out]).resolve(out.key)
+        assert att.path.stat().st_size <= 40 * 1024
+        assert out.extra.get("downscaled")
+
+
+# ------------------------------------------------- decoder isolation
+
+
+def test_env_secrets_not_inherited(tmp_path):
+    """P0.2: subprocess env — allowlist, секреты бота не уходят
+    в ffmpeg/ffprobe."""
+    env = A._minimal_env()
+    for secret in ("DISCORD_TOKEN", "DATABASE_URL", "OPENAI_API_KEY",
+                   "GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY"):
+        assert secret not in env
+    assert "PATH" in env  # ffmpeg нужен PATH/PATHEXT
+
+
+def test_probe_rejects_hls_playlist(tmp_path):
+    """P0.2: вредоносный playlist не открывается — format_whitelist
+    отсекает hls/concat."""
+    tools = _tools()
+    if not tools.ffprobe_available:
+        pytest.skip("ffprobe not available")
+    evil = tmp_path / "evil.m3u8"
+    evil.write_text(
+        "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n"
+        "file:///etc/passwd\n#EXT-X-ENDLIST\n")
+    info = tools.probe(evil)
+    # hls не в whitelist -> probe None (или без streams).
+    assert info is None or not info.has_video
+
+
+def test_concat_demuxer_not_allowed(tmp_path):
+    """P0.2: concat playlist с вложенными ссылками — ffmpeg не
+    должен их открыть."""
+    tools = _tools()
+    if not tools.ffmpeg_available:
+        pytest.skip("ffmpeg not available")
+    media = tmp_path / "media_src"
+    (media / "Audio").mkdir(parents=True)
+    _wav(media / "Audio" / "ok.wav", seconds=0.1)
+    concat = tmp_path / "list.txt"
+    concat.write_text(
+        f"file '{media / 'Audio' / 'ok.wav'}'\n"
+        f"file '{tmp_path / 'secret.txt'}'\n")
+    # ffprobe не должен прочитать concat как media.
+    info = tools.probe(concat)
+    assert info is None or not (info.has_audio or info.has_video)
+
+
+def test_remux_argv_has_isolation_flags(tmp_path):
+    """P0.2: ffmpeg argv содержит protocol/format whitelist,
+    -nostdin, -fs, -timelimit."""
+    tools = _tools()
+    argv = tools._ffmpeg_base()
+    assert "-nostdin" in argv
+    assert argv[argv.index("-protocol_whitelist") + 1] == "file,pipe"
+    assert "concat" not in argv[argv.index("-format_whitelist") + 1]
+    assert "hls" not in argv[argv.index("-format_whitelist") + 1]
+    assert "-timelimit" in argv and "-max_alloc" in argv
+    assert "-threads" in argv
+

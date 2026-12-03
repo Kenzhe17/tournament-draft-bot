@@ -2,43 +2,60 @@
 """Quiz Time V2 — media asset preparation pipeline for Discord.
 
 Готовит SIQ-медиа к публикации как native Discord attachments ДО начала
-игры (контракт §5 Assets, §6.4/§6.6/§6.8/§6.10):
+игры (контракт §5 Assets, §6.4/§6.6/§6.8/§6.10). Media Engine
+Hardening (PR #90 review):
 
-- Pillow — изображения (JPG/PNG/GIF/WebP нативно, BMP/TIFF и прочие
-  открываемые Pillow форматы -> PNG); метаданные (EXIF/комментарии)
-  срезаются при пересохранении.
-- FFmpeg/ffprobe — аудио и видео. Нативные для Discord форматы
-  проходят stream-copy remux со снятием метаданных; несовместимые
-  транскодируются (audio -> MP3, video -> H.264/AAC MP4).
-- image+audio в одном parallel_group одной фазы -> композиция в MP4
-  (статичная картинка + аудиодорожка). Никогда не смешиваются элементы
-  разных фаз: будущие подсказки/ответы не запечатываются в перематываемое
-  видео (контракт §6.4, §8.4).
-- HTML никогда не исполняется и не загружается: извлекается только
-  статический текст -> .txt attachment (контракт §6.8).
-- Имена файлов для upload — безопасный ASCII ``a{sha256(asset_key)[:12]}.{ext}``:
-  не содержат исходного имени из пакета и не могут утечь ответ
-  (контракт §6.10).
-- Измеряются реальные size/sha256/duration (ffprobe для A/V, Pillow для
-  изображений).
-
-Ресурсы: volume budget (default 500 MB, env ``QUIZ_V2_MEDIA_BUDGET_BYTES``),
-квота резерваций, asset leases (защита файлов активной игры от LRU-очистки),
-bounded LRU для подготовленных файлов. Оригиналы пакета (``originals/``)
-и ``.siq``-архивы никогда не удаляются автоматически. Атомарные записи
-(tmp + os.replace), лимиты RAM/CPU/disk, subprocess timeout, отмена.
-FFmpeg запускается с ``-protocol_whitelist file,pipe`` — внешняя сеть
-недоступна. Публичного медиасервера нет: наружу отдаются только
-подготовленные локальные файлы.
+- **No silent media loss**: image+audio->MP4 композиция создаётся
+  только для строго совместимой группы (ровно 1 image + 1 audio,
+  неанимированная картинка). Все остальные элементы группы/фазы
+  резолвятся как native attachments; ``member_keys`` в
+  ``PreparedAttachment`` гарантирует, что resolver подавляет только
+  реально запечённые элементы.
+- **Decoder isolation**: ffmpeg/ffprobe — минимальное окружение
+  (allowlist, без секретов бота), ``-protocol_whitelist file,pipe`` +
+  ``-format_whitelist`` (playlist/concat/hls/dash и вложенные ссылки
+  на посторонние локальные файлы отсекаются), stdout/stderr —
+  ограниченные temp-файлы, ``-fs`` output cap, ``-timelimit``/
+  ``-max_alloc``/``-threads``, timeout+cancel с гарантированным kill.
+- **Metadata secrecy (fail-closed)**: native passthrough без ffmpeg
+  ЗАПРЕЩЁН — A/V без инструментов очистки rejected. После remux/
+  transcode/compose метаданные верифицируются ffprobe: tags, chapters,
+  attached_pic (cover art) обязаны отсутствовать. Изображения всегда
+  пересохраняются через Pillow (EXIF/комментарии срезаются) +
+  post-check.
+- **Volume safety**: shared reservation ledger (``.quota_ledger.json``
+  + lockfile) — общая квота 500 MB для ВСЕХ AssetStore-инстансов и
+  workers на одном root, включая ``external_usage_bytes`` (legacy
+  media). Ресурс резервируется ДО конвертации; ffmpeg ``-fs``
+  ограничивает рост output; атомарная публикация (stage->os.replace);
+  temp-файлы чистятся при старте и на любой ошибке.
+- **LRU & immutable assets**: content-addressed storage names
+  (``a{keyhash}-{contentsha}.{ext}``) — новый импорт не перезаписывает
+  prepared-файлы старых ревизий; LRU трогает только prepared/,
+  originals/ и .siq не удаляются; leases защищают активные игры.
+  ``resolve`` проверяет существование/размер/integrity (probe для
+  A/V) — STORED для удалённого файла не возвращается.
+  ``ensure_entry`` — regeneration missing stored assets.
+  Восстановление leases после рестарта — обязанность engine
+  (Agent 04/06): leases in-memory, re-acquire через ``leases()``.
+- **Compatibility**: animated GIF/WebP и multipage -> GIF (кадры не
+  теряются), EXIF orientation, codec/container checks, adaptive
+  compression для превышающих upload limit файлов (качество ->
+  размер, без обрезания контента), проверка длительности результата,
+  порядок элементов сохраняется.
 
 Seam для Agent 03 (renderer): ``AssetResolver.attachments_for_plan(plan)``
-(или ``attachments_for_step``) возвращает ``list[PreparedAttachment]``
-для одного RenderPlan-шага — renderer превращает каждый в
-``discord.File(str(att.path), filename=att.filename)``.
+(или ``attachments_for_step``/``attachments_for_phase``) возвращает
+``list[PreparedAttachment]`` для одного RenderPlanшага — renderer
+превращает каждый в ``discord.File(str(att.path),
+filename=att.filename)``. Manifest в БД пишется ПОСЛЕ prepare
+(atomic publication: файлы -> manifest); resolver fail-closed на
+отсутствующих файлах, поэтому частично опубликованный manifest не
+отдаёт битые attachments.
 
-DNS rebinding в ``services/quiz_time/fetch.py`` — задокументированное
-ограничение, чинится Agent 06/00 (connect-by-IP + SNI); данный модуль
-внешние URL не скачивает вообще — источники только локальные файлы.
+DNS rebinding в ``fetch.py`` закрыт upstream (``_PinnedPublicResolver``);
+данный модуль внешние URL не скачивает вообще — источники только
+локальные файлы внутри ``media_root``.
 """
 
 from __future__ import annotations
@@ -54,6 +71,7 @@ import tempfile
 import threading
 import time
 import unicodedata
+import uuid
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
@@ -68,7 +86,6 @@ logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------ env
 
-
 def _env_int(name: str, default: int) -> int:
     try:
         return int(os.getenv(name, "") or default)
@@ -78,16 +95,26 @@ def _env_int(name: str, default: int) -> int:
 
 # Эффективный лимит Discord attachments. Консервативный default 10 MiB
 # (free tier); оператор поднимает env под Nitro/boosted guild.
-DISCORD_UPLOAD_LIMIT_BYTES = _env_int("QUIZ_V2_UPLOAD_LIMIT_BYTES", 10 * 1024 * 1024)
-MEDIA_BUDGET_BYTES = _env_int("QUIZ_V2_MEDIA_BUDGET_BYTES", 500 * 1024 * 1024)
-MEDIA_CACHE_BYTES = _env_int("QUIZ_V2_MEDIA_CACHE_BYTES", 256 * 1024 * 1024)
+DISCORD_UPLOAD_LIMIT_BYTES = _env_int(
+    "QUIZ_V2_UPLOAD_LIMIT_BYTES", 10 * 1024 * 1024)
+MEDIA_BUDGET_BYTES = _env_int(
+    "QUIZ_V2_MEDIA_BUDGET_BYTES", 500 * 1024 * 1024)
+MEDIA_CACHE_BYTES = _env_int(
+    "QUIZ_V2_MEDIA_CACHE_BYTES", 256 * 1024 * 1024)
 MAX_IMAGE_PIXELS = _env_int("QUIZ_V2_MAX_IMAGE_PIXELS", 64_000_000)
 FFMPEG_TIMEOUT_S = _env_int("QUIZ_V2_FFMPEG_TIMEOUT_S", 120)
 FFPROBE_TIMEOUT_S = _env_int("QUIZ_V2_FFPROBE_TIMEOUT_S", 30)
 FFMPEG_THREADS = max(1, _env_int("QUIZ_V2_FFMPEG_THREADS", 2))
 FFMPEG_PRESET = os.getenv("QUIZ_V2_FFMPEG_PRESET", "veryfast")
-MAX_PREPARED_FILE_BYTES = _env_int("QUIZ_V2_MAX_PREPARED_BYTES", 400 * 1024 * 1024)
+FFMPEG_TIMELIMIT_S = max(1, _env_int("QUIZ_V2_FFMPEG_TIMELIMIT_S", 110))
+FFMPEG_MAX_ALLOC_MB = max(16, _env_int("QUIZ_V2_FFMPEG_MAX_ALLOC_MB", 512))
+MAX_PREPARED_FILE_BYTES = _env_int(
+    "QUIZ_V2_MAX_PREPARED_BYTES", 400 * 1024 * 1024)
 MAX_CONCURRENT_PREPARE = max(1, _env_int("QUIZ_V2_MAX_PREPARE_WORKERS", 2))
+LEDGER_STALE_S = _env_int("QUIZ_V2_LEDGER_STALE_S", 3600)
+MAX_CAPTURE_BYTES = 16 * 1024 * 1024       # stdout ffprobe JSON cap
+STDERR_TAIL_BYTES = 8 * 1024
+DURATION_TOLERANCE_MS = 750                # +10% проверяется отдельно
 
 # Нативные для Discord inline-playback форматы.
 IMAGE_NATIVE_EXT = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
@@ -96,32 +123,62 @@ VIDEO_NATIVE_EXT = frozenset({".mp4"})
 VIDEO_NATIVE_CODECS = frozenset({"h264", "mpeg4"})
 # Аудио-кодеки, которые считаем совместимыми внутри MP4-контейнера.
 MP4_AUDIO_OK = frozenset({"aac", "mp3", "mp4a", "opus", "flac", "pcm_s16le"})
+# Codec-whitelist для native audio remux: контейнер совместим только
+# если аудиокодек реально тот, что ожидается от расширения.
+AUDIO_EXT_CODECS: dict[str, frozenset[str]] = {
+    ".mp3": frozenset({"mp3"}),
+    ".ogg": frozenset({"vorbis", "opus", "flac", "speex"}),
+    ".oga": frozenset({"vorbis", "opus", "flac", "speex"}),
+    ".opus": frozenset({"opus", "vorbis"}),
+    ".flac": frozenset({"flac"}),
+}
+# Демоутеры/контейнеры, которые ffmpeg/ffprobe вообще могут открыть.
+# Намеренно НЕТ: concat, hls, dash, data, hash, tty, sub-* — playlists
+# и вложенные ссылки на посторонние локальные файлы не пройдут.
+ALLOWED_FORMATS = (
+    # A/V контейнеры и кодеки.
+    "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,asf,rm,"
+    "wav,w64,rf64,aiff,aifc,au,mp3,mp2,mp1,aac,adts,ogg,flac,"
+    "amr,ac3,eac3,mlp,truehd,dts,dca,sbc,flv,mpegts,mpegtsraw,"
+    "mpegvideo,"
+    # Изображения (нужны для image+audio->MP4 композиции).
+    "image2,image2pipe,"
+    "png_pipe,jpeg_pipe,jpegls_pipe,gif,gif_pipe,bmp_pipe,"
+    "tiff_pipe,webp_pipe,webp_anim,apng,jpegxl_pipe,jpegxl_anim,"
+    "pam_pipe,pgm_pipe,pgmyuv_pipe,ppm_pipe,sunrast_pipe,"
+    "dds_pipe,exr_pipe,hdr_pipe,xbm_pipe,xpm_pipe,ico"
+)
+ALLOWED_PROTOCOLS = "file,pipe"
+# Теги, которые допустимы в «очищенном» файле (технические, не
+# пользовательские метаданные). ID3 text-keys (ICMT/IART/ICRD/...) —
+# пользовательские метаданные, ЗАПРЕЩЕНЫ.
+ALLOWED_AV_TAGS = frozenset({
+    "encoder", "major_brand", "minor_version", "compatible_brands",
+    "isft", "tsse", "language", "handler_name",
+})
+# Ключи image.info, запрещённые после prepare (метаданные).
+FORBIDDEN_IMAGE_INFO = frozenset({
+    "exif", "comment", "icc_profile", "photoshop", "xmp",
+    "xml:com.adobe.xmp", "XML:com.adobe.xmp",
+})
+# Минимальное окружение для subprocess: allowlist, без секретов бота.
+_ENV_ALLOW = frozenset({
+    "PATH", "PATHEXT", "COMSPEC", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE",
+    "OS", "TEMP", "TMP", "TMPDIR", "NUMBER_OF_PROCESSORS",
+    "HOMEDRIVE", "HOMEPATH", "USERPROFILE", "PUBLIC", "PROGRAMDATA",
+    "ALLUSERSPROFILE", "APPDATA", "LOCALAPPDATA",
+})
 
 MIME_BY_EXT = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".gif": "image/gif",
-    ".webp": "image/webp",
-    ".bmp": "image/bmp",
-    ".tif": "image/tiff",
-    ".tiff": "image/tiff",
-    ".mp3": "audio/mpeg",
-    ".ogg": "audio/ogg",
-    ".oga": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".wav": "audio/wav",
-    ".flac": "audio/flac",
-    ".m4a": "audio/mp4",
-    ".aac": "audio/aac",
-    ".wma": "audio/x-ms-wma",
-    ".aif": "audio/aiff",
-    ".aiff": "audio/aiff",
-    ".mp4": "video/mp4",
-    ".webm": "video/webm",
-    ".mov": "video/quicktime",
-    ".mkv": "video/x-matroska",
-    ".avi": "video/x-msvideo",
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp",
+    ".tif": "image/tiff", ".tiff": "image/tiff",
+    ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".oga": "audio/ogg",
+    ".opus": "audio/ogg", ".wav": "audio/wav", ".flac": "audio/flac",
+    ".m4a": "audio/mp4", ".aac": "audio/aac", ".wma": "audio/x-ms-wma",
+    ".aif": "audio/aiff", ".aiff": "audio/aiff",
+    ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska", ".avi": "video/x-msvideo",
     ".txt": "text/plain; charset=utf-8",
 }
 
@@ -129,7 +186,6 @@ _SAFE_EXT_RE = re.compile(r"[^a-z0-9]")
 
 
 # ------------------------------------------------------------------ errors
-
 
 class AssetPrepareError(C.V2Error):
     """Сбой подготовки asset. ``reason`` — стабильный машинный код."""
@@ -150,10 +206,9 @@ class AssetPrepareCancelled(AssetPrepareError):
 
 # ------------------------------------------------------------------ tools
 
-
 @dataclass(frozen=True)
 class MediaInfo:
-    """Результат ffprobe: реальные размер/длительность/кодеки."""
+    """Результат ffprobe: реальные размер/длительность/кодеки/теги."""
 
     duration_ms: int | None = None
     width: int | None = None
@@ -163,15 +218,31 @@ class MediaInfo:
     has_video: bool = False
     has_audio: bool = False
     format_name: str = ""
+    tags: Mapping[str, str] = field(default_factory=dict)
+    chapters: int = 0
+    attached_pic: bool = False
+
+
+def _minimal_env() -> dict[str, str]:
+    """Окружение subprocess: только allowlist — секреты/токены бота
+    и CI-переменные не наследуются."""
+    env = {k: v for k, v in os.environ.items() if k.upper() in _ENV_ALLOW}
+    # Windows: ffmpeg.exe может требовать SYSTEMROOT для DLL; PATH
+    # обязателен для возможных внешних зависимостей.
+    env.setdefault("PATH", os.defpath)
+    return env
 
 
 class MediaTools:
-    """Тонкая обёртка над ffmpeg/ffprobe с лимитами и безопасностью.
+    """Обёртка над ffmpeg/ffprobe: decoder isolation, лимиты, cancel.
 
-    ffmpeg запускается с ``-protocol_whitelist file,pipe`` — сетевые
-    протоколы (http/tcp/...) внутри ffmpeg недоступны. ``-nostdin``
-    исключает зависание на интерактивных промптах. Все вызовы имеют
-    timeout и опциональную отмену.
+    - ``-protocol_whitelist file,pipe`` — сетевые протоколы внутри
+      ffmpeg недоступны; ``-format_whitelist`` отсекает playlist/
+      concat/hls/dash и вложенные ссылки на посторонние файлы.
+    - ``-nostdin``, минимальное env, stdout/stderr — ограниченные
+      temp-файлы (не PIPE: нет unbounded buffer / deadlock).
+    - ``-fs`` output cap, ``-timelimit``, ``-max_alloc``, ``-threads``.
+    - timeout + cancel с гарантированным ``proc.kill()`` + reap.
     """
 
     def __init__(
@@ -182,24 +253,20 @@ class MediaTools:
         ffmpeg_timeout_s: int = FFMPEG_TIMEOUT_S,
         ffprobe_timeout_s: int = FFPROBE_TIMEOUT_S,
         threads: int = FFMPEG_THREADS,
+        fs_limit: int = MAX_PREPARED_FILE_BYTES,
         cancel: Callable[[], bool] | None = None,
         run_cmd: Callable[..., subprocess.CompletedProcess] | None = None,
     ) -> None:
         self.ffmpeg = self._resolve_tool(
-            ffmpeg_path
-            if ffmpeg_path is not None
-            else os.getenv("QUIZ_V2_FFMPEG_PATH"),
-            "ffmpeg",
-        )
+            ffmpeg_path if ffmpeg_path is not None
+            else os.getenv("QUIZ_V2_FFMPEG_PATH"), "ffmpeg")
         self.ffprobe = self._resolve_tool(
-            ffprobe_path
-            if ffprobe_path is not None
-            else os.getenv("QUIZ_V2_FFPROBE_PATH"),
-            "ffprobe",
-        )
+            ffprobe_path if ffprobe_path is not None
+            else os.getenv("QUIZ_V2_FFPROBE_PATH"), "ffprobe")
         self.ffmpeg_timeout_s = ffmpeg_timeout_s
         self.ffprobe_timeout_s = ffprobe_timeout_s
         self.threads = threads
+        self.fs_limit = fs_limit
         self._cancel = cancel
         # run_cmd инъецируется тестами (fake ffmpeg/ffprobe).
         self._run_cmd = run_cmd or self._popen_run
@@ -210,7 +277,6 @@ class MediaTools:
         явный путь -> None (инструмент недоступен, не падаем позже)."""
         return shutil.which(explicit) if explicit else shutil.which(name)
 
-    # -- availability -------------------------------------------------
     @property
     def ffmpeg_available(self) -> bool:
         return bool(self.ffmpeg)
@@ -229,96 +295,134 @@ class MediaTools:
 
     # -- subprocess ----------------------------------------------------
     def _popen_run(
-        self,
-        argv: Sequence[str],
-        *,
-        timeout_s: float,
-        capture: bool = True,
+        self, argv: Sequence[str], *, timeout_s: float
     ) -> subprocess.CompletedProcess:
-        """Запуск с deadline + опрос cancel каждые ~200ms.
-
-        При timeout/cancel процесс убивается, временные файлы чистятся
-        вызывающей стороной.
-        """
-        env = dict(os.environ)
-        # Минимизация окружения для ffmpeg: без прокси/секретов CI.
-        for k in list(env):
-            if k.upper().startswith(
-                ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "QUIZ_V2_")
-            ):
-                env.pop(k, None)
-        proc = subprocess.Popen(
-            list(argv),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
-            stderr=subprocess.PIPE if capture else subprocess.DEVNULL,
-            env=env,
-        )
-        deadline = time.monotonic() + timeout_s
-        while True:
+        """Запуск с deadline, минимальным env, stdout/stderr в
+        ограниченные temp-файлы. При timeout/cancel процесс убивается
+        и reap'ится — subprocess не остаётся жить."""
+        env = _minimal_env()
+        proc: subprocess.Popen | None = None
+        with tempfile.TemporaryFile() as out_f, \
+                tempfile.TemporaryFile() as err_f:
             try:
-                out, err = proc.communicate(timeout=0.2)
-                break
-            except subprocess.TimeoutExpired:
-                if self._cancel is not None and self._cancel():
-                    proc.kill()
-                    proc.communicate()
-                    raise AssetPrepareCancelled("cancelled")
-                if time.monotonic() >= deadline:
-                    proc.kill()
-                    proc.communicate()
-                    raise AssetPrepareError(
-                        "subprocess_timeout", f"{Path(str(argv[0])).name} >{timeout_s}s"
-                    )
-        rc = proc.returncode
-        cp = subprocess.CompletedProcess(list(argv), rc, out, err)
-        self._check_cancel()
-        return cp
+                proc = subprocess.Popen(
+                    list(argv),
+                    stdin=subprocess.DEVNULL,
+                    stdout=out_f,
+                    stderr=err_f,
+                    env=env,
+                )
+                deadline = time.monotonic() + timeout_s
+                while True:
+                    try:
+                        proc.wait(timeout=0.2)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if self._cancel is not None and self._cancel():
+                            proc.kill()
+                            proc.wait()
+                            raise AssetPrepareCancelled("cancelled")
+                        if time.monotonic() >= deadline:
+                            proc.kill()
+                            proc.wait()
+                            raise AssetPrepareError(
+                                "subprocess_timeout",
+                                f"{Path(str(argv[0])).name} >{timeout_s}s")
+                rc = proc.returncode
+                out_bytes = self._read_capped(out_f, MAX_CAPTURE_BYTES)
+                err_bytes = self._read_tail(err_f, STDERR_TAIL_BYTES)
+                cp = subprocess.CompletedProcess(
+                    list(argv), rc if rc is not None else -1,
+                    out_bytes, err_bytes)
+                self._check_cancel()
+                return cp
+            finally:
+                # Гарантия: процесс не остаётся жить ни при каком выходе.
+                if proc is not None and proc.poll() is None:
+                    try:
+                        proc.kill()
+                        proc.wait(timeout=5)
+                    except Exception:
+                        pass
+
+    @staticmethod
+    def _read_capped(f, cap: int) -> bytes:
+        try:
+            f.seek(0)
+            return f.read(cap)
+        except OSError:
+            return b""
+
+    @staticmethod
+    def _read_tail(f, cap: int) -> bytes:
+        try:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - cap))
+            return f.read(cap)
+        except OSError:
+            return b""
 
     def _run(self, argv: Sequence[str], *, timeout_s: float) -> None:
         cp = self._run_cmd(argv, timeout_s=timeout_s)
         if cp.returncode != 0:
-            err = (cp.stderr or b"")[-2000:].decode("utf-8", "replace").strip()
-            raise AssetPrepareError("ffmpeg_failed", f"rc={cp.returncode} {err}")
+            err = (cp.stderr or b"")[-2000:].decode(
+                "utf-8", "replace").strip()
+            raise AssetPrepareError(
+                "ffmpeg_failed", f"rc={cp.returncode} {err}")
 
     # -- ffmpeg/ffprobe wrappers ----------------------------------------
     def _ffmpeg_base(self) -> list[str]:
         assert self.ffmpeg
         return [
-            self.ffmpeg,
-            "-nostdin",
-            "-hide_banner",
-            "-v",
-            "error",
-            "-y",
-            # Только локальные протоколы: ffmpeg не имеет доступа к сети.
-            "-protocol_whitelist",
-            "file,pipe",
+            self.ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-y",
+            # Только локальные протоколы и разрешённые контейнеры:
+            # playlists/concat/hls/dash и вложенные ссылки на
+            # посторонние локальные файлы отсекаются ещё до декодирования.
+            "-protocol_whitelist", ALLOWED_PROTOCOLS,
+            "-format_whitelist", ALLOWED_FORMATS,
+            "-threads", str(self.threads),
+            "-timelimit", str(FFMPEG_TIMELIMIT_S),
+            "-max_alloc", str(FFMPEG_MAX_ALLOC_MB * 1024 * 1024),
         ]
 
+    def _ffprobe_base(self) -> list[str]:
+        assert self.ffprobe
+        return [
+            self.ffprobe, "-v", "error",
+            "-protocol_whitelist", ALLOWED_PROTOCOLS,
+            "-format_whitelist", ALLOWED_FORMATS,
+        ]
+
+    def _fs_args(self, limit: int | None) -> list[str]:
+        n = self.fs_limit if limit is None else min(limit, self.fs_limit)
+        return ["-fs", str(max(1, n))]
+
     def probe(self, path: Path) -> MediaInfo | None:
-        """ffprobe -> MediaInfo. None при отсутствии ffprobe/ошибке."""
+        """ffprobe -> MediaInfo (длительность/кодеки/теги/chapters/
+        attached_pic). None при отсутствии ffprobe/ошибке/не-whitelisted
+        формате."""
         if not self.ffprobe:
             return None
         cp = self._run_cmd(
-            [
-                self.ffprobe,
-                "-v",
-                "error",
-                "-print_format",
-                "json",
-                "-show_format",
-                "-show_streams",
-                str(path),
-            ],
-            timeout_s=self.ffprobe_timeout_s,
-        )
+            self._ffprobe_base()
+            + ["-print_format", "json",
+               "-show_format", "-show_streams", "-show_chapters",
+               str(path)],
+            timeout_s=self.ffprobe_timeout_s)
         if cp.returncode != 0:
             return None
         try:
-            data = json.loads(cp.stdout or b"{}")
+            raw = cp.stdout or b"{}"
+            if isinstance(raw, str):
+                raw = raw.encode("utf-8", "replace")
+            data = json.loads(raw[:MAX_CAPTURE_BYTES])
         except (ValueError, TypeError):
             return None
+        return self._parse_probe(data)
+
+    @staticmethod
+    def _parse_probe(data: dict[str, Any]) -> MediaInfo:
         duration_ms: int | None = None
         try:
             dur = float((data.get("format") or {}).get("duration") or 0)
@@ -328,10 +432,13 @@ class MediaTools:
         width = height = None
         vcodec = acodec = ""
         has_v = has_a = False
-        fmt = ""
+        attached_pic = False
         for s in data.get("streams") or []:
             codec = str(s.get("codec_name") or "")
             stype = str(s.get("codec_type") or "")
+            disp = s.get("disposition") or {}
+            if disp.get("attached_pic"):
+                attached_pic = True
             if stype == "video" and not has_v:
                 has_v = True
                 vcodec = codec
@@ -344,160 +451,97 @@ class MediaTools:
                 has_a = True
                 acodec = codec
         fmt = str((data.get("format") or {}).get("format_name") or "")
+        tags: dict[str, str] = {}
+        for src in [data.get("format") or {}, *(data.get("streams") or [])]:
+            for k, v in (src.get("tags") or {}).items():
+                tags[str(k)] = str(v)
+        chapters = len(data.get("chapters") or [])
         return MediaInfo(
-            duration_ms=duration_ms,
-            width=width,
-            height=height,
-            video_codec=vcodec,
-            audio_codec=acodec,
-            has_video=has_v,
-            has_audio=has_a,
-            format_name=fmt,
-        )
+            duration_ms=duration_ms, width=width, height=height,
+            video_codec=vcodec, audio_codec=acodec, has_video=has_v,
+            has_audio=has_a, format_name=fmt, tags=tags,
+            chapters=chapters, attached_pic=attached_pic)
 
-    def remux_strip(self, src: Path, dst: Path, kind: str) -> None:
-        """Stream-copy без перекодирования + снятие метаданных.
-
-        Используется для нативно-совместимых A/V: контент не меняется,
-        теги/обложки вырезаются.
-        """
+    def remux_strip(
+        self, src: Path, dst: Path, kind: str, *,
+        fs_limit: int | None = None,
+    ) -> None:
+        """Stream-copy без перекодирования + снятие метаданных/глав.
+        Контент не меняется; теги/обложки/chapters вырезаются."""
         if kind == "audio":
             maps = ["-map", "0:a:0?"]
-            acodec = ["-c:a", "copy"]
+            codecs = ["-c:a", "copy"]
         else:
             maps = ["-map", "0:v:0?", "-map", "0:a:0?"]
-            acodec = ["-c:v", "copy", "-c:a", "copy"]
+            codecs = ["-c:v", "copy", "-c:a", "copy"]
         self._run(
             self._ffmpeg_base()
-            + [
-                "-i",
-                str(src),
-                *maps,
-                "-map_metadata",
-                "-1",
-                "-map_chapters",
-                "-1",
-                *acodec,
-                "-movflags",
-                "+faststart",
-                str(dst),
-            ],
-            timeout_s=self.ffmpeg_timeout_s,
-        )
+            + ["-i", str(src), *maps,
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               *codecs, *self._fs_args(fs_limit),
+               "-movflags", "+faststart", str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
 
-    def transcode_audio_mp3(self, src: Path, dst: Path) -> None:
+    def transcode_audio_mp3(
+        self, src: Path, dst: Path, *, quality: int = 4,
+        fs_limit: int | None = None,
+    ) -> None:
+        """quality: VBR q (0 best .. 9 worst)."""
         self._run(
             self._ffmpeg_base()
-            + [
-                "-i",
-                str(src),
-                "-map",
-                "0:a:0?",
-                "-vn",
-                "-map_metadata",
-                "-1",
-                "-map_chapters",
-                "-1",
-                "-c:a",
-                "libmp3lame",
-                "-q:a",
-                "4",
-                str(dst),
-            ],
-            timeout_s=self.ffmpeg_timeout_s,
-        )
+            + ["-i", str(src), "-map", "0:a:0?", "-vn",
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               "-c:a", "libmp3lame", "-q:a", str(quality),
+               *self._fs_args(fs_limit), str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
 
-    def transcode_video_mp4(self, src: Path, dst: Path) -> None:
-        """H.264/AAC MP4. БЕЗ -shortest/-t: длительность не обрезается."""
+    def transcode_video_mp4(
+        self, src: Path, dst: Path, *, crf: int = 23,
+        max_width: int | None = None,
+        fs_limit: int | None = None,
+    ) -> None:
+        """H.264/AAC MP4. БЕЗ -shortest/-t: длительность не обрезается.
+        ``max_width`` — опциональный downscale (не crop)."""
+        vf = ["-vf", f"scale='min(iw,{max_width})':-2"] \
+            if max_width else []
         self._run(
             self._ffmpeg_base()
-            + [
-                "-i",
-                str(src),
-                "-map",
-                "0:v:0?",
-                "-map",
-                "0:a:0?",
-                "-map_metadata",
-                "-1",
-                "-map_chapters",
-                "-1",
-                "-c:v",
-                "libx264",
-                "-preset",
-                FFMPEG_PRESET,
-                "-crf",
-                "23",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-threads",
-                str(self.threads),
-                "-movflags",
-                "+faststart",
-                str(dst),
-            ],
-            timeout_s=self.ffmpeg_timeout_s,
-        )
+            + ["-i", str(src),
+               "-map", "0:v:0?", "-map", "0:a:0?",
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               "-c:v", "libx264", "-preset", FFMPEG_PRESET,
+               "-crf", str(crf), "-pix_fmt", "yuv420p",
+               *vf,
+               "-c:a", "aac", "-b:a", "128k",
+               *self._fs_args(fs_limit),
+               "-movflags", "+faststart",
+               str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
 
     def compose_image_audio_mp4(
-        self,
-        image: Path,
-        audio: Path,
-        dst: Path,
+        self, image: Path, audio: Path, dst: Path, *,
+        fs_limit: int | None = None,
     ) -> None:
         """Статичная картинка + аудио -> MP4. Длительность = длине аудио;
         картинка не обрезается (scale только до чётных размеров для
-        yuv420p)."""
+        yuv420p). Вызывается только для неанимированных изображений."""
         self._run(
             self._ffmpeg_base()
-            + [
-                "-loop",
-                "1",
-                "-i",
-                str(image),
-                "-i",
-                str(audio),
-                "-map",
-                "0:v:0",
-                "-map",
-                "1:a:0",
-                "-map_metadata",
-                "-1",
-                "-map_chapters",
-                "-1",
-                "-c:v",
-                "libx264",
-                "-preset",
-                FFMPEG_PRESET,
-                "-tune",
-                "stillimage",
-                "-crf",
-                "23",
-                "-pix_fmt",
-                "yuv420p",
-                "-vf",
-                "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "128k",
-                "-threads",
-                str(self.threads),
-                "-shortest",
-                "-movflags",
-                "+faststart",
-                str(dst),
-            ],
-            timeout_s=self.ffmpeg_timeout_s,
-        )
+            + ["-loop", "1", "-i", str(image), "-i", str(audio),
+               "-map", "0:v:0", "-map", "1:a:0",
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               "-c:v", "libx264", "-preset", FFMPEG_PRESET,
+               "-tune", "stillimage", "-crf", "23",
+               "-pix_fmt", "yuv420p",
+               "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+               "-c:a", "aac", "-b:a", "128k",
+               *self._fs_args(fs_limit),
+               "-shortest", "-movflags", "+faststart",
+               str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
 
 
 # ------------------------------------------------------------------ store
-
 
 @dataclass(frozen=True)
 class PreparedAttachment:
@@ -506,7 +550,10 @@ class PreparedAttachment:
     ``discord.File(str(att.path), filename=att.filename)``.
 
     ``filename`` — безопасный ASCII, уникальный, lowercase ext; не
-    содержит исходных имён/ответов пакета.
+    содержит исходных имён/ответов пакета. ``member_keys`` — asset_key
+    элементов, запечённых в этот файл (для image+audio MP4): resolver
+    подавляет только их, остальные элементы группы/фазы отдаются
+    native attachments — silent media loss исключён.
     """
 
     asset_key: str
@@ -515,8 +562,9 @@ class PreparedAttachment:
     mime: str
     size: int
     sha256: str
-    kind: str  # image | audio | video | text
+    kind: str                       # image | audio | video | text
     duration_ms: int | None = None
+    member_keys: tuple[str, ...] = ()
 
     def open_binary(self):
         return open(self.path, "rb")
@@ -524,18 +572,115 @@ class PreparedAttachment:
 
 @dataclass
 class _Reservation:
-    n: int
+    token: str
     store: AssetStore
     done: bool = False
 
     def commit(self) -> None:
         if not self.done:
             self.done = True
-            with self.store._lock:
-                self.store._reserved = max(0, self.store._reserved - self.n)
+            self.store._release_reservation(self.token)
 
     def release(self) -> None:
         self.commit()
+
+
+class _SharedLedger:
+    """File-based shared reservation ledger для НЕСКОЛЬКИХ
+    AssetStore-инстансов/workers на одном root.
+
+    ``reservations`` — JSON {id: {bytes,pid,ts}}; записи старше
+    LEDGER_STALE_S считаются осиротевшими (worker умер) и выкидываются.
+    Все read-modify-write — под lockfile (msvcrt/fcntl)."""
+
+    def __init__(self, root: Path) -> None:
+        self.dir = root
+        self.ledger_path = root / ".quota_ledger.json"
+        self.lock_path = root / ".quota.lock"
+
+    @contextmanager
+    def _locked(self):
+        self.lock_path.touch(exist_ok=True)
+        f = self.lock_path.open("r+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                deadline = time.monotonic() + 30
+                while True:
+                    try:
+                        f.seek(0)
+                        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() > deadline:
+                            raise AssetPrepareError(
+                                "quota_lock_timeout", "ledger lock")
+                        time.sleep(0.1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+            finally:
+                f.close()
+
+    def _read(self) -> dict[str, dict[str, Any]]:
+        try:
+            data = json.loads(self.ledger_path.read_text("utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _write(self, data: dict[str, dict[str, Any]]) -> None:
+        tmp = self.ledger_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, self.ledger_path)
+
+    @staticmethod
+    def _prune(d: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        now = time.time()
+        return {k: v for k, v in d.items()
+                if now - float(v.get("ts") or 0) <= LEDGER_STALE_S}
+
+    def acquire(self, n: int, usage: int, budget: int) -> str:
+        with self._locked():
+            d = self._prune(self._read())
+            reserved = sum(int(v.get("bytes") or 0) for v in d.values())
+            if usage + reserved + n > budget:
+                self._write(d)
+                raise QuotaExceeded(
+                    "quota_exceeded",
+                    f"need={n} used={usage} reserved={reserved} "
+                    f"budget={budget}")
+            token = uuid.uuid4().hex[:16]
+            d[token] = {"bytes": n, "pid": os.getpid(), "ts": time.time()}
+            self._write(d)
+            return token
+
+    def release(self, token: str) -> None:
+        with self._locked():
+            d = self._prune(self._read())
+            if token in d:
+                del d[token]
+                self._write(d)
+
+    def reserved_total(self) -> int:
+        try:
+            with self._locked():
+                d = self._prune(self._read())
+                if len(d) != len(self._read()):
+                    self._write(d)
+                return sum(int(v.get("bytes") or 0) for v in d.values())
+        except OSError:
+            return 0
 
 
 class AssetStore:
@@ -543,15 +688,16 @@ class AssetStore:
 
     - ``originals/`` — исходные файлы пакета: НИКОГДА не удаляются
       автоматически и не участвуют в LRU.
-    - ``prepared/`` — подготовленные для upload файлы: bounded LRU,
-      чистятся только если не leased и не превышают cache budget.
-    - ``tmp/`` — временные файлы атомарных записей; чистятся при
-      старте и на failure.
-    - Volume budget — жёсткая квота: ``reservation()`` падает с
-      ``QuotaExceeded`` до записи, если ``usage + reserved + n``
-      превысит budget (никакой частичной записи — контракт §6.8).
-    - Leases: ``acquire(asset_key)``/``release(asset_key)`` — активная
-      игра держит lease на нужные assets; LRU их не трогает.
+    - ``prepared/`` — content-addressed файлы ``a{keyhash}-{sha}.{ext}``:
+      новый импорт с другим контентом НЕ перезаписывает файлы старых
+      immutable ревизий; LRU чистит только unleased prepared-файлы.
+    - ``tmp/`` — временные файлы/каталоги; чистятся при старте.
+    - Budget — СОВМЕСТНАЯ квота через ``_SharedLedger`` (все инстансы
+      на одном root): ``external_usage_bytes`` учитывает legacy media
+      вне root. Резервирование — ДО начала конвертации.
+    - Leases: ``acquire/release/lease/leases(keys)`` — активная игра
+      держит lease на asset_keys; LRU их не трогает. После рестарта
+      leases теряются — engine обязан re-acquire (Agent 04/06).
     """
 
     def __init__(
@@ -560,6 +706,7 @@ class AssetStore:
         *,
         budget_bytes: int = MEDIA_BUDGET_BYTES,
         cache_bytes: int = MEDIA_CACHE_BYTES,
+        external_usage_bytes: int = 0,
         disk_free: Callable[[Path], int] | None = None,
     ) -> None:
         self.root = Path(root)
@@ -570,13 +717,14 @@ class AssetStore:
             d.mkdir(parents=True, exist_ok=True)
         self.budget_bytes = budget_bytes
         self.cache_bytes = cache_bytes
-        self._disk_free = disk_free or (lambda p: shutil.disk_usage(p).free)
+        self.external_usage = max(0, int(external_usage_bytes))
+        self._disk_free = disk_free or (
+            lambda p: shutil.disk_usage(p).free)
+        self._ledger = _SharedLedger(self.root)
         self._lock = threading.RLock()
         self._leases: dict[str, int] = {}
         self._lru: OrderedDict[str, None] = OrderedDict()
         self._key_by_path: dict[str, str] = {}
-        self._reserved = 0
-        self._usage_cache: int | None = None
         self._tmp_counter = 0
         self._clean_tmp()
         self._scan_prepared()
@@ -586,7 +734,9 @@ class AssetStore:
         try:
             for p in self.tmp_dir.iterdir():
                 try:
-                    if p.is_file():
+                    if p.is_dir() and not p.is_symlink():
+                        shutil.rmtree(p, ignore_errors=True)
+                    elif p.is_file() or p.is_symlink():
                         p.unlink()
                 except OSError:
                     pass
@@ -611,44 +761,40 @@ class AssetStore:
                 pass
         return total
 
-    def usage_bytes(self) -> int:
-        """Фактическое занятое место (originals+prepared+tmp), кэшировано
-        до ближайшей записи."""
-        with self._lock:
-            if self._usage_cache is None:
-                self._usage_cache = sum(
-                    self._dir_size(d)
-                    for d in (self.originals_dir, self.prepared_dir, self.tmp_dir)
-                )
-            return self._usage_cache
+    def _fresh_usage(self) -> int:
+        return sum(
+            self._dir_size(d)
+            for d in (self.originals_dir, self.prepared_dir,
+                      self.tmp_dir))
 
-    def _invalidate_usage(self) -> None:
-        self._usage_cache = None
+    def usage_bytes(self) -> int:
+        with self._lock:
+            return self._fresh_usage()
+
+    def effective_budget(self) -> int:
+        return max(0, self.budget_bytes - self.external_usage)
 
     @staticmethod
     def _is_meta(rel: str) -> bool:
         return rel.endswith(".meta.json")
 
     def _scan_prepared(self) -> None:
-        """Построить LRU-индекс и key-map для уже существующих файлов.
-        ``*.meta.json`` sidecar'ы — не media, в индекс не входят."""
+        """LRU-индекс и key-map для уже существующих файлов.
+        ``*.meta.json`` и ``*.tmp-*`` — не media."""
         with self._lock:
             for p in self._iter_files(self.prepared_dir):
                 rel = p.relative_to(self.prepared_dir).as_posix()
-                # Скрытые файлы и оборванные tmp-остатки — не media.
-                if self._is_meta(rel) or ".tmp-" in rel or rel.startswith("."):
+                if (self._is_meta(rel) or ".tmp-" in rel
+                        or rel.startswith(".")):
                     continue
                 self._lru[rel] = None
-                # asset_key восстанавливаем из sidecar-манифеста,
-                # если он есть; иначе по имени файла.
                 sidecar = p.with_suffix(p.suffix + ".meta.json")
                 key = ""
                 try:
                     if sidecar.is_file():
-                        key = str(
-                            json.loads(sidecar.read_text("utf-8")).get("asset_key")
-                            or ""
-                        )
+                        key = str(json.loads(
+                            sidecar.read_text("utf-8"))
+                            .get("asset_key") or "")
                 except (OSError, ValueError):
                     key = ""
                 self._key_by_path[rel] = key or rel
@@ -658,36 +804,35 @@ class AssetStore:
         with self._lock:
             return {
                 "used": self.usage_bytes(),
-                "reserved": self._reserved,
-                "budget": self.budget_bytes,
+                "reserved": self._ledger.reserved_total(),
+                "budget": self.effective_budget(),
+                "external": self.external_usage,
                 "prepared": self._dir_size(self.prepared_dir),
                 "originals": self._dir_size(self.originals_dir),
             }
 
     @contextmanager
     def reservation(self, n: int):
-        """Зарезервировать n байт квоты до записи. На превышении —
-        QuotaExceeded до любых записей (нет частичной записи)."""
+        """Зарезервировать n байт СОВМЕСТНОЙ квоты (все инстансы store
+        на этом root) до записи/конвертации. На превышении —
+        QuotaExceeded до любых записей."""
         if n < 0:
             raise AssetPrepareError("bad_reservation", str(n))
-        with self._lock:
-            if self.usage_bytes() + self._reserved + n > self.budget_bytes:
-                raise QuotaExceeded(
-                    "quota_exceeded",
-                    f"need={n} used={self.usage_bytes()} "
-                    f"reserved={self._reserved} budget={self.budget_bytes}",
-                )
-            self._reserved += n
-        res = _Reservation(n, self)
+        budget = self.effective_budget()
+        token = self._ledger.acquire(n, self.usage_bytes(), budget)
+        res = _Reservation(token, self)
         try:
             yield res
         finally:
             res.release()
 
+    def _release_reservation(self, token: str) -> None:
+        self._ledger.release(token)
+
     # -- leases -----------------------------------------------------------
     def acquire(self, asset_key: str) -> None:
-        """Lease на asset: файлы ключа не эвиктятся, пока lease активен.
-        Идемпотентный подсчёт ссылок — concurrent leases безопасны."""
+        """Lease на asset_key: файлы ключа не эвиктятся, пока lease
+        активен. Идемпотентный подсчёт — concurrent leases безопасны."""
         with self._lock:
             self._leases[asset_key] = self._leases.get(asset_key, 0) + 1
 
@@ -707,6 +852,19 @@ class AssetStore:
         finally:
             self.release(asset_key)
 
+    @contextmanager
+    def leases(self, asset_keys: Iterable[str]):
+        """Мульти-lease на набор asset_keys (активная игра): все ключи
+        держатся до выхода из контекста."""
+        keys = list(dict.fromkeys(asset_keys))
+        for k in keys:
+            self.acquire(k)
+        try:
+            yield
+        finally:
+            for k in reversed(keys):
+                self.release(k)
+
     def leased_keys(self) -> frozenset[str]:
         with self._lock:
             return frozenset(self._leases)
@@ -724,9 +882,9 @@ class AssetStore:
                     self._lru.move_to_end(rel)
 
     def evict_lru(self, *, max_bytes: int | None = None) -> list[str]:
-        """Удалить наименееRecentlyUsed prepared-файлы сверх cache
-        budget. Leased и originals не трогаются. Возвращает список
-        удалённых storage_path."""
+        """Удалить LRU prepared-файлы сверх cache budget. Leased и
+        originals не трогаются. Возвращает список удалённых
+        storage_path."""
         limit = self.cache_bytes if max_bytes is None else max_bytes
         removed: list[str] = []
         with self._lock:
@@ -734,8 +892,6 @@ class AssetStore:
             while prepared_total > limit and self._lru:
                 rel = next(iter(self._lru))
                 if self._is_leased_path(rel):
-                    # Пропускаем leased: сдвигаем в конец, чтобы не
-                    # блокировать эвикцию остальных.
                     self._lru.move_to_end(rel)
                     if all(self._is_leased_path(r) for r in self._lru):
                         break
@@ -754,7 +910,7 @@ class AssetStore:
                 except OSError:
                     self._lru.pop(rel, None)
             if removed:
-                self._invalidate_usage()
+                pass
         return removed
 
     # -- writes -------------------------------------------------------------
@@ -764,7 +920,8 @@ class AssetStore:
         dst.parent.mkdir(parents=True, exist_ok=True)
         with self._lock:
             self._tmp_counter += 1
-            tmp = dst.with_name(f".{dst.name}.tmp-{os.getpid()}-{self._tmp_counter}")
+            tmp = dst.with_name(
+                f".{dst.name}.tmp-{os.getpid()}-{self._tmp_counter}")
         try:
             write_fn(tmp)
             os.replace(tmp, dst)
@@ -778,7 +935,8 @@ class AssetStore:
     def _check_disk(self, dst_dir: Path, needed: int) -> None:
         free = self._disk_free(dst_dir)
         if free < needed + 8 * 1024 * 1024:
-            raise AssetPrepareError("disk_space", f"free={free} need={needed}")
+            raise AssetPrepareError(
+                "disk_space", f"free={free} need={needed}")
 
     def put_original(self, rel_path: str, src: Path | bytes) -> Path:
         """Сохранить исходный файл пакета в originals/ (не LRU, не
@@ -796,10 +954,18 @@ class AssetStore:
                     shutil.copyfile(src, tmp)
                 else:
                     tmp.write_bytes(src)
-
             self._atomic_write(dst, _w)
-        self._invalidate_usage()
         return dst
+
+    @staticmethod
+    def _prepared_name(asset_key: str, content_sha: str, ext: str) -> str:
+        """Content-addressed имя: ``a{keyhash8}-{contentsha12}.{ext}``.
+        Одинаковый ключ + другой контент = другой файл — immutable
+        ревизии не перезаписывают друг друга."""
+        ext = _SAFE_EXT_RE.sub("", ext.lower().lstrip(".")) or "bin"
+        key_hash = hashlib.sha256(
+            asset_key.encode("utf-8")).hexdigest()[:8]
+        return f"a{key_hash}-{content_sha[:12]}.{ext}"
 
     def put_prepared(
         self,
@@ -809,73 +975,94 @@ class AssetStore:
         ext: str,
         mime: str,
         size_hint: int = 0,
+        reservation: _Reservation | None = None,
     ) -> dict[str, Any]:
-        """Атомарно положить подготовленный файл в prepared/.
+        """Атомарно опубликовать подготовленный файл в prepared/.
 
-        Имя — ``a{sha256(asset_key)[:12]}.{ext}``: ASCII, lowercase ext,
-        без исходного имени (не может утечь ответ). Возвращает dict с
-        storage_path/filename/size/sha256. Квота и disk проверяются
-        до записи.
+        Сначала файл стейджится в tmp/ с подсчётом sha256, затем
+        os.replace в content-addressed имя — частичного файла в
+        prepared/ не бывает. ``reservation`` — внешний резерв
+        (pipeline резервирует ДО конвертации); без него резервируется
+        фактический размер здесь. После записи — enforce: при
+        превышении budget файл удаляется и QuotaExceeded.
         """
         ext = _SAFE_EXT_RE.sub("", ext.lower().lstrip(".")) or "bin"
-        fname = f"a{hashlib.sha256(asset_key.encode('utf-8')).hexdigest()[:12]}.{ext}"
-        rel = fname
-        dst = self.prepared_dir / rel
         src_size = src.stat().st_size if src.exists() else size_hint
+
+        def _stage_and_publish(res: _Reservation | None) -> dict[str, Any]:
+            with self._lock:
+                self._tmp_counter += 1
+                stage = self.tmp_dir / (
+                    f"stage-{os.getpid()}-{self._tmp_counter}")
+            h = hashlib.sha256()
+            size = 0
+            try:
+                with src.open("rb") as fi, stage.open("wb") as fo:
+                    for chunk in iter(lambda: fi.read(1024 * 1024), b""):
+                        h.update(chunk)
+                        size += len(chunk)
+                        fo.write(chunk)
+            except BaseException:
+                try:
+                    stage.unlink()
+                except OSError:
+                    pass
+                raise
+            content_sha = h.hexdigest()
+            rel = self._prepared_name(asset_key, content_sha, ext)
+            dst = self.prepared_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(stage, dst)
+            meta = dst.with_suffix(dst.suffix + ".meta.json")
+            try:
+                payload = json.dumps({"asset_key": asset_key}).encode("utf-8")
+
+                def _wm(tmp: Path) -> None:
+                    tmp.write_bytes(payload)
+                self._atomic_write(meta, _wm)
+            except OSError:
+                pass
+            with self._lock:
+                self._lru[rel] = None
+                self._lru.move_to_end(rel)
+                self._key_by_path[rel] = asset_key
+            self.evict_lru()
+            # Enforce: даже при оценочном промахе prepared не раздувает
+            # volume сверх budget — файл удаляется, импорт отклоняется.
+            if self.usage_bytes() > self.effective_budget():
+                self.remove_prepared(rel)
+                raise QuotaExceeded(
+                    "quota_exceeded_post_write",
+                    f"{asset_key} usage={self.usage_bytes()}")
+            return {
+                "storage_path": rel,
+                "filename": rel,
+                "size": size,
+                "sha256": content_sha,
+                "mime": mime,
+                "path": dst,
+            }
+
+        if reservation is not None:
+            self._check_disk(self.prepared_dir, src_size)
+            return _stage_and_publish(reservation)
         with self.reservation(src_size):
             self._check_disk(self.prepared_dir, src_size)
-
-            def _w(tmp: Path) -> None:
-                shutil.copyfile(src, tmp)
-
-            self._atomic_write(dst, _w)
-        # Sidecar с asset_key для восстановления lease/key-map после
-        # рестарта; в storage_path не входит.
-        meta = dst.with_suffix(dst.suffix + ".meta.json")
-        try:
-            payload = json.dumps({"asset_key": asset_key}).encode("utf-8")
-
-            def _wm(tmp: Path) -> None:
-                tmp.write_bytes(payload)
-
-            self._atomic_write(meta, _wm)
-        except OSError:
-            pass
-        size = dst.stat().st_size
-        sha = _sha256_file(dst)
-        with self._lock:
-            self._lru[rel] = None
-            self._lru.move_to_end(rel)
-            self._key_by_path[rel] = asset_key
-        self._invalidate_usage()
-        self.evict_lru()
-        return {
-            "storage_path": rel,
-            "filename": fname,
-            "size": size,
-            "sha256": sha,
-            "mime": mime,
-            "path": dst,
-        }
+            return _stage_and_publish(None)
 
     def prepared_path(self, storage_path: str) -> Path | None:
         """abs path подготовленного файла по storage_path; None если
         отсутствует/небезопасен."""
         rel = _safe_relpath(storage_path)
-        if (
-            rel is None
-            or "/" in rel
-            or self._is_meta(rel)
-            or ".tmp-" in rel
-            or rel.startswith(".")
-        ):
+        if (rel is None or "/" in rel or self._is_meta(rel)
+                or ".tmp-" in rel or rel.startswith(".")):
             return None
         p = self.prepared_dir / rel
         return p if p.is_file() else None
 
     def remove_prepared(self, storage_path: str) -> None:
         """Принудительное удаление prepared-файла (не originals).
-        Leased-файлы не удаляются — возвращает False."""
+        Leased-файлы не удаляются."""
         rel = _safe_relpath(storage_path)
         if rel is None or "/" in rel:
             return
@@ -893,11 +1080,9 @@ class AssetStore:
                 return
             self._lru.pop(rel, None)
             self._key_by_path.pop(rel, None)
-            self._invalidate_usage()
 
 
 # ------------------------------------------------------------------ helpers
-
 
 def _safe_relpath(rel: str) -> str | None:
     """Нормализовать относительный путь; None при попытке выхода."""
@@ -940,13 +1125,7 @@ def _kind_of_ext(ext: str) -> str:
     if ext in IMAGE_NATIVE_EXT or ext in {".bmp", ".tif", ".tiff"}:
         return "image"
     if ext in AUDIO_NATIVE_EXT or ext in {
-        ".wav",
-        ".m4a",
-        ".aac",
-        ".wma",
-        ".aif",
-        ".aiff",
-    }:
+            ".wav", ".m4a", ".aac", ".wma", ".aif", ".aiff"}:
         return "audio"
     if ext in VIDEO_NATIVE_EXT or ext in {".webm", ".mov", ".mkv", ".avi"}:
         return "video"
@@ -958,7 +1137,6 @@ def _kind_of_ext(ext: str) -> str:
 
 
 # ------------------------------------------------------------------ html
-
 
 class _TextExtractor(HTMLParser):
     """Извлекает видимый текст из HTML. Теги/атрибуты/скрипты не
@@ -974,19 +1152,8 @@ class _TextExtractor(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag.lower() in self._SKIP:
             self._skip += 1
-        elif tag.lower() in {
-            "p",
-            "div",
-            "br",
-            "li",
-            "tr",
-            "h1",
-            "h2",
-            "h3",
-            "h4",
-            "section",
-            "article",
-        }:
+        elif tag.lower() in {"p", "div", "br", "li", "tr", "h1", "h2",
+                             "h3", "h4", "section", "article"}:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
@@ -1000,7 +1167,8 @@ class _TextExtractor(HTMLParser):
             self.parts.append(data)
 
 
-def html_to_static_text(data: bytes, *, max_bytes: int = 512 * 1024) -> str:
+def html_to_static_text(data: bytes, *, max_bytes: int = 512 * 1024
+                        ) -> str:
     """HTML -> безопасный статический текст. Никакого исполнения,
     никакой разметки в результате."""
     try:
@@ -1019,28 +1187,71 @@ def html_to_static_text(data: bytes, *, max_bytes: int = 512 * 1024) -> str:
 
 # ------------------------------------------------------------------ images
 
-
-def _image_out_ext(src: Path) -> str:
-    """Целевое расширение: нативные Discord-форматы сохраняются,
-    BMP/TIFF/прочие -> png."""
+def _image_out_ext(src: Path, animated: bool) -> str:
+    """Целевое расширение. Анимированные не-gif/webp -> gif (кадры
+    сохраняются, статичный кадр НЕ теряет контент)."""
     ext = _ext_of(src.name).lstrip(".")
     if ext in ("jpg", "jpeg"):
-        return "jpg"
-    if ext in {"png", "gif", "webp"}:
-        return ext
-    return "png"
+        base = "jpg"
+    elif ext in {"png", "gif", "webp"}:
+        base = ext
+    else:
+        base = "png"
+    if animated and base not in ("gif", "webp"):
+        return "gif"
+    return base
 
 
-def _prepare_image(
-    src: Path, dst_dir: Path, *, cancel: Callable[[], bool] | None = None
-) -> tuple[Path, dict[str, Any]]:
-    """Pillow: verify -> strip metadata -> PNG/JPEG/WEBP/GIF.
+def _save_image_candidate(img, out_ext: str, out: Path,
+                          *, quality: int = 92,
+                          frames: list | None = None,
+                          durations: list[int] | None = None,
+                          loop: int = 0) -> None:
+    """Сохранить Pillow-изображение без метаданных. ``frames`` — все
+    кадры анимации (первый = ``img``); сохраняются ВСЕ, без потерь."""
+    from PIL import Image
 
-    BMP/TIFF/прочие -> PNG. Анимированный GIF сохраняется покадрово.
-    Метаданные (EXIF/ICC/comment) не копируются — сохраняются только
-    пиксели. Возвращает (path, {width,height,mime,out_ext,frames}).
-    """
-    from PIL import Image, ImageSequence  # local import: Pillow опционален
+    target_fmt = {"png": "PNG", "jpg": "JPEG", "gif": "GIF",
+                  "webp": "WEBP"}[out_ext]
+    work = img
+    kwargs: dict[str, Any] = {}
+    animated = frames is not None and len(frames) > 1
+    if target_fmt == "JPEG":
+        if work.mode not in ("RGB", "L"):
+            work = work.convert("RGB")
+        kwargs.update(quality=quality, optimize=True)
+    elif target_fmt == "PNG":
+        if work.mode not in ("RGB", "RGBA", "L", "LA", "P"):
+            work = work.convert("RGBA")
+        kwargs["optimize"] = True
+    elif target_fmt == "WEBP":
+        if work.mode not in ("RGB", "RGBA", "L"):
+            work = work.convert("RGB")
+        kwargs["quality"] = min(quality, 90)
+        if animated:
+            kwargs.update(save_all=True, append_images=frames[1:],
+                          duration=durations or [100] * len(frames),
+                          loop=loop)
+    elif target_fmt == "GIF":
+        if work.mode not in ("P", "L"):
+            work = work.convert("P", palette=Image.ADAPTIVE)
+        if animated:
+            kwargs.update(save_all=True, append_images=frames[1:],
+                          duration=durations or [100] * len(frames),
+                          loop=loop, disposal=2)
+
+    work.save(out, format=target_fmt, **kwargs)
+
+
+def _resample():
+    from PIL import Image
+    return Image.Resampling.LANCZOS
+
+
+def _load_image_frames(src: Path, *, cancel=None):
+    """Открыть изображение, применить EXIF orientation, вернуть
+    (first_frame, all_frames|None, n_frames, width, height)."""
+    from PIL import Image, ImageOps, ImageSequence
 
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
@@ -1050,73 +1261,219 @@ def _prepare_image(
         raise AssetPrepareError("bad_image", f"{src.name}: {e}") from e
     if cancel is not None and cancel():
         raise AssetPrepareCancelled("cancelled")
+    # n_frames фиксируем ДО exif_transpose — transpose возвращает
+    # новый image и теряет n_frames/is_animated у multi-frame.
+    n_frames = getattr(img, "n_frames", 1) or 1
+    frames = None
+    if n_frames > 1:
+        frames = []
+        for f in ImageSequence.Iterator(img):
+            fc = f.copy()
+            fc = ImageOps.exif_transpose(fc)
+            frames.append(fc)
+        img = frames[0]
+    else:
+        img = ImageOps.exif_transpose(img)
     width, height = img.size
-    out_ext = _image_out_ext(src)
-    target_fmt = {"png": "PNG", "jpg": "JPEG", "gif": "GIF", "webp": "WEBP"}[out_ext]
+    return img, frames, n_frames, width, height
+
+
+def _assert_clean_image(path: Path) -> None:
+    """Post-check: в подготовленном изображении нет EXIF/комментариев/
+    ICC/XMP — утечка метаданных исключена (fail-closed)."""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as img:
+            img.load()
+            info_keys = {str(k).lower() for k in img.info}
+            bad = info_keys & {k.lower() for k in FORBIDDEN_IMAGE_INFO}
+            if bad:
+                raise AssetPrepareError(
+                    "metadata_residue", f"image:{sorted(bad)}")
+            if img.getexif():
+                raise AssetPrepareError("metadata_residue", "image:exif")
+    except AssetPrepareError:
+        raise
+    except Exception as e:
+        raise AssetPrepareError("bad_image_output", str(e)[:200]) from e
+
+
+def _prepare_image(
+    src: Path, dst_dir: Path, *, upload_limit: int,
+    cancel: Callable[[], bool] | None = None,
+) -> tuple[Path, dict[str, Any]]:
+    """Pillow: verify -> EXIF transpose -> strip metadata ->
+    PNG/JPEG/WEBP/GIF. Анимированные сохраняют ВСЕ кадры (gif/webp
+    нативно, прочие -> gif). Adaptive fit под upload_limit: качество
+    -> разрешение, без обрезания контента."""
+    img, frames, n_frames, width, height = _load_image_frames(
+        src, cancel=cancel)
+    animated = n_frames > 1
+    out_ext = _image_out_ext(src, animated)
+    durations = None
+    loop = 0
+    if animated:
+        try:
+            durations = [
+                int(f.info.get("duration", 100)) or 100
+                for f in frames or []]
+            loop = int(img.info.get("loop", 0) or 0)
+        except Exception:
+            durations, loop = None, 0
+
     out = dst_dir / f"image.{out_ext}"
+    extra: dict[str, Any] = {
+        "width": width, "height": height, "frames": n_frames,
+    }
 
-    frames = getattr(img, "n_frames", 1) or 1
-    # Сохраняем без EXIF/ICC/comment: Pillow пишет только пиксели.
-    save_kwargs: dict[str, Any] = {}
-    if target_fmt == "JPEG":
-        if img.mode not in ("RGB", "L"):
-            img = img.convert("RGB")
-        save_kwargs["quality"] = 92
-        save_kwargs["optimize"] = True
-    elif target_fmt == "PNG":
-        if img.mode not in ("RGB", "RGBA", "L", "LA", "P"):
-            img = img.convert("RGBA")
-        save_kwargs["optimize"] = True
-    elif target_fmt == "WEBP":
-        if img.mode not in ("RGB", "RGBA", "L"):
-            img = img.convert("RGB")
-        save_kwargs["quality"] = 90
-    elif target_fmt == "GIF" and frames > 1:
-        save_kwargs["save_all"] = True
-        save_kwargs["duration"] = [
-            int(f.info.get("duration", 100)) for f in ImageSequence.Iterator(img)
-        ]
-        save_kwargs["loop"] = int(img.info.get("loop", 0) or 0)
-        save_kwargs["disposal"] = 2
-    elif target_fmt == "GIF" and img.mode not in ("P", "L"):
-        img = img.convert("P", palette=Image.ADAPTIVE)
+    # Кандидат 1: полное качество.
+    _save_image_candidate(
+        img, out_ext, out, frames=frames, durations=durations, loop=loop)
+    size = out.stat().st_size
 
-    img.save(out, format=target_fmt, **save_kwargs)
+    if size > upload_limit:
+        fitted, scale, quality = _fit_image_under_limit(
+            img, frames, durations, loop, out_ext, out, upload_limit)
+        if not fitted:
+            raise AssetPrepareError(
+                "attachment_too_large",
+                f"image:{size}>{upload_limit}")
+        extra["downscaled"] = scale < 1.0
+        if quality is not None:
+            extra["quality"] = quality
+
+    _assert_clean_image(out)
     return out, {
-        "width": width,
-        "height": height,
         "mime": _mime_for("." + out_ext),
         "out_ext": out_ext,
-        "frames": frames,
+        **{k: v for k, v in extra.items() if v is not None},
     }
 
 
-# ------------------------------------------------------------------ pipeline
+def _resize_frames(frames: list, scale: float) -> list:
+    rs = _resample()
+    return [
+        f.resize((max(16, int(f.width * scale)),
+                  max(16, int(f.height * scale))), rs)
+        for f in frames]
 
 
-@dataclass(frozen=True)
-class PreparedPackage:
-    """Результат prepare_package: обновлённый manifest + композиции.
+def _fit_image_under_limit(
+    img, frames, durations, loop, out_ext: str, out: Path,
+    upload_limit: int,
+) -> tuple[bool, float, int | None]:
+    """Adaptive compression под upload_limit: JPEG/WebP — quality
+    ladder, затем resize; GIF/PNG — resize всех кадров. Кадры и
+    контент не обрезаются. Возвращает (fitted, scale, quality)."""
+    animated = frames is not None and len(frames) > 1
+    scale = 1.0
+    quality: int | None = None
+    # Фаза 1: для jpg/webp — понижение quality до минимума.
+    if out_ext in ("jpg", "webp"):
+        for q in (85, 70, 55, 40):
+            _save_image_candidate(
+                img, out_ext, out, quality=q, frames=frames,
+                durations=durations, loop=loop)
+            if out.stat().st_size <= upload_limit:
+                return True, 1.0, q
+        quality = 40
+    # Фаза 2: resize 0.85^n (мин. размер 64px по большей стороне,
+    # максимум 8 итераций).
+    for _ in range(8):
+        scale *= 0.85
+        if animated and frames:
+            rf = _resize_frames(frames, scale)
+            _save_image_candidate(
+                rf[0], out_ext, out, quality=quality or 85,
+                frames=rf, durations=durations, loop=loop)
+        else:
+            rs = _resample()
+            nw = max(64, int(img.width * scale))
+            nh = max(64, int(img.height * scale))
+            small = img.resize((nw, nh), rs)
+            _save_image_candidate(
+                small, out_ext, out, quality=quality or 85)
+        if out.stat().st_size <= upload_limit:
+            return True, scale, quality
+        if min(img.width, img.height) * scale < 96:
+            break
+    return False, scale, quality
 
-    ``compositions`` — synthetic asset_key -> PreparedAttachment для
-    image+audio MP4 (ключ ``av:{question_key}:{phase}:{group}``).
-    ``entries`` — исходные AssetManifestEntry с заполненными
-    storage_path/mime/size/sha256/status (status=stored только если
-    файл реально готов и прошёл лимиты).
-    """
 
-    entries: tuple[C.AssetManifestEntry, ...] = ()
-    compositions: Mapping[str, PreparedAttachment] = field(default_factory=dict)
-    issues: tuple[C.CompatIssue, ...] = ()
+# ------------------------------------------------------------------ A/V checks
+
+def _assert_clean_av(path: Path, tools: MediaTools) -> MediaInfo:
+    """Fail-closed проверка очищенного A/V файла: tags/chapters/
+    attached_pic обязаны отсутствовать (кроме технического allowlist)."""
+    info = tools.probe(path)
+    if info is None:
+        raise AssetPrepareError("probe_failed", path.name)
+    bad_tags = [t for t in info.tags
+                if str(t).lower() not in ALLOWED_AV_TAGS]
+    if bad_tags or info.chapters or info.attached_pic:
+        raise AssetPrepareError(
+            "metadata_residue",
+            f"tags={bad_tags[:5]} chapters={info.chapters} "
+            f"cover={info.attached_pic}")
+    return info
+
+
+def _verify_duration(path: Path, tools: MediaTools,
+                     expected_ms: int | None, *, kind: str) -> int | None:
+    """Проверить, что итоговый файл реально имеет ожидаемую длительность
+    (±10% или DURATION_TOLERANCE_MS). None expected -> probe only."""
+    info = tools.probe(path)
+    if info is None or info.duration_ms is None:
+        raise AssetPrepareError("duration_unknown", path.name)
+    dur = info.duration_ms
+    if expected_ms:
+        tol = max(DURATION_TOLERANCE_MS, int(expected_ms * 0.10))
+        if abs(dur - expected_ms) > tol:
+            raise AssetPrepareError(
+                "duration_mismatch",
+                f"{dur} vs {expected_ms} ({kind})")
+    return dur
+
+
+def _require_av_tools(tools: MediaTools, key: str) -> None:
+    """Fail-closed: без ffmpeg+ffprobe A/V не готовим вообще —
+    passthrough без гарантированной очистки метаданных запрещён."""
+    if not tools.av_available:
+        raise AssetPrepareError(
+            "av_tools_unavailable",
+            f"{key}: ffmpeg/ffprobe required")
+
+
+# ------------------------------------------------------------------ resolver
+
+def composition_key(question_key: str, phase: C.PhaseKind,
+                    group: str) -> str:
+    return f"av:{question_key}:{phase.value}:{group}"
+
+
+def _safe_filename(asset_key: str, storage_path: str) -> str:
+    """Имя для Discord upload: ASCII, уникальное, lowercase ext,
+    производное только от хэша asset_key — без исходных имён."""
+    ext = _ext_of(storage_path) or ".bin"
+    ext = _SAFE_EXT_RE.sub("", ext.lstrip(".")) or "bin"
+    digest = hashlib.sha256(
+        asset_key.encode("utf-8")).hexdigest()[:16]
+    return f"a{digest}.{ext}"
 
 
 class AssetResolver:
     """Резолвер asset_key -> PreparedAttachment для renderer'а (Agent 03).
 
-    Строится из manifest entries (как в quiz_v2_assets) и optional
-    compositions. ``attachments_for_phase`` — основной seam: отдаёт
-    список файлов для публикации фазы, подменяя image+audio группы
-    скомпонованным MP4, если он был подготовлен.
+    Строится из manifest entries (как в quiz_v2_assets), optional
+    compositions и ``composition_groups`` — отображение
+    ``(question_key, phase_value, parallel_group) -> comp_key``.
+    ``attachments_for_plan`` — основной seam: отдаёт список файлов
+    для публикации одного RenderPlanшага.
+
+    Integrity: resolve проверяет существование файла, размер и
+    (для A/V при переданном ``tools``) реальный probe — STORED для
+    удалённого/подменённого файла не возвращается.
     """
 
     def __init__(
@@ -1125,48 +1482,98 @@ class AssetResolver:
         entries: Iterable[C.AssetManifestEntry] | Iterable[dict[str, Any]],
         *,
         compositions: Mapping[str, PreparedAttachment] | None = None,
+        composition_groups: Mapping[tuple[str, str, str], str] | None = None,
         upload_limit: int = DISCORD_UPLOAD_LIMIT_BYTES,
+        tools: MediaTools | None = None,
     ) -> None:
         self.store = store
+        self.tools = tools
         self.upload_limit = upload_limit
         self._by_key: dict[str, C.AssetManifestEntry] = {}
         for e in entries:
-            entry = (
-                e
-                if isinstance(e, C.AssetManifestEntry)
-                else C.AssetManifestEntry.from_dict(e)
-            )
+            entry = (e if isinstance(e, C.AssetManifestEntry)
+                     else C.AssetManifestEntry.from_dict(e))
             self._by_key[entry.key] = entry
         self._compositions = dict(compositions or {})
+        self._comp_groups: dict[tuple[str, str, str], str] = {}
+        for k, v in (composition_groups or {}).items():
+            self._comp_groups[k] = v
+        # Fallback: выводим mapping из comp_key "av:{qk}:{phase}:{group}"
+        # — qk может содержать ':', поэтому фазу ищем как известный
+        # маркер ":{phase}:" справа.
+        for ck in self._compositions:
+            for ph in ("question", "answer", "explanation"):
+                marker = f":{ph}:"
+                idx = ck.rfind(marker)
+                if idx > 3 and ck.startswith("av:"):
+                    qk = ck[3:idx]
+                    grp = ck[idx + len(marker):]
+                    self._comp_groups.setdefault((qk, ph, grp), ck)
+                    break
 
     # -- single asset ----------------------------------------------------
+    def _verify_file(self, att: PreparedAttachment) -> None:
+        """Integrity: файл существует, размер совпадает, upload limit,
+        для A/V — реальный probe (если tools передан)."""
+        if not att.path.is_file():
+            raise C.AssetNotReady(f"asset_file_gone:{att.asset_key}")
+        size = att.path.stat().st_size
+        if size <= 0:
+            raise C.AssetNotReady(f"asset_empty:{att.asset_key}")
+        if att.size and size != att.size:
+            raise C.AssetNotReady(
+                f"asset_size_mismatch:{att.asset_key}")
+        if size > self.upload_limit:
+            raise C.AssetNotReady(
+                f"asset_too_large:{size}>{self.upload_limit}")
+        if (self.tools is not None and att.kind in ("audio", "video")
+                and self.tools.probe(att.path) is None):
+            raise C.AssetNotReady(
+                f"asset_probe_failed:{att.asset_key}")
+
     def resolve(self, asset_key: str) -> PreparedAttachment:
         """PreparedAttachment для asset_key. AssetNotReady если файл
-        отсутствует/не stored/превышает upload limit."""
+        отсутствует/не stored/повреждён/превышает upload limit."""
         if asset_key in self._compositions:
-            return self._compositions[asset_key]
+            att = self._compositions[asset_key]
+            self._verify_file(att)
+            return att
         entry = self._by_key.get(asset_key)
         if entry is None:
             raise C.AssetNotReady(f"unknown_asset:{asset_key}")
         if entry.status is not C.AssetStatus.STORED:
-            raise C.AssetNotReady(f"asset_{entry.status.value}:{asset_key}")
+            raise C.AssetNotReady(
+                f"asset_{entry.status.value}:{asset_key}")
         path = self.store.prepared_path(entry.storage_path)
         if path is None:
             raise C.AssetNotReady(f"asset_missing_file:{asset_key}")
         size = path.stat().st_size
+        if size <= 0:
+            raise C.AssetNotReady(f"asset_empty:{asset_key}")
+        if entry.size and size != entry.size:
+            raise C.AssetNotReady(f"asset_size_mismatch:{asset_key}")
         if size > self.upload_limit:
-            raise C.AssetNotReady(f"asset_too_large:{size}>{self.upload_limit}")
+            raise C.AssetNotReady(
+                f"asset_too_large:{size}>{self.upload_limit}")
+        if (self.tools is not None
+                and entry.kind in (C.ItemKind.AUDIO, C.ItemKind.VIDEO)
+                and self.tools.probe(path) is None):
+            raise C.AssetNotReady(f"asset_probe_failed:{asset_key}")
         self.store.touch(asset_key)
         return PreparedAttachment(
-            asset_key=asset_key,
-            path=path,
+            asset_key=asset_key, path=path,
             filename=_safe_filename(asset_key, entry.storage_path),
-            mime=entry.mime or _mime_for(_ext_of(entry.storage_path), entry.kind.value),
-            size=size,
-            sha256=entry.sha256 or _sha256_file(path),
-            kind=entry.kind.value if entry.kind != C.ItemKind.HTML else "text",
+            mime=entry.mime or _mime_for(
+                _ext_of(entry.storage_path), entry.kind.value),
+            size=size, sha256=entry.sha256 or _sha256_file(path),
+            kind=entry.kind.value if entry.kind != C.ItemKind.HTML
+            else "text",
             duration_ms=entry.extra.get("duration_ms"),
         )
+
+    def _comp_for(self, question_key: str, phase: C.PhaseKind,
+                  group: str) -> str | None:
+        return self._comp_groups.get((question_key, phase.value, group))
 
     # -- steps / plans (seam для Agent 03 renderer) ----------------------
     def _attachments_for_items(
@@ -1175,41 +1582,41 @@ class AssetResolver:
         phase: C.PhaseKind,
         items: Iterable[C.ContentItem],
     ) -> list[PreparedAttachment]:
-        """Attachments для набора items одного шага.
+        """Attachments для items одного шага. Порядок сохраняется.
 
-        Image/audio элементы parallel_group заменяются одним
-        скомпонованным MP4 (composite key ``av:{qk}:{phase}:{group}``),
-        если он подготовлен; html-элементы с asset_key отдают
-        подготовленный .txt. Без композиции — каждый asset отдельно.
+        Для группы с подготовленной image+audio->MP4: MP4 эмитится на
+        позиции ПЕРВОГО member-элемента; только member_keys
+        подавляются — все остальные элементы (включая лишние
+        image/audio группы) резолвятся как native attachments.
         """
         out: list[PreparedAttachment] = []
-        emitted_groups: set[str] = set()
+        emitted_comps: set[str] = set()
         for item in items:
             if item.kind is C.ItemKind.TEXT:
                 continue
             if not item.asset_key:
                 continue
             g = item.parallel_group
-            # Подмена на скомпонованный MP4 — только для image/audio
-            # элементов группы; html/text ассеты не «схлопываются».
-            if g and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO):
-                ck = composition_key(question_key, phase, g)
-                if ck in self._compositions:
-                    if g not in emitted_groups:
-                        emitted_groups.add(g)
+            ck = (self._comp_for(question_key, phase, g)
+                  if g and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO)
+                  else None)
+            if ck is not None:
+                comp = self._compositions.get(ck)
+                if comp is not None and item.asset_key in comp.member_keys:
+                    if ck not in emitted_comps:
+                        emitted_comps.add(ck)
                         out.append(self.resolve(ck))
                     continue
+                # Не member — native attachment, не подавляем.
             out.append(self.resolve(item.asset_key))
         return out
 
-    def attachments_for_plan(self, plan: C.RenderPlan) -> list[PreparedAttachment]:
-        """SEAM для Agent 03: attachments одного RenderPlanшага.
-
-        Renderer передаёт план шага (``build_render_plan`` output) —
-        resolver отдаёт только файлы этого шага, без будущих шагов/
-        фаз. Работает с обеими версиями contracts (items/phase/
-        question_key есть всегда)."""
-        return self._attachments_for_items(plan.question_key, plan.phase, plan.items)
+    def attachments_for_plan(
+        self, plan: C.RenderPlan
+    ) -> list[PreparedAttachment]:
+        """SEAM для Agent 03: attachments одного RenderPlanшага."""
+        return self._attachments_for_items(
+            plan.question_key, plan.phase, plan.items)
 
     def attachments_for_step(
         self,
@@ -1231,18 +1638,14 @@ class AssetResolver:
                 f"{question.question_key}:{phase.value}:{step_index}",
             )
         return self._attachments_for_items(
-            question.question_key, phase, steps[step_index]
-        )
+            question.question_key, phase, steps[step_index])
 
     def attachments_for_phase(
         self,
         question: C.QuestionIR,
         phase: C.PhaseKind,
     ) -> list[PreparedAttachment]:
-        """Convenience: attachments ВСЕХ шагов фазы подряд
-        (question/answer/explanation). Для per-step публикации
-        используйте ``attachments_for_step``/``attachments_for_plan``.
-        """
+        """Convenience: attachments ВСЕХ шагов фазы подряд."""
         p = question.phase(phase)
         if p is None:
             raise C.UnsupportedScenario(
@@ -1250,14 +1653,14 @@ class AssetResolver:
             )
         out: list[PreparedAttachment] = []
         for step in _phase_steps(p):
-            out.extend(self._attachments_for_items(question.question_key, phase, step))
+            out.extend(self._attachments_for_items(
+                question.question_key, phase, step))
         return out
 
 
 def _phase_steps(phase: C.Phase) -> tuple[tuple[C.ContentItem, ...], ...]:
-    """Шаги фазы по parallel_group. Используем канонический
-    ``contracts.phase_steps`` (amended contract), если он есть;
-    иначе — локальная копия той же детерминированной семантики."""
+    """Шаги фазы по parallel_group. Канонический
+    ``contracts.phase_steps`` если есть, иначе локальная копия."""
     canonical = getattr(C, "phase_steps", None)
     if canonical is not None:
         return canonical(phase)
@@ -1275,27 +1678,33 @@ def _phase_steps(phase: C.Phase) -> tuple[tuple[C.ContentItem, ...], ...]:
     return tuple(tuple(s) for s in steps)
 
 
-def composition_key(question_key: str, phase: C.PhaseKind, group: str) -> str:
-    return f"av:{question_key}:{phase.value}:{group}"
-
-
-def _safe_filename(asset_key: str, storage_path: str) -> str:
-    """Имя для Discord upload: ASCII, уникальное, lowercase ext,
-    производное только от хэша asset_key — без исходных имён."""
-    ext = _ext_of(storage_path) or ".bin"
-    ext = _SAFE_EXT_RE.sub("", ext.lstrip(".")) or "bin"
-    digest = hashlib.sha256(asset_key.encode("utf-8")).hexdigest()[:16]
-    return f"a{digest}.{ext}"
-
-
 # ------------------------------------------------------------------ pipeline
+
+@dataclass(frozen=True)
+class PreparedPackage:
+    """Результат prepare_package: обновлённый manifest + композиции.
+
+    ``compositions`` — synthetic asset_key -> PreparedAttachment для
+    image+audio MP4 (``member_keys`` = запечённые asset_keys).
+    ``composition_groups`` — ``(question_key, phase, group) -> comp_key``
+    для resolver. ``entries`` — AssetManifestEntry с заполненными
+    storage_path/mime/size/sha256/status.
+    """
+
+    entries: tuple[C.AssetManifestEntry, ...] = ()
+    compositions: Mapping[str, PreparedAttachment] = field(
+        default_factory=dict)
+    composition_groups: Mapping[tuple[str, str, str], str] = field(
+        default_factory=dict)
+    issues: tuple[C.CompatIssue, ...] = ()
 
 
 class AssetPipeline:
     """Подготовка manifest assets -> Discord-ready файлы.
 
     Источник — только локальные файлы (``media_root`` + archive_path/
-    source_ref из manifest). Внешние URL не скачиваются никогда.
+    source_ref из manifest, безопасный resolve внутри root). Внешние
+    URL не скачиваются никогда.
     """
 
     def __init__(
@@ -1305,18 +1714,17 @@ class AssetPipeline:
         tools: MediaTools | None = None,
         upload_limit: int = DISCORD_UPLOAD_LIMIT_BYTES,
         compose_av: bool = True,
-        max_image_pixels: int = MAX_IMAGE_PIXELS,
     ) -> None:
         self.store = store
         self.tools = tools or MediaTools()
         self.upload_limit = upload_limit
         self.compose_av = compose_av
-        self.max_image_pixels = max_image_pixels
         self._prepare_sem = threading.Semaphore(MAX_CONCURRENT_PREPARE)
 
     # -- source resolution ----------------------------------------------
     @staticmethod
-    def _source_path(media_root: Path, entry: C.AssetManifestEntry) -> Path | None:
+    def _source_path(media_root: Path, entry: C.AssetManifestEntry
+                     ) -> Path | None:
         rel = entry.archive_path or entry.source_ref
         rel = _safe_relpath(rel)
         if rel is None:
@@ -1330,117 +1738,144 @@ class AssetPipeline:
     def _check_upload_limit(self, size: int, key: str) -> None:
         if size > self.upload_limit:
             raise AssetPrepareError(
-                "attachment_too_large", f"{key}: {size}>{self.upload_limit}"
-            )
+                "attachment_too_large",
+                f"{key}: {size}>{self.upload_limit}")
+
+    def _estimate_reservation(self, src_size: int) -> int:
+        """Оценка выхода для резерва ДО конвертации: source + headroom,
+        ограничено MAX_PREPARED_FILE_BYTES. ffmpeg -fs добьёт output
+        до того же лимита — бюджет не пробивается."""
+        est = src_size + max(32 * 1024 * 1024, src_size // 2)
+        return min(est, MAX_PREPARED_FILE_BYTES)
+
+    def _fs_limit(self, est: int) -> int:
+        """ffmpeg -fs: output не должен превысить upload limit +
+        запас на последний retry (всё больше — гарантированный reject,
+        писать его на volume бессмысленно и опасно)."""
+        return min(est, self.upload_limit + 32 * 1024 * 1024,
+                   MAX_PREPARED_FILE_BYTES)
 
     # -- per-kind preparation ---------------------------------------------
     def _prepare_image_entry(
-        self,
-        entry: C.AssetManifestEntry,
-        src: Path,
-        tmp_dir: Path,
+        self, entry: C.AssetManifestEntry, src: Path, tmp_dir: Path,
         cancel,
     ) -> tuple[Path, str, str, dict[str, Any]]:
-        out, info = _prepare_image(src, tmp_dir, cancel=cancel)
-        return (
-            out,
-            info["out_ext"],
-            info["mime"],
-            {
-                "width": info["width"],
-                "height": info["height"],
-                "frames": info.get("frames", 1),
-            },
-        )
+        out, info = _prepare_image(
+            src, tmp_dir, upload_limit=self.upload_limit, cancel=cancel)
+        return out, info["out_ext"], info["mime"], {
+            k: v for k, v in info.items()
+            if k in ("width", "height", "frames", "downscaled", "quality")
+        }
+
+    def _audio_codec_ok(self, ext: str, info: MediaInfo | None
+                        ) -> bool | None:
+        """True — codec совместим с контейнером; False — нужен
+        транскод; None — нет данных (fail-closed -> транскод)."""
+        allowed = AUDIO_EXT_CODECS.get(ext)
+        if allowed is None or info is None or not info.audio_codec:
+            return None
+        return info.audio_codec in allowed
 
     def _prepare_audio_entry(
-        self,
-        entry: C.AssetManifestEntry,
-        src: Path,
-        tmp_dir: Path,
-        cancel,
+        self, entry: C.AssetManifestEntry, src: Path, tmp_dir: Path,
+        cancel, fs_limit: int,
     ) -> tuple[Path, str, str, dict[str, Any]]:
+        _require_av_tools(self.tools, entry.key)
         ext = _ext_of(src.name)
         extra: dict[str, Any] = {}
-        info = self.tools.probe(src) if self.tools.ffprobe else None
-        if info and info.duration_ms:
+        info = self.tools.probe(src)
+        if info is None:
+            raise AssetPrepareError("probe_failed", entry.key)
+        if info.duration_ms:
             extra["duration_ms"] = info.duration_ms
         native = ext in AUDIO_NATIVE_EXT
-        # .oga/.opus нормализуем в .ogg — контейнер ogg для ffmpeg muxer.
+        codec_ok = self._audio_codec_ok(ext, info)
         out_ext = "ogg" if ext in {".oga", ".opus"} else ext.lstrip(".")
-        if native and self.tools.ffmpeg:
+        if native and codec_ok:
             out = tmp_dir / f"audio.{out_ext}"
-            self.tools.remux_strip(src, out, "audio")
+            self.tools.remux_strip(src, out, "audio", fs_limit=fs_limit)
+            _assert_clean_av(out, self.tools)
+            dur = _verify_duration(out, self.tools,
+                                   extra.get("duration_ms"), kind="audio")
+            if dur:
+                extra["duration_ms"] = dur
             return out, out_ext, _mime_for("." + out_ext, "audio"), extra
-        if native and not self.tools.ffmpeg:
-            # Нет ffmpeg: оригинал совместим — копируем как есть,
-            # помечаем metadata как непроверенную.
-            out = tmp_dir / f"audio{ext}"
-            shutil.copyfile(src, out)
-            extra["metadata"] = "unstripped_ffmpeg_missing"
-            return out, ext.lstrip("."), _mime_for(ext, "audio"), extra
-        if not self.tools.ffmpeg:
-            raise AssetPrepareError("ffmpeg_unavailable", f"{entry.key}: audio {ext}")
-        out = tmp_dir / "audio.mp3"
-        self.tools.transcode_audio_mp3(src, out)
-        if info is None:
-            info = self.tools.probe(out)
-        if info and info.duration_ms:
-            extra["duration_ms"] = info.duration_ms
+        # Транскод в mp3 с adaptive quality под upload limit.
+        for quality in (4, 6, 8):
+            out = tmp_dir / f"audio.q{quality}.mp3"
+            self.tools.transcode_audio_mp3(
+                src, out, quality=quality, fs_limit=fs_limit)
+            if out.stat().st_size <= self.upload_limit:
+                break
+        else:
+            raise AssetPrepareError("attachment_too_large", entry.key)
+        _assert_clean_av(out, self.tools)
+        dur = _verify_duration(out, self.tools,
+                               extra.get("duration_ms"), kind="audio")
+        if dur:
+            extra["duration_ms"] = dur
         return out, "mp3", "audio/mpeg", extra
 
-    def _video_compatible(self, src: Path, info: MediaInfo | None) -> bool:
+    def _video_compatible(self, src: Path, info: MediaInfo | None
+                          ) -> bool:
         if _ext_of(src.name) not in VIDEO_NATIVE_EXT:
             return False
         if info is None:
             return False
         return (
-            info.has_video
-            and info.video_codec in VIDEO_NATIVE_CODECS
-            and (not info.has_audio or info.audio_codec in MP4_AUDIO_OK)
-        )
+            info.has_video and info.video_codec in VIDEO_NATIVE_CODECS
+            and (not info.has_audio
+                 or info.audio_codec in MP4_AUDIO_OK))
 
     def _prepare_video_entry(
-        self,
-        entry: C.AssetManifestEntry,
-        src: Path,
-        tmp_dir: Path,
-        cancel,
+        self, entry: C.AssetManifestEntry, src: Path, tmp_dir: Path,
+        cancel, fs_limit: int,
     ) -> tuple[Path, str, str, dict[str, Any]]:
-        ext = _ext_of(src.name)
+        _require_av_tools(self.tools, entry.key)
         extra: dict[str, Any] = {}
-        info = self.tools.probe(src) if self.tools.ffprobe else None
-        if info and info.duration_ms:
+        info = self.tools.probe(src)
+        if info is None:
+            raise AssetPrepareError("probe_failed", entry.key)
+        if info.duration_ms:
             extra["duration_ms"] = info.duration_ms
-        if self._video_compatible(src, info) and self.tools.ffmpeg:
+        if self._video_compatible(src, info):
             out = tmp_dir / "video.mp4"
-            self.tools.remux_strip(src, out, "video")
-            if info and (info.width or info.height):
+            self.tools.remux_strip(src, out, "video", fs_limit=fs_limit)
+            _assert_clean_av(out, self.tools)
+            dur = _verify_duration(out, self.tools,
+                                   extra.get("duration_ms"), kind="video")
+            if dur:
+                extra["duration_ms"] = dur
+            if info.width or info.height:
                 extra["width"] = info.width
                 extra["height"] = info.height
             return out, "mp4", "video/mp4", extra
-        if not self.tools.ffmpeg:
-            if ext in VIDEO_NATIVE_EXT:
-                out = tmp_dir / f"video{ext}"
-                shutil.copyfile(src, out)
-                extra["metadata"] = "unstripped_ffmpeg_missing"
-                return out, "mp4", "video/mp4", extra
-            raise AssetPrepareError("ffmpeg_unavailable", f"{entry.key}: video {ext}")
-        out = tmp_dir / "video.mp4"
-        self.tools.transcode_video_mp4(src, out)
-        new_info = self.tools.probe(out) if self.tools.ffprobe else None
-        dur = (new_info.duration_ms if new_info else None) or (
-            info.duration_ms if info else None
-        )
+        # Транскод: crf 23 -> 28 -> 32(+downscale) пока не влезет в
+        # upload limit. Контент не обрезается (только scale).
+        attempts = [(23, None), (28, None), (32, 1920), (34, 1280)]
+        out = None
+        used = None
+        for crf, maxw in attempts:
+            cand = tmp_dir / f"video.c{crf}.mp4"
+            self.tools.transcode_video_mp4(
+                src, cand, crf=crf, max_width=maxw, fs_limit=fs_limit)
+            if cand.stat().st_size <= self.upload_limit:
+                out, used = cand, (crf, maxw)
+                break
+        if out is None:
+            raise AssetPrepareError("attachment_too_large", entry.key)
+        extra["crf"] = used[0]
+        if used[1]:
+            extra["max_width"] = used[1]
+        _assert_clean_av(out, self.tools)
+        dur = _verify_duration(out, self.tools,
+                               extra.get("duration_ms"), kind="video")
         if dur:
             extra["duration_ms"] = dur
         return out, "mp4", "video/mp4", extra
 
     def _prepare_html_entry(
-        self,
-        entry: C.AssetManifestEntry,
-        src: Path,
-        tmp_dir: Path,
+        self, entry: C.AssetManifestEntry, src: Path, tmp_dir: Path,
         cancel,
     ) -> tuple[Path, str, str, dict[str, Any]]:
         """HTML -> статический текст. Файл .html никогда не готовится
@@ -1488,46 +1923,52 @@ class AssetPipeline:
         elif kind in ("audio", "video") and _kind_of_ext(ext) not in ("", kind):
             kind = _kind_of_ext(ext) or kind
 
-        with tempfile.TemporaryDirectory(
-            prefix="qt2-asset-", dir=self.store.tmp_dir
-        ) as td:
+        src_size = src.stat().st_size
+        est = self._estimate_reservation(src_size)
+        # Резерв ДО конвертации: параллельные workers не переполнят
+        # volume; ffmpeg -fs ограничен той же оценкой.
+        with self.store.reservation(est) as res, \
+                tempfile.TemporaryDirectory(
+                    prefix="qt2-asset-", dir=self.store.tmp_dir) as td:
             tmp_dir = Path(td)
             try:
                 if cancel is not None and cancel():
                     raise AssetPrepareCancelled("cancelled")
                 with self._prepare_sem:
+                    fs_limit = self._fs_limit(est)
                     if kind == "image":
-                        out, out_ext, mime, extra = self._prepare_image_entry(
-                            entry, src, tmp_dir, cancel
-                        )
+                        out, out_ext, mime, extra = \
+                            self._prepare_image_entry(
+                                entry, src, tmp_dir, cancel)
                     elif kind == "audio":
-                        out, out_ext, mime, extra = self._prepare_audio_entry(
-                            entry, src, tmp_dir, cancel
-                        )
+                        out, out_ext, mime, extra = \
+                            self._prepare_audio_entry(
+                                entry, src, tmp_dir, cancel, fs_limit)
                     elif kind == "video":
-                        out, out_ext, mime, extra = self._prepare_video_entry(
-                            entry, src, tmp_dir, cancel
-                        )
+                        out, out_ext, mime, extra = \
+                            self._prepare_video_entry(
+                                entry, src, tmp_dir, cancel, fs_limit)
                     elif kind == "html":
-                        out, out_ext, mime, extra = self._prepare_html_entry(
-                            entry, src, tmp_dir, cancel
-                        )
+                        out, out_ext, mime, extra = \
+                            self._prepare_html_entry(
+                                entry, src, tmp_dir, cancel)
                     else:
                         raise AssetPrepareError(
-                            "unsupported_kind", f"{entry.key}:{kind}"
-                        )
-                    self._check_upload_limit(out.stat().st_size, entry.key)
+                            "unsupported_kind", f"{entry.key}:{kind}")
+                    self._check_upload_limit(
+                        out.stat().st_size, entry.key)
                     if out.stat().st_size > MAX_PREPARED_FILE_BYTES:
-                        raise AssetPrepareError("prepared_too_large", entry.key)
+                        raise AssetPrepareError(
+                            "prepared_too_large", entry.key)
                     stored = self.store.put_prepared(
-                        entry.key, out, ext=out_ext, mime=mime
-                    )
+                        entry.key, out, ext=out_ext, mime=mime,
+                        reservation=res)
             except AssetPrepareCancelled:
                 raise
             except AssetPrepareError as e:
                 logger.info(
-                    "quiz_v2 asset rejected key=%s reason=%s", entry.key, e.reason
-                )
+                    "quiz_v2 asset rejected key=%s reason=%s",
+                    entry.key, e.reason)
                 return replace(
                     entry,
                     status=C.AssetStatus.REJECTED,
@@ -1538,7 +1979,8 @@ class AssetPipeline:
                     },
                 )
             except Exception as e:  # Pillow/ffmpeg/OS — не роняем пакет
-                logger.warning("quiz_v2 asset error key=%s: %s", entry.key, e)
+                logger.warning("quiz_v2 asset error key=%s: %s",
+                               entry.key, e)
                 return replace(
                     entry,
                     status=C.AssetStatus.REJECTED,
@@ -1558,6 +2000,23 @@ class AssetPipeline:
             extra={**entry.extra, **extra},
         )
 
+    def ensure_entry(
+        self,
+        entry: C.AssetManifestEntry,
+        media_root: str | Path,
+        *,
+        cancel: Callable[[], bool] | None = None,
+    ) -> C.AssetManifestEntry:
+        """Regeneration (P0.5): вернуть entry как есть, если stored-файл
+        реально существует и размер совпадает; иначе — повторный
+        prepare (content-addressed: перезаписи чужих ревизий нет)."""
+        if entry.status is C.AssetStatus.STORED:
+            p = self.store.prepared_path(entry.storage_path)
+            if p is not None and (
+                    not entry.size or p.stat().st_size == entry.size):
+                return entry
+        return self.prepare_entry(entry, media_root, cancel=cancel)
+
     # -- package-level -----------------------------------------------------
     def prepare_manifest(
         self,
@@ -1566,7 +2025,8 @@ class AssetPipeline:
         *,
         cancel: Callable[[], bool] | None = None,
     ) -> list[C.AssetManifestEntry]:
-        return [self.prepare_entry(e, media_root, cancel=cancel) for e in entries]
+        return [self.prepare_entry(e, media_root, cancel=cancel)
+                for e in entries]
 
     def prepare_package(
         self,
@@ -1576,22 +2036,24 @@ class AssetPipeline:
         *,
         cancel: Callable[[], bool] | None = None,
     ) -> PreparedPackage:
-        """Полный prepare: manifest + композиции image+audio->MP4.
+        """Полный prepare: manifest + строгие композиции image+audio->MP4.
 
-        Подготовка выполняется заранее, до начала игры. Композиции
-        строятся только внутри одной фазы одного parallel_group —
-        будущие ответы/подсказки никогда не попадают в перематываемое
-        видео (контракт §6.4/§8.4).
+        Подготовка выполняется заранее, до начала игры. Композиция —
+        только для группы с РОВНО 1 image + 1 audio (неанимированная
+        картинка); все остальные элементы группы/фазы сохраняются как
+        native attachments (no silent media loss).
         """
         prepared = self.prepare_manifest(entries, media_root, cancel=cancel)
-        issues: list[C.CompatIssue] = []
         compositions: dict[str, PreparedAttachment] = {}
-        if self.compose_av and self.tools.ffmpeg:
-            compositions = self._prepare_compositions(ir, prepared, cancel=cancel)
+        comp_groups: dict[tuple[str, str, str], str] = {}
+        if self.compose_av and self.tools.av_available:
+            compositions, comp_groups = self._prepare_compositions(
+                ir, prepared, cancel=cancel)
         return PreparedPackage(
             entries=tuple(prepared),
             compositions=compositions,
-            issues=tuple(issues),
+            composition_groups=comp_groups,
+            issues=(),
         )
 
     def _prepare_compositions(
@@ -1600,20 +2062,21 @@ class AssetPipeline:
         entries: Sequence[C.AssetManifestEntry],
         *,
         cancel,
-    ) -> dict[str, PreparedAttachment]:
+    ) -> tuple[dict[str, PreparedAttachment],
+               dict[tuple[str, str, str], str]]:
         by_key = {e.key: e for e in entries}
         out: dict[str, PreparedAttachment] = {}
+        groups_map: dict[tuple[str, str, str], str] = {}
         for q in ir.iter_questions():
             for phase in q.phases:
-                # Группируем media-элементы фазы по parallel_group.
+                # Media-элементы фазы по parallel_group.
                 groups: dict[str, list[C.ContentItem]] = {}
                 order: list[str] = []
                 for item in phase.items:
-                    if (
-                        item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO)
-                        and item.parallel_group
-                        and item.asset_key
-                    ):
+                    if (item.parallel_group and item.asset_key
+                            and item.kind in (
+                                C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                                C.ItemKind.VIDEO)):
                         g = item.parallel_group
                         if g not in groups:
                             groups[g] = []
@@ -1621,45 +2084,56 @@ class AssetPipeline:
                         groups[g].append(item)
                 for g in order:
                     items = groups[g]
-                    kinds = {i.kind for i in items}
-                    if not ({C.ItemKind.IMAGE, C.ItemKind.AUDIO} <= kinds):
-                        continue  # только image+audio -> MP4
+                    media_items = [
+                        i for i in items
+                        if i.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                                      C.ItemKind.VIDEO)]
+                    images = [i for i in media_items
+                              if i.kind == C.ItemKind.IMAGE]
+                    audios = [i for i in media_items
+                              if i.kind == C.ItemKind.AUDIO]
+                    # Строгая совместимость: РОВНО 1 image + 1 audio,
+                    # без video и без лишних media — иначе fallback
+                    # на native attachments (ничего не теряется).
+                    if not (len(media_items) == 2
+                            and len(images) == 1 and len(audios) == 1):
+                        continue
+                    img_item, aud_item = images[0], audios[0]
                     ck = composition_key(q.question_key, phase.kind, g)
                     try:
-                        att = self._compose_group(ck, items, by_key, cancel=cancel)
+                        att = self._compose_group(
+                            ck, img_item, aud_item, by_key, cancel=cancel)
                     except AssetPrepareCancelled:
                         raise
                     except AssetPrepareError as e:
-                        logger.info("quiz_v2 av-compose rejected %s: %s", ck, e.reason)
+                        logger.info("quiz_v2 av-compose rejected %s: %s",
+                                    ck, e.reason)
                         continue
                     if att is not None:
                         out[ck] = att
-        return out
+                        groups_map[(q.question_key, phase.kind.value, g)] = ck
+        return out, groups_map
 
     def _compose_group(
-        self,
-        comp_key: str,
-        items: Sequence[C.ContentItem],
+        self, comp_key: str,
+        img_item: C.ContentItem,
+        aud_item: C.ContentItem,
         by_key: Mapping[str, C.AssetManifestEntry],
         *,
         cancel,
     ) -> PreparedAttachment | None:
-        """image+audio -> MP4. Берёт ПЕРВЫЕ image и audio элементами
-        группы (несколько картинок/аудио в одной группе — берём по
-        одному, остальные рендерятся отдельно; silent truncation
-        недопустим, поэтому не склеиваем несколько аудио)."""
-        img_item = next((i for i in items if i.kind == C.ItemKind.IMAGE), None)
-        aud_item = next((i for i in items if i.kind == C.ItemKind.AUDIO), None)
-        if img_item is None or aud_item is None:
-            return None
+        """image+audio -> MP4 для строго совместимой группы.
+
+        Анимированное изображение НЕ запекается статичным кадром —
+        возвращает None (native fallback)."""
         img_entry = by_key.get(img_item.asset_key or "")
         aud_entry = by_key.get(aud_item.asset_key or "")
-        if (
-            img_entry is None
-            or aud_entry is None
-            or img_entry.status is not C.AssetStatus.STORED
-            or aud_entry.status is not C.AssetStatus.STORED
-        ):
+        if (img_entry is None or aud_entry is None
+                or img_entry.status is not C.AssetStatus.STORED
+                or aud_entry.status is not C.AssetStatus.STORED):
+            return None
+        # Анимация -> не.compose (кадры потерялись бы).
+        if int(img_entry.extra.get("frames") or 1) > 1:
             return None
         img_path = self.store.prepared_path(img_entry.storage_path)
         aud_path = self.store.prepared_path(aud_entry.storage_path)
@@ -1669,23 +2143,28 @@ class AssetPipeline:
         duration_ms = aud_info.duration_ms if aud_info else None
         self._check_cancel(cancel)
         with tempfile.TemporaryDirectory(
-            prefix="qt2-av-", dir=self.store.tmp_dir
-        ) as td:
+                prefix="qt2-av-", dir=self.store.tmp_dir) as td:
             out = Path(td) / "av.mp4"
-            self.tools.compose_image_audio_mp4(img_path, aud_path, out)
+            fs_limit = self._fs_limit(
+                min(MAX_PREPARED_FILE_BYTES,
+                    self.store.effective_budget()))
+            self.tools.compose_image_audio_mp4(
+                img_path, aud_path, out, fs_limit=fs_limit)
             self._check_upload_limit(out.stat().st_size, comp_key)
             stored = self.store.put_prepared(
-                comp_key, out, ext="mp4", mime="video/mp4", size_hint=out.stat().st_size
-            )
+                comp_key, out, ext="mp4", mime="video/mp4",
+                size_hint=out.stat().st_size)
+        # Чистота метаданных + реальная длительность результата.
+        _assert_clean_av(stored["path"], self.tools)
+        dur = _verify_duration(
+            stored["path"], self.tools, duration_ms, kind="video")
         return PreparedAttachment(
-            asset_key=comp_key,
-            path=stored["path"],
+            asset_key=comp_key, path=stored["path"],
             filename=_safe_filename(comp_key, "av.mp4"),
-            mime="video/mp4",
-            size=stored["size"],
-            sha256=stored["sha256"],
-            kind="video",
-            duration_ms=duration_ms,
+            mime="video/mp4", size=stored["size"],
+            sha256=stored["sha256"], kind="video",
+            duration_ms=dur or duration_ms,
+            member_keys=(img_item.asset_key or "", aud_item.asset_key or ""),
         )
 
     @staticmethod
@@ -1710,6 +2189,9 @@ def prepare_for_discord(
     """
     store = AssetStore(store_root, budget_bytes=budget_bytes)
     pipeline = AssetPipeline(store, upload_limit=upload_limit)
-    prepared = pipeline.prepare_manifest(entries, media_root, cancel=cancel)
-    resolver = AssetResolver(store, prepared, upload_limit=upload_limit)
+    prepared = pipeline.prepare_manifest(entries, media_root,
+                                         cancel=cancel)
+    resolver = AssetResolver(store, prepared,
+                             upload_limit=upload_limit,
+                             tools=pipeline.tools)
     return prepared, resolver
