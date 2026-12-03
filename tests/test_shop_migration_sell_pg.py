@@ -322,10 +322,27 @@ async def test_metadata_migration_ambiguous_sources_skipped(
 # ------------------------------------------------------------- sell
 
 async def _mk_sell_op(env, price=1000, payload=None, item_id="tag_x"):
+    """Sell-операция с автоматической подстановкой ownership iid.
+
+    Recovery требует доказанной идентичности экземпляра — iid
+    берётся из фактической записи инвентаря (как делает live
+    sell_item). Явный payload дополняется, не заменяется.
+    """
     op_id = purchase_ops_store.new_op_id()
+    p = dict(payload or {})
+    cos = dict(p.get("cosmetic") or {})
+    cos.setdefault("item_id", item_id)
+    if not cos.get("iid"):
+        for c in env["inv"].get_player_inventory(G, U):
+            if c.item_id == item_id:
+                cos["iid"] = c.iid
+                break
+    p["cosmetic"] = cos
+    if "item_iid" not in p:
+        p["item_iid"] = cos.get("iid") or ""
     await purchase_ops_store.create(
         op_id, G, U, "sell", item_id, price,
-        payload=payload or {"cosmetic": {"item_id": item_id}},
+        payload=p,
     )
     return op_id
 
@@ -384,10 +401,17 @@ async def test_sell_recovery_no_double_credit(env):
             ON CONFLICT (guild_id, user_id) DO UPDATE SET balance=0
             """, G, U)
     op_id = purchase_ops_store.new_op_id()
+    # iid ЭКЗЕМПЛЯРА — как в live sell_item: recovery удаляет
+    # только доказанную ownership generation.
+    _iid = next(
+        c.iid for c in env["inv"].get_player_inventory(G, U)
+        if c.item_id == "tag_y"
+    )
     await purchase_ops_store.create(
         op_id, G, U, "sell", "tag_y", 500,
         payload={"credited": 500,
-                 "cosmetic": {"item_id": "tag_y"}},
+                 "item_iid": _iid,
+                 "cosmetic": {"item_id": "tag_y", "iid": _iid}},
     )
     # Имитируем: credit уже прошёл — authoritative доказательство
     # это грант sellop:{op_id} (payload.credited — лишь маркер,
@@ -811,9 +835,11 @@ async def test_sell_partial_credit_no_subtract(env):
     op = await purchase_ops_store.get(op_id)
     assert op["status"] == "charged"
     assert op["payload"].get("refund_pending") == 700
-    # sell_credit_settled — прогресс ТОП-АПОВ; базовый грант
-    # sellop:{op} зафиксировал фактические 300 отдельной строкой.
-    assert op["payload"].get("sell_credit_settled") == 0
+    # sell_credit_settled — СУММА ФАКТИЧЕСКИ committed грантов
+    # (sellop-база 300 + топ-апы 0): authoritative math, а не
+    # счётчик payload. Базовый грант sellop:{op} записал
+    # фактические 300 отдельной строкой match_coin_grants.
+    assert op["payload"].get("sell_credit_settled") == 300
     # 300 зачислены и НЕ вычтены обратно — баланс у cap.
     assert await user_balance_store.get_balance(G, U) == MAX_BALANCE
     assert _has_item(env, "tag_pc")
@@ -1088,3 +1114,306 @@ async def test_sell_recovery_role_no_bot_stays_charged(env):
     assert (await purchase_ops_store.get(op_id))["status"] == "charged"
     assert _has_item(env, "role_item")
 
+
+
+
+
+# --------------------------- round-3: financial invariant closure
+
+from services import collection_service as cs_mod  # noqa: E402
+
+
+async def _grant_sum(env, op_id):
+    """Σ ФАКТИЧЕСКИ committed sell-грантов из PG-ledger.
+
+    sellop:{op} (база) + sellopp:{op}:{n} (топ-апы) — authoritative
+    доказательство выплаты; payload-счётчики доказательством
+    не являются.
+    """
+    async with env["pool"].acquire() as conn:
+        return int(await conn.fetchval(
+            "SELECT COALESCE(SUM(amount),0) FROM match_coin_grants "
+            "WHERE guild_id=$1 AND user_id=$2 AND "
+            "(match_id=$3 OR match_id LIKE $4)",
+            G, U, f"sellop:{op_id}", f"sellopp:{op_id}:%",
+        ) or 0)
+
+
+@pytest.mark.asyncio
+async def test_r3_partial_sell_credit_200_of_500(env):
+    """P0.1: первая выплата 200 из 500 (headroom 200), recovery
+    доводит РОВНО до 500 — предмет удаляется только после
+    полной выплаты."""
+    from config import MAX_BALANCE
+    _add_item(env, "tag_r1")
+    await _reset_balance(env, MAX_BALANCE - 200)
+    op_id = await _mk_sell_op(
+        env, price=500, item_id="tag_r1", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "charged"
+    op = await purchase_ops_store.get(op_id)
+    assert op["payload"].get("refund_pending") == 300
+    assert await _grant_sum(env, op_id) == 200
+    assert _has_item(env, "tag_r1")
+
+    await _reset_balance(env, 0)
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "done"
+    assert await _grant_sum(env, op_id) == 500
+    # Баланс = только пост-reset гранты (300 топ-ап); первые 200
+    # были «стёрты» сбросом — committed ledger хранит все 500.
+    assert await user_balance_store.get_balance(G, U) == 300
+    assert not _has_item(env, "tag_r1")
+
+
+@pytest.mark.asyncio
+async def test_r3_multiple_partial_topups(env):
+    """P0.1/P1: долг гасится НЕСКОЛЬКИМИ топ-апами по мере
+    освобождения баланса — каждый занятый суффикс из ledger,
+    двойных грантов нет, итог ровно price."""
+    from config import MAX_BALANCE
+    _add_item(env, "tag_r2")
+    await _reset_balance(env, MAX_BALANCE - 200)
+    op_id = await _mk_sell_op(
+        env, price=500, item_id="tag_r2", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    # Проход 1: база 200, топ-апы 0 (cap).
+    op = await purchase_ops_store.get(op_id)
+    await svc._recover_sell_op(op)
+    assert await _grant_sum(env, op_id) == 200
+
+    # Проход 2: headroom 100 → один топ-ап на 100.
+    await _reset_balance(env, MAX_BALANCE - 100)
+    op = await purchase_ops_store.get(op_id)
+    await svc._recover_sell_op(op)
+    assert await _grant_sum(env, op_id) == 300
+    op = await purchase_ops_store.get(op_id)
+    assert op["payload"].get("refund_pending") == 200
+    assert _has_item(env, "tag_r2")
+
+    # Проход 3: баланс 0 → остаток 200, done.
+    await _reset_balance(env, 0)
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    assert await _grant_sum(env, op_id) == 500
+    assert not _has_item(env, "tag_r2")
+    # Все grant-ключи уникальны — повторного использования
+    # суффикса (двойной выплаты) не было.
+    async with env["pool"].acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT match_id, amount FROM match_coin_grants "
+            "WHERE guild_id=$1 AND user_id=$2 AND "
+            "(match_id=$3 OR match_id LIKE $4) ORDER BY match_id",
+            G, U, f"sellop:{op_id}", f"sellopp:{op_id}:%",
+        )
+    assert sum(r["amount"] for r in rows) == 500
+    assert len({r["match_id"] for r in rows}) == len(rows)
+
+
+@pytest.mark.asyncio
+async def test_r3_crash_between_grant_and_debt_marker(env):
+    """P0.1: sellopp-грант закоммичен, а payload-маркер долга
+    потерян — settle выбирает СЛЕДУЮЩИЙ свободный суффикс по
+    фактическому ledger и не платит дважды."""
+    _add_item(env, "tag_r3")
+    await _reset_balance(env, 0)
+    op_id = await _mk_sell_op(
+        env, price=500, item_id="tag_r3", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    # «Крэш»: топ-ап грант закоммичен, refund_pending НЕ записан.
+    credited = await user_balance_store.add_balance_once(
+        G, U, 300, f"sellopp:{op_id}:1")
+    assert credited == 300
+
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    # База покрыла ТОЛЬКО остаток 200 — итог ровно 500.
+    assert await _grant_sum(env, op_id) == 500
+    assert await user_balance_store.get_balance(G, U) == 500
+    assert not _has_item(env, "tag_r3")
+    # Ключ sellopp:{op}:1 не переиспользован для другой суммы.
+    async with env["pool"].acquire() as conn:
+        amt = await conn.fetchval(
+            "SELECT amount FROM match_coin_grants "
+            "WHERE match_id=$1 AND user_id=$2",
+            f"sellopp:{op_id}:1", U)
+    assert amt == 300
+
+
+@pytest.mark.asyncio
+async def test_r3_stale_debt_sweep_after_terminal(env):
+    """P0.3: устаревший debt-snapshot после done — sweep НЕ
+    начисляет: терминальная операция пропускается под lock."""
+    _add_item(env, "tag_r4")
+    await _reset_balance(env, 0)
+    op_id = await _mk_sell_op(
+        env, price=400, item_id="tag_r4", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    bal = await user_balance_store.get_balance(G, U)
+    assert bal == 400
+
+    # «Протухший» долг в payload: with_refund_debt выберет op,
+    # но fresh status=done → skip без начислений.
+    await purchase_ops_store.merge_payload(
+        op_id, {"refund_pending": 400})
+    await svc.settle_refund_debts()
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "done"
+    assert await _grant_sum(env, op_id) == 400
+    assert await user_balance_store.get_balance(G, U) == bal
+
+
+@pytest.mark.asyncio
+async def test_r3_concurrent_recovery_vs_debt_sweeper(env):
+    """P0.3: _recover_sell_op vs settle_refund_debts — общий
+    user lock + CAS: одна серия грантов, done один раз."""
+    import asyncio
+    from config import MAX_BALANCE
+    _add_item(env, "tag_r5")
+    await _reset_balance(env, MAX_BALANCE - 200)
+    op_id = await _mk_sell_op(
+        env, price=500, item_id="tag_r5", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+    # Фиксируем долг 300, чтобы у sweep была работа.
+    op = await purchase_ops_store.get(op_id)
+    await svc._recover_sell_op(op)
+    assert (await purchase_ops_store.get(op_id))[
+        "payload"].get("refund_pending") == 300
+    await _reset_balance(env, 0)
+
+    op = await purchase_ops_store.get(op_id)
+    await asyncio.gather(
+        svc._recover_sell_op(op),
+        svc.settle_refund_debts(),
+    )
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "done"
+    assert await _grant_sum(env, op_id) == 500
+    # Пост-reset баланс = только досчитанный топ-ап (300);
+    # committed ledger суммарно = 500.
+    assert await user_balance_store.get_balance(G, U) == 300
+    assert not _has_item(env, "tag_r5")
+
+
+@pytest.mark.asyncio
+async def test_r3_reacquired_same_item_id_not_removed(env):
+    """P0.4: recovery удаляет ТОЛЬКО доказанный экземпляр (iid).
+    Повторно приобретённый предмет с тем же item_id (другой iid)
+    НЕ трогается, двойной выплаты нет."""
+    from models.shop_item import PlayerCosmetic
+    _add_item(env, "tag_r6")
+    await _reset_balance(env, 0)
+    iid_x = next(
+        c.iid for c in env["inv"].get_player_inventory(G, U)
+        if c.item_id == "tag_r6")
+    op_id = await _mk_sell_op(
+        env, price=400, item_id="tag_r6", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    # Крэш-сценарий: кредит прошёл, старый экземпляр удалён,
+    # done потерян; игрок успел приобрести НОВЫЙ экземпляр.
+    await user_balance_store.add_balance_once(
+        G, U, 400, f"sellop:{op_id}")
+    env["inv"].remove_cosmetic(G, U, "tag_r6", iid=iid_x)
+    env["inv"].add_cosmetic(PlayerCosmetic(
+        guild_id=G, user_id=U, item_id="tag_r6"))
+    recs = env["inv"].get_player_inventory(G, U)
+    new_cos = next(c for c in recs if c.item_id == "tag_r6")
+    assert new_cos.iid and new_cos.iid != iid_x
+
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    recs = env["inv"].get_player_inventory(G, U)
+    assert [c.iid for c in recs if c.item_id == "tag_r6"] == [
+        new_cos.iid]
+    assert await _grant_sum(env, op_id) == 400
+    assert await user_balance_store.get_balance(G, U) == 400
+
+
+@pytest.mark.asyncio
+async def test_r3_debt_lifetime_beyond_attempt_cap(env):
+    """P1: лимит попыток — за один sweep, НЕ за жизнь долга.
+    >10 неудачных попыток не списывают обязательство: при
+    освобождении баланса долг гасится полностью."""
+    from config import MAX_BALANCE
+    _add_item(env, "tag_r7")
+    await _reset_balance(env, MAX_BALANCE)
+    op_id = await _mk_sell_op(
+        env, price=300, item_id="tag_r7", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    # 12 проходов settle: прогресса нет (cap), но долг живёт —
+    # attempts считает попытки, не «срок жизни» обязательства.
+    for _ in range(12):
+        op = await purchase_ops_store.get(op_id)
+        await cs_mod.settle_sell_credit(op)
+    op = await purchase_ops_store.get(op_id)
+    assert int(op["payload"].get("sell_credit_attempts") or 0) > 10
+    assert op["payload"].get("refund_pending") == 300
+    assert await _grant_sum(env, op_id) == 0
+
+    await _reset_balance(env, 0)
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "done"
+    assert await _grant_sum(env, op_id) == 300
+    assert await user_balance_store.get_balance(G, U) == 300
+    assert not _has_item(env, "tag_r7")
+
+
+@pytest.mark.asyncio
+async def test_r3_no_financial_fallback_without_pg(env, monkeypatch):
+    """P1: PG-ledger недоступен (JSON-режим баланса) — settle
+    fail-closed: НОЛЬ грантов, долг не считается погашенным,
+    не-durable add_balance_once не вызывается."""
+    _add_item(env, "tag_r8")
+    await _reset_balance(env, 0)
+    op_id = await _mk_sell_op(
+        env, price=400, item_id="tag_r8", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    monkeypatch.setattr(user_balance_store, "_use_db", False)
+    op = await purchase_ops_store.get(op_id)
+    remaining = await cs_mod.settle_sell_credit(op)
+    assert remaining == 400
+    async with env["pool"].acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM match_coin_grants "
+            "WHERE match_id LIKE $1", f"%{op_id}%")
+    assert n == 0  # ни одного гранта — включая JSON-fallback
+    op = await purchase_ops_store.get(op_id)
+    # Долг не «погашен» записью: settle завершился до transition.
+    assert op["payload"].get("refund_pending") is None
+    assert op["status"] == "charged"
+
+
+@pytest.mark.asyncio
+async def test_r3_corrupt_inventory_recovery_stays_charged(env):
+    """P0.3: повреждённый инвентарь — НЕ доказанное «пустое»
+    состояние: recovery не удаляет и не завершает — op
+    остаётся charged до восстановления файла."""
+    _add_item(env, "tag_r9")
+    await _reset_balance(env, 0)
+    op_id = await _mk_sell_op(
+        env, price=400, item_id="tag_r9", payload={"ready": True})
+    await purchase_ops_store.set_status(op_id, "charged")
+
+    # Портим durable-файл инвентаря и перечитываем.
+    import storage.shop_store as ss_mod
+    ss_mod.INVENTORY_FILE.write_text("{corrupt", encoding="utf-8")
+    env["inv"].load()
+    assert env["inv"].corrupt is True
+
+    op = await purchase_ops_store.get(op_id)
+    assert await svc._recover_sell_op(op) == "charged"
+    op = await purchase_ops_store.get(op_id)
+    assert op["status"] == "charged"
+    # Инвентарь остался «неизвестным» — ничего не доказано.
+    assert env["inv"].corrupt is True

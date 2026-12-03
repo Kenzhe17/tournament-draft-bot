@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
@@ -114,35 +115,89 @@ async def _grant_item(
     user_id: int,
     item: ShopItem,
     guild: discord.Guild | None,
-) -> tuple[bool, str]:
-    """Выдать один предмет. Возвращает (успех, деталь ошибки)."""
+) -> tuple[bool, str, str]:
+    """Выдать один предмет. Возвращает (успех, деталь, outcome).
+
+    outcome — tri-state записи инвентаря (WRITE_COMMITTED /
+    WRITE_NOT_COMMITTED / WRITE_UNKNOWN / "" для role-only
+    результата). ``ok=True`` — только при подтверждённой
+    durable-мутации ИЛИ доказанном уже существующем предмете.
+
+    Неопределённый исход (Discord-ответ потерян, запись unknown)
+    возвращает ok=False с outcome=WRITE_UNKNOWN либо
+    why="role_state_unknown" — вызывающий код ОБЯЗАН идти в
+    reconciliation/recovery, а не в refund: выданное могло
+    фактически произойти.
+    """
     from services.collection_policy import item_allowed
+    from storage.shop_store import (
+        WRITE_COMMITTED, WRITE_NOT_COMMITTED, WRITE_UNKNOWN,
+    )
     if not item_allowed(item):
-        return False, "предмет недоступен"
+        return False, "предмет недоступен", ""
     if item.item_type == "role":
         if not item.role_id or guild is None:
-            return False, "нет role_id/guild"
+            return False, "нет role_id/guild", ""
         from utils.role_manager import apply_role
-        member = guild.get_member(user_id)
-        if member is None:
-            try:
-                member = await guild.fetch_member(user_id)
-            except Exception:
-                member = None
         success = await apply_role(guild, user_id, item.role_id)
         if not success:
-            return False, "не удалось назначить роль"
-        inventory_store.add_cosmetic(PlayerCosmetic(
+            # apply_role=False неоднозначен: discord.HTTPException
+            # мог прийти ПОСЛЕ фактического назначения. Проверяем
+            # фактическое состояние роли — назначена → идём дальше
+            # к записи инвентаря; неизвестно → uncertain.
+            try:
+                member = await guild.fetch_member(user_id)
+                role = guild.get_role(int(item.role_id))
+                if (
+                    member is not None and role is not None
+                    and any(r.id == role.id for r in member.roles)
+                ):
+                    success = True
+            except Exception:  # noqa: BLE001
+                return False, "role_state_unknown", WRITE_UNKNOWN
+        if not success:
+            return False, "не удалось назначить роль", ""
+        res = inventory_store.add_cosmetic(PlayerCosmetic(
             guild_id=guild_id, user_id=user_id,
             item_id=item.id, equipped=True,
         ))
-        return True, ""
+        if res == WRITE_COMMITTED:
+            return True, "", WRITE_COMMITTED
+        # Запись не подтверждена: проверяем факт — запись могла
+        # уже существовать (повторная выдача) либо unknown-write
+        # реально закоммитился.
+        if any(
+            c.item_id == item.id
+            for c in inventory_store.get_player_inventory(
+                guild_id, user_id
+            )
+        ):
+            return True, "", WRITE_COMMITTED
+        if res == WRITE_UNKNOWN:
+            return False, "grant_uncertain", WRITE_UNKNOWN
+        # not_committed: роль назначена, записи нет — это
+        # восстанавливаемый исход (recovery довыдаст запись
+        # идемпотентно), а НЕ случай для refund: удаление роли
+        # best-effort могло бы не подтвердиться → роль + refund
+        # одновременно. Возвращаем uncertain-семантику.
+        return False, "grant_incomplete_retry", WRITE_UNKNOWN
 
-    ok = inventory_store.add_cosmetic(PlayerCosmetic(
+    res = inventory_store.add_cosmetic(PlayerCosmetic(
         guild_id=guild_id, user_id=user_id,
         item_id=item.id, equipped=False,
     ))
-    return ok, "" if ok else "уже есть"
+    if res == WRITE_COMMITTED:
+        return True, "", WRITE_COMMITTED
+    if any(
+        c.item_id == item.id
+        for c in inventory_store.get_player_inventory(
+            guild_id, user_id
+        )
+    ):
+        return True, "", WRITE_COMMITTED
+    if res == WRITE_UNKNOWN:
+        return False, "grant_uncertain", WRITE_UNKNOWN
+    return False, "inventory_write_failed", WRITE_NOT_COMMITTED
 
 
 async def _refund_once(
@@ -176,9 +231,11 @@ async def _record_refund(
     refund_done=True — маркер для recovery: операция перешла в
     refund-ветку, повторная выдача запрещена даже если set_status
     частично не дошёл (payload мёржится атомарно с статусом).
+    CAS: только pending→refunded — ушедший вперёд статус
+    (done/review) не перезаписывается.
     """
-    await purchase_ops_store.set_status(
-        op_id, "refunded",
+    await purchase_ops_store.transition(
+        op_id, PENDING_STATUSES, "refunded",
         payload={
             "refund_base": res.get("credited", 0),
             "refund_pending": res.get("pending", 0),
@@ -386,16 +443,32 @@ async def purchase(
             )
 
         # Выдача. При ошибке — компенсируем ТОЛЬКО выданное этой
-        # операцией и возвращаем деньги идемпотентно.
+        # операцией и возвращаем деньги идемпотентно. Неопределённый
+        # исход (unknown write, потерянный Discord-ответ, роль
+        # назначена без подтверждённой записи) — БЕЗ refund/revoke:
+        # op → unknown, recovery разрешит по фактическому состоянию.
         granted: list[str] = []
         try:
             for comp in components:
-                ok, why = await _grant_item(
+                ok, why, _wout = await _grant_item(
                     guild_id, user_id, comp, guild
                 )
                 if not ok:
+                    if why in _GRANT_UNCERTAIN_WHY:
+                        raise GrantUncertain(why or "grant uncertain")
                     raise RuntimeError(why or "grant failed")
                 granted.append(comp.id)
+        except GrantUncertain as exc:
+            await purchase_ops_store.transition(
+                op_id, ("charged", "unknown"), "unknown",
+                payload={"grant_uncertain": str(exc)[:200]},
+            )
+            return PurchaseResult(
+                True,
+                "Выдача проверяется — операция завершится "
+                "автоматически, повторно оплачивать не нужно.",
+                item=item, rep_price=rep_price,
+            )
         except Exception as exc:
             for comp_id in granted:
                 try:
@@ -503,7 +576,7 @@ async def open_case_safe(
 
     При краше между charge и завершением recover_pending
     вернёт монеты."""
-    from storage.case_store import case_store
+    from storage.case_store import ItemGrantUncertain, case_store
 
     async with await _user_lock(guild_id, user_id):
         case = case_store.get_case(case_id)
@@ -562,6 +635,17 @@ async def open_case_safe(
                     "результат будет доставлен автоматически."
                 ),
             }
+        except ItemGrantUncertain:
+            # Запись предмета могла закоммититься: не сообщаем
+            # успех и не возвращаем деньги — recovery по
+            # case_reward проверит фактическое владение.
+            return {
+                "type": "pending",
+                "value": (
+                    "Операция открытия кейса сохраняется — "
+                    "результат будет доставлен автоматически."
+                ),
+            }
         except Exception as exc:
             res = await _refund_op(op_id, guild_id, user_id, case.price)
             return {
@@ -597,6 +681,27 @@ class RewardPersistUncertain(Exception):
     def __init__(self, op_id: str):
         super().__init__(f"case_reward persist unconfirmed op={op_id}")
         self.op_id = op_id
+
+
+# Детали ошибок _grant_item, означающие НЕОПРЕДЕЛЁННЫЙ исход
+# выдачи: часть цепочки (Discord-роль, inventory write) могла
+# фактически выполниться — refund/revoke запрещены до
+# reconciliation.
+_GRANT_UNCERTAIN_WHY = frozenset({
+    "role_state_unknown",
+    "grant_incomplete_retry",
+    "grant_uncertain",
+})
+
+
+class GrantUncertain(Exception):
+    """Исход выдачи предмета НЕИЗВЕСТЕН.
+
+    Выданное могло фактически произойти (unknown write, роль
+    назначена при потерянном ответе) — автоматический refund
+    или revoke создал бы рассинхрон «деньги + предмет».
+    Операция переводится в unknown, recovery доводит
+    идемпотентно по фактическому состоянию."""
 
 
 async def _recover_purchase_op(op: dict, bot) -> str:
@@ -651,16 +756,21 @@ async def _recover_purchase_op(op: dict, bot) -> str:
             return await _mark_review(
                 op, "component_not_in_catalog:" + ",".join(unknown_comps[:5])
             )
-        # Довыдать недостающие компоненты (идемпотентно)
+        # Довыдать недостающие компоненты (идемпотентно).
+        # Неопределённый исход выдачи (unknown write, роль при
+        # потерянном ответе) — НЕ revoke/refund: запись могла
+        # закоммититься; op остаётся charged до следующего sweep.
         granted_now: list[str] = []
         try:
             for cid in missing:
                 comp = shop_store.get_item(cid)
                 if comp is None:
                     continue
-                ok, _ = await _grant_item(gid, uid, comp, guild)
+                ok, why, _wout = await _grant_item(gid, uid, comp, guild)
                 if ok:
                     granted_now.append(cid)
+                elif why in _GRANT_UNCERTAIN_WHY:
+                    return "charged"
         except Exception:
             logger.exception("recovery grant failed op=%s", op["op_id"])
             for cid in granted_now:
@@ -822,8 +932,11 @@ async def _recover_sell_op(op: dict, bot=None) -> str:
         # Продажа подтверждена (ready/charged): сначала досчитать
         # возможный долг частичной выплаты, затем — только при
         # ПОЛНОМ кредите — снимать роль и удалять предмет.
-        from services.collection_service import settle_sell_credit
-        debt = await settle_sell_credit(op)
+        # _user_lock уже захвачен — locked-вариант settle.
+        from services.collection_service import (
+            _settle_sell_credit_locked,
+        )
+        debt = await _settle_sell_credit_locked(op)
         if debt > 0:
             logger.warning(
                 "sell op %s: credit debt %s/%s remains — stays charged",
@@ -878,20 +991,64 @@ async def _recover_sell_op(op: dict, bot=None) -> str:
                     "stays charged", role_id, role_state, op_id)
                 return "charged"
 
-        # Удалить предмет, если он ещё в инвентаре — и ПОДТВЕРДИТЬ
-        # фактическое отсутствие перед done: без подтверждения op
-        # остаётся charged и будет повторён следующим sweep'ом.
+        # Удалить КОНКРЕТНЫЙ экземпляр предмета — только при
+        # доказанной идентичности (iid из payload). Legacy-оп
+        # без iid не может доказать, какой именно экземпляр
+        # продан: автоматическое удаление любого предмета с тем
+        # же item_id могло бы уничтожить повторно приобретённый —
+        # консервативно manual review.
         item_id = op.get("item_id")
         if item_id:
+            from storage.shop_store import (
+                WRITE_NOT_COMMITTED,
+            )
+            if inventory_store.corrupt:
+                # Нечитаемый инвентарь — НЕ «пустое доказанное
+                # состояние»: удалять/завершать нельзя.
+                logger.error(
+                    "sell recovery: inventory corrupt op=%s — "
+                    "stays charged", op_id)
+                return "charged"
+            payload_cos = payload.get("cosmetic") or {}
+            item_iid = (
+                payload.get("item_iid")
+                or payload_cos.get("iid")
+                or ""
+            )
+            if not item_iid:
+                return await _mark_review(
+                    op, "sell_item_identity_unknown"
+                )
             try:
                 cosmetics = inventory_store.get_player_inventory(gid, uid)
-                if any(c.item_id == item_id for c in cosmetics):
-                    inventory_store.remove_cosmetic(gid, uid, item_id)
+                ours = [
+                    c for c in cosmetics
+                    if c.item_id == item_id and c.iid == item_iid
+                ]
+                if ours:
+                    outcome = inventory_store.remove_cosmetic(
+                        gid, uid, item_id, iid=item_iid
+                    )
+                    if outcome == WRITE_NOT_COMMITTED:
+                        # Запись доказанно не выполнена — повторим.
+                        return "charged"
+                # committed/unknown либо экземпляр уже отсутствует:
+                # проверяем ФАКТ по свежему чтению (unknown-write
+                # мог закоммититься — get_player_inventory
+                # подхватывает изменившийся файл).
+                if inventory_store.corrupt:
+                    return "charged"
                 cosmetics = inventory_store.get_player_inventory(gid, uid)
-                if any(c.item_id == item_id for c in cosmetics):
+                if inventory_store.corrupt:
+                    return "charged"
+                if any(
+                    c.item_id == item_id and c.iid == item_iid
+                    for c in cosmetics
+                ):
                     logger.error(
-                        "sell recovery: item %s still in inventory "
-                        "op=%s — stays charged", item_id, op_id)
+                        "sell recovery: item %s (iid=%s) still in "
+                        "inventory op=%s — stays charged",
+                        item_id, item_iid, op_id)
                     return "charged"
             except Exception:  # noqa: BLE001
                 logger.exception("sell recovery: remove item failed %s", op_id)
@@ -912,23 +1069,27 @@ def case_grant_key(op_id: str, suffix: str = "") -> str:
     return f"caseop:{op_id}{suffix}"
 
 
-async def _complete_case_reward(op: dict, desc: dict) -> bool:
+async def _complete_case_reward(op: dict, desc: dict) -> str:
     """Идемпотентно довести сохранённую награду кейса до конца.
 
-    Возвращает True при успехе. Гранты используют тот же ключ,
-    что и исходная выдача — повторный вызов после потерянного
-    ответа не дублирует начисление.
+    Возвращает WriteOutcome ("committed"/"not_committed"/
+    "unknown"): unknown — запись могла закоммититься, вызывающий
+    НЕ должен делать refund — op остаётся charged до retry.
+    Гранты используют тот же ключ, что и исходная выдача —
+    повторный вызов после потерянного ответа не дублирует
+    начисление.
     """
+    from storage.shop_store import WRITE_COMMITTED
     from storage.user_balance_store import user_balance_store
 
     gid, uid = op["guild_id"], op["user_id"]
     kind = desc.get("kind")
     if kind == "nothing":
-        return True
+        return WRITE_COMMITTED
     if kind == "coins":
         amount = int(desc.get("amount") or 0)
         if amount <= 0:
-            return True
+            return WRITE_COMMITTED
         # Полный ключ из desc (новые операции) либо сборка из
         # key_suffix (операции, сохранённые до введения gkey).
         grant_key = desc.get("gkey") or case_grant_key(
@@ -937,26 +1098,26 @@ async def _complete_case_reward(op: dict, desc: dict) -> bool:
         await user_balance_store.add_balance_once(
             gid, uid, amount, grant_key
         )
-        return True
+        return WRITE_COMMITTED
     if kind == "item":
         item_id = desc.get("item_id")
         if not item_id:
-            return False
+            return "not_committed"
         if item_id in owned_item_ids(gid, uid):
-            return True
+            return WRITE_COMMITTED
         item = shop_store.get_item(item_id)
         if item is None:
-            return False
+            return "not_committed"
         from services.collection_policy import item_allowed
         if not item_allowed(item):
             # Награда выведена из каталога — выдача невозможна,
             # операция безопасно вернётся в refund.
-            return False
+            return "not_committed"
         from models.shop_item import PlayerCosmetic
         return inventory_store.add_cosmetic(PlayerCosmetic(
             guild_id=gid, user_id=uid, item_id=item_id, equipped=False,
         ))
-    return False
+    return "not_committed"
 
 
 async def _recover_case_op(op: dict) -> str:
@@ -992,19 +1153,23 @@ async def _recover_case_op_inner(op: dict) -> str:
     reward = payload.get("case_reward")
     if isinstance(reward, dict) and reward.get("kind"):
         try:
-            ok = await _complete_case_reward(op, reward)
+            outcome = await _complete_case_reward(op, reward)
         except Exception:
             # Неопределённый исход гранта (ответ PG мог потеряться
             # после COMMIT) — НЕ возвращаем деньги: остаёмся
             # charged, recovery повторит идемпотентную выдачу.
             logger.exception("case reward completion failed op=%s", op["op_id"])
             return "charged"
-        if ok:
+        if outcome == "committed":
             await purchase_ops_store.set_status(
                 op["op_id"], "done",
                 payload={"result": "recovered_reward"},
             )
             return "done"
+        if outcome == "unknown":
+            # Запись могла закоммититься — refund НЕ безопасен:
+            # остаёмся charged, следующий sweep проверит факт.
+            return "charged"
         # kind не поддержан/награда невозможна — выдачи не было,
         # безопасный refund обеих валют.
     res = await _refund_once(gid, uid, op["price"], op["op_id"])
@@ -1223,37 +1388,90 @@ async def settle_refund_debts(page_size: int = 200) -> int:
                         # до явного разрешения владельца.
                         continue
                     kind = op.get("kind")
+                    gid = int(op["guild_id"])
+                    uid = int(op["user_id"])
+                    payload0 = op.get("payload") or {}
+                    # Общий locking contract для ВСЕХ settlement-
+                    # entrypoints: locks в стабильном порядке
+                    # (gift — обе стороны), затем authoritative
+                    # re-read — snapshot из with_refund_debt мог
+                    # устареть, пока мы ждали lock.
+                    users = {uid}
                     if kind == "gift":
-                        # giftref/giftrefp-контракт — shopref
-                        # здесь был бы двойным возвратом.
-                        from services.collection_service import (
-                            settle_gift_refund,
+                        users |= {
+                            int(u) for u in (
+                                payload0.get("from_user"),
+                                payload0.get("to_user"),
+                            ) if u
+                        }
+                    locks = [
+                        await _user_lock(gid, u) for u in sorted(users)
+                    ]
+                    async with AsyncExitStack() as stack:
+                        for lock in locks:
+                            await stack.enter_async_context(lock)
+                        fresh = await purchase_ops_store.get(
+                            op["op_id"]
                         )
-                        remaining = await settle_gift_refund(op)
-                    elif kind == "sell":
-                        # refund_pending у sell = долг начисления
-                        # выручки — sellop/sellopp-контракт.
-                        from services.collection_service import (
-                            settle_sell_credit,
-                        )
-                        remaining = await settle_sell_credit(op)
-                    else:
-                        remaining = await purchase_ops_store.settle_pending_refund(op)
-                    if (
-                        remaining <= 0
-                        and op.get("status") == "unknown"
-                        and kind != "sell"
-                    ):
-                        # sell: долг — это недоплата ВЫРУЧКИ, а не
-                        # возврат покупателю. После обнуления долга
-                        # op должен вернуться в _recover_sell_op и
-                        # дойти до done (удаление предмета), а не
-                        # закрыться refunded с предметом в инвентаре.
-                        await purchase_ops_store.set_status(
-                            op["op_id"], "refunded",
-                            payload={"refund_done": True},
-                        )
-                    settled += 1
+                        if fresh is None:
+                            continue
+                        if fresh.get("kind") != kind:
+                            continue
+                        if fresh.get("status") in (
+                            "done", "failed", "review",
+                        ):
+                            # Stale debt snapshot: терминальная
+                            # операция не получает начислений.
+                            continue
+                        if (
+                            fresh.get("status") == "refunded"
+                            and kind in ("sell", "gift")
+                        ):
+                            # У sell/gift "refunded" — терминал их
+                            # контрактов; у generic-операций долг
+                            # (rep_pending/refund_pending) ещё может
+                            # быть непогашенным и досчитывается.
+                            continue
+                        if kind == "gift":
+                            # giftref/giftrefp-контракт — shopref
+                            # здесь был бы двойным возвратом.
+                            from services.collection_service import (
+                                _settle_gift_refund_locked,
+                            )
+                            remaining = await _settle_gift_refund_locked(
+                                fresh
+                            )
+                        elif kind == "sell":
+                            # refund_pending у sell = долг начисления
+                            # выручки — sellop/sellopp-контракт.
+                            from services.collection_service import (
+                                _settle_sell_credit_locked,
+                            )
+                            remaining = await _settle_sell_credit_locked(
+                                fresh
+                            )
+                        else:
+                            remaining = (
+                                await purchase_ops_store
+                                .settle_pending_refund(fresh)
+                            )
+                        if (
+                            remaining <= 0
+                            and fresh.get("status") == "unknown"
+                            and kind != "sell"
+                        ):
+                            # sell: долг — это недоплата ВЫРУЧКИ, а не
+                            # возврат покупателю. После обнуления долга
+                            # op должен вернуться в _recover_sell_op и
+                            # дойти до done (удаление предмета), а не
+                            # закрыться refunded с предметом в инвентаре.
+                            # CAS: только unknown→refunded, без
+                            # перезаписи ушедшего вперёд статуса.
+                            await purchase_ops_store.transition(
+                                op["op_id"], ("unknown",), "refunded",
+                                payload={"refund_done": True},
+                            )
+                        settled += 1
                 except Exception:
                     logger.exception(
                         "pending refund settle failed op=%s",
@@ -1361,15 +1579,27 @@ async def recover_pending(bot=None) -> int:
                     # minigame_refund не сеттлятся автоматически —
                     # обязательство сохраняется до явного разрешения.
                     continue
-                # settle вернёт 0 когда обе задолженности погашены;
-                # тогда unknown → refunded (см. settle_refund_debts).
-                remaining = await purchase_ops_store.settle_pending_refund(op)
-                if remaining <= 0:
-                    await purchase_ops_store.set_status(
-                        op["op_id"], "refunded",
-                        payload={"refund_done": True},
-                    )
-                    resolved += 1
+                # Generic refund-долг (purchase/case/…): тот же
+                # locking contract — user lock + authoritative
+                # re-read + CAS, без обработки устаревшего snapshot.
+                gid_r = int(op["guild_id"])
+                uid_r = int(op["user_id"])
+                async with await _user_lock(gid_r, uid_r):
+                    fresh = await purchase_ops_store.get(op["op_id"])
+                    if (
+                        fresh is not None
+                        and fresh.get("status") == "unknown"
+                    ):
+                        remaining = (
+                            await purchase_ops_store
+                            .settle_pending_refund(fresh)
+                        )
+                        if remaining <= 0:
+                            await purchase_ops_store.transition(
+                                op["op_id"], ("unknown",), "refunded",
+                                payload={"refund_done": True},
+                            )
+                            resolved += 1
                 continue
             if status == "charged":
                 kind = op["kind"]

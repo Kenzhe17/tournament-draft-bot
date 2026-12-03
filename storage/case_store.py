@@ -23,6 +23,20 @@ CASES_FILE = DATA_DIR / "cases.json"
 CASE_HISTORY_FILE = DATA_DIR / "case_history.json"
 
 
+class ItemGrantUncertain(Exception):
+    """Исход записи предмета-награды в инвентарь НЕИЗВЕСТЕН.
+
+    atomic write мог закоммититься, а ответ потеряться — нельзя
+    ни сообщать успех, ни делать refund. Операция кейса остаётся
+    charged и разрешается recover_pending по case_reward
+    (идемпотентная довыдача проверит фактическое владение).
+    """
+
+    def __init__(self, item_id: str):
+        super().__init__(f"item grant uncertain: {item_id}")
+        self.item_id = item_id
+
+
 class CaseStore:
     """Хранилище кейсов."""
 
@@ -304,16 +318,31 @@ class CaseStore:
                         await _grant_coins(item.price, ":dup")
                         result = {"type": "coins", "value": item.price, "rarity": "common"}
                     else:
-                        # Добавить в инвентарь
+                        # Добавить в инвентарь — tri-state outcome:
+                        # committed — предмет на диске; unknown —
+                        # запись МОГЛА закоммититься (нельзя ни
+                        # сообщать успех, ни возвращать деньги —
+                        # recovery доведёт по case_reward); иное —
+                        # запись доказанно не выполнена → ошибка
+                        # кейса → безопасный refund.
                         await _persist_reward({"kind": "item", "item_id": item.id})
                         from models.shop_item import PlayerCosmetic
+                        from storage.shop_store import (
+                            WRITE_COMMITTED, WRITE_UNKNOWN,
+                        )
                         cosmetic = PlayerCosmetic(
                             guild_id=guild_id,
                             user_id=user_id,
                             item_id=item.id,
                             equipped=False
                         )
-                        inventory_store.add_cosmetic(cosmetic)
+                        res = inventory_store.add_cosmetic(cosmetic)
+                        if res == WRITE_UNKNOWN:
+                            raise ItemGrantUncertain(item.id)
+                        if res != WRITE_COMMITTED:
+                            raise RuntimeError(
+                                "inventory write not committed"
+                            )
                         result = {"type": "item", "value": item.name, "rarity": item.rarity.value, "item_id": item.id}
             else:
                 result = {"type": "nothing", "value": "Ничего", "rarity": "common"}

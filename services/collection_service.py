@@ -52,7 +52,11 @@ GIFT_FEE_RATE = 0.10     # комиссия за передачу — сущес
 
 PENDING_STATUSES = ("reserved", "charged", "unknown")
 TERMINAL_STATUSES = ("done", "refunded", "failed", "review")
-MAX_SETTLE_ATTEMPTS = 10
+
+# Лимит топ-апов за ОДИН проход settle — НЕ лимит жизни
+# обязательства: долг живёт в refund_pending и досчитывается
+# следующими sweep'ами, пока не погашен (write-off запрещён).
+SETTLE_ATTEMPTS_PER_CALL = 5
 
 
 @dataclass
@@ -96,6 +100,24 @@ def _owns(guild_id: int, user_id: int, item_id: str) -> bool:
     )
 
 
+def _owns_iid(
+    guild_id: int, user_id: int, item_id: str, iid: str
+) -> bool:
+    """True — у пользователя запись КОНКРЕТНОГО экземпляра (iid).
+
+    Отличает перенесённый/проданный экземпляр от повторно
+    приобретённого предмета с тем же item_id (другая ownership
+    generation). Пустой iid не матчится — identity должна быть
+    доказана, «примерно тот же предмет» не считается.
+    """
+    if not iid:
+        return False
+    return any(
+        c.item_id == item_id and c.iid == iid
+        for c in inventory_store.get_player_inventory(guild_id, user_id)
+    )
+
+
 def _owns_origin(
     guild_id: int, user_id: int, item_id: str, origin_op: str
 ) -> bool:
@@ -124,40 +146,57 @@ async def pending_item_ops(
     user_ids: set[int] | list[int],
     item_ids: set[str] | list[str],
     ops_store=None,
+    include_review: bool = True,
 ) -> list[dict]:
     """Незавершённые операции, затрагивающие указанные предметы.
 
-    Конфликт = любая pending-операция kind in (sell, gift,
-    purchase), где item_id (или компонент бандла в payload)
-    совпадает и затронутый пользователь — sender (user_id) либо
-    получатель подарка (payload.to_user).
+    Конфликт = любая операция над предметом/пользователем в
+    статусе pending ИЛИ review (review — владение не доказано,
+    новые мутации блокируются до разрешения), где item_id
+    (или компонент бандла в payload, или item_id зафиксированной
+    case-награды) совпадает и затронутый пользователь — sender
+    (user_id/from_user) либо получатель подарка (to_user).
+
+    Фильтрация по guild_id: операции другого сервера никогда не
+    блокируют действия здесь, даже при совпадении user_id/item_id.
 
     ``ops_store`` — store durable-операций ВЫЗЫВАЮЩЕГО контура:
     проверка обязана видеть тот же authoritative store, в который
     будет писаться операция (в тестах биндинги могут различаться).
     """
-    users = {int(u) for u in user_ids}
-    items = {str(i) for i in item_ids}
+    users = {int(u) for u in user_ids if u}
+    items = {str(i) for i in item_ids if i}
     store = ops_store or purchase_ops_store
     try:
-        ops = await store.pending()
+        ops = await store.pending(include_review=include_review)
     except Exception:  # noqa: BLE001
         logger.exception("pending_item_ops: pending() failed")
         raise
     out = []
     for op in ops:
-        if op.get("kind") not in ("sell", "gift", "purchase"):
+        op_guild = op.get("guild_id")
+        if op_guild is not None and int(op_guild) != int(guild_id):
+            continue  # cross-guild изоляция
+        if op.get("kind") not in ("sell", "gift", "purchase", "case"):
             continue
         payload = op.get("payload") or {}
-        touched_items = {op.get("item_id")} | set(
-            payload.get("components") or []
-        )
+        touched_items = {
+            op.get("item_id"),
+            payload.get("item_id"),
+        } | set(payload.get("components") or [])
+        reward = payload.get("case_reward")
+        if isinstance(reward, dict):
+            touched_items.add(reward.get("item_id"))
+        touched_items.discard(None)
         if not (touched_items & items):
             continue
-        touched_users = {op.get("user_id")} | {
-            payload.get("to_user")
+        touched_users = {
+            op.get("user_id"),
+            payload.get("from_user"),
+            payload.get("to_user"),
         }
         touched_users.discard(None)
+        touched_users = {int(u) for u in touched_users}
         if touched_users & users:
             out.append(op)
     return out
@@ -236,64 +275,145 @@ async def _credit_sale_once(
         )
 
 
-async def settle_sell_credit(op: dict) -> int:
-    """Досчитать долг начисления выручки sell-операции (cap-aware).
+async def _settle_sell_credit_locked(op: dict) -> int:
+    """Досчитать долг начисления выручки sell-операции.
 
-    Базовый грант ``sellop:{op_id}`` идемпотентен: probe возвращает
-    ФАКТИЧЕСКИ зафиксированную сумму (может быть меньше price из-за
-    MAX_BALANCE). Остаток долга гасится топ-апами
-    ``sellopp:{op_id}:{n}`` — каждый грант новый ключ, повторный
-    вызов безопасен. Поля долга хранятся в ``refund_pending`` /
-    ``sell_credit_settled`` / ``sell_credit_attempts`` payload —
-    именно их видит ``with_refund_debt``/``settle_refund_debts``.
+    ТРЕБУЕТ уже захваченный ``_user_lock(gid, uid)`` и свежее
+    состояние op из authoritative store — все публичные входы
+    (live, startup recovery, sweeper, debt sweep) обязаны
+    получить lock и перечитать op перед вызовом.
+
+    Authoritative outstanding = price − Σ ФАКТИЧЕСКИ committed
+    грантов (``sellop:{op_id}`` база + ``sellopp:{op_id}:{n}``
+    топ-апы) из match_coin_grants. Payload-счётчики
+    (sell_credit_settled/attempts, credited) — только
+    наблюдаемость, НЕ доказательство выплаты: именно их
+    рассинхрон когда-то занижал долг.
+
+    Топ-ап ключи выбираются по ФАКТИЧЕСКИ занятым суффиксам из
+    grant-ledger — краш «между grant и debt marker» не приводит
+    к повторному использованию ключа и двойной выплате.
+    Лимит — за один проход; обязательство (refund_pending)
+    живёт до полного погашения, write-off отсутствует.
 
     Возвращает оставшийся долг (>0 — начисление неполное).
     """
     gid, uid = int(op["guild_id"]), int(op["user_id"])
     op_id = op["op_id"]
     price = int(op.get("price") or 0)
+    status = op.get("status")
     payload = op.get("payload") or {}
+    if status in TERMINAL_STATUSES:
+        return 0
+    if status not in PENDING_STATUSES:
+        return price
     if price <= 0:
         return 0
-    try:
-        base = int(await user_balance_store.add_balance_once(
-            gid, uid, price, f"sellop:{op_id}"
-        ) or 0)
-    except Exception:  # noqa: BLE001
-        logger.exception("settle_sell_credit: base probe failed")
+    # reserved без маркера ready — продажа не подтверждалась,
+    # платить нельзя (и запись долга не нужна: recover_precheck
+    # закроет операцию).
+    if status == "reserved" and not payload.get("ready"):
         return price
-    settled = int(payload.get("sell_credit_settled") or 0)
-    uncovered = max(0, price - base)
-    pending = max(0, uncovered - settled)
+    base_key = f"sellop:{op_id}"
+    prefix = f"sellopp:{op_id}"
+    try:
+        # Pre-probe ledger ДО любого начисления: JSON-режим
+        # add_balance_once не durable — без рабочего PG-ledger
+        # финансовый settle обязан fail-closed (ноль грантов).
+        stats0 = await user_balance_store.grant_stats(
+            gid, uid, base_key, prefix
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("settle_sell_credit: grant ledger failed")
+        return price
+    try:
+        # Базовый грант: создаётся при отсутствии, возвращает
+        # recorded amount при наличии — идемпотентно. Сумма —
+        # НЕПОКРЫТЫЙ остаток от уже committed топ-апов: иначе
+        # гипотетический sellopp без sellop переплатил бы цену.
+        await user_balance_store.add_balance_once(
+            gid, uid,
+            max(0, price - int(stats0.get("total") or 0)),
+            base_key,
+        )
+        stats = await user_balance_store.grant_stats(
+            gid, uid, base_key, prefix
+        )
+    except Exception:  # noqa: BLE001
+        # PG/ledger недоступен — fail-closed: уже выданные
+        # идемпотентные гранты безопасны, обязательство живёт.
+        logger.exception("settle_sell_credit: grant ledger failed")
+        return price
+    committed = int(stats.get("total") or 0)
+    outstanding = max(0, price - committed)
+    used = set(stats.get("suffixes") or set())
     attempts = int(payload.get("sell_credit_attempts") or 0)
-    while pending > 0 and attempts < MAX_SETTLE_ATTEMPTS:
-        attempts += 1
+    tries = 0
+    while outstanding > 0 and tries < SETTLE_ATTEMPTS_PER_CALL:
+        # Следующий свободный суффикс по ФАКТИЧЕСКОМУ ledger —
+        # не по payload-счётчику (он мог потеряться при краше).
+        n = 1
+        while n in used:
+            n += 1
+        used.add(n)
+        tries += 1
+        attempts = max(attempts, n)
+        prev_committed = committed
         try:
-            credited = int(await user_balance_store.add_balance_once(
-                gid, uid, pending, f"sellopp:{op_id}:{attempts}"
-            ) or 0)
+            await user_balance_store.add_balance_once(
+                gid, uid, outstanding, f"{prefix}:{n}"
+            )
+            stats = await user_balance_store.grant_stats(
+                gid, uid, base_key, prefix
+            )
         except Exception:  # noqa: BLE001
             logger.exception("settle_sell_credit: top-up failed")
             break
-        pending -= credited
-        settled += credited
-        if credited <= 0:
-            break  # баланс на cap — пробуем позже
+        committed = int(stats.get("total") or 0)
+        outstanding = max(0, price - committed)
+        if committed == prev_committed:
+            break  # баланс на cap — прогресса нет, пробуем позже
     # CAS: не перезаписываем терминальный/ушедший вперёд статус.
     # reserved → charged: settle вызывается только после маркера
     # ready, значит операция уже в фазе кредитования.
-    new_status = op.get("status") or "charged"
-    if new_status == "reserved":
-        new_status = "charged"
-    await purchase_ops_store.transition(
+    new_status = status if status != "reserved" else "charged"
+    ok = await purchase_ops_store.transition(
         op_id, PENDING_STATUSES, new_status,
         payload={
-            "refund_pending": pending,
-            "sell_credit_settled": settled,
+            "refund_pending": outstanding,
+            "sell_credit_settled": committed,
             "sell_credit_attempts": attempts,
         },
     )
-    return pending
+    if not ok:
+        logger.warning(
+            "settle_sell_credit: status write unconfirmed op=%s",
+            op_id,
+        )
+    return outstanding
+
+
+async def settle_sell_credit(op: dict) -> int:
+    """Публичный вход settle: user lock + authoritative re-read.
+
+    Вызывается из контекстов БЕЗ уже захваченного lock
+    (внешние вызовы, тесты). Все внутренние recovery-пути
+    используют ``_settle_sell_credit_locked`` под своим lock.
+    """
+    gid, uid = int(op["guild_id"]), int(op["user_id"])
+    from services.shop_purchase_service import _user_lock
+    async with await _user_lock(gid, uid):
+        try:
+            fresh = await purchase_ops_store.get(op["op_id"])
+        except Exception:  # noqa: BLE001
+            fresh = None
+        if fresh is None:
+            # Операция не читается — долг нельзя ни подтвердить,
+            # ни списать: консервативно возвращаем полный price.
+            return int(op.get("price") or 0)
+        if fresh.get("kind") != "sell":
+            return int(fresh.get("price") or 0)
+        return await _settle_sell_credit_locked(fresh)
 
 
 def _sell_result_pending(
@@ -391,6 +511,22 @@ async def sell_item(
                 guild_id, user_id
             ) if c.item_id == item.id
         )
+        # Ownership generation: durable iid экземпляра — recovery
+        # не сможет удалить повторно приобретённый предмет с тем
+        # же item_id. Legacy-запись без iid размечается ДО
+        # создания операции (иначе продажа ушла бы в review).
+        item_iid = cosmetic.iid
+        if not item_iid:
+            item_iid = inventory_store.assign_iid(
+                guild_id, user_id, item.id
+            )
+            if not item_iid:
+                return SellResult(
+                    False,
+                    "Не удалось зафиксировать предмет — "
+                    "повторите позже.",
+                    item=item,
+                )
         op_id = purchase_ops_store.new_op_id()
         await purchase_ops_store.create(
             op_id, guild_id, user_id, "sell", item.id, sell_price,
@@ -398,6 +534,7 @@ async def sell_item(
                 "item_name": item.name,
                 "item_type": item.item_type,
                 "role_id": item.role_id,
+                "item_iid": item_iid,
                 "cosmetic": cosmetic.to_dict(),
             },
         )
@@ -525,16 +662,35 @@ async def sell_item(
                 unknown=True,
             )
 
-        # Удалить предмет и ПОДТВЕРДИТЬ отсутствие (durable write).
+        # Удалить КОНКРЕТНЫЙ экземпляр (iid) и ПОДТВЕРДИТЬ
+        # отсутствие. Tri-state outcome: not_committed — записи
+        # доказанно не было, повтор безопасен; unknown — файл
+        # перечитывается ниже, возврат/завершение только по факту.
+        from storage.shop_store import WRITE_NOT_COMMITTED
         removed_confirmed = False
         try:
-            inventory_store.remove_cosmetic(guild_id, user_id, item.id)
-            remaining = inventory_store.get_player_inventory(
-                guild_id, user_id
+            outcome = inventory_store.remove_cosmetic(
+                guild_id, user_id, item.id, iid=item_iid
             )
-            removed_confirmed = not any(
-                c.item_id == item.id for c in remaining
-            )
+            if outcome == WRITE_NOT_COMMITTED:
+                removed_confirmed = False
+            else:
+                # committed либо unknown — проверяем ФАКТ по
+                # свежему чтению файла (get_player_inventory
+                # подхватывает внешний mtime).
+                if inventory_store.corrupt:
+                    removed_confirmed = False
+                else:
+                    remaining = inventory_store.get_player_inventory(
+                        guild_id, user_id
+                    )
+                    if inventory_store.corrupt:
+                        removed_confirmed = False
+                    else:
+                        removed_confirmed = not any(
+                            c.item_id == item.id and c.iid == item_iid
+                            for c in remaining
+                        )
         except Exception:  # noqa: BLE001
             pass
         if not removed_confirmed:
@@ -695,12 +851,36 @@ async def _gift_item_locked(
             item=item, pending=True, state="pending",
         )
 
+    # Ownership generation: iid ЭКЗЕМПЛЯРА отправителя — provenance
+    # для recovery и защита от удаления повторно приобретённого
+    # предмета. Legacy-запись без iid размечается durable до op.
+    sender_cos = next(
+        (
+            c for c in inventory_store.get_player_inventory(
+                guild_id, sender_id
+            ) if c.item_id == item.id
+        ),
+        None,
+    )
+    item_iid = sender_cos.iid if sender_cos else ""
+    if not item_iid:
+        item_iid = inventory_store.assign_iid(
+            guild_id, sender_id, item.id
+        )
+        if not item_iid:
+            return GiftResult(
+                False,
+                "Не удалось зафиксировать предмет — повторите позже.",
+                item=item,
+            )
+
     fee = gift_fee_for(item)
     op_id = purchase_ops_store.new_op_id()
     await purchase_ops_store.create(
         op_id, guild_id, sender_id, "gift", item.id, fee,
         payload={
             "item_id": item.id,
+            "item_iid": item_iid,
             "from_user": sender_id,
             "to_user": recipient_id,
             "to_guild": guild_id,
@@ -724,18 +904,24 @@ async def _gift_item_locked(
         return GiftResult(False, "Ошибка базы данных.", item=item)
 
     # Перенос: обе стороны атомарно в пределах процесса, одним
-    # durable write. Запись у получателя несёт provenance
-    # origin_op="gift:{op_id}" — доказательство именно ЭТОЙ
-    # мутации для recovery.
-    moved = inventory_store.move_cosmetic(
+    # durable write. Запись у получателя наследует ТОТ ЖЕ iid
+    # (ownership generation) и несёт provenance origin_op=
+    # "gift:{op_id}" — доказательство именно ЭТОЙ мутации.
+    from storage.shop_store import (
+        WRITE_COMMITTED, WRITE_NOT_COMMITTED, WRITE_UNKNOWN,
+    )
+    outcome = inventory_store.move_cosmetic(
         guild_id, sender_id, guild_id, recipient_id, item.id,
         origin_op=f"gift:{op_id}",
+        iid=item_iid,
     )
-    if not moved:
-        # Возврат комиссии идемпотентен (giftref/giftrefp ключи);
-        # предмет не тронут.
-        remaining = await settle_gift_refund(
-            await purchase_ops_store.get(op_id) or {
+
+    async def _refund_commission() -> int:
+        """Возврат комиссии по giftref/giftrefp — locks обеих
+        сторон уже захвачены, op перечитывается из store."""
+        fresh = await purchase_ops_store.get(op_id)
+        return await _settle_gift_refund_locked(
+            fresh or {
                 "op_id": op_id, "guild_id": guild_id,
                 "user_id": sender_id, "kind": "gift",
                 "item_id": item.id, "price": fee,
@@ -745,6 +931,45 @@ async def _gift_item_locked(
                             "to_guild": guild_id},
             }
         )
+
+    proven_committed = outcome == WRITE_COMMITTED
+    proven_not_committed = outcome == WRITE_NOT_COMMITTED
+    if outcome == WRITE_UNKNOWN:
+        # Неоднозначный исход записи: os.replace мог выполниться.
+        # Возврат ЗАПРЕЩЁН до доказательства — перечитываем
+        # authoritative durable state под locks и проверяем
+        # provenance/iid.
+        provenance = f"gift:{op_id}"
+        rec_tagged = _owns_origin(
+            guild_id, recipient_id, item.id, provenance
+        )
+        rec_ours = _owns_iid(
+            guild_id, recipient_id, item.id, item_iid
+        )
+        sender_has = _owns_iid(
+            guild_id, sender_id, item.id, item_iid
+        )
+        if rec_tagged and rec_ours and not sender_has:
+            # Запись доказанно закоммичена — идём по success-ветке.
+            proven_committed = True
+        elif sender_has and not rec_ours:
+            # Доказано «не перенесено» — идём по refund-ветке.
+            proven_not_committed = True
+        else:
+            # Факт не доказуем — op остаётся charged, recovery
+            # разрешит по durable состоянию.
+            return GiftResult(
+                False,
+                "Передача не подтверждена — операция будет "
+                "завершена автоматически.",
+                item=item, fee=fee, op_id=op_id,
+                pending=True, state="pending",
+            )
+
+    if proven_not_committed and not proven_committed:
+        # not_committed (или доказанный им эквивалент): переноса
+        # не было — возврат комиссии идемпотентен.
+        remaining = await _refund_commission()
         if remaining > 0:
             return GiftResult(
                 False,
@@ -773,12 +998,15 @@ async def _gift_item_locked(
         op_id, {"move_done": True}
     )
 
-    # Подтверждение факта по provenance: у получателя запись с
-    # origin_op="gift:{op_id}", у отправителя предмета нет.
+    # Подтверждение факта по provenance + ownership generation:
+    # у получателя запись с origin_op="gift:{op_id}" И тем же
+    # iid, у отправителя ЭТОГО экземпляра нет (повторно
+    # приобретённый предмет с другим iid не считается).
     provenance = f"gift:{op_id}"
     confirmed = (
         _owns_origin(guild_id, recipient_id, item.id, provenance)
-        and not _owns(guild_id, sender_id, item.id)
+        and _owns_iid(guild_id, recipient_id, item.id, item_iid)
+        and not _owns_iid(guild_id, sender_id, item.id, item_iid)
     )
     if not confirmed:
         # Мутация не подтверждена — op остаётся charged,
@@ -826,64 +1054,142 @@ def _gift_fee_of(op: dict) -> int:
     return int(payload.get("fee") or op.get("price") or 0)
 
 
-async def settle_gift_refund(op: dict) -> int:
-    """Досчитать долг возврата комиссии gift-операции (cap-aware).
+async def _settle_gift_refund_locked(op: dict) -> int:
+    """Досчитать долг возврата комиссии gift-операции.
 
-    Базовый грант ``giftref:{op_id}`` идемпотентен; топ-апы —
-    ``giftrefp:{op_id}:{n}``. shopref-ключи к gift-операциям не
+    ТРЕБУЕТ уже захваченные locks ОБЕИХ сторон (stable order) и
+    свежее op из authoritative store.
+
+    Authoritative outstanding = fee − Σ ФАКТИЧЕСКИ committed
+    грантов (``giftref:{op_id}`` база + ``giftrefp:{op_id}:{n}``
+    топ-апы) из match_coin_grants — payload-счётчики не являются
+    доказательством выплаты. shopref-ключи к gift-операциям не
     применяются — двойной возврат исключён по построению.
-    Долг хранится в ``refund_pending`` (виден with_refund_debt),
-    прогресс — в ``gift_refund_settled``/``gift_refund_attempts``.
 
-    Возвращает оставшийся долг. Вызывать ТОЛЬКО для операций с
-    подтверждённым charge (status charged/unknown): для reserved
-    возврат запрещён — деньги не списывались.
+    Разрешено ТОЛЬКО для charged/unknown (charge подтверждён
+    атомарно): reserved — деньги не списывались, возврат
+    запрещён; терминальные — долг закрыт. Любой иной pending-
+    статус не существует по контракту.
+
+    Возвращает оставшийся долг. Лимит топ-апов — за один проход;
+    обязательство живёт в refund_pending до полного погашения.
     """
     gid, uid = int(op["guild_id"]), int(op["user_id"])
     op_id = op["op_id"]
+    status = op.get("status")
     payload = op.get("payload") or {}
     fee = _gift_fee_of(op)
+    if status in TERMINAL_STATUSES:
+        return 0
+    if status not in ("charged", "unknown"):
+        # reserved — charge не подтверждён → денег не списано →
+        # возвращать нечего; долг не создаём и не гасим.
+        return fee
     if fee <= 0:
         await purchase_ops_store.transition(
             op_id, PENDING_STATUSES,
-            op.get("status") or "charged",
+            status,
             payload={"refund_pending": 0},
         )
         return 0
+    base_key = f"giftref:{op_id}"
+    prefix = f"giftrefp:{op_id}"
     try:
-        base = int(await user_balance_store.add_balance_once(
-            gid, uid, fee, f"giftref:{op_id}"
-        ) or 0)
+        # Pre-probe ledger ДО любого начисления — JSON-фолбэк
+        # не является durable idempotency, fail-closed.
+        stats0 = await user_balance_store.grant_stats(
+            gid, uid, base_key, prefix
+        )
     except Exception:  # noqa: BLE001
-        logger.exception("settle_gift_refund: base probe failed")
+        logger.exception("settle_gift_refund: grant ledger failed")
         return fee
-    settled = int(payload.get("gift_refund_settled") or 0)
-    uncovered = max(0, fee - base)
-    pending = max(0, uncovered - settled)
+    try:
+        # Базовый грант — только непокрытый остаток: committed
+        # топ-апы без базы не должны приводить к переплате.
+        await user_balance_store.add_balance_once(
+            gid, uid,
+            max(0, fee - int(stats0.get("total") or 0)),
+            base_key,
+        )
+        stats = await user_balance_store.grant_stats(
+            gid, uid, base_key, prefix
+        )
+    except Exception:  # noqa: BLE001
+        # Ledger недоступен — fail-closed: уже выданные
+        # идемпотентные гранты безопасны.
+        logger.exception("settle_gift_refund: grant ledger failed")
+        return fee
+    committed = int(stats.get("total") or 0)
+    outstanding = max(0, fee - committed)
+    used = set(stats.get("suffixes") or set())
     attempts = int(payload.get("gift_refund_attempts") or 0)
-    while pending > 0 and attempts < MAX_SETTLE_ATTEMPTS:
-        attempts += 1
+    tries = 0
+    while outstanding > 0 and tries < SETTLE_ATTEMPTS_PER_CALL:
+        n = 1
+        while n in used:
+            n += 1
+        used.add(n)
+        tries += 1
+        attempts = max(attempts, n)
+        prev_committed = committed
         try:
-            credited = int(await user_balance_store.add_balance_once(
-                gid, uid, pending, f"giftrefp:{op_id}:{attempts}"
-            ) or 0)
+            await user_balance_store.add_balance_once(
+                gid, uid, outstanding, f"{prefix}:{n}"
+            )
+            stats = await user_balance_store.grant_stats(
+                gid, uid, base_key, prefix
+            )
         except Exception:  # noqa: BLE001
             logger.exception("settle_gift_refund: top-up failed")
             break
-        pending -= credited
-        settled += credited
-        if credited <= 0:
-            break
-    await purchase_ops_store.transition(
-        op_id, PENDING_STATUSES,
-        op.get("status") or "charged",
+        committed = int(stats.get("total") or 0)
+        outstanding = max(0, fee - committed)
+        if committed == prev_committed:
+            break  # cap — прогресса нет, пробуем позже
+    ok = await purchase_ops_store.transition(
+        op_id, ("charged", "unknown"), status,
         payload={
-            "refund_pending": pending,
-            "gift_refund_settled": settled,
+            "refund_pending": outstanding,
+            "gift_refund_settled": committed,
             "gift_refund_attempts": attempts,
         },
     )
-    return pending
+    if not ok:
+        logger.warning(
+            "settle_gift_refund: status write unconfirmed op=%s",
+            op_id,
+        )
+    return outstanding
+
+
+async def settle_gift_refund(op: dict) -> int:
+    """Публичный вход settle: locks обеих сторон + re-read.
+
+    Блокирует sender и recipient в стабильном порядке user_id —
+    тот же контракт, что у live gift_item и recover_gift_op.
+    Внутренние пути (уже под locks) используют
+    ``_settle_gift_refund_locked``.
+    """
+    gid = int(op["guild_id"])
+    uid = int(op["user_id"])
+    payload = op.get("payload") or {}
+    users = sorted({
+        int(u)
+        for u in (uid, payload.get("from_user"), payload.get("to_user"))
+        if u
+    })
+    from services.shop_purchase_service import _user_lock
+    locks = [await _user_lock(gid, u) for u in users]
+    async with AsyncExitStack() as stack:
+        for lock in locks:
+            await stack.enter_async_context(lock)
+        try:
+            fresh = await purchase_ops_store.get(op["op_id"])
+        except Exception:  # noqa: BLE001
+            fresh = None
+        if fresh is None or fresh.get("kind") != "gift":
+            return _gift_fee_of(op)
+        return await _settle_gift_refund_locked(fresh)
 
 
 # ------------------------------------------------------------- recovery
@@ -914,17 +1220,29 @@ async def _recover_gift_locked(op: dict) -> str:
         )
         return "failed" if ok else "reserved"
 
+    # Повреждённый/нечитаемый инвентарь — НЕ доказанное «пустое»
+    # состояние: нельзя ни подтверждать передачу, ни доказывать
+    # её отсутствие. Оставляем charged до восстановления файла.
+    if inventory_store.corrupt:
+        logger.error(
+            "gift recovery: inventory corrupt op=%s — stays charged",
+            op_id,
+        )
+        return "charged"
+
     # Только charged/unknown — charge подтверждён, fee реально
     # списана. Дальше — refund-долг или разрешение по факту.
     sender = int(payload.get("from_user") or uid)
     recipient = int(payload.get("to_user") or 0)
     to_guild = int(payload.get("to_guild") or gid)
     item_id = payload.get("item_id") or op.get("item_id")
+    item_iid = payload.get("item_iid") or ""
     provenance = f"gift:{op_id}"
 
-    # Ветка refund_done: идёт досчёт долга комиссии.
+    # Ветка refund_done: идёт досчёт долга комиссии. Locks обеих
+    # сторон уже захвачены recover_gift_op — locked-вариант.
     if payload.get("refund_done"):
-        remaining = await settle_gift_refund(op)
+        remaining = await _settle_gift_refund_locked(op)
         if remaining <= 0:
             await purchase_ops_store.transition(
                 op_id, ("charged", "unknown"), "refunded",
@@ -934,14 +1252,21 @@ async def _recover_gift_locked(op: dict) -> str:
         return "charged"
 
     # Фактическое состояние предмета. Provenance-метка доказывает
-    # именно ЭТУ мутацию; простое наличие item_id — нет.
+    # именно ЭТУ мутацию; iid отличает экземпляр от повторно
+    # приобретённого с тем же item_id.
     rec_tagged = bool(
         recipient and _owns_origin(to_guild, recipient, item_id, provenance)
     )
-    rec_any = bool(
-        recipient and _owns(to_guild, recipient, item_id)
-    )
-    sender_has = _owns(gid, sender, item_id)
+    if item_iid:
+        rec_any = _owns_iid(to_guild, recipient, item_id, item_iid)
+        sender_has = _owns_iid(gid, sender, item_id, item_iid)
+    else:
+        # Legacy-операция без identity — item_id-уровень
+        # (консервативная семантика прежнего контракта).
+        rec_any = bool(
+            recipient and _owns(to_guild, recipient, item_id)
+        )
+        sender_has = _owns(gid, sender, item_id)
 
     if rec_tagged and not sender_has:
         # Доказанная передача → done (комиссия сгорела — корректно).
@@ -951,9 +1276,9 @@ async def _recover_gift_locked(op: dict) -> str:
         return "done" if ok else "charged"
 
     if sender_has and not rec_any:
-        # Доказано «не передано»: отправитель владеет, у
-        # получателя предмета нет вообще → возврат комиссии.
-        remaining = await settle_gift_refund(op)
+        # Доказано «не передано»: отправитель владеет ЭТИМ
+        # экземпляром, у получателя его нет → возврат комиссии.
+        remaining = await _settle_gift_refund_locked(op)
         if remaining > 0:
             # Оставляем charged с refund_pending — sweeper
             # досчитает giftrefp-топ-апами.

@@ -107,6 +107,11 @@ class PlayerCosmetic:
     # (напр. "gift:{op_id}", "purchase:{op_id}"). None — запись
     # создана до введения provenance или внешним путём.
     origin_op: str | None = None
+    # Durable-идентичность ЭКЗЕМПЛЯРА предмета (ownership
+    # generation): переживает смену владельца при переносе и
+    # отличает повторно приобретённый предмет с тем же item_id.
+    # Пусто — legacy-запись до введения идентичности.
+    iid: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Сериализовать в словарь."""
@@ -116,6 +121,7 @@ class PlayerCosmetic:
             "item_id": self.item_id,
             "equipped": self.equipped,
             "origin_op": self.origin_op,
+            "iid": self.iid,
         }
 
     @classmethod
@@ -127,4 +133,5 @@ class PlayerCosmetic:
             item_id=data.get("item_id", ""),
             equipped=data.get("equipped", False),
             origin_op=data.get("origin_op"),
+            iid=data.get("iid") or "",
         )

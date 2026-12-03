@@ -52,6 +52,21 @@ class _Balance:
         self.grants[key] = amount
         return amount
 
+    async def grant_stats(self, g, u, base_key, topup_prefix):
+        """PG-аналог: committed total + занятые топ-ап суффиксы."""
+        total = int(self.grants.get(base_key, 0) or 0)
+        suffixes = set()
+        plen = len(topup_prefix) + 1
+        for key, amount in self.grants.items():
+            if key == base_key:
+                continue
+            if key.startswith(topup_prefix + ":"):
+                total += int(amount or 0)
+                suffix = key[plen:]
+                if suffix.isdigit():
+                    suffixes.add(int(suffix))
+        return {"total": total, "suffixes": suffixes}
+
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
@@ -93,7 +108,7 @@ def env(monkeypatch, tmp_path):
     bal = _Balance()
     for name in (
         "get_balance", "subtract_balance", "add_balance",
-        "add_balance_once",
+        "add_balance_once", "grant_stats",
     ):
         monkeypatch.setattr(user_balance_store, name, getattr(bal, name))
 

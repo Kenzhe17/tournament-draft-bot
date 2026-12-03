@@ -151,6 +151,148 @@ policy-фильтрация компонентов бандлов на пути 
 пул `filter_allowed`, denied-награда → review, не денежная
 компенсация).
 
+## Round 3 — Financial Invariant Closure
+
+Закрыты дефекты финансовой целостности поверх Round 2
+(коммит `de77e28e` → HEAD сессии). UI, каталог, экономические
+правила и scope не менялись.
+
+### P0.1 — Sell credit: authoritative committed-grants math
+
+- `settle_sell_credit` больше НЕ интерпретирует
+  `sell_credit_settled` как «сумма дополнительных грантов»:
+  outstanding = `price − Σ ФАКТИЧЕСКИ committed грантов`
+  (`sellop:{op}` база + `sellopp:{op}:{n}` топ-апы) из
+  `match_coin_grants` через новый `user_balance_store
+  .grant_stats(gid, uid, base_key, topup_prefix)` →
+  `{total, suffixes}`. Payload-счётчики
+  (`sell_credit_settled/attempts`, `credited`) — только
+  наблюдаемость, не доказательство выплаты.
+- Базовый грант запрашивает ТОЛЬКО непокрытый остаток
+  (`price − committed_до_базы`) — гипотетический топ-ап без
+  базы не приводит к переплате.
+- Свободный топ-ап суффикс выбирается по занятым ключам
+  ledger, а не по payload-счётчику — краш «между grant и
+  debt marker» не переиспользует ключ и не платит дважды.
+- `sell_credit_settled` теперь = Σ committed (семантика
+  исправлена; payload-формат обратно-совместим — старые
+  поля игнорируются как доказательство).
+- `settle_gift_refund` — та же grant-authoritative математика
+  для `giftref:`/`giftrefp:`; разделены на public-обёртки
+  (locks + re-read) и `_settle_*_locked` (требуют lock).
+
+### P0.2 — Tri-state inventory write outcome
+
+`InventoryStore._persist` классифицирует исход записи:
+
+- `WRITE_COMMITTED` — файл подтверждённо содержит новое
+  состояние (включая случай «replace выполнился, исключение
+  после» — `_resolve_write_outcome` перечитывает файл и
+  сверяет с intended/previous).
+- `WRITE_NOT_COMMITTED` — сбой до replace либо файл
+  проверенно содержит прежнее состояние.
+- `WRITE_UNKNOWN` — файл нечитаем или содержит состояние,
+  отличное от обоих → вызывающий обязан перечитать durable
+  state под lock.
+
+Gift live-path при `WRITE_UNKNOWN` НЕ возвращает комиссию:
+re-read под locks, проверка provenance (`origin_op`) + iid;
+доказанная передача → success-ветка, доказанное отсутствие →
+refund-ветка, недоказуемо → op остаётся charged для recovery.
+
+### P0.3 — Unified settlement locking
+
+- `settle_refund_debts` — единый контракт для ВСЕХ входов:
+  locks в стабильном порядке (gift — обе стороны), затем
+  authoritative re-read `get()`; terminal-операции
+  пропускаются; переходы только CAS `transition`.
+- `settle_sell_credit`/`settle_gift_refund` — public
+  обёртки (lock + re-read + kind-check); внутренние пути
+  (live recovery, sweeper, debt sweep) используют
+  `_settle_*_locked` под уже захваченным lock — deadlock
+  исключён, stale snapshot не обрабатывается.
+- `recover_pending` generic-unknown ветка — тоже lock +
+  re-read + CAS.
+- `_record_refund` переведён на CAS (pending→refunded).
+
+### P0.4 — Ownership generation (`iid`)
+
+- `PlayerCosmetic.iid` (uuid16) — durable-идентичность
+  экземпляра; `to_dict`/`from_dict` сериализуют.
+- `add_cosmetic` назначает iid новым записям;
+  `assign_iid` durable-размечает legacy-записи;
+  `move_cosmetic(iid=...)` сохраняет identity при переносе;
+  `remove_cosmetic(iid=...)` удаляет только доказанный
+  экземпляр.
+- Sell/gift live-пути фиксируют `item_iid` в payload op ДО
+  создания операции. `_recover_sell_op` без iid →
+  `_mark_review` (никакого удаления «по item_id»).
+- Gift-проверки факта передачи — по паре
+  `(item_id, iid)` + `origin_op`, не по наличию item_id.
+
+### P1 — Reservation contract (полный)
+
+`pending_item_ops` теперь: фильтрует по `guild_id`
+(кросс-серверная изоляция), учитывает обе стороны gift
+(from_user/to_user), bundle `payload.components`, case-награды
+`payload.case_reward.item_id`, review-операции
+(`include_review=True` по умолчанию — владение не доказано =
+блокировка), и проверяется против ops-store вызывающего
+контура. Equip/unequip (`views/shop2_view._do_equip`) —
+`item_op_pending` ПОД `_user_lock`. Admin/event grants идут
+через тот же `add_cosmetic` tri-state контракт
+(`event_rewards` сверяет факт файлом `_inventory_file_has`).
+
+### P1 — Debt lifetime
+
+`SETTLE_ATTEMPTS_PER_CALL = 5` — лимит за ОДИН проход settle.
+`refund_pending` — durable обязательство без write-off:
+топ-ап суффиксы продолжают выдаваться следующими sweep'ами,
+пока долг не погашен (backoff через повторные вызовы).
+
+### P1 — Financial JSON fallback: fail-closed
+
+`user_balance_store.grant_stats` — PG-only: в JSON-режиме
+бросает RuntimeError. Оба settle вызывают pre-probe ДО любого
+начисления — без durable grant-ledger ноль грантов и долг
+сохраняется (не-durable `add_balance_once` JSON-fallback не
+достигается). `purchase_ops_store.pending()` при PG-сбое
+бросает исключение — recovery не «не видит» операции.
+
+### P1 — Role grants: no false success
+
+`_grant_item` возвращает `(ok, why, WriteOutcome)`:
+role назначена + `add_cosmetic` не committed →
+`(False, "grant_incomplete_retry", WRITE_UNKNOWN)` —
+`GrantUncertain` → op → `unknown` (reconciliation), БЕЗ
+refund/revoke: роль при этом могла фактически назначиться.
+`purchase()` обрабатывает `GrantUncertain` отдельно от
+подтверждённых ошибок выдачи.
+
+### Round-3 тесты
+
+- `tests/test_shop_migration_sell_pg.py` (+9 PG-тестов
+  `test_r3_*`): partial credit 200/500 → ровно 500 и done
+  только после полной выплаты; multiple partial top-ups с
+  уникальными ключами; crash между grant и debt marker
+  (свободный суффикс по ledger); stale debt sweep после
+  done; concurrent `_recover_sell_op` vs `settle_refund_debts`;
+  reacquired same item_id (другой iid не удаляется); >10
+  debt attempts затем полное погашение; PG-ledger
+  недоступен → fail-closed ноль грантов; corrupt inventory →
+  recovery stays charged.
+- `tests/test_collection4_hardening.py` (+7 JSON-тестов):
+  replace-then-exception → committed, комиссия не возвращена;
+  corrupt inventory → gift/sell recovery charged без
+  финансовых решений; cross-guild reservation isolation;
+  reservation contract (case_reward/review/bundle/gift);
+  reacquired item_id; legacy op без iid → review;
+  role assigned + inventory write failed → op unknown без
+  refund.
+- `tests/test_migration_gate.py` — fake ops-store дополнен
+  полями guild_id/user_id/payload + `get`/`transition`
+  (контракт settlement изменился: lock + re-read + CAS).
+
 ## Data & recovery contracts
 
 - `shop_operations`: те же статусы reserved/charged/done/
@@ -228,17 +370,29 @@ read-contract не тронут), admin grant (shop2_view owner view).
 - `cogs/tournament.py` — `/gift` делегирует в `gift_item`;
   `/shop`, `/inventory` без изменений точек входа.
 - `storage/shop_store.py` — `InventoryStore.move_cosmetic` +
-  copy-on-write durable writes (`_clone_state`/`_persist`/
-  `_writable`/`_corrupt`/`_refresh_if_changed`).
+  copy-on-write durable writes; Round 3: tri-state
+  `WriteOutcome` всех мутаций, `_resolve_write_outcome`
+  (replace-выполнен-затем-исключение → committed по файлу),
+  `assign_iid`, `corrupt` property, iid-aware
+  `remove_cosmetic`/`move_cosmetic`.
 - `storage/shop_purchase_ops_store.py` — JSON merge fix +
-  `transition()` CAS.
+  `transition()` CAS + `pending(include_review=...)` +
+  kind-guard в `refund()` (sell/gift не получают shopref).
+- `storage/user_balance_store.py` (Round 3) — `grant_stats`:
+  Σ committed грантов по base+topup ключам, PG-only
+  fail-closed.
+- `storage/case_store.py` (Round 3) — `ItemGrantUncertain`:
+  unknown inventory write награды → pending, не success/refund.
+- `docs/refactoring5/SESSION15_S14_CONTRACT.md` (Round 3) —
+  mutation/reservation/recovery контракт для SESSION 14.
 - `services/shop_purchase_service.py` — dispatch sell/gift в
   recovery, policy re-check на grant-путях, `_recover_sell_op`
   под общим locking contract + authoritative re-read,
   `settle_sell_credit`/`settle_gift_refund` debt routing в
   `settle_refund_debts`, pending-op reservation на purchase.
 - `models/shop_item.py` — `PlayerCosmetic.origin_op`
-  (provenance-метка durable-мутации).
+  (provenance-метка) + `PlayerCosmetic.iid` (Round 3:
+  ownership generation).
 - `views/shop2_view.py` / `views/inventory2_view.py` —
   `expected_price` plumbing, equip return-value/pending-op
   guards, owner-check на card actions.

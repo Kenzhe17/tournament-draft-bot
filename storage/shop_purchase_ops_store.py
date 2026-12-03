@@ -56,6 +56,11 @@ WHERE status IN ('reserved', 'charged', 'unknown')
 """
 
 PENDING_STATUSES = ("reserved", "charged", "unknown")
+# CAS-источники для досчёта refund-долга: pending-статусы плюс
+# "refunded" — терминальный статус не отменяет реально
+# непогашенное обязательство (rep_pending/refund_pending в
+# payload), гранты досчёта идемпотентны и безопасны.
+SETTLE_SOURCE_STATUSES = PENDING_STATUSES + ("refunded",)
 
 
 class ShopPurchaseOpsStore:
@@ -647,15 +652,15 @@ class ShopPurchaseOpsStore:
             except Exception:
                 logger.exception("settle: rep refund probe failed")
         if pending <= 0 and rep_pending <= 0:
-            await self.set_status(
-                op["op_id"], op["status"],
+            await self.transition(
+                op["op_id"], SETTLE_SOURCE_STATUSES, op["status"],
                 payload={"refund_pending": 0, "rep_pending": 0},
             )
             return 0
         if pending <= 0:
             # Монеты возвращены, REP ещё нет — фиксируем и выходим.
-            await self.set_status(
-                op["op_id"], op["status"],
+            await self.transition(
+                op["op_id"], SETTLE_SOURCE_STATUSES, op["status"],
                 payload={"refund_pending": 0, "rep_pending": rep_pending},
             )
             return rep_pending
@@ -678,16 +683,22 @@ class ShopPurchaseOpsStore:
         settled = int(payload.get("refund_settled") or 0)
         pending = max(0, uncovered - settled)
         if pending <= 0:
-            await self.set_status(
-                op["op_id"], op["status"],
+            await self.transition(
+                op["op_id"], SETTLE_SOURCE_STATUSES, op["status"],
                 payload={"refund_pending": 0, "rep_pending": rep_pending},
             )
             return rep_pending
 
         attempts = int(payload.get("refund_attempts") or 0)
         settled_total = settled
-        while pending > 0 and attempts < 10:
+        # Лимит — за ОДИН проход settle, а не за жизнь обязательства:
+        # refund_attempts — lifetime-счётчик, долг не списывается
+        # по достижении порога, а продолжает досчитываться
+        # следующими sweep'ами (backoff через повторные вызовы).
+        call_tries = 0
+        while pending > 0 and call_tries < 5:
             attempts += 1
+            call_tries += 1
             try:
                 credited = await user_balance_store.add_balance_once(
                     op["guild_id"], op["user_id"], pending,
@@ -701,8 +712,11 @@ class ShopPurchaseOpsStore:
             settled_total += credited
             if credited <= 0:
                 break  # баланс всё ещё на cap — пробуем позже
-        await self.set_status(
-            op["op_id"], op["status"],
+        # CAS same→same: мёрж payload разрешён только пока статус
+        # операции не ушёл вперёд (terminal/иное pending-состояние
+        # не перезаписывается устаревшим snapshot'ом).
+        await self.transition(
+            op["op_id"], SETTLE_SOURCE_STATUSES, op["status"],
             payload={
                 "refund_pending": pending,
                 "refund_settled": settled_total,
@@ -775,10 +789,23 @@ class ShopPurchaseOpsStore:
 
     # -------------------------------------------------------------- queries
 
-    async def pending(self) -> list[dict[str, Any]]:
+    async def pending(
+        self, include_review: bool = False
+    ) -> list[dict[str, Any]]:
+        """Незавершённые операции.
+
+        ``include_review=True`` добавляет status='review':
+        операции на ручном разрешении тоже блокируют конфликтующие
+        действия над затронутыми предметами (владение не
+        доказано). Recovery-вызовы используют default False —
+        review-операции терминальны для авто-recovery.
+        """
+        statuses = list(PENDING_STATUSES) + (
+            ["review"] if include_review else []
+        )
         json_pending = [
             dict(op) for op in self._json_ops.values()
-            if op.get("status") in PENDING_STATUSES
+            if op.get("status") in statuses
         ]
         if self._use_db:
             try:
@@ -789,7 +816,7 @@ class ShopPurchaseOpsStore:
                         "SELECT * FROM shop_operations "
                         "WHERE status = ANY($1::text[]) "
                         "ORDER BY created_at",
-                        list(PENDING_STATUSES),
+                        statuses,
                     )
                     ops = [self._row_to_op(r) for r in rows]
             except Exception:

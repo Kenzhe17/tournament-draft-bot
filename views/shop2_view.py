@@ -972,34 +972,37 @@ async def _do_equip(
                 ),
             )
             return
-    # Резервация предмета: pending sell/gift/purchase блокирует
-    # смену экипировки — иначе recovery мог бы удалить/перенести
-    # предмет в противоречивом состоянии.
+    # Резервация предмета + общий lock: pending sell/gift/
+    # purchase/case/review блокирует смену экипировки, а проверка
+    # выполняется ПОД per-user lock — иначе recovery могло бы
+    # завершить операцию между проверкой и мутацией.
     from services.collection_service import item_op_pending
-    if await item_op_pending(gid, uid, item.id):
-        await respond(
-            interaction,
-            render_result(
-                title="Экипировка",
-                body=[
-                    "По этому предмету уже выполняется операция — "
-                    "дождитесь её завершения."
-                ],
-                kind="warning",
-                ephemeral=True,
-            ),
-        )
-        return
-    if cos is not None and cos.equipped:
-        ok = inventory_store.unequip_cosmetic(gid, uid, item.id)
-        msg = "Снято с экипировки." if ok else (
-            "Не удалось сохранить снятие — повторите позже."
-        )
-    else:
-        ok = inventory_store.equip_cosmetic(gid, uid, item.id)
-        msg = "Экипировано." if ok else (
-            "Не удалось сохранить экипировку — повторите позже."
-        )
+    from services.shop_purchase_service import _user_lock
+    async with await _user_lock(gid, uid):
+        if await item_op_pending(gid, uid, item.id):
+            await respond(
+                interaction,
+                render_result(
+                    title="Экипировка",
+                    body=[
+                        "По этому предмету уже выполняется операция — "
+                        "дождитесь её завершения."
+                    ],
+                    kind="warning",
+                    ephemeral=True,
+                ),
+            )
+            return
+        if cos is not None and cos.equipped:
+            ok = inventory_store.unequip_cosmetic(gid, uid, item.id)
+            msg = "Снято с экипировки." if ok else (
+                "Не удалось сохранить снятие — повторите позже."
+            )
+        else:
+            ok = inventory_store.equip_cosmetic(gid, uid, item.id)
+            msg = "Экипировано." if ok else (
+                "Не удалось сохранить экипировку — повторите позже."
+            )
     await edit_card(interaction, await build_item_card_view(
         gid, uid, item, back=back
     ))
