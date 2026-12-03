@@ -167,6 +167,15 @@ class BankCog(commands.Cog):
                 )
                 return
 
+            # Валидация на уровне команды (storage проверяет повторно
+            # под блокировкой — это ранний UX-отказ).
+            if deposit_amount <= 0:
+                await interaction.response.send_message(
+                    f"**Неверная сумма:** сумма должна быть положительной!",
+                    ephemeral=True
+                )
+                return
+
             # Проверка наличия средств
             if cash <= 0:
                 await interaction.response.send_message(
@@ -193,20 +202,26 @@ class BankCog(commands.Cog):
                 )
                 return
 
-            # Фактический взнос
+            # Фактический взнос (перепроверяется под блокировкой)
             actual_deposit = min(deposit_amount, space_left)
 
-            # Комиссия 5%
-            fee = (actual_deposit * 5 + 99) // 100  # Округление вверх
-            net_amount = actual_deposit - fee
-
-            # Транзакция
-            await user_balance_store.subtract_balance(guild_id, user_id, actual_deposit)
-            await user_bank_store.add_to_bank(guild_id, user_id, net_amount)
+            # Атомарная транзакция wallet->bank (одна PG tx,
+            # идемпотентно по op_id взаимодействия).
+            try:
+                res = await user_bank_store.deposit_to_bank(
+                    guild_id, user_id, actual_deposit,
+                    bank_limit=bank_limit,
+                    op_id=f"bankdep:{interaction.id}")
+            except ValueError as e:
+                await interaction.response.send_message(
+                    f"**Операция отклонена:** {e}", ephemeral=True)
+                return
+            fee = res["fee"]
+            net_amount = res["net"]
 
             # Новые балансы
-            new_cash = await user_balance_store.get_balance(guild_id, user_id)
-            new_bank = await user_bank_store.get_bank_balance(guild_id, user_id)
+            new_cash = res["wallet_after"]
+            new_bank = res["bank_after"]
 
             await interaction.response.send_message(
                 f"**Сейф пополнен!** Вы внесли **{actual_deposit:,}** {get_emoji('money')}.\n• Комиссия банка (5%): **{fee:,}** {get_emoji('money')}\n• Зачислено в сейф: **{net_amount:,}** {get_emoji('money')}\n• Теперь в сейфе: **{new_bank:,} / {bank_limit:,}** {get_emoji('money')}.",
@@ -240,6 +255,15 @@ class BankCog(commands.Cog):
                 )
                 return
 
+            # Валидация: только положительные суммы (storage
+            # перепроверяет под блокировкой).
+            if withdraw_amount <= 0:
+                await interaction.response.send_message(
+                    f"**Неверная сумма:** сумма должна быть положительной!",
+                    ephemeral=True
+                )
+                return
+
             # Проверка наличия в сейфе
             if bank <= 0:
                 await interaction.response.send_message(
@@ -255,16 +279,24 @@ class BankCog(commands.Cog):
                 )
                 return
 
-            # Транзакция (без комиссии)
-            await user_bank_store.subtract_from_bank(guild_id, user_id, withdraw_amount)
-            await user_balance_store.add_balance(guild_id, user_id, withdraw_amount)
+            # Атомарная транзакция bank->wallet (без комиссии;
+            # при MAX_BALANCE зачисляется фактическая сумма).
+            try:
+                res = await user_bank_store.withdraw_from_bank(
+                    guild_id, user_id, withdraw_amount,
+                    op_id=f"bankwd:{interaction.id}")
+            except ValueError as e:
+                await interaction.response.send_message(
+                    f"**Операция отклонена:** {e}", ephemeral=True)
+                return
+            credited = res.get("credited", withdraw_amount)
 
             # Новые балансы
-            new_cash = await user_balance_store.get_balance(guild_id, user_id)
-            new_bank = await user_bank_store.get_bank_balance(guild_id, user_id)
+            new_cash = res["wallet_after"]
+            new_bank = res["bank_after"]
 
             await interaction.response.send_message(
-                f"**Вывод выполнен!** Вы перевели **{withdraw_amount:,}** {get_emoji('money')} из сейфа в наличные.\n• На руках: **{new_cash:,}** {get_emoji('money')} *(уязвимы)*\n• В сейфе осталось: **{new_bank:,}** {get_emoji('money')}.",
+                f"**Вывод выполнен!** Вы перевели **{credited:,}** {get_emoji('money')} из сейфа в наличные.\n• На руках: **{new_cash:,}** {get_emoji('money')} *(уязвимы)*\n• В сейфе осталось: **{new_bank:,}** {get_emoji('money')}.",
                 ephemeral=True
             )
 

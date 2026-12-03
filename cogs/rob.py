@@ -315,8 +315,14 @@ class RobStartButton(discord.ui.Button):
 
                     stolen = min(potential, robber_balance)
 
-                    await user_balance_store.subtract_balance(self.guild_id, self.victim_id, stolen)
-                    await user_balance_store.add_balance(self.guild_id, self.robber_id, stolen)
+                    # Атомарный перевод: фактически списанная сумма
+                    # (жертва могла потратить средства после чтения
+                    # баланса) зачисляется грабителю без инфляции.
+                    mv = await user_balance_store.move_balance(
+                        self.guild_id, self.victim_id,
+                        self.guild_id, self.robber_id, stolen,
+                        op_id=f"rob:{getattr(interaction, 'id', 0)}")
+                    stolen = mv.get("paid", 0)
 
                     # Формировать текст бонусов
                     bonus_text = f"\n\n🐾 **Черепаха-хранитель ({protect_pet_name}):** Абсолютная защита предмета!"
@@ -477,8 +483,13 @@ class RobStartButton(discord.ui.Button):
                     except Exception as e:
                         logger.error(f"Error applying loss reduction: {e}")
 
-                    await user_balance_store.subtract_balance(self.guild_id, self.victim_id, stolen)
-                    await user_balance_store.add_balance(self.guild_id, self.robber_id, stolen)
+                    # Атомарный перевод: начисляется только
+                    # фактически списанная у жертвы сумма.
+                    mv = await user_balance_store.move_balance(
+                        self.guild_id, self.victim_id,
+                        self.guild_id, self.robber_id, stolen,
+                        op_id=f"rob:{getattr(interaction, 'id', 0)}:coins")
+                    stolen = mv.get("paid", 0)
 
                     # Формировать текст бонусов
                     bonus_text = ""
@@ -528,8 +539,12 @@ class RobStartButton(discord.ui.Button):
             except Exception as e:
                 logger.error(f"Error applying penalty reduction: {e}")
 
-            await user_balance_store.subtract_balance(self.guild_id, self.robber_id, penalty)
-            await user_balance_store.add_balance(self.guild_id, self.victim_id, penalty)
+            # Атомарный штраф: грабитель -> жертва, фактическая сумма.
+            mv = await user_balance_store.move_balance(
+                self.guild_id, self.robber_id,
+                self.guild_id, self.victim_id, penalty,
+                op_id=f"rob:{getattr(interaction, 'id', 0)}:penalty")
+            penalty = mv.get("paid", 0)
 
             # Применить снижение времени тюрьмы (Побег из тюрьмы)
             jail_hours = 2
@@ -1153,54 +1168,42 @@ class RobGroupStartButton(discord.ui.Button):
 
                     loot = min(potential, group_cap)
 
-                    await user_balance_store.subtract_balance(guild_id, victim_id, loot)
-
-                    # Разделить поровну
+                    # Атомарное распределение: жертва -> все участники.
+                    # Списывается фактический баланс жертвы, доли
+                    # пропорциональны (остаток от деления сгорает —
+                    # как в прежней механике loot // n).
                     share = loot // len(members)
-                    total_stolen = loot
-
-                    # Выплатить всем участникам
-                    for member_id in members:
-                        await user_balance_store.add_balance(guild_id, member_id, share)
+                    legs = [(guild_id, mid, share) for mid in members]
+                    dist = await user_balance_store.distribute_balance(
+                        guild_id, victim_id, legs,
+                        op_id=f"robgroup:{self.game_view.message_id}")
+                    total_stolen = dist.get("paid", 0)
+                    credited_total = sum(
+                        l.get("credited", 0) for l in dist.get("legs", []))
+                    total_stolen = credited_total or total_stolen
         else:
             # Провал - штраф
             percent = random.uniform(0.1, 0.5)
             potential = int(victim_balance * percent)
             total_penalty = min(potential, int(group_cap * 0.7))
 
-            # Круговая порука
+            # Круговая порука — атомарный сбор N -> 1.
+            # Проход 1: base_share с каждого. Проход 2: дефицит
+            # с платёжеспособных (детерминированный порядок).
             base_share = total_penalty // len(members)
-            collected = 0
+            coll1 = await user_balance_store.collect_balance(
+                [(guild_id, mid) for mid in members],
+                guild_id, victim_id, base_share,
+                op_id=f"robgroup:{self.game_view.message_id}:pen1")
+            collected = coll1.get("collected", 0)
 
-            for member_id in members:
-                async with get_user_lock(member_id):
-                    balance = await user_balance_store.get_balance(guild_id, member_id)
-                    to_pay = min(base_share, balance)
-                    await user_balance_store.subtract_balance(guild_id, member_id, to_pay)
-                    collected += to_pay
-
-            # Если есть дефицит, списать со случайного платежеспособного
             deficit = total_penalty - collected
-            while deficit > 0:
-                solvent_members = []
-                for member_id in members:
-                    balance = await user_balance_store.get_balance(guild_id, member_id)
-                    if balance > 0:
-                        solvent_members.append(member_id)
-
-                if not solvent_members:
-                    break
-
-                chosen = random.choice(solvent_members)
-                async with get_user_lock(chosen):
-                    balance = await user_balance_store.get_balance(guild_id, chosen)
-                    to_pay = min(deficit, balance)
-                    await user_balance_store.subtract_balance(guild_id, chosen, to_pay)
-                    collected += to_pay
-                    deficit -= to_pay
-
-            # Выплатить жертве
-            await user_balance_store.add_balance(guild_id, victim_id, collected)
+            if deficit > 0:
+                coll2 = await user_balance_store.collect_balance(
+                    [(guild_id, mid) for mid in members],
+                    guild_id, victim_id, deficit, target=deficit,
+                    op_id=f"robgroup:{self.game_view.message_id}:pen2")
+                collected += coll2.get("collected", 0)
 
         # Удалить лобби
         if self.game_view.message_id in _robgroup_lobbies:
