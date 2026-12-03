@@ -1,9 +1,14 @@
-"""Реестр контента информационного центра r!z3.
+"""Реестр контента информационного центра r!z3 (Session 18).
 
-7 разделов, контент — в content/info/*.md (формат: блоки с заголовком
-«## Заголовок» и телом в markdown). Баннеры — assets/info/*.png.
+8 разделов по единой информационной архитектуре
+(docs/design/INFORMATION_ARCHITECTURE.md): контент — в
+content/info/*.md (формат: блоки с заголовком «## Заголовок» и телом
+в markdown). Баннеры — assets/info/*.png.
 Версия раздела = короткий хэш файла — используется для идемпотентного
 /info update (правим сообщение только если версия изменилась).
+
+Публичные карточки не содержат внутренних команд, персональных данных,
+технических ID и административных инструкций.
 """
 
 from __future__ import annotations
@@ -31,13 +36,14 @@ class InfoSection:
 
 
 SECTIONS: tuple[InfoSection, ...] = (
-    InfoSection("info", "Информация", "info.png", "info.md"),
-    InfoSection("osnovnoe", "Основное", "osnovnoe.png", "osnovnoe.md"),
-    InfoSection("turniry", "Турниры", "turniry.png", "turniry.md"),
-    InfoSection("mekhaniki", "Механики", "mekhaniki.png", "mekhaniki.md"),
-    InfoSection("reputatsiya", "Репутация", "reputatsiya.png", "reputatsiya.md"),
-    InfoSection("nagrady", "Награды", "nagrady.png", "nagrady.md"),
-    InfoSection("pravila", "Правила", "pravila.png", "pravila.md"),
+    InfoSection("about", "О сообществе", "info.png", "about.md"),
+    InfoSection("rules", "Правила и безопасность", "pravila.png", "rules.md"),
+    InfoSection("profile", "Профиль и социальное", "reputatsiya.png", "profile.md"),
+    InfoSection("tournaments", "Турниры", "turniry.png", "tournaments.md"),
+    InfoSection("teams", "Команды", "osnovnoe.png", "teams.md"),
+    InfoSection("economy", "Экономика и коллекции", "mekhaniki.png", "economy.md"),
+    InfoSection("entertainment", "Развлечения", "nagrady.png", "entertainment.md"),
+    InfoSection("faq", "Частые вопросы", "faq.png", "faq.md"),
 )
 
 
@@ -101,8 +107,8 @@ def validate() -> list[str]:
     keys = [s.key for s in SECTIONS]
     if len(keys) != len(set(keys)):
         issues.append("дубликаты ключей разделов")
-    if len(SECTIONS) != 7:
-        issues.append(f"ожидается 7 разделов, найдено {len(SECTIONS)}")
+    if len(SECTIONS) != 8:
+        issues.append(f"ожидается 8 разделов, найдено {len(SECTIONS)}")
     for s in SECTIONS:
         md = _md_path(s)
         if not md.exists():

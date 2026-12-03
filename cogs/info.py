@@ -1,9 +1,14 @@
-"""Информационный центр сервера: /info publish|update|status|validate.
+"""Информационный центр сервера: /info publish|update|status|validate|panel.
 
 Публикует 8 разделов (content/info/*.md + assets/info/*.png) как
 Components V2 карточки с баннерами в один канал. ID сообщений и
 версии хранятся в bot_settings (PostgreSQL) — обновление правит
 существующие сообщения, дублей не создаёт.
+
+/information hub (Session 18): при включённом
+feature.info_panel_enabled карточки получают кнопку «Навигация», а
+/info panel публикует persistent хаб-сообщение через
+ui_bindings_store (kind="info_panel", CAS-протокол).
 """
 
 from __future__ import annotations
@@ -21,6 +26,10 @@ from services.info_content import (
     BANNERS_DIR, SECTIONS, InfoSection, content_version,
     parse_blocks, section_by_key, validate as validate_content,
 )
+from services.info_panel import (
+    InfoHubPersistentView, InfoNavPersistentView, add_nav_row,
+    panel_enabled, sync_info_panel,
+)
 from services.info_renderer import build_info_view
 from storage.info_store import info_store
 from utils.design import compose
@@ -28,7 +37,8 @@ from utils.permissions import is_admin
 
 logger = logging.getLogger(__name__)
 
-_CHANNEL_NAME_CANDIDATES = ("info", "информация", "инфо", "📌・info")
+_CHANNEL_NAME_CANDIDATES = ("info", "информация", "инфо", "📌・info",
+                            "┌📢・информация")
 
 
 class InfoCog(commands.Cog):
@@ -37,8 +47,23 @@ class InfoCog(commands.Cog):
 
     async def cog_load(self) -> None:
         bind_commands(
-            info_group, self, ["publish", "update", "status", "validate"]
+            info_group,
+            self,
+            ["publish", "update", "status", "validate", "panel"],
         )
+        # Persistent views навигации инфо-центра (info:nav / info:section)
+        # и справки (info:help / info:help_staff). Регистрируются всегда —
+        # контент публичный/permission-aware, ACL не затрагивается;
+        # публикация хаба — только при feature.info_panel_enabled.
+        from views.help_view import HelpPersistentView
+        for view in (
+            InfoNavPersistentView(), InfoHubPersistentView(),
+            HelpPersistentView(),
+        ):
+            try:
+                self.bot.add_view(view)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("info persistent view register failed: %s", exc)
 
     # ------------------------------------------------------------------
     # helpers
@@ -74,11 +99,16 @@ class InfoCog(commands.Cog):
         section: InfoSection,
         *,
         force: bool = False,
+        nav: bool = False,
     ) -> str:
         """Опубликовать/обновить один раздел. Вернуть статус-строку."""
         version = content_version(section)
         if version == "missing" or not parse_blocks(section):
             return f"{section.key}: нет контента — пропущен"
+        if nav:
+            # Флаг навигации — часть версии: переключение
+            # info_panel_enabled триггерит обновление карточек.
+            version = f"{version}+nav"
 
         banner_path = BANNERS_DIR / section.banner
         if not banner_path.exists():
@@ -89,6 +119,8 @@ class InfoCog(commands.Cog):
         mid = rec.get("message_id")
 
         view = build_info_view(section)
+        if nav:
+            add_nav_row(view)
 
         # 1) Есть сохранённый message_id — пробуем отредактировать
         if mid and (force or rec.get("version") != version):
@@ -124,6 +156,7 @@ class InfoCog(commands.Cog):
         *,
         force: bool = False,
         only: str | None = None,
+        nav: bool = False,
     ) -> list[str]:
         results = []
         for section in SECTIONS:
@@ -132,7 +165,7 @@ class InfoCog(commands.Cog):
             try:
                 results.append(
                     await self._sync_section(
-                        guild, channel, section, force=force
+                        guild, channel, section, force=force, nav=nav
                     )
                 )
             except Exception as exc:
@@ -169,14 +202,17 @@ class InfoCog(commands.Cog):
             )
             return
         await info_store.set_channel_id(interaction.guild.id, ch.id)
+        nav = await panel_enabled(interaction.guild.id)
         results = await self._sync_all(
-            interaction.guild, ch, force=True
+            interaction.guild, ch, force=True, nav=nav
         )
+        panel_result = await sync_info_panel(interaction.guild)
         body = "\n".join(f"- {r}" for r in results)
         embed = discord.Embed(
             title="Информационный центр",
             description=(
                 f"Канал: {ch.mention}\n\n{body}\n\n"
+                f"- {panel_result}\n\n"
                 "Сообщения публикуются один раз — при обновлении контента "
                 "используйте `/info update`."
             ),
@@ -213,8 +249,9 @@ class InfoCog(commands.Cog):
                 ephemeral=True,
             )
             return
+        nav = await panel_enabled(interaction.guild.id)
         results = await self._sync_all(
-            interaction.guild, ch, only=key
+            interaction.guild, ch, only=key, nav=nav
         )
         body = "\n".join(f"- {r}" for r in results)
         embed = discord.Embed(
@@ -259,6 +296,26 @@ class InfoCog(commands.Cog):
         embed = discord.Embed(
             title="Информационный центр — статус",
             description="\n".join(lines),
+            color=discord.Color.from_rgb(170, 102, 255),
+        )
+        await interaction.followup.send(view=compose(embed), ephemeral=True)
+
+    @info_group.command(
+        name="panel",
+        description="Опубликовать/обновить хаб информационного центра",
+    )
+    @app_commands.describe(force="Пересоздать сообщение хаба")
+    @is_admin()
+    async def panel(
+        self,
+        interaction: discord.Interaction,
+        force: bool = False,
+    ) -> None:
+        await interaction.response.defer(ephemeral=True)
+        result = await sync_info_panel(interaction.guild, force=force)
+        embed = discord.Embed(
+            title="Информационная панель",
+            description=result,
             color=discord.Color.from_rgb(170, 102, 255),
         )
         await interaction.followup.send(view=compose(embed), ephemeral=True)
