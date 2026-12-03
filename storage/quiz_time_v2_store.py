@@ -17,6 +17,7 @@ codec не меняется (как в quiz_time_store).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from typing import Any
@@ -26,8 +27,14 @@ from storage.db import get_pool
 
 logger = logging.getLogger(__name__)
 
+# Состояния playback/раунда, означающие «раунд в полёте»: repin ревизии
+# активного раунда запрещён (RevisionConflict).
+_ACTIVE_PLAYBACK_STATES = ("pending", "publishing", "published")
+_ACTIVE_ROUND_STATES = ("question_open", "closing")
+
 _JSONB_KEYS = frozenset({
     "ir", "asset_manifest", "compat_reasons", "issues", "message_ids",
+    "detail",
 })
 
 
@@ -162,6 +169,42 @@ CREATE TABLE IF NOT EXISTS quiz_v2_publish_journal (
 );
 CREATE INDEX IF NOT EXISTS quiz_v2_publish_journal_key_idx
     ON quiz_v2_publish_journal (idempotency_key);
+
+-- Publish intents lifecycle (Agent 06): durable journal намерений
+-- отправки КАЖДОГО шага ДО Discord-вызова. ``quiz_v2_publish_journal``
+-- выше — журнал подтверждённых receipts (first-receipt-wins);
+-- здесь — state machine intent → sending → published|failed|unknown|
+-- cancelled, закрывающая окно «send ушёл, receipt не записан»:
+-- SQL upsert сам по себе не гарантирует отсутствие повторной
+-- отправки — гарантию даёт UNIQUE idempotency_key + claim через
+-- mark_publish_sending.
+CREATE TABLE IF NOT EXISTS quiz_v2_publish_events (
+    id BIGSERIAL PRIMARY KEY,
+    session_id UUID NOT NULL REFERENCES quiz_sessions(id) ON DELETE CASCADE,
+    round_id UUID NOT NULL REFERENCES quiz_rounds(id) ON DELETE CASCADE,
+    step_seq INTEGER NOT NULL DEFAULT 0,      -- порядок sequential steps
+    question_key TEXT NOT NULL DEFAULT '',
+    phase_kind TEXT NOT NULL DEFAULT 'question',
+    phase_index INTEGER NOT NULL DEFAULT 0,
+    generation INTEGER NOT NULL DEFAULT 0,    -- automod/playback fence
+    idempotency_key TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'intent',
+    -- intent|sending|published|failed|unknown|cancelled
+    channel_id BIGINT,
+    message_id BIGINT,
+    payload_digest TEXT NOT NULL DEFAULT '',
+    detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+    last_error TEXT NOT NULL DEFAULT '',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS quiz_v2_publish_events_round_idx
+    ON quiz_v2_publish_events (session_id, round_id, step_seq, id);
+CREATE INDEX IF NOT EXISTS quiz_v2_publish_events_state_idx
+    ON quiz_v2_publish_events (state, updated_at)
+    WHERE state IN ('intent', 'sending', 'unknown');
 """
 
 
@@ -202,6 +245,11 @@ class QuizTimeV2Store:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                # Advisory xact lock на пакет: MAX(revision)+1 не гонится
+                # при конкурентных reimport одного пакета.
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))",
+                    f"quiz_v2_rev:{pack_id}")
                 existing = None
                 if source_digest:
                     existing = await conn.fetchrow(
@@ -449,6 +497,27 @@ class QuizTimeV2Store:
                 if pack_ids and int(pack_id) not in {
                         int(p) for p in pack_ids}:
                     raise ValueError("pack_not_in_session")
+                # Revision активного раунда immutable: repin запрещён,
+                # пока у сессии есть playback в полёте либо раунд
+                # question_open/closing. История при этом сохраняется.
+                from services.quiz_time.v2.contracts import RevisionConflict
+                active_pb = await conn.fetchval(
+                    """
+                    SELECT 1 FROM quiz_v2_playback
+                    WHERE session_id=$1 AND phase_state = ANY($2::text[])
+                    LIMIT 1
+                    """,
+                    str(session_id), list(_ACTIVE_PLAYBACK_STATES))
+                active_round = await conn.fetchval(
+                    """
+                    SELECT 1 FROM quiz_rounds
+                    WHERE session_id=$1 AND state = ANY($2::text[])
+                    LIMIT 1
+                    """,
+                    str(session_id), list(_ACTIVE_ROUND_STATES))
+                if active_pb or active_round:
+                    raise RevisionConflict(
+                        "active_round_revision_locked")
                 old = await conn.fetchval(
                     """
                     SELECT revision_id FROM quiz_v2_session_revisions
@@ -611,3 +680,267 @@ class QuizTimeV2Store:
                 """,
                 str(session_id))
             return _decode_rows(rows)
+
+    async def find_revision_by_digest(self, pack_id: int,
+                                      source_digest: str
+                                      ) -> dict[str, Any] | None:
+        """Последняя (наибольший revision) ревизия для данного архива —
+        «последняя обработанная ревизия» для reimport-оркестрации."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                SELECT * FROM quiz_v2_revisions
+                WHERE pack_id=$1 AND source_digest=$2
+                ORDER BY revision DESC LIMIT 1
+                """,
+                pack_id, source_digest)
+            return _decode_row(row) if row else None
+
+    # -------------------------------------- publish intents (Agent 06)
+    #
+    # ``quiz_v2_publish_journal`` (foundation) — журнал подтверждённых
+    # receipts, first-receipt-wins. ``quiz_v2_publish_events`` — журнал
+    # НАМЕРЕНИЙ отправки с state machine, закрывающий окно «сообщение
+    # ушло в Discord, receipt не записан»:
+    #
+    # - ``record_publish_intent`` ДО ``channel.send``: created=True →
+    #   ``should_send=True``; повтор с тем же idempotency_key →
+    #   ``should_send=False`` (вернётся существующее событие) —
+    #   повторной отправки не будет.
+    # - ``mark_publish_sending`` — claim intent→sending; только один
+    #   worker может начать отправку.
+    # - ``record_publish_receipt`` — published + message_id.
+    # - ``record_publish_failure(ambiguous=True)`` → 'unknown':
+    #   сообщение МОГЛО уйти — автоповтор запрещён, только
+    #   ``reconcile_publish_event``.
+    # - ``unresolved_publishes`` — recovery после рестарта:
+    #   'intent' — send не начинался (безопасный retry через
+    #   mark_sending); 'sending'/'unknown' — исход неизвестен,
+    #   только reconcile.
+
+    async def record_publish_intent(
+        self, *, session_id: UUID | str, round_id: UUID | str,
+        idempotency_key: str, question_key: str = "",
+        phase_kind: str = "question", phase_index: int = 0,
+        generation: int = 0, step_seq: int = 0,
+        channel_id: int | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Записать publish intent. Идемпотентно по
+        ``idempotency_key``: повтор возвращает существующее событие
+        с ``created=False`` и ``should_send`` по состоянию —
+        'failed' (доказуемо до отправки) → True, иначе False."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                INSERT INTO quiz_v2_publish_events
+                    (session_id, round_id, step_seq, question_key,
+                     phase_kind, phase_index, generation, idempotency_key,
+                     state, channel_id, payload_digest, detail)
+                VALUES ($1,$2::uuid,$3,$4,$5,$6,$7,$8,'intent',
+                        $9,$10,$11)
+                ON CONFLICT (idempotency_key) DO NOTHING
+                RETURNING *
+                """,
+                str(session_id), str(round_id), int(step_seq),
+                question_key, phase_kind, int(phase_index),
+                int(generation), idempotency_key, channel_id,
+                _payload_digest(payload),
+                json.dumps(payload or {}, ensure_ascii=False))
+            if row is not None:
+                return {"event": _decode_row(row), "created": True,
+                        "should_send": True}
+            existing = await conn.fetchrow(
+                "SELECT * FROM quiz_v2_publish_events "
+                "WHERE idempotency_key=$1", idempotency_key)
+            if existing is None:
+                raise RuntimeError(
+                    f"publish_event_vanished:{idempotency_key}")
+            ev = _decode_row(existing)
+            return {"event": ev, "created": False,
+                    "should_send": ev["state"] == "failed"}
+
+    async def publish_event(self, idempotency_key: str
+                            ) -> dict[str, Any] | None:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                "SELECT * FROM quiz_v2_publish_events "
+                "WHERE idempotency_key=$1", idempotency_key)
+            return _decode_row(row) if row else None
+
+    async def mark_publish_sending(self, idempotency_key: str
+                                   ) -> dict[str, Any] | None:
+        """Claim: intent → sending. Возвращает строку только если
+        событие было в 'intent' — единственный worker может начать
+        отправку. None — уже claimed/published/failed."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_v2_publish_events
+                SET state='sending', attempts=attempts+1,
+                    updated_at=now()
+                WHERE idempotency_key=$1 AND state='intent'
+                RETURNING *
+                """,
+                idempotency_key)
+            return _decode_row(row) if row else None
+
+    async def record_publish_receipt(
+        self, idempotency_key: str, *, channel_id: int | None = None,
+        message_id: int | None = None,
+    ) -> dict[str, Any] | None:
+        """Подтверждение публикации (PublishReceipt). Идемпотентно:
+        повторный receipt возвращает событие без перезаписи."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_v2_publish_events
+                SET state='published',
+                    channel_id=COALESCE($2, channel_id),
+                    message_id=COALESCE($3, message_id),
+                    updated_at=now()
+                WHERE idempotency_key=$1 AND state<>'published'
+                RETURNING *
+                """,
+                idempotency_key, channel_id, message_id)
+            if row is not None:
+                return _decode_row(row)
+            return await self.publish_event(idempotency_key)
+
+    async def record_publish_failure(
+        self, idempotency_key: str, error: str, *,
+        ambiguous: bool = True,
+    ) -> dict[str, Any] | None:
+        """Зафиксировать неудачу publish.
+
+        ``ambiguous=True`` (таймаут/обрыв после возможной отправки) →
+        state 'unknown': сообщение МОГЛО уйти — повторная отправка
+        запрещена до reconcile. ``ambiguous=False`` (доказуемо ошибка
+        до send) → 'failed': безопасный retry тем же idempotency_key."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_v2_publish_events
+                SET state=$2, last_error=$3, updated_at=now()
+                WHERE idempotency_key=$1 AND state<>'published'
+                RETURNING *
+                """,
+                idempotency_key,
+                "unknown" if ambiguous else "failed",
+                (error or "")[:500])
+            return _decode_row(row) if row else None
+
+    async def reconcile_publish_event(
+        self, idempotency_key: str, *, state: str,
+        message_id: int | None = None,
+        channel_id: int | None = None,
+        error: str = "",
+    ) -> dict[str, Any] | None:
+        """Разрешить 'unknown'/'sending'/'intent' после проверки
+        факта в Discord (recovery contract): 'published' (с
+        message_id), 'failed' (доказано, что не опубликовано) или
+        'cancelled'. 'published' не перезаписывается."""
+        if state not in ("published", "failed", "cancelled"):
+            raise ValueError(f"bad_reconcile_state:{state}")
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_v2_publish_events
+                SET state=$2,
+                    message_id=COALESCE($3, message_id),
+                    channel_id=COALESCE($4, channel_id),
+                    last_error=CASE WHEN $5<>'' THEN $5 ELSE last_error END,
+                    updated_at=now()
+                WHERE idempotency_key=$1
+                  AND state IN ('intent','sending','unknown','failed')
+                RETURNING *
+                """,
+                idempotency_key, state, message_id, channel_id,
+                (error or "")[:500])
+            return _decode_row(row) if row else None
+
+    async def cancel_publish_event(self, idempotency_key: str,
+                                   reason: str = ""
+                                   ) -> dict[str, Any] | None:
+        """Отменить неотправленный шаг (cleanup/cancel раунда)."""
+        return await self.reconcile_publish_event(
+            idempotency_key, state="cancelled", error=reason)
+
+    async def list_publish_events(self, session_id: UUID | str,
+                                  round_id: UUID | str | None = None
+                                  ) -> list[dict[str, Any]]:
+        """Полный durable journal publish intents/receipts шагов
+        сессии (или одного раунда) в порядке записи."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if round_id is not None:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_publish_events
+                    WHERE session_id=$1 AND round_id=$2
+                    ORDER BY id
+                    """,
+                    str(session_id), str(round_id))
+            else:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_publish_events
+                    WHERE session_id=$1 ORDER BY id
+                    """,
+                    str(session_id))
+            return _decode_rows(rows)
+
+    async def unresolved_publishes(
+        self, *, older_than_seconds: int | None = None,
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """Recovery после рестарта: события без подтверждённого
+        исхода. 'intent' — send не начинался (безопасный retry через
+        ``mark_publish_sending``); 'sending'/'unknown' — исход
+        неизвестен, только ``reconcile_publish_event``."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if older_than_seconds is None:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_publish_events
+                    WHERE state IN ('intent','sending','unknown')
+                    ORDER BY id LIMIT $1
+                    """,
+                    int(limit))
+            else:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_publish_events
+                    WHERE state IN ('intent','sending','unknown')
+                      AND updated_at < now() - ($2 || ' seconds')::interval
+                    ORDER BY id LIMIT $1
+                    """,
+                    int(limit), str(int(older_than_seconds)))
+            return _decode_rows(rows)
+
+
+def _payload_digest(payload: dict[str, Any] | None) -> str:
+    """Стабильный digest publish payload — для reconciliation
+    (сравнить, ЧТО именно должно было быть отправлено)."""
+    if not payload:
+        return ""
+    return hashlib.sha256(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                   default=str).encode("utf-8")).hexdigest()
