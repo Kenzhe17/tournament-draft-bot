@@ -1,4 +1,4 @@
-"""BLACKJACK 2.0 — CV2 views: меню ставки, раздача, результат.
+"""BLACKJACK 3.0 — CV2 views: меню ставки, раздача, результат.
 
 Диспетчеризация кнопок — через discord.ui.DynamicItem с шаблоном
 ``bj2:<action>:<round_id>``: работает после рестарта без
@@ -78,7 +78,8 @@ def _dealer_display(stored) -> tuple[str, str]:
     return shown_txt, "**?**"
 
 
-def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
+def build_game_view(stored, credited_payout: int | None = None
+                    ) -> tuple[DesignView, discord.File | None]:
     """BLACKJACK 3.0 — компактная карточка раунда (CV2 + PNG).
 
     Структура: состояние раунда → руки дилера/игрока с очками →
@@ -119,13 +120,24 @@ def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
         status = "**Ваш ход** — «Взять карту» или «Стоп»"
 
     if done and stored.stake:
-        gross = gross_payout(game.outcome, stored.stake)
-        net = gross - stored.stake
-        money_lines = [
-            f"Ставка: **{stored.stake:,}**",
-            f"Выплата (начислено на баланс): **{gross:,}**",
-            f"Изменение (net): **{net:+,}**",
-        ]
+        if credited_payout is not None:
+            # ledger 'payout' — фактически начисленная сумма
+            # (может отличаться от gross_payout при cap/edge-cases).
+            net = credited_payout - stored.stake
+            money_lines = [
+                f"Ставка: **{stored.stake:,}**",
+                f"Выплата (начислено на баланс): **{credited_payout:,}**",
+                f"Изменение (net): **{net:+,}**",
+            ]
+        else:
+            # ledger-запись не подтверждена: показываем расчёт по
+            # правилам, но явно помечаем его как неподтверждённый.
+            gross = gross_payout(game.outcome, stored.stake)
+            money_lines = [
+                f"Ставка: **{stored.stake:,}**",
+                "Выплата: **не подтверждена** (ledger)",
+                f"-# расчёт по правилам: {gross:,} — без ledger-подтверждения",
+            ]
     elif done:
         money_lines = ["Бесплатная игра — без ставки и выплаты"]
     elif stored.stake:

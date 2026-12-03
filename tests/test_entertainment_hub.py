@@ -114,7 +114,7 @@ class HubStructureTests(unittest.TestCase):
                 if isinstance(node, discord.ui.Button):
                     buttons.append(node)
         labels = {b.label for b in buttons}
-        assert labels == {"Блэкджек", "Whoami 2.0",
+        assert labels == {"Blackjack 3.0", "Whoami 2.0",
                           "Внезапные события"}
         # Нет select категорий и кнопок скрытых игр
         assert not any(isinstance(i, discord.ui.Select)
@@ -134,7 +134,7 @@ class HubStructureTests(unittest.TestCase):
             display_avatar=SimpleNamespace(url="http://x"))
         embed = gv.main_embed(user, 1234)
         text = embed.description
-        assert "Блэкджек" in text
+        assert "Blackjack 3.0" in text
         assert "Whoami" in text
         assert "Внезапные события" in text
         assert "1,234" in text
@@ -178,6 +178,22 @@ class HubButtonTests(unittest.IsolatedAsyncioTestCase):
         view = gv.GamesMainView(user_id=1, guild_id=42)
         inter = _interaction(user_id=999)
         assert await view.interaction_check(inter) is False
+        kwargs = inter.response.send_message.await_args.kwargs
+        assert kwargs.get("ephemeral") is True
+
+    async def test_hub_rejects_foreign_guild(self):
+        """interaction из другого guild → ephemeral-отказ,
+        даже если user_id совпадает."""
+        view = gv.GamesMainView(user_id=1, guild_id=42)
+        inter = _interaction(user_id=1, guild_id=777)
+        assert await view.interaction_check(inter) is False
+        kwargs = inter.response.send_message.await_args.kwargs
+        assert kwargs.get("ephemeral") is True
+
+    async def test_hub_button_rejects_foreign_guild(self):
+        btn = gv.HubBlackjackButton(user_id=1, guild_id=42)
+        inter = _interaction(user_id=1, guild_id=777)
+        assert await btn.interaction_check(inter) is False
         kwargs = inter.response.send_message.await_args.kwargs
         assert kwargs.get("ephemeral") is True
 

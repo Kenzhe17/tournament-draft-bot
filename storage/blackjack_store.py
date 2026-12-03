@@ -1,4 +1,4 @@
-"""BLACKJACK 2.0 — персистентное хранилище раздач (PostgreSQL).
+"""BLACKJACK 3.0 — персистентное хранилище раздач (PostgreSQL).
 
 Гарантии P0:
 - ставка списывается условным UPDATE (balance >= stake) и раздача
@@ -998,6 +998,20 @@ class BlackjackStore:
                    ORDER BY created_at ASC""",
             )
             return [_row_to_round(r) for r in rows]
+
+    async def get_ledger_amount(self, round_id: str, op: str) -> int | None:
+        """Фактически записанная ledger-сумма операции или None.
+
+        UI использует это, чтобы показывать подтверждённую выплату,
+        а не вычисленную по правилам."""
+        pool = await self._pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """SELECT amount FROM blackjack_ledger
+                   WHERE round_id=$1 AND op=$2""",
+                round_id, op,
+            )
+            return int(row["amount"]) if row is not None else None
 
     async def get_dispute_ledger(self, round_id: str) -> list[dict]:
         """Ledger-операции раздачи для админ-диагностики."""

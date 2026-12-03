@@ -166,9 +166,10 @@ def test_whoami_card_v2_structure():
 def test_whoami_card_all_rarity_colors():
     from cogs.tournament import _whoami_card
     cat = get_catalog()
-    expected = {"common": 0x9CA3AF, "uncommon": 0x22C55E,
-                "rare": 0x3B82F6, "epic": 0xA855F7,
-                "legendary": 0xF59E0B, "mythic": 0xEF4444}
+    # Soft Dark Social pastel palette (content/whoami/whoami_config.json)
+    expected = {"common": 0xA8B8D0, "uncommon": 0xAAC6B3,
+                "rare": 0xB9A2DB, "epic": 0xD6B2C8,
+                "legendary": 0xD4C19F, "mythic": 0xCF9EA8}
     for key, color in expected.items():
         spec = cat.rarities[key]
         assert spec.color == color

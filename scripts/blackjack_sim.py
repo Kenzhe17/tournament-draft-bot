@@ -1,4 +1,4 @@
-"""BLACKJACK 2.0 — offline-симуляция правил (фиксированный seed).
+"""BLACKJACK 3.0 — offline-симуляция правил (фиксированный seed).
 
 НЕ используется в live и не влияет на реальные раздачи. Цель —
 зафиксировать RTP/house edge для нескольких стратегий игрока на
@@ -147,7 +147,7 @@ def _sim(strategy, rounds: int, seed: int) -> dict:
 
 def _report(rounds: int, seed: int, results: list[tuple[str, dict]]) -> str:
     lines = [
-        "# BLACKJACK 2.0 — результаты симуляции",
+        "# BLACKJACK 3.0 — результаты симуляции",
         "",
         f"- Раздач на стратегию: **{rounds:,}**",
         f"- Seed: `{seed}` (детерминированный `random.Random`)",
@@ -200,7 +200,7 @@ def _report(rounds: int, seed: int, results: list[tuple[str, dict]]) -> str:
 def main() -> None:
     rounds = int(sys.argv[1]) if len(sys.argv) > 1 else 1_000_000
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 20261128
-    print(f"BLACKJACK 2.0 simulation — {rounds:,} deals/strategy, "
+    print(f"BLACKJACK 3.0 simulation — {rounds:,} deals/strategy, "
           f"seed={seed}")
     results = []
     for name, strat in [

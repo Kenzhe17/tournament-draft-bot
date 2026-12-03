@@ -1212,7 +1212,7 @@ class TournamentCog(commands.Cog):
 
     #     await interaction.response.send_modal(RouletteModal(interaction.guild_id, interaction.user.id))
 
-    @games_group.command(name="blackjack", description="Блэкджек 2.0 против дилера — ставки или бесплатно")
+    @games_group.command(name="blackjack", description="Blackjack 3.0 против дилера — ставки или бесплатно")
     async def blackjack(self, interaction: discord.Interaction) -> None:
         from games.blackjack import start_blackjack
 

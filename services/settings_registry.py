@@ -192,7 +192,7 @@ _reg(key="economy.max_bet", type="int", default=1000,
      module="economy", min=1, max=10**12, permission="economy.manage",
      description="Максимальная ставка (обычные игры)", consumers_pending=True)
 
-# BLACKJACK 2.0 — ставки блэкджека (виртуальная валюта).
+# BLACKJACK 3.0 — ставки блэкджека (виртуальная валюта).
 # По умолчанию ВЫКЛ: платный режим включается только явным
 # решением владельца (Stage 2 rollout). Ошибка чтения настроек —
 # fail-closed (_bets_enabled → False).

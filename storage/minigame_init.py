@@ -13,7 +13,7 @@ from storage.db import get_pool
 #  min_bet, max_bet, multiplier, is_pvp, is_pve, is_active)
 GAMES = [
     ("blackjack", "blackjack", "Блэкджек",
-     "Блэкджек 2.0 против дилера. Ставки 10–10 000, выплата 2×, или бесплатно.",
+     "Blackjack 3.0 против дилера. Ставки 10–10 000, выплата 2×, или бесплатно.",
      "casino", "medium", 10, 10000, 2.0, False, True, True),
     # Скрытые игры (Refactoring 5.0): cog не загружается,
     # is_active=FALSE — не видны и не запускаются.

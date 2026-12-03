@@ -30,6 +30,16 @@ custom_id удалённых систем отклоняются fallback'ом �
 `/games list`, `/whoami` и root-group `/games` сохранены; новых
 конкурирующих `/games` или root group не создано.
 
+Hub мигрирован на дизайн-токены Social 5.0: `colors.NEUTRAL`/
+`colors.SOCIAL`/`colors.CHAMPAGNE` вместо хардкод-RGB,
+`rz_em('coin')` вместо legacy `get_emoji('money')`, кнопки несут
+`emoji_component('rz_*')` (controller/profile/bell). Все
+`interaction_check` (hub view, hub buttons, category/game-card
+views) проверяют и `user_id`, и `guild_id` — interaction из чужого
+сервера получает ephemeral-отказ. Авторизация сохраняется после
+`compose()`: `_ComposedLayoutView` проксирует `interaction_check`
+на исходный View (`utils/design/adapter.py`).
+
 ### Blackjack 3.0 (`views/blackjack_view.py`)
 
 Полный редизайн **карточки раунда** (engine и правила не тронуты):
@@ -38,8 +48,12 @@ custom_id удалённых систем отклоняются fallback'ом �
 - Руки дилера (скрытая карта `?` до конца) и игрока с очками,
   пометка `БЛЭКДЖЕК`.
 - Статус хода / фактический результат (`REASON_TEXT`).
-- `Ставка`, `Выплата (начислено на баланс)` = gross из ledger
-  (cap-exempt, фактически зачисленная сумма), `Изменение (net)`.
+- `Ставка`, `Выплата (начислено на баланс)` = **фактическая**
+  ledger-сумма `blackjack_ledger op='payout'` (читается через
+  `get_ledger_amount` в каждом рендере — не вычисленное значение);
+  при отсутствии ledger-записи UI честно показывает «не
+  подтверждена», а не расчёт по правилам. `Изменение (net)` =
+  credited − stake.
 - `авто-Stand через N сек` только для активного раунда.
 - Кнопки рендерятся **только для доступных действий**: hit/stand в
   игре; again/change/close после расчёта; ничего после `card_closed`.
@@ -48,7 +62,7 @@ custom_id удалённых систем отклоняются fallback'ом �
 - PNG-стол (`utils.blackjack_render`) и маркер `-# ref <round_id>`
   для reconcile сохранены.
 
-### Whoami 2.0 (порт из production PR #86/#89)
+### Whoami 2.0 (порт из production PR #79)
 
 - `storage/whoami_catalog.py` — 2500 ответов, 6 редкостей,
   anti-repeat (history_limit=50), `categories` (лейблы коллекции).
@@ -72,6 +86,12 @@ custom_id удалённых систем отклоняются fallback'ом �
   Mythic 0.5% — **точное совпадение со spec**, не менялись.
 - Отсутствующий custom emoji → Unicode-fallback реестра
   (`rz_em`), карточка не ломается.
+- **Пастельная палитра** Soft Dark Social применена к accent
+  редкостей (`whoami_config.json`): common=MIST `#A8B8D0`,
+  uncommon=SAGE `#AAC6B3`, rare=SIGNATURE `#B9A2DB`,
+  epic=BLUSH `#D6B2C8`, legendary=CHAMPAGNE `#D4C19F`,
+  mythic=ROSE `#CF9EA8`. Веса/вероятности/кулдаун/anti-repeat
+  не изменены (parity зафиксирован в §3).
 
 ### Spontaneous Events
 
@@ -120,7 +140,9 @@ Chat-answer механика (неограниченные попытки, slowm
 
 ## 3. Whoami parity
 
-- Механика и каталог — production Whoami 2.0 (PR #79/#86/#89).
+- Механика и каталог — production Whoami 2.0 (PR #79).
+  PR #86/#89 — game-session durability для скрытых игр,
+  к Whoami отношения не имеют.
 - Вероятности: веса из конфига, `pick_rarity` по `weight_total=10000`,
   размер пула на вероятность не влияет — parity тест
   `test_rarity_weights_distribution` проходит.
@@ -144,7 +166,8 @@ event-specific сохранены; удаление standalone mini-games
 | PR | Содержание | Решение |
 |---|---|---|
 | #85 (`16d92fa6`, quiz_time) | Quiz Time V2 draft: foundation + assets + automod, 1000+ файлов, draft | **Не интегрирован.** Отдельная фича вне scope Entertainment 3.0; архитектура не завершена. Применимые гарантии (session locks, atomic settlement, recovery) уже имеют эквивалент в `event_store`/`blackjack_store`. Скрытые игры не воскрешены. |
-| #86 (`9738b000`) | game_sessions durability для guess_number/high_low + Whoami 2.0 | **Whoami 2.0 портирован** (catalog/store/content/tests/command). `services/game_sessions.py` **не портирован** — целевые игры скрыты/удалены; дублирование движка запрещено spec'ом. |
+| #79 | Whoami 2.0 (catalog/store/content/command) | **Портирован** — единственный источник Whoami 2.0. #86/#89 Whoami не содержали. |
+| #86 (`9738b000`) | game_sessions durability для guess_number/high_low | **Не интегрирован.** `services/game_sessions.py` не портирован — целевые игры скрыты/удалены; дублирование движка запрещено spec'ом. Blackjack durable-гарантии проверены отдельно, см. §2. |
 | #89 (`21ec5d40`) | Post-release hardening game_sessions + smoke fixes | То же: гарантии для blackjack проверены — эквивалентны, см. §2. Никаких удалённых игр не возвращено. |
 | production `b3d968d8..093bf9bc` | = merge #86 + #89 | Изучено: весь diff — whoami v2 + game_sessions; post-merge production изменений сверх PR #89 нет. |
 
@@ -155,15 +178,23 @@ event-specific сохранены; удаление standalone mini-games
 - `storage/db.py`: +`whoami_history` DDL (additive).
 - `services/progress_reset.py`: +`whoami_history` в DELETE_TABLES.
 - `services/help_guide.py`: `/games list` и `/whoami` в справке.
-- `storage/games_config.py`: **не изменён** (lifecycle policy сохранён).
+- `storage/games_config.py`: только текст `description` игры
+  (нэйминг Blackjack 3.0); lifecycle policy/status/bets не тронуты.
+- `storage/minigame_init.py`: только seed-`description` (нэйминг).
+- Финансовые/коллекционные контракты SESSION 14/15 не затронуты:
+  `user_balance_store`, `event_rewards`, collection-grant сервисы
+  не изменялись; Blackjack settlement по-прежнему использует
+  `_credit_in_tx(cap_exempt=True)` — добавлен только read-only
+  `get_ledger_amount`.
 - `bot.py`, `settings_registry`, renderer, recovery dispatch —
-  **не изменялись** (не потребовалось).
+  только комментарии/нэйминг (BLACKJACK 3.0), логика не менялась.
 
 ## 7. Regression evidence
 
-- `tests/test_entertainment_hub.py` (новый, 18 тестов): только
+- `tests/test_entertainment_hub.py` (новый, 20 тестов): только
   blackjack launchable; dev/removed denial ephemeral; hub = 3
-  кнопки без select; events info = 12 типов; whoami card
+  кнопки без select; events info = 12 типов; **guild_id mismatch
+  → ephemeral-отказ** (view + button); whoami card
   (rarity emoji, категория, accent_color); component vs slash
   flow (ephemeral defer + public followup vs thinking defer +
   edit_original); cooldown ephemeral; foreign-user reject.
@@ -210,8 +241,8 @@ missing custom emoji ✅, migration gate OFF ✅.
   staging Discord E2E не выполнялся (нет изолированного env).
 - Quiz Time V2 не интегрирован — требуется отдельное решение
   интегратора (своя фича, draft).
-- `services/game_sessions.py` из PR #86 не портирован — целевые
-  игры скрыты; если Guess Number/High-Low когда-либо вернут,
-  durable engine нужно брать оттуда, не из legacy кода.
+- `services/game_sessions.py` из PR #86/#89 не портирован —
+  целевые игры скрыты; если Guess Number/High-Low когда-либо
+  вернут, durable engine нужно брать оттуда, не из legacy кода.
 - `/games stats` по-прежнему показывает исторические имена
   удалённых игр — только для уже существующих записей статистики.

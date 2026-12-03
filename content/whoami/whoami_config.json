@@ -9,42 +9,42 @@
       "weight": 5000,
       "probability_percent": 50.0,
       "count": 1000,
-      "color": "#9CA3AF"
+      "color": "#A8B8D0"
     },
     "uncommon": {
       "label": "Необычный",
       "weight": 2500,
       "probability_percent": 25.0,
       "count": 600,
-      "color": "#22C55E"
+      "color": "#AAC6B3"
     },
     "rare": {
       "label": "Редкий",
       "weight": 1500,
       "probability_percent": 15.0,
       "count": 400,
-      "color": "#3B82F6"
+      "color": "#B9A2DB"
     },
     "epic": {
       "label": "Эпический",
       "weight": 700,
       "probability_percent": 7.0,
       "count": 250,
-      "color": "#A855F7"
+      "color": "#D6B2C8"
     },
     "legendary": {
       "label": "Легендарный",
       "weight": 250,
       "probability_percent": 2.5,
       "count": 180,
-      "color": "#F59E0B"
+      "color": "#D4C19F"
     },
     "mythic": {
       "label": "Мифический",
       "weight": 50,
       "probability_percent": 0.5,
       "count": 70,
-      "color": "#EF4444"
+      "color": "#CF9EA8"
     }
   },
   "categories": {
