@@ -11,8 +11,9 @@ import pytest
 
 from services.quiz_time import automod as qm_automod
 from services.quiz_time import engine as qm_engine
+from services.quiz_time import fetch as qm_fetch
 from services.quiz_time import restrictions as qm_restrictions
-from services.quiz_time.siq import SiqImportError, import_siq
+from services.quiz_time.siq import SiqImportError, import_siq, import_siq_file
 
 
 def _zip_bytes(files: dict[str, bytes]) -> bytes:
@@ -132,6 +133,76 @@ def test_import_siq_excludes_external_media_and_missing_answer():
     pack2 = import_siq(_zip_bytes({"content.xml": xml2.encode("utf-8")}))
     assert pack2.questions[0].status == "excluded"
     assert pack2.questions[0].exclude_reason == "no_right_answer"
+
+
+def test_import_siq_file_streams_media_to_volume(tmp_path):
+    """File-import: архив не в RAM, медиа потоково на диск."""
+    xml = _V4_XML.replace(
+        'value="@Images/paris.png"',
+        'value="@Images/paris.png"/><atom type="voice" '
+        'value="@Audio/jingle.mp3"')
+    mp3 = b"ID3" + b"\x00" * 64
+    siq = tmp_path / "pack.siq"
+    siq.write_bytes(_zip_bytes({
+        "content.xml": xml.encode("utf-8"),
+        "Images/paris.png": _png(),
+        "Audio/jingle.mp3": mp3,
+    }))
+    media_dir = tmp_path / "media"
+    pack = import_siq_file(siq, media_dir=media_dir,
+                           zip_sha256="ab" * 32)
+    assert pack.zip_sha256 == "ab" * 32
+    assert pack.media_files == {}
+    assert (media_dir / "Images" / "paris.png").read_bytes() == _png()
+    assert (media_dir / "Audio" / "jingle.mp3").read_bytes() == mp3
+    q = pack.questions[0]
+    kinds = {m.kind: m.relative_path for m in q.media}
+    assert kinds["image"] == "Images/paris.png"
+    assert kinds["audio"] == "Audio/jingle.mp3"
+    assert all(m.sha256 and m.size for m in q.media)
+
+
+def test_import_siq_file_rejects_oversize_and_missing(tmp_path):
+    siq = tmp_path / "empty.siq"
+    siq.write_bytes(b"")
+    with pytest.raises(SiqImportError, match="empty_file"):
+        import_siq_file(siq)
+    with pytest.raises(SiqImportError, match="unreadable_file"):
+        import_siq_file(tmp_path / "nope.siq")
+    siq.write_bytes(b"not a zip")
+    with pytest.raises(SiqImportError, match="bad_zip"):
+        import_siq_file(siq)
+
+
+# ------------------------------------------------------------- fetch/SSRF
+
+def test_fetch_rejects_private_and_bad_urls():
+    for bad in ("http://127.0.0.1/x.siq", "http://localhost/x",
+                "http://192.168.1.1/x", "http://[::1]/x",
+                "ftp://example.com/x", "file:///etc/passwd",
+                "https://user:pass@example.com/x"):
+        with pytest.raises(qm_fetch.FetchError):
+            qm_fetch._check_url(bad)
+    # Публичный IP-литерал проходит без DNS.
+    assert qm_fetch._check_url("https://8.8.8.8/x.siq")
+
+
+def test_fetch_google_drive_normalization():
+    fid = "1AbCdEfGhIjKlMnOpQrStUvWxYz"
+    for url in (
+            f"https://drive.google.com/file/d/{fid}/view",
+            f"https://drive.google.com/uc?id={fid}&export=download",
+            f"https://drive.google.com/open?id={fid}",
+            (f"https://drive.usercontent.google.com/download?id={fid}"
+             "&export=download"),
+            f"https://docs.google.com/document/d/{fid}/edit"):
+        out = qm_fetch.normalize_url(url)
+        assert "drive.usercontent.google.com/download" in out
+        assert f"id={fid}" in out
+        assert "confirm=t" in out
+    # Обычная ссылка не меняется.
+    assert qm_fetch.normalize_url("https://example.com/a.siq") == \
+        "https://example.com/a.siq"
 
 
 def test_score_for_elapsed_boundaries():

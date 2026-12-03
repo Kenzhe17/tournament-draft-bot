@@ -421,18 +421,11 @@ def _find_archive_file(zf: zipfile.ZipFile, ref: str) -> str | None:
     return None
 
 
-def _validate_zip(data: bytes) -> tuple[zipfile.ZipFile, dict[str, zipfile.ZipInfo]]:
-    if not data:
-        raise SiqImportError("empty_file")
-    if len(data) > MAX_ZIP_BYTES:
-        raise SiqImportError("zip_too_large")
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as e:
-        raise SiqImportError("bad_zip") from e
+def _collect_safe_entries(
+        zf: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
+    """Проверки entries: пути, дубликаты, шифрование, размеры, bomb."""
     infos = zf.infolist()
     if len(infos) > MAX_ZIP_ENTRIES:
-        zf.close()
         raise SiqImportError("too_many_entries")
     total = 0
     safe: dict[str, zipfile.ZipInfo] = {}
@@ -442,30 +435,40 @@ def _validate_zip(data: bytes) -> tuple[zipfile.ZipFile, dict[str, zipfile.ZipIn
             continue
         name = info.filename.replace("\\", "/")
         if name.startswith("/") or ".." in PurePosixPath(name).parts:
-            zf.close()
             raise SiqImportError("unsafe_path")
         lower = name.lower()
         if lower in seen_lower or name in safe:
-            zf.close()
             raise SiqImportError("duplicate_entry")
         if info.flag_bits & 0x1:
-            zf.close()
             raise SiqImportError("encrypted_entry")
         if info.file_size > MAX_FILE_BYTES:
-            zf.close()
             raise SiqImportError("file_too_large")
         # Подозрение на ZIP bomb: огромная распаковка при крошечном deflate.
         if (info.file_size > 1024 * 1024 and info.compress_size
                 and info.file_size / max(1, info.compress_size) > 200):
-            zf.close()
             raise SiqImportError("zip_bomb_suspect")
         total += info.file_size
         if total > MAX_TOTAL_UNCOMPRESSED:
-            zf.close()
             raise SiqImportError("uncompressed_too_large")
         seen_lower.add(lower)
         safe[name] = info
-    return zf, safe
+    return safe
+
+
+def _validate_zip(data: bytes) -> tuple[zipfile.ZipFile, dict[str, zipfile.ZipInfo]]:
+    if not data:
+        raise SiqImportError("empty_file")
+    if len(data) > MAX_ZIP_BYTES:
+        raise SiqImportError("zip_too_large")
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as e:
+        raise SiqImportError("bad_zip") from e
+    try:
+        return zf, _collect_safe_entries(zf)
+    except Exception:
+        zf.close()
+        raise
 
 
 def _read_xml(zf: zipfile.ZipFile, name: str) -> Any | None:
@@ -537,6 +540,71 @@ def import_siq(data: bytes, *, extract_media: bool = True) -> SiqPack:
     ``pack.media_files`` только для локальных ref-файлов."""
     zf, safe = _validate_zip(data)
     try:
+        return _import_zip(
+            zf, safe,
+            zip_sha256=hashlib.sha256(data).hexdigest(),
+            zip_size=len(data),
+            extract_media=extract_media)
+    finally:
+        zf.close()
+
+
+def import_siq_file(
+    zip_path: str | Path, *, media_dir: str | Path | None = None,
+    progress_cb: Any = None, max_archive_bytes: int | None = None,
+    zip_sha256: str | None = None,
+) -> SiqPack:
+    """Импортировать .siq с диска без загрузки архива в RAM.
+
+    ``media_dir`` — каталог на volume, куда потоково пишутся медиа
+    (не-image файлы пишутся чанками; images читаются целиком для
+    валидации Pillow/phash — они ограничены MAX_FILE_BYTES).
+    """
+    p = Path(zip_path)
+    try:
+        size = p.stat().st_size
+    except OSError as e:
+        raise SiqImportError("unreadable_file") from e
+    limit = (max_archive_bytes
+             or int(os.getenv("QUIZ_SIQ_MAX_ARCHIVE_BYTES",
+                              str(500 * 1024 * 1024))))
+    if size == 0:
+        raise SiqImportError("empty_file")
+    if size > limit:
+        raise SiqImportError("zip_too_large")
+    if zip_sha256 is None:
+        h = hashlib.sha256()
+        with p.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+        zip_sha256 = h.hexdigest()
+    try:
+        zf = zipfile.ZipFile(p)
+    except zipfile.BadZipFile as e:
+        raise SiqImportError("bad_zip") from e
+    try:
+        safe = _collect_safe_entries(zf)
+    except Exception:
+        zf.close()
+        raise
+    try:
+        return _import_zip(
+            zf, safe, zip_sha256=zip_sha256, zip_size=size,
+            extract_media=media_dir is None, media_dir=media_dir,
+            progress_cb=progress_cb)
+    finally:
+        zf.close()
+
+
+def _import_zip(
+    zf: zipfile.ZipFile, safe: dict[str, zipfile.ZipInfo], *,
+    zip_sha256: str, zip_size: int,
+    extract_media: bool = True,
+    media_dir: str | Path | None = None,
+    progress_cb: Any = None,
+) -> SiqPack:
+    """Парсинг content.xml и извлечение медиа из открытого ZipFile."""
+    try:
         content_name = None
         for cand in ("content.xml", "Content.xml", "CONTENT.XML"):
             if cand in safe:
@@ -597,8 +665,8 @@ def import_siq(data: bytes, *, extract_media: bool = True) -> SiqPack:
             tags=[_text_of(t) for t in _all_named(package, "tag") if _text_of(t)],
             questions=[],
             media_files={},
-            zip_sha256=hashlib.sha256(data).hexdigest(),
-            zip_size=len(data),
+            zip_sha256=zip_sha256,
+            zip_size=zip_size,
         )
 
         # Собираем иерархию имён для контекста вопроса.
@@ -659,28 +727,74 @@ def import_siq(data: bytes, *, extract_media: bool = True) -> SiqPack:
                     if arc:
                         info_obj = safe.get(arc) or safe.get(arc.replace("\\", "/"))
                         if info_obj is not None:
+                            ext = Path(arc).suffix.lower()
+                            rel = unquote(arc).replace("\\", "/")
+                            if ext not in _ALLOWED_MEDIA_EXT:
+                                pack.warnings.append(f"question {ordinal}: disallowed media ext {ext}")
+                                continue
+                            if media_dir is not None and m.kind != "image":
+                                # Потоковая запись на volume: не-image
+                                # медиа не загружается в RAM целиком.
+                                target = _safe_join(Path(media_dir), rel)
+                                if target is None:
+                                    pack.warnings.append(f"question {ordinal}: unsafe media path {ref}")
+                                    continue
+                                target.parent.mkdir(parents=True, exist_ok=True)
+                                h = hashlib.sha256()
+                                size = 0
+                                ok = True
+                                try:
+                                    with zf.open(info_obj) as src, \
+                                            target.open("wb") as out:
+                                        while True:
+                                            chunk = src.read(1024 * 1024)
+                                            if not chunk:
+                                                break
+                                            size += len(chunk)
+                                            if size > MAX_FILE_BYTES:
+                                                ok = False
+                                                break
+                                            h.update(chunk)
+                                            out.write(chunk)
+                                except Exception:
+                                    ok = False
+                                if not ok or size == 0:
+                                    try:
+                                        target.unlink()
+                                    except OSError:
+                                        pass
+                                    pack.warnings.append(f"question {ordinal}: media unreadable {ref}")
+                                    continue
+                                m.archive_name = PurePosixPath(rel).name
+                                m.relative_path = rel
+                                m.mime = _MIME_BY_EXT.get(ext, "application/octet-stream")
+                                m.size = size
+                                m.sha256 = h.hexdigest()
+                                continue
                             try:
                                 blob = zf.read(arc)
                             except Exception:
                                 blob = b""
                             if blob and len(blob) <= MAX_FILE_BYTES:
-                                ext = Path(arc).suffix.lower()
-                                if ext not in _ALLOWED_MEDIA_EXT:
-                                    pack.warnings.append(f"question {ordinal}: disallowed media ext {ext}")
-                                    continue
                                 if m.kind == "image" and not _is_valid_image(blob):
                                     pack.warnings.append(f"question {ordinal}: invalid image {ref}")
                                     continue
-                                rel = unquote(arc).replace("\\", "/")
+                                if media_dir is not None:
+                                    target = _safe_join(Path(media_dir), rel)
+                                    if target is None:
+                                        pack.warnings.append(f"question {ordinal}: unsafe media path {ref}")
+                                        continue
+                                    target.parent.mkdir(parents=True, exist_ok=True)
+                                    target.write_bytes(blob)
+                                elif extract_media:
+                                    media_bytes[rel] = blob
                                 m.archive_name = PurePosixPath(rel).name
                                 m.relative_path = rel
                                 m.mime = _MIME_BY_EXT.get(ext, "application/octet-stream")
                                 m.size = len(blob)
                                 m.sha256 = hashlib.sha256(blob).hexdigest()
-                                if extract_media:
-                                    media_bytes[rel] = blob
-                                    if m.kind == "image":
-                                        m.phash = _phash_image(blob)
+                                if m.kind == "image":
+                                    m.phash = _phash_image(blob)
                         else:
                             pack.warnings.append(f"question {ordinal}: media not found {ref}")
                     else:
@@ -722,6 +836,8 @@ def import_siq(data: bytes, *, extract_media: bool = True) -> SiqPack:
                 exclude_reason=reason,
             )
             pack.questions.append(q)
+            if progress_cb is not None and ordinal % 25 == 0:
+                progress_cb("questions", ordinal, len(questions))
         pack.media_files = media_bytes
         return pack
     finally:

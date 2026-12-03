@@ -10,8 +10,10 @@ AutoMod (block_message + neutral custom_message), администраторы �
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
+import shutil
 import time
 import uuid
 from collections import deque
@@ -27,8 +29,9 @@ from discord.ext import commands
 from config import BOT_OWNER_ID, DATA_DIR
 from services.quiz_time import automod as qm_automod
 from services.quiz_time import engine as qm_engine
+from services.quiz_time import fetch as qm_fetch
 from services.quiz_time import restrictions as qm_restrictions
-from services.quiz_time.siq import SiqImportError, import_siq
+from services.quiz_time.siq import SiqImportError, import_siq_file
 from storage.quiz_time_store import quiz_time_store
 from storage.user_balance_store import user_balance_store
 
@@ -39,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 QUIZ_MEDIA_ROOT = DATA_DIR / "quiz_media"
 QUIZ_PACKS_ROOT = DATA_DIR / "quiz_packs"
+QUIZ_TMP_ROOT = DATA_DIR / "quiz_imports" / "tmp"
+_TMP_MAX_AGE_SECONDS = 6 * 3600
 
 
 def is_bot_owner() -> Any:
@@ -388,48 +393,95 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
     # ------------------------------------------------------------ import/packs
 
-    @app_commands.command(name="import", description="Импортировать .siq пакет")
-    @is_bot_owner()
-    @app_commands.describe(file="SIGame .siq файл (v4/v5)")
-    async def quiz_import(self, interaction: discord.Interaction,
-                          file: discord.Attachment) -> None:
-        await interaction.response.defer(ephemeral=True, thinking=True)
-        if not file.filename.lower().endswith(".siq"):
-            await interaction.followup.send("Нужен файл .siq", ephemeral=True)
-            return
+    @staticmethod
+    def _sweep_tmp() -> None:
+        """Удалить временные файлы импорта старше _TMP_MAX_AGE_SECONDS."""
         try:
-            data = await file.read()
-        except Exception as e:
-            await interaction.followup.send(f"Не удалось прочитать файл: {e}",
-                                            ephemeral=True)
-            return
+            if not QUIZ_TMP_ROOT.is_dir():
+                return
+            cutoff = time.time() - _TMP_MAX_AGE_SECONDS
+            for p in QUIZ_TMP_ROOT.iterdir():
+                try:
+                    if p.is_file() and p.stat().st_mtime < cutoff:
+                        p.unlink()
+                except OSError:
+                    continue
+        except OSError:
+            pass
+
+    @staticmethod
+    def _sha256_file(path: Path) -> str:
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    async def _import_from_path(
+            self, interaction: discord.Interaction, siq_path: Path,
+            status_msg: discord.Message | None = None) -> None:
+        """Общий путь: .siq на диске -> SiqPack -> БД -> отчёт.
+
+        Архив и медиа уже на volume; importer пишет медиа потоково
+        в ``media_dir``, оригинал перемещается в ``pack_dir``.
+        """
         try:
-            pack = import_siq(data)
+            sha = await asyncio.to_thread(self._sha256_file, siq_path)
+        except OSError as e:
+            await interaction.followup.send(
+                f"Не удалось прочитать файл: {e}", ephemeral=True)
+            return
+        pack_dir = QUIZ_PACKS_ROOT / sha[:16]
+        media_dir = QUIZ_MEDIA_ROOT / sha[:16]
+        media_dir_existed = media_dir.exists()
+        progress = {"done": 0, "total": 0}
+
+        def cb(_stage: str, done: int, total: int) -> None:
+            progress["done"] = done
+            progress["total"] = total
+
+        async def _watch() -> None:
+            if status_msg is None:
+                return
+            while True:
+                await asyncio.sleep(3)
+                total = progress["total"] or "?"
+                try:
+                    await status_msg.edit(content=(
+                        f"Парсинг пакета: вопросов обработано "
+                        f"{progress['done']}/{total}…"))
+                except Exception:
+                    return
+
+        watch = asyncio.create_task(_watch())
+        try:
+            pack = await asyncio.to_thread(
+                import_siq_file, siq_path,
+                media_dir=media_dir, progress_cb=cb,
+                zip_sha256=sha)
         except SiqImportError as e:
-            await interaction.followup.send(f"Ошибка импорта: {e}",
-                                            ephemeral=True)
+            if not media_dir_existed:
+                shutil.rmtree(media_dir, ignore_errors=True)
+            await interaction.followup.send(
+                f"Ошибка импорта: {e}", ephemeral=True)
             return
         except Exception as e:
             logger.exception("siq import failed")
-            await interaction.followup.send(f"Ошибка импорта: {e}",
-                                            ephemeral=True)
+            if not media_dir_existed:
+                shutil.rmtree(media_dir, ignore_errors=True)
+            await interaction.followup.send(
+                f"Ошибка импорта: {e}", ephemeral=True)
             return
+        finally:
+            watch.cancel()
 
-        sha = pack.zip_sha256
-        pack_dir = QUIZ_PACKS_ROOT / sha[:16]
-        media_dir = QUIZ_MEDIA_ROOT / sha[:16]
         try:
             pack_dir.mkdir(parents=True, exist_ok=True)
-            media_dir.mkdir(parents=True, exist_ok=True)
             zip_path = pack_dir / f"{_safe_filename(pack.name)}.siq"
-            zip_path.write_bytes(data)
-            for rel, blob in pack.media_files.items():
-                target = media_dir / Path(rel)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(blob)
+            shutil.move(str(siq_path), str(zip_path))
         except Exception as e:
-            await interaction.followup.send(f"Не удалось сохранить пакет: {e}",
-                                            ephemeral=True)
+            await interaction.followup.send(
+                f"Не удалось сохранить пакет: {e}", ephemeral=True)
             return
 
         try:
@@ -438,19 +490,123 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 zip_path=str(zip_path), media_dir=str(media_dir))
         except Exception as e:
             logger.exception("quiz pack store failed")
-            await interaction.followup.send(f"Ошибка сохранения в БД: {e}",
-                                            ephemeral=True)
+            await interaction.followup.send(
+                f"Ошибка сохранения в БД: {e}", ephemeral=True)
             return
 
         active = sum(1 for q in pack.questions if q.status == "active")
         excluded = len(pack.questions) - active
-        await interaction.followup.send(
+        media_count = len({
+            m.relative_path for q in pack.questions for m in q.media
+            if m.relative_path})
+        text = (
             f"Пакет импортирован: **{pack.name}** (v{pack.version})\n"
             f"ID: `{pack_id}` · вопросов: {len(pack.questions)} "
             f"(активных {active}, исключено {excluded})\n"
-            f"Медиа файлов: {len(pack.media_files)}\n"
-            f"Статус: `imported` — одобрите через /quiz approve",
-            ephemeral=True)
+            f"Медиа файлов: {media_count}\n"
+            f"Статус: `imported` — одобрите через /quiz approve\n"
+            f"Архив: `{zip_path}`")
+        if status_msg is not None:
+            try:
+                await status_msg.edit(content=_clip(text))
+                return
+            except Exception:
+                pass
+        await interaction.followup.send(_clip(text), ephemeral=True)
+
+    @app_commands.command(
+        name="import", description="Импортировать .siq пакет (файл или URL)")
+    @is_bot_owner()
+    @app_commands.describe(
+        file="SIGame .siq файл (v4/v5)",
+        url="Прямая ссылка на .siq-пакет (Google Drive поддерживается, "
+            "до 500 МБ)")
+    async def quiz_import(
+            self, interaction: discord.Interaction,
+            file: discord.Attachment | None = None,
+            url: str | None = None) -> None:
+        if (file is None) == (url is None):
+            await interaction.response.send_message(
+                "Укажите ровно один источник: `file` или `url`.",
+                ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        self._sweep_tmp()
+        try:
+            QUIZ_TMP_ROOT.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            await interaction.followup.send(
+                f"Не удалось подготовить каталог импорта: {e}",
+                ephemeral=True)
+            return
+        tmp_path = QUIZ_TMP_ROOT / f"{uuid.uuid4().hex}.siq"
+        try:
+            if file is not None:
+                if not (file.filename or "").lower().endswith(".siq"):
+                    await interaction.followup.send(
+                        "Нужен файл .siq", ephemeral=True)
+                    return
+                try:
+                    data = await file.read()
+                except Exception as e:
+                    await interaction.followup.send(
+                        f"Не удалось прочитать файл: {e}", ephemeral=True)
+                    return
+                tmp_path.write_bytes(data)
+                await self._import_from_path(interaction, tmp_path)
+                return
+
+            # URL-импорт: только ручной запуск владельцем.
+            url = (url or "").strip()
+            if not url or len(url) > 2048:
+                await interaction.followup.send(
+                    "Некорректная ссылка.", ephemeral=True)
+                return
+            status_msg = await interaction.followup.send(
+                "Скачивание пакета… 0%", ephemeral=True)
+            last_edit = 0.0
+
+            async def dl_progress(done: int, total: int | None) -> None:
+                nonlocal last_edit
+                now = time.monotonic()
+                if now - last_edit < 2.5:
+                    return
+                last_edit = now
+                if total:
+                    pct = done * 100 // total
+                    text = (f"Скачивание пакета… {pct}% "
+                            f"({done / 1048576:.1f}/{total / 1048576:.1f} МБ)")
+                else:
+                    text = f"Скачивание пакета… {done / 1048576:.1f} МБ"
+                try:
+                    await status_msg.edit(content=text)
+                except Exception:
+                    pass
+
+            try:
+                size = await qm_fetch.download_to_file(
+                    url, tmp_path, progress=dl_progress)
+            except qm_fetch.FetchError as e:
+                await status_msg.edit(
+                    content=f"Ошибка скачивания: {e}")
+                return
+            except Exception:
+                logger.exception("siq url download failed")
+                await status_msg.edit(content="Ошибка скачивания.")
+                return
+            try:
+                await status_msg.edit(content=(
+                    f"Скачано {size / 1048576:.1f} МБ. "
+                    "Парсинг пакета…"))
+            except Exception:
+                pass
+            await self._import_from_path(
+                interaction, tmp_path, status_msg=status_msg)
+        finally:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     @app_commands.command(name="packs", description="Список SIQ-пакетов")
     @is_bot_owner()
