@@ -66,6 +66,13 @@ def _safe_filename(name: str) -> str:
     return "".join(c if c.isalnum() or c in "._-" else "_" for c in name)[:120]
 
 
+def _snowflakes(ids: Any) -> list[discord.Object]:
+    """Числовые ID -> Snowflake-объекты для discord.py API
+    (exempt_channels/exempt_roles ожидают Sequence[Snowflake] и
+    обращаются к ``obj.id`` — голые int роняют вызов)."""
+    return [discord.Object(id=int(c)) for c in ids]
+
+
 def _clip(text: str, limit: int = 3800) -> str:
     text = str(text or "").strip()
     return text if len(text) <= limit else text[: limit - 1] + "…"
@@ -1321,7 +1328,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                         custom_message=qm_automod.CUSTOM_MESSAGE)],
                     enabled=True,
                     exempt_roles=[],
-                    exempt_channels=exempt,
+                    # API ждёт Sequence[Snowflake] — конвертируем
+                    # числовые ID на границе discord.py.
+                    exempt_channels=_snowflakes(exempt),
                     reason="Quiz Time answer filter",
                 )
             except Exception:
@@ -1995,7 +2004,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         try:
             async with self._automod_lock:
                 await rule.edit(
-                    exempt_channels=sorted(exempt | {channel.id}),
+                    exempt_channels=_snowflakes(
+                        sorted(exempt | {channel.id})),
                     reason="Quiz Time new surface isolation")
         except Exception:
             logger.exception("quiz failed to exempt new channel %s",

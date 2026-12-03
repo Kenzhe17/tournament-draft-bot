@@ -322,3 +322,76 @@ async def test_finalize_owner_finish_pays(monkeypatch):
                         AsyncMock(return_value=[]))
     await QuizTimeCog(bot=_fake_bot())._finalize_session(rt, cancelled=False)
     fin.assert_awaited_once_with(sid, cancelled=False)
+
+
+# ------------------------------------------- AutoMod Snowflake boundary
+
+_RULE_DATA = {
+    "id": 111, "name": "QuizTime-x", "creator_id": 5,
+    "event_type": 1, "trigger_type": 1,
+    "trigger_metadata": {"keyword_filter": [], "regex_patterns": ["a"]},
+    "actions": [{"type": 2, "metadata": {}}],
+    "enabled": True, "exempt_roles": [], "exempt_channels": ["1"],
+}
+
+
+def _automod_state(rule_data=None):
+    data = dict(rule_data or _RULE_DATA)
+    return SimpleNamespace(
+        http=SimpleNamespace(
+            create_auto_moderation_rule=AsyncMock(return_value=data),
+            edit_auto_moderation_rule=AsyncMock(return_value=data)))
+
+
+@pytest.mark.asyncio
+async def test_automod_create_exempt_channels_snowflakes():
+    """discord.py 2.7.1 create_automod_rule ожидает
+    Sequence[Snowflake] и делает ``c.id`` — голые int падают
+    AttributeError (staging session 7167b2b8). Тестируем РЕАЛЬНЫЙ
+    Guild.create_automod_rule с мокнутым HTTP transport."""
+    state = _automod_state()
+    guild = SimpleNamespace(id=1, _state=state)
+    rule = await discord.Guild.create_automod_rule(
+        guild,
+        name="t", event_type=discord.AutoModRuleEventType.message_send,
+        trigger=discord.AutoModTrigger(
+            type=discord.AutoModRuleTriggerType.keyword,
+            regex_patterns=["a"]),
+        actions=[discord.AutoModRuleAction(
+            type=discord.AutoModRuleActionType.block_message)],
+        enabled=True, exempt_roles=[],
+        exempt_channels=[discord.Object(id=2), discord.Object(id=3)])
+    assert rule.id == 111
+    kw = state.http.create_auto_moderation_rule.await_args.kwargs
+    assert kw["exempt_channels"] == ["2", "3"]
+
+    # Документируем регрессию: int-список ломает реальный код.
+    with pytest.raises(AttributeError):
+        await discord.Guild.create_automod_rule(
+            guild,
+            name="t",
+            event_type=discord.AutoModRuleEventType.message_send,
+            trigger=discord.AutoModTrigger(
+                type=discord.AutoModRuleTriggerType.keyword),
+            actions=[], enabled=True, exempt_channels=[2, 3])
+
+
+@pytest.mark.asyncio
+async def test_automod_edit_exempt_channels_snowflakes():
+    """AutoModRule.edit — тот же контракт Snowflake."""
+    state = _automod_state()
+    guild = SimpleNamespace(id=1)
+    rule = discord.AutoModRule(
+        data=dict(_RULE_DATA), guild=guild, state=state)
+    await rule.edit(exempt_channels=[discord.Object(id=9)])
+    kw = state.http.edit_auto_moderation_rule.await_args.kwargs
+    assert kw["exempt_channels"] == [9]
+    with pytest.raises(AttributeError):
+        await rule.edit(exempt_channels=[9])
+
+
+def test_snowflakes_helper():
+    from cogs.quiz_time import _snowflakes
+    objs = _snowflakes([1, "2", 3])
+    assert all(isinstance(o, discord.Object) for o in objs)
+    assert [o.id for o in objs] == [1, 2, 3]
