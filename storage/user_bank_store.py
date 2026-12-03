@@ -251,7 +251,6 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BANK_OPS_DDL)
                     replay = await self._op_begin(
                         conn, op_id, "deposit", guild_id, user_id,
                         {"amount": amount, "bank_limit": bank_limit,
@@ -321,7 +320,6 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BANK_OPS_DDL)
                     replay = await self._op_begin(
                         conn, op_id, "withdraw", guild_id, user_id,
                         {"amount": amount})

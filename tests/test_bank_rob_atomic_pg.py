@@ -450,3 +450,128 @@ async def test_distribute_rejects_negative_leg(pg_pool):
     with pytest.raises(ValueError):
         await user_balance_store.credit_fanout(
             [(G, U, -1)], op_id="fanbad")
+
+
+# ------------------------------------------------- rev3 regressions
+
+@pytest.mark.asyncio
+async def test_move_balance_zero_value_ok(pg_pool):
+    """Жертва с 0 монет: move_balance -> paid=0/credited=0 без
+    исключений (включая получателя с exempt-высоким балансом)."""
+    RICH = 2999
+    await _seed(pg_pool, U, cash=0)
+    await _seed(pg_pool, V, cash=0)
+    await _seed(pg_pool, RICH, cash=2_000_000_000)
+    r = await user_balance_store.move_balance(
+        G, U, G, V, 500, op_id="mvzero1")
+    assert r["status"] == "applied"
+    assert r["paid"] == 0 and r["credited"] == 0
+    # Получатель выше SAFE_BALANCE_CAP — zero-credit не должен
+    # падать на cap-check.
+    r2 = await user_balance_store.move_balance(
+        G, V, G, RICH, 100, op_id="mvzero2")
+    assert r2["status"] == "applied" and r2["paid"] == 0
+    assert r2["credited"] == 0
+
+
+@pytest.mark.asyncio
+async def test_distribute_zero_payout_ok(pg_pool):
+    """Групповой делёж при пустом отправителе: applied, все ноги 0."""
+    U2, U3 = 3001, 3002
+    await _seed(pg_pool, V, cash=0)
+    await _seed(pg_pool, U2, cash=0)
+    await _seed(pg_pool, U3, cash=0)
+    r = await user_balance_store.distribute_balance(
+        G, V, [(G, U2, 100), (G, U3, 100)], op_id="distzero")
+    assert r["status"] == "applied" and r["paid"] == 0
+    assert all(l["credited"] == 0 for l in r["legs"])
+
+
+@pytest.mark.asyncio
+async def test_transfer_vs_robbery_concurrency(pg_pool):
+    """Конкурентные transfer_balance и move_balance на одном
+    отправителе: детерминированный lock-order, без deadlock,
+    сумма сохраняется с точностью до fee."""
+    R, U3 = 3003, 3004
+    await _seed(pg_pool, V, cash=1000)
+    await _seed(pg_pool, R, cash=0)
+    await _seed(pg_pool, U3, cash=0)
+
+    async def rob():
+        return await user_balance_store.move_balance(
+            G, V, G, R, 400, op_id="race_rob")
+
+    async def pay():
+        return await user_balance_store.transfer_balance(
+            G, V, G, U3, 300, fee_percent=0.1)
+
+    mv, tr = await asyncio.gather(rob(), pay())
+    fee = tr["fee"]
+    # Консервация: victim отдал ровно paid+total_deducted,
+    # получатели получили credited+amount, fee сгорел.
+    expected = 1000 - mv["paid"] - tr["total_deducted"] \
+        + mv["credited"] + tr["amount"]
+    got = await _cash(pg_pool, V) + await _cash(pg_pool, R) \
+        + await _cash(pg_pool, U3)
+    assert got == expected == 1000 - fee
+    assert await _cash(pg_pool, V) >= 0
+
+
+@pytest.mark.asyncio
+async def test_group_penalty_rollback_on_credit_failure(pg_pool,
+                                                        monkeypatch):
+    """Сбой на ноге начисления получателю откатывает ВЕСЬ штраф:
+    списания не применяются, op_id не сохраняется — повторная
+    попытка исполняется заново, а не возвращает duplicate."""
+    U2 = 3006
+    await _seed(pg_pool, U, cash=100)
+    await _seed(pg_pool, U2, cash=100)
+    await _seed(pg_pool, V, cash=0)
+
+    real = user_balance_store._credit_capped
+
+    async def boom(conn, g, u, amount):
+        raise RuntimeError("injected credit failure")
+
+    monkeypatch.setattr(
+        type(user_balance_store), "_credit_capped", staticmethod(boom))
+    with pytest.raises(RuntimeError, match="injected"):
+        await user_balance_store.collect_penalty(
+            [(G, U), (G, U2)], G, V,
+            base_each=50, total_target=100, op_id="cpenrb")
+    assert await _cash(pg_pool, U) == 100
+    assert await _cash(pg_pool, U2) == 100
+    assert await _cash(pg_pool, V) == 0
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT count(*) FROM balance_ops WHERE op_id='cpenrb'")
+    assert n == 0
+    # После снятия сбоя та же op_id применяется чисто (не duplicate
+    # и не конфликт).
+    monkeypatch.setattr(
+        type(user_balance_store), "_credit_capped",
+        staticmethod(real))
+    r = await user_balance_store.collect_penalty(
+        [(G, U), (G, U2)], G, V,
+        base_each=50, total_target=100, op_id="cpenrb")
+    assert r["status"] == "applied" and r["collected"] == 100
+    assert await _cash(pg_pool, V) == 100
+
+
+@pytest.mark.asyncio
+async def test_concurrent_duplicate_ops_single_application(pg_pool):
+    """N конкурентных вызовов с одним op_id: ровно одно применение,
+    остальные — duplicate; баланс изменён единожды."""
+    U2 = 3007
+    await _seed(pg_pool, U, cash=1000)
+    await _seed(pg_pool, U2, cash=0)
+    results = await asyncio.gather(*[
+        user_balance_store.move_balance(
+            G, U, G, U2, 100, op_id="dupconc")
+        for _ in range(6)
+    ])
+    statuses = sorted(r["status"] for r in results)
+    assert statuses.count("applied") == 1
+    assert statuses.count("duplicate") == 5
+    assert await _cash(pg_pool, U) == 900
+    assert await _cash(pg_pool, U2) == 100

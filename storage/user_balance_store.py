@@ -632,19 +632,27 @@ class UserBalanceStore:
 
         if self._use_db:
             # Атомарный перевод: одна транзакция, обе строки под
-            # FOR UPDATE — списание и начисление либо обе, либо ни одной.
+            # FOR UPDATE в детерминированном порядке (сортировка по
+            # (guild_id, user_id)) — встречные переводы не deadlock'ят.
             from storage.db import get_pool
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await self._ensure_row(conn, from_guild, from_user)
-                    row = await conn.fetchrow(
-                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
-                        from_guild, from_user
-                    )
-                    sender_balance = await self._apply_decay(
-                        conn, from_guild, from_user, row["balance"]
-                    )
+                    bals = {}
+                    for g, u in sorted({
+                            (from_guild, from_user),
+                            (to_guild, to_user)}):
+                        await self._ensure_row(conn, g, u)
+                        row = await conn.fetchrow(
+                            "SELECT balance FROM user_balance"
+                            " WHERE guild_id = $1 AND user_id = $2"
+                            " FOR UPDATE",
+                            g, u
+                        )
+                        bals[(g, u)] = await self._apply_decay(
+                            conn, g, u, row["balance"])
+                    sender_balance = bals[(from_guild, from_user)]
+                    receiver_balance = bals[(to_guild, to_user)]
                     if sender_balance < total:
                         raise ValueError(
                             f"Insufficient balance. Need {total} but have {sender_balance}"
@@ -652,15 +660,6 @@ class UserBalanceStore:
                     await conn.execute(
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         sender_balance - total, from_guild, from_user
-                    )
-
-                    await self._ensure_row(conn, to_guild, to_user)
-                    row = await conn.fetchrow(
-                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
-                        to_guild, to_user
-                    )
-                    receiver_balance = await self._apply_decay(
-                        conn, to_guild, to_user, row["balance"]
                     )
                     # Cap применяется только к доходу «сверх потолка».
                     # Баланс, уже превышающий MAX_BALANCE (cap-exempt
@@ -825,6 +824,11 @@ class UserBalanceStore:
             guild_id, user_id)
         bal = await UserBalanceStore._apply_decay(
             conn, guild_id, user_id, row["balance"])
+        if amount <= 0:
+            # Легитимный zero-value исход (жертва/группа без средств):
+            # без исключений и без SAFE_BALANCE_CAP-проверки —
+            # баланс не меняется, возвращаем фактический.
+            return 0, bal
         if bal >= cap:
             new = bal + amount
         else:
@@ -872,7 +876,6 @@ class UserBalanceStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BALANCE_OPS_DDL)
                     replay = await self._op_begin(
                         conn, op_id, "move", from_guild, from_user,
                         {"from": [from_guild, from_user],
@@ -937,7 +940,6 @@ class UserBalanceStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BALANCE_OPS_DDL)
                     replay = await self._op_begin(
                         conn, op_id, "distribute", from_guild, from_user,
                         {"from": [from_guild, from_user],
@@ -1002,7 +1004,6 @@ class UserBalanceStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BALANCE_OPS_DDL)
                     first = froms[0] if froms else (to_guild, to_user)
                     replay = await self._op_begin(
                         conn, op_id, "collect", first[0], first[1],
@@ -1079,7 +1080,6 @@ class UserBalanceStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BALANCE_OPS_DDL)
                     first = froms[0] if froms else (to_guild, to_user)
                     replay = await self._op_begin(
                         conn, op_id, "collect_penalty",
@@ -1183,7 +1183,6 @@ class UserBalanceStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(self._BALANCE_OPS_DDL)
                     owner = legs[0][:2] if legs else (0, 0)
                     replay = await self._op_begin(
                         conn, op_id, "fanout",

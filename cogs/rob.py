@@ -393,6 +393,13 @@ class RobStartButton(discord.ui.Button):
                     except Exception as e:
                         logger.error(f"Error applying black market bonus: {e}")
                     
+                    # ИЗВЕСТНЫЙ ПРОБЕЛ АТОМАРНОСТИ: кража предмета —
+                    # inventory_store.remove_item (JSON-хранилище) и
+                    # это начисление sale_price — разные системы/tx.
+                    # Падение между ними теряет предмет без выплаты
+                    # (или наоборот). Денежные ветки (монеты, штрафы,
+                    # групповой делёж) атомарны через balance_ops;
+                    # инвентарь — нет. См. docs/BANK_ROB_ATOMICITY.md.
                     await user_balance_store.add_balance(self.guild_id, self.robber_id, sale_price)
 
                     # Build success embed
