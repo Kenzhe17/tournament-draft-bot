@@ -252,6 +252,19 @@ async def sync_info_panel(
         return "panel: канал инфо-центра не найден"
 
     binding = await ui_bindings_store.latest(guild.id, PANEL_KIND)
+    # CAS-версия kind'а на момент чтения: все последующие
+    # upsert/remove обязаны её предъявить — конкурентный
+    # publisher не сможет перезаписать чужой intent/binding.
+    try:
+        expected_version = await ui_bindings_store.current_version(
+            guild.id, PANEL_KIND)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("info_panel version read failed: %s", exc)
+        return "panel: bindings store недоступен"
+    from storage.ui_bindings_store import BindingsConflictError
+
+    def _is_conflict(exc: Exception) -> bool:
+        return isinstance(exc, BindingsConflictError)
 
     # 0) Pending/unknown intent без подтверждённой доставки —
     # НЕ пересоздавать панель вслепую: требуется reconciliation
@@ -309,13 +322,20 @@ async def sync_info_panel(
         # msg is None → NotFound подтверждён → recreate ниже.
 
     # 2) Intent-first publish: placeholder binding → send → bind.
+    # expected_version CAS: если другой publisher успел изменить
+    # kind — конфузия, повторная попытка безопасна (send ещё не
+    # выполнен → дублей сообщений нет).
     nonce = uuid.uuid4().hex[:12]
+    intent_version: int | None = None
     try:
-        await ui_bindings_store.upsert(
+        intent_version = await ui_bindings_store.upsert(
             guild.id, PANEL_KIND, channel.id, 0,
             payload={"state": "pending", "nonce": nonce},
+            expected_version=expected_version,
         )
     except Exception as exc:  # noqa: BLE001
+        if _is_conflict(exc):
+            return "panel: конфликт публикации — повторите позже"
         logger.warning("info_panel intent upsert failed: %s", exc)
         return "panel: bindings store недоступен"
 
@@ -327,11 +347,14 @@ async def sync_info_panel(
     except Exception as exc:  # noqa: BLE001
         # Не создаём новых сообщений при временной ошибке API —
         # помечаем unknown для repair, возвращаем статус.
+        # CAS: только если intent всё ещё наш (nonce+version) —
+        # stale intent не затирает чужую запись.
         try:
             await ui_bindings_store.upsert(
                 guild.id, PANEL_KIND, channel.id, 0,
                 payload={"state": "unknown", "nonce": nonce,
                          "error": str(exc)[:200]},
+                expected_version=intent_version,
             )
         except Exception:  # noqa: BLE001
             pass
@@ -339,13 +362,22 @@ async def sync_info_panel(
         return f"panel: ошибка отправки — {exc}"
 
     try:
-        await ui_bindings_store.upsert(
+        bind_version = await ui_bindings_store.upsert(
             guild.id, PANEL_KIND, channel.id, msg.id,
             payload={"state": "published", "nonce": nonce},
+            expected_version=intent_version,
         )
         await ui_bindings_store.remove(
-            guild.id, PANEL_KIND, channel.id, 0)
+            guild.id, PANEL_KIND, channel.id, 0,
+            expected_version=bind_version)
     except Exception as exc:  # noqa: BLE001
+        if _is_conflict(exc):
+            # Чужая запись перекрыла intent — наше сообщение
+            # сирота: помечаем unknown для repair, не удаляем
+            # чужой binding.
+            logger.warning("info_panel bind conflict op=%s", nonce)
+            return (f"panel: опубликовано (#{msg.id}), "
+                    "bind conflict — требуется repair")
         logger.warning("info_panel bind failed: %s", exc)
         return f"panel: опубликовано (#{msg.id}), bind warning"
 

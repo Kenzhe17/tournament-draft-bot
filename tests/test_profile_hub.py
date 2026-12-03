@@ -53,6 +53,9 @@ def test_ff_links_store_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "storage.ff_links_store.LINKS_FILE", tmp_path / "ff_links.json"
     )
+    monkeypatch.setattr(
+        "storage.ff_links_store.REV_FILE", tmp_path / "ff_links_rev.json"
+    )
     store = FFLinksStore()
     assert store.get_link(1, 2) is None
 
@@ -84,6 +87,9 @@ def test_ff_links_store_missing_fields(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "storage.ff_links_store.LINKS_FILE", tmp_path / "ff_links.json"
     )
+    monkeypatch.setattr(
+        "storage.ff_links_store.REV_FILE", tmp_path / "ff_links_rev.json"
+    )
     store = FFLinksStore()
     store.set_link(5, 6, ff_uid="999", region="")
     link = store.get_link(5, 6)
@@ -92,6 +98,34 @@ def test_ff_links_store_missing_fields(tmp_path, monkeypatch):
     link2 = dict(link)
     link2.pop("fetched_at", None)
     assert FFLinksStore.snapshot_age(link2) is None
+
+
+def test_ff_links_rev_monotonic_across_relink(tmp_path, monkeypatch):
+    """rev никогда не повторяется: unlink/relink → новый rev,
+    stale API-ответ старой привязки отклоняется."""
+    monkeypatch.setattr(
+        "storage.ff_links_store.LINKS_FILE", tmp_path / "ff_links.json"
+    )
+    monkeypatch.setattr(
+        "storage.ff_links_store.REV_FILE", tmp_path / "ff_links_rev.json"
+    )
+    store = FFLinksStore()
+    l1 = store.set_link(1, 2, ff_uid="111", region="ru")
+    rev1 = l1["rev"]
+    store.remove_link(1, 2)
+    l2 = store.set_link(1, 2, ff_uid="222", region="ru")
+    assert l2["rev"] > rev1  # не повторился после relink
+    # stale snapshot со старым rev → отклонён
+    assert store.update_snapshot(
+        1, 2, info={"x": 1}, expected_rev=rev1) is False
+    assert store.get_link(1, 2)["info"] is None
+    # snapshot для текущего rev принимается
+    assert store.update_snapshot(
+        1, 2, info={"x": 1}, expected_rev=l2["rev"]) is True
+    # персистентность: новый экземпляр видит rev-счётчик
+    store2 = FFLinksStore()
+    l3 = store2.set_link(1, 2, ff_uid="333", region="ru")
+    assert l3["rev"] > l2["rev"]
 
 
 # ---------------------------------------------------------------- history

@@ -1,13 +1,21 @@
 """Durable item reservations — контракт целостности предметов
-(Economy 3.0 hardening, Session 14; совместим с SESSION 15 shop ops).
+(Economy 3.0 hardening, Session 14; Wave II unified с SESSION 15).
 
 Таблица ``item_reservations`` (additive schema, создаётся через
 ``economy_ledger.ensure_schema``):
 
-    op_id      TEXT PK           — id операции-владельца резерва
+    rid        TEXT PK           — identity конкретного резерва
+    op_id      TEXT              — parent operation linkage
+                                   (одна логическая операция может
+                                   держать НЕСКОЛЬКО резервов —
+                                   bundle, gift, case)
     guild_id   BIGINT
     user_id    BIGINT            — текущий владелец предмета
     item_id    TEXT
+    iid        TEXT              — ownership generation экземпляра
+                                   (Wave II: резерв привязан к
+                                   конкретному iid, не «любому
+                                   item_id»)
     kind       TEXT              — 'robbery' | 'sell' | 'gift' | ...
     status     TEXT              — reserved → committed | released | review
     payload    JSONB             — snapshot предмета (cosmetic.to_dict),
@@ -23,14 +31,20 @@
 - ``committed`` — durable mutation receipt: JSON-инвентарь
   (player_inventory.json, owned by InventoryStore/SESSION 15)
   подтверждённо изменён после commit финансовой части.
-- ``review`` — неоднозначное состояние (предмет не найден при
-  подтверждении и нет доказательства нашей мутации) → manual
-  review, предмет остаётся заблокированным для новых операций.
+- ``review`` — неоднозначное состояние → manual review, предмет
+  остаётся заблокированным; автоматический retry запрещён.
+- ``released`` — резерв доказанно не привёл к мутации, снят
+  безопасно (только когда op терминален failed/cancelled или
+  предмет доказанно не тронут).
 
 JSON-инвентарь не транзакционен: порядок как у SESSION 15 sell —
 сначала durable резерв + финансовый commit, затем JSON-мутация,
 затем confirmation. Краш между шагами закрывается recovery
-(``services.robbery.recover_pending``).
+(``services.robbery.recover_pending_robberies`` + shop ops
+recovery). ``pending_item_ops`` (SESSION 15) остаётся
+compatible query поверх shop_operations — он НЕ создаёт
+независимую систему резервирования: authoritative exclusion —
+здесь, в item_reservations.
 """
 
 from __future__ import annotations
@@ -42,6 +56,32 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = ("reserved", "review")
+TERMINAL_STATUSES = ("committed", "released")
+
+
+def _dec(v: Any) -> Any:
+    if isinstance(v, str):
+        try:
+            return json.loads(v)
+        except (ValueError, TypeError):
+            return {}
+    return v or {}
+
+
+def _row_to_dict(row) -> dict[str, Any]:
+    return {
+        "rid": row["rid"],
+        "op_id": row["op_id"],
+        "guild_id": row["guild_id"],
+        "user_id": row["user_id"],
+        "item_id": row["item_id"],
+        "iid": row["iid"],
+        "kind": row["kind"],
+        "status": row["status"],
+        "payload": _dec(row["payload"]),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
 
 
 async def reserve(
@@ -53,22 +93,31 @@ async def reserve(
     item_id: str,
     kind: str,
     payload: dict[str, Any] | None = None,
-) -> None:
+    rid: str | None = None,
+    iid: str | None = None,
+) -> str:
     """Зарезервировать предмет внутри текущей транзакции.
 
-    Бросает ``asyncpg.UniqueViolationError`` при конфликте:
-    активный резерв того же предмета (другая операция) или тот же
-    op_id. Вызывающий код решает — обернуть в savepoint.
+    ``rid`` — identity резерва (default ``{op_id}:{item_id}``);
+    ``iid`` — ownership generation экземпляра, если известна.
+    Возвращает rid. Бросает ``asyncpg.UniqueViolationError`` при
+    конфликте: активный резерв того же предмета (другая
+    операция) или тот же rid. Вызывающий код решает — обернуть
+    в savepoint.
     """
+    rid = rid or f"{op_id}:{item_id}"
     await conn.execute(
         """
         INSERT INTO item_reservations
-            (op_id, guild_id, user_id, item_id, kind, status, payload)
-        VALUES ($1, $2, $3, $4, $5, 'reserved', $6::jsonb)
+            (rid, op_id, guild_id, user_id, item_id, iid, kind,
+             status, payload)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'reserved', $8::jsonb)
         """,
-        op_id, int(guild_id), int(user_id), item_id, kind,
+        rid, op_id, int(guild_id), int(user_id), item_id,
+        iid, kind,
         json.dumps(payload or {}, ensure_ascii=False),
     )
+    return rid
 
 
 async def set_status(
@@ -76,49 +125,83 @@ async def set_status(
     op_id: str,
     status: str,
     *,
+    rid: str | None = None,
     payload: dict[str, Any] | None = None,
-) -> None:
-    """Перевести статус резерва; payload мёржится (jsonb ||)."""
-    if payload:
-        await conn.execute(
-            """
-            UPDATE item_reservations
-            SET status = $2, updated_at = now(),
-                payload = payload || $3::jsonb
-            WHERE op_id = $1
-            """,
-            op_id, status, json.dumps(payload, ensure_ascii=False),
-        )
-    else:
-        await conn.execute(
-            "UPDATE item_reservations SET status = $2, "
-            "updated_at = now() WHERE op_id = $1",
-            op_id, status,
-        )
+) -> int:
+    """Перевести статус резерва(ов); payload мёржится (jsonb ||).
+
+    ``rid`` — конкретный резерв; без rid — ВСЕ резервы op_id
+    (single-item семантика). Возвращает число затронутых строк —
+    0 означает «переход не подтверждён», вызывающий не должен
+    считать операцию завершённой.
+    """
+    where = "rid = $1" if rid else "op_id = $1"
+    key = rid or op_id
+    merge = ", payload = payload || $3::jsonb" if payload else ""
+    args = (
+        (key, status, json.dumps(payload, ensure_ascii=False))
+        if payload else (key, status)
+    )
+    rows = await conn.fetch(
+        f"""
+        UPDATE item_reservations
+        SET status = $2, updated_at = now(){merge}
+        WHERE {where}
+        RETURNING rid
+        """,
+        *args,
+    )
+    return len(rows)
 
 
 async def get(conn, op_id: str) -> dict[str, Any] | None:
+    """Первый резерв операции (совместимость single-item API)."""
+    rows = await conn.fetch(
+        "SELECT * FROM item_reservations WHERE op_id = $1 "
+        "ORDER BY created_at LIMIT 1",
+        op_id,
+    )
+    return _row_to_dict(rows[0]) if rows else None
+
+
+async def get_all(conn, op_id: str) -> list[dict[str, Any]]:
+    """Все резервы операции (multi-item/bundle/gift)."""
+    rows = await conn.fetch(
+        "SELECT * FROM item_reservations WHERE op_id = $1 "
+        "ORDER BY created_at",
+        op_id,
+    )
+    return [_row_to_dict(r) for r in rows]
+
+
+async def get_by_rid(conn, rid: str) -> dict[str, Any] | None:
     row = await conn.fetchrow(
-        "SELECT * FROM item_reservations WHERE op_id = $1", op_id)
-    if row is None:
-        return None
-    pl = row["payload"]
-    if isinstance(pl, str):
-        try:
-            pl = json.loads(pl)
-        except (ValueError, TypeError):
-            pl = {}
-    return {
-        "op_id": row["op_id"],
-        "guild_id": row["guild_id"],
-        "user_id": row["user_id"],
-        "item_id": row["item_id"],
-        "kind": row["kind"],
-        "status": row["status"],
-        "payload": pl or {},
-        "created_at": row["created_at"],
-        "updated_at": row["updated_at"],
-    }
+        "SELECT * FROM item_reservations WHERE rid = $1", rid)
+    return _row_to_dict(row) if row else None
+
+
+async def active_for(
+    conn,
+    *,
+    guild_id: int,
+    user_id: int,
+    item_ids: set[str] | list[str],
+) -> list[dict[str, Any]]:
+    """Активные резервы (reserved/review) указанных предметов
+    у пользователя — authoritative exclusion check."""
+    ids = [str(i) for i in item_ids]
+    if not ids:
+        return []
+    rows = await conn.fetch(
+        """
+        SELECT * FROM item_reservations
+        WHERE guild_id = $1 AND user_id = $2
+          AND item_id = ANY($3::text[])
+          AND status IN ('reserved', 'review')
+        """,
+        int(guild_id), int(user_id), ids,
+    )
+    return [_row_to_dict(r) for r in rows]
 
 
 async def pending_reviews(limit: int = 200) -> list[dict[str, Any]]:
@@ -138,21 +221,4 @@ async def pending_reviews(limit: int = 200) -> list[dict[str, Any]]:
             """,
             int(limit),
         )
-    out = []
-    for row in rows:
-        pl = row["payload"]
-        if isinstance(pl, str):
-            try:
-                pl = json.loads(pl)
-            except (ValueError, TypeError):
-                pl = {}
-        out.append({
-            "op_id": row["op_id"],
-            "guild_id": row["guild_id"],
-            "user_id": row["user_id"],
-            "item_id": row["item_id"],
-            "kind": row["kind"],
-            "status": row["status"],
-            "payload": pl or {},
-        })
-    return out
+    return [_row_to_dict(r) for r in rows]

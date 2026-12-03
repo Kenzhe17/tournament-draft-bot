@@ -530,8 +530,20 @@ async def test_stealable_items_excludes_inflight_sell(
 async def _mk_item_pending_op(pool, *, item_id="stolen_icon",
                               victim=B, guild=G):
     """Симулировать состояние «деньги закоммичены, предмет ещё
-    не подтверждён»: op item_pending + reservation reserved."""
+    не подтверждён»: op item_pending + reservation reserved.
+
+    Reservation payload обязан содержать cosmetic.to_dict() —
+    именно оттуда _complete_item_leg берёт ownership iid;
+    без него item-leg уходит в review (нет доказанного
+    экземпляра для изъятия)."""
+    from storage.shop_store import inventory_store as _inv
     op_id = f"robtest:{item_id}"
+    cosmetic_payload = {}
+    for c in _inv.get_player_inventory(guild, victim):
+        if c.item_id == item_id:
+            cosmetic_payload = (
+                c.to_dict() if hasattr(c, "to_dict") else {})
+            break
     async with pool.acquire() as conn:
         async with conn.transaction():
             await economy_ledger.begin_op(
@@ -546,7 +558,8 @@ async def _mk_item_pending_op(pool, *, item_id="stolen_icon",
             await item_reservations.reserve(
                 conn, op_id=f"{op_id}:item", guild_id=guild,
                 user_id=victim, item_id=item_id, kind="robbery",
-                payload={"session_id": op_id})
+                payload={"session_id": op_id,
+                         "cosmetic": cosmetic_payload})
     return op_id
 
 
@@ -591,9 +604,10 @@ async def test_item_leg_review_on_removal_failure(
     op_id = await _mk_item_pending_op(
         pg_pool, item_id="stuck_icon")
 
-    # Имитируем сбой JSON-мутации.
+    # Имитируем сбой JSON-мутации (WriteOutcome-путь:
+    # remove_cosmetic с iid).
     monkeypatch.setattr(
-        inventory_store, "remove_item",
+        inventory_store, "remove_cosmetic",
         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("io")))
     await recover_pending_robberies()
 
@@ -607,8 +621,25 @@ async def test_item_leg_review_on_removal_failure(
     assert any(c.item_id == "stuck_icon"
                for c in inventory_store.get_player_inventory(G, B))
 
-    # Сбой устранён — повторный recovery закрывает операцию.
+    # Review-резерв блокирует автоматический retry — manual
+    # review only (контракт: неоднозначное состояние не
+    # мутируется автоматически).
     monkeypatch.undo()
+    await recover_pending_robberies()
+    async with pg_pool.acquire() as conn:
+        res = await item_reservations.get(conn, f"{op_id}:item")
+        assert res["status"] == "review"
+        op = await conn.fetchrow(
+            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+        assert op["status"] == "item_pending"
+
+    # Оператор подтверждает, что экземпляр на месте (review →
+    # reserved), сбой устранён — recovery завершает операцию.
+    async with pg_pool.acquire() as conn:
+        async with conn.transaction():
+            await item_reservations.set_status(
+                conn, f"{op_id}:item", "reserved",
+                payload={"review_resolved": "operator_confirmed"})
     await recover_pending_robberies()
     async with pg_pool.acquire() as conn:
         res = await item_reservations.get(conn, f"{op_id}:item")

@@ -602,6 +602,8 @@ class RobberyEngine:
                                     user_id=victim_id,
                                     item_id=item.id,
                                     kind="robbery",
+                                    iid=getattr(cosmetic, "iid", None)
+                                    or None,
                                     payload={
                                         "session_id":
                                             session.session_id,
@@ -731,6 +733,10 @@ class RobberyEngine:
         """
         from storage import item_reservations as itemres
         from storage.db import get_pool
+        from storage.shop_store import (
+            WRITE_COMMITTED, WRITE_NOT_COMMITTED, WRITE_UNKNOWN,
+            inventory_store,
+        )
 
         guild_id = session.guild_id
         victim_id = session.victim_id
@@ -739,46 +745,144 @@ class RobberyEngine:
         if not item_id:
             return
 
-        removed = False
+        pool = await get_pool()
+
+        # --- Authoritative re-read: reservation (не result-snapshot).
+        # iid — ownership generation экземпляра; без него удалять
+        # «по item_id» запрещено (можно снести повторно
+        # приобретённый предмет).
+        iid: str | None = None
+        res_status: str | None = None
         try:
-            from storage.shop_store import inventory_store
-            inventory_store.remove_item(guild_id, victim_id, item_id)
-            remaining = inventory_store.get_player_inventory(
-                guild_id, victim_id)
-            removed = not any(
-                c.item_id == item_id for c in remaining)
+            async with pool.acquire() as conn:
+                res = await itemres.get(conn, item_op_id)
+            if res:
+                res_status = res.get("status")
+                cosmetic = (res.get("payload") or {}).get("cosmetic") or {}
+                iid = cosmetic.get("iid") or None
         except Exception:
             logger.exception(
-                "robbery item removal failed guild=%s victim=%s "
-                "item=%s", guild_id, victim_id, item_id)
+                "robbery item-leg: reservation read failed op=%s",
+                session.session_id)
+            res_status = None
 
-        patch = {"item_removed": bool(removed)}
-        if not removed:
-            patch["item_review"] = True
+        if res_status == "committed":
+            # Item-leg уже подтверждён — осталось только закрыть op,
+            # если он ещё item_pending (идемпотентно).
+            patch = {"item_removed": True}
+        elif res_status == "review":
+            # Неоднозначное состояние — manual review, автоматический
+            # retry ЗАПРЕЩЁН (контракт резервов).
+            logger.error(
+                "robbery item %s reservation already in review "
+                "guild=%s victim=%s op=%s", item_id, guild_id,
+                victim_id, session.session_id)
+            return
+        else:
+            # --- Inventory mutation по доказанной паре (item_id,iid).
+            # Corrupt-инвентарь ≠ «пустой»: состояние неизвестно →
+            # review, никаких выводов «предмета нет».
+            if not iid:
+                # Нет ownership generation — нельзя доказать, что
+                # удаляем именно зарезервированный экземпляр
+                # (повторное приобретение с тем же item_id).
+                # Не мутируем инвентарь → review.
+                removed = False
+                write_state = "no_iid"
+            elif getattr(inventory_store, "corrupt", False):
+                removed = False
+                write_state = "corrupt"
+            else:
+                try:
+                    outcome = inventory_store.remove_cosmetic(
+                        guild_id, victim_id, item_id, iid=iid)
+                except Exception:
+                    logger.exception(
+                        "robbery item-leg: remove_cosmetic raised")
+                    outcome = WRITE_UNKNOWN
+                if outcome == WRITE_COMMITTED:
+                    write_state = "committed"
+                elif outcome == WRITE_NOT_COMMITTED:
+                    write_state = "not_committed"
+                else:
+                    write_state = "unknown"
 
-        pool = await get_pool()
+                # Верификация по ФАКТИЧЕСКОМУ durable состоянию:
+                # экземпляр (item_id,iid) отсутствует → изъятие
+                # подтверждено; другой iid с тем же item_id —
+                # повторное приобретение, не наш предмет.
+                try:
+                    remaining = inventory_store.get_player_inventory(
+                        guild_id, victim_id)
+                    still_ours = any(
+                        c.item_id == item_id
+                        and (iid is None or getattr(c, "iid", None) == iid)
+                        for c in remaining
+                    )
+                except Exception:
+                    logger.exception(
+                        "robbery item-leg: inventory re-read failed")
+                    still_ours = True  # fail-closed
+                removed = not still_ours
+
+            if write_state == "unknown" and removed:
+                # Запись неоднозначна, но файл проверенно не содержит
+                # наш экземпляр — изъятие доказано durable-состоянием.
+                write_state = "verified_absent"
+            elif write_state == "unknown":
+                removed = False
+
+            patch = {"item_removed": bool(removed)}
+            if not removed:
+                patch["item_review"] = True
+
+            # Confirmation tx: reservation + op status. UPDATE op
+            # только из item_pending — терминальные статусы не
+            # перезаписываются (no repeat of terminal operation).
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await itemres.set_status(
+                        conn, item_op_id,
+                        "committed" if removed else "review",
+                        payload={
+                            "confirmed_at": _cd_now().isoformat(),
+                            "write_state": write_state,
+                            "iid": iid,
+                        })
+                    await conn.execute(
+                        """
+                        UPDATE economy_ops
+                        SET status = CASE WHEN $2::boolean
+                                          THEN 'done' ELSE status END,
+                            result = result || $3::jsonb
+                        WHERE op_id = $1 AND status = 'item_pending'
+                        """,
+                        session.session_id, removed,
+                        json.dumps(patch, ensure_ascii=False))
+            result.update(patch)
+            if not removed:
+                logger.error(
+                    "robbery item %s removal unconfirmed guild=%s "
+                    "victim=%s op=%s (iid=%s, write=%s) — manual "
+                    "review required",
+                    item_id, guild_id, victim_id,
+                    session.session_id, iid, write_state)
+            return
+
+        # reservation уже committed — закрыть op до done, если ещё
+        # item_pending.
         async with pool.acquire() as conn:
             async with conn.transaction():
-                await itemres.set_status(
-                    conn, item_op_id,
-                    "committed" if removed else "review",
-                    payload={"confirmed_at": _cd_now().isoformat()})
                 await conn.execute(
                     """
                     UPDATE economy_ops
-                    SET status = CASE WHEN $2::boolean
-                                      THEN 'done' ELSE status END,
-                        result = result || $3::jsonb
-                    WHERE op_id = $1
+                    SET status = 'done',
+                        result = result || $2::jsonb
+                    WHERE op_id = $1 AND status = 'item_pending'
                     """,
-                    session.session_id, removed,
+                    session.session_id,
                     json.dumps(patch, ensure_ascii=False))
         result.update(patch)
-        if not removed:
-            logger.error(
-                "robbery item %s removal unconfirmed guild=%s "
-                "victim=%s op=%s — manual review required",
-                item_id, guild_id, victim_id, session.session_id)
 
     # ---------------------------------------------------------- outcome math
 

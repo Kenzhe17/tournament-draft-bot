@@ -34,6 +34,11 @@ from storage.json_atomic import atomic_write_json
 logger = logging.getLogger(__name__)
 
 LINKS_FILE = DATA_DIR / "ff_links.json"
+# Счётчики rev хранятся ОТДЕЛЬНО от записей привязок: unlink
+# удаляет link, но rev-монотонность обязана пережить relink —
+# in-flight API-ответ старой привязки не должен записаться
+# в новую с тем же rev.
+REV_FILE = DATA_DIR / "ff_links_rev.json"
 
 # Снапшот старше этого возраста считается устаревшим для отображения
 # «свежих» данных — карточка показывает его с пометкой.
@@ -55,6 +60,52 @@ class FFLinksStore:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self._corrupt = False
         self._links: dict[str, dict[str, Any]] = self._load()
+        self._revs: dict[str, int] = self._load_revs()
+
+    def _load_revs(self) -> dict[str, int]:
+        try:
+            if REV_FILE.exists():
+                with open(REV_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return {
+                        str(k): int(v) for k, v in data.items()
+                        if isinstance(v, (int, float))
+                    }
+        except Exception:
+            logger.exception(
+                "FFLinksStore: %s unreadable — revs reset "
+                "(monotonicity degraded, not reset to known values)",
+                REV_FILE)
+        # Fallback: не ниже rev существующих записей — счётчик
+        # никогда не откатывается ниже уже выданных значений.
+        revs: dict[str, int] = {}
+        for k, link in self._links.items():
+            try:
+                revs[k] = max(0, int(link.get("rev") or 0))
+            except (TypeError, ValueError):
+                pass
+        return revs
+
+    def _save_revs(self) -> None:
+        try:
+            atomic_write_json(REV_FILE, self._revs, indent=None)
+        except Exception:
+            logger.exception(
+                "FFLinksStore: failed to save %s", REV_FILE)
+
+    def _next_rev(self, key: str) -> int:
+        """Монотонный rev для ключа — никогда не повторяется,
+        в т.ч. после unlink/relink."""
+        current = self._links.get(key) or {}
+        try:
+            link_rev = int(current.get("rev") or 0)
+        except (TypeError, ValueError):
+            link_rev = 0
+        rev = max(int(self._revs.get(key) or 0), link_rev) + 1
+        self._revs[key] = rev
+        self._save_revs()
+        return rev
 
     @staticmethod
     def _key(guild_id: int, user_id: int) -> str:
@@ -132,9 +183,13 @@ class FFLinksStore:
             "ff_uid": uid,
             "region": reg,
             "linked_at": existing.get("linked_at") or now,
-            # fencing token: инвалидирует старые API-снапшоты
-            "rev": int(existing.get("rev") or 0) + (
-                1 if identity_changed or not existing else 0
+            # fencing token: инвалидирует старые API-снапшоты.
+            # Монотонен через _next_rev — после unlink/relink
+            # значение никогда не повторяется.
+            "rev": (
+                self._next_rev(key)
+                if identity_changed or not existing
+                else int(existing.get("rev") or 0) + 1
             ),
             "info": (
                 None if identity_changed
@@ -203,6 +258,9 @@ class FFLinksStore:
         key = self._key(guild_id, user_id)
         if key not in self._links:
             return False
+        # Bump rev-монотонность: relink после unlink получит
+        # новый rev, старый in-flight ответ не совпадёт.
+        self._next_rev(key)
         del self._links[key]
         self._save()
         return True

@@ -45,6 +45,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS bets_phase_uniq
     WHERE match_type <> ''
 """
 
+# Durable market lifecycle: закрытие/отмена рынка фиксируется
+# в PG и проверяется place_bet_atomic внутри защищённой tx —
+# in-memory tournament/betting_open не авторитетны.
+_MARKET_STATE_DONE = False
+MARKET_STATE_DDL = """
+CREATE TABLE IF NOT EXISTS bet_market_state (
+    market_key TEXT PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    state TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)
+"""
+
+
+async def _ensure_market_state_table(conn) -> None:
+    global _MARKET_STATE_DONE
+    if _MARKET_STATE_DONE:
+        return
+    await conn.execute(MARKET_STATE_DDL)
+    _MARKET_STATE_DONE = True
+
 ODDS_EPSILON = 0.001
 
 
@@ -149,7 +171,17 @@ async def place_bet_atomic(
         # DDL autocommit до tx (см. economy_ops.bank_move).
         await ensure_schema(conn)
         await _ensure_phase_index(conn)
+        await _ensure_market_state_table(conn)
         async with conn.transaction():
+            # Tournament-level lock ПЕРВЫМ: сериализует placement
+            # против закрытия/удаления рынка целого турнира
+            # (set_market_state берёт тот же lock). Порядок
+            # tournament → match единый, deadlock-free.
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock("
+                "hashtextextended($1, 0))",
+                f"t:{tournament_id}",
+            )
             # Сериализация против settlement того же match_id.
             await conn.execute(
                 "SELECT pg_advisory_xact_lock("
@@ -194,6 +226,20 @@ async def place_bet_atomic(
             )
             if settled:
                 raise BetPlaceError("Рынок уже рассчитан.")
+
+            # Durable lifecycle: закрытый/отменённый рынок (tournament
+            # или match scope) отклоняет placement даже если
+            # in-memory состояние устарело.
+            market_closed = await conn.fetchval(
+                """
+                SELECT 1 FROM bet_market_state
+                WHERE market_key IN ($1, $2) AND state = 'closed'
+                LIMIT 1
+                """,
+                tournament_id, settlement_key,
+            )
+            if market_closed:
+                raise BetPlaceError("Ставки закрыты.")
 
             phase_like = f"{tournament_id}_{match_type}_%"
             existing_bet = await conn.fetchval(
@@ -244,6 +290,19 @@ async def place_bet_atomic(
                 buf_b = int(odds_row["team_b_buffer"])
                 db_a_name = odds_row["team_a_name"] or team_a_name
                 db_b_name = odds_row["team_b_name"] or team_b_name
+                # Стороны рынка обязаны совпадать с авторитетным
+                # PG-состоянием — stale confirm с чужими/перепутанными
+                # именами не должен выбрать сторону по display-name.
+                # Пустая строка = legacy-строка без имён, не сверяем.
+                if (
+                    odds_row["team_a_name"]
+                    and team_a_name != odds_row["team_a_name"]
+                ) or (
+                    odds_row["team_b_name"]
+                    and team_b_name != odds_row["team_b_name"]
+                ):
+                    raise BetPlaceError(
+                        "Состав рынка изменился — обновите карточку.")
 
             actual_odds = (
                 odds_a if is_team_a else odds_b)
@@ -321,3 +380,51 @@ async def place_bet_atomic(
             await finish_op(
                 conn, op_id, status="done", result=result)
             return result
+
+
+async def set_market_state(
+    *,
+    guild_id: int,
+    tournament_id: str,
+    state: str,
+    reason: str = "",
+) -> None:
+    """Зафиксировать durable-состояние рынка всего турнира.
+
+    ``state='closed'`` — ставки отклоняются place_bet_atomic до
+    явного переоткрытия ('open' удаляет маркер). Сериализовано
+    с placement общим advisory lock ``t:{tournament_id}`` —
+    закрытие не может вклиниться в уже начатую транзакцию ставки
+    и наоборот. Идемпотентно.
+    """
+    from storage.db import get_pool
+
+    if state not in ("closed", "open"):
+        raise ValueError(f"bad market state: {state}")
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await _ensure_market_state_table(conn)
+        async with conn.transaction():
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock("
+                "hashtextextended($1, 0))",
+                f"t:{tournament_id}",
+            )
+            if state == "open":
+                await conn.execute(
+                    "DELETE FROM bet_market_state "
+                    "WHERE market_key = $1",
+                    tournament_id,
+                )
+            else:
+                await conn.execute(
+                    """
+                    INSERT INTO bet_market_state
+                        (market_key, guild_id, state, reason)
+                    VALUES ($1, $2, 'closed', $3)
+                    ON CONFLICT (market_key) DO UPDATE
+                    SET state = 'closed', reason = $3,
+                        updated_at = now()
+                    """,
+                    tournament_id, int(guild_id), reason[:200],
+                )

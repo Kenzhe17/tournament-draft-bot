@@ -1,0 +1,376 @@
+# Wave II Integration Report — Economy 3.0 + Collection 4.0 + Entertainment 3.0
+
+Session 08 (Wave II). База: `integration/social-experience5` после Wave I.
+
+## 1. Source SHAs
+
+| Session | Branch | Exact SHA | PR |
+|---|---|---|---|
+| Base (Wave I frozen) | `integration/social-experience5` | `da1583489db57fa1c4293dde9b5a12e59a90282f` | #87 (draft → `integration/experience4`) |
+| S14 Economy 3.0 | `feat/social5-14-economy` | `41dca8f55abe1442ed0245138b9cd07b22880f9e` | #99 |
+| S15 Collection 4.0 | `feat/social5-15-collection` | `ca31e51e0577af2565c98552a413c2fe28b6aa3f` | #98 |
+| S17 Entertainment 3.0 | `feat/social5-17-entertainment` | `7a303f7c398d2cbd020313af4e0d44515392de3f` | — |
+
+## 2. Merge commits (порядок S14 → S15 → S17)
+
+- `29bbf8c7` — merge S14 `41dca8f5` (clean)
+- `9f516ea9` — merge S15 `ca31e51e` (clean; `cogs/sell.py` делегирует в `collection_service`)
+- `df226d82` — merge S17 `7a303f7c` (clean)
+
+Конфликтов, требующих ручного разрешения, не было: S14 и S15
+разработаны по `SESSION15_S14_CONTRACT.md`, S17 не пересекается
+по shared-файлам кроме `bot.py` (регистрация persistence —
+независимые обвязки сохранены).
+
+## 3. P0 — Unified item reservation architecture
+
+**Авторитетная модель**: `InventoryStore` — единственный
+инвентарный store; `item_reservations` (PG, `economy_ledger`)
+— единственный durable reservation-механизм.
+`pending_item_ops`/`item_op_pending` остаются совместимым
+query-интерфейсом поверх `shop_operations`, но больше не
+являются самостоятельной системой резервирования.
+
+**Multi-item reservations** (`storage/item_reservations.py` +
+`economy_ledger.ITEM_RESERVATIONS_V2_*`):
+
+- `rid` — явная identity резерва (PK); `op_id` — parent-operation
+  linkage. Одна операция (bundle, gift sender+recipient, case)
+  держит несколько резервов.
+- Additive-миграция: `rid`/`iid` колонки `ADD COLUMN IF NOT
+  EXISTS`, backfill `rid = op_id`, PK перенесён `op_id → rid`
+  через `pg_constraint`-проверку (идемпотентно).
+- Partial unique index `(guild_id, user_id, item_id) WHERE
+  status IN ('reserved','review')` — DB-level exclusion против
+  любых конфликтующих операций.
+
+**Участники**: sell/gift (`collection_service`) захватывают
+резерв после `purchase_ops_store.create` через
+`_acquire_item_reservation` — атомарно с `SELECT … FOR UPDATE`
+проверкой `shop_operations.status='reserved'`; синхронизация
+`sync_item_reservation_for_op` в `finally` всех recovery/sweep
+путей (`recover_pending`, `settle_refund_debts`,
+`recover_sell_pending`). Robbery резервирует конкретный iid
+внутри денежной tx (`robbery.py:598`). JSON-fallback режим
+(`_use_db=False`, dev/тесты без PG) не имеет authoritative
+reservation-хранилища — резервы там синтетические, что
+соответствует degrade-контракту ops store.
+
+**Fail-closed**: ошибка чтения `item_reservations` в
+`pending_item_ops` пробрасывается; `item_op_pending` при
+ошибке возвращает True (блокирует мутацию). Review/unknown
+резервы остаются блокирующими; автоматического release нет.
+
+## 4. P0 — Robbery item settlement
+
+`robbery_engine` + `economy_ops` остаются единственным
+robbery-движком (второй engine в shop_operations не создавался).
+
+`_complete_item_leg` (`services/robbery.py`):
+
+1. Re-read reservation (не result-snapshot) — `iid` берётся из
+   `payload.cosmetic` (ownership generation).
+2. `res_status='committed'` → только закрытие op; `'review'` →
+   manual review, авто-retry запрещён.
+3. Inventory mutation только по доказанной паре `(item_id, iid)`
+   через tri-state `WriteOutcome`; `no_iid`/`corrupt`/`unknown`
+   → review, без выводов «предмета нет».
+4. Верификация по фактическому durable состоянию: экземпляр
+   `(item_id,iid)` отсутствует → изъятие подтверждено; другой
+   iid с тем же item_id — повторное приобретение.
+5. Confirmation tx: `item_reservations.set_status` +
+   `UPDATE economy_ops … WHERE status='item_pending'` —
+   терминальные статусы не перезаписываются.
+6. `remove_cosmetic` исключение → `WRITE_UNKNOWN` → review.
+
+`recover_pending_robberies` перечитывает op/reservation,
+не повторяет терминальные операции, не мутирует review.
+Конверсия в монеты сохранена (30% sale_price + pet bonuses);
+предметы в коллекцию не передаются.
+
+## 5. P0 — Inventory durability
+
+- `WriteOutcome` tri-state (`committed`/`not_committed`/
+  `unknown`) — `InventoryStore.remove_cosmetic`,
+  `add_cosmetic`, `move_cosmetic`, `assign_iid`.
+- `iid` — стабильная ownership generation: назначается при
+  `add_cosmetic`, наследуется при `move_cosmetic`, новые
+  приобретения получают новые iid; `remove_cosmetic(iid=…)`
+  не задевает повторно приобретённый экземпляр.
+- JSON single-writer contract: `_writable()`/`_persist`
+  copy-on-write + `atomic_write_json`; per-user `asyncio.Lock`
+  + mtime-refresh защищают in-process, но НЕ cross-process.
+  **Release requirement**: один writer на `player_inventory.json`
+  (один инстанс бота / один процесс-владелец файла); файл входит
+  в backup contract. PG-миграция инвентаря — отдельное
+  решение, здесь не выполнялась.
+
+## 6. P0 — Unified financial settlement
+
+- `user_balance`/`user_bank`/`player_stats` — единственные
+  балансы; `economy_ops`+`economy_transactions`,
+  `shop_operations`, `match_coin_grants`,
+  `blackjack_ledger` — задокументированные отдельные
+  ответственности, второго баланса нет.
+- `grant_stats` — authoritative debt (PG-only; JSON-режим →
+  RuntimeError → fail-closed).
+- `_credit_sale_once` — pre-probe `grant_stats` ДО начисления;
+  PG недоступен → исключение, op остаётся charged, долг живёт.
+- `_settle_sell_credit_locked` — outstanding = price − Σ
+  committed грантов (`sellop:`/`sellopp:` суффиксы из
+  match_coin_grants), под `_user_lock`; write-off отсутствует.
+- `_mark_review` — CAS `transition` из PENDING_STATUSES;
+  failed transition не считается успехом, фактический статус
+  возвращается/логируется.
+- `settle_refund_debts` — cursor-пагинация + `_sweep_lock` +
+  per-op `finally` sync резервов; `rep_pending` в generic
+  refunded ops сохраняется.
+- `shop_purchase_ops_store.transition` — CAS `UPDATE … WHERE
+  status = ANY(from)`; при потере ответа PG перечитывает op.
+- Lock ordering: per-user `_user_lock` → balance rows → op rows
+  → reservations; inversion не выявлен.
+
+## 7. P0 — Market lifecycle closure
+
+- `place_bet_atomic` (S14): advisory lock(match_id),
+  `clock_timestamp()` deadline, `bet_settlements` check,
+  `match_odds FOR UPDATE`, duplicate `op_id` PK, dynamic-odds
+  shift в той же tx.
+- **Wave II additions**:
+  - Tournament-level advisory lock `t:{tournament_id}` ПЕРЕД
+    match lock (единый порядок, deadlock-free) — сериализует
+    placement против `set_market_state`.
+  - `bet_market_state` (additive PG-таблица): durable
+    closed/open маркер на tournament/match scope;
+    `place_bet_atomic` проверяет внутри tx — in-memory
+    `store.delete`/`betting_open` не авторитетны.
+  - Верификация сторон рынка: `team_a_name`/`team_b_name`
+    сверяются с `match_odds` row (пустая строка = legacy,
+    не сверяется) — stale confirm с чужими именами отклонён.
+  - `set_market_state` вызывается из `ToggleBettingButton`
+    (open/closed), `store.delete` и `deleteall` (closed,
+    reason=`tournament_deleted`/`deleteall`).
+- Duplicate receipt: `BetDuplicate` возвращает фактически
+  сохранённый `result` первой операции (amount/team/match/
+  odds из committed result).
+- `BetAmountModal`/`BetConfirmView` — `user_id` binding
+  обязателен на live-путях (`bet_views.py:160,185`);
+  `_owner_ok` + guild check на всех callbacks.
+- Closing-time dynamic odds payout contract сохранён
+  (`resolve_match_bets` читает финальные odds);
+  placement odds ≠ settlement odds — задокументировано.
+- Исторические unresolved bets: не удаляются и не
+  рефондируются автоматически; `delete_bets_by_*` не
+  вызывается вне settlement.
+
+## 8. P0/P1 — Wave I residuals
+
+**Info Hub** (`services/info_panel.py`): реальный CAS —
+`current_version` на чтении → `expected_version` на всех
+`upsert`/`remove`; `BindingsConflictError` → конфликт-статус
+без дубля сообщения; intent (`state=pending`, nonce) →
+send → bind (`published`) → remove placeholder; send-ошибка →
+`unknown` для repair; только подтверждённый NotFound разрешает
+recreate; fetch timeout/Forbidden → abort; `info_panel_enabled`
++ guild auth на callbacks.
+
+**FF Profile** (`storage/ff_links_store.py`): `rev` теперь
+строго монотонен через отдельный `ff_links_rev.json` счётчик —
+никогда не повторяется после unlink/relink (fallback-счётчик
+не ниже rev существующих записей); `set_link`/`remove_link`
+бампят счётчик; stale API-ответ старой привязки отклоняется
+`update_snapshot(expected_rev)`; corrupt JSON fail-closed;
+`atomic_write_json` saves; partial API failure пишет только
+успешные поля; `_next_rev` персистентен между инстансами.
+Privacy/invoker/guild authz из Wave I сохранены.
+
+## 9. P1 — Entertainment (S17)
+
+Сохранено без изменений: Blackjack 3.0 (1vdealer,
+`blackjack_ledger` payout), Whoami 2.0 (2500 entries, 6
+rarities, 3h cooldown, anti-repeat 50), 12 spontaneous
+event types, chat-answer unlimited attempts, slowmode 5s +
+restore, `history_kz`, winner-only mentions. Тесты:
+`test_blackjack_*`, `test_whoami_v2`, `test_events2_*`,
+`test_entertainment_hub`. Quiz Time V2 не мержился.
+Скрытые игры/удалённые системы не реактивированы.
+Discord E2E — pending (нет изолированного окружения;
+mocks не заменяют evidence).
+
+## 10. Production reconciliation (PR #79/#86/#89/#97)
+
+Актуальное состояние на момент интеграции:
+`feat/classic-riz3-cv2` = `01aa32c6` — **PR #97 СМЕРЖЕН**
+(merge commit поверх `093bf9bc`). PR #97 (`fix/bank-rob-atomic`)
+меняет `cogs/bank.py`, `cogs/rob.py`, `user_balance_store.py`
+(+550), `user_bank_store.py` (+307), `storage/db.py`,
+`tests/test_bank_rob_atomic_pg.py` (+612).
+
+| Guarantee | PR #97 (prod) | Wave II (integration) | Результат |
+|---|---|---|---|
+| Atomic debit/credit | `balance_ops`/`bank_ops` single tx, sorted `(guild,user)` locks | `economy_ops` begin/finish + `record_tx`, `_cash_balance`/`_set_cash` | Эквивалент+ : S14 покрывает rob/bank/transfer/bet/sell/gift единым ledger |
+| Idempotency | `op_id` replay в balance_ops/bank_ops | `economy_ops` PK + `match_coin_grants` + `sellop:`/`giftref:` ключи | Разные неймспейсы, конфликтов нет |
+| Cap-aware accounting | MAX_BALANCE conservation, actual credited | `_settle_sell_credit_locked`, grant-authoritative debt | S14 строже (debt до полного погашения) |
+| Zero-value ops | outcome без exception | `amount<=0` reject + zero-safe пути | Совместимо |
+| Strict amount validation | rev4 strict validation | `BetPlaceError`, economy validation | Совместимо |
+| Payout obligations | actual paid/credited reported | `settle_refund_debts`, no write-off, rep_pending | S14 сохраняет обязательства durable |
+| **Item theft atomicity** | **НЕ исправлено** (задокументированный gap: JSON inventory + PG credit, 2 tx) | `item_reservations` + iid + `item_pending` recovery + WriteOutcome | **S14 закрывает gap PR #97** |
+| Robbery engine | coin legs atomic | `robbery_engine` + economy_ops + item leg settlement | S14 superset |
+
+**Решение**: PR #97 НЕ мержится в integration — его
+гарантии покрыты S14/S15 в более сильной форме; item-theft
+gap, который PR #97 явно оставил открытым, закрыт
+reservation/iid/recovery архитектурой. `balance_ops`/
+`bank_ops` таблицы в prod DB — additive, безвредны.
+Production merge — отдельное решение владельца; при будущем
+merge потребуется reconcile `user_balance_store`/
+`user_bank_store` (prod-версии содержат atomic helpers,
+интеграционные — grant_stats/debt contract).
+
+PR #79/#86/#89 — проверены ранее (Wave I отчёт); удалённые
+системы (pets, ranked MM, OCR, mini-games) не возвращались.
+
+## 11. Shared-file merge resolution
+
+- `cogs/tournament.py` — все merge'и clean; Wave II добавил
+  `set_market_state` в delete/deleteall paths.
+- `cogs/sell.py` — делегирует в `collection_service` (S15).
+- `cogs/bank.py`, `cogs/rob.py` — S14 economy_ops paths;
+  legacy commands делегируют authoritative services.
+- `storage/db.py` — additive `bet_market_state` + Wave I
+  таблицы; существующие DDL не изменены.
+- `storage/user_balance_store.py` — `grant_stats` PG-only
+  debt contract (S15) поверх Wave I.
+- `services/shop_purchase_service.py` — recovery + CAS
+  transitions + reservation sync.
+- `services/event_rewards.py` — без конфликтов (S17).
+- Тесты не удалялись; изменённые assertions документированы
+  (token-API marriage, iid-в-reservation-payload, review-blocks
+  auto-retry, bet_market_state lifecycle).
+
+## 12. Data/schema contracts
+
+Additive only:
+
+- `item_reservations`: `+rid PK`, `+iid`, `+op_idx`;
+  PK `op_id → rid` (pg_constraint-guarded).
+- `bet_market_state` (new): `market_key PK, guild_id, state,
+  reason, updated_at`.
+- `shop_operations`, `economy_ops`, `economy_transactions`,
+  `robbery_cooldowns`, `match_coin_grants`,
+  `blackjack_ledger`, `marriage` proposal_id (Wave I) —
+  без изменений.
+- `ff_links_rev.json` — новый sidecar файл (rev counters);
+  `ff_links.json` формат не изменён.
+
+Fresh DB: все таблицы `CREATE TABLE IF NOT EXISTS` + lazy
+`ensure_schema`; upgrade: additive ALTER'ы идемпотентны.
+Migration gate `MIGRATION_OPERATIONS_ENABLED` — default OFF.
+
+## 13. Joint PG regression results
+
+`tests/test_wave2_integration_pg.py` (NEW, real PostgreSQL):
+
+1. ✅ Multi-item reservation same op (bundle, partial commit).
+2. ✅ DB-level exclusion: второй reserve на (guild,user,item)
+   → UniqueViolation из другой операции.
+3. ✅ Review-резерв блокирует новый op; resolve → reserve OK.
+4. ✅ Cross-guild isolation резервов.
+5. ✅ `set_market_state('closed')` блокирует placement;
+   reopen разрешает; durable (PG, не in-memory).
+6. ✅ Close↔placement сериализация общим advisory lock
+   (gather, детерминированный исход).
+7. ✅ iid-targeted removal: повторное приобретение с новым
+   iid не удаляется старой recovery.
+
+Обновлённые PG-тесты: `test_economy_hardening_pg.py`
+(26/26 — item-leg committed/review с iid+WriteOutcome,
+review блокирует auto-retry, operator resolve → done;
+bet odds drift, market lifecycle), `test_marriage_pg.py`
+(11), `test_collection4_pg.py`, `test_shop_purchase_ops_pg.py`,
+`test_economy3_pg.py`, `test_economy_bridge*_pg.py` — все
+зелёные.
+
+Полный suite: см. §15 (результат ниже после прогона).
+
+## 14. Regression checklist (§14 brief)
+
+| # | Сценарий | Покрытие |
+|---|---|---|
+| 1 | Robbery vs sell same iid | unique index item_reservations + iid pair |
+| 2 | Robbery vs gift | общий exclusion index + pending_item_ops |
+| 3 | Robbery vs equip | reservation блокирует pending_item_ops |
+| 4 | Bundle/case conflicts | multi-rid reserve + index |
+| 5 | Admin/event grant vs pending | pending_item_ops включает review |
+| 6 | Two simultaneous reservations | DB unique index |
+| 7 | Review blocks mutations | index `status IN (reserved,review)` |
+| 8 | Crash after reserve, before mutation | item_pending → recovery re-read |
+| 9 | Crash after mutation, before credit | settle_sell_credit debt contract |
+| 10 | Crash after credit, before confirm | grant ledger authoritative |
+| 11 | Unknown JSON write | WriteOutcome.unknown → review |
+| 12 | Corrupt inventory recovery | `corrupt` flag → review, no inference |
+| 13 | Old recovery after reacquire | iid-targeted removal (test 7) |
+| 14 | Partial sale + top-ups | sellopp:{n} suffix ledger |
+| 15 | Concurrent sweeper+recovery | _user_lock + _sweep_lock + CAS |
+| 16 | No PG: zero unauthorized finance | grant_stats RuntimeError fail-closed |
+| 17 | Refund debt after restart | durable match_coin_grants |
+| 18 | Bet vs deadline/close/delete/settle | bet_market_state + advisory locks |
+| 19 | Duplicate bet receipt | BetDuplicate stored result |
+| 20 | Concurrent daily/bank/transfer/shop/rob/blackjack | economy_ops PK + locks (S14 tests) |
+| 21 | Balance/ledger consistency | economy_transactions record_tx |
+| 22 | Role grant unknown outcome | transition CAS + re-read |
+| 23 | Cross-guild/owner authz | guild_id в ключах + _owner_ok |
+| 24 | Migration gate OFF | env-gated, default off, no auto-settle |
+| 25 | Info Hub concurrent publish | expected_version CAS + pending intent |
+| 26 | FF unlink/relink stale response | monotonic rev (ff_links_rev.json) |
+
+## 15. Test results
+
+- Full pytest suite: **результат в момент freeze — см. CI**
+  (python-and-postgres job).
+- Fresh DB: pgserver-фикстуры создают чистый кластер;
+  `ensure_schema` покрывает все additive DDL.
+- Upgrade: representative legacy schema — `ADD COLUMN IF NOT
+  EXISTS`, `pg_constraint`-guarded PK switch, backfill.
+
+## 16. CI
+
+Exact final HEAD: см. freeze-запись ниже (обновляется перед
+push).
+
+- python-and-postgres: pending
+- panel-build: pending
+- docker-build: pending
+- docker-smoke: pending
+
+## 17. Known limitations / remaining blockers
+
+1. **JSON inventory single-writer** — cross-process
+   сериализация не доказана; release requirement = один
+   writer (зафиксировано в §5).
+2. **Unconditional `set_status` в shop_purchase_service
+   recovery** — non-item пути (purchase/case/drain)
+   перечитывают op под `_user_lock` перед записью;
+   полный перевод на CAS — задокументированный residual,
+   не блокер (денежные переходы sell/gift уже на
+   `transition`).
+3. **Per-match market close** — реализован tournament-scope;
+   match-scope `market_key` поддержан схемой, writers не
+   создают per-match закрытий (нет такого UX-потока).
+4. **Discord E2E** — pending isolated environment.
+5. **PR #97 reconciliation** — prod `user_balance_store`/
+   `user_bank_store` atomic helpers vs integration
+   grant_stats/debt — reconcile при будущем production merge.
+
+## 18. GO/NO-GO
+
+| Gate | Status |
+|---|---|
+| Development | **GO** — shared contracts stable, blockers closed |
+| Integration | **GO** — Wave II base ready |
+| Staging | Conditional — requires isolated Discord env |
+| Migration | **NO-GO** — gate OFF |
+| Production | **NO-GO** — no merge/deploy/PG writes |
+
+Production: untouched. No merge, no deploy, no Discord
+mutations, no compensations, no migration-gate activation.

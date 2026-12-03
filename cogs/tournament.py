@@ -153,6 +153,19 @@ async def _perform_tournament_delete(
         except Exception as e:
             logger.warning(f"Не удалось удалить сообщение турнира: {e}")
 
+    # Durable-закрытие betting-рынка: in-memory delete не
+    # останавливает уже начатый place_bet_atomic — маркер в PG
+    # сериализован с placement общим advisory lock.
+    try:
+        from services import bet_ops
+        await bet_ops.set_market_state(
+            guild_id=guild.id, tournament_id=str(tournament.id),
+            state="closed", reason="tournament_deleted")
+    except Exception:
+        logger.warning(
+            "bet market close on tournament delete failed",
+            exc_info=True)
+
     store.delete(guild.id, channel_id)
     logger.info("Турнир удален на сервере %s", guild.id)
 
@@ -595,6 +608,16 @@ class TournamentCog(commands.Cog):
                     msg = await self.bot.fetch_message(t.message_id)
                     await msg.delete()
             except Exception:
+                pass
+            try:
+                from services import bet_ops
+                await bet_ops.set_market_state(
+                    guild_id=t.guild_id, tournament_id=str(t.id),
+                    state="closed", reason="deleteall")
+            except Exception:
+                logger.warning(
+                    "bet market close on deleteall failed",
+                    exc_info=True)
                 pass
             try:
                 store.delete(t.guild_id, t.channel_id)

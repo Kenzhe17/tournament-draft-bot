@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS item_reservations (
     kind TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'reserved',
     payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    iid TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )
@@ -101,6 +102,47 @@ ITEM_RESERVATIONS_INDEX_DDL = """
 CREATE UNIQUE INDEX IF NOT EXISTS item_reservations_active_idx
     ON item_reservations (guild_id, user_id, item_id)
     WHERE status IN ('reserved', 'review')
+"""
+
+# Wave II: multi-item reservations — одна логическая операция
+# (bundle, gift sender+recipient, case) может держать НЕСКОЛЬКО
+# резервов. ``rid`` — явная identity резерва; ``op_id`` остаётся
+# parent-operation linkage. Additive: существующие строки
+# получают rid = op_id (один резерв на op — прежняя семантика).
+ITEM_RESERVATIONS_V2_DDL = """
+ALTER TABLE item_reservations
+    ADD COLUMN IF NOT EXISTS rid TEXT,
+    ADD COLUMN IF NOT EXISTS iid TEXT
+"""
+
+ITEM_RESERVATIONS_V2_BACKFILL_DDL = """
+UPDATE item_reservations SET rid = op_id WHERE rid IS NULL
+"""
+
+ITEM_RESERVATIONS_V2_INDEX_DDL = """
+CREATE INDEX IF NOT EXISTS item_reservations_op_idx
+    ON item_reservations (op_id)
+"""
+
+# Перенос PK op_id → rid (multi-item reservations). Идемпотентно:
+# DROP CONSTRAINT IF EXISTS + ADD PRIMARY KEY на уже-PK-колонке
+# безопасен не является — поэтому выполняется только когда
+# текущий PK ещё на op_id (проверяется через pg_constraint).
+ITEM_RESERVATIONS_V2_PK_DDL = """
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        WHERE t.relname = 'item_reservations'
+          AND c.contype = 'p'
+          AND pg_get_constraintdef(c.oid) LIKE '%(op_id)%'
+    ) THEN
+        ALTER TABLE item_reservations DROP CONSTRAINT item_reservations_pkey;
+        ALTER TABLE item_reservations ALTER COLUMN rid SET NOT NULL;
+        ALTER TABLE item_reservations ADD PRIMARY KEY (rid);
+    END IF;
+END $$;
 """
 
 # DDL выполняется один раз НА БАЗУ (ключ — DATABASE_URL), а не на
@@ -126,6 +168,11 @@ async def ensure_schema(conn) -> None:
     await conn.execute(COOLDOWN_DDL)
     await conn.execute(ITEM_RESERVATIONS_DDL)
     await conn.execute(ITEM_RESERVATIONS_INDEX_DDL)
+    # Wave II multi-item reservations (additive migration).
+    await conn.execute(ITEM_RESERVATIONS_V2_DDL)
+    await conn.execute(ITEM_RESERVATIONS_V2_BACKFILL_DDL)
+    await conn.execute(ITEM_RESERVATIONS_V2_PK_DDL)
+    await conn.execute(ITEM_RESERVATIONS_V2_INDEX_DDL)
     _ddl_ready_url = url or None
 
 

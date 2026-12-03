@@ -1257,16 +1257,30 @@ def _wardrobe_item_owned(
 
 async def _mark_review(op: dict, reason: str) -> str:
     """Явное состояние migration review: операция выведена из
-    авто-recovery, решение — за миграционным отчётом владельца."""
-    await purchase_ops_store.set_status(
-        op["op_id"], "review",
+    авто-recovery, решение — за миграционным отчётом владельца.
+
+    CAS-переход из pending-статусов: терминальную операцию
+    (done/refunded/failed/review) stale review не перезаписывает;
+    failed transition логируется и НЕ считается успехом.
+    """
+    ok = await purchase_ops_store.transition(
+        op["op_id"], PENDING_STATUSES, "review",
         payload={"review_reason": reason},
     )
+    if ok:
+        logger.warning(
+            "shop ops migration review: op=%s kind=%s reason=%s",
+            op["op_id"], op["kind"], reason,
+        )
+        return "review"
+    fresh = await purchase_ops_store.get(op["op_id"])
+    actual = (fresh or {}).get("status")
     logger.warning(
-        "shop ops migration review: op=%s kind=%s reason=%s",
-        op["op_id"], op["kind"], reason,
+        "shop ops review transition not applied: op=%s "
+        "kind=%s actual=%s reason=%s",
+        op["op_id"], op["kind"], actual, reason,
     )
-    return "review"
+    return str(actual or "missing")
 
 
 async def _recover_removed_op(op: dict) -> str:
@@ -1477,6 +1491,18 @@ async def settle_refund_debts(page_size: int = 200) -> int:
                         "pending refund settle failed op=%s",
                         op.get("op_id"),
                     )
+                finally:
+                    # item_reservations синхронизируется с
+                    # авторитетным статусом op после любого
+                    # settlement-перехода.
+                    try:
+                        from services.collection_service import (
+                            sync_item_reservation_for_op,
+                        )
+                        await sync_item_reservation_for_op(
+                            op.get("op_id"))
+                    except Exception:  # noqa: BLE001
+                        pass
             last = page[-1]
             after = (last.get("created_at", 0), last.get("op_id", ""))
             if len(page) < page_size:
@@ -1512,6 +1538,14 @@ async def recover_sell_pending(bot=None) -> int:
             logger.exception(
                 "sell/gift op recovery failed op=%s", op.get("op_id")
             )
+        finally:
+            try:
+                from services.collection_service import (
+                    sync_item_reservation_for_op,
+                )
+                await sync_item_reservation_for_op(op.get("op_id"))
+            except Exception:  # noqa: BLE001
+                pass
     return resolved
 
 
@@ -1641,6 +1675,20 @@ async def recover_pending(bot=None) -> int:
                 resolved += 1
         except Exception:
             logger.exception("shop ops recovery failed op=%s", op.get("op_id"))
+        finally:
+            # item_reservations следует за авторитетным статусом
+            # op: recovery мог перевести op в терминальный статус —
+            # резерв обязан быть committed/released/review
+            # синхронно, иначе предмет блокируется навсегда.
+            try:
+                from services.collection_service import (
+                    sync_item_reservation_for_op,
+                )
+                await sync_item_reservation_for_op(op.get("op_id"))
+            except Exception:  # noqa: BLE001
+                logger.debug(
+                    "reservation sync failed op=%s",
+                    op.get("op_id"), exc_info=True)
     # Досчитать pending-возвраты у ВСЕХ операций с задолженностью
     try:
         await settle_refund_debts()

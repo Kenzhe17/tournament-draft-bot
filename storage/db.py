@@ -498,6 +498,21 @@ async def init_db() -> None:
             )
         """)
 
+        # Durable lifecycle рынков ставок: закрытие/отмена видны
+        # place_bet_atomic внутри защищённой транзакции — in-memory
+        # tournament/betting_open не является авторитетным состоянием.
+        # market_key: tournament_id (весь турнир) или settlement_key
+        # "tournament_id:match_id" (отдельный матч).
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS bet_market_state (
+                market_key TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                state TEXT NOT NULL,
+                reason TEXT NOT NULL DEFAULT '',
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+
         # Create bonus_cooldowns table for tracking daily bonuses
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS bonus_cooldowns (

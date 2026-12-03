@@ -199,7 +199,122 @@ async def pending_item_ops(
         touched_users = {int(u) for u in touched_users}
         if touched_users & users:
             out.append(op)
+
+    # Authoritative item_reservations (Wave II): durable резервы
+    # robbery/sell/gift — DB-level exclusion, не только SELECT
+    # по shop_operations. Только в DB-режиме: JSON-fallback
+    # (store._use_db=False, dev/тесты без PG) не имеет
+    # authoritative reservation-хранилища. Ошибка чтения в
+    # DB-режиме → raise (fail-closed).
+    if not getattr(store, "_use_db", True):
+        return out
+    try:
+        from storage.db import get_pool
+        from storage.economy_ledger import ensure_schema
+        from storage import item_reservations as itemres
+
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await ensure_schema(conn)
+            for uid in sorted(users):
+                rows = await itemres.active_for(
+                    conn, guild_id=guild_id, user_id=uid,
+                    item_ids=items,
+                )
+                out.extend(rows)
+    except Exception:  # noqa: BLE001
+        logger.exception("pending_item_ops: item_reservations failed")
+        raise
     return out
+
+
+class _ReservationConflict(Exception):
+    """Активный резерв/конфликт item_reservations."""
+
+
+async def _acquire_item_reservation(
+    op_id: str,
+    guild_id: int,
+    owner_id: int,
+    item_id: str,
+    kind: str,
+    payload: dict | None = None,
+    iid: str | None = None,
+) -> str:
+    """Захватить durable-резерв предмета для shop-операции.
+
+    Атомарно с проверкой авторизации операции: строка
+    ``shop_operations`` блокируется FOR UPDATE и обязана быть
+    ``reserved`` — резерв создаётся только для живого durable
+    intent, не для уже исполненной/чужой операции. PG недоступен
+    → исключение → вызывающий fail-closed.
+    JSON-fallback режим (``_use_db=False``) не имеет PG-резервов —
+    возвращает синтетический rid, реальной durable-блокировки нет
+    (как и у самого ops store в этом режиме).
+    Возвращает rid резерва.
+    """
+    if not getattr(purchase_ops_store, "_use_db", True):
+        return f"json:{op_id}:{item_id}"
+    from storage import item_reservations as itemres
+    from storage.db import get_pool
+    from storage.economy_ledger import ensure_schema
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await ensure_schema(conn)
+            row = await conn.fetchrow(
+                "SELECT status FROM shop_operations "
+                "WHERE op_id = $1 FOR UPDATE",
+                op_id,
+            )
+            if row is None or row["status"] != "reserved":
+                raise _ReservationConflict("op_not_reserved")
+            return await itemres.reserve(
+                conn, op_id=op_id, guild_id=guild_id,
+                user_id=owner_id, item_id=item_id, kind=kind,
+                payload=payload, iid=iid,
+            )
+
+
+async def sync_item_reservation_for_op(op_id: str) -> None:
+    """Согласовать item_reservations с авторитетным статусом op.
+
+    Идемпотентно и безопасно вызывать из любого места: читает
+    актуальный статус shop_operations и переводит резервы
+    терминальных операций (done→committed, failed/refunded→
+    released, review→review). Pending-статусы резерв не трогают —
+    предмет остаётся заблокированным до разрешения операции.
+    """
+    try:
+        op = await purchase_ops_store.get(op_id)
+    except Exception:  # noqa: BLE001
+        logger.debug("reservation sync: op read failed %s", op_id)
+        return
+    if op is None:
+        return
+    target = {
+        "done": "committed",
+        "failed": "released",
+        "refunded": "released",
+        "review": "review",
+    }.get(op.get("status"))
+    if target is None:
+        return
+    try:
+        from storage import item_reservations as itemres
+        from storage.db import get_pool
+
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await itemres.set_status(
+                    conn, op_id, target,
+                    payload={"synced_from": op.get("status")},
+                )
+    except Exception:  # noqa: BLE001
+        logger.debug("reservation sync failed op=%s", op_id,
+                     exc_info=True)
 
 
 async def item_op_pending(
@@ -261,18 +376,37 @@ async def _ensure_role_removed(
 async def _credit_sale_once(
     guild_id: int, user_id: int, amount: int, op_id: str
 ) -> int:
-    """Идемпотентное начисление выручки (ключ sellop:{op_id})."""
+    """Идемпотентное начисление выручки (ключ sellop:{op_id}).
+
+    PG-only: pre-probe ``grant_stats`` ДО любого начисления —
+    JSON-fallback ``add_balance_once`` не является durable
+    idempotency и не может авторизовать денежную операцию.
+    При недоступности PG бросает исключение → op остаётся
+    charged/reserved, долг сохраняется (fail-closed).
+    """
     if amount <= 0:
         return 0
     key = f"sellop:{op_id}"
+    prefix = f"sellopp:{op_id}"
+    # Durable-ledger probe: бросает при JSON-режиме/сбое PG.
+    await user_balance_store.grant_stats(guild_id, user_id, key, prefix)
     try:
         return await user_balance_store.add_balance_once(
             guild_id, user_id, amount, key
         )
     except Exception:
-        return await user_balance_store.add_balance_once(
-            guild_id, user_id, amount, key
+        # Ответ мог потеряться ПОСЛЕ commit гранта — probe тем
+        # же ключом: грант зафиксирован → возвращаем факт,
+        # иначе пробрасываем (fail-closed, долг остаётся).
+        stats = await user_balance_store.grant_stats(
+            guild_id, user_id, key, prefix
         )
+        if int(stats.get("total") or 0) >= amount:
+            logger.info(
+                "sell credit committed despite lost response "
+                "op=%s", op_id)
+            return amount
+        raise
 
 
 async def _settle_sell_credit_locked(op: dict) -> int:
@@ -539,6 +673,39 @@ async def sell_item(
             },
         )
 
+        # Durable item reservation (item_reservations —
+        # authoritative exclusion с robbery/economy_ops): резерв
+        # атомарен с проверкой op status='reserved'. Конфликт →
+        # op failed, предмет не тронут, денег не двигалось.
+        try:
+            await _acquire_item_reservation(
+                op_id, guild_id, user_id, item.id, "sell",
+                payload={"item_iid": item_iid,
+                         "cosmetic": cosmetic.to_dict()},
+                iid=item_iid,
+            )
+        except _ReservationConflict:
+            await purchase_ops_store.transition(
+                op_id, ("reserved",), "failed",
+                payload={"reason": "item_reserved"},
+            )
+            await sync_item_reservation_for_op(op_id)
+            return _sell_result_pending(
+                item, op_id,
+                "По этому предмету уже выполняется операция — "
+                "дождитесь её завершения.",
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception("sell: item reservation failed")
+            await purchase_ops_store.transition(
+                op_id, ("reserved",), "failed",
+                payload={"reason": "reservation_unavailable"},
+            )
+            return _sell_result_pending(
+                item, op_id,
+                "Не удалось заблокировать предмет — попробуйте позже.",
+            )
+
         # Headroom до MAX_BALANCE — быстрый отказ; фактический
         # shortfall при конкурентном изменении баланса всё равно
         # обрабатывается долгом sell_credit_pending ниже.
@@ -555,6 +722,7 @@ async def sell_item(
                 payload={"reason": "balance_cap",
                          "balance": balance, "cap": cap},
             )
+            await sync_item_reservation_for_op(op_id)
             return SellResult(
                 False,
                 f"На балансе нет места для выплаты "
@@ -588,6 +756,7 @@ async def sell_item(
                     op_id, ("reserved",), "failed",
                     payload={"reason": "role_removal_failed"},
                 )
+                await sync_item_reservation_for_op(op_id)
                 return SellResult(
                     False,
                     "Не удалось снять Discord-роль — продажа отменена, "
@@ -713,6 +882,7 @@ async def sell_item(
                 "будет проверена автоматически.",
                 unknown=True,
             )
+        await sync_item_reservation_for_op(op_id)
         shop_ops_store.record(
             guild_id=guild_id, user_id=user_id, kind="sell",
             item_id=item.id, price=sell_price, status="done",
@@ -887,6 +1057,40 @@ async def _gift_item_locked(
             "fee": fee,
         },
     )
+    # Durable item reservation ДО списания комиссии: предмет
+    # отправителя блокируется для robbery/sell/equip на время
+    # gift-операции (item_reservations — authoritative exclusion).
+    try:
+        await _acquire_item_reservation(
+            op_id, guild_id, sender_id, item.id, "gift",
+            payload={"item_iid": item_iid,
+                     "from_user": sender_id,
+                     "to_user": recipient_id},
+            iid=item_iid,
+        )
+    except _ReservationConflict:
+        await purchase_ops_store.transition(
+            op_id, ("reserved",), "failed",
+            payload={"reason": "item_reserved"},
+        )
+        await sync_item_reservation_for_op(op_id)
+        return GiftResult(
+            False,
+            "По этому предмету уже выполняется операция — "
+            "дождитесь её завершения.",
+            item=item, pending=True, state="pending",
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("gift: item reservation failed")
+        await purchase_ops_store.transition(
+            op_id, ("reserved",), "failed",
+            payload={"reason": "reservation_unavailable"},
+        )
+        return GiftResult(
+            False,
+            "Не удалось заблокировать предмет — попробуйте позже.",
+            item=item, pending=True, state="pending",
+        )
     charge = await purchase_ops_store.charge(
         op_id, guild_id, sender_id, fee
     )
@@ -901,6 +1105,9 @@ async def _gift_item_locked(
             False, "Эта операция уже обработана.", item=item
         )
     if charge != "charged":
+        # charge() уже перевёл op в failed (insufficient*) —
+        # освобождаем резерв немедленно, предмет не блокируется.
+        await sync_item_reservation_for_op(op_id)
         return GiftResult(False, "Ошибка базы данных.", item=item)
 
     # Перенос: обе стороны атомарно в пределах процесса, одним
@@ -987,6 +1194,7 @@ async def _gift_item_locked(
                 "проверен автоматически.",
                 item=item, op_id=op_id, pending=True, state="pending",
             )
+        await sync_item_reservation_for_op(op_id)
         return GiftResult(
             False,
             "Не удалось передать предмет — комиссия возвращена.",
@@ -1028,6 +1236,7 @@ async def _gift_item_locked(
             item=item, fee=fee, op_id=op_id,
             pending=True, unknown=True, state="unknown",
         )
+    await sync_item_reservation_for_op(op_id)
     shop_ops_store.record(
         guild_id=guild_id, user_id=sender_id, kind="gift",
         item_id=item.id, price=fee, status="done", op_id=op_id,

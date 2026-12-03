@@ -299,6 +299,21 @@ class ToggleBettingButton(Button):
             status = "открыты" if tournament.betting_open else "закрыты"
             store.set(tournament)
 
+            # Durable lifecycle: закрытие/переоткрытие рынка
+            # видно place_bet_atomic внутри защищённой tx.
+            try:
+                from services import bet_ops
+                await bet_ops.set_market_state(
+                    guild_id=self.guild_id,
+                    tournament_id=str(tournament.id),
+                    state="open" if tournament.betting_open
+                    else "closed",
+                    reason="toggle_betting")
+            except Exception:
+                import logging
+                logging.warning(
+                    "bet_market_state update failed", exc_info=True)
+
             await interaction.response.send_message(
                 replace_emojis("Ставки {status}."),
                 ephemeral=True
