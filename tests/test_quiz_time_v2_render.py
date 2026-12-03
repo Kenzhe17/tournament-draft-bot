@@ -1,16 +1,21 @@
-"""Quiz Time V2 Universal Renderer tests.
+"""Quiz Time V2 Universal Renderer tests (hardening pass).
 
 Реальные классы discord.py 2.7.1 (Messageable.send → handle_message_parameters
 → MultipartParameters → Message); mock только HTTP transport
 (FakeHTTP.state.http). Проверяем payload_json/multipart, attachments
 metadata, CV2 components, empty text, multi-image, audio/video,
-update timer, fallback, partial failure и retry/reconcile.
+update timer, fallback, partial failure, durable publish journal
+(Agent 06 seam), reconcile-only ambiguous path, lossless classic
+fallback, filename integrity и PhaseRenderer adapter (Agent 04).
 """
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
-from datetime import datetime, timezone
+import re
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import discord
 import pytest
@@ -60,7 +65,7 @@ def _msg_data(mid: int, payload: dict, files: list) -> dict:
         "author": {"id": str(BOT_ID), "username": "qt2bot",
                    "discriminator": "0000", "avatar": None, "bot": True},
         "content": payload.get("content") or "",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "edited_timestamp": None,
         "tts": False,
         "mention_everyone": False,
@@ -83,10 +88,11 @@ class FakeHTTP:
         self.sends: list[dict] = []
         self.edits: list[dict] = []
         self.deleted: list[int] = []
-        self.messages: list[dict] = []   # message data, newest last
+        self.messages: list[dict] = []   # message data, oldest first
         self._next_id = 1000
         self.send_hook = None            # (call_no, params) -> exc|None
         self.edit_hook = None
+        self.fail_history = False
 
     def _payload(self, params) -> dict:
         if params.multipart:
@@ -97,14 +103,15 @@ class FakeHTTP:
 
     async def send_message(self, channel_id, *, params):
         call_no = len(self.sends)
-        self.sends.append({"params": params, "payload": self._payload(params)})
+        self.sends.append({"params": params,
+                           "payload": self._payload(params)})
         if self.send_hook is not None:
             hook = self.send_hook(call_no, params)
-            if inspect_isawaitable(hook):
+            if inspect.isawaitable(hook):
                 hook = await hook
             if isinstance(hook, BaseException):
-                # ambiguous case: сообщение могло уже уйти — вызывающий
-                # код решает, сохранять ли его в history.
+                # ambiguous case: сообщение могло уже уйти — `_landed`
+                # помечает, что Discord его реально сохранил.
                 if getattr(hook, "_landed", False):
                     self._store(params)
                 raise hook
@@ -113,7 +120,8 @@ class FakeHTTP:
 
     def _store(self, params) -> None:
         self._next_id += 1
-        self.messages.append(_msg_data(self._next_id, self._payload(params),
+        self.messages.append(_msg_data(self._next_id,
+                                       self._payload(params),
                                        params.files or []))
 
     async def edit_message(self, channel_id, message_id, *, params):
@@ -122,7 +130,7 @@ class FakeHTTP:
                            "payload": self._payload(params)})
         if self.edit_hook is not None:
             hook = self.edit_hook(int(message_id), params)
-            if inspect_isawaitable(hook):
+            if inspect.isawaitable(hook):
                 hook = await hook
             if isinstance(hook, BaseException):
                 raise hook
@@ -135,6 +143,8 @@ class FakeHTTP:
 
     async def logs_from(self, channel_id, limit, before=None, after=None,
                         around=None):
+        if self.fail_history:
+            raise RuntimeError("history unavailable")
         # Discord возвращает newest-first
         return list(reversed(self.messages))[: int(limit)]
 
@@ -150,16 +160,12 @@ class FakeHTTP:
         raise _http_exc(404)
 
 
-def inspect_isawaitable(x):
-    import inspect
-    return inspect.isawaitable(x)
-
-
 class FakeState:
-    def __init__(self, http: FakeHTTP) -> None:
+    def __init__(self, http: FakeHTTP, *, self_id: int | None = BOT_ID
+                 ) -> None:
         self.http = http
         self.allowed_mentions = discord.AllowedMentions.none()
-        self.self_id = BOT_ID
+        self.self_id = self_id
         self._users: dict[int, discord.User] = {}
         self._messages: dict[int, discord.Message] = {}
         self._views = {}
@@ -207,16 +213,19 @@ class FakeChannel(discord.abc.Messageable):
         return self
 
 
-def make_channel(http: FakeHTTP | None = None):
+def make_channel(http: FakeHTTP | None = None, *,
+                 self_id: int | None = BOT_ID):
     http = http or FakeHTTP()
-    state = FakeState(http)
+    state = FakeState(http, self_id=self_id)
     return FakeChannel(state), http
 
 
 # ------------------------------------------------------------- helpers
 
 def _png_bytes() -> bytes:
-    import struct, zlib
+    import struct
+    import zlib
+
     def chunk(tag, data):
         c = struct.pack(">I", len(data)) + tag + data
         return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
@@ -227,28 +236,43 @@ def _png_bytes() -> bytes:
 
 
 def _media(asset_key: str, *, kind=C.ItemKind.IMAGE, filename="",
-           mime="image/png", data: bytes | None = None) -> R.PreparedMedia:
+           mime="image/png", data: bytes | None = None
+           ) -> R.PreparedMedia:
     return R.PreparedMedia(asset_key=asset_key, filename=filename,
-                           mime=mime, kind=kind, data=data or _png_bytes())
+                           mime=mime, kind=kind,
+                           data=data if data is not None else _png_bytes())
 
 
 def _text_plan(text: str = "Что изображено на картинке?",
                *, phase=C.PhaseKind.QUESTION, step=0, steps=1,
-               items=None, **kw) -> C.RenderPlan:
+               items=None, idem=None, **kw) -> C.RenderPlan:
     if items is None:
         items = (C.ContentItem(kind=C.ItemKind.TEXT, value=text),)
+    phase_tag = "a" if phase is C.PhaseKind.ANSWER else "q"
     return C.RenderPlan(
         question_key="pkg1#3", phase=phase, phase_index=0,
         step_index=step, steps_total=steps, items=tuple(items),
         duration_ms=30000, deadline_ms=1800000000000,
-        idempotency_key=f"qt2:s1:r1:pkg1#3:q:{step}:1", **kw)
+        idempotency_key=idem or f"qt2:s1:r1:pkg1#3:{phase_tag}:{step}:1",
+        **kw)
 
 
 def _ctx(**kw) -> R.RenderContext:
-    base = dict(question_number=3, total_questions=20,
-                theme_name="Кино и сериалы", deadline_ts=1800000000.0)
+    base = {"question_number": 3, "total_questions": 20,
+            "theme_name": "Кино и сериалы",
+            "deadline_ts": 1800000000.0,
+            "generation": 1, "session_id": "s1", "round_id": "r1"}
     base.update(kw)
     return R.RenderContext(**base)
+
+
+def _journal() -> R.InMemoryPublishJournal:
+    return R.InMemoryPublishJournal()
+
+
+def _renderer(**kw) -> R.QuizTimeRenderer:
+    kw.setdefault("prefer_components", True)
+    return R.QuizTimeRenderer(**kw)
 
 
 def _components(payload: dict) -> list:
@@ -273,12 +297,18 @@ def _all_texts(payload: dict) -> str:
         if c.get("type") == 10)  # ComponentType.text_display
 
 
+def _answer_plan(text="Город на Неве?", display="Москва", **kw):
+    return _text_plan(
+        text, phase=C.PhaseKind.ANSWER,
+        reveal=C.AnswerReveal(display_text=display), **kw)
+
+
 # =============================================================== tests
 
 class TestCompile:
     @pytest.mark.asyncio
     async def test_text_only_plan(self):
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         comp = await r.compile(_text_plan(), context=_ctx())
         assert len(comp.drafts) == 1
         d = comp.drafts[0]
@@ -290,36 +320,35 @@ class TestCompile:
     async def test_empty_text_items_produce_no_draft(self):
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.TEXT, value="   \n  "),))
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         comp = await r.compile(plan, context=_ctx())
         assert comp.drafts == ()
 
     @pytest.mark.asyncio
     async def test_rejects_question_ir(self):
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         with pytest.raises(TypeError):
             await r.compile(object())  # type: ignore[arg-type]
 
     @pytest.mark.asyncio
     async def test_rejects_private_keys(self):
         plan = _text_plan()
-        object.__setattr__(plan, "extra",
-                           {"answer": "secret"})
-        r = R.QuizTimeRenderer()
+        object.__setattr__(plan, "extra", {"answer": "secret"})
+        r = _renderer()
         with pytest.raises(C.V2Error):
             await r.compile(plan, context=_ctx())
 
     @pytest.mark.asyncio
     async def test_answer_phase_requires_reveal(self):
         plan = _text_plan(phase=C.PhaseKind.ANSWER)
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         with pytest.raises(C.UnsupportedScenario):
             await r.compile(plan, context=_ctx())
 
     @pytest.mark.asyncio
     async def test_reveal_rejected_outside_answer(self):
         plan = _text_plan(reveal=C.AnswerReveal(display_text="42"))
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         with pytest.raises(C.V2Error):
             await r.compile(plan, context=_ctx())
 
@@ -328,7 +357,7 @@ class TestCompile:
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
                           asset_key="k1"),))
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         with pytest.raises(C.AssetNotReady):
             await r.compile(plan, context=_ctx())
 
@@ -337,27 +366,138 @@ class TestCompile:
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
                           asset_key="k1"),))
-        r = R.QuizTimeRenderer(media_resolver={})
+        r = _renderer(assets={})
         with pytest.raises(C.AssetNotReady):
             await r.compile(plan, context=_ctx())
 
     @pytest.mark.asyncio
-    async def test_url_media_needs_no_resolver(self):
+    async def test_external_url_media_rejected(self):
+        """P0.2: внешние непроверенные медиа не публикуются
+        напрямую — explicit failure, не silent pass."""
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.IMAGE,
                           value="https://x.test/a.png"),))
-        r = R.QuizTimeRenderer()
+        r = _renderer()
+        with pytest.raises(C.AssetNotReady):
+            await r.compile(plan, context=_ctx())
+
+    @pytest.mark.asyncio
+    async def test_html_unprepared_fails(self):
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.HTML, value="<b>x</b>"),))
+        r = _renderer()
+        with pytest.raises(C.AssetNotReady):
+            await r.compile(plan, context=_ctx())
+
+    @pytest.mark.asyncio
+    async def test_html_prepared_fenced(self):
+        media = {"h1": R.PreparedMedia(
+            asset_key="h1", filename="task.html", mime="text/html",
+            kind="text", data=b"<p>task</p>")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.HTML, value="task.html",
+                          asset_key="h1"),))
+        r = _renderer(assets=media)
         comp = await r.compile(plan, context=_ctx())
-        assert comp.drafts[0].atoms[0][0] == "image"
-        assert comp.drafts[0].atoms[0][1].url.endswith("a.png")
+        text = comp.drafts[0].atoms[0][1]
+        assert "```html" in text and "<p>task</p>" in text
+
+
+class TestPlanAwareAssets:
+    """P0.3: canonical attachments_for_plan(RenderPlan) seam."""
+
+    @pytest.mark.asyncio
+    async def test_sync_attachments_for_plan(self):
+        class Resolver:
+            def attachments_for_plan(self, plan):
+                return [_media("k1", filename="a.png")]
+
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
+                          asset_key="k1"),))
+        r = _renderer(assets=Resolver())
+        pub_plan = await r.compile(plan, context=_ctx())
+        assert pub_plan.drafts[0].attachment_count == 1
+
+    @pytest.mark.asyncio
+    async def test_async_attachments_for_plan(self):
+        class Resolver:
+            async def attachments_for_plan(self, plan):
+                return [_media("k1", filename="a.png")]
+
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
+                          asset_key="k1"),))
+        r = _renderer(assets=Resolver())
+        comp = await r.compile(plan, context=_ctx())
+        assert comp.drafts[0].attachment_count == 1
+
+    @pytest.mark.asyncio
+    async def test_member_keys_composition_suppresses_members(self):
+        """image+audio -> MP4 композиция: member-элементы не
+        отображаются повторно, файл ставится один раз как video."""
+        comp_media = R.PreparedMedia(
+            asset_key="av:pkg1#3:q:0", filename="mix.mp4",
+            mime="video/mp4", kind="video", data=b"ftypfake",
+            member_keys=("k1", "k2"))
+
+        class Resolver:
+            def attachments_for_plan(self, plan):
+                return [comp_media]
+
+        items = (
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
+                          asset_key="k1"),
+            C.ContentItem(kind=C.ItemKind.AUDIO, value="b.mp3",
+                          asset_key="k2"),
+        )
+        plan = _text_plan(items=items)
+        r = _renderer(assets=Resolver())
+        comp = await r.compile(plan, context=_ctx())
+        d = comp.drafts[0]
+        assert d.attachment_count == 1
+        slot = d.atoms[-1][1]
+        assert slot.kind == "video"
+        assert slot.prepared.asset_key == "av:pkg1#3:q:0"
+
+    @pytest.mark.asyncio
+    async def test_leases_held_during_publish(self):
+        leased = []
+
+        class Resolver:
+            def __init__(self):
+                self.active = 0
+
+            def attachments_for_plan(self, plan):
+                return [_media("k1", filename="a.png")]
+
+            def leases(self, keys):
+                leased.append(tuple(keys))
+                return _NullCM()
+
+        class _NullCM:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
+                          asset_key="k1"),))
+        channel, _http = make_channel()
+        r = _renderer(assets=Resolver())
+        await r.publish_phase(channel, plan, context=_ctx())
+        assert leased == [("k1",)]
 
 
 class TestPublishTextOnly:
     @pytest.mark.asyncio
     async def test_text_only_message(self):
         channel, http = make_channel()
-        r = R.QuizTimeRenderer()
-        pub = await r.publish_phase(channel, _text_plan(), context=_ctx())
+        r = _renderer()
+        pub = await r.publish_phase(channel, _text_plan(),
+                                    context=_ctx())
         assert len(pub.receipt.messages) == 1
         assert pub.receipt.step_index == 0
         assert pub.message_ids == (1001,)
@@ -367,25 +507,30 @@ class TestPublishTextOnly:
         assert "Кино и сериалы" in texts
         assert "Что изображено" in texts
         assert "Макс. очков `1000`" in texts
-        # таймер из deadline_ts контекста
         assert "<t:1800000000:R>" in texts
-        # без повторяющихся длинных инструкций — одна подсказка
         assert texts.count("Отвечайте обычным сообщением") == 1
-        # nonce присутствует и <=25 chars
         nonce = payload.get("nonce")
         assert nonce and len(str(nonce)) <= 25
-        # component v2 flag
         assert payload.get("flags", 0) & 32768 or \
             any(c.get("type") == 17 for c in _walk_components(payload))
 
     @pytest.mark.asyncio
     async def test_allowed_mentions_none(self):
         channel, http = make_channel()
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         await r.publish_phase(channel, _text_plan(), context=_ctx())
         payload = http.sends[0]["payload"]
         am = payload.get("allowed_mentions") or {}
         assert am.get("parse") in ([], None) or not am.get("parse")
+
+    @pytest.mark.asyncio
+    async def test_generation_zero_rejected(self):
+        channel, http = make_channel()
+        r = _renderer()
+        with pytest.raises(C.PreflightFailed):
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx(generation=0))
+        assert not http.sends
 
 
 class TestMedia:
@@ -398,21 +543,23 @@ class TestMedia:
             C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
                           asset_key="k1"),
         ))
-        r = R.QuizTimeRenderer(media_resolver=media)
+        r = _renderer(assets=media)
         pub = await r.publish_phase(channel, plan, context=_ctx())
         params = http.sends[0]["params"]
-        # multipart: payload_json + files[n]
         names = [p.get("name") for p in params.multipart]
         assert "payload_json" in names
         assert any(n.startswith("files[") for n in names)
-        # filename нормализован, attachment:// совпадает с File.filename
         payload = http.sends[0]["payload"]
         file_names = [f.filename for f in params.files]
-        assert file_names == ["Photo_One.PNG"]
+        assert len(file_names) == 1
+        # обезличенное имя: ASCII, lowercase ext, без оригинала
+        assert re.fullmatch(r"media-[0-9a-f]{10}\.png",
+                            file_names[0])
+        assert "Photo" not in file_names[0]
         blob = json.dumps(payload, ensure_ascii=False)
         assert f"attachment://{file_names[0]}" in blob
-        # MediaGallery присутствует
-        assert any(c.get("type") == 12 for c in _walk_components(payload))
+        assert any(c.get("type") == 12
+                   for c in _walk_components(payload))
         assert pub.receipt.messages[0].content_kind == "mixed"
 
     @pytest.mark.asyncio
@@ -420,21 +567,22 @@ class TestMedia:
         channel, http = make_channel()
         media = {f"k{i}": _media(f"k{i}", filename=f"img{i}.png")
                  for i in range(4)}
-        items = [C.ContentItem(kind=C.ItemKind.TEXT, value="Выберите все")]
+        items = [C.ContentItem(kind=C.ItemKind.TEXT,
+                               value="Выберите все")]
         items += [C.ContentItem(kind=C.ItemKind.IMAGE, value=f"{i}.png",
                                 asset_key=f"k{i}",
                                 parallel_group="g1")
                   for i in range(4)]
         plan = _text_plan(items=tuple(items), steps=1)
-        r = R.QuizTimeRenderer(media_resolver=media)
+        r = _renderer(assets=media)
         pub = await r.publish_phase(channel, plan, context=_ctx())
         assert len(pub.messages) == 1
         payload = http.sends[0]["payload"]
         comps = _walk_components(payload)
         galleries = [c for c in comps if c.get("type") == 12]
         assert len(galleries) == 1
-        items_in_gallery = galleries[0].get("items") or galleries[0].get(
-            "media_gallery", {}).get("items") or []
+        items_in_gallery = galleries[0].get("items") or \
+            galleries[0].get("media_gallery", {}).get("items") or []
         assert len(items_in_gallery) == 4
 
     @pytest.mark.asyncio
@@ -453,14 +601,17 @@ class TestMedia:
                           asset_key="kv"),
         )
         plan = _text_plan(items=items)
-        r = R.QuizTimeRenderer(media_resolver=media)
+        r = _renderer(assets=media)
         pub = await r.publish_phase(channel, plan, context=_ctx())
-        # один шаг = один план; audio+video упакованы в одно сообщение
         payloads = [s["payload"] for s in http.sends]
         assert len(payloads) == 1
         blob = json.dumps(payloads, ensure_ascii=False)
-        assert "attachment://clip.mp3" in blob
-        assert "attachment://mov.MP4" in blob
+        file_names = [f.filename for f in http.sends[0]["params"].files]
+        assert len(file_names) == 2
+        assert all(re.fullmatch(r"media-[0-9a-f]{10}\.[a-z0-9]+",
+                                n) for n in file_names)
+        for n in file_names:
+            assert f"attachment://{n}" in blob
         file_comps = [c for c in _walk_components(payloads[0])
                       if c.get("type") == 13]
         assert len(file_comps) == 2
@@ -470,8 +621,7 @@ class TestMedia:
     async def test_sequential_steps_are_separate_messages(self):
         channel, http = make_channel()
         media = {"k1": _media("k1", filename="hint1.png")}
-        r = R.QuizTimeRenderer(media_resolver=media)
-        # phase_steps: каждый item без группы — свой шаг/план
+        r = _renderer(assets=media)
         step0 = _text_plan(
             step=0, steps=2,
             items=(C.ContentItem(kind=C.ItemKind.TEXT, value="Шаг 1"),))
@@ -495,11 +645,10 @@ class TestMedia:
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.IMAGE, value="x.png",
                           asset_key="k1"),), text="")
-        r = R.QuizTimeRenderer(media_resolver=media)
+        r = _renderer(assets=media)
         pub = await r.publish_phase(channel, plan, context=_ctx())
         assert len(pub.messages) == 1
         comps = _walk_components(http.sends[0]["payload"])
-        # нет пустых text_display (кроме header/footer — они непустые)
         for c in comps:
             if c.get("type") == 10:
                 assert (c.get("content") or "").strip()
@@ -510,11 +659,10 @@ class TestMedia:
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.TEXT, value="Ведущий говорит",
                           placement=C.Placement.REPLIC),), steps=1)
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         await r.publish_phase(channel, plan, context=_ctx())
         texts = _all_texts(http.sends[0]["payload"])
         assert "Ведущий говорит" in texts
-        # нет инструкции для replic
         assert "Отвечайте обычным сообщением" not in texts
 
 
@@ -522,83 +670,343 @@ class TestAnswerPhase:
     @pytest.mark.asyncio
     async def test_answer_reveal_rendered(self):
         channel, http = make_channel()
-        plan = _text_plan(
-            phase=C.PhaseKind.ANSWER, step=0, steps=1,
-            reveal=C.AnswerReveal(display_text="Москва"),
-            items=(C.ContentItem(kind=C.ItemKind.TEXT,
-                                 value="Город на Неве?"),))
-        r = R.QuizTimeRenderer()
+        plan = _answer_plan()
+        r = _renderer()
         await r.publish_phase(channel, plan, context=_ctx())
         texts = _all_texts(http.sends[0]["payload"])
         assert "**Ответ:** Москва" in texts
         assert "Ответ" in texts  # header
 
 
-class TestTimerEdit:
-    @pytest.mark.asyncio
-    async def test_update_timer_preserves_attachments(self):
-        channel, http = make_channel()
-        media = {"k1": _media("k1", filename="pic.png")}
-        plan = _text_plan(items=(
-            C.ContentItem(kind=C.ItemKind.TEXT, value="Вопрос?"),
-            C.ContentItem(kind=C.ItemKind.IMAGE, value="p.png",
-                          asset_key="k1"),
-        ))
-        r = R.QuizTimeRenderer(media_resolver=media)
-        pub = await r.publish_phase(channel, plan, context=_ctx())
-        handle = pub.handle(r, channel)
-        new_ts = 1800000060.0
-        edited = await handle.update_timer(deadline_ts=new_ts)
-        assert edited
-        assert http.edits, "edit не вызван"
-        edit = http.edits[0]
-        payload = edit["payload"]
-        # attachments сохранены
-        assert payload.get("attachments"), "attachments потеряны при edit"
-        assert payload["attachments"][0]["filename"] == "pic.png"
-        # view пересобран с новым дедлайном
-        texts = _all_texts(payload)
-        assert "<t:1800000060:R>" in texts
-        assert "<t:1800000000:R>" not in texts
+class TestDurablePublish:
+    """P0.1: publication intents + atomic claims + per-message
+    receipts (Agent 06 seam)."""
 
     @pytest.mark.asyncio
-    async def test_classic_edit_preserves_attachments(self):
+    async def test_full_flow_journal_published(self):
         channel, http = make_channel()
-        media = {"k1": _media("k1", filename="pic.png")}
-        plan = _text_plan(items=(
-            C.ContentItem(kind=C.ItemKind.TEXT, value="Вопрос?"),
-            C.ContentItem(kind=C.ItemKind.IMAGE, value="p.png",
-                          asset_key="k1"),
-        ))
-        r = R.QuizTimeRenderer(media_resolver=media, prefer_components=False)
-        pub = await r.publish_phase(channel, plan, context=_ctx())
-        assert pub.messages
-        await pub.handle(r, channel).update_timer(deadline_ts=1800000060.0)
-        edit = http.edits[0]
-        assert edit["payload"].get("embeds"), "classic edit без embed"
-        assert edit["payload"].get("attachments")
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        pub = await r.publish_phase(channel, _text_plan(),
+                                    context=_ctx())
+        assert len(http.sends) == 1
+        ev = await journal.publish_event(plan_idem(pub))
+        assert ev["state"] == "published"
+        rows = await journal.publish_event_messages(plan_idem(pub))
+        assert len(rows) == 1
+        assert rows[0]["state"] == "published"
+        assert int(rows[0]["message_id"]) == pub.message_ids[0]
+        assert int(rows[0]["channel_id"]) == CHANNEL_ID
+        assert ev["generation"] == 1
+
+    @pytest.mark.asyncio
+    async def test_replay_returns_receipt_no_resend(self):
+        channel, http = make_channel()
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        plan = _text_plan()
+        p1 = await r.publish_phase(channel, plan, context=_ctx())
+        p2 = await r.publish_phase(channel, plan, context=_ctx())
+        assert len(http.sends) == 1
+        assert p2.message_ids == p1.message_ids
+        assert p2.receipt.idempotency_key == p1.receipt.idempotency_key
+
+    @pytest.mark.asyncio
+    async def test_concurrent_duplicate_single_send(self):
+        channel, http = make_channel()
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        plan = _text_plan()
+        p1, p2 = await asyncio.gather(
+            r.publish_phase(channel, plan, context=_ctx()),
+            r.publish_phase(channel, plan, context=_ctx()))
+        assert len(http.sends) == 1
+        assert p1.message_ids == p2.message_ids
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_landed_reconciles(self):
+        http = FakeHTTP()
+        state = {"done": False}
+
+        def hook(call_no, params):
+            if not state["done"]:
+                state["done"] = True
+                exc = TimeoutError("ambiguous")
+                exc._landed = True
+                return exc
+            return None
+
+        http.send_hook = hook
+        channel, _ = make_channel(http)
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        pub = await r.publish_phase(channel, _text_plan(),
+                                    context=_ctx())
+        assert len(http.sends) == 1
+        ev = await journal.publish_event(plan_idem(pub))
+        assert ev["state"] == "published"
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_not_landed_aborts_no_resend(self):
+        http = FakeHTTP()
+        state = {"done": False}
+
+        def hook(call_no, params):
+            if not state["done"]:
+                state["done"] = True
+                return TimeoutError("ambiguous")
+            return None
+
+        http.send_hook = hook
+        channel, _ = make_channel(http)
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        with pytest.raises(R.PartialPublishError) as ei:
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx())
+        assert ei.value.ambiguous is True
+        assert len(http.sends) == 1     # НИКАКОГО blind resend
+        ev = await journal.publish_event(_text_plan().idempotency_key)
+        assert ev["state"] == "unknown"
+        rows = await journal.publish_event_messages(
+            _text_plan().idempotency_key)
+        assert rows[0]["state"] == "unknown"
+        # повторный publish — reconcile-only, send не повторяется
+        with pytest.raises(C.PublishFailed):
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx())
+        assert len(http.sends) == 1
+
+    @pytest.mark.asyncio
+    async def test_partial_keeps_real_ids_and_blocks_resend(self):
+        http = FakeHTTP()
+
+        def hook(call_no, params):
+            if call_no == 1:
+                return _http_exc(400)
+            return None
+
+        http.send_hook = hook
+        channel, _ = make_channel(http)
+        journal = _journal()
+        r = _renderer(publish_journal=journal,
+                      prefer_components=False, auto_fallback=False)
+        long_text = "Абзац. " * 900
+        plan = _text_plan(long_text)
+        with pytest.raises(R.PartialPublishError) as ei:
+            await r.publish_phase(channel, plan, context=_ctx())
+        err = ei.value
+        assert err.failed_index == 1
+        assert len(err.sent) == 1
+        assert err.sent[0].message_id == 1001
+        # per-message receipts: msg0 published с реальным id
+        rows = await journal.publish_event_messages(
+            plan.idempotency_key)
+        states = {int(r["ordinal"]): r["state"] for r in rows}
+        assert states[0] == "published"
+        assert states[1] == "failed"
+        pub_rows = [r for r in rows if r["state"] == "published"]
+        assert int(pub_rows[0]["message_id"]) == 1001
+        # retry: event остаётся resumable — msgs 'intent'/'failed'
+        # никогда не были ambiguous, resume безопасен. msg0 НЕ
+        # переотправляется (receipt сохранён), остальные догоняются.
+        pub2 = await r.publish_phase(channel, plan, context=_ctx())
+        assert pub2.message_ids[0] == 1001
+        assert len(pub2.message_ids) == len(pub2.messages)
+        # sends: 2 первоначальных + 2 догона (draft0 не переотправлен)
+        assert len(http.sends) == 4
+        ev = await journal.publish_event(plan.idempotency_key)
+        assert ev["state"] == "published"
+
+    @pytest.mark.asyncio
+    async def test_crash_resume_via_sending_state(self):
+        """Crash после send, до receipt: event 'sending', msg 'sending'.
+        Resume находит сообщение по nonce — реального дубля нет."""
+        http = FakeHTTP()
+        channel, _ = make_channel(http)
+        journal = _journal()
+
+        class FlakyReceipt:
+            def __init__(self, inner):
+                self.inner = inner
+                self.failed = False
+
+            def __getattr__(self, name):
+                return getattr(self.inner, name)
+
+            async def record_message_receipt(self, *a, **kw):
+                if not self.failed:
+                    self.failed = True
+                    raise RuntimeError("crash before receipt")
+                return await self.inner.record_message_receipt(
+                    *a, **kw)
+
+        flaky = FlakyReceipt(journal)
+        r = _renderer(publish_journal=flaky)
+        plan = _text_plan()
+        with pytest.raises(RuntimeError):
+            await r.publish_phase(channel, plan, context=_ctx())
+        assert len(http.sends) == 1
+        ev = await journal.publish_event(plan.idempotency_key)
+        assert ev["state"] == "sending"
+        # resume: тот же renderer с чистым journal
+        r2 = _renderer(publish_journal=journal)
+        pub = await r2.publish_phase(channel, plan, context=_ctx())
+        # send НЕ повторялся — reconcile нашёл msg по nonce
+        assert len(http.sends) == 1
+        assert pub.message_ids == (1001,)
+        ev = await journal.publish_event(plan.idempotency_key)
+        assert ev["state"] == "published"
+
+    @pytest.mark.asyncio
+    async def test_payload_identity_conflict(self):
+        channel, http = make_channel()
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        await r.publish_phase(channel, _text_plan("первый"),
+                              context=_ctx(idempotency_key="K1"))
+        # тот же idem, другой payload -> conflict, не resend
+        with pytest.raises(C.V2Error):
+            await r.publish_phase(channel, _text_plan("другой"),
+                                  context=_ctx(idempotency_key="K1"))
+        assert len(http.sends) == 1
+
+    @pytest.mark.asyncio
+    async def test_requires_session_and_round(self):
+        channel, http = make_channel()
+        r = _renderer(publish_journal=_journal())
+        with pytest.raises(C.PreflightFailed):
+            await r.publish_phase(
+                channel, _text_plan(),
+                context=_ctx(session_id=""))
+        assert not http.sends
+
+    @pytest.mark.asyncio
+    async def test_foreign_nonce_not_accepted(self):
+        """Nonce от чужого автора не считается подтверждением."""
+        http = FakeHTTP()
+        channel, _ = make_channel(http)
+        journal = _journal()
+        r = _renderer(publish_journal=journal)
+        plan = _text_plan()
+        # подсовываем чужое сообщение с нашим будущим nonce
+        nonce = R._nonce(plan.idempotency_key, 0)
+        http.messages.append(_msg_data(
+            4242, {"nonce": nonce, "content": "fake"}, []))
+        http.messages[-1]["author"]["id"] = "111"
+        # ambiguous send не приземлился -> reconcile видит чужой
+        # nonce, но отвергает по автору -> abort без resend
+        state = {"done": False}
+
+        def hook(call_no, params):
+            if not state["done"]:
+                state["done"] = True
+                return TimeoutError("ambiguous")
+            return None
+
+        http.send_hook = hook
+        with pytest.raises(R.PartialPublishError):
+            await r.publish_phase(channel, plan, context=_ctx())
+        assert len(http.sends) == 1
+
+
+def plan_idem(pub: R.StepPublication) -> str:
+    return pub.receipt.idempotency_key
+
+
+class TestVolatileDedupe:
+    """Режим без journal: nonce-dedupe по истории, fail-closed."""
+
+    @pytest.mark.asyncio
+    async def test_dedupe_same_key(self):
+        channel, http = make_channel()
+        r = _renderer()
+        plan = _text_plan()
+        p1 = await r.publish_phase(channel, plan, context=_ctx())
+        p2 = await r.publish_phase(channel, plan, context=_ctx())
+        assert len(http.sends) == 1
+        assert p2.message_ids == p1.message_ids
+
+    @pytest.mark.asyncio
+    async def test_history_failure_blocks_send(self):
+        http = FakeHTTP()
+        http.fail_history = True
+        channel, _ = make_channel(http)
+        r = _renderer()
+        with pytest.raises(C.PublishFailed):
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx())
+        assert not http.sends
+
+    @pytest.mark.asyncio
+    async def test_unknown_bot_identity_blocks_send(self):
+        http = FakeHTTP()
+        channel, _ = make_channel(http, self_id=None)
+        r = _renderer()
+        with pytest.raises(C.PublishFailed):
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx())
+        assert not http.sends
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_timeout_no_blind_resend(self):
+        http = FakeHTTP()
+        state = {"done": False}
+
+        def hook(call_no, params):
+            if not state["done"]:
+                state["done"] = True
+                return TimeoutError("ambiguous")
+            return None
+
+        http.send_hook = hook
+        channel, _ = make_channel(http)
+        r = _renderer()
+        with pytest.raises(R.PartialPublishError) as ei:
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx())
+        assert ei.value.ambiguous is True
+        assert len(http.sends) == 1
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_timeout_landed_reconciles(self):
+        http = FakeHTTP()
+        state = {"done": False}
+
+        def hook(call_no, params):
+            if not state["done"]:
+                state["done"] = True
+                exc = TimeoutError("ambiguous")
+                exc._landed = True
+                return exc
+            return None
+
+        http.send_hook = hook
+        channel, _ = make_channel(http)
+        r = _renderer()
+        pub = await r.publish_phase(channel, _text_plan(),
+                                    context=_ctx())
+        assert len(http.sends) == 1
+        assert len(pub.messages) == 1
 
 
 class TestFallback:
     @pytest.mark.asyncio
     async def test_components_rejected_falls_back_to_embed(self):
         http = FakeHTTP()
-        calls = {"n": 0}
 
         def hook(call_no, params):
-            calls["n"] += 1
             if call_no == 0:
                 return _http_exc(400)
             return None
 
         http.send_hook = hook
         channel, _ = make_channel(http)
-        r = R.QuizTimeRenderer()
-        pub = await r.publish_phase(channel, _text_plan(), context=_ctx())
+        r = _renderer()
+        pub = await r.publish_phase(channel, _text_plan(),
+                                    context=_ctx())
         assert len(pub.messages) == 1
-        # первый send — components, второй — classic embed
-        assert "components" in http.sends[0]["payload"] or \
-            http.sends[0]["payload"].get("components")
+        assert http.sends[0]["payload"].get("components")
         second = http.sends[1]["payload"]
         assert second.get("embeds"), "fallback не classic embed"
         assert not second.get("components")
@@ -614,37 +1022,163 @@ class TestFallback:
 
         http.send_hook = hook
         channel, _ = make_channel(http)
-        long_text = "Абзац. " * 900  # несколько drafts
-        r = R.QuizTimeRenderer()
+        long_text = "Абзац. " * 900
+        r = _renderer()
         pub = await r.publish_phase(
             channel, _text_plan(long_text), context=_ctx())
         assert len(pub.messages) >= 2
-        # draft0 упал в classic, остальные — components
         assert http.sends[1]["payload"].get("embeds")
         assert http.sends[2]["payload"].get("components")
-        await pub.handle(r, channel).update_timer(deadline_ts=1800000060.0)
-        # edit каждого сообщения использует его фактический режим
+        await pub.handle(r, channel).update_timer(
+            deadline_ts=1800000060.0)
         first_edit = http.edits[0]["payload"]
         second_edit = http.edits[1]["payload"]
-        assert first_edit.get("embeds"), "edit draft0 должен быть embed"
-        assert second_edit.get("components"), "edit draft1 должен быть view"
+        assert first_edit.get("embeds")
+        assert second_edit.get("components")
 
     @pytest.mark.asyncio
     async def test_definite_error_no_fallback_when_disabled(self):
         http = FakeHTTP()
         http.send_hook = lambda n, p: _http_exc(403)
         channel, _ = make_channel(http)
-        r = R.QuizTimeRenderer(auto_fallback=False)
+        r = _renderer(auto_fallback=False)
         with pytest.raises(R.PartialPublishError):
-            await r.publish_phase(channel, _text_plan(), context=_ctx())
+            await r.publish_phase(channel, _text_plan(),
+                                  context=_ctx())
+
+
+class TestClassicLossless:
+    """P0.2: classic fallback компилируется отдельно и сохраняет
+    весь обязательный контент."""
+
+    @pytest.mark.asyncio
+    async def test_classic_preserves_text_and_all_media(self):
+        channel, http = make_channel()
+        media = {
+            "ki": _media("ki", filename="a.png", mime="image/png"),
+            "ka": _media("ka", kind=C.ItemKind.AUDIO,
+                         filename="b.mp3", mime="audio/mpeg",
+                         data=b"ID3"),
+            "kv": _media("kv", kind=C.ItemKind.VIDEO,
+                         filename="c.mp4", mime="video/mp4",
+                         data=b"ftyp"),
+        }
+        items = (
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Первая часть"),
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
+                          asset_key="ki"),
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Вторая часть"),
+            C.ContentItem(kind=C.ItemKind.AUDIO, value="b.mp3",
+                          asset_key="ka"),
+            C.ContentItem(kind=C.ItemKind.VIDEO, value="c.mp4",
+                          asset_key="kv"),
+        )
+        plan = _text_plan(items=items)
+        r = _renderer(assets=media, prefer_components=False)
+        await r.publish_phase(channel, plan, context=_ctx())
+        payload = http.sends[0]["payload"]
+        assert not payload.get("components")
+        embed = payload["embeds"][0]
+        desc = embed.get("description") or ""
+        assert "Первая часть" in desc
+        assert "Вторая часть" in desc
+        # все 3 файла загружены, порядок = порядок atoms
+        file_names = [f.filename for f in http.sends[0]["params"].files]
+        assert len(file_names) == 3
+        # первый image — embed image по attachment://
+        assert (embed.get("image") or {}).get("url", "").startswith(
+            "attachment://")
+
+    @pytest.mark.asyncio
+    async def test_classic_multi_image_all_uploaded(self):
+        channel, http = make_channel()
+        media = {f"k{i}": _media(f"k{i}", filename=f"{i}.png")
+                 for i in range(3)}
+        items = tuple(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value=f"{i}.png",
+                          asset_key=f"k{i}") for i in range(3))
+        plan = _text_plan(items=items)
+        r = _renderer(assets=media, prefer_components=False)
+        await r.publish_phase(channel, plan, context=_ctx())
+        files = http.sends[0]["params"].files
+        assert len(files) == 3
+        embed = http.sends[0]["payload"]["embeds"][0]
+        assert (embed.get("image") or {}).get("url", "").startswith(
+            "attachment://")
+
+    @pytest.mark.asyncio
+    async def test_fallback_payload_equivalent(self):
+        """CV2->classic fallback: итоговый classic payload содержит
+        тот же текст, что и CV2-вариант."""
+        http = FakeHTTP()
+
+        def hook(call_no, params):
+            if call_no == 0:
+                return _http_exc(400)
+            return None
+
+        http.send_hook = hook
+        channel, _ = make_channel(http)
+        r = _renderer()
+        await r.publish_phase(
+            channel, _text_plan("Уникальный маркерный текст"),
+            context=_ctx())
+        cv2_texts = _all_texts(http.sends[0]["payload"])
+        classic_embed = http.sends[1]["payload"]["embeds"][0]
+        assert "Уникальный маркерный текст" in cv2_texts
+        assert "Уникальный маркерный текст" in (
+            classic_embed.get("description") or "")
+
+
+class TestTimerEdit:
+    @pytest.mark.asyncio
+    async def test_update_timer_preserves_attachments(self):
+        channel, http = make_channel()
+        media = {"k1": _media("k1", filename="pic.png")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Вопрос?"),
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="p.png",
+                          asset_key="k1"),
+        ))
+        r = _renderer(assets=media)
+        pub = await r.publish_phase(channel, plan, context=_ctx())
+        handle = pub.handle(r, channel)
+        await handle.update_timer(deadline_ts=1800000060.0)
+        assert http.edits
+        edit = http.edits[0]
+        payload = edit["payload"]
+        assert payload.get("attachments"), "attachments потеряны"
+        assert payload["attachments"][0]["filename"].startswith(
+            "media-")
+        texts = _all_texts(payload)
+        assert "<t:1800000060:R>" in texts
+        assert "<t:1800000000:R>" not in texts
+
+    @pytest.mark.asyncio
+    async def test_classic_edit_preserves_attachments(self):
+        channel, http = make_channel()
+        media = {"k1": _media("k1", filename="pic.png")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Вопрос?"),
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="p.png",
+                          asset_key="k1"),
+        ))
+        r = _renderer(assets=media, prefer_components=False)
+        pub = await r.publish_phase(channel, plan, context=_ctx())
+        assert pub.messages
+        await pub.handle(r, channel).update_timer(
+            deadline_ts=1800000060.0)
+        edit = http.edits[0]
+        assert edit["payload"].get("embeds")
+        assert edit["payload"].get("attachments")
 
 
 class TestPartialFailure:
     @pytest.mark.asyncio
     async def test_partial_publish_reports_sent(self):
         http = FakeHTTP()
-        # план с длинным текстом -> несколько drafts; второй send -> 400
-        long_text = "Абзац. " * 900  # > TEXT_DRAFT_BUDGET -> 2 drafts
+        long_text = "Абзац. " * 900
+
         def hook(call_no, params):
             if call_no == 1:
                 return _http_exc(400)
@@ -652,8 +1186,7 @@ class TestPartialFailure:
 
         http.send_hook = hook
         channel, _ = make_channel(http)
-        r = R.QuizTimeRenderer(prefer_components=False,
-                               auto_fallback=False)
+        r = _renderer(prefer_components=False, auto_fallback=False)
         with pytest.raises(R.PartialPublishError) as ei:
             await r.publish_phase(
                 channel, _text_plan(long_text), context=_ctx())
@@ -663,72 +1196,136 @@ class TestPartialFailure:
         assert err.sent[0].message_id == 1001
 
     @pytest.mark.asyncio
-    async def test_retry_after_timeout_no_duplicate(self):
-        http = FakeHTTP()
-        state = {"failed": False}
-
-        def hook(call_no, params):
-            if not state["failed"]:
-                state["failed"] = True
-                exc = asyncio.TimeoutError("ambiguous")
-                exc._landed = True   # сообщение реально дошло
-                return exc
-            return None
-
-        http.send_hook = hook
-        channel, _ = make_channel(http)
-        r = R.QuizTimeRenderer()
-        pub = await r.publish_phase(channel, _text_plan(), context=_ctx())
-        # send вызван 1 раз — reconcile нашёл сообщение по nonce
-        assert len(http.sends) == 1
-        assert len(pub.messages) == 1
-
-    @pytest.mark.asyncio
-    async def test_retry_after_timeout_resends_when_not_landed(self):
-        http = FakeHTTP()
-        state = {"failed": False}
-
-        def hook(call_no, params):
-            if not state["failed"]:
-                state["failed"] = True
-                return asyncio.TimeoutError("ambiguous")
-            return None
-
-        http.send_hook = hook
-        channel, _ = make_channel(http)
-        r = R.QuizTimeRenderer()
-        pub = await r.publish_phase(channel, _text_plan(), context=_ctx())
-        assert len(http.sends) == 2
-        assert len(pub.messages) == 1
-        # nonce одинаковый у обеих попыток
-        assert http.sends[0]["payload"].get("nonce") == \
-            http.sends[1]["payload"].get("nonce")
-
-    @pytest.mark.asyncio
-    async def test_prededup_same_idempotency_key(self):
-        channel, http = make_channel()
-        r = R.QuizTimeRenderer()
-        plan = _text_plan()
-        pub1 = await r.publish_phase(channel, plan, context=_ctx())
-        # повторная публикация с тем же планом/ключом — dedupe по
-        # nonce в history, новых send нет
-        pub2 = await r.publish_phase(channel, plan, context=_ctx())
-        assert len(http.sends) == 1
-        assert pub2.message_ids == pub1.message_ids
-
-    @pytest.mark.asyncio
     async def test_closed_file_not_reused(self):
         channel, http = make_channel()
         media = {"k1": _media("k1", filename="p.png")}
         plan = _text_plan(items=(
             C.ContentItem(kind=C.ItemKind.IMAGE, value="p.png",
                           asset_key="k1"),))
-        r = R.QuizTimeRenderer(media_resolver=media)
+        r = _renderer(assets=media)
         await r.publish_phase(channel, plan, context=_ctx())
         await r.publish_phase(channel, plan, context=_ctx())
-        # вторая публикация — dedupe по nonce (send не вызывался),
-        # но File создавался заново без ошибок закрытого fp
         assert len(http.sends) == 1
+
+
+class TestFilenames:
+    """P0.5 regression: collision, uppercase ext, spoiler, long name,
+    original SIQ filename containing answer."""
+
+    @pytest.mark.asyncio
+    async def test_neutral_name_hides_original(self):
+        channel, http = make_channel()
+        media = {"k1": _media("k1",
+                              filename="answer_is_paris_42.png")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="x.png",
+                          asset_key="k1"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        fname = http.sends[0]["params"].files[0].filename
+        assert fname != "answer_is_paris_42.png"
+        assert "paris" not in fname.lower()
+        assert "answer" not in fname.lower()
+        assert re.fullmatch(r"media-[0-9a-f]{10}\.[a-z0-9]+", fname)
+
+    @pytest.mark.asyncio
+    async def test_filename_collision_unique(self):
+        channel, http = make_channel()
+        # два разных asset_key, resolver отдаёт PreparedMedia с
+        # одинаковым filename — hash по asset_key разводит имена
+        media = {
+            "k1": _media("k1", filename="same.png"),
+            "k2": _media("k2", filename="same.png"),
+        }
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="1.png",
+                          asset_key="k1"),
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="2.png",
+                          asset_key="k2"),
+        ))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        names = [f.filename for f in http.sends[0]["params"].files]
+        assert len(names) == 2
+        assert len({n.lower() for n in names}) == 2
+        blob = json.dumps(http.sends[0]["payload"],
+                          ensure_ascii=False)
+        for n in names:
+            assert f"attachment://{n}" in blob
+
+    @pytest.mark.asyncio
+    async def test_uppercase_extension_lowercased(self):
+        channel, http = make_channel()
+        media = {"k1": _media("k1", filename="PIC.JPEG",
+                              mime="image/jpeg")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="p.jpg",
+                          asset_key="k1"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        fname = http.sends[0]["params"].files[0].filename
+        assert fname.endswith((".jpeg", ".jpg"))
+        assert not fname.endswith(".JPEG")
+
+    @pytest.mark.asyncio
+    async def test_spoiler_prefix_preserved_once(self):
+        channel, http = make_channel()
+        media = {"k1": _media("k1", filename="SPOILER_secret.PNG")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="s.png",
+                          asset_key="k1"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        fname = http.sends[0]["params"].files[0].filename
+        assert fname.startswith("SPOILER_")
+        assert fname.count("SPOILER_") == 1
+        assert fname.endswith(".png")
+
+    @pytest.mark.asyncio
+    async def test_long_filename_bounded(self):
+        channel, http = make_channel()
+        media = {"k1": _media("k1", filename="x" * 300 + ".png")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="l.png",
+                          asset_key="k1"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        fname = http.sends[0]["params"].files[0].filename
+        assert len(fname) <= 120
+
+    @pytest.mark.asyncio
+    async def test_mp4_composition_not_image(self):
+        """P0.5: композиция image+audio->MP4 не классифицируется
+        как image после composition."""
+        comp_media = R.PreparedMedia(
+            asset_key="av:1", filename="mix.MP4", mime="video/mp4",
+            kind="video", data=b"ftypfake",
+            member_keys=("k1", "k2"))
+
+        class Resolver:
+            def attachments_for_plan(self, plan):
+                return [comp_media]
+
+        items = (
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.png",
+                          asset_key="k1"),
+            C.ContentItem(kind=C.ItemKind.AUDIO, value="b.mp3",
+                          asset_key="k2"),
+        )
+        channel, http = make_channel()
+        r = _renderer(assets=Resolver())
+        await r.publish_phase(channel, _text_plan(items=items),
+                              context=_ctx())
+        payload = http.sends[0]["payload"]
+        blob = json.dumps(payload)
+        fname = http.sends[0]["params"].files[0].filename
+        assert fname.endswith(".mp4")
+        # File-компонент (type 13), не MediaGallery (type 12)
+        assert any(c.get("type") == 13
+                   for c in _walk_components(payload))
+        assert not any(c.get("type") == 12
+                       for c in _walk_components(payload))
+        assert f"attachment://{fname}" in blob
 
 
 class TestStepHeaders:
@@ -736,7 +1333,7 @@ class TestStepHeaders:
     async def test_step_indicator(self):
         channel, http = make_channel()
         plan = _text_plan(step=1, steps=3)
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         await r.publish_phase(channel, plan, context=_ctx())
         texts = _all_texts(http.sends[0]["payload"])
         assert "шаг 2/3" in texts
@@ -744,13 +1341,12 @@ class TestStepHeaders:
     @pytest.mark.asyncio
     async def test_theme_and_points(self):
         channel, http = make_channel()
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         await r.publish_phase(
             channel, _text_plan(),
             context=_ctx(theme_name="Мультфильмы", max_points=9999))
         texts = _all_texts(http.sends[0]["payload"])
         assert "Мультфильмы" in texts
-        # max_points клампится к 1000 — SIQ cost не влияет
         assert "Макс. очков `1000`" in texts
         assert "9999" not in texts
 
@@ -759,14 +1355,13 @@ class TestLimits:
     @pytest.mark.asyncio
     async def test_long_text_split_no_loss(self):
         _channel, _http = make_channel()
-        long_text = ("Строка с содержимым. " * 200)  # ~4600 chars
+        long_text = "Строка с содержимым. " * 200
         plan = _text_plan(long_text)
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         comp = await r.compile(plan, context=_ctx())
         assert len(comp.drafts) >= 2
         joined = "".join(
             a[1] for d in comp.drafts for a in d.atoms if a[0] == "text")
-        # весь контент сохранён (без silent truncation)
         assert "Строка с содержимым." in joined
         norm = lambda s: "".join(s.split())
         assert len(norm(joined)) >= len(norm(long_text)) * 0.95
@@ -780,27 +1375,84 @@ class TestLimits:
                                 asset_key=f"k{i}", parallel_group="g")
                  for i in range(12)]
         plan = _text_plan(items=tuple(items))
-        r = R.QuizTimeRenderer(media_resolver=media)
+        r = _renderer(assets=media)
         comp = await r.compile(plan, context=_ctx())
         assert len(comp.drafts) == 2
         for d in comp.drafts:
             assert d.attachment_count <= 10
 
+
+class TestRenderAdapter:
+    """Agent 04 PhaseRenderer seam: render(RenderRequest)->receipt."""
+
     @pytest.mark.asyncio
-    async def test_uppercase_filename_consistency(self):
+    async def test_phase_request_returns_receipt(self):
         channel, http = make_channel()
-        media = {"k1": _media("k1", filename="UPPER.PNG",
-                              mime="image/png")}
-        plan = _text_plan(items=(
-            C.ContentItem(kind=C.ItemKind.IMAGE, value="u.png",
-                          asset_key="k1"),))
-        r = R.QuizTimeRenderer(media_resolver=media)
-        await r.publish_phase(channel, plan, context=_ctx())
-        params = http.sends[0]["params"]
-        fname = params.files[0].filename
-        blob = json.dumps(http.sends[0]["payload"], ensure_ascii=False)
-        # attachment:// ссылается на фактический upload filename
-        assert f"attachment://{fname}" in blob
+        journal = _journal()
+        r = _renderer(publish_journal=journal).bind_channel(channel)
+        plan = _text_plan()
+        request = SimpleNamespace(
+            kind="phase", plan=plan, question=None, round_id="r1",
+            generation=1, assets=None, text="",
+            info={"session_id": "s1"}, is_reveal=False,
+            publish_after_ms=None,
+            idempotency_key=plan.idempotency_key)
+        receipt = await r.render(request)
+        assert isinstance(receipt, C.PublishReceipt)
+        assert receipt.generation == 1
+        assert receipt.channel_id == CHANNEL_ID
+        assert len(http.sends) == 1
+
+    @pytest.mark.asyncio
+    async def test_hint_request_phase_kind(self):
+        channel, _http = make_channel()
+        journal = _journal()
+        r = _renderer(publish_journal=journal).bind_channel(channel)
+        plan = _text_plan(step=0, steps=2)
+        request = SimpleNamespace(
+            kind="hint", plan=plan, question=None, round_id="r1",
+            generation=1, assets=None, text="",
+            info={"session_id": "s1"}, is_reveal=False,
+            publish_after_ms=None,
+            idempotency_key="qt2:s1:r1:q3:h:0:1")
+        receipt = await r.render(request)
+        ev = await journal.publish_event(
+            "qt2:s1:r1:q3:h:0:1")
+        assert ev["phase_kind"] == "hint"
+        assert receipt.step_index == 0
+
+    @pytest.mark.asyncio
+    async def test_announcement_sends_text(self):
+        channel, http = make_channel()
+        r = _renderer().bind_channel(channel)
+        request = SimpleNamespace(
+            kind="announcement", plan=None, question=None,
+            round_id="r1", generation=0, assets=None,
+            text="Игра начинается!", info={}, is_reveal=False,
+            publish_after_ms=None, idempotency_key="")
+        msg = await r.render(request)
+        assert msg is not None
+        assert http.sends[0]["payload"].get("content") == \
+            "Игра начинается!"
+
+    @pytest.mark.asyncio
+    async def test_publish_returns_step_publication(self):
+        channel, _http = make_channel()
+        journal = _journal()
+        r = _renderer(publish_journal=journal).bind_channel(channel)
+        plan = _text_plan()
+        request = SimpleNamespace(
+            kind="phase", plan=plan, question=None, round_id="r1",
+            generation=1, assets=None, text="",
+            info={"session_id": "s1"}, is_reveal=False,
+            publish_after_ms=None,
+            idempotency_key=plan.idempotency_key)
+        pub = await r.publish(request)
+        assert isinstance(pub, R.StepPublication)
+        assert pub.messages
+        edited = await pub.handle(r, channel).update_timer(
+            deadline_ts=1800000100.0)
+        assert edited
 
 
 class TestReceiptShape:
@@ -809,9 +1461,13 @@ class TestReceiptShape:
         channel, _http = make_channel()
         long_text = "й" * 5000
         plan = _text_plan(long_text)
-        r = R.QuizTimeRenderer()
+        r = _renderer()
         pub = await r.publish_phase(channel, plan, context=_ctx())
         assert len(pub.receipt.messages) >= 2
         assert len(pub.receipt.message_ids) == len(pub.messages)
         assert pub.receipt.published_at_ms > 0
         assert pub.receipt.idempotency_key == plan.idempotency_key
+        assert pub.receipt.generation == 1
+        assert pub.receipt.channel_id == CHANNEL_ID
+        for m in pub.receipt.messages:
+            assert m.message_id > 0
