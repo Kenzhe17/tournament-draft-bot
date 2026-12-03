@@ -53,31 +53,79 @@ class UserBankStore:
             key = self._get_key(guild_id, user_id)
             return self._data.get(key, 0)
 
+    @staticmethod
+    def _check_balance(balance: int) -> None:
+        """Валидация до выбора ветки БД/JSON — общая для всех путей."""
+        if not isinstance(balance, int) or isinstance(balance, bool) \
+                or balance < 0:
+            raise ValueError("balance must be a non-negative integer")
+
+    @staticmethod
+    def _check_amount(amount: int) -> None:
+        if not isinstance(amount, int) or isinstance(amount, bool) \
+                or amount <= 0:
+            raise ValueError("amount must be a positive integer")
+
     async def set_bank_balance(self, guild_id: int, user_id: int, balance: int) -> None:
-        """Установить баланс в сейфе."""
+        """Установить баланс в сейфе (ensure-row + FOR UPDATE)."""
+        self._check_balance(balance)
         if self._db_mode:
             pool = await get_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
-                    """
-                    INSERT INTO user_bank (guild_id, user_id, bank_balance)
-                    VALUES ($1, $2, $3)
-                    ON CONFLICT (guild_id, user_id) DO UPDATE SET bank_balance = $3
-                    """,
-                    guild_id, user_id, balance
-                )
+                async with conn.transaction():
+                    await conn.execute(
+                        "INSERT INTO user_bank (guild_id, user_id,"
+                        " bank_balance) VALUES ($1,$2,0)"
+                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
+                        guild_id, user_id)
+                    await conn.execute(
+                        "UPDATE user_bank SET bank_balance=$3"
+                        " WHERE guild_id=$1 AND user_id=$2",
+                        guild_id, user_id, balance)
         else:
             key = self._get_key(guild_id, user_id)
             self._data[key] = balance
             self._save_to_file()
 
     async def add_to_bank(self, guild_id: int, user_id: int, amount: int) -> None:
-        """Добавить монеты в сейф."""
+        """Добавить монеты в сейф (атомарно под FOR UPDATE)."""
+        self._check_amount(amount)
+        if self._db_mode:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        "INSERT INTO user_bank (guild_id, user_id,"
+                        " bank_balance) VALUES ($1,$2,0)"
+                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
+                        guild_id, user_id)
+                    await conn.execute(
+                        "UPDATE user_bank SET bank_balance"
+                        " = bank_balance + $3"
+                        " WHERE guild_id=$1 AND user_id=$2",
+                        guild_id, user_id, amount)
+            return
         current = await self.get_bank_balance(guild_id, user_id)
         await self.set_bank_balance(guild_id, user_id, current + amount)
 
     async def subtract_from_bank(self, guild_id: int, user_id: int, amount: int) -> None:
-        """Вычесть монеты из сейфа."""
+        """Вычесть монеты из сейфа (атомарно, пол не ниже 0)."""
+        self._check_amount(amount)
+        if self._db_mode:
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        "INSERT INTO user_bank (guild_id, user_id,"
+                        " bank_balance) VALUES ($1,$2,0)"
+                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
+                        guild_id, user_id)
+                    await conn.execute(
+                        "UPDATE user_bank SET bank_balance"
+                        " = GREATEST(0, bank_balance - $3)"
+                        " WHERE guild_id=$1 AND user_id=$2",
+                        guild_id, user_id, amount)
+            return
         current = await self.get_bank_balance(guild_id, user_id)
         await self.set_bank_balance(guild_id, user_id, max(0, current - amount))
 
@@ -98,23 +146,57 @@ class UserBankStore:
         kind TEXT NOT NULL,
         guild_id BIGINT NOT NULL,
         user_id BIGINT NOT NULL,
+        request JSONB,
         result JSONB NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
+    );
+    ALTER TABLE bank_ops
+        ADD COLUMN IF NOT EXISTS request JSONB
     """
 
-    @staticmethod
-    async def _op_replay(conn, op_id: str):
-        row = await conn.fetchrow(
-            "SELECT result FROM bank_ops WHERE op_id=$1", op_id)
-        if not row:
+    @classmethod
+    async def _op_begin(cls, conn, op_id: str, kind: str,
+                        guild_id: int, user_id: int,
+                        request: dict):
+        """Зарезервировать op_id до мутаций. None — op новый;
+        dict — идентичный replay (status='duplicate', без новых
+        мутаций); расходящийся reuse -> RuntimeError (fail closed).
+        Проверяются kind, guild, user И fingerprint запроса."""
+        req = json.loads(json.dumps(request, default=list))
+        ins = await conn.fetchrow(
+            """
+            INSERT INTO bank_ops
+                (op_id, kind, guild_id, user_id, request, result)
+            VALUES ($1,$2,$3,$4,$5::jsonb,'{}'::jsonb)
+            ON CONFLICT (op_id) DO NOTHING RETURNING op_id
+            """, op_id, kind, guild_id, user_id, json.dumps(req))
+        if ins is not None:
             return None
+        row = await conn.fetchrow(
+            "SELECT kind, guild_id, user_id, request, result"
+            " FROM bank_ops WHERE op_id=$1", op_id)
+        if row is None:
+            return None
+        prev_req = row["request"]
+        if isinstance(prev_req, str):
+            prev_req = json.loads(prev_req)
+        prev_req = prev_req or {}
         res = row["result"]
-        return json.loads(res) if isinstance(res, str) else res
+        if isinstance(res, str):
+            res = json.loads(res)
+        same = (
+            row["kind"] == kind
+            and int(row["guild_id"]) == int(guild_id)
+            and int(row["user_id"]) == int(user_id)
+            and prev_req == req
+        )
+        if not same:
+            raise RuntimeError(
+                f"bank_ops divergent op_id reuse: {op_id}")
+        return {**(res or {}), "status": "duplicate"}
 
     @staticmethod
-    async def _op_store(conn, op_id: str, kind: str,
-                        guild_id: int, user_id: int, result: dict) -> None:
+    async def _op_store(conn, op_id: str, result: dict) -> None:
         # Placeholder-строка уже вставлена в начале tx — UPDATE результата.
         await conn.execute(
             "UPDATE bank_ops SET result=$2::jsonb WHERE op_id=$1",
@@ -170,16 +252,12 @@ class UserBankStore:
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute(self._BANK_OPS_DDL)
-                    ins = await conn.fetchrow(
-                        """
-                        INSERT INTO bank_ops
-                            (op_id, kind, guild_id, user_id, result)
-                        VALUES ($1,'deposit',$2,$3,'{}'::jsonb)
-                        ON CONFLICT (op_id) DO NOTHING RETURNING op_id
-                        """, op_id, guild_id, user_id)
-                    if ins is None:
-                        prev = await self._op_replay(conn, op_id)
-                        return {**(prev or {}), "status": "duplicate"}
+                    replay = await self._op_begin(
+                        conn, op_id, "deposit", guild_id, user_id,
+                        {"amount": amount, "bank_limit": bank_limit,
+                         "fee_percent": fee_percent})
+                    if replay is not None:
+                        return replay
                     # Lock order: wallet FIRST, then bank.
                     cash = await self._lock_wallet(conn, guild_id, user_id)
                     bank = await self._lock_bank(conn, guild_id, user_id)
@@ -207,8 +285,7 @@ class UserBankStore:
                         "fee": fee, "net": net,
                         "wallet_after": cash_new, "bank_after": bank_new,
                     }
-                    await self._op_store(
-                        conn, op_id, "deposit", guild_id, user_id, result)
+                    await self._op_store(conn, op_id, result)
                     return result
         # JSON fallback — без атомарности (single-process dev)
         from storage.user_balance_store import user_balance_store
@@ -245,16 +322,11 @@ class UserBankStore:
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute(self._BANK_OPS_DDL)
-                    ins = await conn.fetchrow(
-                        """
-                        INSERT INTO bank_ops
-                            (op_id, kind, guild_id, user_id, result)
-                        VALUES ($1,'withdraw',$2,$3,'{}'::jsonb)
-                        ON CONFLICT (op_id) DO NOTHING RETURNING op_id
-                        """, op_id, guild_id, user_id)
-                    if ins is None:
-                        prev = await self._op_replay(conn, op_id)
-                        return {**(prev or {}), "status": "duplicate"}
+                    replay = await self._op_begin(
+                        conn, op_id, "withdraw", guild_id, user_id,
+                        {"amount": amount})
+                    if replay is not None:
+                        return replay
                     # Lock order: wallet FIRST, then bank.
                     cash = await self._lock_wallet(conn, guild_id, user_id)
                     bank = await self._lock_bank(conn, guild_id, user_id)
@@ -285,8 +357,7 @@ class UserBankStore:
                         "credited": credited,
                         "wallet_after": cash_new, "bank_after": bank_new,
                     }
-                    await self._op_store(
-                        conn, op_id, "withdraw", guild_id, user_id, result)
+                    await self._op_store(conn, op_id, result)
                     return result
         # JSON fallback
         bank = await self.get_bank_balance(guild_id, user_id)

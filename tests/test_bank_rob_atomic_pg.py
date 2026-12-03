@@ -305,3 +305,148 @@ async def test_distribute_and_collect_atomic(pg_pool):
     assert await _cash(pg_pool, V) == 900
     assert await _cash(pg_pool, U) == 50
     assert await _cash(pg_pool, U2) == 50
+
+
+# ------------------------------------------------------- rev2 hardening
+
+@pytest.mark.asyncio
+async def test_legacy_bank_methods_validate_and_atomic(pg_pool):
+    """set/add/subtract_from_bank: валидация до ветки БД, атомарные
+    DB-пути (ensure+UPDATE в одной tx), отрицательные суммы
+    отклоняются."""
+    await _seed(pg_pool, U, cash=0, bank=100)
+    for bad in (0, -5, 1.5, "10", None, True):
+        with pytest.raises(ValueError):
+            await user_bank_store.add_to_bank(G, U, bad)
+        with pytest.raises(ValueError):
+            await user_bank_store.subtract_from_bank(G, U, bad)
+    with pytest.raises(ValueError):
+        await user_bank_store.set_bank_balance(G, U, -1)
+    with pytest.raises(ValueError):
+        await user_bank_store.set_bank_balance(G, U, 1.5)
+    # Валидные операции — атомарны и корректны.
+    await user_bank_store.add_to_bank(G, U, 50)
+    await user_bank_store.subtract_from_bank(G, U, 200)  # clamp 0
+    assert await _bank(pg_pool, U) == 0
+    await user_bank_store.set_bank_balance(G, U, 42)
+    assert await _bank(pg_pool, U) == 42
+
+
+@pytest.mark.asyncio
+async def test_divergent_op_id_rejected_balance_ops(pg_pool):
+    """Тот же op_id с другим kind/участниками/запросом -> fail closed."""
+    await _seed(pg_pool, U, cash=1000)
+    await _seed(pg_pool, V, cash=1000)
+    await user_balance_store.move_balance(
+        G, U, G, V, 100, op_id="dup-op")
+    # Идентичный replay — duplicate без новых мутаций.
+    bal_u = await _cash(pg_pool, U)
+    r = await user_balance_store.move_balance(
+        G, U, G, V, 100, op_id="dup-op")
+    assert r["status"] == "duplicate"
+    assert await _cash(pg_pool, U) == bal_u
+    # Дивергентный reuse (другая сумма) -> RuntimeError.
+    with pytest.raises(RuntimeError, match="divergent"):
+        await user_balance_store.move_balance(
+            G, U, G, V, 200, op_id="dup-op")
+    # Дивергентный kind -> RuntimeError.
+    with pytest.raises(RuntimeError, match="divergent"):
+        await user_balance_store.collect_balance(
+            [(G, U)], G, V, 50, op_id="dup-op")
+
+
+@pytest.mark.asyncio
+async def test_divergent_op_id_rejected_bank_ops(pg_pool):
+    await _seed(pg_pool, U, cash=1000)
+    await user_bank_store.deposit_to_bank(
+        G, U, 100, bank_limit=5000, op_id="bop1")
+    bal = await _bank(pg_pool, U)
+    r = await user_bank_store.deposit_to_bank(
+        G, U, 100, bank_limit=5000, op_id="bop1")
+    assert r["status"] == "duplicate"
+    assert await _bank(pg_pool, U) == bal
+    with pytest.raises(RuntimeError, match="divergent"):
+        await user_bank_store.deposit_to_bank(
+            G, U, 200, bank_limit=5000, op_id="bop1")
+    with pytest.raises(RuntimeError, match="divergent"):
+        await user_bank_store.withdraw_from_bank(
+            G, U, 100, op_id="bop1")
+
+
+@pytest.mark.asyncio
+async def test_collect_penalty_single_tx(pg_pool):
+    """Двухпроходный штраф — один op_id, один результат; collected
+    не превышает target, дефицит добирается со платёжеспособных."""
+    U2, U3 = 2004, 2005
+    await _seed(pg_pool, U, cash=100)
+    await _seed(pg_pool, U2, cash=100)
+    await _seed(pg_pool, U3, cash=10)
+    await _seed(pg_pool, V, cash=0)
+    # base=30 каждому (итого 90), target=200 -> дефицит 110,
+    # pass2: каждый платит min(110, bal, remaining).
+    r = await user_balance_store.collect_penalty(
+        [(G, U), (G, U2), (G, U3)], G, V,
+        base_each=30, total_target=200, op_id="cpen1")
+    assert r["status"] == "applied"
+    assert r["collected"] <= 200
+    assert r["credited"] == r["collected"]
+    # U,U2: 30 + min(110, 70, remaining); U3: 30 + min(110,0,..)=30
+    assert await _cash(pg_pool, U) + await _cash(pg_pool, U2) \
+        + await _cash(pg_pool, U3) == 210 - r["collected"]
+    assert await _cash(pg_pool, V) == r["collected"]
+    # Replay — duplicate, без новых мутаций.
+    v = await _cash(pg_pool, V)
+    r2 = await user_balance_store.collect_penalty(
+        [(G, U), (G, U2), (G, U3)], G, V,
+        base_each=30, total_target=200, op_id="cpen1")
+    assert r2["status"] == "duplicate"
+    assert await _cash(pg_pool, V) == v
+
+
+@pytest.mark.asyncio
+async def test_collect_penalty_zero_value_ok(pg_pool):
+    """Нулевой штраф/пустой сбор — applied без исключений."""
+    await _seed(pg_pool, U, cash=0)
+    await _seed(pg_pool, V, cash=0)
+    r = await user_balance_store.collect_penalty(
+        [(G, U)], G, V, base_each=0, total_target=0, op_id="cpen0")
+    assert r["status"] == "applied" and r["collected"] == 0
+    r2 = await user_balance_store.collect_penalty(
+        [(G, U)], G, V, base_each=50, total_target=50, op_id="cpen0b")
+    assert r2["status"] == "applied" and r2["collected"] == 0
+
+
+@pytest.mark.asyncio
+async def test_credit_fanout_atomic_and_idempotent(pg_pool):
+    """Mint fanout: cap-aware ноги, одна tx, replay без дубля."""
+    U2 = 2006
+    await _seed(pg_pool, U, cash=0)
+    await _seed(pg_pool, U2, cash=0)
+    await _seed(pg_pool, V, cash=0)
+    legs = [(G, U, 100), (G, U2, 0), (G, V, 50)]
+    r = await user_balance_store.credit_fanout(legs, op_id="fan1")
+    assert r["status"] == "applied"
+    credited = {tuple(l["to"]): l["credited"] for l in r["legs"]}
+    assert credited[(G, U)] == 100 and credited[(G, V)] == 50
+    assert credited[(G, U2)] == 0
+    assert await _cash(pg_pool, U) == 100
+    assert await _cash(pg_pool, V) == 50
+    # Replay identical -> duplicate.
+    r2 = await user_balance_store.credit_fanout(legs, op_id="fan1")
+    assert r2["status"] == "duplicate"
+    assert await _cash(pg_pool, U) == 100
+    # Divergent legs -> fail closed.
+    with pytest.raises(RuntimeError, match="divergent"):
+        await user_balance_store.credit_fanout(
+            [(G, U, 999)], op_id="fan1")
+
+
+@pytest.mark.asyncio
+async def test_distribute_rejects_negative_leg(pg_pool):
+    await _seed(pg_pool, V, cash=1000)
+    with pytest.raises(ValueError):
+        await user_balance_store.distribute_balance(
+            G, V, [(G, U, 100), (G, 2007, -50)], op_id="distbad")
+    with pytest.raises(ValueError):
+        await user_balance_store.credit_fanout(
+            [(G, U, -1)], op_id="fanbad")

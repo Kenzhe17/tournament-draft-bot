@@ -200,6 +200,15 @@ def _rob_env(monkeypatch):
                                 "credited": 0, "details": []}),
     )
     monkeypatch.setattr(
+        rob.user_balance_store, "collect_penalty",
+        AsyncMock(return_value={"status": "applied", "collected": 0,
+                                "credited": 0, "details": []}),
+    )
+    monkeypatch.setattr(
+        rob.user_balance_store, "credit_fanout",
+        AsyncMock(return_value={"status": "applied", "legs": []}),
+    )
+    monkeypatch.setattr(
         rob.user_bank_store, "get_bank_balance", AsyncMock(return_value=0)
     )
     monkeypatch.setattr(

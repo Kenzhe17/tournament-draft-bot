@@ -731,23 +731,66 @@ class UserBalanceStore:
         kind TEXT NOT NULL,
         guild_id BIGINT NOT NULL,
         user_id BIGINT NOT NULL,
+        request JSONB,
         result JSONB NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
+    );
+    ALTER TABLE balance_ops
+        ADD COLUMN IF NOT EXISTS request JSONB
     """
 
     @staticmethod
-    async def _op_replay(conn, op_id: str):
-        row = await conn.fetchrow(
-            "SELECT result FROM balance_ops WHERE op_id=$1", op_id)
-        if not row:
+    def _norm_request(request: dict) -> dict:
+        """JSON-нормализация fingerprint (tuple -> list и т.п.)."""
+        return json.loads(json.dumps(request, default=list))
+
+    @classmethod
+    async def _op_begin(cls, conn, op_id: str, kind: str,
+                        guild_id: int, user_id: int,
+                        request: dict):
+        """Зарезервировать бизнес-op_id ДО финансовых мутаций.
+
+        Возвращает None — op новый, транзакция продолжается.
+        Возвращает dict — replay: запрос идентичен (kind, owner,
+        fingerprint) -> сохранённый результат со status='duplicate',
+        НИКАКИХ новых мутаций. Расходящийся reuse op_id ->
+        RuntimeError (fail closed).
+        """
+        req = cls._norm_request(request)
+        ins = await conn.fetchrow(
+            """
+            INSERT INTO balance_ops
+                (op_id, kind, guild_id, user_id, request, result)
+            VALUES ($1,$2,$3,$4,$5::jsonb,'{}'::jsonb)
+            ON CONFLICT (op_id) DO NOTHING RETURNING op_id
+            """, op_id, kind, guild_id, user_id, json.dumps(req))
+        if ins is not None:
             return None
+        row = await conn.fetchrow(
+            "SELECT kind, guild_id, user_id, request, result"
+            " FROM balance_ops WHERE op_id=$1", op_id)
+        if row is None:
+            return None  # конфликт откачен — считаем op новым
+        prev_req = row["request"]
+        if isinstance(prev_req, str):
+            prev_req = json.loads(prev_req)
+        prev_req = prev_req or {}
         res = row["result"]
-        return json.loads(res) if isinstance(res, str) else res
+        if isinstance(res, str):
+            res = json.loads(res)
+        same = (
+            row["kind"] == kind
+            and int(row["guild_id"]) == int(guild_id)
+            and int(row["user_id"]) == int(user_id)
+            and prev_req == req
+        )
+        if not same:
+            raise RuntimeError(
+                f"balance_ops divergent op_id reuse: {op_id}")
+        return {**(res or {}), "status": "duplicate"}
 
     @staticmethod
-    async def _op_store(conn, op_id: str, kind: str,
-                        guild_id: int, user_id: int, result: dict) -> None:
+    async def _op_store(conn, op_id: str, result: dict) -> None:
         # Placeholder-строка уже вставлена в начале tx — UPDATE результата.
         await conn.execute(
             "UPDATE balance_ops SET result=$2::jsonb WHERE op_id=$1",
@@ -830,16 +873,13 @@ class UserBalanceStore:
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute(self._BALANCE_OPS_DDL)
-                    ins = await conn.fetchrow(
-                        """
-                        INSERT INTO balance_ops
-                            (op_id, kind, guild_id, user_id, result)
-                        VALUES ($1,'move',$2,$3,'{}'::jsonb)
-                        ON CONFLICT (op_id) DO NOTHING RETURNING op_id
-                        """, op_id, from_guild, from_user)
-                    if ins is None:
-                        prev = await self._op_replay(conn, op_id)
-                        return {**(prev or {}), "status": "duplicate"}
+                    replay = await self._op_begin(
+                        conn, op_id, "move", from_guild, from_user,
+                        {"from": [from_guild, from_user],
+                         "to": [to_guild, to_user],
+                         "amount": amount})
+                    if replay is not None:
+                        return replay
                     bals = await self._lock_balances(conn, [
                         (from_guild, from_user), (to_guild, to_user)])
                     taken, from_new = await self._debit_locked(
@@ -852,9 +892,7 @@ class UserBalanceStore:
                         "paid": taken, "credited": credited,
                         "from_balance": from_new, "to_balance": to_new,
                     }
-                    await self._op_store(
-                        conn, op_id, "move", from_guild, from_user,
-                        result)
+                    await self._op_store(conn, op_id, result)
                     return result
         # JSON fallback — best effort, без атомарности между аккаунтами
         fb = await self.get_balance(from_guild, from_user)
@@ -885,6 +923,10 @@ class UserBalanceStore:
         механике (loot // n каждому)."""
         if not legs:
             raise ValueError("legs required")
+        # Валидация каждой ноги ДО ветвления по режиму БД.
+        for g, u, a in legs:
+            if not isinstance(a, int) or isinstance(a, bool) or a < 0:
+                raise ValueError("leg amount must be a non-negative int")
         total = sum(a for _, _, a in legs)
         if total <= 0:
             raise ValueError("Amount must be positive")
@@ -896,16 +938,12 @@ class UserBalanceStore:
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute(self._BALANCE_OPS_DDL)
-                    ins = await conn.fetchrow(
-                        """
-                        INSERT INTO balance_ops
-                            (op_id, kind, guild_id, user_id, result)
-                        VALUES ($1,'distribute',$2,$3,'{}'::jsonb)
-                        ON CONFLICT (op_id) DO NOTHING RETURNING op_id
-                        """, op_id, from_guild, from_user)
-                    if ins is None:
-                        prev = await self._op_replay(conn, op_id)
-                        return {**(prev or {}), "status": "duplicate"}
+                    replay = await self._op_begin(
+                        conn, op_id, "distribute", from_guild, from_user,
+                        {"from": [from_guild, from_user],
+                         "legs": [[g, u, a] for g, u, a in legs]})
+                    if replay is not None:
+                        return replay
                     accounts = [(from_guild, from_user)] + [
                         (g, u) for g, u, _ in legs]
                     bals = await self._lock_balances(conn, accounts)
@@ -929,9 +967,7 @@ class UserBalanceStore:
                     result = {"status": "applied", "requested": total,
                               "paid": paid, "from_balance": from_new,
                               "legs": out_legs}
-                    await self._op_store(
-                        conn, op_id, "distribute", from_guild,
-                        from_user, result)
+                    await self._op_store(conn, op_id, result)
                     return result
         # JSON fallback
         fb = await self.get_balance(from_guild, from_user)
@@ -968,16 +1004,13 @@ class UserBalanceStore:
                 async with conn.transaction():
                     await conn.execute(self._BALANCE_OPS_DDL)
                     first = froms[0] if froms else (to_guild, to_user)
-                    ins = await conn.fetchrow(
-                        """
-                        INSERT INTO balance_ops
-                            (op_id, kind, guild_id, user_id, result)
-                        VALUES ($1,'collect',$2,$3,'{}'::jsonb)
-                        ON CONFLICT (op_id) DO NOTHING RETURNING op_id
-                        """, op_id, first[0], first[1])
-                    if ins is None:
-                        prev = await self._op_replay(conn, op_id)
-                        return {**(prev or {}), "status": "duplicate"}
+                    replay = await self._op_begin(
+                        conn, op_id, "collect", first[0], first[1],
+                        {"froms": [[g, u] for g, u in froms],
+                         "to": [to_guild, to_user],
+                         "each": amount_each, "target": target})
+                    if replay is not None:
+                        return replay
                     accounts = [(g, u) for g, u in froms] + [
                         (to_guild, to_user)]
                     bals = await self._lock_balances(conn, accounts)
@@ -1005,9 +1038,7 @@ class UserBalanceStore:
                               "credited": credited,
                               "to_balance": to_new,
                               "details": details}
-                    await self._op_store(
-                        conn, op_id, "collect", first[0], first[1],
-                        result)
+                    await self._op_store(conn, op_id, result)
                     return result
         # JSON fallback
         collected = 0
@@ -1023,6 +1054,170 @@ class UserBalanceStore:
             await self.add_balance(to_guild, to_user, collected)
         return {"status": "applied", "requested_each": amount_each,
                 "collected": collected, "details": details}
+
+    async def collect_penalty(
+        self, froms: list[tuple[int, int]],
+        to_guild: int, to_user: int,
+        base_each: int, total_target: int, *,
+        op_id: str | None = None,
+    ) -> dict:
+        """Двухпроходный групповой штраф в ОДНОЙ транзакции.
+
+        Проход 1: base_each с каждого платёжеспособного.
+        Проход 2: дефицит (total_target - collected1) — каждый платит
+        min(остаток, баланс, ещё-нужное), детерминированный порядок.
+        Идентично прежней паре collect_balance-вызовов, но один
+        business op_id и один commit — частичный сбор невозможен.
+        Нулевые значения возвращают applied-результат без ошибок.
+        """
+        if base_each < 0 or total_target < 0:
+            raise ValueError("Amounts must be non-negative")
+        if self._use_db:
+            from storage.db import get_pool
+            import uuid as _uuid
+            op_id = op_id or f"cpen:{_uuid.uuid4().hex}"
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(self._BALANCE_OPS_DDL)
+                    first = froms[0] if froms else (to_guild, to_user)
+                    replay = await self._op_begin(
+                        conn, op_id, "collect_penalty",
+                        first[0], first[1],
+                        {"froms": [[g, u] for g, u in froms],
+                         "to": [to_guild, to_user],
+                         "base_each": base_each,
+                         "total_target": total_target})
+                    if replay is not None:
+                        return replay
+                    accounts = [(g, u) for g, u in froms] + [
+                        (to_guild, to_user)]
+                    bals = await self._lock_balances(conn, accounts)
+                    collected = 0
+                    details = []
+                    ordered = sorted(set(froms))
+                    # Проход 1: base_each с каждого.
+                    if base_each > 0:
+                        for g, u in ordered:
+                            taken, new_bal = await self._debit_locked(
+                                conn, g, u, base_each, bals[(g, u)])
+                            bals[(g, u)] = new_bal
+                            collected += taken
+                            details.append({"from": [g, u],
+                                            "paid": taken})
+                    # Проход 2: дефицит до total_target.
+                    deficit = total_target - collected
+                    if deficit > 0:
+                        remaining = deficit
+                        for g, u in ordered:
+                            if remaining <= 0:
+                                break
+                            cap_each = min(deficit, remaining)
+                            taken, new_bal = await self._debit_locked(
+                                conn, g, u, cap_each, bals[(g, u)])
+                            bals[(g, u)] = new_bal
+                            collected += taken
+                            remaining -= taken
+                            if taken:
+                                details.append({"from": [g, u],
+                                                "paid": taken,
+                                                "pass": 2})
+                    credited, to_new = await self._credit_capped(
+                        conn, to_guild, to_user, collected)
+                    result = {"status": "applied",
+                              "base_each": base_each,
+                              "total_target": total_target,
+                              "collected": collected,
+                              "credited": credited,
+                              "to_balance": to_new,
+                              "details": details}
+                    await self._op_store(conn, op_id, result)
+                    return result
+        # JSON fallback — та же двухпроходная семантика без tx.
+        collected = 0
+        details = []
+        for g, u in sorted(set(froms)):
+            fb = await self.get_balance(g, u)
+            pay = min(base_each, fb)
+            if pay > 0:
+                await self.subtract_balance(g, u, pay)
+                collected += pay
+            details.append({"from": [g, u], "paid": pay})
+        deficit = total_target - collected
+        if deficit > 0:
+            for g, u in sorted(set(froms)):
+                if deficit <= 0:
+                    break
+                fb = await self.get_balance(g, u)
+                pay = min(deficit, fb)
+                if pay > 0:
+                    await self.subtract_balance(g, u, pay)
+                    collected += pay
+                    deficit -= pay
+        if collected > 0:
+            await self.add_balance(to_guild, to_user, collected)
+        return {"status": "applied", "base_each": base_each,
+                "total_target": total_target, "collected": collected,
+                "details": details}
+
+    async def credit_fanout(
+        self, legs: list[tuple[int, int, int]], *,
+        op_id: str | None = None,
+    ) -> dict:
+        """Атомарный mint N получателям (продажа предмета -> доли).
+
+        legs = [(guild_id, user_id, amount), ...]; amount >= 0.
+        Каждая нога зачисляется cap-aware НЕЗАВИСИМО (это эмиссия,
+        не перевод — пропорционального деления нет). Одна транзакция,
+        детерминированный lock-order, balance_ops идемпотентность.
+        Нулевые суммы — легитимный исход (applied, credited=0),
+        исключений нет.
+        """
+        for g, u, a in legs:
+            if not isinstance(a, int) or isinstance(a, bool) or a < 0:
+                raise ValueError("leg amount must be a non-negative int")
+        if self._use_db:
+            from storage.db import get_pool
+            import uuid as _uuid
+            op_id = op_id or f"fanout:{_uuid.uuid4().hex}"
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(self._BALANCE_OPS_DDL)
+                    owner = legs[0][:2] if legs else (0, 0)
+                    replay = await self._op_begin(
+                        conn, op_id, "fanout",
+                        owner[0], owner[1],
+                        {"legs": [[g, u, a] for g, u, a in legs]})
+                    if replay is not None:
+                        return replay
+                    accounts = [(g, u) for g, u, _ in legs]
+                    bals = await self._lock_balances(conn, accounts)
+                    out_legs = []
+                    for g, u, amt in legs:
+                        if amt <= 0:
+                            out_legs.append({"to": [g, u],
+                                             "requested": amt,
+                                             "credited": 0})
+                            continue
+                        credited, new_bal = await self._credit_capped(
+                            conn, g, u, amt)
+                        bals[(g, u)] = new_bal
+                        out_legs.append({"to": [g, u],
+                                         "requested": amt,
+                                         "credited": credited,
+                                         "balance": new_bal})
+                    result = {"status": "applied", "legs": out_legs}
+                    await self._op_store(conn, op_id, result)
+                    return result
+        # JSON fallback
+        out_legs = []
+        for g, u, amt in legs:
+            if amt > 0:
+                await self.add_balance(g, u, amt)
+            out_legs.append({"to": [g, u], "requested": amt,
+                             "credited": amt if amt > 0 else 0})
+        return {"status": "applied", "legs": out_legs}
 
     async def reset_user(self, guild_id: int, user_id: int) -> None:
         """Reset user balance to default (100 coins)."""

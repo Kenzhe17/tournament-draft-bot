@@ -323,6 +323,10 @@ class RobStartButton(discord.ui.Button):
                         self.guild_id, self.robber_id, stolen,
                         op_id=f"rob:{getattr(interaction, 'id', 0)}")
                     stolen = mv.get("paid", 0)
+                    mv_credited = mv.get("credited", stolen)
+                    mv_note = (
+                        f" (зачислено `{mv_credited}` — cap)"
+                        if mv_credited != stolen else "")
 
                     # Формировать текст бонусов
                     bonus_text = f"\n\n🐾 **Черепаха-хранитель ({protect_pet_name}):** Абсолютная защита предмета!"
@@ -335,7 +339,7 @@ class RobStartButton(discord.ui.Button):
                             f" **Грабитель:** <@{self.robber_id}>\n"
                             f" **Жертва:** <@{self.victim_id}>\n"
                             f" **Предмет защищён (абсолютно)!**\n"
-                            f" **Украдено:** `{stolen}` {get_emoji('money')}{bonus_text}"
+                            f" **Украдено:** `{stolen}` {get_emoji('money')}{mv_note}{bonus_text}"
                         ),
                         color=0x2ECC71
                     )
@@ -490,6 +494,10 @@ class RobStartButton(discord.ui.Button):
                         self.guild_id, self.robber_id, stolen,
                         op_id=f"rob:{getattr(interaction, 'id', 0)}:coins")
                     stolen = mv.get("paid", 0)
+                    mv_credited = mv.get("credited", stolen)
+                    mv_note = (
+                        f" (зачислено `{mv_credited}` — cap)"
+                        if mv_credited != stolen else "")
 
                     # Формировать текст бонусов
                     bonus_text = ""
@@ -505,7 +513,7 @@ class RobStartButton(discord.ui.Button):
                         description=(
                             f" **Грабитель:** <@{self.robber_id}>\n"
                             f" **Жертва:** <@{self.victim_id}>\n"
-                            f" **Украдено:** `{stolen}` {get_emoji('money')}{bonus_text}"
+                            f" **Украдено:** `{stolen}` {get_emoji('money')}{mv_note}{bonus_text}"
                         ),
                         color=0x2ECC71  # Green for success
                     )
@@ -545,6 +553,10 @@ class RobStartButton(discord.ui.Button):
                 self.guild_id, self.victim_id, penalty,
                 op_id=f"rob:{getattr(interaction, 'id', 0)}:penalty")
             penalty = mv.get("paid", 0)
+            pen_credited = mv.get("credited", penalty)
+            pen_note = (
+                f" (жертве зачислено `{pen_credited}` — cap)"
+                if pen_credited != penalty else "")
 
             # Применить снижение времени тюрьмы (Побег из тюрьмы)
             jail_hours = 2
@@ -587,7 +599,7 @@ class RobStartButton(discord.ui.Button):
                 description=(
                     f" **Грабитель:** <@{self.robber_id}>\n"
                     f" **Жертва:** <@{self.victim_id}>\n"
-                    f" **Штраф:** `{penalty}` {get_emoji('money')}\n"
+                    f" **Штраф:** `{penalty}` {get_emoji('money')}{pen_note}\n"
                     f" **Тюрьма:** {jail_text}{bonus_text}"
                 ),
                 color=0xE74C3C  # Red for failure
@@ -1109,17 +1121,33 @@ class RobGroupStartButton(discord.ui.Button):
                     percent = random.uniform(0.1, 0.5)
                     potential = int(leader_balance * percent)
                     share = potential // len(members)
-                    
-                    for member_id in members:
-                        await user_balance_store.add_balance(guild_id, member_id, share)
-                    
+
+                    # Атомарный mint fanout: одна tx, cap-aware ноги,
+                    # balance_ops идемпотентность. Удаление предмета
+                    # (inventory_store) — отдельная система, поэтому
+                    # ПОЛНОЙ атомарности robbery+inventory нет
+                    # (задокументировано в Phase-2 матрице).
+                    fanout = await user_balance_store.credit_fanout(
+                        [(guild_id, mid, share) for mid in members],
+                        op_id=f"robgroup:{self.game_view.message_id}:protpay")
+                    prot_credited = sum(
+                        l.get("credited", 0)
+                        for l in fanout.get("legs", []))
+                    credited_total = prot_credited
+                    paid_total = share * len(members)
+                    prot_note = (
+                        f"\n **Фактически зачислено:** `{prot_credited}`"
+                        f" {get_emoji('money')} (достигнут cap)"
+                        if prot_credited != paid_total else "")
+
                     party_list = "\n".join([f" <@{mid}>" for mid in members])
                     embed = discord.Embed(
                         title=f"**ГРУППОВОЕ ОГРАБЛЕНИЕ УСПЕХ** | `/robgroup`",
                         description=(
                             f" **Цель:** <@{victim_id}>\n"
                             f" **Результат:** Предмет защищён сейфом!\n"
-                            f" **Получено:** `{share}` {get_emoji('money')} (каждому)\n"
+                            f" **Получено:** `{share}` {get_emoji('money')} (каждому)"
+                            f"{prot_note}\n"
                             f" **Банда ({len(members)}):**\n{party_list}\n\n"
                             f"🐾 **Черепаха-хранитель ({protect_pet_name}):** Абсолютная защита предмета!"
                         ),
@@ -1137,9 +1165,15 @@ class RobGroupStartButton(discord.ui.Button):
                 share = sale_price // len(members)
                 total_stolen = sale_price
 
-                # Выплатить всем участникам
-                for member_id in members:
-                    await user_balance_store.add_balance(guild_id, member_id, share)
+                # Атомарный mint fanout долей — одна tx, cap-aware,
+                # balance_ops идемпотентность. Удаление предмета из
+                # инвентаря — отдельная система (не в этой tx).
+                fanout = await user_balance_store.credit_fanout(
+                    [(guild_id, mid, share) for mid in members],
+                    op_id=f"robgroup:{self.game_view.message_id}:itempay")
+                credited_total = sum(
+                    l.get("credited", 0) for l in fanout.get("legs", []))
+                paid_total = share * len(members)
             else:
                 # Кража монет
                 if victim_balance == 0:
@@ -1177,33 +1211,27 @@ class RobGroupStartButton(discord.ui.Button):
                     dist = await user_balance_store.distribute_balance(
                         guild_id, victim_id, legs,
                         op_id=f"robgroup:{self.game_view.message_id}")
-                    total_stolen = dist.get("paid", 0)
+                    paid_total = dist.get("paid", 0)
                     credited_total = sum(
                         l.get("credited", 0) for l in dist.get("legs", []))
-                    total_stolen = credited_total or total_stolen
+                    total_stolen = credited_total or paid_total
         else:
             # Провал - штраф
             percent = random.uniform(0.1, 0.5)
             potential = int(victim_balance * percent)
             total_penalty = min(potential, int(group_cap * 0.7))
 
-            # Круговая порука — атомарный сбор N -> 1.
-            # Проход 1: base_share с каждого. Проход 2: дефицит
-            # с платёжеспособных (детерминированный порядок).
+            # Круговая порука — атомарный сбор N -> 1 в ОДНОЙ
+            # транзакции и с ОДНИМ business op_id: проход 1 —
+            # base_share с каждого, проход 2 — дефицит с
+            # платёжеспособных (детерминированный порядок).
             base_share = total_penalty // len(members)
-            coll1 = await user_balance_store.collect_balance(
+            coll = await user_balance_store.collect_penalty(
                 [(guild_id, mid) for mid in members],
-                guild_id, victim_id, base_share,
-                op_id=f"robgroup:{self.game_view.message_id}:pen1")
-            collected = coll1.get("collected", 0)
-
-            deficit = total_penalty - collected
-            if deficit > 0:
-                coll2 = await user_balance_store.collect_balance(
-                    [(guild_id, mid) for mid in members],
-                    guild_id, victim_id, deficit, target=deficit,
-                    op_id=f"robgroup:{self.game_view.message_id}:pen2")
-                collected += coll2.get("collected", 0)
+                guild_id, victim_id, base_share, total_penalty,
+                op_id=f"robgroup:{self.game_view.message_id}:penalty")
+            collected = coll.get("collected", 0)
+            penalty_credited = coll.get("credited", 0)
 
         # Удалить лобби
         if self.game_view.message_id in _robgroup_lobbies:
@@ -1219,13 +1247,21 @@ class RobGroupStartButton(discord.ui.Button):
 
             # Питомцы в групповых ограблениях больше не работают - бонусы отключены
             bonus_text = ""
+            # Различие paid/credited (cap) — явно в UI.
+            cap_note = ""
+            if credited_total != paid_total:
+                cap_note = (
+                    f"\n **Списано с источника:** `{paid_total}`"
+                    f" {get_emoji('money')}\n"
+                    f" **Фактически зачислено:** `{credited_total}`"
+                    f" {get_emoji('money')} (достигнут cap)")
 
             embed = discord.Embed(
                 title=f"**ГРУППОВОЕ ОГРАБЛЕНИЕ УСПЕХ** | `/robgroup`",
                 description=(
                     f" **Цель:** <@{victim_id}>\n"
                     f" **Украдено:** `{stolen_amount}` {get_emoji('money')}\n"
-                    f" **Доля каждого:** `{share}` {get_emoji('money')}\n"
+                    f" **Доля каждого:** `{share}` {get_emoji('money')}{cap_note}\n"
                     f" **Банда ({len(members)}):**\n{party_list}{bonus_text}"
                 ),
                 color=0x2ECC71  # Green for success
@@ -1273,12 +1309,15 @@ class RobGroupStartButton(discord.ui.Button):
                 jail_text = f"{int(jail_hours * 60)}мин"
             if jail_reduction_pct > 0:
                 jail_text += f" (-{jail_reduction_pct:.1f}% от {jail_pet_name})"
+            pen_note = (
+                f" (жертве зачислено `{penalty_credited}` — cap)"
+                if penalty_credited != collected else "")
 
             embed = discord.Embed(
                 title=f"**ГРУППОВОЕ ОГРАБЛЕНИЕ ПРОВАЛ** | `/robgroup`",
                 description=(
                     f" **Цель:** <@{victim_id}>\n"
-                    f" **Штраф:** `{collected}` {get_emoji('money')}\n"
+                    f" **Штраф:** `{collected}` {get_emoji('money')}{pen_note}\n"
                     f" **Тюрьма:** {jail_text}\n"
                     f" **Банда ({len(members)}):**\n{party_list}\n"
                 ),
