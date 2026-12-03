@@ -146,7 +146,8 @@ def test_bmp_converts_to_png(tmp_path):
     store = _store(tmp_path)
     out = _pipeline(store).prepare_entry(_entry(archive_path="Images/old.bmp"), media)
     assert out.status is C.AssetStatus.STORED
-    assert out.storage_path.endswith(".png")
+    assert out.prepared_path.endswith(".png")
+    assert out.storage_path == "Images/old.bmp"
     att = A.AssetResolver(store, [out]).resolve(out.key)
     assert Image.open(att.path).format == "PNG"
 
@@ -187,7 +188,7 @@ def test_upload_filename_has_no_source_leak(tmp_path):
         _entry(key="pkg#9/media/7", archive_path="Images/RightAnswer_secret.png"), media
     )
     att = A.AssetResolver(store, [out]).resolve(out.key)
-    assert att.filename == A._safe_filename(out.key, out.storage_path)
+    assert att.filename == A._safe_filename(out.key, out.prepared_path)
     assert "secret" not in att.filename.lower()
     assert "answer" not in att.filename.lower()
     # Только a + 16 hex + .ext
@@ -260,7 +261,8 @@ def test_atomic_write_cleans_tmp_on_failure(tmp_path):
     with pytest.raises(OSError):
         store._atomic_write(dst, boom)
     assert not dst.exists()
-    leftovers = [p for p in store.tmp_dir.iterdir()]
+    leftovers = [p for p in store.tmp_dir.rglob("*")
+                 if p.name.startswith(("qt2-", "stage-", "."))]
     assert leftovers == []
     # tmp-файлы атомарной записи живут рядом с dst, не в tmp_dir —
     # проверяем, что рядом с dst мусора нет.
@@ -344,8 +346,8 @@ def test_prepare_cancellation(tmp_path):
         pipe.prepare_entry(
             _entry(archive_path="Images/ok.png"), media, cancel=lambda: True
         )
-    # Временные каталоги убраны.
-    assert list(store.tmp_dir.iterdir()) == []
+    # Временные каталоги убраны (work_dir воркера может остаться пустым).
+    assert [p for p in store.tmp_dir.rglob("qt2-*")] == []
 
 
 def test_subprocess_timeout(tmp_path):
@@ -461,7 +463,7 @@ def test_wav_to_mp3_real_conversion(tmp_path):
         _entry(kind=C.ItemKind.AUDIO, archive_path="Audio/tone.wav"), media
     )
     assert out.status is C.AssetStatus.STORED, out.extra
-    assert out.storage_path.endswith(".mp3")
+    assert out.prepared_path.endswith(".mp3")
     assert out.mime == "audio/mpeg"
     att = A.AssetResolver(store, [out]).resolve(out.key)
     info = _tools().probe(att.path)
@@ -549,7 +551,7 @@ def test_mkv_to_mp4_real(tmp_path):
         _entry(kind=C.ItemKind.VIDEO, archive_path="Video/clip.mkv"), media
     )
     assert out.status is C.AssetStatus.STORED, out.extra
-    assert out.storage_path.endswith(".mp4")
+    assert out.prepared_path.endswith(".mp4")
     att = A.AssetResolver(store, [out]).resolve(out.key)
     info = _tools().probe(att.path)
     assert info is not None and info.has_video and info.has_audio
@@ -982,9 +984,9 @@ def test_prepare_tmp_cleaned_on_error(tmp_path):
     out = _pipeline(store, tools=_tools()).prepare_entry(
         _entry(kind=C.ItemKind.AUDIO, archive_path="Audio/bad.wav"), media)
     assert out.status is C.AssetStatus.REJECTED
-    # prepared/ без мусора, tmp/ пуст.
-    assert [p.name for p in store.prepared_dir.iterdir()] == []
-    assert list(store.tmp_dir.iterdir()) == []
+    # prepared/ без мусора, tmp/ без остатков конвертации.
+    assert [p.name for p in store.prepared_dir.iterdir() if not p.name.startswith(".")] == []
+    assert [p for p in store.tmp_dir.rglob("qt2-*")] == []
 
 
 # ------------------------------------------------- P0.5 LRU/immutable
@@ -1016,13 +1018,13 @@ def test_ensure_entry_regenerates_missing(tmp_path):
     store = _store(tmp_path)
     pipe = _pipeline(store)
     out = pipe.prepare_entry(_entry(archive_path="Images/i.png"), media)
-    path = store.prepared_path(out.storage_path)
+    path = store.prepared_path(out.prepared_path)
     assert path is not None
     path.unlink()
     # ensure_entry видит missing файл -> готовит заново.
     out2 = pipe.ensure_entry(out, media)
     assert out2.status is C.AssetStatus.STORED
-    assert store.prepared_path(out2.storage_path) is not None
+    assert store.prepared_path(out2.prepared_path) is not None
 
 
 def test_content_addressed_no_overwrite(tmp_path):
@@ -1035,14 +1037,14 @@ def test_content_addressed_no_overwrite(tmp_path):
     pipe = _pipeline(store)
     e = _entry(key="rev/img", archive_path="Images/v1.png")
     out1 = pipe.prepare_entry(e, media)
-    p1 = store.prepared_path(out1.storage_path)
+    p1 = store.prepared_path(out1.prepared_path)
     assert p1 is not None
     content1 = p1.read_bytes()
     # «Новая ревизия»: тот же key, другой файл/контент.
     _png(media / "Images" / "v2.png", color=(0, 255, 0))
     e2 = _entry(key="rev/img", archive_path="Images/v2.png")
     out2 = pipe.prepare_entry(e2, media)
-    p2 = store.prepared_path(out2.storage_path)
+    p2 = store.prepared_path(out2.prepared_path)
     assert p2 is not None and p2 != p1
     # Старый файл цел.
     assert p1.read_bytes() == content1
@@ -1221,3 +1223,291 @@ def test_remux_argv_has_isolation_flags(tmp_path):
     assert "-timelimit" in argv and "-max_alloc" in argv
     assert "-threads" in argv
 
+
+
+# ============================================ final hardening (round 2)
+
+
+def test_put_prepared_returns_verified_existing_file(tmp_path):
+    """P0.1: put_prepared не возвращает отсутствующий файл —
+    publisher верифицирует dst до возврата."""
+    store = _store(tmp_path)
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"data" * 100)
+    out = store.put_prepared("k", src, ext="bin", mime="x/bin")
+    p = Path(out["path"])
+    assert p.is_file() and p.stat().st_size == out["size"] == 400
+    assert store.prepared_path(out["storage_path"]) == p
+
+
+def test_shared_leases_across_store_instances(tmp_path):
+    """P0.1: leases — общий registry; активная игра на store1
+    защищает файлы от LRU на store2 (тот же root)."""
+    root = tmp_path / "media"
+    store1 = A.AssetStore(root)
+    store2 = A.AssetStore(root)
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"z" * 100)
+    for k in ("a", "b"):
+        store1.put_prepared(k, src, ext="bin", mime="x/bin")
+    store1.acquire("a")
+    # store2 видит lease store1.
+    assert "a" in store2.leased_keys()
+    store2.rescan()  # LRU-индекс store2 узнал файлы store1
+    store2.evict_lru(max_bytes=0)
+    survivors = set(store2._key_by_path.values())
+    assert "a" in survivors and "b" not in survivors
+    store1.release("a")
+    assert store2.leased_keys() == frozenset()
+
+
+def test_clean_tmp_preserves_fresh_foreign_worker_dirs(tmp_path):
+    """P0.1: initialization не удаляет активные temp-файлы других
+    workers — только записи старше TMP_STALE_S."""
+    root = tmp_path / "media"
+    store1 = A.AssetStore(root)
+    # «Чужой» worker с свежим tmp-каталогом.
+    foreign = store1.tmp_dir / "w99999-deadbeef"
+    foreign.mkdir()
+    (foreign / "active.bin").write_bytes(b"x")
+    # Просроченный мусор — должен быть удалён.
+    stale = store1.tmp_dir / "w11111-old"
+    stale.mkdir()
+    old_file = stale / "old.bin"
+    old_file.write_bytes(b"x")
+    import os as _os
+    old = __import__("time").time() - (A.TMP_STALE_S + 60)
+    _os.utime(stale, (old, old))
+    _os.utime(old_file, (old, old))
+    A.AssetStore(root)  # init -> _clean_tmp
+    assert (foreign / "active.bin").is_file()
+    assert not stale.exists()
+
+
+def test_concurrent_import_active_game_lru(tmp_path):
+    """P0.1 regression: concurrent import + active game + LRU —
+    leased файлы активной игры выживают при параллельном импорте."""
+    root = tmp_path / "media"
+    store_game = A.AssetStore(root)
+    store_import = A.AssetStore(root, cache_bytes=1024)
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"y" * 300)
+    store_game.put_prepared("game_asset", src, ext="bin", mime="x/bin")
+    store_game.acquire("game_asset")
+    # Параллельный импорт больших файлов на другом инстансе.
+    for i in range(6):
+        store_import.put_prepared(f"imp{i}", src, ext="bin", mime="x/bin")
+    # cache_bytes=1KB -> evict_lru чистит; game_asset защищён lease.
+    store_import.rescan()
+    store_import.evict_lru(max_bytes=100)
+    survivors = set(store_import._key_by_path.values())
+    assert "game_asset" in survivors
+    store_game.release("game_asset")
+
+
+def test_ledger_corrupt_fails_closed(tmp_path):
+    """P0.2: повреждённый ledger — fail closed, не «пустая квота»."""
+    store = _store(tmp_path, budget_bytes=1000)
+    (store.root / ".quota_ledger.json").write_bytes(b"{not json")
+    with pytest.raises(A.AssetPrepareError) as ei, \
+            store.reservation(100):
+        pass
+    assert ei.value.reason == "quota_ledger_corrupt"
+    # usage_report считает квоту исчерпанной.
+    assert store.usage_report()["reserved"] >= 10**15
+
+
+def test_ledger_heartbeat_keeps_active_reservation(tmp_path):
+    """P0.2: активная reservation не стареет — heartbeat refresh;
+    мёртвая запись (старый ts) prunes."""
+    store = _store(tmp_path, budget_bytes=10_000)
+    ledger = store._ledger
+    # Живая запись с heartbeat.
+    t1 = ledger.acquire(100, lambda: 0, 10_000)
+    ledger.refresh(t1)
+    # Мёртвая запись — ts далеко в прошлом.
+    with ledger._locked():
+        d = ledger._read()
+        d["dead"] = {"bytes": 50, "pid": 999999, "ts": 0}
+        ledger._write(d)
+    assert ledger.reserved_total() == 100
+    ledger.release(t1)
+    assert ledger.reserved_total() == 0
+
+
+def test_comp_not_emitted_when_member_absent_from_plan(tmp_path):
+    """P0.3: композиция эмитится только если ВСЕ member_keys в
+    текущем RenderPlan — иначе native fallback."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    (media / "Audio").mkdir(parents=True)
+    _png(media / "Images" / "i.png", size=(32, 32))
+    _wav(media / "Audio" / "a.wav", seconds=0.3)
+    store = _store(tmp_path)
+    pipe = _pipeline(store, tools=_tools())
+    q = _question_with_media()
+    ir = C.PackageIR(
+        package_key="pkg", name="p", siq_version=5,
+        rounds=(C.RoundIR(round_key="r", name="r", themes=(
+            C.ThemeIR(theme_key="t", name="t", questions=(q,)),),),),
+    )
+    entries = [
+        _entry(key="pkg#3/media/1", archive_path="Images/i.png"),
+        _entry(key="pkg#3/media/2", kind=C.ItemKind.AUDIO,
+               archive_path="Audio/a.wav"),
+    ]
+    result = pipe.prepare_package(ir, entries, media)
+    comp_key = A.composition_key("pkg#3", C.PhaseKind.QUESTION, "g1")
+    assert comp_key in result.compositions
+    resolver = A.AssetResolver(
+        store, result.entries, compositions=result.compositions,
+        composition_groups=result.composition_groups,
+        tools=pipe.tools)
+    # План содержит ТОЛЬКО image item (audio member не в этом шаге)
+    # -> comp не эмитится, image идёт native.
+    img_item = next(
+        i for i in q.phase(C.PhaseKind.QUESTION).items
+        if i.kind is C.ItemKind.IMAGE)
+    plan = C.RenderPlan(
+        question_key="pkg#3", phase=C.PhaseKind.QUESTION,
+        phase_index=0, step_index=0, steps_total=1,
+        items=(img_item,),
+    )
+    atts = resolver.attachments_for_plan(plan)
+    assert [a.asset_key for a in atts] == ["pkg#3/media/1"]
+    assert atts[0].kind == "image"
+
+
+def test_comp_emitted_when_all_members_present(tmp_path):
+    """P0.3: все members в плане -> MP4-композиция как раньше."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    (media / "Audio").mkdir(parents=True)
+    _png(media / "Images" / "i.png", size=(32, 32))
+    _wav(media / "Audio" / "a.wav", seconds=0.3)
+    store = _store(tmp_path)
+    pipe = _pipeline(store, tools=_tools())
+    q = _question_with_media()
+    ir = C.PackageIR(
+        package_key="pkg", name="p", siq_version=5,
+        rounds=(C.RoundIR(round_key="r", name="r", themes=(
+            C.ThemeIR(theme_key="t", name="t", questions=(q,)),),),),
+    )
+    entries = [
+        _entry(key="pkg#3/media/1", archive_path="Images/i.png"),
+        _entry(key="pkg#3/media/2", kind=C.ItemKind.AUDIO,
+               archive_path="Audio/a.wav"),
+    ]
+    result = pipe.prepare_package(ir, entries, media)
+    comp_key = A.composition_key("pkg#3", C.PhaseKind.QUESTION, "g1")
+    resolver = A.AssetResolver(
+        store, result.entries, compositions=result.compositions,
+        composition_groups=result.composition_groups,
+        tools=pipe.tools)
+    media_items = [
+        i for i in q.phase(C.PhaseKind.QUESTION).items
+        if i.asset_key]
+    plan = C.RenderPlan(
+        question_key="pkg#3", phase=C.PhaseKind.QUESTION,
+        phase_index=0, step_index=0, steps_total=1,
+        items=tuple(media_items),
+    )
+    atts = resolver.attachments_for_plan(plan)
+    assert [a.asset_key for a in atts] == [comp_key]
+
+
+def test_subprocess_output_overflow_killed(tmp_path):
+    """P0.4: реальный лимит роста stdout/stderr во время subprocess —
+    потомок, спамящий stderr, убивается."""
+    tools = A.MediaTools(
+        ffmpeg_path=sys.executable, ffprobe_path=sys.executable,
+        ffmpeg_timeout_s=30)
+    with pytest.raises(A.AssetPrepareError) as ei:
+        tools._popen_run(
+            [sys.executable, "-c",
+             "import sys; sys.stderr.write('x'*3000000)"],
+            timeout_s=30)
+    assert ei.value.reason == "subprocess_output_overflow"
+
+
+def test_image_frame_budget_rejects_bomb(tmp_path, monkeypatch):
+    """P0.4: frame budget — GIF exceeding MAX_IMAGE_FRAMES rejected
+    before full decode."""
+    monkeypatch.setattr(A, "MAX_IMAGE_FRAMES", 2)
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    frames = [Image.new("RGB", (8, 8), (i * 80, 0, 0)) for i in range(5)]
+    frames[0].save(media / "Images" / "bomb.gif", save_all=True,
+                   append_images=frames[1:], duration=50)
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/bomb.gif"), media)
+    assert out.status is C.AssetStatus.REJECTED
+    assert out.extra["reject_reason"] == "image_too_complex"
+
+
+def test_verify_all_detects_hash_mismatch(tmp_path):
+    """P1: preflight sha256 — prepared-file tampering is caught."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    _png(media / "Images" / "i.png")
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/i.png"), media)
+    assert out.status is C.AssetStatus.STORED
+    resolver = A.AssetResolver(store, [out], media_root=media)
+    assert resolver.verify_all() == {}
+    p = store.prepared_path(out.prepared_path)
+    data = bytearray(p.read_bytes())
+    data[-1] ^= 0xFF
+    p.write_bytes(bytes(data))
+    problems = resolver.verify_all()
+    # resolve() fail-closed: hash mismatch -> AssetNotReady.
+    assert "hash_mismatch" in problems.get(out.key, "")
+
+
+def test_manifest_leases_protect_until_commit(tmp_path):
+    """P0.1: manifest_leases holds keys from prepare until commit —
+    LRU cannot evict inside this window."""
+    store = _store(tmp_path)
+    pipe = A.AssetPipeline(store)
+    src = tmp_path / "f.bin"
+    src.write_bytes(b"q" * 50)
+    with pipe.manifest_leases(["m1", "m2"]):
+        for k in ("m1", "m2"):
+            store.put_prepared(k, src, ext="bin", mime="x/bin")
+        store.evict_lru(max_bytes=0)
+        survivors = set(store._key_by_path.values())
+        assert "m1" in survivors and "m2" in survivors
+    assert store.leased_keys() == frozenset()
+
+
+def test_reveal_only_answer_phase_no_attachments(tmp_path):
+    """P1: amended contract — ANSWER phase may be absent
+    (reveal-only); attachments_for_phase(ANSWER) -> []."""
+    q = C.QuestionIR(
+        question_key="rq", ordinal=1,
+        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+            C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),
+        )),),
+        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES, aliases=("x",)),
+    )
+    resolver = A.AssetResolver(_store(tmp_path), [])
+    assert resolver.attachments_for_phase(q, C.PhaseKind.ANSWER) == []
+    assert resolver.attachments_for_step(q, C.PhaseKind.ANSWER, 0) == []
+
+
+def test_storage_path_is_original_prepared_path_is_derivative(tmp_path):
+    """P1 path contract: storage_path — original in media_dir,
+    prepared_path — derivative in store.prepared."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    _png(media / "Images" / "pic.png")
+    store = _store(tmp_path)
+    out = _pipeline(store).prepare_entry(
+        _entry(archive_path="Images/pic.png"), media)
+    assert out.status is C.AssetStatus.STORED
+    assert out.storage_path == "Images/pic.png"
+    assert "/" not in out.prepared_path
+    assert out.prepared_path.startswith("a")
+    assert (media / "Images" / "pic.png").is_file()

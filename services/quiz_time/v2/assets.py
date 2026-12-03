@@ -32,12 +32,35 @@ Hardening (PR #90 review):
 - **LRU & immutable assets**: content-addressed storage names
   (``a{keyhash}-{contentsha}.{ext}``) — новый импорт не перезаписывает
   prepared-файлы старых ревизий; LRU трогает только prepared/,
-  originals/ и .siq не удаляются; leases защищают активные игры.
-  ``resolve`` проверяет существование/размер/integrity (probe для
-  A/V) — STORED для удалённого файла не возвращается.
-  ``ensure_entry`` — regeneration missing stored assets.
-  Восстановление leases после рестарта — обязанность engine
-  (Agent 04/06): leases in-memory, re-acquire через ``leases()``.
+  originals/ и .siq не удаляются; leases — ОБЩИЙ file-based registry
+  (``.leases.json`` + lockfile) для всех AssetStore-инстансов на
+  root: активная игра на одном worker'е защищает файлы на всех.
+  ``put_prepared`` верифицирует опубликованный файл до возврата и
+  держит lease на publish; ``AssetPipeline.manifest_leases(keys)``
+  держит lease от prepare до commit manifest. ``_clean_tmp`` удаляет
+  только temp-артефакты старше TMP_STALE_S — активные tmp-каталоги
+  других workers не трогаются. ``resolve`` проверяет
+  существование/размер/integrity (probe для A/V, опционально sha256
+  через ``verify_hashes``/``verify_all``) — STORED для удалённого
+  файла не возвращается. ``ensure_entry`` — regeneration missing
+  stored assets. Восстановление leases после рестарта — обязанность
+  engine (Agent 04/06): leases в shared registry с ts-heartbeat,
+  re-acquire через ``leases()``.
+- **Path contract (Agents 01/02/06)**: ``storage_path`` — путь
+  распакованного ОРИГИНАЛА внутри media_dir (posix rel, никогда не
+  удаляется); ``prepared_path`` — путь prepared-производного в
+  store.prepared (LRU). size/sha256/mime — prepared-файла;
+  ``extra.original_*`` — исходника.
+- **Composition phase safety**: MP4-композиция эмитится только если
+  ВСЕ member_keys присутствуют в текущем RenderPlan/step и member
+  entries STORED с файлом на месте — иначе native fallback
+  (delayed hints/sequential steps не раскрывают контент раньше).
+- **Protocol whitelist — НЕ filesystem sandbox**: ``file,pipe`` +
+  format_whitelist отсекают сеть/playlists/nested refs, но ffmpeg
+  технически может читать любой локальный путь, который мы ему
+  передадим — поэтому на вход идут ТОЛЬКО пути внутри media_root
+  (``_source_path``) и store tmp/prepared; внешние URL не
+  скачиваются никогда.
 - **Compatibility**: animated GIF/WebP и multipage -> GIF (кадры не
   теряются), EXIF orientation, codec/container checks, adaptive
   compression для превышающих upload limit файлов (качество ->
@@ -112,8 +135,15 @@ MAX_PREPARED_FILE_BYTES = _env_int(
     "QUIZ_V2_MAX_PREPARED_BYTES", 400 * 1024 * 1024)
 MAX_CONCURRENT_PREPARE = max(1, _env_int("QUIZ_V2_MAX_PREPARE_WORKERS", 2))
 LEDGER_STALE_S = _env_int("QUIZ_V2_LEDGER_STALE_S", 3600)
+LEASE_STALE_S = _env_int("QUIZ_V2_LEASE_STALE_S", 12 * 3600)
+TMP_STALE_S = _env_int("QUIZ_V2_TMP_STALE_S", 1800)
 MAX_CAPTURE_BYTES = 16 * 1024 * 1024       # stdout ffprobe JSON cap
 STDERR_TAIL_BYTES = 8 * 1024
+SUBPROCESS_OUT_HARD_CAP = 4 * 1024 * 1024  # stdout kill threshold
+SUBPROCESS_ERR_HARD_CAP = 1024 * 1024      # stderr kill threshold
+MAX_IMAGE_FRAMES = _env_int("QUIZ_V2_MAX_IMAGE_FRAMES", 500)
+MAX_TOTAL_PIXELS = _env_int(
+    "QUIZ_V2_MAX_TOTAL_PIXELS", 150_000_000)
 DURATION_TOLERANCE_MS = 750                # +10% проверяется отдельно
 
 # Нативные для Discord inline-playback форматы.
@@ -274,8 +304,20 @@ class MediaTools:
     @staticmethod
     def _resolve_tool(explicit: str | None, name: str) -> str | None:
         """which() принимает и явный путь, и имя из PATH; несуществующий
-        явный путь -> None (инструмент недоступен, не падаем позже)."""
-        return shutil.which(explicit) if explicit else shutil.which(name)
+        явный путь -> None (инструмент недоступен, не падаем позже).
+        Fallback — static_ffmpeg (dev-зависимость, как в
+        scripts/ffmpeg_smoke.py)."""
+        found = shutil.which(explicit) if explicit else shutil.which(name)
+        if found:
+            return found
+        if explicit:
+            return None
+        try:
+            import static_ffmpeg  # type: ignore
+            static_ffmpeg.add_paths()
+        except Exception:
+            return None
+        return shutil.which(name)
 
     @property
     def ffmpeg_available(self) -> bool:
@@ -322,6 +364,23 @@ class MediaTools:
                             proc.kill()
                             proc.wait()
                             raise AssetPrepareCancelled("cancelled")
+                        # Реальный лимит роста stdout/stderr ВО ВРЕМЯ
+                        # работы: потомок не можетно писать в
+                        # temp-файлы (defense vs hostile/buggy output).
+                        try:
+                            if (os.fstat(out_f.fileno()).st_size
+                                    > SUBPROCESS_OUT_HARD_CAP
+                                    or os.fstat(err_f.fileno()).st_size
+                                    > SUBPROCESS_ERR_HARD_CAP):
+                                proc.kill()
+                                proc.wait()
+                                raise AssetPrepareError(
+                                    "subprocess_output_overflow",
+                                    f"{Path(str(argv[0])).name}")
+                        except AssetPrepareError:
+                            raise
+                        except OSError:
+                            pass
                         if time.monotonic() >= deadline:
                             proc.kill()
                             proc.wait()
@@ -329,6 +388,16 @@ class MediaTools:
                                 "subprocess_timeout",
                                 f"{Path(str(argv[0])).name} >{timeout_s}s")
                 rc = proc.returncode
+                # Post-run проверка: быстрый процесс мог закончиться
+                # между опросами — лимит действует и на финальный
+                # размер захваченного вывода.
+                if (os.fstat(out_f.fileno()).st_size
+                        > SUBPROCESS_OUT_HARD_CAP
+                        or os.fstat(err_f.fileno()).st_size
+                        > SUBPROCESS_ERR_HARD_CAP):
+                    raise AssetPrepareError(
+                        "subprocess_output_overflow",
+                        f"{Path(str(argv[0])).name}")
                 out_bytes = self._read_capped(out_f, MAX_CAPTURE_BYTES)
                 err_bytes = self._read_tail(err_f, STDERR_TAIL_BYTES)
                 cp = subprocess.CompletedProcess(
@@ -589,20 +658,25 @@ class _SharedLedger:
     """File-based shared reservation ledger для НЕСКОЛЬКИХ
     AssetStore-инстансов/workers на одном root.
 
-    ``reservations`` — JSON {id: {bytes,pid,ts}}; записи старше
-    LEDGER_STALE_S считаются осиротевшими (worker умер) и выкидываются.
-    Все read-modify-write — под lockfile (msvcrt/fcntl)."""
+    ``reservations`` — JSON {id: {bytes,pid,ts}}; ``ts`` heartbeat'ится
+    держателем reservation (см. AssetStore.reservation) — активная
+    долгая конвертация НЕ теряет резерв по возрасту записи. Запись
+    стареет только если heartbeat прекратился (worker умер).
+    Все read-modify-write — под lockfile (msvcrt/fcntl).
+    Повреждённый ledger = fail closed: новые резервы отклоняются,
+    usage_report считает бюджет исчерпанным."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, stale_s: int = LEDGER_STALE_S
+                 ) -> None:
         self.dir = root
         self.ledger_path = root / ".quota_ledger.json"
         self.lock_path = root / ".quota.lock"
+        self.stale_s = stale_s
 
     @contextmanager
     def _locked(self):
         self.lock_path.touch(exist_ok=True)
-        f = self.lock_path.open("r+b")
-        try:
+        with self.lock_path.open("r+b") as f:
             if os.name == "nt":
                 import msvcrt
                 deadline = time.monotonic() + 30
@@ -619,51 +693,76 @@ class _SharedLedger:
             else:
                 import fcntl
                 fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-            yield
-        finally:
             try:
-                if os.name == "nt":
-                    import msvcrt
-                    f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+                yield
             finally:
-                f.close()
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+                        f.seek(0)
+                        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    pass
 
     def _read(self) -> dict[str, dict[str, Any]]:
+        """Fail closed: файл есть, но не читается/не JSON -> ошибка,
+        а НЕ «пустой ledger» (иначе квота молча пробивается)."""
+        if not self.ledger_path.exists():
+            return {}
         try:
             data = json.loads(self.ledger_path.read_text("utf-8"))
-            return data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
-            return {}
+        except (OSError, ValueError) as e:
+            raise AssetPrepareError(
+                "quota_ledger_corrupt", str(e)[:200]) from e
+        if not isinstance(data, dict):
+            raise AssetPrepareError("quota_ledger_corrupt", "not a dict")
+        return data
 
     def _write(self, data: dict[str, dict[str, Any]]) -> None:
         tmp = self.ledger_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data), encoding="utf-8")
         os.replace(tmp, self.ledger_path)
 
-    @staticmethod
-    def _prune(d: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    def _prune(self, d: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
         now = time.time()
         return {k: v for k, v in d.items()
-                if now - float(v.get("ts") or 0) <= LEDGER_STALE_S}
+                if now - float(v.get("ts") or 0) <= self.stale_s}
 
-    def acquire(self, n: int, usage: int, budget: int) -> str:
+    def acquire(
+        self,
+        n: int,
+        usage: int | Callable[[], int],
+        budget: int,
+    ) -> str:
+        """Атомарно (под lock): проверить used+reserved+n <= budget и
+        записать резерв. ``usage`` может быть callable — вычисляется
+        ВНУТРИ критической секции, чтобы снимок диска не устаревал
+        между проверкой и записью."""
         with self._locked():
             d = self._prune(self._read())
+            u = usage() if callable(usage) else usage
             reserved = sum(int(v.get("bytes") or 0) for v in d.values())
-            if usage + reserved + n > budget:
+            if u + reserved + n > budget:
                 self._write(d)
                 raise QuotaExceeded(
                     "quota_exceeded",
-                    f"need={n} used={usage} reserved={reserved} "
+                    f"need={n} used={u} reserved={reserved} "
                     f"budget={budget}")
             token = uuid.uuid4().hex[:16]
             d[token] = {"bytes": n, "pid": os.getpid(), "ts": time.time()}
             self._write(d)
             return token
+
+    def refresh(self, token: str) -> None:
+        """Heartbeat: обновить ts активной reservation."""
+        with self._locked():
+            d = self._read()
+            if token in d:
+                d[token]["ts"] = time.time()
+                self._write(d)
 
     def release(self, token: str) -> None:
         with self._locked():
@@ -676,11 +775,133 @@ class _SharedLedger:
         try:
             with self._locked():
                 d = self._prune(self._read())
-                if len(d) != len(self._read()):
-                    self._write(d)
-                return sum(int(v.get("bytes") or 0) for v in d.values())
+                total = sum(int(v.get("bytes") or 0) for v in d.values())
+                self._write(d)
+                return total
+        except AssetPrepareError:
+            # Corrupt ledger -> fail closed: считаем квоту занятой.
+            return 10**15
         except OSError:
             return 0
+
+
+class _SharedLeases:
+    """File-based shared lease registry для НЕСКОЛЬКИХ AssetStore
+    на одном root: активная игра на одном инстансе защищает файлы
+    от LRU на всех остальных.
+
+    ``leases`` — JSON {asset_key: {count, pid, ts}}; ``ts``
+    обновляется при каждом acquire/release/touch — запись старше
+    LEASE_STALE_S считается мёртвой (engine обязан re-acquire после
+    рестарта, Agent 04/06). Все операции под lockfile."""
+
+    def __init__(self, root: Path, *, stale_s: int = LEASE_STALE_S
+                 ) -> None:
+        self.dir = root
+        self.leases_path = root / ".leases.json"
+        self.lock_path = root / ".leases.lock"
+        self.stale_s = stale_s
+
+    @contextmanager
+    def _locked(self):
+        self.lock_path.touch(exist_ok=True)
+        with self.lock_path.open("r+b") as f:
+            if os.name == "nt":
+                import msvcrt
+                deadline = time.monotonic() + 30
+                while True:
+                    try:
+                        f.seek(0)
+                        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() > deadline:
+                            raise AssetPrepareError(
+                                "lease_lock_timeout", "leases lock")
+                        time.sleep(0.1)
+            else:
+                import fcntl
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                try:
+                    if os.name == "nt":
+                        import msvcrt
+                        f.seek(0)
+                        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                    else:
+                        import fcntl
+                        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    pass
+
+    def _read(self) -> dict[str, dict[str, Any]]:
+        if not self.leases_path.exists():
+            return {}
+        try:
+            data = json.loads(self.leases_path.read_text("utf-8"))
+        except (OSError, ValueError):
+            # Corrupt leases -> fail closed: считаем ВСЕ файлы занятыми?
+            # Нет — leases только защищают от eviction; безопасный
+            # дефолт: пусто (eviction возможен, но orphaned leases не
+            # должны вечно блокировать LRU). Логируем.
+            logger.warning("quiz_v2 leases file corrupt: %s",
+                           self.leases_path)
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _write(self, data: dict[str, dict[str, Any]]) -> None:
+        tmp = self.leases_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, self.leases_path)
+
+    def _prune(self, d: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        now = time.time()
+        return {k: v for k, v in d.items()
+                if now - float(v.get("ts") or 0) <= self.stale_s}
+
+    def acquire(self, asset_key: str) -> None:
+        with self._locked():
+            d = self._prune(self._read())
+            cur = d.get(asset_key) or {"count": 0}
+            cur["count"] = int(cur.get("count") or 0) + 1
+            cur["pid"] = os.getpid()
+            cur["ts"] = time.time()
+            d[asset_key] = cur
+            self._write(d)
+
+    def release(self, asset_key: str) -> None:
+        with self._locked():
+            d = self._prune(self._read())
+            cur = d.get(asset_key)
+            if cur is None:
+                return
+            n = int(cur.get("count") or 0) - 1
+            if n <= 0:
+                d.pop(asset_key, None)
+            else:
+                cur["count"] = n
+                cur["ts"] = time.time()
+            self._write(d)
+
+    def touch(self, asset_key: str) -> None:
+        """Refresh ts — вызывается при реальном использовании asset."""
+        with self._locked():
+            d = self._read()
+            if asset_key in d:
+                d[asset_key]["ts"] = time.time()
+                self._write(d)
+
+    def leased_keys(self) -> frozenset[str]:
+        try:
+            with self._locked():
+                d = self._prune(self._read())
+                if len(d) != len(self._read()):
+                    self._write(d)
+                return frozenset(d)
+        except OSError:
+            return frozenset()
 
 
 class AssetStore:
@@ -721,27 +942,43 @@ class AssetStore:
         self._disk_free = disk_free or (
             lambda p: shutil.disk_usage(p).free)
         self._ledger = _SharedLedger(self.root)
+        self._leases_shared = _SharedLeases(self.root)
         self._lock = threading.RLock()
-        self._leases: dict[str, int] = {}
         self._lru: OrderedDict[str, None] = OrderedDict()
         self._key_by_path: dict[str, str] = {}
         self._tmp_counter = 0
+        # Per-worker temp dir: _clean_tmp НЕ трогает активные временные
+        # файлы других workers — удаляет только записи старше TMP_STALE_S.
+        self.work_dir = self.tmp_dir / f"w{os.getpid()}-{uuid.uuid4().hex[:8]}"
+        self.work_dir.mkdir(parents=True, exist_ok=True)
         self._clean_tmp()
         self._scan_prepared()
 
     # -- internals ------------------------------------------------------
     def _clean_tmp(self) -> None:
+        """Удалить только ПРОСРОЧЕННЫЕ temp-артефакты (старше
+        TMP_STALE_S): активные tmp/worker-каталоги других workers
+        не трогаем — их конвертации могут идти прямо сейчас."""
+        cutoff = time.time() - TMP_STALE_S
         try:
-            for p in self.tmp_dir.iterdir():
-                try:
-                    if p.is_dir() and not p.is_symlink():
-                        shutil.rmtree(p, ignore_errors=True)
-                    elif p.is_file() or p.is_symlink():
-                        p.unlink()
-                except OSError:
-                    pass
+            entries = list(self.tmp_dir.iterdir())
         except OSError:
-            pass
+            return
+        for p in entries:
+            if p == self.work_dir:
+                continue
+            try:
+                if p.stat().st_mtime > cutoff:
+                    continue  # свежий — возможно активный worker
+            except OSError:
+                continue
+            try:
+                if p.is_dir() and not p.is_symlink():
+                    shutil.rmtree(p, ignore_errors=True)
+                elif p.is_file() or p.is_symlink():
+                    p.unlink()
+            except OSError:
+                pass
 
     def _iter_files(self, *dirs: Path) -> Iterable[Path]:
         for d in dirs:
@@ -777,6 +1014,15 @@ class AssetStore:
     @staticmethod
     def _is_meta(rel: str) -> bool:
         return rel.endswith(".meta.json")
+
+    def rescan(self) -> None:
+        """Пересканировать prepared/ — нужен вторичным инстансам на
+        том же root после чужих put_prepared/внешних изменений
+        (engine вызывает периодически или после restore)."""
+        with self._lock:
+            self._lru.clear()
+            self._key_by_path.clear()
+        self._scan_prepared()
 
     def _scan_prepared(self) -> None:
         """LRU-индекс и key-map для уже существующих файлов.
@@ -814,16 +1060,32 @@ class AssetStore:
     @contextmanager
     def reservation(self, n: int):
         """Зарезервировать n байт СОВМЕСТНОЙ квоты (все инстансы store
-        на этом root) до записи/конвертации. На превышении —
-        QuotaExceeded до любых записей."""
+        на этом root) до записи/конвертации. Usage считается внутри
+        ledger lock; heartbeat не даёт живой долической записи
+        состариться. На превышении — QuotaExceeded до любых записей."""
         if n < 0:
             raise AssetPrepareError("bad_reservation", str(n))
         budget = self.effective_budget()
-        token = self._ledger.acquire(n, self.usage_bytes(), budget)
+        token = self._ledger.acquire(n, self._fresh_usage, budget)
         res = _Reservation(token, self)
+        # Heartbeat: пока reservation активна, ts обновляется —
+        # prune по возрасту не сработает на живом worker'е.
+        stop = threading.Event()
+
+        def _beat() -> None:
+            interval = max(5.0, LEDGER_STALE_S / 3)
+            while not stop.wait(interval):
+                try:
+                    self._ledger.refresh(token)
+                except Exception:
+                    break
+
+        beat = threading.Thread(target=_beat, daemon=True)
+        beat.start()
         try:
             yield res
         finally:
+            stop.set()
             res.release()
 
     def _release_reservation(self, token: str) -> None:
@@ -832,17 +1094,12 @@ class AssetStore:
     # -- leases -----------------------------------------------------------
     def acquire(self, asset_key: str) -> None:
         """Lease на asset_key: файлы ключа не эвиктятся, пока lease
-        активен. Идемпотентный подсчёт — concurrent leases безопасны."""
-        with self._lock:
-            self._leases[asset_key] = self._leases.get(asset_key, 0) + 1
+        активен. Реестр ОБЩИЙ для всех AssetStore на этом root —
+        активная игра на одном инстансе защищает файлы на всех."""
+        self._leases_shared.acquire(asset_key)
 
     def release(self, asset_key: str) -> None:
-        with self._lock:
-            n = self._leases.get(asset_key, 0)
-            if n <= 1:
-                self._leases.pop(asset_key, None)
-            else:
-                self._leases[asset_key] = n - 1
+        self._leases_shared.release(asset_key)
 
     @contextmanager
     def lease(self, asset_key: str):
@@ -866,34 +1123,37 @@ class AssetStore:
                 self.release(k)
 
     def leased_keys(self) -> frozenset[str]:
-        with self._lock:
-            return frozenset(self._leases)
+        return self._leases_shared.leased_keys()
 
     # -- LRU ---------------------------------------------------------------
-    def _is_leased_path(self, rel: str) -> bool:
+    def _is_leased_path(self, rel: str, leased: frozenset[str]) -> bool:
         key = self._key_by_path.get(rel, rel)
-        return key in self._leases
+        return key in leased
 
     def touch(self, asset_key: str) -> None:
-        """Отметить asset_key как использованный (для LRU)."""
+        """Отметить asset_key как использованный (для LRU) и
+        продлить lease ts, если ключ сейчас арендован."""
+        self._leases_shared.touch(asset_key)
         with self._lock:
             for rel, k in self._key_by_path.items():
                 if k == asset_key and rel in self._lru:
                     self._lru.move_to_end(rel)
 
     def evict_lru(self, *, max_bytes: int | None = None) -> list[str]:
-        """Удалить LRU prepared-файлы сверх cache budget. Leased и
-        originals не трогаются. Возвращает список удалённых
-        storage_path."""
+        """Удалить LRU prepared-файлы сверх cache budget. Leased
+        (shared registry — видны всем инстансам на root) и originals
+        не трогаются. Возвращает список удалённых storage_path."""
         limit = self.cache_bytes if max_bytes is None else max_bytes
         removed: list[str] = []
+        leased = self.leased_keys()
         with self._lock:
             prepared_total = self._dir_size(self.prepared_dir)
             while prepared_total > limit and self._lru:
                 rel = next(iter(self._lru))
-                if self._is_leased_path(rel):
+                if self._is_leased_path(rel, leased):
                     self._lru.move_to_end(rel)
-                    if all(self._is_leased_path(r) for r in self._lru):
+                    if all(self._is_leased_path(r, leased)
+                           for r in self._lru):
                         break
                     continue
                 p = self.prepared_dir / rel
@@ -992,7 +1252,7 @@ class AssetStore:
         def _stage_and_publish(res: _Reservation | None) -> dict[str, Any]:
             with self._lock:
                 self._tmp_counter += 1
-                stage = self.tmp_dir / (
+                stage = self.work_dir / (
                     f"stage-{os.getpid()}-{self._tmp_counter}")
             h = hashlib.sha256()
             size = 0
@@ -1012,20 +1272,35 @@ class AssetStore:
             rel = self._prepared_name(asset_key, content_sha, ext)
             dst = self.prepared_dir / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(stage, dst)
-            meta = dst.with_suffix(dst.suffix + ".meta.json")
+            # Lease на asset_key на время публикации: файл не может
+            # быть эвиктнут между os.replace и регистрацией в LRU.
+            # Долгосрочную защиту до commit manifest обеспечивает
+            # AssetPipeline.manifest_leases (см. docstring).
+            self.acquire(asset_key)
             try:
-                payload = json.dumps({"asset_key": asset_key}).encode("utf-8")
+                os.replace(stage, dst)
+                # Verify: put_prepared не должен вернуть отсутствующий
+                # файл — publisher проверяет результат до возврата.
+                if (not dst.is_file()
+                        or dst.stat().st_size != size):
+                    raise AssetPrepareError(
+                        "publish_verify_failed", asset_key)
+                meta = dst.with_suffix(dst.suffix + ".meta.json")
+                try:
+                    payload = json.dumps(
+                        {"asset_key": asset_key}).encode("utf-8")
 
-                def _wm(tmp: Path) -> None:
-                    tmp.write_bytes(payload)
-                self._atomic_write(meta, _wm)
-            except OSError:
-                pass
-            with self._lock:
-                self._lru[rel] = None
-                self._lru.move_to_end(rel)
-                self._key_by_path[rel] = asset_key
+                    def _wm(tmp: Path) -> None:
+                        tmp.write_bytes(payload)
+                    self._atomic_write(meta, _wm)
+                except OSError:
+                    pass
+                with self._lock:
+                    self._lru[rel] = None
+                    self._lru.move_to_end(rel)
+                    self._key_by_path[rel] = asset_key
+            finally:
+                self.release(asset_key)
             self.evict_lru()
             # Enforce: даже при оценочном промахе prepared не раздувает
             # volume сверх budget — файл удаляется, импорт отклоняется.
@@ -1066,8 +1341,9 @@ class AssetStore:
         rel = _safe_relpath(storage_path)
         if rel is None or "/" in rel:
             return
+        leased = self.leased_keys()
         with self._lock:
-            if self._is_leased_path(rel):
+            if self._is_leased_path(rel, leased):
                 return
             p = self.prepared_dir / rel
             try:
@@ -1264,10 +1540,17 @@ def _load_image_frames(src: Path, *, cancel=None):
     # n_frames фиксируем ДО exif_transpose — transpose возвращает
     # новый image и теряет n_frames/is_animated у multi-frame.
     n_frames = getattr(img, "n_frames", 1) or 1
+    # Бюджет декодирования: кадров и суммарных пикселей — защита от
+    # decompression-bomb анимаций (GIF/WebP/TIFF с тысячами кадров).
+    if n_frames > MAX_IMAGE_FRAMES:
+        raise AssetPrepareError(
+            "image_too_complex", f"{src.name}: frames={n_frames}")
     frames = None
     if n_frames > 1:
         frames = []
         for f in ImageSequence.Iterator(img):
+            if cancel is not None and cancel():
+                raise AssetPrepareCancelled("cancelled")
             fc = f.copy()
             fc = ImageOps.exif_transpose(fc)
             frames.append(fc)
@@ -1275,6 +1558,10 @@ def _load_image_frames(src: Path, *, cancel=None):
     else:
         img = ImageOps.exif_transpose(img)
     width, height = img.size
+    if width * height * max(1, n_frames) > MAX_TOTAL_PIXELS:
+        raise AssetPrepareError(
+            "image_too_complex",
+            f"{src.name}: {width}x{height}x{n_frames}")
     return img, frames, n_frames, width, height
 
 
@@ -1485,10 +1772,19 @@ class AssetResolver:
         composition_groups: Mapping[tuple[str, str, str], str] | None = None,
         upload_limit: int = DISCORD_UPLOAD_LIMIT_BYTES,
         tools: MediaTools | None = None,
+        media_root: str | Path | None = None,
+        verify_hashes: bool = False,
     ) -> None:
         self.store = store
         self.tools = tools
         self.upload_limit = upload_limit
+        self.media_root = (Path(media_root).resolve()
+                           if media_root is not None else None)
+        # verify_hashes=True: resolve пересчитывает sha256 файла —
+        # медленнее, но ловит подмену prepared-файла. Preflight
+        # (verify_all) проверяет хэши всегда — вызывать перед commit
+        # manifest.
+        self.verify_hashes = verify_hashes
         self._by_key: dict[str, C.AssetManifestEntry] = {}
         for e in entries:
             entry = (e if isinstance(e, C.AssetManifestEntry)
@@ -1512,6 +1808,79 @@ class AssetResolver:
                     break
 
     # -- single asset ----------------------------------------------------
+    def _entry_file(self, entry: C.AssetManifestEntry) -> Path | None:
+        """abs path файла entry: prepared_path -> store.prepared;
+        fallback storage_path -> store.prepared (legacy flat name) или
+        media_root/storage_path (оригинал без prepared)."""
+        rel = entry.prepared_path or ""
+        if rel:
+            return self.store.prepared_path(rel)
+        p = self.store.prepared_path(entry.storage_path)
+        if p is not None:
+            return p
+        if self.media_root is not None and entry.storage_path:
+            rel = _safe_relpath(entry.storage_path)
+            if rel:
+                cand = self.media_root.joinpath(
+                    *PurePosixPath(rel).parts)
+                try:
+                    cand = cand.resolve()
+                    if (self.media_root in cand.parents
+                            and cand.is_file()):
+                        return cand
+                except OSError:
+                    return None
+        return None
+
+    def _entry_ready(self, entry: C.AssetManifestEntry) -> bool:
+        """Member-entry композиции «разрешён»: STORED и файл на месте."""
+        if entry.status is not C.AssetStatus.STORED:
+            return False
+        p = self._entry_file(entry)
+        return p is not None and p.stat().st_size > 0
+
+    def _comp_ready(
+        self, comp: PreparedAttachment,
+        present_keys: frozenset[str],
+    ) -> bool:
+        """P0.3 phase safety: композиция эмитится только если ВСЕ
+        member_keys присутствуют в текущем разрешённом RenderPlan
+        (present_keys) И каждый member-entry STORED с файлом на месте.
+        Иначе — native attachments fallback (ничего не теряется,
+        нет преждевременного раскрытия запечённых элементов)."""
+        members = comp.member_keys
+        if not members:
+            return False
+        if not all(mk in present_keys for mk in members):
+            return False
+        return all(
+            self._entry_ready(self._by_key[mk])
+            for mk in members if mk in self._by_key) \
+            and all(mk in self._by_key for mk in members)
+
+    def verify_all(self) -> dict[str, str]:
+        """Preflight (P1): для каждого STORED entry проверить
+        существование, размер и ФАКТИЧЕСКИЙ sha256 prepared-файла.
+        Возвращает {asset_key: error} — пустой dict = всё чисто.
+        Вызывать до commit manifest / при restore."""
+        problems: dict[str, str] = {}
+        prev = self.verify_hashes
+        self.verify_hashes = True
+        try:
+            for key, entry in self._by_key.items():
+                if entry.status is not C.AssetStatus.STORED:
+                    continue
+                try:
+                    att = self.resolve(key)
+                except C.V2Error as e:
+                    problems[key] = str(e)
+                    continue
+                if entry.sha256 and att.sha256 != entry.sha256:
+                    problems[key] = "sha256_mismatch"
+        finally:
+            self.verify_hashes = prev
+        return problems
+
     def _verify_file(self, att: PreparedAttachment) -> None:
         """Integrity: файл существует, размер совпадает, upload limit,
         для A/V — реальный probe (если tools передан)."""
@@ -1544,13 +1913,17 @@ class AssetResolver:
         if entry.status is not C.AssetStatus.STORED:
             raise C.AssetNotReady(
                 f"asset_{entry.status.value}:{asset_key}")
-        path = self.store.prepared_path(entry.storage_path)
+        path = self._entry_file(entry)
         if path is None:
             raise C.AssetNotReady(f"asset_missing_file:{asset_key}")
         size = path.stat().st_size
         if size <= 0:
             raise C.AssetNotReady(f"asset_empty:{asset_key}")
-        if entry.size and size != entry.size:
+        # size/sha256 описывают prepared-файл — проверяем только когда
+        # resolved файл и есть prepared (prepared_path задан).
+        is_prepared = bool(entry.prepared_path) or \
+            self.store.prepared_path(entry.storage_path) is not None
+        if is_prepared and entry.size and size != entry.size:
             raise C.AssetNotReady(f"asset_size_mismatch:{asset_key}")
         if size > self.upload_limit:
             raise C.AssetNotReady(
@@ -1559,13 +1932,21 @@ class AssetResolver:
                 and entry.kind in (C.ItemKind.AUDIO, C.ItemKind.VIDEO)
                 and self.tools.probe(path) is None):
             raise C.AssetNotReady(f"asset_probe_failed:{asset_key}")
+        actual_sha = ""
+        if is_prepared and (self.verify_hashes or not entry.sha256):
+            actual_sha = _sha256_file(path)
+            if (self.verify_hashes and entry.sha256
+                    and actual_sha != entry.sha256):
+                raise C.AssetNotReady(f"asset_hash_mismatch:{asset_key}")
         self.store.touch(asset_key)
+        ext_ref = entry.prepared_path or entry.storage_path
         return PreparedAttachment(
             asset_key=asset_key, path=path,
-            filename=_safe_filename(asset_key, entry.storage_path),
+            filename=_safe_filename(asset_key, ext_ref),
             mime=entry.mime or _mime_for(
-                _ext_of(entry.storage_path), entry.kind.value),
-            size=size, sha256=entry.sha256 or _sha256_file(path),
+                _ext_of(ext_ref), entry.kind.value),
+            size=size,
+            sha256=actual_sha or entry.sha256 or _sha256_file(path),
             kind=entry.kind.value if entry.kind != C.ItemKind.HTML
             else "text",
             duration_ms=entry.extra.get("duration_ms"),
@@ -1591,6 +1972,12 @@ class AssetResolver:
         """
         out: list[PreparedAttachment] = []
         emitted_comps: set[str] = set()
+        blocked_comps: set[str] = set()
+        items = list(items)
+        # asset_keys, реально присутствующие в ЭТОМ RenderPlan/step —
+        # композиция эмитится только если все её member_keys здесь.
+        present_keys = frozenset(
+            i.asset_key for i in items if i.asset_key)
         for item in items:
             if item.kind is C.ItemKind.TEXT:
                 continue
@@ -1600,13 +1987,19 @@ class AssetResolver:
             ck = (self._comp_for(question_key, phase, g)
                   if g and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO)
                   else None)
-            if ck is not None:
+            if ck is not None and ck not in blocked_comps:
                 comp = self._compositions.get(ck)
                 if comp is not None and item.asset_key in comp.member_keys:
-                    if ck not in emitted_comps:
+                    if not self._comp_ready(comp, present_keys):
+                        # Не все members в текущем плане или member
+                        # не готов -> native fallback для всей группы.
+                        blocked_comps.add(ck)
+                    elif ck not in emitted_comps:
                         emitted_comps.add(ck)
                         out.append(self.resolve(ck))
-                    continue
+                        continue
+                    else:
+                        continue
                 # Не member — native attachment, не подавляем.
             out.append(self.resolve(item.asset_key))
         return out
@@ -1628,6 +2021,10 @@ class AssetResolver:
         contract: parallel_group = один шаг)."""
         p = question.phase(phase)
         if p is None:
+            # Amended contract: ANSWER без фазы — reveal-only план
+            # (items=()) — attachments нет, но и ошибки нет.
+            if phase is C.PhaseKind.ANSWER:
+                return []
             raise C.UnsupportedScenario(
                 "missing_phase", f"{question.question_key}:{phase.value}"
             )
@@ -1648,6 +2045,8 @@ class AssetResolver:
         """Convenience: attachments ВСЕХ шагов фазы подряд."""
         p = question.phase(phase)
         if p is None:
+            if phase is C.PhaseKind.ANSWER:
+                return []
             raise C.UnsupportedScenario(
                 "missing_phase", f"{question.question_key}:{phase.value}"
             )
@@ -1925,11 +2324,19 @@ class AssetPipeline:
 
         src_size = src.stat().st_size
         est = self._estimate_reservation(src_size)
+        mroot = Path(media_root).resolve()
+        try:
+            orig_rel = _safe_relpath(
+                src.resolve().relative_to(mroot).as_posix())
+        except (ValueError, OSError):
+            orig_rel = _safe_relpath(entry.archive_path
+                                     or entry.source_ref) or ""
         # Резерв ДО конвертации: параллельные workers не переполнят
-        # volume; ffmpeg -fs ограничен той же оценкой.
+        # volume; ffmpeg -fs ограничен той же оценкой. Резерв покрывает
+        # и одновременный temp output, и staging copy в put_prepared.
         with self.store.reservation(est) as res, \
                 tempfile.TemporaryDirectory(
-                    prefix="qt2-asset-", dir=self.store.tmp_dir) as td:
+                    prefix="qt2-asset-", dir=self.store.work_dir) as td:
             tmp_dir = Path(td)
             try:
                 if cancel is not None and cancel():
@@ -1990,15 +2397,34 @@ class AssetPipeline:
                         "reject_detail": str(e)[:300],
                     },
                 )
+        # Path contract (Agents 01/02/06): storage_path — распакованный
+        # ОРИГИНАЛ внутри media_dir (никогда не удаляется, не в LRU);
+        # prepared_path — подготовленный производный в store.prepared
+        # (LRU). size/sha256/mime описывают prepared-файл.
         return replace(
             entry,
             status=C.AssetStatus.STORED,
-            storage_path=stored["storage_path"],
+            storage_path=orig_rel or stored["storage_path"],
+            prepared_path=stored["storage_path"],
             mime=stored["mime"],
             size=stored["size"],
             sha256=stored["sha256"],
-            extra={**entry.extra, **extra},
+            extra={
+                **entry.extra, **extra,
+                "original_size": src_size,
+                "original_path": orig_rel,
+            },
         )
+
+    @contextmanager
+    def manifest_leases(self, asset_keys: Iterable[str]):
+        """Lease на все asset_keys от начала prepare до commit
+        manifest в БД: engine (Agent 07) оборачивает
+        ``prepare_*`` + запись manifest в этот контекст — LRU не
+        сможет эвиктнуть свежеподготовленные файлы в окне между
+        publish файлов и commit manifest."""
+        with self.store.leases(asset_keys):
+            yield
 
     def ensure_entry(
         self,
@@ -2007,11 +2433,12 @@ class AssetPipeline:
         *,
         cancel: Callable[[], bool] | None = None,
     ) -> C.AssetManifestEntry:
-        """Regeneration (P0.5): вернуть entry как есть, если stored-файл
-        реально существует и размер совпадает; иначе — повторный
+        """Regeneration (P0.5): вернуть entry как есть, если prepared
+        файл реально существует и размер совпадает; иначе — повторный
         prepare (content-addressed: перезаписи чужих ревизий нет)."""
         if entry.status is C.AssetStatus.STORED:
-            p = self.store.prepared_path(entry.storage_path)
+            rel = entry.prepared_path or entry.storage_path
+            p = self.store.prepared_path(rel)
             if p is not None and (
                     not entry.size or p.stat().st_size == entry.size):
                 return entry
@@ -2135,25 +2562,33 @@ class AssetPipeline:
         # Анимация -> не.compose (кадры потерялись бы).
         if int(img_entry.extra.get("frames") or 1) > 1:
             return None
-        img_path = self.store.prepared_path(img_entry.storage_path)
-        aud_path = self.store.prepared_path(aud_entry.storage_path)
+        img_path = self.store.prepared_path(
+            img_entry.prepared_path or img_entry.storage_path)
+        aud_path = self.store.prepared_path(
+            aud_entry.prepared_path or aud_entry.storage_path)
         if img_path is None or aud_path is None:
             return None
         aud_info = self.tools.probe(aud_path)
         duration_ms = aud_info.duration_ms if aud_info else None
         self._check_cancel(cancel)
-        with tempfile.TemporaryDirectory(
-                prefix="qt2-av-", dir=self.store.tmp_dir) as td:
+        # Резерв ДО ffmpeg-композиции: оценка = image + audio +
+        # headroom (MP4 ≈ аудио-дорожка + 1 кадр); QuotaExceeded ->
+        # native fallback, не роняем пакет.
+        est = min(
+            MAX_PREPARED_FILE_BYTES,
+            img_path.stat().st_size + aud_path.stat().st_size
+            + 16 * 1024 * 1024)
+        with self.store.reservation(est) as res, \
+                tempfile.TemporaryDirectory(
+                    prefix="qt2-av-", dir=self.store.work_dir) as td:
             out = Path(td) / "av.mp4"
-            fs_limit = self._fs_limit(
-                min(MAX_PREPARED_FILE_BYTES,
-                    self.store.effective_budget()))
+            fs_limit = self._fs_limit(est)
             self.tools.compose_image_audio_mp4(
                 img_path, aud_path, out, fs_limit=fs_limit)
             self._check_upload_limit(out.stat().st_size, comp_key)
             stored = self.store.put_prepared(
                 comp_key, out, ext="mp4", mime="video/mp4",
-                size_hint=out.stat().st_size)
+                size_hint=out.stat().st_size, reservation=res)
         # Чистота метаданных + реальная длительность результата.
         _assert_clean_av(stored["path"], self.tools)
         dur = _verify_duration(
@@ -2193,5 +2628,6 @@ def prepare_for_discord(
                                          cancel=cancel)
     resolver = AssetResolver(store, prepared,
                              upload_limit=upload_limit,
-                             tools=pipeline.tools)
+                             tools=pipeline.tools,
+                             media_root=media_root)
     return prepared, resolver
