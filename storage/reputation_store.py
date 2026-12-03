@@ -276,6 +276,21 @@ class ReputationStore:
             )
         return {r["source"]: int(r["total"]) for r in rows}
 
+    async def get_giver_state(
+        self, guild_id: int, giver_id: int
+    ) -> dict[str, Any] | None:
+        """Состояние выдающего /rep (cooldown) — read-only для UI."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT last_rep_at FROM rep_giver_state
+                WHERE guild_id = $1 AND giver_id = $2
+                """,
+                guild_id, giver_id,
+            )
+        return dict(row) if row else None
+
     async def count_manual_given(self, guild_id: int, giver_id: int) -> int:
         """Сколько разных получателей получил giver через /rep."""
         pool = await get_pool()

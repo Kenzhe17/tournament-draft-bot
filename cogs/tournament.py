@@ -1403,6 +1403,8 @@ class TournamentCog(commands.Cog):
     @app_commands.describe(value="Дата: ДД.ММ.ГГГГ или ГГГГ-ММ-ДД («-» — убрать)")
     async def player_set_birthday(self, interaction: discord.Interaction, value: str) -> None:
         """Установить день рождения."""
+        from services.social.cards import error_card, utility_card
+
         raw = value.strip()
         new_value = ""
         if raw not in ("-", "—", "none", "нет"):
@@ -1415,8 +1417,22 @@ class TournamentCog(commands.Cog):
                     continue
             if not normalized:
                 await interaction.response.send_message(
-                    "Неверный формат даты. Используйте ДД.ММ.ГГГГ "
-                    "(например, 25.12.2004).",
+                    view=error_card(
+                        "Неверная дата",
+                        "Используйте формат ДД.ММ.ГГГГ "
+                        "(например, 25.12.2004).",
+                    ),
+                    ephemeral=True,
+                )
+                return
+            year = int(normalized[-4:])
+            if year < 1900 or year > datetime.now().year:
+                await interaction.response.send_message(
+                    view=error_card(
+                        "Неверная дата",
+                        "Год рождения должен быть между 1900 и "
+                        f"{datetime.now().year}.",
+                    ),
                     ephemeral=True,
                 )
                 return
@@ -1425,9 +1441,15 @@ class TournamentCog(commands.Cog):
         if not await self._check_profile_field_cooldown(interaction, "birthday"):
             return
         await self._save_profile_field(interaction, birthday=new_value)
-        suffix = "" if new_value else " Дата убрана."
+        if new_value:
+            d, m, y = (int(x) for x in new_value.split("."))
+            body = f"День рождения сохранён: **{d:02d}.{m:02d}.{y}**."
+            body += " Год виден только тебе и не публикуется."
+        else:
+            body = "День рождения убран из профиля."
         await interaction.response.send_message(
-            f"День рождения обновлён.{suffix}", ephemeral=True
+            view=utility_card(title="День рождения обновлён", body=body),
+            ephemeral=True,
         )
 
     async def _check_profile_field_cooldown(
@@ -1442,10 +1464,12 @@ class TournamentCog(commands.Cog):
             interaction.guild_id, interaction.user.id, field
         )
         if left > 0:
+            from services.social.cards import cooldown_card
             await interaction.response.send_message(
-                replace_emojis(
+                view=cooldown_card(
                     f"Это поле можно менять **раз в 7 дней**.\n"
-                    f"Осталось: **{format_remaining(left)}**"
+                    f"Осталось: **{format_remaining(left)}**",
+                    title="Cooldown профиля",
                 ),
                 ephemeral=True,
             )
@@ -1519,28 +1543,26 @@ class TournamentCog(commands.Cog):
     async def rep(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Дать +1 репутацию: раз в 24 часа, один раз на пару навсегда."""
         from services import reputation as rep_svc
-        from utils.design import colors
-        from utils.design.layouts import DesignView
+        from services.social.cards import (
+            cooldown_card, em, error_card, status_card,
+        )
 
         guild_id = interaction.guild_id
 
         async def _err(title: str, text: str) -> None:
             await interaction.response.send_message(
-                view=DesignView.simple(
-                    title=title, body=text, accent=colors.ERROR,
-                    timeout=None,
-                ),
+                view=error_card(title, text),
                 ephemeral=True,
             )
 
         if user.id == interaction.user.id:
-            await _err("ОШИБКА", "Нельзя выдать репутацию самому себе.")
+            await _err("Нельзя выдать репутацию себе", "Выберите другого участника.")
             return
         if user.bot:
-            await _err("ОШИБКА", "Нельзя выдать репутацию боту.")
+            await _err("Нельзя выдать репутацию боту", "Выберите участника, а не бота.")
             return
         if interaction.user.bot:
-            await _err("ОШИБКА", "Боты не могут выдавать репутацию.")
+            await _err("Боты не могут выдавать репутацию", "Используйте команду от аккаунта участника.")
             return
 
         # Legacy-история /rep (rep_given.json): пары, уже выдававшие
@@ -1569,50 +1591,57 @@ class TournamentCog(commands.Cog):
                 __import__("time").time() + rep_svc.REP_MANUAL_COOLDOWN_HOURS * 3600
             )
             body = "\n".join([
-                f"Получатель: {user.mention}",
-                f"Начислено: +{rep_svc.REP_MANUAL_AMOUNT} REP",
+                f"{em('rep')} Получатель: {user.mention}",
+                f"Начислено: **+{rep_svc.REP_MANUAL_AMOUNT} REP**",
                 f"Текущая репутация: {result.rep_after}",
                 f"Следующая выдача доступна <t:{cooldown_ts}:R>.",
             ])
             await interaction.response.send_message(
-                view=DesignView.simple(
-                    title="РЕПУТАЦИЯ ВЫДАНА", body=body,
-                    accent=colors.SUCCESS, timeout=None,
-                )
+                view=status_card(
+                    title="Репутация выдана", body=body, tone="success",
+                ),
+                ephemeral=True,
             )
         elif result.status == "already_pair":
             await _err(
-                "РЕПУТАЦИЯ УЖЕ ВЫДАНА",
+                "Репутация уже выдана",
                 f"Вы уже выдавали репутацию {user.mention}.\n"
                 "Повторная выдача одному человеку запрещена.",
             )
         elif result.status == "cooldown":
             ts = int(result.next_available_at.timestamp()) if result.next_available_at else 0
-            await _err(
-                "ЛИМИТ РЕПУТАЦИИ",
-                f"Вы сможете выдать репутацию снова <t:{ts}:R> "
-                f"({rep_svc.format_cooldown(result.cooldown_seconds)}).",
+            await interaction.response.send_message(
+                view=cooldown_card(
+                    f"Вы сможете выдать репутацию снова <t:{ts}:R> "
+                    f"({rep_svc.format_cooldown(result.cooldown_seconds)}).",
+                    title="Лимит репутации",
+                ),
+                ephemeral=True,
             )
         else:
-            await _err("ОШИБКА", "Не удалось обработать выдачу репутации. Попробуйте позже.")
+            await _err("Не удалось выдать репутацию", "Попробуйте позже.")
 
     @app_commands.command(name="marry", description="Предложить руку и сердце пользователю")
     @app_commands.describe(user="Пользователь")
     async def marry(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Отправить предложение о браке."""
         from services.social.proposal import (
-            _get_or_create_stats, build_proposal_view,
+            PROPOSAL_TTL_SECONDS, _get_or_create_stats,
+            build_proposal_view,
         )
-        from services.social.common import banner_file, BANNER_PROPOSAL
+        from services.social.cards import error_card
+        from storage.marriage_store import marriage_store
 
         if user.id == interaction.user.id:
             await interaction.response.send_message(
-                replace_emojis("Нельзя жениться на себе."), ephemeral=True
+                view=error_card("Нельзя жениться на себе", "Выберите другого участника."),
+                ephemeral=True,
             )
             return
         if user.bot:
             await interaction.response.send_message(
-                replace_emojis("Нельзя жениться на боте."), ephemeral=True
+                view=error_card("Нельзя жениться на боте", "Выберите участника, а не бота."),
+                ephemeral=True,
             )
             return
 
@@ -1622,19 +1651,50 @@ class TournamentCog(commands.Cog):
 
         if own_stats.spouse_id:
             await interaction.response.send_message(
-                replace_emojis("Вы уже состоите в браке. Сначала разведитесь через `/player divorce`."),
+                view=error_card(
+                    "Вы уже состоите в браке",
+                    "Сначала расторгните союз через `/player divorce`.",
+                ),
                 ephemeral=True,
             )
             return
         if target_stats.spouse_id:
             await interaction.response.send_message(
-                replace_emojis(f"{user.mention} уже состоит в браке."), ephemeral=True
+                view=error_card(
+                    "Собеседник уже занят",
+                    f"{user.mention} уже состоит в браке.",
+                ),
+                ephemeral=True,
+            )
+            return
+
+        # PG-резерв: не более одного активного предложения на
+        # участника — гонки и повторные команды отклоняются.
+        try:
+            claimed = await marriage_store.try_claim_proposal(
+                guild_id, interaction.user.id, user.id,
+                ttl_seconds=PROPOSAL_TTL_SECONDS,
+            )
+        except Exception:
+            claimed = True  # fail-open: try_marry — финальная защита
+        if not claimed:
+            await interaction.response.send_message(
+                view=error_card(
+                    "Предложение уже активно",
+                    "У вас или у собеседника уже есть необработанное "
+                    "предложение. Дождитесь его завершения.",
+                ),
+                ephemeral=True,
             )
             return
 
         view = build_proposal_view(interaction.user, user, guild_id=guild_id)
-        await interaction.response.send_message(
-            view=view, file=banner_file(BANNER_PROPOSAL))
+        try:
+            await interaction.response.send_message(view=view)
+        except Exception:
+            await marriage_store.resolve_proposal(
+                guild_id, interaction.user.id, user.id)
+            raise
 
     @player_group.command(name="divorce", description="Разорвать брак")
     async def divorce(self, interaction: discord.Interaction) -> None:
@@ -1642,25 +1702,17 @@ class TournamentCog(commands.Cog):
         stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
         spouse_id = getattr(stats, "spouse_id", 0) if stats else 0
         if not spouse_id:
+            from services.social.cards import error_card
             await interaction.response.send_message(
-                replace_emojis("Вы не состоите в браке."), ephemeral=True
+                view=error_card("Вы не состоите в браке", "Союз не найден."),
+                ephemeral=True,
             )
             return
 
-        spouse_stats = await player_stats_store.get(interaction.guild_id, spouse_id)
-        if stats:
-            stats.spouse_id = 0
-            await player_stats_store.set(stats)
-        if spouse_stats:
-            spouse_stats.spouse_id = 0
-            await player_stats_store.set(spouse_stats)
+        from services.social.divorce import build_divorce_view
 
-        embed = discord.Embed(
-            title="РАЗВОД | /player divorce",
-            description=f" {interaction.user.mention} подал(а) на развод. Брак расторгнут.",
-            color=discord.Color.from_rgb(69, 69, 69),
-        )
-        await interaction.response.send_message(view=compose(embed))
+        view = build_divorce_view(interaction.user, spouse_id)
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     @app_commands.command(name="birthdays", description="Дни рождения на сервере (по ближайшим)")
     async def birthdays(self, interaction: discord.Interaction) -> None:
@@ -1672,14 +1724,12 @@ class TournamentCog(commands.Cog):
             return
 
         from views.birthdays_view import collect_entries
-        from services.social.birthdays import (
-            build_birthdays_view, birthdays_file,
-        )
+        from services.social.birthdays import build_birthdays_view
 
         entries = await collect_entries(interaction.guild)
         view = build_birthdays_view(entries)
         await interaction.response.send_message(
-            view=view, file=birthdays_file(),
+            view=view,
             allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="браки", description="Действующие браки на сервере")
@@ -1691,9 +1741,7 @@ class TournamentCog(commands.Cog):
             )
             return
 
-        from services.social.marriages import (
-            build_marriages_view, marriages_file,
-        )
+        from services.social.marriages import build_marriages_view
         from storage.marriage_store import marriage_store
 
         entries = await marriage_store.list_active(interaction.guild_id)
@@ -1703,19 +1751,17 @@ class TournamentCog(commands.Cog):
             guild_id=interaction.guild_id,
         )
         await interaction.response.send_message(
-            view=view, file=marriages_file(),
+            view=view,
             allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="birthdaytest", description="Тест поздравления с днём рождения")
     @app_commands.describe(user="Пользователь для тестового поздравления")
     async def birthdaytest(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Отправить тестовое поздравление с днём рождения."""
-        from services.social.birthday_congrats import (
-            build_congrats_view, congrats_file,
-        )
+        from services.social.birthday_congrats import build_congrats_view
 
         await interaction.response.send_message(
-            view=build_congrats_view(user), file=congrats_file())
+            view=build_congrats_view(user))
 
     @app_commands.command(name="welcometest", description="Тест welcome-сообщения в настроенный канал")
     @app_commands.default_permissions(administrator=True)

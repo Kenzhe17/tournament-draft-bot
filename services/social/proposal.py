@@ -1,9 +1,16 @@
-"""V2-предложение руки и сердца: баннер + кнопки Принять/Отклонить.
+"""Social 3.0 — предложение руки и сердца: компактная карточка.
 
 Состояния: pending / accepted / declined / expired / failed.
 Кнопки активны только в pending и только для адресата.
-Брак записывается атомарно через player_stats_store.try_marry,
-уведомление дедуплицируется через marriage_store.
+
+Гонки и дубли:
+- ``marriage_store.try_claim_proposal`` резервирует слот в PG до
+  отправки карточки — одновременные предложения и повторные
+  нажатия не создают второй брак;
+- принятие перепроверяет pending-слот и ``spouse_id`` обоих
+  участников непосредственно перед подтверждением;
+- сам брак записывается атомарно через ``player_stats_store.try_marry``;
+- уведомление дедуплицируется через ``marriage_store.record_marriage``.
 """
 
 from __future__ import annotations
@@ -14,16 +21,14 @@ from datetime import datetime
 
 import discord
 
-from services.social.common import (
-    BANNER_MARRIAGE, BANNER_PROPOSAL, banner_file, social_view,
-)
-from utils.design.containers import separator
+from services.social.cards import em, ui_button
+from utils.design.containers import CardBuilder
 from storage.marriage_store import marriage_store
 from storage.player_stats_store import player_stats_store
 
 logger = logging.getLogger(__name__)
 
-_TIMEOUT = 300  # как в прежней реализации
+PROPOSAL_TTL_SECONDS = 300  # как в прежней реализации
 _STATE_TEXT = {
     "pending": None,  # рендерится динамически
     "accepted": "*Предложение принято.*",
@@ -42,9 +47,15 @@ async def _get_or_create_stats(guild_id: int, user_id: int, display_name: str):
     return stats
 
 
+def _avatar_url(member) -> str | None:
+    avatar = getattr(member, "display_avatar", None)
+    url = getattr(avatar, "url", None)
+    return url or None
+
+
 def build_proposal_view(
-    proposer: discord.Member,
-    target: discord.Member,
+    proposer,
+    target,
     *,
     state: str = "pending",
     guild_id: int | None = None,
@@ -54,22 +65,22 @@ def build_proposal_view(
         proposer=proposer,
         target=target,
         state=state,
-        timeout=_TIMEOUT if state == "pending" else None,
+        timeout=PROPOSAL_TTL_SECONDS if state == "pending" else None,
     )
     return view
 
 
 class ProposalView(discord.ui.LayoutView):
-    """LayoutView предложения: Container(баннер, текст, ActionRow)."""
+    """LayoutView предложения: компактная social-карточка + действия."""
 
     def __init__(
         self,
         *,
         guild_id: int,
-        proposer: discord.Member,
-        target: discord.Member,
+        proposer,
+        target,
         state: str = "pending",
-        timeout: float | None = _TIMEOUT,
+        timeout: float | None = PROPOSAL_TTL_SECONDS,
     ) -> None:
         super().__init__(timeout=timeout)
         self.guild_id = guild_id
@@ -78,67 +89,87 @@ class ProposalView(discord.ui.LayoutView):
         self.state = state
         self._lock = asyncio.Lock()
 
-        container = discord.ui.Container()
-        container.add_item(
-            discord.ui.MediaGallery(
-                discord.MediaGalleryItem(
-                    media=f"attachment://{BANNER_PROPOSAL}"
-                )
-            )
+        card = CardBuilder(title="Предложение руки и сердца")
+        body = (
+            f"**Инициатор:** {proposer.mention}\n"
+            f"**Получатель:** {target.mention}\n\n"
+            "Связать свои судьбы на r!z3?"
         )
-        container.add_item(separator(large=True))
-        container.add_item(
-            discord.ui.TextDisplay(
-                content=(
-                    "**Предложение руки и сердца**\n\n"
-                    f"**{proposer.mention}** предлагает **{target.mention}** "
-                    "связать свои судьбы на r!z3.\n\n"
-                    "**Примешь ли ты это предложение?**"
-                )
-            )
-        )
-        container.add_item(separator())
+        avatar = _avatar_url(target) or _avatar_url(proposer)
+        if avatar:
+            card.section_text(body, thumbnail=avatar)
+        else:
+            card.text(body)
+        card.sep()
         status = _STATE_TEXT.get(state)
         if status is None:
             status = f"*Ожидаем решения {target.mention}.*"
-        container.add_item(discord.ui.TextDisplay(content=status))
+        card.text(status)
 
-        row = discord.ui.ActionRow()
-        row.add_item(_AcceptButton(self))
-        row.add_item(_DeclineButton(self))
-        for btn in row.children:
-            btn.disabled = state != "pending"
-        container.add_item(row)
-        self.add_item(container)
+        accept = ui_button(
+            "Принять", emoji_key="ring", style="success",
+            disabled=state != "pending",
+        )
+        decline = ui_button(
+            "Отклонить", emoji_key="cross", style="secondary",
+            disabled=state != "pending",
+        )
+        accept.callback = self._on_accept
+        decline.callback = self._on_decline
+        card.row(accept, decline)
+        self.add_item(card.build())
+
+    async def _release_pending(self) -> None:
+        """Снять PG-резерв предложения (best-effort, не роняет flow)."""
+        try:
+            await marriage_store.resolve_proposal(
+                self.guild_id, self.proposer.id, self.target.id
+            )
+        except Exception:
+            logger.debug("proposal release failed", exc_info=True)
+
+    async def _pending_valid(self) -> bool:
+        """Pending-слот ещё актуален для этой пары."""
+        try:
+            peer_t = await marriage_store.proposal_peer(
+                self.guild_id, self.target.id
+            )
+            peer_p = await marriage_store.proposal_peer(
+                self.guild_id, self.proposer.id
+            )
+            return peer_t == self.proposer.id and peer_p == self.target.id
+        except Exception:
+            # При сбое БД не блокируем принятие: атомарный try_marry
+            # остаётся финальной защитой от двойного брака.
+            logger.debug("proposal peer check failed", exc_info=True)
+            return True
 
     async def on_timeout(self) -> None:
         if self.state != "pending":
             return
-        self.state = "expired"
+        async with self._lock:
+            if self.state != "pending":
+                return
+            self.state = "expired"
+            await self._release_pending()
+        await self._edit_state()
+
+    async def _edit_state(self) -> None:
         msg = getattr(self, "message", None)
         if msg is None:
             return
+        new_view = build_proposal_view(
+            self.proposer, self.target, state=self.state,
+            guild_id=self.guild_id)
         try:
-            new_view = build_proposal_view(
-                self.proposer, self.target, state="expired",
-                guild_id=self.guild_id)
-            kwargs = {}
-            if msg.attachments:
-                # V2-edit не сохраняет attachment:// автоматически —
-                # файл нужно передать заново.
-                kwargs["attachments"] = [banner_file(BANNER_PROPOSAL)]
-            await msg.edit(view=new_view, **kwargs)
+            await msg.edit(view=new_view)
         except Exception:
-            logger.debug("proposal timeout edit failed", exc_info=True)
+            logger.debug("proposal state edit failed", exc_info=True)
 
+    # -- обработчики кнопок (привязаны в __init__) --
 
-class _ProposalButton(discord.ui.Button):
-    def __init__(self, view: ProposalView, label: str, style) -> None:
-        super().__init__(style=style, label=label)
-        self.proposal = view
-
-    async def _authorized(self, interaction: discord.Interaction) -> bool:
-        if interaction.user.id != self.proposal.target.id:
+    async def _check_target(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.target.id:
             await interaction.response.send_message(
                 "Это предложение адресовано другому участнику.",
                 ephemeral=True,
@@ -146,48 +177,58 @@ class _ProposalButton(discord.ui.Button):
             return False
         return True
 
+    async def _already(self, interaction: discord.Interaction) -> bool:
+        await interaction.response.send_message(
+            "Это предложение уже обработано.", ephemeral=True)
+        return True
 
-class _AcceptButton(_ProposalButton):
-    def __init__(self, view: ProposalView) -> None:
-        super().__init__(view, "Принять", discord.ButtonStyle.primary)
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        p = self.proposal
-        if not await self._authorized(interaction):
+    async def _on_accept(self, interaction: discord.Interaction) -> None:
+        if not await self._check_target(interaction):
             return
-        async with p._lock:
-            if p.state != "pending":
-                await interaction.response.send_message(
-                    "Это предложение уже обработано.", ephemeral=True)
+        async with self._lock:
+            if self.state != "pending":
+                await self._already(interaction)
                 return
-            p.state = "accepted"
+            if not await self._pending_valid():
+                self.state = "expired"
+                await self._release_pending()
+                await self._refresh(interaction)
+                return
+            self.state = "accepted"
             try:
-                ok = await _accept(p)
+                ok = await _accept(self)
             except Exception:
                 logger.exception("marry accept failed")
                 ok = False
             if not ok:
-                p.state = "failed"
-        await _refresh(interaction, p)
-        if p.state == "accepted":
-            await _send_marriage_notice(interaction, p)
+                self.state = "failed"
+            await self._release_pending()
+        await self._refresh(interaction)
+        if self.state == "accepted":
+            await _send_marriage_notice(interaction, self)
 
-
-class _DeclineButton(_ProposalButton):
-    def __init__(self, view: ProposalView) -> None:
-        super().__init__(view, "Отклонить", discord.ButtonStyle.secondary)
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        p = self.proposal
-        if not await self._authorized(interaction):
+    async def _on_decline(self, interaction: discord.Interaction) -> None:
+        if not await self._check_target(interaction):
             return
-        async with p._lock:
-            if p.state != "pending":
-                await interaction.response.send_message(
-                    "Это предложение уже обработано.", ephemeral=True)
+        async with self._lock:
+            if self.state != "pending":
+                await self._already(interaction)
                 return
-            p.state = "declined"
-        await _refresh(interaction, p)
+            self.state = "declined"
+            await self._release_pending()
+        await self._refresh(interaction)
+
+    async def _refresh(self, interaction: discord.Interaction) -> None:
+        new_view = build_proposal_view(
+            self.proposer, self.target, state=self.state,
+            guild_id=self.guild_id)
+        try:
+            await interaction.response.edit_message(view=new_view)
+        except Exception:
+            logger.exception("proposal refresh failed")
+            if not interaction.response.is_done():
+                await interaction.response.send_message(
+                    "Предложение обработано.", ephemeral=True)
 
 
 async def _accept(p: ProposalView) -> bool:
@@ -213,46 +254,35 @@ async def _accept(p: ProposalView) -> bool:
     return True
 
 
-async def _refresh(interaction: discord.Interaction, p: ProposalView) -> None:
-    """Обновить сообщение: пересобрать view с новым состоянием."""
-    new_view = build_proposal_view(
-        p.proposer, p.target, state=p.state, guild_id=p.guild_id)
-    try:
-        await interaction.response.edit_message(
-            view=new_view,
-            attachments=[banner_file(BANNER_PROPOSAL)],
-        )
-    except Exception:
-        logger.exception("proposal refresh failed")
-        if not interaction.response.is_done():
-            await interaction.response.send_message(
-                "Предложение обработано.", ephemeral=True)
-
-
 async def _send_marriage_notice(
     interaction: discord.Interaction, p: ProposalView
 ) -> None:
-    """Торжественное уведомление о браке (один раз на пару)."""
+    """Компактное публичное уведомление о браке (один раз на пару)."""
     if not getattr(p, "_marriage_is_new", True):
         return
     married_at = getattr(p, "_married_at", None) or datetime.now().astimezone()
     date_str = married_at.strftime("%d.%m.%Y")
 
-    view = social_view(BANNER_MARRIAGE, timeout=None)
-    view.text("**Новый союз на r!z3**\nНа сервере появилась новая пара!")
-    view.sep()
-    view.text(
-        f"**{p.proposer.mention} & {p.target.mention}**\n"
+    card = CardBuilder(title="Новый союз на r!z3")
+    card.text(
+        f"{p.proposer.mention} {em('ring')} {p.target.mention}\n"
         "Официально связали свои судьбы."
     )
-    view.sep()
-    view.text(f"**ДАТА БРАКА**\n{date_str}")
-    view.sep()
-    view.text("*Пусть ваша история будет долгой и счастливой.*")
+    card.sep()
+    card.text(f"**Дата брака:** {date_str}")
+    card.text("*Пусть ваша история будет долгой и счастливой.*")
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(card.build())
 
     try:
         channel = interaction.channel or await interaction.client.fetch_channel(
             interaction.channel_id)
-        await channel.send(view=view, file=banner_file(BANNER_MARRIAGE))
+        await channel.send(
+            view=view,
+            allowed_mentions=discord.AllowedMentions(
+                users=[p.proposer, p.target],
+                everyone=False, roles=False,
+            ),
+        )
     except Exception:
         logger.exception("marriage notice failed")

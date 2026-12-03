@@ -218,28 +218,36 @@ async def test_deleted_channel_recreated_once(monkeypatch):
 # ---------------------------------------------------------------- cards
 
 def _view_texts(view) -> str:
-    """Собрать весь текст из TextDisplay внутри Container."""
+    """Собрать весь текст из TextDisplay (включая Section)."""
     parts = []
-    container = view.container
-    for item in container.children:
-        content = getattr(item, "content", None)
-        if content:
-            parts.append(content)
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == 10 and node.get("content"):
+                parts.append(node["content"])
+            for ch in node.get("components", []) or []:
+                walk(ch)
+        else:
+            for ch in getattr(node, "children", []) or []:
+                walk(ch)
+
+    for comp in view.to_components():
+        walk(comp)
     return "\n".join(parts)
 
 
 def test_log_view_manual_rep():
     view = rep_log.build_log_view(_row())
     text = _view_texts(view)
-    assert "РЕПУТАЦИЯ ПОЛУЧЕНА" in text
+    assert "Репутация получена" in text
     assert "Источник: Выдача от участника" in text
     assert "Получатель: <@200>" in text
     assert "Отправитель: <@100>" in text
     assert "+1 REP" in text
     assert "Текущая репутация: 24" in text
     assert "<t:" in text  # Discord timestamp
-    # без эмодзи
-    assert not any(ord(c) > 0xFFFF for c in text)
+    # без custom-эмодзи разметки Discord (<:name:id>)
+    assert "<:" not in text
 
 
 def test_log_view_invite():
@@ -248,7 +256,7 @@ def test_log_view_invite():
              actor_user_id=100, subject_user_id=300)
     )
     text = _view_texts(view)
-    assert "НАГРАДА ЗА ПРИГЛАШЕНИЕ" in text
+    assert "Награда за приглашение" in text
     assert "Пригласивший: <@100>" in text
     assert "Новый участник: <@300>" in text
     assert "+5 REP" in text
@@ -260,7 +268,7 @@ def test_log_view_boost():
              actor_user_id=0, subject_user_id=0, user_id=500)
     )
     text = _view_texts(view)
-    assert "НАГРАДА ЗА ПОДДЕРЖКУ СЕРВЕРА" in text
+    assert "Награда за поддержку сервера" in text
     assert "Участник: <@500>" in text
     assert "+10 REP" in text
 
@@ -272,7 +280,7 @@ def test_log_view_server_tag():
         guild_name="r!z3",
     )
     text = _view_texts(view)
-    assert "НАГРАДА ЗА ТЕГ СЕРВЕРА" in text
+    assert "Награда за тег сервера" in text
     assert "Участник: <@700>" in text
     assert "Причина: Установка тега r!z3" in text
     assert "+5 REP" in text
@@ -285,7 +293,7 @@ def test_log_view_admin_negative():
              actor_user_id=1, user_id=200)
     )
     text = _view_texts(view)
-    assert "РЕПУТАЦИЯ ИЗМЕНЕНА" in text
+    assert "Репутация изменена" in text
     assert "Изменение" not in text  # у admin свой формат? нет — проверим ниже
     # admin использует общий блок «Начислено»
     assert "-5 REP" in text

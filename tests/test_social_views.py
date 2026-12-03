@@ -1,7 +1,7 @@
-"""Тесты V2-сообщений социальных функций."""
+"""Тесты Social 3.0-карточек социальных функций."""
 
 import types
-from datetime import UTC
+from datetime import UTC, date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -13,8 +13,12 @@ from services.social.birthdays import (
     _birthday_label,
     build_birthdays_view,
 )
+from services.social.divorce import build_divorce_view
 from services.social.marriages import build_marriages_view
-from services.social.proposal import build_proposal_view
+from services.social.proposal import (
+    PROPOSAL_TTL_SECONDS,
+    build_proposal_view,
+)
 
 
 def _member(uid: int, name: str):
@@ -28,10 +32,34 @@ def _components(view) -> list:
     return view.to_components()[0]["components"]
 
 
+def _all_texts(view) -> str:
+    """Текст из TextDisplay и Section TextDisplay."""
+    out = []
+    for c in _components(view):
+        if c["type"] == 10:
+            out.append(c.get("content", ""))
+        elif c["type"] == 9:  # Section
+            for ch in c.get("components", []):
+                if ch.get("type") == 10:
+                    out.append(ch.get("content", ""))
+    return "\n".join(out)
+
+
+def _buttons(view) -> list:
+    return [
+        b for c in _components(view) if c["type"] == 1
+        for b in c.get("components", [])
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Birthdays
+# ---------------------------------------------------------------------------
+
+
 def test_birthdays_empty():
     view = build_birthdays_view([])
-    texts = [c.get("content", "") for c in _components(view) if c["type"] == 10]
-    assert any("нет сохранённых дней рождения" in t for t in texts)
+    assert "нет сохранённых дней рождения" in _all_texts(view)
 
 
 def test_birthdays_today_and_upcoming():
@@ -44,13 +72,14 @@ def test_birthdays_today_and_upcoming():
          "days": 45, "mention": None},
     ]
     view = build_birthdays_view(entries)
-    texts = [c.get("content", "") for c in _components(view) if c["type"] == 10]
-    joined = "\n".join(texts)
-    assert "**СЕГОДНЯ**" in joined
+    joined = _all_texts(view)
+    assert "**Сегодня**" in joined
     assert "<@1> — 9 ноября · сегодня" in joined
     assert "<@2> — 12 ноября · 3 дн." in joined
     assert "LeftUser — 24 декабря · 45 дн." in joined  # без mention для вышедшего
-    assert "**БЛИЖАЙШИЕ**" in joined
+    assert "**Ближайшие**" in joined
+    # год рождения не раскрывается
+    assert "2001" not in joined and "2000" not in joined
 
 
 def test_birthdays_label_no_year():
@@ -59,40 +88,208 @@ def test_birthdays_label_no_year():
     assert _birthday_label("29.02.2000", 1) == "29 февраля · завтра"
 
 
+def test_days_until_birthday_feb29():
+    """29.02 в невисокосный год празднуется 28.02, а не пропадает."""
+    from views.birthdays_view import days_until_birthday
+    # 2027 — невисокосный; 28.02.2027 — понедельник
+    assert days_until_birthday("29.02.2000", date(2027, 2, 27)) == 1
+    assert days_until_birthday("29.02.2000", date(2027, 2, 28)) == 0
+    assert days_until_birthday("29.02.2000", date(2027, 3, 1)) == 365  # до 29.02.2028
+    # Високосный год — настоящий 29.02
+    assert days_until_birthday("29.02.2000", date(2028, 2, 28)) == 1
+    assert days_until_birthday("29.02.2000", date(2028, 2, 29)) == 0
+    # Некорректные даты
+    assert days_until_birthday("31.02.2000", date(2027, 1, 1)) is None
+    assert days_until_birthday("", date(2027, 1, 1)) is None
+    assert days_until_birthday("bad", date(2027, 1, 1)) is None
+
+
+# ---------------------------------------------------------------------------
+# Proposal
+# ---------------------------------------------------------------------------
+
+
 def test_proposal_pending_has_buttons():
     view = build_proposal_view(_member(1, "A"), _member(2, "B"), guild_id=1)
-    comps = _components(view)
-    rows = [c for c in comps if c["type"] == 1]
-    assert len(rows) == 1
-    labels = [b["label"] for b in rows[0]["components"]]
+    buttons = _buttons(view)
+    labels = [b["label"] for b in buttons]
     assert labels == ["Принять", "Отклонить"]
-    assert all(not b["disabled"] for b in rows[0]["components"])
-    assert any("attachment://proposal.png" in str(c) for c in comps)
+    assert all(not b["disabled"] for b in buttons)
+    # компактная карточка: без MediaGallery-баннера
+    assert not any(c["type"] == 12 for c in _components(view))
+    joined = _all_texts(view)
+    assert "Инициатор" in joined and "Получатель" in joined
+    assert "<@1>" in joined and "<@2>" in joined
 
 
 def test_proposal_final_state_disables_buttons():
     view = build_proposal_view(
         _member(1, "A"), _member(2, "B"), state="accepted", guild_id=1)
-    comps = _components(view)
-    rows = [c for c in comps if c["type"] == 1]
-    assert all(b["disabled"] for b in rows[0]["components"])
-    texts = "\n".join(c.get("content", "") for c in comps if c["type"] == 10)
-    assert "Предложение принято" in texts
+    buttons = _buttons(view)
+    assert all(b["disabled"] for b in buttons)
+    assert "Предложение принято" in _all_texts(view)
+
+
+def test_proposal_ttl():
+    assert PROPOSAL_TTL_SECONDS == 300
+
+
+@pytest.mark.asyncio
+async def test_proposal_foreign_user_cannot_accept(monkeypatch):
+    """Посторонний не может принять чужое предложение."""
+    view = build_proposal_view(_member(1, "A"), _member(2, "B"), guild_id=1)
+    accept = next(b for b in view.walk_children()
+                  if isinstance(b, discord.ui.Button) and b.label == "Принять")
+
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(id=999),
+        response=SimpleNamespace(
+            send_message=AsyncMock(), edit_message=AsyncMock(),
+            is_done=lambda: False,
+        ),
+        guild_id=1,
+    )
+    await accept.callback(interaction)
+    interaction.response.send_message.assert_awaited_once()
+    assert interaction.response.send_message.await_args.kwargs.get("ephemeral") is True
+    interaction.response.edit_message.assert_not_awaited()
+    assert view.state == "pending"
+
+
+@pytest.mark.asyncio
+async def test_proposal_double_click_single_accept(monkeypatch):
+    """Повторное нажатие не создаёт второй брак: state guard + lock."""
+    view = build_proposal_view(_member(1, "A"), _member(2, "B"), guild_id=1)
+    accept = next(b for b in view.walk_children()
+                  if isinstance(b, discord.ui.Button) and b.label == "Принять")
+
+    calls = {"n": 0}
+
+    async def fake_accept(p):
+        calls["n"] += 1
+        await __import__("asyncio").sleep(0)
+        return True
+
+    monkeypatch.setattr(
+        "services.social.proposal._accept", fake_accept)
+
+    async def _true():
+        return True
+
+    view._pending_valid = _true
+
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(id=2),
+        response=SimpleNamespace(
+            send_message=AsyncMock(), edit_message=AsyncMock(),
+            is_done=lambda: False,
+        ),
+        guild_id=1, channel=None, client=None,
+    )
+    await accept.callback(interaction)
+    await accept.callback(interaction)  # повторный клик
+    assert calls["n"] == 1
+    assert view.state == "accepted"
+
+
+# ---------------------------------------------------------------------------
+# Divorce
+# ---------------------------------------------------------------------------
+
+
+def test_divorce_confirm_has_buttons():
+    view = build_divorce_view(_member(1, "A"), 2)
+    labels = [b["label"] for b in _buttons(view)]
+    assert labels == ["Подтвердить развод", "Отмена"]
+    assert "<@2>" in _all_texts(view)
+
+
+def test_divorce_final_states_no_buttons():
+    for state in ("done", "cancelled", "changed"):
+        view = build_divorce_view(_member(1, "A"), 2, state=state)
+        assert _buttons(view) == []
+
+
+@pytest.mark.asyncio
+async def test_divorce_confirm_calls_try_divorce(monkeypatch):
+    view = build_divorce_view(_member(1, "A"), 2)
+    confirm = next(b for b in view.walk_children()
+                   if isinstance(b, discord.ui.Button)
+                   and b.label == "Подтвердить развод")
+
+    store = SimpleNamespace(try_divorce=AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        "services.social.divorce.player_stats_store", store)
+
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(id=1),
+        guild_id=1,
+        response=SimpleNamespace(
+            send_message=AsyncMock(), edit_message=AsyncMock(),
+            is_done=lambda: False,
+        ),
+    )
+    await confirm.callback(interaction)
+    store.try_divorce.assert_awaited_once_with(1, 1, 2)
+    assert view.state == "done"
+
+
+@pytest.mark.asyncio
+async def test_divorce_stale_state_reports_changed(monkeypatch):
+    """Если состояние уже изменилось — честный 'changed', не успех."""
+    view = build_divorce_view(_member(1, "A"), 2)
+    confirm = next(b for b in view.walk_children()
+                   if isinstance(b, discord.ui.Button)
+                   and b.label == "Подтвердить развод")
+
+    store = SimpleNamespace(try_divorce=AsyncMock(return_value=False))
+    monkeypatch.setattr(
+        "services.social.divorce.player_stats_store", store)
+
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(id=1),
+        guild_id=1,
+        response=SimpleNamespace(
+            send_message=AsyncMock(), edit_message=AsyncMock(),
+            is_done=lambda: False,
+        ),
+    )
+    await confirm.callback(interaction)
+    assert view.state == "changed"
+
+
+@pytest.mark.asyncio
+async def test_divorce_foreign_user_cannot_confirm():
+    view = build_divorce_view(_member(1, "A"), 2)
+    confirm = next(b for b in view.walk_children()
+                   if isinstance(b, discord.ui.Button)
+                   and b.label == "Подтвердить развод")
+    interaction = SimpleNamespace(
+        user=SimpleNamespace(id=999),
+        response=SimpleNamespace(
+            send_message=AsyncMock(), edit_message=AsyncMock(),
+            is_done=lambda: False,
+        ),
+    )
+    await confirm.callback(interaction)
+    assert view.state == "confirm"
+
+
+# ---------------------------------------------------------------------------
+# Congrats / Marriages
+# ---------------------------------------------------------------------------
 
 
 def test_congrats_view():
     view = build_congrats_view(_member(7, "Именинник"))
-    comps = _components(view)
-    texts = "\n".join(c.get("content", "") for c in comps if c["type"] == 10)
-    assert "С днём рождения, <@7>!" in texts
-    assert any("attachment://birthday_congrats.png" in str(c) for c in comps)
+    joined = _all_texts(view)
+    assert "С днём рождения" in joined
+    assert "<@7>" in joined
 
 
 def test_marriages_empty():
     view = build_marriages_view([], invoker_id=1, guild_id=1)
-    texts = "\n".join(c.get("content", "") for c in _components(view) if c["type"] == 10)
-    assert "нет действующих союзов" in texts
-    assert any("attachment://marriages.png" in str(c) for c in _components(view))
+    assert "нет действующих союзов" in _all_texts(view)
 
 
 def test_marriages_list_and_pagination():
@@ -103,18 +300,14 @@ def test_marriages_list_and_pagination():
         for i in range(10)
     ]
     view = build_marriages_view(entries, invoker_id=1, guild_id=1)
-    comps = _components(view)
-    texts = "\n".join(c.get("content", "") for c in comps if c["type"] == 10)
-    assert "Всего действующих браков: 10" in texts
-    assert "стр. 1/2" in texts
-    assert "01 · <@0> & <@100>" in texts
-    # 5 на страницу — 6-й и далее на второй
-    assert "<@5>" not in texts
-    rows = [c for c in comps if c["type"] == 1]
-    assert len(rows) == 1
-    labels = [b["label"] for b in rows[0]["components"]]
+    joined = _all_texts(view)
+    assert "Всего действующих браков:** 10" in joined
+    assert "стр. 1/2" in joined
+    assert "01 · <@0>" in joined and "<@100>" in joined
+    assert "<@5>" not in joined
+    labels = [b["label"] for b in _buttons(view)]
     assert labels == ["Назад", "Далее"]
-    disabled = [b["disabled"] for b in rows[0]["components"]]
+    disabled = [b["disabled"] for b in _buttons(view)]
     assert disabled == [True, False]
 
 
@@ -127,7 +320,7 @@ def _marriages_entries(n: int = 10):
     ]
 
 
-def _find_nav_button(view, label: str):
+def _find_button(view, label: str):
     for child in view.walk_children():
         if isinstance(child, discord.ui.Button) and child.label == label:
             return child
@@ -144,33 +337,25 @@ def _interaction(user_id: int):
 
 
 @pytest.mark.asyncio
-async def test_marriages_next_page_sends_banner_file():
-    """Регрессия: edit страницы обязан пересылать discord.File баннера —
-    иначе Discord отвечает 50035 «attachment not found»."""
+async def test_marriages_next_page():
     view = build_marriages_view(_marriages_entries(), invoker_id=1, guild_id=1)
-    next_btn = _find_nav_button(view, "Далее")
+    next_btn = _find_button(view, "Далее")
 
     interaction = _interaction(1)
     await next_btn.callback(interaction)
 
     interaction.response.edit_message.assert_awaited_once()
     kwargs = interaction.response.edit_message.await_args.kwargs
-    # Новый LayoutView с кнопками пагинации на месте
     new_view = kwargs["view"]
     assert isinstance(new_view, discord.ui.LayoutView)
-    assert _find_nav_button(new_view, "Назад") is not None
-    assert _find_nav_button(new_view, "Далее") is not None
-    # И баннер переслан файлом, а не ссылкой на старые attachments
-    files = kwargs["attachments"]
-    assert len(files) == 1
-    assert isinstance(files[0], discord.File)
-    assert files[0].filename == "marriages.png"
+    assert _find_button(new_view, "Назад") is not None
+    assert _find_button(new_view, "Далее") is not None
+    # баннеров больше нет — вложений не требуется
+    assert "attachments" not in kwargs
 
 
 @pytest.mark.asyncio
 async def test_marriages_pages_and_bounds():
-    """Стр.1 -> Далее -> стр.2 -> Назад -> стр.1; выход за границы
-    клампится _build_view (page=max(0, min(page, total-1)))."""
     view = build_marriages_view(_marriages_entries(), invoker_id=1, guild_id=1)
 
     async def go(page: int):
@@ -188,18 +373,15 @@ async def test_marriages_pages_and_bounds():
 
     v2 = await go(1)
     assert "стр. 2/2" in page_label(v2)
-    # На последней странице «Далее» disabled, «Назад» активна
-    assert _find_nav_button(v2, "Далее").disabled is True
-    assert _find_nav_button(v2, "Назад").disabled is False
+    assert _find_button(v2, "Далее").disabled is True
+    assert _find_button(v2, "Назад").disabled is False
 
-    # Возврат на первую
     interaction = _interaction(1)
-    await _find_nav_button(v2, "Назад").callback(interaction)
+    await _find_button(v2, "Назад").callback(interaction)
     v1 = interaction.response.edit_message.await_args.kwargs["view"]
     assert "стр. 1/2" in page_label(v1)
-    assert _find_nav_button(v1, "Назад").disabled is True
+    assert _find_button(v1, "Назад").disabled is True
 
-    # За границами — кламп к валидной странице, без ошибок
     assert "стр. 2/2" in page_label(await go(99))
     assert "стр. 1/2" in page_label(await go(-5))
 
@@ -207,7 +389,7 @@ async def test_marriages_pages_and_bounds():
 @pytest.mark.asyncio
 async def test_marriages_foreign_user_cannot_page():
     view = build_marriages_view(_marriages_entries(), invoker_id=1, guild_id=1)
-    next_btn = _find_nav_button(view, "Далее")
+    next_btn = _find_button(view, "Далее")
 
     interaction = _interaction(999)
     await next_btn.callback(interaction)

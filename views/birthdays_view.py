@@ -22,12 +22,24 @@ def days_until_birthday(birthday: str, today: date | None = None) -> int | None:
     except (ValueError, AttributeError):
         return None
     today = today or astana_today()
-    try:
-        this_year = date(today.year, month, day)
-    except ValueError:
+    this_year = _birthday_date(today.year, month, day)
+    if this_year is None:
         return None
-    nxt = this_year if this_year >= today else date(today.year + 1, month, day)
+    nxt_year = today.year + 1 if this_year < today else today.year
+    nxt = _birthday_date(nxt_year, month, day)
+    if nxt is None:
+        return None
     return (nxt - today).days
+
+
+def _birthday_date(year: int, month: int, day: int) -> date | None:
+    """Дата ДР в конкретном году; 29.02 в невисокосный год -> 28.02."""
+    try:
+        return date(year, month, day)
+    except ValueError:
+        if month == 2 and day == 29:
+            return date(year, 2, 28)
+        return None
 
 
 async def collect_entries(guild: discord.Guild) -> list[dict]:
