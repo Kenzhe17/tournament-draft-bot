@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import asyncpg
+
 from storage.db import get_pool
 from storage import admin_config_store
 from storage.user_balance_store import user_balance_store, _max_balance
@@ -232,47 +234,53 @@ async def start_paid_session(
     debit_op = f"mgdebit:{session_id}"
     deadline = _deadline_for(game_id)
     pool = await get_pool()
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            dup = await conn.fetchrow(
-                """
-                SELECT session_id FROM minigame_sessions
-                WHERE guild_id=$1 AND player1_id=$2 AND game_id=$3
-                  AND status='active'
-                """,
-                guild_id, user_id, game_id,
-            )
-            if dup:
-                return SessionStart(ok=False, error="already_active")
+    try:
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                dup = await conn.fetchrow(
+                    """
+                    SELECT session_id FROM minigame_sessions
+                    WHERE guild_id=$1 AND player1_id=$2 AND game_id=$3
+                      AND status='active'
+                    """,
+                    guild_id, user_id, game_id,
+                )
+                if dup:
+                    return SessionStart(ok=False, error="already_active")
 
-            await user_balance_store._ensure_row(conn, guild_id, user_id)
-            bal = await conn.fetchrow(
-                "SELECT balance FROM user_balance"
-                " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
-                guild_id, user_id,
-            )
-            balance = await user_balance_store._apply_decay(
-                conn, guild_id, user_id, bal["balance"]
-            )
-            if balance < bet:
-                return SessionStart(ok=False, error="insufficient")
-            await conn.execute(
-                "UPDATE user_balance SET balance=$1"
-                " WHERE guild_id=$2 AND user_id=$3",
-                balance - bet, guild_id, user_id,
-            )
-            await conn.execute(
-                """
-                INSERT INTO minigame_sessions
-                (session_id, game_id, guild_id, player1_id, player1_bet,
-                 status, created_at, debit_op_id, state, deadline,
-                 channel_id, message_id)
-                VALUES ($1,$2,$3,$4,$5,'active',now(),$6,$7::jsonb,$8,$9,$10)
-                """,
-                session_id, game_id, guild_id, user_id, bet, debit_op,
-                json.dumps(state) if state is not None else None,
-                deadline, channel_id, message_id,
-            )
+                await user_balance_store._ensure_row(conn, guild_id, user_id)
+                bal = await conn.fetchrow(
+                    "SELECT balance FROM user_balance"
+                    " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
+                    guild_id, user_id,
+                )
+                balance = await user_balance_store._apply_decay(
+                    conn, guild_id, user_id, bal["balance"]
+                )
+                if balance < bet:
+                    return SessionStart(ok=False, error="insufficient")
+                await conn.execute(
+                    "UPDATE user_balance SET balance=$1"
+                    " WHERE guild_id=$2 AND user_id=$3",
+                    balance - bet, guild_id, user_id,
+                )
+                await conn.execute(
+                    """
+                    INSERT INTO minigame_sessions
+                    (session_id, game_id, guild_id, player1_id, player1_bet,
+                     status, created_at, debit_op_id, state, deadline,
+                     channel_id, message_id)
+                    VALUES ($1,$2,$3,$4,$5,'active',now(),$6,$7::jsonb,$8,$9,$10)
+                    """,
+                    session_id, game_id, guild_id, user_id, bet, debit_op,
+                    json.dumps(state) if state is not None else None,
+                    deadline, channel_id, message_id,
+                )
+    except asyncpg.UniqueViolationError:
+        # Гонка duplicate start: partial unique index сработал раньше
+        # dup-check (READ COMMITTED не видит незакоммиченную вставку).
+        # Транзакция откачена — списания нет.
+        return SessionStart(ok=False, error="already_active")
     return SessionStart(ok=True, session_id=session_id)
 
 
@@ -765,9 +773,21 @@ async def apply_action(
                 raise RuntimeError(
                     f"action CAS failed for session {session_id}")
 
+            ended_reason = None
+            if terminal is not None:
+                credited = await _settle_in_tx(
+                    conn, dict(sess), result=terminal["result"],
+                    credit_amount=int(terminal.get("credit_amount") or 0),
+                    reason=t_reason,
+                )
+                ended_reason = t_reason
+
+            # Action row stores the FACTUAL credited amount so replays
+            # and audits see the real settlement (MAX_BALANCE-capped).
             stored_payload = {
                 "action_result": action_result,
-                "terminal": terminal,
+                "terminal": ({**terminal, "credited": credited}
+                             if terminal is not None else None),
                 "state_version": new_ver,
             }
             await conn.execute(
@@ -779,15 +799,6 @@ async def apply_action(
                 session_id, action_id, guild_id, user_id,
                 json.dumps(stored_payload),
             )
-
-            ended_reason = None
-            if terminal is not None:
-                credited = await _settle_in_tx(
-                    conn, dict(sess), result=terminal["result"],
-                    credit_amount=int(terminal.get("credit_amount") or 0),
-                    reason=t_reason,
-                )
-                ended_reason = t_reason
 
             return ActionOutcome(
                 ok=True, replayed=False,
@@ -840,6 +851,7 @@ async def claim_orphan(
                 deadline=now() + make_interval(secs => $3)
             WHERE session_id=$1 AND status='active'
               AND state_version=$4
+              AND deadline < now()
             RETURNING state_version
             """,
             session_id, json.dumps(new_state), claim_seconds,
@@ -849,12 +861,15 @@ async def claim_orphan(
 
 
 async def technical_refund(
-    session_id: str, *, reason: str,
+    session_id: str, *, reason: str, actor_id: int = 0,
+    expected_guild_id: Optional[int] = None,
 ) -> Optional[int]:
     """Audited technical refund for verified system failures / owner
     abort. Works on committed sessions too — this is THE explicit
-    escape hatch, idempotent via the same settle op id. Returns
-    credited amount or None (already settled/missing)."""
+    escape hatch, idempotent via the same settle op id. Writes a
+    durable admin_audit_log row (actor/guild/reason/amount/op id)
+    in the SAME transaction. Returns credited amount or None
+    (already settled/missing/wrong guild)."""
     await _ensure_schema_once()
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -865,6 +880,9 @@ async def technical_refund(
                 session_id,
             )
             if not sess or sess["status"] != "active":
+                return None
+            if expected_guild_id is not None \
+                    and int(sess["guild_id"]) != int(expected_guild_id):
                 return None
             credited = await _credit_once(
                 conn, guild_id=sess["guild_id"],
@@ -887,4 +905,153 @@ async def technical_refund(
             if upd is None:
                 raise RuntimeError(
                     f"technical refund CAS failed for {session_id}")
+            await conn.execute(
+                """
+                INSERT INTO admin_audit_log
+                    (guild_id, actor_id, action, object_type, object_id,
+                     new_value, result, correlation_id)
+                VALUES ($1,$2,'game.technical_refund','minigame_session',$3,
+                        $4::jsonb,'success',$5)
+                """,
+                sess["guild_id"], actor_id, session_id,
+                json.dumps({
+                    "reason": reason,
+                    "amount": credited,
+                    "bet": int(sess["player1_bet"] or 0),
+                    "op_id": f"mgsettle:{session_id}",
+                    "game_id": sess["game_id"],
+                    "user_id": sess["player1_id"],
+                }),
+                uuid.uuid4().hex[:16],
+            )
             return credited
+
+
+# ---------------------------------------------------------------------------
+# Lifecycle fencing + unknown-commit reconciliation (rev.4)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class LifecycleResult:
+    settled: bool
+    refunded: bool = False
+    credited: int = 0
+    ended_reason: Optional[str] = None
+    error: Optional[str] = None  # not_found|not_active|stale_view|not_expired
+
+
+async def lifecycle_settle(
+    session_id: str, *, kind: str,
+    expected_gen: Optional[int] = None,
+) -> LifecycleResult:
+    """Единый lifecycle-settlement для timeout/cancel/surrender —
+    session row FOR UPDATE, gen-fencing, durable-deadline check,
+    различение uncommitted-refund vs committed-surrender АТОМАРНО
+    в одной транзакции. Единый settle op-id mgsettle:{session}.
+
+    kind:
+      "cancel"   — uncommitted -> полный refund; committed -> surrender
+      "surrender"— всегда поражение (ставка не возвращается)
+      "timeout"  — только когда durable deadline реально наступил:
+                   uncommitted -> refund, committed -> forfeit.
+                   До deadline — ничего не списывается.
+    """
+    if kind not in {"cancel", "surrender", "timeout"}:
+        raise ValueError(f"bad lifecycle kind: {kind}")
+    await _ensure_schema_once()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            sess = await conn.fetchrow(
+                "SELECT * FROM minigame_sessions"
+                " WHERE session_id=$1 FOR UPDATE",
+                session_id,
+            )
+            if not sess:
+                return LifecycleResult(False, error="not_found")
+            if sess["status"] != "active":
+                return LifecycleResult(
+                    False, error="not_active",
+                    ended_reason=sess["ended_reason"])
+            if expected_gen is not None:
+                st = _parse_state(sess["state"])
+                if st.get("_gen") != expected_gen:
+                    # Stale View не может завершить восстановленную
+                    # сессию.
+                    return LifecycleResult(False, error="stale_view")
+
+            now = datetime.now(timezone.utc)
+            uncommitted = sess["committed_at"] is None
+
+            if kind == "timeout":
+                # Durable deadline — авторитетный expiry: ни refund,
+                # ни forfeit до его наступления.
+                dl = sess["deadline"]
+                expired = (
+                    (dl is not None and now >= dl)
+                    or (dl is None and sess["created_at"] is not None
+                        and now >= sess["created_at"]
+                        + timedelta(minutes=10))
+                )
+                if not expired:
+                    return LifecycleResult(False, error="not_expired")
+
+            if uncommitted and kind in {"cancel", "timeout"}:
+                # Pre-commitment: атомарный полный возврат.
+                credited = await _credit_once(
+                    conn, guild_id=sess["guild_id"],
+                    user_id=sess["player1_id"],
+                    amount=int(sess["player1_bet"] or 0),
+                    op_id=f"mgsettle:{session_id}",
+                )
+                reason = ("cancel_refund" if kind == "cancel"
+                          else "timeout_refund")
+                upd = await conn.fetchrow(
+                    """
+                    UPDATE minigame_sessions
+                    SET status='completed', completed_at=now(),
+                        ended_reason=$2, settled_amount=$3,
+                        settle_op_id=$4, payout_processed=TRUE
+                    WHERE session_id=$1 AND status='active'
+                    RETURNING session_id
+                    """,
+                    session_id, reason, credited,
+                    f"mgsettle:{session_id}",
+                )
+                if upd is None:
+                    raise RuntimeError(
+                        f"lifecycle refund CAS failed for {session_id}")
+                return LifecycleResult(
+                    True, refunded=True, credited=credited,
+                    ended_reason=reason)
+
+            # Committed surrender / committed cancel->surrender /
+            # committed timeout forfeit — всегда поражение.
+            result = "timeout" if kind == "timeout" else "surrendered"
+            reason = ("timeout" if kind == "timeout"
+                      else "surrender" if kind == "surrender"
+                      else "surrender")
+            credited = await _settle_in_tx(
+                conn, dict(sess), result=result, credit_amount=0,
+                reason=reason,
+            )
+            return LifecycleResult(
+                True, credited=credited, ended_reason=reason)
+
+
+async def peek_action(session_id: str, action_id: str) -> Optional[dict]:
+    """Read-only lookup of a recorded action — used to reconcile an
+    UNKNOWN commit outcome: if the row exists, the action DID commit
+    and its stored result is authoritative (no new RNG, no extra
+    attempt). Returns the stored payload or None. Raises on DB
+    failure — caller must treat that as 'status unknown'."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT result FROM minigame_actions"
+            " WHERE session_id=$1 AND action_id=$2",
+            session_id, action_id,
+        )
+    if not row:
+        return None
+    return _parse_state(row["result"])

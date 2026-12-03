@@ -10,6 +10,7 @@ duplicate start, идемпотентность, restart recovery, kill-switch.
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -518,6 +519,7 @@ async def test_gen_fencing_stale_view_rejected(pg_pool):
     res = await _start_guess(pg_pool, bet=100)
     sess = await game_sessions.get_session(res.session_id)
     st = dict(sess["state"]); st["_gen"] = int(st.get("_gen", 0)) + 1
+    await _expire(pg_pool, res.session_id)
     new_ver = await game_sessions.claim_orphan(
         res.session_id,
         expected_state_version=int(sess["state_version"] or 0),
@@ -541,6 +543,7 @@ async def test_claim_orphan_cas_and_no_state_overwrite(pg_pool):
         compute=_guess_compute(10))
     sess = await game_sessions.get_session(res.session_id)
     v = int(sess["state_version"])
+    await _expire(pg_pool, res.session_id)
     bad = await game_sessions.claim_orphan(
         res.session_id, expected_state_version=v - 1,
         new_state={**sess["state"], "_gen": 99}, claim_seconds=100)
@@ -668,3 +671,254 @@ async def test_recovery_coordless_backoff_via_extend(pg_pool):
     assert await game_sessions.extend_deadline(res.session_id, 600)
     expired = await game_sessions.expired_active_sessions()
     assert res.session_id not in {r["session_id"] for r in expired}
+
+
+# ---------------------------------------------------------------------------
+# rev.4: lifecycle fencing, reconcile, audit
+# ---------------------------------------------------------------------------
+
+async def _expire(pool, session_id, seconds_ago=1):
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE minigame_sessions SET deadline = now() - interval '1 second'"
+            " WHERE session_id=$1", session_id)
+
+
+@pytest.mark.asyncio
+async def test_lifecycle_timeout_before_deadline_rejected(pg_pool):
+    """Тайм-аут до durable deadline не может списать ставку."""
+    res = await _start_guess(pg_pool, bet=100)
+    out = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert not out.settled and out.error == "not_expired"
+    assert await _balance(pg_pool, U) == 4900
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_lifecycle_timeout_uncommitted_refund(pg_pool):
+    res = await _start_guess(pg_pool, bet=300)
+    await _expire(pg_pool, res.session_id)
+    out = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert out.settled and out.refunded and out.credited == 300
+    assert out.ended_reason == "timeout_refund"
+    assert await _balance(pg_pool, U) == 5000
+
+
+@pytest.mark.asyncio
+async def test_lifecycle_timeout_committed_forfeit(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    await game_sessions.apply_action(
+        res.session_id, action_id="lc1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    await _expire(pg_pool, res.session_id)
+    out = await game_sessions.lifecycle_settle(
+        res.session_id, kind="timeout")
+    assert out.settled and not out.refunded
+    assert out.ended_reason == "timeout"
+    assert await _balance(pg_pool, U) == 4900
+
+
+@pytest.mark.asyncio
+async def test_stale_gen_lifecycle_timeout_and_cancel(pg_pool):
+    """Stale View после recovery не может завершить сессию —
+    ни timeout, ни cancel."""
+    res = await _start_guess(pg_pool, bet=100)
+    await game_sessions.apply_action(
+        res.session_id, action_id="sg1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    sess = await game_sessions.get_session(res.session_id)
+    st = dict(sess["state"]); st["_gen"] = int(st.get("_gen", 0)) + 1
+    await _expire(pg_pool, res.session_id)
+    await game_sessions.claim_orphan(
+        res.session_id,
+        expected_state_version=int(sess["state_version"]),
+        new_state=st, claim_seconds=240)
+    for kind in ("timeout", "cancel", "surrender"):
+        out = await game_sessions.lifecycle_settle(
+            res.session_id, kind=kind, expected_gen=0)
+        assert not out.settled and out.error == "stale_view", kind
+    assert await _balance(pg_pool, U) == 4900
+    sess2 = await game_sessions.get_session(res.session_id)
+    assert sess2["status"] == "active"
+    # Новый gen работает.
+    ok = await game_sessions.lifecycle_settle(
+        res.session_id, kind="cancel", expected_gen=1)
+    assert ok.settled and not ok.refunded  # committed -> surrender
+    assert await _balance(pg_pool, U) == 4900
+
+
+@pytest.mark.asyncio
+async def test_lifecycle_cancel_atomic_both_ways(pg_pool):
+    """cancel: uncommitted -> refund, committed -> surrender —
+    атомарно, без промежуточного состояния."""
+    r1 = await _start_guess(pg_pool, bet=200)
+    c1 = await game_sessions.lifecycle_settle(
+        r1.session_id, kind="cancel")
+    assert c1.settled and c1.refunded and c1.credited == 200
+    assert await _balance(pg_pool, U) == 5000
+
+    r2 = await _start_guess(pg_pool, bet=200, user=U2)
+    await game_sessions.apply_action(
+        r2.session_id, action_id="cb1", guild_id=G, user_id=U2,
+        compute=_guess_compute(10))
+    c2 = await game_sessions.lifecycle_settle(
+        r2.session_id, kind="cancel")
+    assert c2.settled and not c2.refunded
+    assert c2.ended_reason == "surrender"
+    assert await _balance(pg_pool, U2) == 4800
+
+
+@pytest.mark.asyncio
+async def test_concurrent_duplicate_start(pg_pool):
+    """Параллельные start на реальных connections: ровно один ok,
+    остальные already_active — без необработанного UniqueViolation."""
+    await _set_balance(pg_pool, U, 5000)
+    barrier = asyncio.Event()
+
+    async def fire():
+        await barrier.wait()
+        return await game_sessions.start_paid_session(
+            guild_id=G, user_id=U, game_id="guess_number", bet=100,
+            state=dict(_GUESS_STATE))
+
+    tasks = [asyncio.create_task(fire()) for _ in range(6)]
+    barrier.set()
+    results = await asyncio.gather(*tasks)
+    oks = [r for r in results if r.ok]
+    assert len(oks) == 1
+    assert all((not r.ok and r.error == "already_active")
+               for r in results if not r.ok)
+    assert await _balance(pg_pool, U) == 4900
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT count(*) FROM minigame_sessions"
+            " WHERE player1_id=$1 AND status='active'", U)
+    assert n == 1
+
+
+@pytest.mark.asyncio
+async def test_claim_orphan_requires_expired_deadline(pg_pool):
+    """Recovery claim не захватывает сессию с продлённым deadline —
+    даже с правильным state_version."""
+    res = await _start_guess(pg_pool, bet=100)
+    sess = await game_sessions.get_session(res.session_id)
+    st = dict(sess["state"]); st["_gen"] = 1
+    # deadline в будущем (только что создана) -> claim must fail.
+    new_ver = await game_sessions.claim_orphan(
+        res.session_id,
+        expected_state_version=int(sess["state_version"]),
+        new_state=st, claim_seconds=240)
+    assert new_ver is None
+    # После реального истечения — claim проходит.
+    await _expire(pg_pool, res.session_id)
+    new_ver = await game_sessions.claim_orphan(
+        res.session_id,
+        expected_state_version=int(sess["state_version"]),
+        new_state=st, claim_seconds=240)
+    assert new_ver is not None
+
+
+@pytest.mark.asyncio
+async def test_technical_refund_durable_audit(pg_pool):
+    res = await _start_guess(pg_pool, bet=200)
+    await game_sessions.apply_action(
+        res.session_id, action_id="ta1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    credited = await game_sessions.technical_refund(
+        res.session_id, reason="owner_abort", actor_id=999,
+        expected_guild_id=G)
+    assert credited == 200
+    async with pg_pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM admin_audit_log"
+            " WHERE action='game.technical_refund'"
+            " AND object_id=$1", res.session_id)
+    assert row is not None
+    assert int(row["actor_id"]) == 999
+    assert int(row["guild_id"]) == G
+    nv = row["new_value"]
+    if isinstance(nv, str):
+        nv = json.loads(nv)
+    assert nv["op_id"] == f"mgsettle:{res.session_id}"
+    assert nv["amount"] == 200 and nv["reason"] == "owner_abort"
+    # Wrong guild -> reject.
+    res2 = await _start_guess(pg_pool, bet=100, user=U2)
+    assert await game_sessions.technical_refund(
+        res2.session_id, reason="x", expected_guild_id=12345) is None
+    assert await game_sessions.get_session(res2.session_id) is not None
+
+
+@pytest.mark.asyncio
+async def test_replay_returns_actual_credited_capped(pg_pool, monkeypatch):
+    """MAX_BALANCE cap: replay возвращает ФАКТИЧЕСКИЙ credited."""
+    import storage.user_balance_store as ubs
+    monkeypatch.setattr(
+        ubs.decay_tracker, "should_apply_decay",
+        lambda *a, **k: False)
+    await _set_balance(pg_pool, U, 100000)
+    res = await game_sessions.start_paid_session(
+        guild_id=G, user_id=U, game_id="guess_number", bet=100,
+        state=dict(_GUESS_STATE))
+    out = await game_sessions.apply_action(
+        res.session_id, action_id="cap1", guild_id=G, user_id=U,
+        compute=_guess_compute(42))
+    # 99900 + 250 -> cap 100000 => credited = 100
+    assert out.terminal["credited"] == 100
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["settled_amount"] == 100
+    rep = await game_sessions.apply_action(
+        res.session_id, action_id="cap1", guild_id=G, user_id=U,
+        compute=_guess_compute(43))
+    assert rep.replayed and rep.terminal["credited"] == 100
+    assert await _balance(pg_pool, U) == 100000
+
+
+@pytest.mark.asyncio
+async def test_peek_action_reconcile(pg_pool):
+    res = await _start_guess(pg_pool, bet=100)
+    assert await game_sessions.peek_action(res.session_id, "nope") is None
+    await game_sessions.apply_action(
+        res.session_id, action_id="pk1", guild_id=G, user_id=U,
+        compute=_guess_compute(10))
+    stored = await game_sessions.peek_action(res.session_id, "pk1")
+    assert stored is not None
+    assert stored["action_result"]["kind"] == "hint"
+    assert stored["state_version"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_timeout_vs_action_deterministic(pg_pool):
+    """Valid winning action vs expired timeout — обе стороны
+    детерминированы durable deadline."""
+    # deadline в будущем: action выигрывает, timeout -> not_expired.
+    res = await _start_guess(pg_pool, bet=100)
+    out, t = await asyncio.gather(
+        game_sessions.apply_action(
+            res.session_id, action_id="dt1", guild_id=G, user_id=U,
+            compute=_guess_compute(42)),
+        game_sessions.lifecycle_settle(res.session_id, kind="timeout"),
+    )
+    assert out.ok and out.terminal["result"] == "won"
+    # timeout либо увидел свежий deadline (not_expired), либо
+    # уже завершённую сессию (not_active) — в обоих случаях
+    # ставка не списана.
+    assert not t.settled and t.error in ("not_expired", "not_active")
+    assert await _balance(pg_pool, U) == 5150
+
+    # deadline в прошлом: action -> expired, committed timeout -> forfeit.
+    res2 = await _start_guess(pg_pool, bet=100, user=U2)
+    await game_sessions.apply_action(
+        res2.session_id, action_id="dt2c", guild_id=G, user_id=U2,
+        compute=_guess_compute(10))
+    await _expire(pg_pool, res2.session_id)
+    out2 = await game_sessions.apply_action(
+        res2.session_id, action_id="dt2", guild_id=G, user_id=U2,
+        compute=_guess_compute(42))
+    assert not out2.ok and out2.error == "expired"
+    t2 = await game_sessions.lifecycle_settle(
+        res2.session_id, kind="timeout")
+    assert t2.settled and t2.ended_reason == "timeout"
+    assert await _balance(pg_pool, U2) == 4900

@@ -127,9 +127,23 @@ class GameControlCog(commands.Cog):
                 "Только владелец бота.", ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none())
             return
+        # Guild context: сессия должна принадлежать этой гильдии.
+        try:
+            sess = await game_sessions.get_session(session_id)
+        except Exception as e:
+            logger.error(f"game_abort lookup failed: {e}")
+            sess = None
+        if not sess or int(sess.get("guild_id") or 0) != int(
+                interaction.guild_id or 0):
+            await interaction.response.send_message(
+                "Сессия не найдена в этой гильдии.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
         try:
             credited = await game_sessions.technical_refund(
-                session_id, reason="owner_abort")
+                session_id, reason="owner_abort",
+                actor_id=interaction.user.id,
+                expected_guild_id=interaction.guild_id)
         except Exception as e:
             logger.error(f"game_abort failed for {session_id}: {e}")
             await interaction.response.send_message(

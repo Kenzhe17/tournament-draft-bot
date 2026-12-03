@@ -98,19 +98,19 @@ class HighLowView(discord.ui.View):
         self.game_over = True  # до settle — защита от двойного расчёта
         if self.session_id:
             try:
-                # До commitment (фаза awaiting_start) — идемпотентный
-                # возврат; после — тайм-аут = поражение.
-                refunded = await game_sessions.refund_if_uncommitted(
-                    self.session_id)
-                settled = None
-                if refunded is None:
-                    settled = await game_sessions.finish_session(
-                        self.session_id, result="timeout", reason="timeout"
-                    )
-                if refunded is not None or settled is not None:
+                # Lifecycle-fenced settle: gen-check, durable deadline
+                # под FOR UPDATE; pre-commit refund не = поражение.
+                res = await game_sessions.lifecycle_settle(
+                    self.session_id, kind="timeout",
+                    expected_gen=self._gen,
+                )
+                if res.settled and not res.refunded:
                     from services.game_stats import record_game
                     await record_game(self.guild_id, "high_low", self.bet, 0)
-                logger.info(f"HighLow timeout: session {self.session_id} settled")
+                logger.info(
+                    f"HighLow timeout: session {self.session_id} "
+                    f"settled={res.settled} refunded={res.refunded} "
+                    f"err={res.error}")
             except Exception as e:
                 logger.error(f"HighLow on_timeout settle failed: {e}")
             return
@@ -254,28 +254,39 @@ class HighLowView(discord.ui.View):
                             "round": rnd + 1, "wins": ns["wins"]},
                         "terminal": None}
 
+                action_id = f"hlg:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
                         gv.session_id,
-                        action_id=f"hlg:{interaction.id}",
+                        action_id=action_id,
                         guild_id=gv.guild_id, user_id=gv.user_id,
                         compute=compute,
                         expected_gen=gv._gen,
                         expected_state_version=gv._state_version,
                     )
                 except Exception as e:
+                    # Unknown COMMIT outcome — reconcile через
+                    # сохранённый action row, без нового RNG.
                     logger.error(f"HighLow apply_action failed: {e}")
-                    await interaction.followup.send(
-                        "Ошибка сохранения игры. Попробуйте ещё раз.",
-                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                    return
+                    out = await _reconcile_hl_action(
+                        interaction, gv, action_id)
+                    if out is None:
+                        return
                 if not out.ok:
+                    if out.error == "version_conflict":
+                        if await _sync_hl_view_from_db(gv):
+                            await interaction.edit_original_response(
+                                view=compose(gv.create_embed("playing"), gv))
+                        else:
+                            await interaction.followup.send(
+                                "Состояние игры изменилось. Игра будет восстановлена автоматически.",
+                                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                        return
                     msg = {
                         "not_found": "Игра не найдена.",
                         "not_active": "Игра уже завершена.",
                         "expired": "Время на ход истекло.",
                         "stale_view": "Эта карточка устарела — игра продолжена в восстановленной карточке.",
-                        "version_conflict": "Состояние игры изменилось. Обновите карточку.",
                         "forbidden": "Это не ваша игра.",
                         "not_playing": "Игра не в фазе хода.",
                     }.get(out.error, "Не удалось выполнить ход.")
@@ -300,8 +311,9 @@ class HighLowView(discord.ui.View):
                 if kind == "wrong":
                     gv.game_over = True
                     await interaction.followup.send(f"Неправильно! Следующее число: {nxt}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                    from services.game_stats import record_game
-                    await record_game(gv.guild_id, "high_low", gv.bet, 0)
+                    if not out.replayed:
+                        from services.game_stats import record_game
+                        await record_game(gv.guild_id, "high_low", gv.bet, 0)
                     result_embed = gv.create_embed("lost")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(HighLowPlayAgainButton(gv.bet, gv.user_id))
@@ -309,8 +321,9 @@ class HighLowView(discord.ui.View):
                 elif kind == "won":
                     gv.game_over = True
                     await interaction.followup.send(f"Правильно! Финальный приз: {ar.get('prize')}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                    from services.game_stats import record_game
-                    await record_game(gv.guild_id, "high_low", gv.bet, ar.get("prize", 0))
+                    if not out.replayed:
+                        from services.game_stats import record_game
+                        await record_game(gv.guild_id, "high_low", gv.bet, ar.get("prize", 0))
                     result_embed = gv.create_embed("won")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(HighLowPlayAgainButton(gv.bet, gv.user_id))
@@ -403,10 +416,11 @@ class HighLowStartButton(discord.ui.Button):
                         "action_result": {"kind": "started"},
                         "terminal": None}
 
+                action_id = f"hlstart:{interaction.id}"
                 try:
                     out = await game_sessions.apply_action(
                         gv.session_id,
-                        action_id=f"hlstart:{interaction.id}",
+                        action_id=action_id,
                         guild_id=gv.guild_id, user_id=gv.user_id,
                         compute=compute,
                         expected_gen=gv._gen,
@@ -414,17 +428,26 @@ class HighLowStartButton(discord.ui.Button):
                     )
                 except Exception as e:
                     logger.error(f"HighLow start apply_action failed: {e}")
-                    await interaction.followup.send(
-                        "Ошибка сохранения игры. Попробуйте ещё раз.",
-                        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                    return
+                    out = await _reconcile_hl_action(
+                        interaction, gv, action_id)
+                    if out is None:
+                        return
                 if not out.ok:
+                    if out.error == "version_conflict":
+                        if await _sync_hl_view_from_db(gv):
+                            gv.sync_buttons()
+                            await interaction.edit_original_response(
+                                view=compose(gv.create_embed("playing"), gv))
+                        else:
+                            await interaction.followup.send(
+                                "Состояние игры изменилось. Игра будет восстановлена автоматически.",
+                                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                        return
                     msg = {
                         "not_found": "Игра не найдена.",
                         "not_active": "Игра уже завершена.",
                         "expired": "Время на ход истекло.",
                         "stale_view": "Эта карточка устарела — игра продолжена в восстановленной карточке.",
-                        "version_conflict": "Состояние игры изменилось. Обновите карточку.",
                         "forbidden": "Это не ваша игра.",
                         "already_started": "Игра уже начата.",
                     }.get(out.error, "Не удалось начать игру.")
@@ -507,40 +530,33 @@ class HighLowCancelButton(discord.ui.Button):
         self.game_view.game_over = True  # до расчёта — защита от гонки с on_timeout/guess
 
         if self.game_view.session_id:
-            # До первого действия — полный возврат; после — сдача = поражение.
-            # Ошибка БД при refund НЕ превращается в сдачу (P0.4).
-            refund_error = False
+            # Атомарный lifecycle settle: uncommitted -> refund,
+            # committed -> surrender, gen-fencing против stale View.
+            gv = self.game_view
             try:
-                refunded = await game_sessions.refund_if_uncommitted(
-                    self.game_view.session_id
+                res = await game_sessions.lifecycle_settle(
+                    gv.session_id, kind="cancel", expected_gen=gv._gen,
                 )
             except Exception as e:
-                refunded = None
-                refund_error = True
-                logger.error(f"HighLow cancel refund failed: {e}")
-            if refunded is not None:
-                await interaction.response.edit_message( view=text_card("Игра отменена. Ставка возвращена."), allowed_mentions=discord.AllowedMentions.none())
+                res = None
+                logger.error(f"HighLow cancel settle failed: {e}")
+            if res is not None and res.settled:
+                if res.refunded:
+                    await interaction.response.edit_message( view=text_card("Игра отменена. Ставка возвращена."), allowed_mentions=discord.AllowedMentions.none())
+                else:
+                    from services.game_stats import record_game
+                    await record_game(gv.guild_id, "high_low", gv.bet, 0)
+                    await interaction.response.edit_message( view=text_card("Вы сдались. Ставка проиграна."), allowed_mentions=discord.AllowedMentions.none())
                 return
-            if refund_error:
-                await interaction.response.edit_message(
-                    view=text_card("Ошибка обработки. Сессия будет восстановлена автоматически."),
-                    allowed_mentions=discord.AllowedMentions.none())
-                return
-            try:
-                settled = await game_sessions.finish_session(
-                    self.game_view.session_id, result="surrendered", reason="surrender",
-                )
-            except Exception as e:
-                settled = None
-                logger.error(f"HighLow surrender settle failed: {e}")
-            if settled is not None:
-                from services.game_stats import record_game
-                await record_game(self.game_view.guild_id, "high_low", self.game_view.bet, 0)
-                await interaction.response.edit_message( view=text_card("Вы сдались. Ставка проиграна."), allowed_mentions=discord.AllowedMentions.none())
+            err = res.error if res is not None else "error"
+            if err == "not_active":
+                msg = "Игра уже завершена."
+            elif err == "stale_view":
+                msg = "Эта карточка устарела — игра продолжена в восстановленной карточке."
             else:
-                await interaction.response.edit_message(
-                    view=text_card("Ошибка завершения игры. Сессия будет восстановлена автоматически."),
-                    allowed_mentions=discord.AllowedMentions.none())
+                msg = "Ошибка обработки. Сессия будет восстановлена автоматически."
+            await interaction.response.edit_message(
+                view=text_card(msg), allowed_mentions=discord.AllowedMentions.none())
             return
 
         # Legacy-режим без durable-сессии.
@@ -620,6 +636,66 @@ class HighLowPlayAgainButton(discord.ui.Button):
                 await game_sessions.refund_if_uncommitted(start.session_id)
             except Exception as e2:
                 logger.error(f"HighLow post-debit refund failed: {e2}")
+
+
+async def _sync_hl_view_from_db(game_view: "HighLowView") -> bool:
+    """Синхронизация view с authoritative DB state после
+    version_conflict. _gen не трогаем — stale View не воскрешается."""
+    try:
+        sess = await game_sessions.get_session(game_view.session_id)
+    except Exception as e:
+        logger.error(f"HighLow state sync failed: {e}")
+        return False
+    if not sess or sess.get("status") != "active" or not sess.get("state"):
+        return False
+    st = sess["state"]
+    game_view.current_number = int(st.get("current_number", game_view.current_number))
+    game_view.round = int(st.get("round", game_view.round))
+    game_view.wins = int(st.get("wins", game_view.wins))
+    game_view.phase = st.get("phase", game_view.phase)
+    game_view.game_over = bool(st.get("game_over", game_view.game_over))
+    game_view._state_version = int(sess.get("state_version") or 0)
+    game_view._sync_cancel_label()
+    return True
+
+
+async def _reconcile_hl_action(interaction, game_view, action_id):
+    """Unknown COMMIT outcome: перечитать сохранённое действие —
+    без повторного RNG и без лишней попытки."""
+    try:
+        stored = await game_sessions.peek_action(
+            game_view.session_id, action_id)
+    except Exception as e:
+        logger.error(f"HighLow reconcile failed: {e}")
+        await interaction.followup.send(
+            "Не удалось проверить статус хода. Не повторяйте действие — "
+            "сессия будет восстановлена автоматически.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return None
+    if stored is None:
+        await interaction.followup.send(
+            "Ход не был сохранён. Повторите попытку.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return None
+    try:
+        sess = await game_sessions.get_session(game_view.session_id)
+    except Exception:
+        sess = None
+    st = (sess or {}).get("state") or {}
+    game_view.current_number = int(st.get("current_number", game_view.current_number))
+    game_view.round = int(st.get("round", game_view.round))
+    game_view.wins = int(st.get("wins", game_view.wins))
+    game_view.phase = st.get("phase", game_view.phase)
+    game_view.game_over = bool(st.get("game_over", game_view.game_over))
+    game_view._state_version = int(
+        (sess or {}).get("state_version") or stored.get("state_version") or 0)
+    game_view._sync_cancel_label()
+    return game_sessions.ActionOutcome(
+        ok=True, replayed=True,
+        state_version=game_view._state_version, state=st,
+        action_result=stored.get("action_result"),
+        terminal=stored.get("terminal"),
+    )
 
 
 from cogs.groups import games_group, bind_commands
