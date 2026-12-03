@@ -256,6 +256,37 @@ class SellCog(commands.Cog):
                 )
                 return
 
+            # Item reservation contract (Session 14, P0.3): предмет
+            # с активным резервом robbery/… нельзя продать —
+            # иначе два контура отчудят один и тот же предмет.
+            # Fail-open при сбое PG: sell имеет собственный durable
+            # op+recovery, а reservation-таблица — additive.
+            try:
+                from storage.db import get_pool
+                from storage.economy_ledger import ensure_schema
+                pool = await get_pool()
+                async with pool.acquire() as conn:
+                    await ensure_schema(conn)
+                    rrow = await conn.fetchrow(
+                        "SELECT op_id FROM item_reservations "
+                        "WHERE guild_id = $1 AND user_id = $2 "
+                        "AND item_id = $3 "
+                        "AND status IN ('reserved', 'review') "
+                        "LIMIT 1",
+                        int(guild_id), int(interaction.user.id),
+                        item.id,
+                    )
+                if rrow is not None:
+                    await interaction.followup.send(
+                        " Этот предмет сейчас участвует в другой "
+                        "операции — продажа временно недоступна.",
+                        ephemeral=True,
+                    )
+                    return
+            except Exception:  # noqa: BLE001
+                logger.debug("sell: item_reservations check failed",
+                             exc_info=True)
+
             sale_op_id = purchase_ops_store.new_op_id()
             await purchase_ops_store.create(
                 sale_op_id, guild_id, interaction.user.id,

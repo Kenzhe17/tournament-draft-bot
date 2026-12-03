@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+import pytest_asyncio
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -152,53 +153,38 @@ async def test_history_pagination_state_shared_across_edits():
     assert getattr(nxt.view, "source_view", None) is view
 
 
-# ---------------- /robgroup lobby ----------------
+# ---------------- /robgroup lobby (Crime 3.0 engine) ----------------
 
 
-def _make_lobby() -> rob.RobGroupView:
-    view = rob.RobGroupView(
-        guild_id=1, leader_id=1000, victim_id=2000, victim_name="victim"
-    )
-    view.add_item(rob.RobGroupJoinButton(1, view))
-    view.add_item(rob.RobGroupStartButton(1, view))
-    view.add_item(rob.RobGroupCancelButton(1, view))
-    view.message_id = 5550001
-    rob._robgroup_lobbies[view.message_id] = {
-        "leader_id": view.leader_id,
-        "victim_id": view.victim_id,
-        "members": view.members,
-        "start_time": view.start_time,
-    }
-    return view
+def _make_lobby():
+    """Group-сессия engine + lobby view с кнопками Join/Start/Cancel."""
+    session = rob.robbery_engine.create_group(
+        guild_id=1, leader_id=1000, victim_id=2000,
+        victim_name="victim")
+    session.message_id = 5550001
+    view = rob.RobGroupLobbyView(session)
+    embed = rob._robbery_lobby_embed(session)
+    layout = compose(embed, view)
+    rob.robbery_engine.lobbies_by_message[5550001] = session.session_id
+    return session, view, layout
 
 
-@pytest.fixture
-def _rob_env(monkeypatch):
-    """Моки балансов/питомцев для robgroup без БД."""
+@pytest_asyncio.fixture
+async def _rob_env(monkeypatch):
+    """Моки балансов для robgroup без БД (settlement не вызывается —
+    engine.execute мокается в тестах штурма)."""
     monkeypatch.setattr(
         rob.user_balance_store, "get_balance", AsyncMock(return_value=10000)
     )
-    monkeypatch.setattr(
-        rob.user_balance_store, "add_balance", AsyncMock(return_value=10000)
-    )
-    monkeypatch.setattr(
-        rob.user_balance_store, "subtract_balance", AsyncMock(return_value=10000)
-    )
-    monkeypatch.setattr(
-        rob.user_bank_store, "get_bank_balance", AsyncMock(return_value=0)
-    )
-    monkeypatch.setattr(
-        rob.inventory_store, "get_player_inventory", lambda *a, **k: []
-    )
-
-    rob._robgroup_cooldowns.clear()
+    await rob.robbery_engine.cooldowns.clear()
     yield
-    rob._robgroup_lobbies.pop(5550001, None)
-    rob._robgroup_cooldowns.clear()
+    await rob.robbery_engine.cooldowns.clear()
+    rob.robbery_engine.sessions.clear()
+    rob.robbery_engine.lobbies_by_message.clear()
 
 
-async def _join(view_layout, user_id: int):
-    btn = _find_button(view_layout, "Вступить в банду")
+async def _join(layout, user_id: int):
+    btn = _find_button(layout, "Вступить в банду")
     interaction = _interaction(user_id)
     await btn.callback(interaction)
     return interaction
@@ -211,69 +197,60 @@ def _assert_lobby_buttons(layout):
 
 @pytest.mark.asyncio
 async def test_robgroup_join_keeps_all_buttons(_rob_env):
-    view = _make_lobby()
-    embed = await view.build_embed_async()
-    layout = compose(embed, view)
+    session, view, layout = _make_lobby()
     _assert_lobby_buttons(layout)
 
     # Второй игрок вступает
     inter = await _join(layout, 3001)
     inter.response.edit_message.assert_awaited_once()
     layout = inter.response.edit_message.await_args.kwargs["view"]
-    assert 3001 in view.members
+    assert 3001 in session.members
     _assert_lobby_buttons(layout)
 
     # Третий игрок вступает — кнопки снова на месте
     inter = await _join(layout, 3002)
     layout = inter.response.edit_message.await_args.kwargs["view"]
-    assert 3002 in view.members
+    assert 3002 in session.members
     _assert_lobby_buttons(layout)
-    assert len(view.members) == 3
+    assert len(session.members) == 3
 
 
 @pytest.mark.asyncio
 async def test_robgroup_join_limits_and_rules(_rob_env):
-    view = _make_lobby()
-    embed = await view.build_embed_async()
-    layout = compose(embed, view)
+    session, view, layout = _make_lobby()
 
     # Жертва не может вступить
-    inter = await _join(layout, view.victim_id)
+    inter = await _join(layout, session.victim_id)
     inter.response.send_message.assert_awaited_once()
-    assert view.victim_id not in view.members
+    assert session.victim_id not in session.members
 
     # Лимит 6: лидер + 5 joins = 6, седьмой отклоняется
-    layout = compose(embed, view)
+    layout = compose(rob._robbery_lobby_embed(session), view)
     for uid in (3001, 3002, 3003, 3004, 3005):
         inter = await _join(layout, uid)
         layout = inter.response.edit_message.await_args.kwargs["view"]
-    assert len(view.members) == 6
+    assert len(session.members) == 6
 
     inter = await _join(layout, 3006)
     inter.response.send_message.assert_awaited_once()
-    assert 3006 not in view.members
-    assert len(view.members) == 6
+    assert 3006 not in session.members
+    assert len(session.members) == 6
 
     # Повторный join того же игрока — «уже в банде» (новое лобби)
-    view2 = _make_lobby()
-    view2.message_id = 5550002
-    rob._robgroup_lobbies[5550002] = {"leader_id": 1000}
-    try:
-        embed2 = await view2.build_embed_async()
-        layout2 = compose(embed2, view2)
-        await _join(layout2, 3001)
-        inter = await _join(layout2, 3001)
-        inter.response.send_message.assert_awaited_once()
-        assert len(view2.members) == 2
-    finally:
-        rob._robgroup_lobbies.pop(5550002, None)
+    session2, view2, layout2 = _make_lobby()
+    session2.message_id = 5550002
+    rob.robbery_engine.lobbies_by_message[5550002] = \
+        session2.session_id
+    await _join(layout2, 3001)   # join_group добавил 3001 в members
+    inter = await _join(layout2, 3001)
+    inter.response.send_message.assert_awaited_once()
+    assert 3001 in session2.members
+    assert len(session2.members) == 2
 
 
 @pytest.mark.asyncio
 async def test_robgroup_concurrent_joins_respect_limit(_rob_env):
-    view = _make_lobby()
-    embed = await view.build_embed_async()
-    layout = compose(embed, view)
+    session, view, layout = _make_lobby()
 
     async def join(uid):
         btn = _find_button(layout, "Вступить в банду")
@@ -284,7 +261,7 @@ async def test_robgroup_concurrent_joins_respect_limit(_rob_env):
     uids = list(range(3001, 3011))  # 10 претендентов на 5 мест
     results = await asyncio.gather(*(join(uid) for uid in uids))
 
-    assert len(view.members) == 6  # лидер + 5, лимит не превышен
+    assert len(session.members) == 6  # лидер + 5, лимит не превышен
     joined = [uid for uid, r in zip(uids, results)
               if r.response.edit_message.await_count == 1]
     assert len(joined) == 5
@@ -292,77 +269,66 @@ async def test_robgroup_concurrent_joins_respect_limit(_rob_env):
 
 @pytest.mark.asyncio
 async def test_robgroup_start_only_leader_and_once(_rob_env, monkeypatch):
-    view = _make_lobby()
-    embed = await view.build_embed_async()
-    layout = compose(embed, view)
-
+    session, view, layout = _make_lobby()
     await _join(layout, 3001)
-    # Отдельное лобби для сценария штурма
-    view2 = _make_lobby()
-    view2.message_id = 5550003
-    rob._robgroup_lobbies[5550003] = {"leader_id": 1000}
-    try:
-        embed2 = await view2.build_embed_async()
-        layout2 = compose(embed2, view2)
-        inter = await _join(layout2, 3001)
-        layout2 = inter.response.edit_message.await_args.kwargs["view"]
+    layout = compose(rob._robbery_lobby_embed(session), view)
 
-        # Не-лидер не может начать штурм
-        start_btn = _find_button(layout2, "Начать штурм")
-        inter = _interaction(9999)
-        await start_btn.callback(inter)
-        inter.response.send_message.assert_awaited_once()
-        assert view2.finished is False
+    # Не-лидер не может начать штурм
+    start_btn = _find_button(layout, "Начать штурм")
+    inter = _interaction(9999)
+    await start_btn.callback(inter)
+    inter.response.send_message.assert_awaited_once()
+    assert session.status == "lobby"
 
-        # Лидер запускает — результат считается один раз
-        monkeypatch.setattr(rob.random, "random", lambda: 0.99)  # провал ветки
-        start_btn = _find_button(layout2, "Начать штурм")
-        inter = _interaction(view2.leader_id)
-        await start_btn.callback(inter)
-        assert view2.finished is True
-        inter.response.edit_message.assert_awaited_once()
-        final_view = inter.response.edit_message.await_args.kwargs["view"]
-        assert not _has_button(final_view, "Начать штурм")
-        assert not _has_button(final_view, "Вступить в банду")
+    # Лидер запускает — settlement мокнут (PG-путь покрыт
+    # test_economy3_pg); UI-уровень: один edit, статус done.
+    fake_result = {
+        "ok": True, "kind": "group", "success": False,
+        "members": [1000, 3001], "stolen": 0, "penalty": 100,
+        "share": 0, "victim_id": 2000,
+    }
+    monkeypatch.setattr(
+        rob.robbery_engine, "execute",
+        AsyncMock(return_value=fake_result))
 
-        sub_calls = rob.user_balance_store.subtract_balance.await_count
-        add_calls = rob.user_balance_store.add_balance.await_count
+    start_btn = _find_button(layout, "Начать штурм")
+    inter = _interaction(session.leader_id)
+    await start_btn.callback(inter)
+    assert session.status == "done"
+    inter.response.edit_message.assert_awaited_once()
+    final = inter.response.edit_message.await_args.kwargs
+    assert "embed" in final or final.get("view") is None
 
-        # Повторный клик по «Начать штурм» — баланс не трогается
-        # повторно (отклоняется по finished-флагу либо cooldown).
-        start_btn2 = _find_button(layout2, "Начать штурм")
-        inter2 = _interaction(view2.leader_id)
-        await start_btn2.callback(inter2)
-        inter2.response.edit_message.assert_not_awaited()
-        assert rob.user_balance_store.subtract_balance.await_count == sub_calls
-        assert rob.user_balance_store.add_balance.await_count == add_calls
-    finally:
-        rob._robgroup_lobbies.pop(5550003, None)
+    # Повторный клик — статус не lobby → defer, execute не вызван
+    # повторно, сообщение не редактируется.
+    rob.robbery_engine.execute.assert_awaited_once()
+    start_btn2 = _find_button(layout, "Начать штурм")
+    inter2 = _interaction(session.leader_id)
+    await start_btn2.callback(inter2)
+    inter2.response.edit_message.assert_not_awaited()
+    rob.robbery_engine.execute.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_robgroup_cancel_and_timeout_finish_lobby(_rob_env):
-    # Отмена лидером
-    view = _make_lobby()
-    embed = await view.build_embed_async()
-    layout = compose(embed, view)
+    session, view, layout = _make_lobby()
     cancel_btn = _find_button(layout, "Отмена")
 
     inter = _interaction(9999)  # не лидер
     await cancel_btn.callback(inter)
     inter.response.send_message.assert_awaited_once()
-    assert view.finished is False
+    assert session.status == "lobby"
 
-    inter = _interaction(view.leader_id)
+    inter = _interaction(session.leader_id)
     await cancel_btn.callback(inter)
-    assert view.finished is True
+    assert session.status == "cancelled"
     inter.response.edit_message.assert_awaited_once()
+    assert session.session_id not in rob.robbery_engine.sessions
 
     # Таймаут помечает лобби завершённым
-    view2 = _make_lobby()
-    view2.message_id = 5550004
-    view2.original_message = None
+    session2 = rob.robbery_engine.create_group(
+        guild_id=1, leader_id=1000, victim_id=2000)
+    view2 = rob.RobGroupLobbyView(session2)
     await view2.on_timeout()
-    assert view2.finished is True
-    assert 5550004 not in rob._robgroup_lobbies
-    rob._robgroup_lobbies.pop(5550004, None)
+    assert session2.status == "expired"
+    assert session2.session_id not in rob.robbery_engine.sessions

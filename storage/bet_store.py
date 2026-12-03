@@ -12,6 +12,80 @@ from storage.json_atomic import atomic_write_json
 BETS_FILE = DATA_DIR / "bets.json"
 ODDS_FILE = DATA_DIR / "odds.json"
 
+ODDS_FLOOR = 1.1
+ODDS_CEIL = 2.7
+
+
+def apply_bet_shift(
+    team_a_odds: float, team_b_odds: float,
+    team_a_buffer: int, team_b_buffer: int,
+    is_team_a: bool, amount: int,
+) -> tuple[float, float, int, int]:
+    """Dynamic odds shift после ставки — чистая функция.
+
+    Алгоритм буферов сохранён 1:1 из legacy save_bet:
+    1000 монет = 0.05x сдвиг; ставка на A двигает A вниз / B вверх
+    (и наоборот); буфер противоположной стороны гасит сдвиг первым;
+    пол 1.1x переполняется в buffer ставочной стороны, потолок 2.7x.
+    Возвращает (a_odds, b_odds, a_buffer, b_buffer).
+    """
+    shift_odds = amount / 1000 * 0.05
+
+    if is_team_a:
+        # Ставка на A: A падает, B растёт; буфер B гасит первым.
+        if team_b_buffer > 0:
+            buffer_reduction = min(team_b_buffer, amount)
+            team_b_buffer -= buffer_reduction
+            remaining_bet = amount - buffer_reduction
+            if remaining_bet > 0:
+                remaining_shift = remaining_bet / 1000 * 0.05
+                new_odds_a = team_a_odds - remaining_shift
+                if new_odds_a < ODDS_FLOOR:
+                    overflow = (ODDS_FLOOR - new_odds_a) / 0.05 * 1000
+                    team_a_odds = ODDS_FLOOR
+                    team_a_buffer += int(overflow)
+                else:
+                    team_a_odds = new_odds_a
+                team_b_odds = min(ODDS_CEIL, team_b_odds + remaining_shift)
+        else:
+            new_odds_a = team_a_odds - shift_odds
+            if new_odds_a < ODDS_FLOOR:
+                overflow = (ODDS_FLOOR - new_odds_a) / 0.05 * 1000
+                team_a_odds = ODDS_FLOOR
+                team_a_buffer += int(overflow)
+            else:
+                team_a_odds = new_odds_a
+            team_b_odds = min(ODDS_CEIL, team_b_odds + shift_odds)
+    else:
+        # Ставка на B: B падает, A растёт; буфер A гасит первым.
+        if team_a_buffer > 0:
+            buffer_reduction = min(team_a_buffer, amount)
+            team_a_buffer -= buffer_reduction
+            remaining_bet = amount - buffer_reduction
+            if remaining_bet > 0:
+                remaining_shift = remaining_bet / 1000 * 0.05
+                new_odds_b = team_b_odds - remaining_shift
+                if new_odds_b < ODDS_FLOOR:
+                    overflow = (ODDS_FLOOR - new_odds_b) / 0.05 * 1000
+                    team_b_odds = ODDS_FLOOR
+                    team_b_buffer += int(overflow)
+                else:
+                    team_b_odds = new_odds_b
+                team_a_odds = min(ODDS_CEIL, team_a_odds + remaining_shift)
+        else:
+            new_odds_b = team_b_odds - shift_odds
+            if new_odds_b < ODDS_FLOOR:
+                overflow = (ODDS_FLOOR - new_odds_b) / 0.05 * 1000
+                team_b_odds = ODDS_FLOOR
+                team_b_buffer += int(overflow)
+            else:
+                team_b_odds = new_odds_b
+            team_a_odds = min(ODDS_CEIL, team_a_odds + shift_odds)
+
+    team_a_odds = max(ODDS_FLOOR, min(ODDS_CEIL, team_a_odds))
+    team_b_odds = max(ODDS_FLOOR, min(ODDS_CEIL, team_b_odds))
+    return team_a_odds, team_b_odds, team_a_buffer, team_b_buffer
+
 
 class BetStore:
     """Хранилище ставок с динамическими коэффициентами и буфером."""
@@ -211,6 +285,26 @@ class BetStore:
                 team_b_buffer=0
             )
 
+    def note_odds_updated(
+        self, match_id: str, team_a_odds: float, team_b_odds: float,
+        team_a_buffer: int, team_b_buffer: int,
+        team_a_name: str = "", team_b_name: str = "",
+    ) -> None:
+        """Синхронизировать in-memory кэш после атомарного
+        place_bet_atomic (источник истины — таблица match_odds)."""
+        self._odds[match_id] = MatchOdds(
+            team_a_name=team_a_name or (
+                self._odds.get(match_id).team_a_name
+                if match_id in self._odds else ""),
+            team_b_name=team_b_name or (
+                self._odds.get(match_id).team_b_name
+                if match_id in self._odds else ""),
+            team_a_odds=team_a_odds,
+            team_b_odds=team_b_odds,
+            team_a_buffer=team_a_buffer,
+            team_b_buffer=team_b_buffer,
+        )
+
     def get_current_odds(self, match_id: str) -> MatchOdds | None:
         """Get current odds for a match."""
         odds = self._odds.get(match_id)
@@ -324,86 +418,15 @@ class BetStore:
             shift_amount = bet.amount
 
             # Calculate odds shift: 1000 coins = 0.05x shift
-            shift_odds = shift_amount / 1000 * 0.05
-
-            # Apply dynamic odds with buffer logic
-            if is_team_a:
-                # Betting on team A: team A odds decrease (becomes more attractive), team B odds increase
-                # First, check if team B has buffer to absorb
-                if current_odds.team_b_buffer > 0:
-                    # Use buffer first
-                    buffer_reduction = min(current_odds.team_b_buffer, shift_amount)
-                    current_odds.team_b_buffer -= buffer_reduction
-                    remaining_bet = shift_amount - buffer_reduction
-
-                    if remaining_bet > 0:
-                        # Calculate shift for remaining amount
-                        remaining_shift = remaining_bet / 1000 * 0.05
-
-                        # Apply shift with floor check
-                        new_odds_a = current_odds.team_a_odds - remaining_shift
-                        if new_odds_a < 1.1:
-                            # Hit floor, remaining goes to buffer
-                            overflow = (1.1 - new_odds_a) / 0.05 * 1000
-                            current_odds.team_a_odds = 1.1
-                            current_odds.team_a_buffer += int(overflow)
-                        else:
-                            current_odds.team_a_odds = new_odds_a
-
-                        # Increase team B odds
-                        current_odds.team_b_odds = min(2.7, current_odds.team_b_odds + remaining_shift)
-                else:
-                    # No buffer, apply shift directly
-                    new_odds_a = current_odds.team_a_odds - shift_odds
-                    if new_odds_a < 1.1:
-                        # Hit floor, remaining goes to buffer
-                        overflow = (1.1 - new_odds_a) / 0.05 * 1000
-                        current_odds.team_a_odds = 1.1
-                        current_odds.team_a_buffer += int(overflow)
-                    else:
-                        current_odds.team_a_odds = new_odds_a
-
-                    # Increase team B odds
-                    current_odds.team_b_odds = min(2.7, current_odds.team_b_odds + shift_odds)
-            else:
-                # Betting on team B: team B odds decrease (becomes more attractive), team A odds increase
-                # First, check if team A has buffer to absorb
-                if current_odds.team_a_buffer > 0:
-                    # Use buffer first
-                    buffer_reduction = min(current_odds.team_a_buffer, shift_amount)
-                    current_odds.team_a_buffer -= buffer_reduction
-                    remaining_bet = shift_amount - buffer_reduction
-
-                    if remaining_bet > 0:
-                        # Calculate shift for remaining amount
-                        remaining_shift = remaining_bet / 1000 * 0.05
-
-                        # Apply shift with floor check
-                        new_odds_b = current_odds.team_b_odds - remaining_shift
-                        if new_odds_b < 1.1:
-                            # Hit floor, remaining goes to buffer
-                            overflow = (1.1 - new_odds_b) / 0.05 * 1000
-                            current_odds.team_b_odds = 1.1
-                            current_odds.team_b_buffer += int(overflow)
-                        else:
-                            current_odds.team_b_odds = new_odds_b
-
-                        # Increase team A odds
-                        current_odds.team_a_odds = min(2.7, current_odds.team_a_odds + remaining_shift)
-                else:
-                    # No buffer, apply shift directly
-                    new_odds_b = current_odds.team_b_odds - shift_odds
-                    if new_odds_b < 1.1:
-                        # Hit floor, remaining goes to buffer
-                        overflow = (1.1 - new_odds_b) / 0.05 * 1000
-                        current_odds.team_b_odds = 1.1
-                        current_odds.team_b_buffer += int(overflow)
-                    else:
-                        current_odds.team_b_odds = new_odds_b
-
-                    # Increase team A odds
-                    current_odds.team_a_odds = min(2.7, current_odds.team_a_odds + shift_odds)
-
+            # (алгоритм — apply_bet_shift, общий с bet_ops.place_bet_atomic)
+            new_a, new_b, new_ab, new_bb = apply_bet_shift(
+                current_odds.team_a_odds, current_odds.team_b_odds,
+                current_odds.team_a_buffer, current_odds.team_b_buffer,
+                is_team_a, bet.amount)
+            current_odds.team_a_odds = new_a
+            current_odds.team_b_odds = new_b
+            current_odds.team_a_buffer = new_ab
+            current_odds.team_b_buffer = new_bb
             # Save the bet (DB or file)
             if self._use_db:
                 from storage.db import get_pool
@@ -520,6 +543,29 @@ class BetStore:
                             return bet
             return None
 
+    async def get_user_pending_bets(self, guild_id: int, user_id: int) -> list[Bet]:
+        """Все нерасчитанные ставки пользователя (Economy Hub 3.0).
+
+        Строки bets удаляются при расчёте — это и есть «активные»
+        ставки. Сортировка: свежие первыми.
+        """
+        if self._use_db:
+            from storage.db import get_pool
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT guild_id, user_id, user_name, tournament_id, match_id, team_name, team_index, amount, odds FROM bets WHERE guild_id = $1 AND user_id = $2 ORDER BY match_id DESC",
+                    guild_id, user_id
+                )
+                return [Bet(guild_id=row["guild_id"], user_id=row["user_id"], user_name=row["user_name"], tournament_id=row["tournament_id"], match_id=row["match_id"], team_name=row["team_name"], team_index=row.get("team_index", 0), amount=row["amount"], odds=row["odds"]) for row in rows]
+        else:
+            out: list[Bet] = []
+            for bets in self._bets.values():
+                for bet in bets:
+                    if bet.user_id == user_id and bet.guild_id == guild_id:
+                        out.append(bet)
+            return out
+
     async def delete_bets_by_match(self, tournament_id: str, match_id: str) -> None:
         """Удалить все ставки для матча."""
         # DO NOT delete odds - keep them for display
@@ -594,6 +640,14 @@ class BetStore:
         pool = await get_pool()
         async with pool.acquire() as conn:
             async with conn.transaction():
+                # Сериализация с place_bet_atomic: оба пути берут
+                # один advisory xact lock на match_id — ставка не может
+                # вклиниться между чтением bets и фиксацией settlement.
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock("
+                    "hashtextextended($1, 0))",
+                    match_id,
+                )
                 # Идемпотентность: settlement уже зафиксирован
                 existing = await conn.fetchrow(
                     "SELECT 1 FROM bet_settlements WHERE settlement_key = $1",
@@ -625,6 +679,26 @@ class BetStore:
                     )
                     if again:
                         return {}, {}
+                    # Пустой рынок тоже закрывается durable-маркером:
+                    # без него ставка, пришедшая после расчёта, но до
+                    # истечения betting-окна, прошла бы placement.
+                    # Мы держим advisory lock match_id — маркер
+                    # уникален для этого рынка.
+                    await conn.execute(
+                        """
+                        INSERT INTO bet_settlements
+                            (settlement_key, guild_id, tournament_id,
+                             match_id, winning_team_name,
+                             winning_team_index, payouts,
+                             payouts_by_name)
+                        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
+                        ON CONFLICT (settlement_key) DO NOTHING
+                        """,
+                        settlement_key, guild_id, tournament_id,
+                        match_id, winning_team_name,
+                        winning_team_index,
+                        _json.dumps({}), _json.dumps({}),
+                    )
                     return {}, {}
 
                 bets = [
