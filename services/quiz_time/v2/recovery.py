@@ -34,12 +34,15 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
 from services.quiz_time.siq import SiqImportError, SiqPack, import_siq_file
+
+logger = logging.getLogger(__name__)
 
 _SCHEMA_VERSION = "quiz-time-v2.ir/1"
 
@@ -310,6 +313,13 @@ def _canonical_import(zip_path: Path) -> dict[str, Any]:
     ir = C.ir_package_to_dict(res.package)
     manifest = [_jsonable(a) for a in (res.assets or ())]
     report = _jsonable(res.report)
+    # §12.2: трёхуровневые verdicts — если importer их выставил
+    # (поле report.verdicts / dict-ключ), сохраняем снимок; иначе {}
+    # — классификатор Agent 07/01 владеет семантикой.
+    verdicts = (report.get("verdicts")
+                if isinstance(report, dict) else None)
+    if verdicts is None:
+        verdicts = getattr(res.report, "verdicts", None)
     digest = (res.package.source_digest
               or hashlib.sha256(zip_path.read_bytes()).hexdigest())
     return {
@@ -317,6 +327,7 @@ def _canonical_import(zip_path: Path) -> dict[str, Any]:
         "asset_manifest": manifest,
         "compat_status": str(report.get("status") or "unsupported"),
         "compat_reasons": list(report.get("issues") or []),
+        "compat_verdicts": _jsonable(verdicts) if verdicts else {},
         "source_format": f"siq{res.package.siq_version}",
         "source_digest": digest,
         "parser_version": getattr(imp, "PARSER_VERSION",
@@ -334,11 +345,27 @@ def _legacy_import(zip_path: Path,
     pack = import_siq_file(str(zip_path), media_dir=None,
                            max_archive_bytes=max_archive_bytes)
     ir, manifest, compat = siq_pack_to_ir(pack)
+    # §12.2 snapshot для adapter-ревизии: structural — lossy IR
+    # (нет ANSWER/EXPLANATION → missing_phase), technical — media
+    # pending до Agent 02, runtime — НЕ playable до canonical
+    # importer. Честные вердикты, не маскируем под supported.
+    verdicts = {
+        "structural": {"status": "partial",
+                       "codes": ["missing_phase"],
+                       "detail": "adapter_ir_lossy"},
+        "technical": {"status": "unknown",
+                      "codes": [],
+                      "detail": "assets_pending_agent02"},
+        "runtime": {"status": "unsupported",
+                    "codes": [],
+                    "detail": "awaiting_canonical_import"},
+    }
     return {
         "ir": ir,
         "asset_manifest": manifest,
         "compat_status": compat["status"],
         "compat_reasons": compat["issues"],
+        "compat_verdicts": verdicts,
         "source_format": f"siq{pack.version}",
         "source_digest": pack.zip_sha256,
         "parser_version": ADAPTER_PARSER_VERSION,
@@ -362,6 +389,7 @@ async def reimport_revision(
     asset_manifest: list[dict[str, Any]] | None = None,
     compat_status: str = "unsupported",
     compat_reasons: list[dict[str, Any]] | None = None,
+    compat_verdicts: dict[str, Any] | None = None,
     source_format: str = "siq5",
     source_digest: str = "",
     parser_version: str = "siq-importer/1",
@@ -374,6 +402,7 @@ async def reimport_revision(
     return await v2store.create_revision(
         pack_id=pack_id, ir=ir, asset_manifest=asset_manifest,
         compat_status=compat_status, compat_reasons=compat_reasons,
+        compat_verdicts=compat_verdicts,
         source_format=source_format, source_digest=source_digest,
         parser_version=parser_version,
         ir_schema_version=ir_schema_version, created_by=created_by)
@@ -454,6 +483,7 @@ async def migrate_pack_archive(
         asset_manifest=imported.get("asset_manifest"),
         compat_status=imported["compat_status"],
         compat_reasons=imported.get("compat_reasons"),
+        compat_verdicts=imported.get("compat_verdicts"),
         source_format=imported["source_format"],
         source_digest=imported["source_digest"],
         parser_version=imported["parser_version"],
@@ -489,3 +519,211 @@ def _iter_questions(ir: dict[str, Any]):
     for r in ir.get("rounds") or []:
         for t in r.get("themes") or []:
             yield from t.get("questions") or []
+
+
+# ================================================ publish recovery (restart)
+#
+# Оркестрация §5.1 поверх durable publish_events/messages Agent 06.
+# Принципы:
+# - НИКАКИХ автоматических resend: 'safe_retry'/'resume' — это ПЛАН
+#   для engine (Agent 04), recovery сам Discord не вызывает.
+# - Неоднозначная доставка (msg 'sending'/'unknown') → безопасный
+#   abort: событие → cancelled/partial, playback → failed, частичные
+#   message_ids возвращаются для verified cleanup. Никогда не
+#   «дошлём ещё раз наугад».
+# - Reconciled publication: evidence_fn (Discord-side проверка
+#   вызывателем) может доказать доставку → reconcile 'published'
+#   с message_ids; publish_journal фиксируется той же транзакцией.
+# - «Не раскрывать будущие этапы»: intents существуют только для
+#   реально начатых шагов; recovery не создаёт intents и не
+#   публикует шаги, для которых intent не был записан.
+
+_PUB_TERMINAL = ("published", "cancelled", "partial")
+_PUB_AMBIGUOUS_MSG = ("sending", "unknown")
+
+
+def _pub_msgs(event: dict[str, Any]) -> list[dict[str, Any]]:
+    return [m for m in (event.get("messages") or [])
+            if isinstance(m, dict)]
+
+
+def classify_publish_event(event: dict[str, Any]) -> str:
+    """Классификация publish event БЕЗ побочных эффектов.
+
+    Возвращает одно из:
+    - ``'done'`` — terminal (published/cancelled/partial), делать
+      нечего;
+    - ``'confirmed'`` — все msgs published, но derive не завершился
+      (крайний случай) — reconcile 'published' по собственным
+      message_ids;
+    - ``'safe_retry'`` — доказуемо НИЧЕГО не отправлено (intent
+      никогда не claim'ился / все msgs intent|failed без
+      published): повторная отправка допустима движком через
+      обычный CAS claim;
+    - ``'resume'`` — часть msgs published, остальные доказуемо не
+      отправлены (intent|failed): шаг можно продолжить ТОЛЬКО по
+      remaining ordinals, опубликованные не пересылаются;
+    - ``'abort'`` — есть ambiguous msg (sending|unknown): исход
+      доставки неизвестен → только abort + cleanup, НИКАКОГО resend.
+    """
+    state = str(event.get("state") or "")
+    if state in _PUB_TERMINAL:
+        return "done"
+    msgs = _pub_msgs(event)
+    if not msgs:
+        # Нет per-message строк (теоретически) — решение по
+        # event-level state: intent/failed безопасны, остальное
+        # ambiguous.
+        return ("safe_retry" if state in ("intent", "failed")
+                else "abort")
+    published = [m for m in msgs
+                 if str(m.get("state")) == "published"
+                 and m.get("message_id") is not None]
+    ambiguous = any(str(m.get("state")) in _PUB_AMBIGUOUS_MSG
+                    for m in msgs)
+    if ambiguous:
+        return "abort"
+    if published and len(published) == len(msgs):
+        return "confirmed"
+    if published:
+        return "resume"
+    # Ни одно сообщение не published и ничего не в полёте —
+    # send доказуемо не состоялся (msg claim — единственный
+    # send-gate), даже если event-level state 'sending'/'unknown'
+    # устарел: повторная отправка безопасна.
+    return "safe_retry"
+
+
+def _published_msg_ids(event: dict[str, Any]) -> list[int]:
+    """message_ids подтверждённых сообщений события (cleanup set)."""
+    ids = []
+    for m in _pub_msgs(event):
+        if str(m.get("state")) == "published" \
+                and m.get("message_id") is not None:
+            ids.append(int(m["message_id"]))
+    return ids
+
+
+async def recover_round_publishes(
+    v2store: Any, session_id: Any, round_id: Any, *,
+    evidence_fn: Callable[[dict[str, Any]], Any] | None = None,
+    fail_playback: bool = True,
+) -> dict[str, Any]:
+    """Завершить recovery публикаций раунда после рестарта.
+
+    Для каждого unresolved publish event раунда:
+
+    - ``done`` — пропуск;
+    - ``confirmed`` — reconcile 'published' по подтверждённым
+      message_ids (self-heal derive, journal в той же транзакции);
+    - ``safe_retry``/``resume`` — БЕЗ отправки: возвращаются в
+      ``report['retryable']``/``report['resumable']`` — engine
+      (Agent 04) решает, переоткрывать ли шаг; recovery никогда
+      не шлёт Discord сам;
+    - ``abort`` — ``evidence_fn(event)`` (async, Discord-side
+      проверка вызывателем) может вернуть reconcile-evidence
+      ``{"messages":[{ordinal,message_id,channel_id}]}`` →
+      'published'; иначе ``reconcile_publish_event('cancelled')``
+      → 'partial' при наличии published msgs. Опубликованные
+      message_ids попадают в ``cleanup_message_ids`` — verified
+      cleanup для Agent 03/04/07 (удаление/пометка в Discord).
+
+    Если ``fail_playback`` и раунд имеет aborted/failed шаги —
+    playback переводится в 'failed' через ``save_playback``
+    (fencing expected_states сохраняет immutable revision/key).
+    Отчёт ``resumed``/``retried`` всегда пуст по отправкам —
+    recovery ничего не публикует и не раскрывает будущие этапы.
+    """
+    events = await v2store.list_publish_events(session_id, round_id)
+    report: dict[str, Any] = {
+        "session_id": str(session_id),
+        "round_id": str(round_id),
+        "events": [],
+        "retryable": [],
+        "resumable": [],
+        "aborted": [],
+        "cleanup_message_ids": [],
+        "playback_failed": False,
+    }
+    needs_fail = False
+    for ev in events:
+        key = str(ev.get("idempotency_key") or "")
+        if not key:
+            continue
+        full = await v2store.publish_event(key)
+        if full is None:
+            continue
+        action = classify_publish_event(full)
+        entry = {
+            "idempotency_key": key,
+            "state": str(full.get("state") or ""),
+            "action": action,
+            "step_seq": full.get("step_seq"),
+            "question_key": full.get("question_key"),
+        }
+        report["events"].append(entry)
+        if action == "done":
+            continue
+        if action == "confirmed":
+            msgs = _pub_msgs(full)
+            await v2store.reconcile_publish_event(
+                key, state="published",
+                evidence={"messages": [
+                    {"ordinal": int(m["ordinal"]),
+                     "message_id": int(m["message_id"]),
+                     "channel_id": m.get("channel_id")}
+                    for m in msgs
+                    if str(m.get("state")) == "published"
+                    and m.get("message_id") is not None]})
+            entry["action"] = "reconciled_published"
+            continue
+        if action in ("safe_retry", "resume"):
+            # План для engine — recovery НЕ отправляет.
+            entry["action"] = action
+            (report["resumable"] if action == "resume"
+             else report["retryable"]).append(key)
+            continue
+        # abort: сначала пробуем доказать доставку через evidence_fn.
+        evidence = None
+        if evidence_fn is not None:
+            evidence = await evidence_fn(full)
+        if evidence:
+            await v2store.reconcile_publish_event(
+                key, state="published", evidence=evidence)
+            entry["action"] = "reconciled_published"
+            continue
+        await v2store.reconcile_publish_event(
+            key, state="cancelled",
+            error="recovery_abort:ambiguous_delivery")
+        ids = _published_msg_ids(full)
+        if ids:
+            report["cleanup_message_ids"].extend(ids)
+        report["aborted"].append(key)
+        needs_fail = True
+    # Ambiguous/failed шаги → playback 'failed': раунд не продолжается,
+    # история (journal/events/msgs) сохраняется. save_playback fencing
+    # не даст stale worker'у перезаписать обратно.
+    if needs_fail and fail_playback:
+        pb = await v2store.get_playback(session_id, round_id)
+        if pb is not None and str(pb.get("phase_state")) not in (
+                "done", "failed"):
+            try:
+                await v2store.save_playback(
+                    session_id=session_id, round_id=round_id,
+                    revision_id=int(pb["revision_id"]),
+                    question_key=str(pb.get("question_key") or ""),
+                    phase_index=int(pb.get("phase_index") or 0),
+                    phase_kind=str(pb.get("phase_kind") or "question"),
+                    phase_state="failed",
+                    last_error="recovery_abort",
+                    expected_states=("pending", "publishing",
+                                     "published"))
+                report["playback_failed"] = True
+            except Exception as e:  # noqa: BLE001 — fence/DB ошибка не
+                # должна терять уже собранный recovery report;
+                # caller видит playback_failed=False и решает retry.
+                logger.warning(
+                    "recover_round_publishes: playback fail write "
+                    "rejected session=%s round=%s: %s",
+                    session_id, round_id, e)
+    return report

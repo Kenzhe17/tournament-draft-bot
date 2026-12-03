@@ -47,7 +47,9 @@ from services.quiz_time.siq import (
 from services.quiz_time.v2.contracts import RevisionConflict, V2Error
 from services.quiz_time.v2.recovery import (
     _legacy_import,
+    classify_publish_event,
     migrate_pack_archive,
+    recover_round_publishes,
     siq_pack_to_ir,
 )
 from storage.quiz_time_store import DDL as LEGACY_DDL
@@ -134,10 +136,12 @@ def _ir(digest: str = "d" * 64, text: str = "2+2?") -> dict:
 
 
 async def _mk_session(legacy, *, guild_id: int, pack_ids: list[int],
-                      questions: int = 1):
+                      questions: int = 1, channel_id: int | None = None):
     sid = str(uuid4())
     await legacy.create_session(
-        session_id=sid, guild_id=guild_id, channel_id=1000 + guild_id,
+        session_id=sid, guild_id=guild_id,
+        channel_id=channel_id if channel_id is not None
+        else 1000 + guild_id,
         owner_id=guild_id, config={}, pack_ids=pack_ids,
         topic_filter=[], question_count=questions, prize_pool=0)
     return sid
@@ -1110,3 +1114,396 @@ async def test_concurrent_publish_ops_small_pool(stores, pg_uri):
     finally:
         dbmod._pool = prev
         await small.close()
+
+
+# ------------------------------------------- integrated scope (final TZ)
+
+@pytest.mark.asyncio
+async def test_compat_verdicts_three_tier_and_immutable(stores):
+    """§12.2/§12.3: трёхуровневые verdicts + canonical R_* codes
+    хранятся на ревизии; immutability — reimport не затирает."""
+    legacy, v2 = stores
+    pack_id = await legacy.import_pack(
+        _pack(), guild_id=40, zip_path="cv.zip", media_dir="m")
+    verdicts = {
+        "structural": {"status": "supported", "codes": []},
+        "technical": {"status": "partial",
+                      "codes": ["asset_not_ready"]},
+        "runtime": {"status": "unsupported",
+                    "codes": ["answer_kind_not_playable"]},
+    }
+    reasons = [{"code": "answer_kind_not_playable",
+                "severity": "error", "question_key": "v2pkg#1"}]
+    res = await v2.create_revision(
+        pack_id=pack_id, ir=_ir("c" * 64), source_digest="c" * 64,
+        compat_status="partial", compat_reasons=reasons,
+        compat_verdicts=verdicts)
+    rev = res["revision"]
+    got = await v2.get_revision(rev["id"])
+    assert got["compat_verdicts"] == verdicts
+    assert got["compat_reasons"][0]["code"] == \
+        "answer_kind_not_playable"
+    listed = await v2.list_revisions(pack_id)
+    assert listed[0]["compat_verdicts"]["runtime"]["codes"] == \
+        ["answer_kind_not_playable"]
+
+    # Immutability: та же (digest, parser_version) → существующая
+    # ревизия, verdicts НЕ перезаписываются новой политикой.
+    res2 = await v2.create_revision(
+        pack_id=pack_id, ir=_ir("c" * 64, text="changed"),
+        source_digest="c" * 64,
+        compat_status="supported", compat_reasons=[],
+        compat_verdicts={"structural": {"status": "supported"}})
+    assert res2["created"] is False
+    assert res2["revision"]["id"] == rev["id"]
+    still = await v2.get_revision(rev["id"])
+    assert still["compat_verdicts"] == verdicts
+    assert still["compat_status"] == "partial"
+
+    # Данные неподдерживаемых вопросов сохраняются в IR (история).
+    ir = _ir("d" * 64)
+    q = ir["rounds"][0]["themes"][0]["questions"][0]
+    q["status"] = "excluded"
+    q["exclude_reason"] = "unsupported_qtype"
+    q["diagnostics"] = [{"code": "unsupported_qtype"}]
+    rev2 = (await v2.create_revision(
+        pack_id=pack_id, ir=ir, source_digest="d" * 64,
+        compat_status="partial",
+        compat_verdicts={"structural": {
+            "status": "partial",
+            "codes": ["unsupported_qtype"]}}))["revision"]
+    got2 = await v2.get_revision(rev2["id"])
+    q2 = got2["ir"]["rounds"][0]["themes"][0]["questions"][0]
+    assert q2["status"] == "excluded"
+    assert q2["exclude_reason"] == "unsupported_qtype"
+    assert q2["diagnostics"][0]["code"] == "unsupported_qtype"
+
+
+@pytest.mark.asyncio
+async def test_channel_busy_guard(stores):
+    """§12.5: один активный раунд на канал — persistence boundary.
+    Другая сессия в том же канале с живым раундом/playback →
+    RevisionConflict('channel_busy'); другой канал и та же сессия
+    (parallel group Agent 04) — разрешены."""
+    legacy, v2 = stores
+    pack_id = await legacy.import_pack(
+        _pack(), guild_id=41, zip_path="ch.zip", media_dir="m")
+    rev = await _rev(v2, pack_id, "b" * 64)
+    ch = 5550
+    sid_a = await _mk_session(legacy, guild_id=41, pack_ids=[pack_id],
+                              channel_id=ch)
+    rid_a = await _round(legacy, sid_a)
+    await v2.pin_session_revision(sid_a, pack_id, rev["id"])
+    await v2.start_round_playback(
+        session_id=sid_a, round_id=rid_a, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+
+    # Parallel group той же сессии (Agent 04): второй раунд той же
+    # сессии — НЕ channel conflict (проверяем до появления B).
+    rid_a2 = await _round(legacy, sid_a, seq=2)
+    pb_a2 = await v2.start_round_playback(
+        session_id=sid_a, round_id=rid_a2, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#2")
+    assert pb_a2["phase_state"] == "pending"
+
+    # Вторая сессия в ТОМ ЖЕ канале — конфликт (prepared-раунд уже
+    # достаточно: живая игра занимает канал).
+    sid_b = await _mk_session(legacy, guild_id=41, pack_ids=[pack_id],
+                              channel_id=ch)
+    rid_b = await _round(legacy, sid_b)
+    await v2.pin_session_revision(sid_b, pack_id, rev["id"])
+    with pytest.raises(RevisionConflict, match="channel_busy"):
+        await v2.start_round_playback(
+            session_id=sid_b, round_id=rid_b, pack_id=pack_id,
+            revision_id=rev["id"], question_key="v2pkg#1")
+
+    # Тот же pack/session в ДРУГОМ канале — ок.
+    sid_c = await _mk_session(legacy, guild_id=41, pack_ids=[pack_id],
+                              channel_id=ch + 1)
+    rid_c = await _round(legacy, sid_c)
+    await v2.pin_session_revision(sid_c, pack_id, rev["id"])
+    pb_c = await v2.start_round_playback(
+        session_id=sid_c, round_id=rid_c, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    assert pb_c["phase_state"] == "pending"
+
+    # Сессия A завершена → канал освобождается для B.
+    await legacy.update_session(sid_a, state="finished")
+    pb_b = await v2.start_round_playback(
+        session_id=sid_b, round_id=rid_b, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    assert pb_b["phase_state"] == "pending"
+
+
+# ------------------------------------ publish recovery crash windows
+
+async def _open_step(v2, sid, rid, rev_id, key, *, ordinals=(0, 1)):
+    """Engine-side: intent + claim шага (без send/receipt)."""
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=key,
+        question_key="v2pkg#1", phase_kind="question", step_seq=0,
+        revision_id=rev_id, message_ordinals=list(ordinals))
+    won = await v2.mark_publish_sending(key)
+    assert won is not None
+    for o in ordinals:
+        assert await v2.claim_publish_message(key, o) is not None
+    return won
+
+
+@pytest.mark.asyncio
+async def test_recovery_crash_before_any_send(stores):
+    """Crash между intent и Discord send: ничего не отправлено →
+    recovery классифицирует safe_retry, НИЧЕГО не переотправляет,
+    будущие этапы не создаются."""
+    from services.quiz_time.v2 import recovery as rec
+
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=42, digest="1" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    key = f"qt2:{sid}:0:q:0:0"
+    # Только intent — claim не выполнялся (crash до send).
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=key,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        message_ordinals=[0, 1])
+    ev = await v2.publish_event(key)
+    assert rec.classify_publish_event(ev) == "safe_retry"
+
+    report = await recover_round_publishes(v2, sid, rid)
+    assert report["retryable"] == [key]
+    assert report["aborted"] == [] and report["cleanup_message_ids"] == []
+    # Событие осталось intent — движок может безопасно claim'нуть.
+    ev2 = await v2.publish_event(key)
+    assert ev2["state"] == "intent"
+    # Никаких новых intents для «будущих этапов» recovery не создал.
+    assert len(await v2.list_publish_events(sid, rid)) == 1
+
+
+@pytest.mark.asyncio
+async def test_recovery_crash_after_claim_before_send(stores):
+    """Crash после CAS claim, до Discord send: msg 'sending' без
+    receipt — ambiguous → abort, НЕ resend; playback → failed."""
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=43, digest="2" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    await v2.save_playback(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_state="publishing",
+        idempotency_key=f"qt2:{sid}:pb")
+    key = f"qt2:{sid}:0:q:0:0"
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=key,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        message_ordinals=[0, 1])
+    await v2.mark_publish_sending(key)
+    # ordinal 0 claim'нут, ordinal 1 — нет. «Отправка» не состоялась.
+    await v2.claim_publish_message(key, 0)
+    # Crash. msg0='sending' (ambiguous), msg1='intent'.
+    ev = await v2.publish_event(key)
+    assert classify_publish_event(ev) == "abort"
+
+    report = await recover_round_publishes(v2, sid, rid)
+    assert key in report["aborted"]
+    ev2 = await v2.publish_event(key)
+    # Ни одного published → событие 'cancelled' (не partial).
+    assert ev2["state"] == "cancelled"
+    assert all(str(m["state"]) == "cancelled"
+               for m in ev2["messages"])
+    # playback → failed (раунд не продолжается, история жива).
+    pb = await v2.get_playback(sid, rid)
+    assert pb["phase_state"] == "failed"
+    assert report["playback_failed"] is True
+    # Повторный recovery — идемпотентен, ничего не меняет.
+    report2 = await recover_round_publishes(v2, sid, rid)
+    assert report2["events"] and all(
+        e["action"] == "done" for e in report2["events"])
+
+
+@pytest.mark.asyncio
+async def test_recovery_partial_step_resume_and_cleanup(stores):
+    """Частичная публикация: msg0 confirmed, msg1 ambiguous-crash.
+    Abort → 'partial', cleanup_message_ids содержит ТОЛЬКО
+    подтверждённые Discord ids; поздний receipt msg1 ложится как
+    late-evidence и НЕ переоткрывает шаг."""
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=44, digest="3" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    key = f"qt2:{sid}:0:q:0:0"
+    await _open_step(v2, sid, rid, rev["id"], key, ordinals=(0, 1))
+    # msg0 дошёл, receipt сохранён; msg1 claim'нут, send — неизвестно.
+    await v2.record_message_receipt(key, 0, message_id=7101,
+                                    channel_id=1044)
+    report = await recover_round_publishes(v2, sid, rid)
+    assert key in report["aborted"]
+    assert report["cleanup_message_ids"] == [7101]
+    ev = await v2.publish_event(key)
+    assert ev["state"] == "partial"
+    # Поздний receipt за msg1 — evidence, шаг не реанимируется.
+    late = await v2.record_message_receipt(
+        key, 1, message_id=7102, channel_id=1044)
+    assert late["late"] is True
+    ev2 = await v2.publish_event(key)
+    assert ev2["state"] == "partial"
+    m1 = next(m for m in ev2["messages"] if m["ordinal"] == 1)
+    assert m1["state"] == "published" and m1["late"] is True
+
+
+@pytest.mark.asyncio
+async def test_recovery_evidence_fn_reconciles_published(stores):
+    """Discord-side проверка (evidence_fn) доказывает доставку →
+    reconcile 'published' с message_ids, publish_journal пишется
+    атомарно — без abort и без resend."""
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=45, digest="4" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    key = f"qt2:{sid}:0:q:0:0"
+    await _open_step(v2, sid, rid, rev["id"], key, ordinals=(0,))
+    # Crash после send: msg 'sending', receipt потерян.
+    async def discord_has_message(ev):
+        return {"messages": [{"ordinal": 0, "message_id": 7201,
+                              "channel_id": 1045}]}
+
+    report = await recover_round_publishes(
+        v2, sid, rid, evidence_fn=discord_has_message)
+    assert report["aborted"] == []
+    ev = await v2.publish_event(key)
+    assert ev["state"] == "published"
+    assert ev["messages"][0]["message_id"] == 7201
+    pubs = await v2.list_publishes(sid, rid)
+    assert len(pubs) == 1 and pubs[0]["message_ids"] == [7201]
+
+
+@pytest.mark.asyncio
+async def test_recovery_safe_retry_never_resends(stores):
+    """safe_retry — только ПЛАН: recovery не меняет state и не
+    вызывает Discord; engine решает retry через обычный CAS claim
+    (ровно один победитель при гонке)."""
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=46, digest="5" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    key = f"qt2:{sid}:0:q:0:0"
+    # intent записан, claim не было → доказуемо ничего не sent.
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=key,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        message_ordinals=[0])
+    report = await recover_round_publishes(v2, sid, rid)
+    assert report["retryable"] == [key]
+    ev = await v2.publish_event(key)
+    assert ev["state"] == "intent"      # recovery НЕ отправлял
+    # Два recovery worker'а одновременно claim'ят — один победитель.
+    w = await asyncio.gather(
+        v2.mark_publish_sending(key), v2.mark_publish_sending(key))
+    assert sum(1 for x in w if x is not None) == 1
+
+
+@pytest.mark.asyncio
+async def test_joint_publish_pipeline_5_1(stores):
+    """§5.1 joint pipeline (03 renderer ↔ 04 engine ↔ 06 store):
+    intent → CAS claim → per-message send → receipts → confirm.
+    На одном PG — не сумма модульных тестов."""
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=47, digest="6" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    await v2.save_playback(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_state="publishing",
+        idempotency_key=f"qt2:{sid}:pb")
+    key = f"qt2:{sid}:0:q:0:0"
+    ch = 1047
+
+    # 1. Engine открывает шаг: durable intent ДО Discord-вызова.
+    intent = await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=key,
+        question_key="v2pkg#1", phase_kind="question", step_seq=0,
+        revision_id=rev["id"], channel_id=ch,
+        message_ordinals=[0, 1],
+        payload={"phase": "question", "step": 0})
+    assert intent["should_send"] is True
+    assert intent["event"]["state"] == "intent"
+
+    # 2. Renderer: ровно один worker выигрывает CAS claim.
+    claims = await asyncio.gather(
+        v2.mark_publish_sending(key), v2.mark_publish_sending(key))
+    assert sum(1 for c in claims if c is not None) == 1
+
+    # 3. Per-message claim → «Discord send» → receipt.
+    sent = []
+    for o in (0, 1):
+        assert await v2.claim_publish_message(key, o) is not None
+        mid = 8000 + o
+        sent.append({"ordinal": o, "message_id": mid,
+                     "channel_id": ch})
+    # «Отправка» подтверждена пакетом receipts — финализация
+    # (event→published + publish_journal) одной транзакцией.
+    res = await v2.record_publish_receipts(key, sent)
+    assert res["event"]["state"] == "published"
+    ev = await v2.publish_event(key)
+    assert ev["state"] == "published"
+    assert sorted(int(m["message_id"]) for m in ev["messages"]) == \
+        [8000, 8001]
+
+    # 4. Confirm: journal first-receipt-wins + playback published.
+    pubs = await v2.list_publishes(sid, rid)
+    assert len(pubs) == 1
+    assert sorted(pubs[0]["message_ids"]) == [8000, 8001]
+    await v2.save_playback(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_state="published",
+        expected_states=["publishing"])
+    assert await v2.unresolved_publishes(session_id=sid) == []
+
+    # 5. «Restart»: recovery находит ноль unresolved; повторный
+    # journal-вызов не дублирует (first-receipt-wins).
+    rep = await recover_round_publishes(v2, sid, rid)
+    assert rep["aborted"] == [] and rep["cleanup_message_ids"] == []
+    dup = await v2.record_publish(
+        session_id=sid, round_id=rid, revision_id=rev["id"],
+        question_key="v2pkg#1", phase_kind="question", step_index=0,
+        idempotency_key=key, message_ids=[9999])
+    assert dup["created"] is False
+    assert sorted(dup["row"]["message_ids"]) == [8000, 8001]
+
+
+@pytest.mark.asyncio
+async def test_publish_receipt_count_mismatch_never_published(stores):
+    """Ожидалось 2 сообщения, подтверждено 1 → шаг НЕ published:
+    derive оставляет в полёте; recovery видит abort,
+    никаких домыслов."""
+    legacy, v2 = stores
+    pack_id, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=48, digest="7" * 64)
+    await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=rev["id"], question_key="v2pkg#1")
+    key = f"qt2:{sid}:0:q:0:0"
+    await _open_step(v2, sid, rid, rev["id"], key, ordinals=(0, 1))
+    await v2.record_message_receipt(key, 0, message_id=8100)
+    ev = await v2.publish_event(key)
+    # msg1 'sending' → шаг ещё в полёте, НЕ published.
+    assert ev["state"] in ("sending", "unknown")
+    assert ev["state"] != "published"
+    assert await v2.list_publishes(sid, rid) == []
+    # Recovery: ambiguous → abort с cleanup только msg0.
+    rep = await recover_round_publishes(v2, sid, rid)
+    assert rep["cleanup_message_ids"] == [8100]
+    ev2 = await v2.publish_event(key)
+    assert ev2["state"] == "partial"

@@ -59,8 +59,8 @@ async def _lock_round(conn, round_id) -> None:
         str(round_id))
 
 _JSONB_KEYS = frozenset({
-    "ir", "asset_manifest", "compat_reasons", "issues", "message_ids",
-    "detail",
+    "ir", "asset_manifest", "compat_reasons", "compat_verdicts",
+    "issues", "message_ids", "detail",
 })
 
 
@@ -113,6 +113,15 @@ CREATE INDEX IF NOT EXISTS quiz_v2_revisions_pack_idx
 ALTER TABLE quiz_v2_revisions
     ADD COLUMN IF NOT EXISTS parser_version TEXT NOT NULL
     DEFAULT 'siq-importer/1';
+-- §12.2: три независимых уровня совместимости на ревизию —
+-- {"structural": {...}, "technical": {...}, "runtime": {...}},
+-- каждый {"status": "...", "codes": [<R_* reason codes>]}
+-- (канонические коды — contracts.py, §12.3). Снимок на момент
+-- импорта: смена compat-политики создаёт новую ревизию через
+-- parser_version, эта не перезаписывается — история сохранена.
+ALTER TABLE quiz_v2_revisions
+    ADD COLUMN IF NOT EXISTS compat_verdicts JSONB NOT NULL
+    DEFAULT '{}'::jsonb;
 -- Миграция digest-индекса без регулярного DROP/CREATE: старый индекс
 -- (pack_id, source_digest) снимается ТОЛЬКО если его определение ещё
 -- не содержит parser_version. DO-блок + CREATE IF NOT EXISTS
@@ -328,6 +337,7 @@ class QuizTimeV2Store:
         source_digest: str = "",
         parser_version: str = "siq-importer/1",
         ir_schema_version: str = "quiz-time-v2.ir/1",
+        compat_verdicts: dict[str, Any] | None = None,
         created_by: int | None = None,
     ) -> dict[str, Any]:
         """Создать immutable IR-ревизию. Идемпотентно по
@@ -372,8 +382,8 @@ class QuizTimeV2Store:
                         (pack_id, revision, source_format, source_digest,
                          parser_version, ir_schema_version, ir,
                          asset_manifest, compat_status, compat_reasons,
-                         created_by)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+                         compat_verdicts, created_by)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
                     RETURNING *
                     """,
                     pack_id, int(nxt), source_format, source_digest,
@@ -382,6 +392,7 @@ class QuizTimeV2Store:
                     json.dumps(asset_manifest or [], ensure_ascii=False),
                     compat_status,
                     json.dumps(compat_reasons or [], ensure_ascii=False),
+                    json.dumps(compat_verdicts or {}, ensure_ascii=False),
                     created_by,
                 )
                 revision_id = int(row["id"])
@@ -436,7 +447,8 @@ class QuizTimeV2Store:
             rows = await conn.fetch(
                 """
                 SELECT id, pack_id, revision, source_format, source_digest,
-                       compat_status, created_by, created_at
+                       compat_status, compat_verdicts, created_by,
+                       created_at
                 FROM quiz_v2_revisions WHERE pack_id=$1
                 ORDER BY revision DESC
                 """,
@@ -863,8 +875,8 @@ class QuizTimeV2Store:
                 await _lock_session(conn, session_id)
                 await _lock_round(conn, round_id)
                 sess = await conn.fetchrow(
-                    "SELECT state, pack_ids FROM quiz_sessions "
-                    "WHERE id=$1 FOR UPDATE",
+                    "SELECT state, pack_ids, guild_id, channel_id "
+                    "FROM quiz_sessions WHERE id=$1 FOR UPDATE",
                     str(session_id))
                 if sess is None:
                     raise RevisionConflict(
@@ -894,6 +906,37 @@ class QuizTimeV2Store:
                     raise RevisionConflict("pack_not_in_session")
                 if pin_row is None:
                     raise RevisionConflict("revision_not_pinned")
+                # §12.5: один активный вопрос/раунд на канал —
+                # persistence boundary. Конфликт = ДРУГАЯ живая
+                # сессия в том же guild+channel с незавершённым раундом
+                # или in-flight playback. Своя сессия не проверяется:
+                # parallel group Agent 04 легально открывает несколько
+                # раундов одной сессии до publish.
+                channel_busy = await conn.fetchval(
+                    """
+                    SELECT 1 FROM quiz_sessions s
+                    WHERE s.guild_id=$1 AND s.channel_id=$2
+                      AND s.id <> $3::uuid
+                      AND s.state NOT IN ('finished','cancelled',
+                                          'failed')
+                      AND (
+                        EXISTS (
+                          SELECT 1 FROM quiz_rounds r
+                          WHERE r.session_id = s.id
+                            AND r.state IN ('prepared','question_open',
+                                            'closing','cleanup','result'))
+                        OR EXISTS (
+                          SELECT 1 FROM quiz_v2_playback pb
+                          JOIN quiz_rounds r2 ON r2.id = pb.round_id
+                          WHERE r2.session_id = s.id
+                            AND pb.phase_state = ANY($4::text[]))
+                      )
+                    LIMIT 1
+                    """,
+                    int(sess["guild_id"]), int(sess["channel_id"]),
+                    str(session_id), list(_ACTIVE_PLAYBACK_STATES))
+                if channel_busy:
+                    raise RevisionConflict("channel_busy")
                 rnd = await conn.fetchrow(
                     """
                     SELECT state FROM quiz_rounds
