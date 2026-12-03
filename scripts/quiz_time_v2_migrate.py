@@ -29,9 +29,10 @@ from storage.quiz_time_v2_store import QuizTimeV2Store
 
 
 async def _migrate_one(legacy, v2, pack_id: int,
-                       created_by: int | None) -> dict:
+                       created_by: int | None, asset_root) -> dict:
     return await migrate_pack_archive(
-        legacy, v2, pack_id=pack_id, created_by=created_by)
+        legacy, v2, pack_id=pack_id, created_by=created_by,
+        asset_root=asset_root)
 
 
 async def main() -> int:
@@ -42,9 +43,10 @@ async def main() -> int:
                     help="мигрировать все пакеты (включая archived)")
     ap.add_argument("--created-by", type=int, default=None,
                     help="user id для created_by ревизии")
-    ap.add_argument("--media-dir", default=None,
-                    help="каталог потоковой распаковки медиа "
-                         "(default: в памяти)")
+    ap.add_argument("--asset-root", default=None,
+                    help="staging-каталог для media_files canonical "
+                         "импорта (default: байты отбрасываются, "
+                         "воспроизводимы из .siq)")
     args = ap.parse_args()
     if not args.all and args.pack_id is None:
         ap.error("укажите --pack-id N или --all")
@@ -60,7 +62,8 @@ async def main() -> int:
 
     for pid in pack_ids:
         try:
-            res = await _migrate_one(legacy, v2, pid, args.created_by)
+            res = await _migrate_one(legacy, v2, pid, args.created_by,
+                                     args.asset_root)
             results.append({"ok": True, **res})
             print(f"[ok] pack {pid}: revision={res['revision']} "
                   f"created={res['created']} "

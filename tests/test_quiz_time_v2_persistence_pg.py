@@ -1,13 +1,23 @@
 """PG-интеграция Quiz Time V2 persistence/recovery (Agent 06).
 
-Дополняет tests/test_quiz_time_v2_pg.py (foundation):
-- transactional rollback: manifest не может существовать без ревизии;
-- concurrent revision creation: advisory lock, уникальные номера;
-- repin запрещён при активном раунде (revision immutable в полёте);
-- publish intents lifecycle: intent→sending→receipt, crash recovery,
-  duplicate idempotency_key не даёт двойной отправки;
-- atomic stats/rewards и сохранение истории (legacy + V2);
-- миграция pack из локального SIQ-архива без повторной загрузки.
+Дополняет tests/test_quiz_time_v2_pg.py (foundation). Покрывает
+review-блокеры PR #91:
+
+- P0.1/P0.2 publish retry state machine: атомарный safe retry
+  доказуемо неотправленного, unknown/sending без reconcile не
+  переотправляются, валидация identity при повторе idempotency_key,
+  строгие CAS-переходы, generation fencing, cancelled terminal,
+  поздние receipts — evidence без переоткрытия раунда;
+- P0.3 multi-message publication: per-ordinal intents/receipts,
+  частичная публикация, транзакционная финальная фиксация шага
+  вместе с publish_journal;
+- P0.4 canonical migration: adapter НЕ playable, canonical producer
+  hook, asset_root/quota, to_thread;
+- P0.5 revision fencing: start_round_playback vs repin на одном
+  session-lock, immutable playback revision/question_key,
+  stale-write fence, unresolved intents блокируют repin/round start;
+- P0.6 pool concurrency: nested pool acquisition устранён,
+  конкурентные операции на минимальном pool.
 """
 from __future__ import annotations
 
@@ -33,7 +43,7 @@ from services.quiz_time.siq import (
     SiqQuestion,
     import_siq,
 )
-from services.quiz_time.v2.contracts import RevisionConflict
+from services.quiz_time.v2.contracts import RevisionConflict, V2Error
 from services.quiz_time.v2.recovery import migrate_pack_archive, siq_pack_to_ir
 from storage.quiz_time_store import DDL as LEGACY_DDL
 from storage.quiz_time_store import QuizTimeStore
@@ -60,9 +70,9 @@ async def stores(pg_uri):
         await conn.execute(LEGACY_DDL)
         await conn.execute(V2_DDL)
         for t in (
-            "quiz_v2_publish_events", "quiz_v2_publish_journal",
-            "quiz_v2_session_revisions", "quiz_v2_playback",
-            "quiz_v2_assets", "quiz_v2_revisions",
+            "quiz_v2_publish_event_msgs", "quiz_v2_publish_events",
+            "quiz_v2_publish_journal", "quiz_v2_session_revisions",
+            "quiz_v2_playback", "quiz_v2_assets", "quiz_v2_revisions",
             "quiz_answers", "quiz_rounds", "quiz_sessions",
             "quiz_restrictions", "quiz_automod_state",
             "quiz_question_history", "quiz_player_stats",
@@ -132,6 +142,25 @@ async def _rev(v2, pack_id: int, digest: str, **kw) -> dict:
     return (await v2.create_revision(
         pack_id=pack_id, ir=_ir(digest), source_digest=digest, **kw)
     )["revision"]
+
+
+async def _round(legacy, sid: str, seq: int = 1) -> str:
+    rid = str(uuid4())
+    await legacy.create_round(round_id=rid, session_id=sid, seq=seq,
+                              question_id=None)
+    return rid
+
+
+async def _pinned(legacy, v2, *, guild_id: int, digest: str):
+    """pack + revision + session + round + pin — общий сетап."""
+    pack_id = await legacy.import_pack(
+        _pack(sha=digest[:8]), guild_id=guild_id, zip_path="x.zip",
+        media_dir="m")
+    rev = await _rev(v2, pack_id, digest)
+    sid = await _mk_session(legacy, guild_id=guild_id, pack_ids=[pack_id])
+    rid = await _round(legacy, sid)
+    await v2.pin_session_revision(sid, pack_id, rev["id"])
+    return pack_id, rev, sid, rid
 
 
 # ------------------------------------------------------------- revisions
@@ -209,9 +238,7 @@ async def test_repin_blocked_during_active_round(stores):
     r1 = await _rev(v2, pack_id, "1" * 64)
     r2 = await _rev(v2, pack_id, "2" * 64)
     sid = await _mk_session(legacy, guild_id=25, pack_ids=[pack_id])
-    rid = str(uuid4())
-    await legacy.create_round(round_id=rid, session_id=sid, seq=1,
-                              question_id=None)
+    rid = await _round(legacy, sid)
     await v2.pin_session_revision(sid, pack_id, r1["id"])
 
     # Активный раунд (state question_open) — repin запрещён.
@@ -239,92 +266,344 @@ async def test_repin_blocked_during_active_round(stores):
     assert pb is not None and pb["phase_state"] == "done"
 
 
-# ------------------------------------------------------- publish events
+# ------------------------------------------- P0.1/P0.2 publish machine
 
 @pytest.mark.asyncio
-async def test_publish_events_recovery_and_duplicates(stores):
-    """Durable publish intents: intent→sending→receipt, crash
-    recovery, duplicate idempotency_key не даёт двойной отправки."""
+async def test_publish_intent_identity_and_safe_retry(stores):
+    """P0.1: повтор idempotency_key валидирует identity; 'failed'
+    (доказуемо неотправленное) — единственный auto-retry; claim
+    выигрывает ровно один worker."""
+    _, v2 = stores
+    legacy, _ = stores
+    _, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=30, digest="a" * 64)
+    key = f"qt2:{sid}:1:q1:question:0"
+    base = {"session_id": sid, "round_id": rid, "idempotency_key": key,
+            "question_key": "v2pkg#1", "phase_kind": "question",
+            "step_seq": 0, "generation": 1, "revision_id": rev["id"],
+            "message_ordinals": [0, 1], "payload": {"t": "x"}}
+
+    i = await v2.record_publish_intent(**base)
+    assert i["created"] and i["should_send"] and i["state"] == "intent"
+    assert [m["ordinal"] for m in i["event"]["messages"]] == [0, 1]
+    # Recovery-фильтры: session/round-scoped unresolved.
+    un = await v2.unresolved_publishes(session_id=sid, round_id=rid)
+    assert [e["idempotency_key"] for e in un] == [key]
+
+    # Повтор с ДРУГИМ payload → конфликт, а не silent reuse.
+    with pytest.raises(V2Error, match="publish_intent_conflict"):
+        await v2.record_publish_intent(
+            **{**base, "payload": {"t": "DIFFERENT"}})
+    # И с другим generation / step / round.
+    with pytest.raises(V2Error, match="publish_intent_conflict"):
+        await v2.record_publish_intent(**{**base, "generation": 2})
+    with pytest.raises(V2Error, match="publish_intent_conflict"):
+        await v2.record_publish_intent(**{**base, "step_seq": 9})
+    # Валидный повтор — тот же event, should_send пока 'intent'.
+    again = await v2.record_publish_intent(**base)
+    assert again["created"] is False
+    assert again["should_send"] is True   # ещё не claimed — retry ok
+    assert again["event"]["id"] == i["event"]["id"]
+
+    # Claim: ровно один победитель при конкурентных вызовах.
+    claims = await asyncio.gather(
+        *(v2.mark_publish_sending(key, generation=1) for _ in range(4)))
+    assert sum(1 for c in claims if c is not None) == 1
+    # Stale generation — fencing.
+    assert await v2.mark_publish_sending(
+        key, generation=99) is None
+    # 'sending' нельзя claim повторно — blind resend запрещён.
+    assert await v2.mark_publish_sending(key) is None
+
+    # Per-message claims: msg0 claimed, msg1 остаётся intent.
+    m0 = await v2.claim_publish_message(key, 0, generation=1)
+    assert m0 is not None and m0["state"] == "sending"
+    assert await v2.claim_publish_message(key, 0) is None  # уже sending
+    # Receipt без claim для msg1 — поздний/аномальный, late=True.
+    r1 = await v2.record_message_receipt(
+        key, 1, message_id=7002, channel_id=500)
+    assert r1["late"] is True
+    # msg0 receipt → partial? нет: оба published → 'published' + journal.
+    r0 = await v2.record_message_receipt(
+        key, 0, message_id=7001, channel_id=500)
+    assert r0["finalized"] is True
+    ev = await v2.publish_event(key)
+    assert ev["state"] == "published"
+    assert sorted(m["message_id"] for m in ev["messages"]) == [7001, 7002]
+    # Journal зафиксирован той же финализацией, message_ids полные.
+    pubs = await v2.list_publishes(sid, rid)
+    assert len(pubs) == 1
+    assert sorted(pubs[0]["message_ids"]) == [7001, 7002]
+
+
+@pytest.mark.asyncio
+async def test_publish_failed_retry_and_unknown_reconcile(stores):
+    """P0.1/P0.2: 'failed' → безопасный retry; 'unknown' — только
+    reconcile; cancelled терминален; cancelled→published запрещён."""
+    legacy, v2 = stores
+    _, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=31, digest="b" * 64)
+
+    # --- failed retry ---
+    kf = f"qt2:{sid}:f"
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=kf,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        generation=1)
+    await v2.mark_publish_sending(kf, generation=1)
+    # Доказуемо не отправлено (http_400 до send) → 'failed'.
+    await v2.record_publish_failure(
+        kf, "http_400", ambiguous=False, generation=1)
+    ev = await v2.publish_event(kf)
+    assert ev["state"] == "failed"
+    msgs = ev["messages"]
+    assert all(m["state"] == "failed" for m in msgs)
+    # Retry: intent повтор → should_send; claim из 'failed' работает.
+    retry = await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=kf,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        generation=1)
+    assert retry["should_send"] is True
+    assert await v2.mark_publish_sending(kf, generation=1) is not None
+    await v2.record_publish_receipts(
+        kf, [{"ordinal": 0, "message_id": 8001}], generation=1)
+    assert (await v2.publish_event(kf))["state"] == "published"
+
+    # --- unknown: нет auto-resend ---
+    ku = f"qt2:{sid}:u"
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=ku,
+        question_key="v2pkg#1", step_seq=1, revision_id=rev["id"],
+        generation=1, message_ordinals=[0])
+    await v2.mark_publish_sending(ku, generation=1)
+    await v2.claim_publish_message(ku, 0, generation=1)
+    await v2.record_message_failure(
+        ku, 0, "timeout", ambiguous=True, generation=1)
+    evu = await v2.publish_event(ku)
+    assert evu["state"] == "unknown"
+    # Повторный intent НЕ должен переотправлять unknown.
+    ru = await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=ku,
+        question_key="v2pkg#1", step_seq=1, revision_id=rev["id"],
+        generation=1, message_ordinals=[0])
+    assert ru["should_send"] is False
+    assert await v2.mark_publish_sending(ku) is None
+    # Поздний receipt разрешает unknown → published (evidence).
+    rr = await v2.record_message_receipt(
+        ku, 0, message_id=8002, channel_id=500, generation=1)
+    assert rr["event"]["state"] == "published"
+    assert rr["late"] is False  # unknown — ожидаемое разрешение
+
+    # --- cancelled terminal ---
+    kc = f"qt2:{sid}:c"
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=kc,
+        question_key="v2pkg#1", step_seq=2, revision_id=rev["id"],
+        generation=1, message_ordinals=[0])
+    await v2.cancel_publish_event(kc, reason="round_cancelled")
+    evc = await v2.publish_event(kc)
+    assert evc["state"] == "cancelled"
+    # cancelled → published ЗАПРЕЩЁН даже reconcile'ом.
+    assert await v2.reconcile_publish_event(
+        kc, state="published",
+        evidence={"messages": [{"ordinal": 0, "message_id": 1}]}
+    ) is None
+    assert (await v2.publish_event(kc))["state"] == "cancelled"
+    # Поздний receipt — evidence, шаг не открывается.
+    late = await v2.record_message_receipt(
+        kc, 0, message_id=8003, channel_id=500)
+    assert late["late"] is True
+    assert (await v2.publish_event(kc))["state"] == "cancelled"
+    assert late["event"]["messages"][0]["message_id"] == 8003
+
+
+@pytest.mark.asyncio
+async def test_publish_partial_and_cancel_mid_send(stores):
+    """P0.3: частичная публикация — cancel после части send →
+    'partial', поздний receipt сохраняется как evidence,
+    blind resend невозможен."""
+    legacy, v2 = stores
+    _, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=32, digest="c" * 64)
+    k = f"qt2:{sid}:p"
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid, idempotency_key=k,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        generation=1, message_ordinals=[0, 1, 2])
+    await v2.mark_publish_sending(k, generation=1)
+    # msg0 published, msg1 send failed non-ambiguous, msg2 в полёте.
+    await v2.claim_publish_message(k, 0, generation=1)
+    await v2.record_message_receipt(
+        k, 0, message_id=9001, channel_id=500, generation=1)
+    await v2.claim_publish_message(k, 1, generation=1)
+    await v2.record_message_failure(
+        k, 1, "http_500", ambiguous=False, generation=1)
+    await v2.claim_publish_message(k, 2, generation=1)
+    # Cancel пока msg2 'sending' (HTTP send в полёте).
+    cancelled = await v2.cancel_publish_event(k, "round_closed")
+    assert cancelled["state"] == "partial"   # msg0 published → partial
+    ev = await v2.publish_event(k)
+    states = {m["ordinal"]: m["state"] for m in ev["messages"]}
+    assert states == {0: "published", 1: "failed", 2: "cancelled"}
+    # Поздний receipt msg2 — evidence, partial не реанимируется.
+    late = await v2.record_message_receipt(
+        k, 2, message_id=9003, channel_id=500, generation=1)
+    assert late["late"] is True
+    ev2 = await v2.publish_event(k)
+    assert ev2["state"] == "partial"
+    assert ev2["messages"][2]["message_id"] == 9003
+    # Journal НЕ записан — шаг не published (частичная публикация).
+    assert await v2.list_publishes(sid, rid) == []
+    # blind resend: claim невозможен — событие terminal.
+    assert await v2.mark_publish_sending(k) is None
+    assert await v2.claim_publish_message(k, 1) is None
+
+
+@pytest.mark.asyncio
+async def test_publish_closed_round_rejects_new_intent(stores):
+    """P0.2: повторная активация отменённого раунда запрещена —
+    новый intent на cancelled round → V2Error."""
+    legacy, v2 = stores
+    _, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=33, digest="d" * 64)
+    await legacy.update_round(rid, state="cancelled")
+    with pytest.raises(V2Error, match="round_closed"):
+        await v2.record_publish_intent(
+            session_id=sid, round_id=rid,
+            idempotency_key=f"qt2:{sid}:x", question_key="v2pkg#1",
+            step_seq=0, revision_id=rev["id"])
+    # А receipt по уже существующему intent — evidence сохраняется.
+    rid2 = await _round(legacy, sid, seq=2)
+    k = f"qt2:{sid}:ok"
+    await v2.record_publish_intent(
+        session_id=sid, round_id=rid2, idempotency_key=k,
+        question_key="v2pkg#1", step_seq=0, revision_id=rev["id"],
+        message_ordinals=[0])
+    await legacy.update_round(rid2, state="cancelled")
+    await v2.mark_publish_sending(k)
+    r = await v2.record_message_receipt(
+        k, 0, message_id=9500, channel_id=500)
+    assert r["event"]["state"] == "published"  # evidence фиксируется
+
+
+# ------------------------------------------- P0.5 revision fencing
+
+@pytest.mark.asyncio
+async def test_start_round_playback_fencing(stores):
+    """P0.5: round start сериализован с repin на session-lock;
+    pin mismatch / pack not in session / stale revision / unresolved
+    intents → RevisionConflict."""
     legacy, v2 = stores
     pack_id = await legacy.import_pack(
-        _pack(), guild_id=26, zip_path="h.zip", media_dir="m")
-    rev = await _rev(v2, pack_id, "3" * 64)
-    sid = await _mk_session(legacy, guild_id=26, pack_ids=[pack_id])
-    rid = str(uuid4())
-    await legacy.create_round(round_id=rid, session_id=sid, seq=1,
-                              question_id=None)
-    await v2.pin_session_revision(sid, pack_id, rev["id"])
+        _pack(), guild_id=34, zip_path="f.zip", media_dir="m")
+    r1 = await _rev(v2, pack_id, "e" * 64)
+    r2 = await _rev(v2, pack_id, "f" * 64)
+    sid = await _mk_session(legacy, guild_id=34, pack_ids=[pack_id])
+    rid = await _round(legacy, sid)
+    await v2.pin_session_revision(sid, pack_id, r1["id"])
 
-    def key(step: int) -> str:
-        return f"qt2:{sid}:1:q#{step}:question:0"
-
-    # Step 0: intent → sending → published (receipt).
-    i0 = await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key=key(0),
-        question_key="v2pkg#1", phase_kind="question", step_seq=0,
-        channel_id=500, payload={"text": "q0"})
-    assert i0["created"] and i0["should_send"]
-    assert await v2.mark_publish_sending(key(0)) is not None
-    rc = await v2.record_publish_receipt(
-        key(0), channel_id=500, message_id=9001)
-    assert rc["state"] == "published" and rc["message_id"] == 9001
-
-    # Step 1: intent записан, send не начинался (crash до send).
+    # Нет pin на r2 → mismatch.
+    with pytest.raises(RevisionConflict, match="revision_pin_mismatch"):
+        await v2.start_round_playback(
+            session_id=sid, round_id=rid, pack_id=pack_id,
+            revision_id=r2["id"])
+    # Чужой pack_id не в session.
+    with pytest.raises(RevisionConflict):
+        await v2.start_round_playback(
+            session_id=sid, round_id=rid, pack_id=99999,
+            revision_id=r1["id"])
+    # Корректный start → playback 'pending'.
+    pb = await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=r1["id"], question_key="v2pkg#1")
+    assert pb["phase_state"] == "pending"
+    # Идемпотентный повтор — та же строка.
+    pb2 = await v2.start_round_playback(
+        session_id=sid, round_id=rid, pack_id=pack_id,
+        revision_id=r1["id"], question_key="v2pkg#1")
+    assert pb2["id" if "id" in pb2 else "session_id"] is not None
+    # Stale revision_id через save_playback → immutable conflict.
+    with pytest.raises(RevisionConflict,
+                       match="playback_revision_immutable"):
+        await v2.save_playback(
+            session_id=sid, round_id=rid, revision_id=r2["id"],
+            question_key="v2pkg#1", phase_state="publishing")
+    # Stale worker: expected_states fence.
+    with pytest.raises(RevisionConflict, match="stale_playback_write"):
+        await v2.save_playback(
+            session_id=sid, round_id=rid, revision_id=r1["id"],
+            question_key="v2pkg#1", phase_state="published",
+            expected_states=["question_open"])
+    # Корректный переход pending → publishing → done.
+    await v2.save_playback(
+        session_id=sid, round_id=rid, revision_id=r1["id"],
+        question_key="v2pkg#1", phase_state="publishing",
+        expected_states=["pending"])
+    await v2.save_playback(
+        session_id=sid, round_id=rid, revision_id=r1["id"],
+        question_key="v2pkg#1", phase_state="done",
+        expected_states=["publishing"])
+    # Незакрытый publish intent блокирует repin.
     await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key=key(1),
-        question_key="v2pkg#1", phase_kind="replic", step_seq=1)
-    # Step 2: sending — crash ПОСЛЕ возможной отправки (unknown).
-    await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key=key(2),
-        question_key="v2pkg#1", phase_kind="explanation", step_seq=2)
-    await v2.mark_publish_sending(key(2))
-    await v2.record_publish_failure(key(2), "timeout", ambiguous=True)
-
-    # Duplicate intent по ключу step0 — НЕ должен переотправлять.
-    dup = await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key=key(0),
-        question_key="v2pkg#1", phase_kind="question", step_seq=0)
-    assert dup["created"] is False and dup["should_send"] is False
-    assert dup["event"]["state"] == "published"
-
-    # Restart recovery: unresolved = intent(step1) + unknown(step2).
-    unresolved = await v2.unresolved_publishes()
-    states = {e["idempotency_key"]: e["state"] for e in unresolved}
-    assert states.get(key(1)) == "intent"
-    assert states.get(key(2)) == "unknown"
-    assert key(0) not in states
-
-    # Step1 безопасно доигрывается: claim → send → receipt.
-    assert await v2.mark_publish_sending(key(1)) is not None
-    await v2.record_publish_receipt(key(1), channel_id=500,
-                                    message_id=9002)
-    # Step2 — только reconcile (send мог уже уйти).
-    rec = await v2.reconcile_publish_event(
-        key(2), state="published", message_id=9003, channel_id=500)
-    assert rec["state"] == "published"
-
-    # Journal — полная история всех шагов раунда.
-    journal = await v2.list_publish_events(sid, rid)
-    assert [e["step_seq"] for e in journal] == [0, 1, 2]
-    assert all(e["state"] == "published" for e in journal)
-    assert await v2.unresolved_publishes() == []
-
-    # ambiguous=False failure → 'failed' → should_send=True (retry ok).
-    await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key=key(3),
-        question_key="v2pkg#1", step_seq=3)
-    await v2.mark_publish_sending(key(3))
-    await v2.record_publish_failure(key(3), "http_400", ambiguous=False)
-    retry = await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key=key(3),
-        question_key="v2pkg#1", step_seq=3)
-    assert retry["created"] is False and retry["should_send"] is True
-    await v2.reconcile_publish_event(key(3), state="published",
-                                     message_id=9004)
-    assert (await v2.publish_event(key(3)))["state"] == "published"
+        session_id=sid, round_id=rid, idempotency_key=f"qt2:{sid}:i",
+        question_key="v2pkg#1", step_seq=0, revision_id=r1["id"])
+    with pytest.raises(RevisionConflict, match="unresolved_publishes"):
+        await v2.repin_session_revision(sid, pack_id, r2["id"])
+    # ...и новый round start на другой ревизии/раунде.
+    rid2 = await _round(legacy, sid, seq=2)
+    with pytest.raises(RevisionConflict, match="unresolved_publishes"):
+        await v2.start_round_playback(
+            session_id=sid, round_id=rid2, pack_id=pack_id,
+            revision_id=r1["id"])
 
 
-# ------------------------------------------------- stats / rewards / history
+@pytest.mark.asyncio
+async def test_repin_vs_round_start_serialized(stores):
+    """P0.5 regression: concurrent repin vs round start — один
+    session-row lock сериализует; repin либо выигрывает (start видит
+    новую ревизию → pin_mismatch), либо start выигрывает (repin видит
+    активный playback → active_round_revision_locked)."""
+    legacy, v2 = stores
+    pack_id = await legacy.import_pack(
+        _pack(), guild_id=35, zip_path="r.zip", media_dir="m")
+    r1 = await _rev(v2, pack_id, "1" * 63 + "a", parser_version="p/1")
+    r2 = await _rev(v2, pack_id, "1" * 63 + "b", parser_version="p/1")
+    sid = await _mk_session(legacy, guild_id=35, pack_ids=[pack_id])
+    rid = await _round(legacy, sid)
+    await v2.pin_session_revision(sid, pack_id, r1["id"])
+
+    async def do_repin():
+        try:
+            await v2.repin_session_revision(sid, pack_id, r2["id"])
+            return "repinned"
+        except RevisionConflict as e:
+            return f"repin_conflict:{e}"
+
+    async def do_start():
+        try:
+            await v2.start_round_playback(
+                session_id=sid, round_id=rid, pack_id=pack_id,
+                revision_id=r1["id"], question_key="v2pkg#1")
+            return "started"
+        except RevisionConflict as e:
+            return f"start_conflict:{e}"
+
+    repin_res, start_res = await asyncio.gather(do_repin(), do_start())
+    # Ни один не должен «тихо» пройти с несогласованным состоянием:
+    # repin OK ⇒ start обязан был увидеть mismatch/lock;
+    # start OK ⇒ repin обязан был увидеть активный playback.
+    pin_now = await v2.session_revision(sid, pack_id)
+    pb = await v2.get_playback(sid, rid)
+    if repin_res == "repinned":
+        assert pin_now == r2["id"]
+        assert start_res != "started" or pb is None
+    if start_res == "started":
+        assert pb is not None
+        assert pb["revision_id"] == r1["id"]
+        assert repin_res != "repinned" or pin_now == r2["id"]
+
+
+# ------------------------------------------- stats / rewards / history
 
 @pytest.mark.asyncio
 async def test_atomic_stats_rewards_and_history(stores):
@@ -336,9 +615,7 @@ async def test_atomic_stats_rewards_and_history(stores):
     r1 = await _rev(v2, pack_id, "4" * 64)
     r2 = await _rev(v2, pack_id, "5" * 64)
     sid = await _mk_session(legacy, guild_id=27, pack_ids=[pack_id])
-    rid = str(uuid4())
-    await legacy.create_round(round_id=rid, session_id=sid, seq=1,
-                              question_id=None)
+    rid = await _round(legacy, sid)
     await v2.pin_session_revision(sid, pack_id, r1["id"])
 
     # Stats: apply_session_stats атомарен и одноразовый.
@@ -372,16 +649,22 @@ async def test_atomic_stats_rewards_and_history(stores):
         session_id=sid, round_id=rid, revision_id=r1["id"],
         question_key="v2pkg#1", phase_state="done",
         idempotency_key="k-done")
+    # Publish intent → полный цикл до terminal, затем repin.
+    k = f"qt2:{sid}:hist"
     await v2.record_publish_intent(
-        session_id=sid, round_id=rid, idempotency_key="qt2-hist",
-        question_key="v2pkg#1", step_seq=0)
+        session_id=sid, round_id=rid, idempotency_key=k,
+        question_key="v2pkg#1", step_seq=0, revision_id=r1["id"],
+        message_ordinals=[0])
+    await v2.mark_publish_sending(k)
+    await v2.record_publish_receipts(
+        k, [{"ordinal": 0, "message_id": 9600}])
     await v2.repin_session_revision(sid, pack_id, r2["id"], actor_id=1)
 
     assert await v2.session_revision(sid, pack_id) == r2["id"]
     pb = await v2.get_playback(sid, rid)
     assert pb["revision_id"] == r1["id"]  # история на старой ревизии
     journal = await v2.list_publish_events(sid, rid)
-    assert any(e["idempotency_key"] == "qt2-hist" for e in journal)
+    assert any(e["idempotency_key"] == k for e in journal)
     rev1 = await v2.get_revision(r1["id"])
     assert rev1["revision"] == 1  # immutable, не перезаписана
 
@@ -423,7 +706,7 @@ def _siq_v5_zip() -> bytes:
 async def test_migrate_pack_from_local_archive(stores, tmp_path):
     """Миграция pack из локального SIQ-архива: без повторной
     загрузки, без изменения оригинала, legacy-данные сохранены,
-    повторный запуск идемпотентен."""
+    повторный запуск идемпотентен. Fallback adapter — НЕ playable."""
     legacy, v2 = stores
     data = _siq_v5_zip()
     zip_path = tmp_path / "pack1.siq"
@@ -440,7 +723,10 @@ async def test_migrate_pack_from_local_archive(stores, tmp_path):
     res1 = await migrate_pack_archive(legacy, v2, pack_id=pack_id,
                                       created_by=55)
     assert res1["created"] is True
-    assert res1["questions"] == 2 and res1["compat_status"] == "supported"
+    assert res1["questions"] == 2
+    # Adapter-ревизия НЕ playable — ждёт canonical importer.
+    assert res1["compat_status"] == "unsupported"
+    assert res1["canonical"] is False
     rev = await v2.get_revision(res1["revision_id"])
     assert rev["source_digest"] == digest
     assert rev["source_format"] == "siq5"
@@ -463,17 +749,75 @@ async def test_migrate_pack_from_local_archive(stores, tmp_path):
     assert res2["revision_id"] == res1["revision_id"]
     assert len(await v2.list_revisions(pack_id)) == 1
 
-    # Reimport тем же архивом с другим parser_version (имитация
-    # исправленного importer'а Agent 01) → новая ревизия, история цела.
-    ir, man, compat = siq_pack_to_ir(siq_pack, media_root=media_dir)
-    r3 = await v2.create_revision(
-        pack_id=pack_id, ir=ir, asset_manifest=man,
-        compat_status=compat["status"], compat_reasons=compat["issues"],
-        source_format="siq5", source_digest=digest,
-        parser_version="siq-importer/2")
-    assert r3["created"] is True
-    assert r3["revision"]["revision"] == 2
+    # Canonical reimport (имитация importer'а Agent 01 через producer)
+    # → новая ревизия, adapter-ревизия сохранена.
+    def canon(_path) -> dict:
+        return {
+            "ir": _ir(digest),
+            "asset_manifest": [],
+            "compat_status": "supported",
+            "compat_reasons": [],
+            "source_format": "siq5",
+            "source_digest": digest,
+            "parser_version": "siq-importer/1",
+            "media_files": {},
+            "question_count": 2,
+            "canonical": True,
+        }
+
+    res3 = await migrate_pack_archive(
+        legacy, v2, pack_id=pack_id, producer=canon)
+    assert res3["created"] is True
+    assert res3["parser_version"] == "siq-importer/1"
+    assert res3["canonical"] is True
     assert len(await v2.list_revisions(pack_id)) == 2
+
+
+@pytest.mark.asyncio
+async def test_migrate_media_staging_and_quota(stores, tmp_path):
+    """P0.4: media_files canonical-импорта → asset_root staging;
+    квота max_media_bytes; legacy media_dir не используется."""
+    legacy, v2 = stores
+    siq_pack = import_siq(_siq_v5_zip())
+    zip_path = tmp_path / "p.siq"
+    zip_path.write_bytes(_siq_v5_zip())
+    pack_id = await legacy.import_pack(
+        siq_pack, guild_id=30, zip_path=str(zip_path),
+        media_dir=str(tmp_path / "legacy_media"))
+    digest = siq_pack.zip_sha256
+
+    big = b"x" * 2048
+
+    def canon(_path) -> dict:
+        return {
+            "ir": _ir(digest),
+            "asset_manifest": [{"key": "a1", "status": "pending"}],
+            "compat_status": "partial",
+            "compat_reasons": [],
+            "source_format": "siq5",
+            "source_digest": digest,
+            "parser_version": "siq-importer/1",
+            "media_files": {"Images/a.png": big,
+                            "Images/b.png": big},
+            "question_count": 1,
+            "canonical": True,
+        }
+
+    asset_root = tmp_path / "v2assets"
+    res = await migrate_pack_archive(
+        legacy, v2, pack_id=pack_id, producer=canon,
+        asset_root=asset_root)
+    assert res["media_files"] == 2 and res["media_written"] == 2
+    assert (asset_root / str(pack_id) / "Images" / "a.png"
+            ).read_bytes() == big
+    # Quota: 2*2048 > 3000 → отказ до записи ревизии? ревизия уже...
+    # quota проверяется ДО create_revision — revisions не растут.
+    before = len(await v2.list_revisions(pack_id))
+    with pytest.raises(SiqImportError, match="media_quota"):
+        await migrate_pack_archive(
+            legacy, v2, pack_id=pack_id, producer=canon,
+            max_media_bytes=3000)
+    assert len(await v2.list_revisions(pack_id)) == before
 
 
 @pytest.mark.asyncio
@@ -490,8 +834,9 @@ async def test_missing_archive_fails_without_db_writes(stores, tmp_path):
 
 
 def test_siq_pack_to_ir_media_manifest(tmp_path):
-    """Adapter: media → manifest entries stored/missing/rejected;
-    детерминированность IR."""
+    """Adapter: media → pending/rejected (НЕ stored — legacy media_dir
+    не prepared asset); compat 'unsupported' (не playable);
+    детерминированность IR; одинаковые имена rounds не сливаются."""
     q = SiqQuestion(
         ordinal=1, round_name="R", theme_name="T", question_type="picture",
         text="Что на картинке?", right_answers=["x"], wrong_answers=[],
@@ -507,27 +852,35 @@ def test_siq_pack_to_ir_media_manifest(tmp_path):
         ],
         fingerprint="fp", status="excluded",
         exclude_reason="external_media")
+    # Одинаковое имя round/theme в разных «блоках» — не сливаются.
+    q2 = SiqQuestion(
+        ordinal=2, round_name="R", theme_name="T", question_type="text",
+        text="Ещё?", right_answers=["y"], wrong_answers=[],
+        cost=None, comments="", showman_comments="", sources=[],
+        media=[], fingerprint="fp2", status="active",
+        exclude_reason=None)
     pack = SiqPack(
         name="MP", version=5, package_id="", language="ru",
         difficulty=None, publisher="", restriction="", date="",
         authors=[], sources=[], comments="", tags=[],
-        questions=[q], media_files={}, zip_sha256="z" * 64,
+        questions=[q, q2], media_files={}, zip_sha256="z" * 64,
         zip_size=1, warnings=[])
 
-    (tmp_path / "Images").mkdir()
-    (tmp_path / "Images" / "a.png").write_bytes(b"\x89PNG")
-    ir1, man1, compat1 = siq_pack_to_ir(pack, media_root=tmp_path)
-    ir2, _, _ = siq_pack_to_ir(pack, media_root=tmp_path)
+    ir1, man1, compat1 = siq_pack_to_ir(pack)
+    ir2, _, _ = siq_pack_to_ir(pack)
     assert json.dumps(ir1, sort_keys=True) == \
         json.dumps(ir2, sort_keys=True)
 
     assert ir1["package_key"] == f"sha256:{'z' * 64}"
-    assert compat1["status"] == "partial"
-    assert compat1["issues"][0]["code"] == "external_media"
+    # Adapter — НЕ playable.
+    assert compat1["status"] == "unsupported"
+    codes = [i["code"] for i in compat1["issues"]]
+    assert "awaiting_canonical_import" in codes
     by_key = {m["key"]: m for m in man1}
     akey0 = f"sha256:{'z' * 64}#1/media/0"
     akey1 = f"sha256:{'z' * 64}#1/media/1"
-    assert by_key[akey0]["status"] == "stored"
+    assert by_key[akey0]["status"] == "pending"   # не stored!
+    assert by_key[akey0]["storage_path"] == ""
     assert by_key[akey1]["status"] == "rejected"
     q_ir = ir1["rounds"][0]["themes"][0]["questions"][0]
     assert q_ir["question_key"] == f"sha256:{'z' * 64}#1"
@@ -535,3 +888,69 @@ def test_siq_pack_to_ir_media_manifest(tmp_path):
     # Правильный ответ не в public items.
     items = q_ir["phases"][0]["items"]
     assert all("x" != str(i.get("value")) for i in items)
+    # Оба вопроса в ОДНОМ непрерывном блоке R/T.
+    qs = ir1["rounds"][0]["themes"][0]["questions"]
+    assert [x["ordinal"] for x in qs] == [1, 2]
+
+
+def test_siq_pack_to_ir_noncontiguous_names_not_merged():
+    """Одинаковые round/theme имена в разных местах пакета НЕ
+    объединяются — каждый блок получает свой round_key/theme_key."""
+    def mkq(o, r, t):
+        return SiqQuestion(
+            ordinal=o, round_name=r, theme_name=t, question_type="text",
+            text=f"q{o}", right_answers=["a"], wrong_answers=[],
+            cost=None, comments="", showman_comments="", sources=[],
+            media=[], fingerprint=f"fp{o}", status="active",
+            exclude_reason=None)
+    pack = SiqPack(
+        name="P", version=5, package_id="pid", language="ru",
+        difficulty=None, publisher="", restriction="", date="",
+        authors=[], sources=[], comments="", tags=[],
+        # R/T, затем R/U, затем снова R/T — три разных блока.
+        questions=[mkq(1, "R", "T"), mkq(2, "R", "U"), mkq(3, "R", "T")],
+        media_files={}, zip_sha256="z" * 64, zip_size=1, warnings=[])
+    ir, _, _ = siq_pack_to_ir(pack)
+    rounds = ir["rounds"]
+    assert len(rounds) == 1 and rounds[0]["name"] == "R"
+    themes = rounds[0]["themes"]
+    # T, U, T — второй T отдельная theme-запись, не слита.
+    assert [t["name"] for t in themes] == ["T", "U", "T"]
+    assert themes[0]["theme_key"] != themes[2]["theme_key"]
+    assert ([q["ordinal"] for q in themes[0]["questions"]] == [1])
+    assert ([q["ordinal"] for q in themes[2]["questions"]] == [3])
+
+
+# ------------------------------------------------- P0.6 pool concurrency
+
+@pytest.mark.asyncio
+async def test_concurrent_publish_ops_small_pool(stores, pg_uri):
+    """P0.6: record_publish_receipt не делает nested pool acquire —
+    на max_size=2 конкурентные intent/claim/receipt не дедлочатся."""
+    legacy, v2 = stores
+    _, rev, sid, rid = await _pinned(
+        legacy, v2, guild_id=36, digest="9" * 64)
+
+    small = await asyncpg.create_pool(pg_uri, min_size=1, max_size=2)
+    prev = dbmod._pool
+    dbmod._pool = small
+    try:
+        async def flow(i: int):
+            k = f"qt2:{sid}:s{i}"
+            await v2.record_publish_intent(
+                session_id=sid, round_id=rid, idempotency_key=k,
+                question_key="v2pkg#1", step_seq=i,
+                revision_id=rev["id"], message_ordinals=[0])
+            await v2.mark_publish_sending(k)
+            await v2.claim_publish_message(k, 0)
+            return await v2.record_message_receipt(
+                k, 0, message_id=10000 + i)
+
+        results = await asyncio.wait_for(
+            asyncio.gather(*(flow(i) for i in range(8))), timeout=30)
+        assert all(r["event"]["state"] == "published" for r in results)
+        pubs = await v2.list_publishes(sid, rid)
+        assert len(pubs) == 8
+    finally:
+        dbmod._pool = prev
+        await small.close()

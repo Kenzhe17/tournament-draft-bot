@@ -1,28 +1,52 @@
 """Quiz Time V2 — reimport & recovery orchestration (Agent 06).
 
-Слой между legacy ``SiqPack`` (services/quiz_time/siq.py) и
-``QuizTimeV2Store``: детерминированный SiqPack → PackageIR/asset
-manifest/compat adapter миграционного качества + оркестрация
+Слой между .siq-архивом и ``QuizTimeV2Store``: оркестрация
 ``create_revision`` с идемпотентностью и без разрушения истории.
 
-Это НЕ importer Agent 01: adapter заведомо консервативный — вопрос
-становится playable только если siq.py уже пометил его active; весь
-неразобранный контент уходит в ``extra``/``diagnostics`` без выдумывания
-семантики. Когда importer Agent 01 даст более богатый IR, повторный
-import того же ``source_digest`` создаст новую ревизию через другой
-``parser_version`` — прежняя ревизия и её playback/journal
-сохраняются.
+Два пути импорта:
+
+1. **Canonical** — ``services.quiz_time.v2.importer`` (Agent 01,
+   ``import_siq_v2_file``): полный SIQ v4/v5 → PackageIR +
+   AssetManifestEntry + CompatReport, ``parser_version='siq-importer/1'``.
+   Используется автоматически, когда модуль доступен; результат
+   конвертируется в store-формат через контракты ``contracts.py``.
+
+2. **Legacy adapter** — ``siq_pack_to_ir`` (siq.py → migration-grade
+   IR): консервативный fallback для инспекции/rollback-референса.
+   ЯВНО НЕ playable: ``compat_status='unsupported'`` + error-issue
+   ``awaiting_canonical_import`` — до canonical parsing и подготовки
+   media (Agent 02) ревизия не должна считаться playable. Нет
+   ANSWER/EXPLANATION-фаз, ответы — только aliases, оригинальная
+   последовательность rounds/themes сохранена лишь приближённо,
+   media — 'pending' (существование файла в legacy media_dir НЕ
+   означает prepared asset).
+
+Миграция pack #N читает сохранённый локальный .siq
+(``quiz_packs.zip_path``) — владельцу не нужно загружать файл
+повторно. Оригинальный архив и legacy media НЕ изменяются и не
+удаляются; legacy ``quiz_questions`` не трогаются. Синхронный
+парсинг выполняется через ``asyncio.to_thread`` — event loop не
+блокируется; суммарный объём media ограничен ``max_media_bytes``.
 """
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
+from collections.abc import Callable
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
 from services.quiz_time.siq import SiqImportError, SiqPack, import_siq_file
 
 _SCHEMA_VERSION = "quiz-time-v2.ir/1"
+
+#: parser_version legacy-адаптера — отдельный от canonical importer,
+#: поэтому reimport canonical-парсером того же digest создаст НОВУЮ
+#: ревизию (без разрушения adapter-ревизии).
+ADAPTER_PARSER_VERSION = "qt2-agent06-siq-adapter/1"
 
 _KIND_MAP = {
     "image": "image",
@@ -113,19 +137,21 @@ def _question_ir(pack_key: str, q: Any, media_keys: list[str],
 
 
 def siq_pack_to_ir(
-    pack: SiqPack, *, media_root: str | Path | None = None,
+    pack: SiqPack,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
     """SiqPack → (PackageIR dict, asset manifest, compat report dict).
 
-    Детерминировано: одинаковый SiqPack → одинаковый IR → одинаковый
-    ``parser_version`` → идемпотентный reimport.
+    MIGRATION-GRADE, НЕ playable: compat_status всегда 'unsupported'
+    с error-issue ``awaiting_canonical_import`` — adapter теряет
+    ANSWER/EXPLANATION-фазы (все ответы — aliases), не строит
+    оригинальную иерархию при повторяющихся именах и не готовит
+    media. Canonical playable-ревизия создаётся importer'ом Agent 01
+    (``siq-importer/1``) — см. ``migrate_pack_archive``.
 
-    ``media_root`` — существующий media_dir legacy-пакета: manifest
-    entries получают status 'stored', если файл реально лежит на диске
-    (архив и media НЕ перезаписываются — только читается).
+    Детерминировано: одинаковый SiqPack → одинаковый IR.
     """
     pack_key = _package_key(pack)
-    root = Path(media_root) if media_root else None
+    source_format = f"siq{pack.version}"
 
     manifest: list[dict[str, Any]] = []
     issues: list[dict[str, Any]] = []
@@ -140,32 +166,38 @@ def siq_pack_to_ir(
             media_keys.append(akey)
             kind = _KIND_MAP.get(getattr(m, "kind", "image"), "image")
             rel = getattr(m, "relative_path", "") or ""
-            if getattr(m, "external_url", None):
+            ext = getattr(m, "external_url", None)
+            if ext:
                 # Внешние ссылки из пакетов НЕ скачиваются — rejected.
                 status = "rejected"
-                storage_path = ""
             elif rel:
-                exists = bool(root and rel and (root / rel).is_file())
-                status = "stored" if exists else "missing"
-                storage_path = rel
+                # Локальный media — ТОЛЬКО 'pending': существование
+                # файла в legacy media_dir не равно prepared asset
+                # (подготовка — pipeline Agent 02).
+                status = "pending"
             else:
                 status = "missing"
-                storage_path = ""
             manifest.append({
                 "key": akey,
                 "kind": kind,
-                "source_ref": (getattr(m, "external_url", "")
+                "source_ref": (ext
                                or getattr(m, "original_name", "")
                                or rel),
                 "archive_path": rel,
-                "storage_path": storage_path,
+                "storage_path": "",
                 "mime": getattr(m, "mime", "") or "",
                 "size": int(getattr(m, "size", 0) or 0),
                 "sha256": getattr(m, "sha256", "") or "",
                 "status": status,
             })
-        src_fmt = f"siq{pack.version}"
-        ir_q = _question_ir(pack_key, q, media_keys, src_fmt)
+            if status == "rejected":
+                issues.append({
+                    "code": "external_media",
+                    "severity": "warning",
+                    "detail": f"asset {akey}: external URL not fetched",
+                    "question_key": question_key,
+                })
+        ir_q = _question_ir(pack_key, q, media_keys, source_format)
         if (q.status or "active") == "active":
             active += 1
         else:
@@ -181,35 +213,50 @@ def siq_pack_to_ir(
                      ir_q))
 
     total = len(pack.questions)
+    # Adapter не является playable-представлением: даже при всех
+    # active-вопросах статус 'unsupported' + error-issue. Это честный
+    # маркер «ждём canonical importer», а не silent partial-play.
+    compat_status = "unsupported"
+    issues.insert(0, {
+        "code": "awaiting_canonical_import",
+        "severity": "error",
+        "detail": ("qt2-agent06-siq-adapter is migration-grade: "
+                   "no ANSWER/EXPLANATION phases, aliases-only "
+                   "answers, pending assets — not playable until "
+                   "siq-importer reimport"),
+        "question_key": "",
+    })
     if total == 0:
-        compat_status = "unsupported"
         issues.insert(0, {"code": "empty_package", "severity": "error",
                           "detail": "no questions", "question_key": ""})
-    elif active == total:
-        compat_status = "supported"
-    else:
-        compat_status = "partial"
 
-    # Иерархия round → theme → questions в порядке первого появления.
+    # Иерархия round → theme → questions. Группировка по
+    # НЕПРЕРЫВНЫМ (round_name, theme_name) парам: одинаковые имена в
+    # разных местах пакета НЕ объединяются ошибочно — каждый новый
+    # «блок» получает собственные round_key/theme_key в порядке
+    # появления, оригинальная последовательность сохраняется.
     ir_rounds: list[dict[str, Any]] = []
-    round_buckets: dict[str, dict[str, Any]] = {}
+    cur_round: dict[str, Any] | None = None
+    cur_round_name = ""
+    cur_theme: dict[str, Any] | None = None
+    cur_theme_name = ""
     for rname, tname, ir_q in flat:
-        rb = round_buckets.get(rname)
-        if rb is None:
-            rjson = {"round_key": f"{pack_key}/round/{len(ir_rounds)}",
-                     "name": rname, "themes": []}
-            ir_rounds.append(rjson)
-            rb = {"json": rjson, "themes": {}}
-            round_buckets[rname] = rb
-        tjson = rb["themes"].get(tname)
-        if tjson is None:
-            tjson = {
-                "theme_key": (f"{rb['json']['round_key']}"
-                              f"/theme/{len(rb['json']['themes'])}"),
+        if rname != cur_round_name or cur_round is None:
+            cur_round = {
+                "round_key": f"{pack_key}/round/{len(ir_rounds)}",
+                "name": rname, "themes": []}
+            ir_rounds.append(cur_round)
+            cur_round_name = rname
+            cur_theme = None
+            cur_theme_name = ""
+        if tname != cur_theme_name or cur_theme is None:
+            cur_theme = {
+                "theme_key": (f"{cur_round['round_key']}"
+                              f"/theme/{len(cur_round['themes'])}"),
                 "name": tname, "questions": []}
-            rb["json"]["themes"].append(tjson)
-            rb["themes"][tname] = tjson
-        tjson["questions"].append(ir_q)
+            cur_round["themes"].append(cur_theme)
+            cur_theme_name = tname
+        cur_theme["questions"].append(ir_q)
 
     ir = {
         "package_key": pack_key,
@@ -233,6 +280,83 @@ def siq_pack_to_ir(
     return ir, manifest, compat
 
 
+def _enum_value(v: Any) -> Any:
+    return getattr(v, "value", v)
+
+
+def _jsonable(v: Any) -> Any:
+    """dataclass/enum → JSON-совместимый dict/list/scalar."""
+    if is_dataclass(v) and not isinstance(v, type):
+        return {k: _jsonable(x) for k, x in asdict(v).items()}
+    if isinstance(v, (list, tuple)):
+        return [_jsonable(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _jsonable(x) for k, x in v.items()}
+    return _enum_value(v)
+
+
+def _canonical_import(zip_path: Path) -> dict[str, Any]:
+    """Canonical importer Agent 01 → store-shaped import result.
+
+    Возвращает dict: ir, asset_manifest, compat_status,
+    compat_reasons, source_format, source_digest, parser_version,
+    media_files, question_count. Синхронный — вызывать через
+    ``asyncio.to_thread``.
+    """
+    from services.quiz_time.v2 import contracts as C
+    from services.quiz_time.v2 import importer as imp
+
+    res = imp.import_siq_v2_file(zip_path, media_dir=None)
+    ir = C.ir_package_to_dict(res.package)
+    manifest = [_jsonable(a) for a in (res.assets or ())]
+    report = _jsonable(res.report)
+    digest = (res.package.source_digest
+              or hashlib.sha256(zip_path.read_bytes()).hexdigest())
+    return {
+        "ir": ir,
+        "asset_manifest": manifest,
+        "compat_status": str(report.get("status") or "unsupported"),
+        "compat_reasons": list(report.get("issues") or []),
+        "source_format": f"siq{res.package.siq_version}",
+        "source_digest": digest,
+        "parser_version": getattr(imp, "PARSER_VERSION",
+                                  "siq-importer/1"),
+        "media_files": dict(res.media_files or {}),
+        "question_count": sum(1 for _ in res.package.iter_questions()),
+        "source_name": res.source_name or "",
+        "canonical": True,
+    }
+
+
+def _legacy_import(zip_path: Path,
+                   max_archive_bytes: int | None) -> dict[str, Any]:
+    """Fallback: siq.py → migration-grade adapter (НЕ playable)."""
+    pack = import_siq_file(str(zip_path), media_dir=None,
+                           max_archive_bytes=max_archive_bytes)
+    ir, manifest, compat = siq_pack_to_ir(pack)
+    return {
+        "ir": ir,
+        "asset_manifest": manifest,
+        "compat_status": compat["status"],
+        "compat_reasons": compat["issues"],
+        "source_format": f"siq{pack.version}",
+        "source_digest": pack.zip_sha256,
+        "parser_version": ADAPTER_PARSER_VERSION,
+        "media_files": {},
+        "question_count": len(pack.questions),
+        "source_name": pack.name or "",
+        "canonical": False,
+    }
+
+
+def _canonical_importer_available() -> bool:
+    try:
+        from services.quiz_time.v2 import importer  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 async def reimport_revision(
     v2store: Any, *, pack_id: int, ir: dict[str, Any],
     asset_manifest: list[dict[str, Any]] | None = None,
@@ -240,7 +364,7 @@ async def reimport_revision(
     compat_reasons: list[dict[str, Any]] | None = None,
     source_format: str = "siq5",
     source_digest: str = "",
-    parser_version: str = "qt2-agent06-siq-adapter/1",
+    parser_version: str = "siq-importer/1",
     ir_schema_version: str = _SCHEMA_VERSION,
     created_by: int | None = None,
 ) -> dict[str, Any]:
@@ -258,24 +382,35 @@ async def reimport_revision(
 async def migrate_pack_archive(
     legacy_store: Any, v2store: Any, *, pack_id: int,
     created_by: int | None = None,
-    media_dir: str | Path | None = None,
     max_archive_bytes: int | None = None,
+    max_media_bytes: int = 512 * 1024 * 1024,
+    asset_root: str | Path | None = None,
+    producer: Callable[[Path], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Мигрировать legacy pack #N в V2-ревизию из его локального
     .siq-архива — владельцу НЕ нужно загружать файл повторно.
 
     - Оригинальный .siq и существующие media НЕ изменяются и не
-      удаляются: архив только читается, manifest сверяется с
-      ``quiz_packs.media_dir`` на диске (status stored/missing).
-    - Legacy ``quiz_questions`` не трогаются — Quiz Time 1.0 продолжает
-      работать.
+      удаляются; legacy ``quiz_questions`` не трогаются.
+    - Canonical путь — ``services.quiz_time.v2.importer`` Agent 01
+      (когда доступен): полный IR, ``parser_version='siq-importer/1'``.
+      Fallback — ``siq_pack_to_ir`` adapter с
+      ``parser_version='qt2-agent06-siq-adapter/1'`` и
+      ``compat_status='unsupported'`` (НЕ playable).
+    - ``producer`` — инъекция альтернативного импорта
+      (тесты/интеграция до merge importer'а): sync callable
+      ``Path -> dict`` в формате ``_canonical_import``.
+    - ``asset_root`` — необязательный staging-каталог для байтов
+      ``media_files`` canonical-импорта (``asset_root/<pack_id>/
+      <archive_path>``). Это НЕ legacy media_dir и НЕ destination
+      повторной распаковки legacy-архива; без asset_root байты
+      отбрасываются — они воспроизводимы из исходного .siq,
+      подготовка media — зона Agent 02.
+    - ``max_media_bytes`` — квота RAM/disk на сумму media_files.
+    - Синхронный парсинг — в ``asyncio.to_thread``.
     - Повторный запуск идемпотентен (тот же digest+parser_version →
-      created=False); reimport после исправления parser'а — с новым
-      ``parser_version`` → новая ревизия без потери истории.
-    - ``media_dir`` — опциональный каталог для потоковой распаковки
-      медиа (по умолчанию байты держатся в памяти; для крупных
-      пакетов передавайте существующий media_dir пакета — siq.py
-      перезапишет идентичные файлы теми же байтами).
+      created=False); canonical reimport после adapter-ревизии —
+      новая ревизия без потери истории.
     """
     pack_row = await legacy_store.get_pack(pack_id)
     if pack_row is None:
@@ -284,30 +419,70 @@ async def migrate_pack_archive(
     if not zip_path or not Path(zip_path).is_file():
         raise SiqImportError(
             f"archive_missing:{pack_id}:{zip_path or '<empty>'}")
-    siq_pack = import_siq_file(
-        zip_path, media_dir=media_dir,
-        max_archive_bytes=max_archive_bytes)
-    media_root = pack_row.get("media_dir") or None
-    ir, manifest, compat = siq_pack_to_ir(siq_pack, media_root=media_root)
+
+    zp = Path(zip_path)
+    if producer is not None:
+        imported = await asyncio.to_thread(producer, zp)
+    elif _canonical_importer_available():
+        imported = await asyncio.to_thread(_canonical_import, zp)
+    else:
+        imported = await asyncio.to_thread(
+            _legacy_import, zp, max_archive_bytes)
+
+    media_files = dict(imported.get("media_files") or {})
+    media_written = 0
+    if media_files:
+        total = sum(len(b) for b in media_files.values())
+        if total > int(max_media_bytes):
+            raise SiqImportError(
+                f"media_quota_exceeded:{total}>{max_media_bytes}")
+        if asset_root is not None:
+            root = Path(asset_root) / str(pack_id)
+            for arc, data in media_files.items():
+                # archive_path уже валидирован импортёром (safe zip
+                # entries); дополнительная защита от traversal.
+                dest = (root / arc).resolve()
+                if root.resolve() not in dest.parents:
+                    raise SiqImportError(f"unsafe_archive_path:{arc}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.exists():
+                    dest.write_bytes(data)
+                media_written += 1
+
     result = await reimport_revision(
-        v2store, pack_id=pack_id, ir=ir, asset_manifest=manifest,
-        compat_status=compat["status"],
-        compat_reasons=compat["issues"],
-        source_format=f"siq{siq_pack.version}",
-        source_digest=siq_pack.zip_sha256,
+        v2store, pack_id=pack_id, ir=imported["ir"],
+        asset_manifest=imported.get("asset_manifest"),
+        compat_status=imported["compat_status"],
+        compat_reasons=imported.get("compat_reasons"),
+        source_format=imported["source_format"],
+        source_digest=imported["source_digest"],
+        parser_version=imported["parser_version"],
         created_by=created_by)
     rev = result["revision"]
     return {
         "pack_id": pack_id,
-        "pack_name": pack_row.get("name") or siq_pack.name,
+        "pack_name": pack_row.get("name") or imported.get("source_name"),
         "created": result["created"],
         "revision_id": rev["id"],
         "revision": rev["revision"],
-        "source_digest": siq_pack.zip_sha256,
-        "questions": len(list(_iter_questions(ir))),
-        "assets": len(manifest),
-        "compat_status": compat["status"],
+        "source_digest": imported["source_digest"],
+        "parser_version": imported["parser_version"],
+        "canonical": bool(imported.get("canonical")),
+        "questions": int(imported.get("question_count")
+                         or _count_questions(imported["ir"])),
+        "assets": len(imported.get("asset_manifest") or []),
+        "compat_status": imported["compat_status"],
+        "media_files": len(media_files),
+        "media_written": media_written,
     }
+
+
+def _count_questions(ir: dict[str, Any]) -> int:
+    n = 0
+    for r in ir.get("rounds") or []:
+        for t in r.get("themes") or []:
+            n += len(t.get("questions") or [])
+    return n
 
 
 def _iter_questions(ir: dict[str, Any]):
