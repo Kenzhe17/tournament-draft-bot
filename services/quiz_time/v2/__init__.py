@@ -1,9 +1,32 @@
 """Quiz Time 2.0 — versioned IR, contracts, typed failures.
 
 Public surface for Agents 01–07. See docs/QUIZ_TIME_V2_CONTRACT.md.
-Nothing in this package talks to Discord or PostgreSQL directly.
+``contracts`` — чистый IR без Discord/PG. ``automod``/``restrictions``/
+``recovery`` — адаптеры Agent 05: Discord AutoMod + channel overwrites +
+slowmode + watchdog поверх общего ledger ``quiz_time_store``.
 """
 
+from services.quiz_time.v2.automod import (
+    RULE_PREFIX,
+    AnswerCoverageV2,
+    AutoModGuard,
+    RejectedAnswer,
+    accepted_answer_keys,
+    build_answer_coverage,
+    classify_answer_source,
+    compute_exempt,
+    find_state_for_rule,
+    match_hidden_answer,
+    messaging_channel_ids,
+    numeric_canonical_key,
+    numeric_rule_values,
+    preflight_guild,
+    require_coverage,
+    root_channel_ids,
+    rule_name,
+    snowflakes,
+    state_matches,
+)
 from services.quiz_time.v2.contracts import (
     SCHEMA_VERSION,
     AnswerKind,
@@ -40,18 +63,45 @@ from services.quiz_time.v2.contracts import (
     phase_steps,
     question_ir_from_dict,
 )
+from services.quiz_time.v2.gate import (
+    DiscordAnswerGate,
+    GateCloseReport,
+    GateHandle,
+)
+from services.quiz_time.v2.recovery import (
+    emergency_unlock,
+    reconcile_automod_states,
+    release_overdue_restrictions,
+    restore_pending_slowmodes,
+    watchdog_pass,
+)
+from services.quiz_time.v2.restrictions import (
+    QuizChannelControl,
+    RestrictionManager,
+    apply_answer_restriction,
+    cleanup_round_state,
+    open_question_channel,
+    resolve_game_channel,
+    restore_session_slowmode,
+)
 
 __all__ = [
+    "RULE_PREFIX",
     "SCHEMA_VERSION",
+    "AnswerCoverageV2",
     "AnswerKind",
     "AnswerReveal",
     "AnswerSpec",
     "AssetManifestEntry",
     "AssetStatus",
+    "AutoModGuard",
     "CompatIssue",
     "CompatReport",
     "CompatStatus",
     "ContentItem",
+    "DiscordAnswerGate",
+    "GateCloseReport",
+    "GateHandle",
     "ItemKind",
     "NumericRule",
     "PackageIR",
@@ -63,17 +113,45 @@ __all__ = [
     "PublishMessage",
     "PublishReceipt",
     "QuestionIR",
+    "QuizChannelControl",
+    "RejectedAnswer",
     "RenderPlan",
+    "RestrictionManager",
     "RevisionConflict",
     "RoundIR",
     "SourceRef",
     "ThemeIR",
     "UnsupportedScenario",
     "V2Error",
+    "accepted_answer_keys",
     "answer_display_text",
+    "apply_answer_restriction",
+    "build_answer_coverage",
     "build_render_plan",
+    "classify_answer_source",
+    "cleanup_round_state",
+    "compute_exempt",
+    "emergency_unlock",
+    "find_state_for_rule",
     "ir_package_from_dict",
     "ir_package_to_dict",
+    "match_hidden_answer",
+    "messaging_channel_ids",
+    "numeric_canonical_key",
+    "numeric_rule_values",
+    "open_question_channel",
     "phase_steps",
+    "preflight_guild",
     "question_ir_from_dict",
+    "reconcile_automod_states",
+    "release_overdue_restrictions",
+    "require_coverage",
+    "resolve_game_channel",
+    "restore_pending_slowmodes",
+    "restore_session_slowmode",
+    "root_channel_ids",
+    "rule_name",
+    "snowflakes",
+    "state_matches",
+    "watchdog_pass",
 ]
