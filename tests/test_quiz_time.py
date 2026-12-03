@@ -135,6 +135,26 @@ def test_import_siq_excludes_external_media_and_missing_answer():
     assert pack2.questions[0].exclude_reason == "no_right_answer"
 
 
+def test_import_siq_percent_encoded_archive_names():
+    """ZIP с URL-encoded именами (Images/%D0%BC...JPG) — refs с
+    кириллицей должны резолвиться (реальный пак с 128 missing_media)."""
+    from urllib.parse import quote
+    fname = "Images/" + quote("Мииила.JPG")
+    xml = _V4_XML.replace(
+        'value="@Images/paris.png"',
+        'value="@' + quote("Мииила.JPG") + '"')
+    # ref в XML тоже может быть encoded — _resolve_media_ref unquote'ит.
+    data = _zip_bytes({
+        "content.xml": xml.encode("utf-8"),
+        fname: _png(),
+    })
+    pack = import_siq(data)
+    q = pack.questions[0]
+    assert q.status == "active"
+    assert q.media[0].relative_path == "Images/Мииила.JPG"
+    assert "Images/Мииила.JPG" in pack.media_files
+
+
 def test_import_siq_file_streams_media_to_volume(tmp_path):
     """File-import: архив не в RAM, медиа потоково на диск."""
     xml = _V4_XML.replace(

@@ -406,18 +406,27 @@ def _resolve_media_ref(value: str) -> str | None:
 
 
 def _find_archive_file(zf: zipfile.ZipFile, ref: str) -> str | None:
-    """Найти файл по ref без учёта регистра/префиксов Images|Audio|Video|Html."""
+    """Найти файл по ref без учёта регистра/префиксов Images|Audio|Video|Html.
+
+    Имена внутри ZIP могут быть URL-encoded (%D0%BC...) — сравниваем
+    обе формы: сырую и unquoted.
+    """
     candidates = {ref.lower()}
     base = Path(ref).name.lower()
     candidates.add(base)
     for folder in ("Images", "Audio", "Video", "Html", "images", "audio", "video", "html"):
         candidates.add(f"{folder}/{base}")
         candidates.add(f"{folder}/{Path(ref).name}")
-    names = {n.replace("\\", "/").lower(): n for n in zf.namelist()}
+    names: dict[str, str] = {}
+    for n in zf.namelist():
+        key = n.replace("\\", "/")
+        names.setdefault(key.lower(), n)
+        names.setdefault(unquote(key).lower(), n)
     for cand in candidates:
         cand = unquote(cand).replace("\\", "/")
-        if cand in names:
-            return names[cand]
+        hit = names.get(cand.lower())
+        if hit is not None:
+            return hit
     return None
 
 

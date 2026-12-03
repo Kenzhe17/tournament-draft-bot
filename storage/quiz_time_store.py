@@ -17,6 +17,41 @@ from storage.db import get_pool
 
 logger = logging.getLogger(__name__)
 
+# JSONB-колонки возвращаются asyncpg как str (codec не зарегистрирован).
+# Декодируем централизованно здесь — не трогая глобальный pool codec.
+_JSONB_KEYS = frozenset({
+    "config", "pack_ids", "topic_filter",
+    "right_answers", "wrong_answers", "sources", "media",
+    "authors", "tags", "patterns",
+})
+
+
+def _j(value: Any) -> Any:
+    """Декодировать JSONB-строку; уже раскодированные значения и
+    не-JSON строки возвращаются как есть (без двойного декодирования)."""
+    if not isinstance(value, str):
+        return value
+    s = value.strip()
+    if not s or s[0] not in "[{":
+        return value
+    try:
+        return json.loads(s)
+    except ValueError:
+        return value
+
+
+def _decode_row(row: Any) -> dict[str, Any]:
+    d = dict(row)
+    for k in _JSONB_KEYS:
+        if k in d:
+            d[k] = _j(d[k])
+    return d
+
+
+def _decode_rows(rows: Any) -> list[dict[str, Any]]:
+    return [_decode_row(r) for r in rows]
+
+
 DDL = """
 CREATE TABLE IF NOT EXISTS quiz_packs (
     id BIGSERIAL PRIMARY KEY,
@@ -367,7 +402,7 @@ class QuizTimeStore:
                 """,
                 guild_id, include_archived,
             )
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def get_pack(self, pack_id: int) -> dict[str, Any] | None:
         pool = await get_pool()
@@ -375,7 +410,7 @@ class QuizTimeStore:
             await self._ensure_ddl(conn)
             row = await conn.fetchrow(
                 "SELECT * FROM quiz_packs WHERE id = $1", pack_id)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def set_pack_status(self, pack_id: int, status: str) -> None:
         pool = await get_pool()
@@ -407,7 +442,7 @@ class QuizTimeStore:
                 rows = await conn.fetch(
                     "SELECT * FROM quiz_questions WHERE pack_id=$1 ORDER BY ordinal",
                     pack_id)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def get_question(self, question_id: int) -> dict[str, Any] | None:
         pool = await get_pool()
@@ -415,7 +450,7 @@ class QuizTimeStore:
             await self._ensure_ddl(conn)
             row = await conn.fetchrow(
                 "SELECT * FROM quiz_questions WHERE id=$1", question_id)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def candidate_questions(self, guild_id: int,
                                   pack_ids: list[int] | None = None,
@@ -445,7 +480,7 @@ class QuizTimeStore:
                 pack_ids if pack_ids else None,
                 limit,
             )
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def annul_round(self, round_id: str) -> int:
         """Аннулировать вопрос: удалить ответы раунда и пометить cancelled.
@@ -534,7 +569,7 @@ class QuizTimeStore:
             await self._ensure_ddl(conn)
             row = await conn.fetchrow(
                 "SELECT * FROM quiz_sessions WHERE id=$1::uuid", session_id)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def active_session_for_guild(self, guild_id: int) -> dict[str, Any] | None:
         pool = await get_pool()
@@ -548,7 +583,7 @@ class QuizTimeStore:
                 """,
                 guild_id,
             )
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def update_session(self, session_id: str, **fields: Any) -> None:
         allowed = {"state", "config", "pack_ids", "topic_filter",
@@ -595,7 +630,7 @@ class QuizTimeStore:
             await self._ensure_ddl(conn)
             row = await conn.fetchrow(
                 "SELECT * FROM quiz_rounds WHERE id=$1::uuid", round_id)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def current_round_for_session(self, session_id: str) -> dict[str, Any] | None:
         pool = await get_pool()
@@ -610,7 +645,7 @@ class QuizTimeStore:
                 """,
                 session_id,
             )
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def update_round(self, round_id: str, **fields: Any) -> None:
         allowed = {"state", "deadline_at", "opened_at", "closed_at",
@@ -706,7 +741,7 @@ class QuizTimeStore:
                     session_id, round_id, user_id, answer_source,
                     score, elapsed_ms, matched_answer[:200], received_at,
                 )
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def begin_round_close(self, round_id: str) -> bool:
         """Атомарно перевести раунд question_open → closing под тем же
@@ -738,7 +773,7 @@ class QuizTimeStore:
                 "SELECT * FROM quiz_answers WHERE round_id=$1::uuid "
                 "ORDER BY score DESC, elapsed_ms ASC, created_at ASC",
                 round_id)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def session_scores(self, session_id: str) -> list[dict[str, Any]]:
         pool = await get_pool()
@@ -761,7 +796,7 @@ class QuizTimeStore:
                 """,
                 session_id,
             )
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def upsert_player_stats(self, guild_id: int, user_id: int,
                                   delta_score: int, correct: int,
@@ -863,7 +898,7 @@ class QuizTimeStore:
                 WHERE state='finished' AND finalized_at IS NULL
                 ORDER BY finished_at
                 """)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     # ------------------------------------------------ restrictions ledger
 
@@ -947,7 +982,7 @@ class QuizTimeStore:
                     WHERE status IN ('pending_apply','active','pending_release','failed')
                     ORDER BY id LIMIT 500
                     """)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def mark_restriction_released(self, restriction_id: int,
                                         conflict: str | None = None) -> None:
@@ -980,7 +1015,7 @@ class QuizTimeStore:
             row = await conn.fetchrow(
                 "SELECT * FROM quiz_restrictions WHERE id=$1",
                 restriction_id)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def overdue_restrictions(self, limit: int = 200) -> list[dict[str, Any]]:
         pool = await get_pool()
@@ -995,7 +1030,7 @@ class QuizTimeStore:
                 ORDER BY release_after LIMIT $1
                 """,
                 limit)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def sessions_with_slowmode_original(self, guild_id: int | None = None
                                               ) -> list[dict[str, Any]]:
@@ -1016,7 +1051,7 @@ class QuizTimeStore:
                     "SELECT * FROM quiz_sessions "
                     "WHERE guild_id=$1 AND slowmode_original IS NOT NULL",
                     guild_id)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def claim_session_stats(self, session_id: str) -> bool:
         """Атомарно claim'нуть применение player stats (один раз)."""
@@ -1107,7 +1142,7 @@ class QuizTimeStore:
                 rows = await conn.fetch(
                     "SELECT * FROM quiz_automod_state WHERE guild_id=$1 AND status='active' ORDER BY id",
                     guild_id)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def automod_states_for_session(self, session_id: str,
                                          statuses: tuple = ("active",)
@@ -1122,7 +1157,7 @@ class QuizTimeStore:
                 ORDER BY id
                 """,
                 session_id, list(statuses))
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def creating_automod_states(self, older_than_seconds: int = 600,
                                       guild_id: int | None = None
@@ -1151,7 +1186,7 @@ class QuizTimeStore:
                     ORDER BY id
                     """,
                     older_than_seconds, guild_id)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     # ------------------------------------------------ rewards
 
@@ -1176,7 +1211,7 @@ class QuizTimeStore:
                 row = await conn.fetchrow(
                     "SELECT * FROM quiz_reward_ledger WHERE grant_key=$1",
                     grant_key)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def claim_reward(self, grant_key: str,
                            lease_seconds: int = 120) -> dict[str, Any] | None:
@@ -1194,7 +1229,7 @@ class QuizTimeStore:
                 RETURNING *
                 """,
                 grant_key, str(lease_seconds))
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def complete_reward(self, grant_key: str,
                               attempts: int | None = None) -> bool:
@@ -1255,7 +1290,7 @@ class QuizTimeStore:
                 ORDER BY created_at LIMIT $1
                 """,
                 limit)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     # ------------------------------------------------ public stats/history
 
@@ -1273,7 +1308,7 @@ class QuizTimeStore:
                 LIMIT $2
                 """,
                 guild_id, limit)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def player_stats(self, guild_id: int, user_id: int
                            ) -> dict[str, Any] | None:
@@ -1283,7 +1318,7 @@ class QuizTimeStore:
             row = await conn.fetchrow(
                 "SELECT * FROM quiz_player_stats WHERE guild_id=$1 AND user_id=$2",
                 guild_id, user_id)
-            return dict(row) if row else None
+            return _decode_row(row) if row else None
 
     async def list_unfinished_sessions(self) -> list[dict[str, Any]]:
         pool = await get_pool()
@@ -1295,7 +1330,7 @@ class QuizTimeStore:
                 WHERE state NOT IN ('finished','cancelled','failed')
                 ORDER BY created_at
                 """)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def recent_sessions(self, guild_id: int, limit: int = 10
                               ) -> list[dict[str, Any]]:
@@ -1309,7 +1344,7 @@ class QuizTimeStore:
                 ORDER BY finished_at DESC NULLS LAST LIMIT $2
                 """,
                 guild_id, limit)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def session_rounds(self, session_id: str) -> list[dict[str, Any]]:
         pool = await get_pool()
@@ -1318,7 +1353,7 @@ class QuizTimeStore:
             rows = await conn.fetch(
                 "SELECT * FROM quiz_rounds WHERE session_id=$1::uuid ORDER BY seq",
                 session_id)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def recent_history(self, guild_id: int, limit: int = 10
                              ) -> list[dict[str, Any]]:
@@ -1337,7 +1372,7 @@ class QuizTimeStore:
                 ORDER BY h.shown_at DESC LIMIT $2
                 """,
                 guild_id, limit)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
     async def recently_shown_question_ids(self, days: int = 30,
                                           limit: int = 5000
@@ -1369,7 +1404,7 @@ class QuizTimeStore:
                 HAVING count(*) > 1
                 ORDER BY c DESC LIMIT 200
                 """)
-            return [dict(r) for r in rows]
+            return _decode_rows(rows)
 
 
 quiz_time_store = QuizTimeStore()

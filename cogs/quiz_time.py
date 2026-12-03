@@ -231,6 +231,8 @@ class Runtime:
     # Причина остановки: owner_finish|owner_cancel|safety_abort|
     # runtime_failure. Определяет, разрешены ли призовые выплаты.
     stop_reason: str | None = None
+    # Текст последней ошибки runtime — для уведомления владельца.
+    error: str | None = None
     # Последний подтверждённый cleanup barrier (pause/resume gate).
     cleanup_ok: bool | None = None
     # Раунд, чья карточка ещё отправляется (AutoMod-правило уже активно).
@@ -829,10 +831,34 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             self.runtimes[session_id] = rt
             rt.task = asyncio.create_task(self._run_session(rt))
 
-        await interaction.followup.send(
-            f"Quiz Time запущен: **{len(selected)} вопросов**, "
-            f"{duration}с/вопрос, призовой фонд `{max(0, prize)}`. "
-            f"Канал: <#{target_channel.id}>", ephemeral=True)
+        # «Запущен» — только после подтверждения публикации анонса.
+        # Ждём до ~20с: announcement_msg появляется после channel.send.
+        announced = False
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if rt.announcement_msg is not None:
+                announced = True
+                break
+            if rt.task.done() or rt.state in {
+                    "failed", "finished", "cancelled"}:
+                break
+            await asyncio.sleep(0.5)
+
+        if announced:
+            await interaction.followup.send(
+                f"Quiz Time запущен: **{len(selected)} вопросов**, "
+                f"{duration}с/вопрос, призовой фонд `{max(0, prize)}`. "
+                f"Канал: <#{target_channel.id}>. Анонс опубликован.",
+                ephemeral=True)
+        elif rt.error:
+            await interaction.followup.send(
+                f"Quiz Time не смог стартовать: {rt.error}",
+                ephemeral=True)
+        else:
+            await interaction.followup.send(
+                f"Сессия создана ({len(selected)} вопросов), но анонс "
+                "ещё не подтверждён — проверьте канал и /quiz status.",
+                ephemeral=True)
 
     async def _pack_names(self, pack_ids: Any) -> list[str]:
         names: list[str] = []
@@ -1088,7 +1114,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         try:
             await self._set_state(rt, "announcement")
             session = await quiz_time_store.get_session(rt.session_id)
-            config = dict(session.get("config") or {}) if session else {}
+            raw_config = (session.get("config") if session else {}) or {}
+            config = dict(raw_config) if not isinstance(raw_config, str) \
+                else json.loads(raw_config)
             qids = [int(x) for x in (config.get("question_ids") or [])]
             rt.question_total = len(qids)
             duration = int(config.get("question_seconds") or 30)
@@ -1201,8 +1229,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 await self._finalize_session(rt, cancelled=False)
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as e:
             logger.exception("quiz session failed %s", rt.session_id)
+            rt.error = f"{type(e).__name__}: {e}"
             if not rt.stop_reason:
                 rt.stop_reason = "runtime_failure"
             try:
@@ -1210,8 +1239,32 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 await self._cleanup_round(rt, publish_result=False)
             except Exception:
                 pass
+            await self._notify_owner_failure(rt, e)
         finally:
             self.runtimes.pop(rt.session_id, None)
+
+    async def _notify_owner_failure(self, rt: Runtime,
+                                    exc: BaseException) -> None:
+        """DM владельцу сессии о падении игры — не молчим."""
+        try:
+            session = await quiz_time_store.get_session(rt.session_id)
+            owner_id = int((session or {}).get("owner_id")
+                           or BOT_OWNER_ID)
+            user = self.bot.get_user(owner_id)
+            if user is None:
+                try:
+                    user = await self.bot.fetch_user(owner_id)
+                except Exception:
+                    user = None
+            if user is None:
+                return
+            await user.send(
+                f"⚠️ Quiz Time session `{rt.session_id[:8]}` упала: "
+                f"`{type(exc).__name__}: {exc}`\n"
+                "Канал и ограничения будут восстановлены watchdog'ом "
+                "или /quiz emergency_unlock.")
+        except Exception:
+            logger.debug("owner failure DM failed", exc_info=True)
 
     async def _open_round(self, rt: Runtime, channel: discord.TextChannel,
                           question: dict[str, Any], seq: int,

@@ -351,3 +351,67 @@ async def test_finalize_stats_atomic_and_idempotent(store):
     await store.update_session(sid2, state="finished")
     assert any(str(s["id"]) == sid2
                for s in await store.sessions_needing_finalize())
+
+
+@pytest.mark.asyncio
+async def test_session_lifecycle_jsonb_roundtrip(store):
+    """Полный жизненный цикл сессии через реальный PostgreSQL.
+
+    Регрессия на hotfix: JSONB-колонки (config/pack_ids/topic_filter,
+    right_answers/media/...) возвращались str и роняли _run_session
+    с ValueError на dict(config). Проверяем, что весь путь
+    PostgreSQL -> runtime-потребители отдаёт list/dict.
+    """
+    pack_id = await store.import_pack(
+        _pack(), guild_id=7, zip_path="p2.zip", media_dir="m2")
+    questions = await store.list_questions(pack_id)
+    q = questions[0]
+    assert isinstance(q["right_answers"], list)
+    assert q["right_answers"] == ["4"]
+    assert isinstance(q["wrong_answers"], list)
+    assert isinstance(q["sources"], list)
+    assert isinstance(q["media"], list)
+
+    sid = str(uuid4())
+    config = {"question_ids": [int(q["id"])],
+              "question_seconds": 30, "pause_seconds": 15,
+              "prize_shares": [0.5, 0.3, 0.2]}
+    await store.create_session(
+        session_id=sid, guild_id=7, channel_id=70, owner_id=77,
+        config=config, pack_ids=[pack_id], topic_filter=["trivia"],
+        question_count=1, prize_pool=100)
+    s = await store.get_session(sid)
+    assert s["config"] == config
+    assert s["pack_ids"] == [pack_id]
+    assert s["topic_filter"] == ["trivia"]
+    active = await store.active_session_for_guild(7)
+    assert active is not None and str(active["id"]) == sid
+
+    rid = str(uuid4())
+    await store.create_round(round_id=rid, session_id=sid, seq=1,
+                             question_id=int(q["id"]))
+    await store.update_round(
+        rid, state="question_open", opened_at=datetime.now(UTC),
+        deadline_at=datetime.now(UTC) + timedelta(seconds=60),
+        automod_generation=1)
+    ans = await store.record_answer(
+        session_id=sid, round_id=rid, user_id=9001,
+        answer_source="admin", score=300, elapsed_ms=1200,
+        matched_answer="4", received_at=time.time())
+    assert ans is not None and ans["score"] == 300
+    assert await store.begin_round_close(rid) is True
+    assert await store.begin_round_close(rid) is False
+    scores = await store.session_scores(sid)
+    assert scores[0]["user_id"] == 9001
+
+    await store.update_session(sid, state="finished")
+    assert await store.finalize_session_state(sid, cancelled=False)
+    assert not await store.finalize_session_state(sid, cancelled=False)
+    rows = [{"user_id": 9001, "total_score": 300, "correct_count": 1,
+             "total_time_ms": 1200, "fastest_ms": 1200}]
+    assert await store.apply_session_stats(sid, 7, rows) is True
+    assert await store.apply_session_stats(sid, 7, rows) is False
+    # stats_applied уже выставлен — отдельный claim тоже False.
+    assert not await store.claim_session_stats(sid)
+    st = await store.player_stats(7, 9001)
+    assert st["sessions_played"] == 1
