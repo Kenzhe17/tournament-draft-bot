@@ -122,10 +122,18 @@ Legacy `quiz_*` таблицы не меняются. V2-слой (`V2_DDL`):
   `(session_id, pack_id) → revision_id`; сессия с несколькими
   пакетами имеет отдельный pin на каждый. `quiz_sessions.v2_revision_id`
   — back-compat зеркало первой pin-ревизии, не перезаписывается.
-- `quiz_v2_publish_journal` — durable per-step журнал публикаций:
-  `(session_id, round_id, phase_kind, step_index)` UNIQUE,
-  `message_ids` JSONB, `idempotency_key`, `published_at`.
-  `record_publish` — first-receipt-wins (повтор не затирает).
+- `quiz_v2_publish_journal` — durable per-step журнал
+  **подтверждённых** публикаций: `(session_id, round_id,
+  phase_kind, step_index)` UNIQUE, `message_ids` JSONB,
+  `idempotency_key`, `published_at`. `record_publish` —
+  first-receipt-wins (повтор не затирает).
+- `quiz_v2_publish_events` (PR #91, Agent 06) — журнал **intents/
+  recovery**: state machine `intent → sending → published | failed |
+  unknown | cancelled` на каждый шаг ДО Discord-вызова, UNIQUE
+  `idempotency_key` + claim через `mark_publish_sending`.
+  Закрывает окно «send ушёл, receipt не записан»:Tables разделены
+  осознанно — events = намерения/восстановление, journal =
+  подтверждённые receipts. Никогда не сливать в одну таблицу.
 - `quiz_v2_playback` — прогресс на `(session_id, round_id)` PK:
   revision, question_key, phase_index/kind/state
   (`pending|publishing|published|failed|done`), published_message_id,
@@ -171,6 +179,28 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
   `save_playback(phase_state="published")` с `idempotency_key`.
   Шаги публикуются последовательно; таймер вопроса стартует **только
   после подтверждённой публикации всех обязательных QUESTION-шагов**.
+
+### 5.1 Multi-message publication / recovery contract (Agents 03/04/06)
+
+Единый контракт, обязателен для всех трёх агентов:
+
+1. **Intent**: engine (04) открывает шаг — `publish_events` row
+   `intent → sending` (claim по UNIQUE `idempotency_key`,
+   `step_seq` = порядок sequential steps).
+2. **Publish**: renderer (03) шлёт все сообщения шага; каждый
+   `PublishMessage` получает `message_id`.
+3. **Confirm**: `PublishReceipt` → `publish_journal` (first-receipt-
+   wins, все `message_ids`) + `publish_events → published` +
+   `save_playback`.
+4. **Failure**: `failed`/`unknown` в events + `last_error`; `unknown`
+   (send ушёл, receipt потерян) — recovery (06) сверяет журнал и
+   помечает `published` только при подтверждённых message_ids,
+   иначе безопасный retry с тем же idempotency_key.
+5. **Crash-окно**: состояние `sending` при рестарте = `unknown` →
+   reconciliation до любой повторной отправки. Дублей сообщений
+   не бывает: claim-гарантия UNIQUE key.
+6. `payload_digest` в events — защита от подмены payload между
+   intent и confirm.
 - **Cancellation/cleanup**: `PlaybackCancelled` → обязательный cleanup:
   восстановить slowmode/права, удалить индивидуальные overwrite,
   снять AutoMod-правило, записать `failed/cancelled` в playback.
@@ -306,6 +336,28 @@ mapping (`quiz_v2_session_revisions`); `parser_version` для новой
 владелец интеграции в `cogs/quiz_time.py`, slash-команд, библиотеки,
 preview, feature-flag routing и staging E2E. Контрактные правки —
 только через Agent 00; несовместимые правки агентов не допускаются.
+
+5. **Publish tables (PR #91)** — остаются **две раздельные** таблицы:
+   `quiz_v2_publish_events` (intents/recovery state machine) и
+   `quiz_v2_publish_journal` (подтверждённые receipts). Слияние
+   запрещено; единый publication/recovery контракт — §5.1.
+6. **Canonical import pipeline** — единственный основной путь
+   миграции пакетов:
+   `Original SIQ → Universal Importer (Agent 01) → Typed IR →
+   Media Engine (Agent 02) → immutable revision → preflight (07) →
+   playable`. Legacy-адаптер Agent 06 (`recovery.py`, SiqPack→IR
+   migration-quality) — **не основной путь**: он консервативен и
+   теряет семантику SIGame; используется только как fallback/
+   recovery для пакетов, которые importer 01 ещё не покрывает.
+   Полноценная семантика SIGame сохраняется только через importer 01.
+7. **Round-start serialization & revision repin — единый механизм**:
+   сериализация старта раунда и pin/repin ревизий выполняются
+   **только через `QuizTimeV2Store`** (Agent 06):
+   `pin_session_revision`/`repin_session_revision` для revision
+   mapping; advisory-lock (`pg_advisory_xact_lock`, как в
+   `record_answer`/`begin_round_close`) внутри store-методов для
+   round-start. Агентам 03/04 **запрещено** реализовывать собственные
+   lock/repin механизмы — только вызовы store API.
 
 Открытых блокеров для старта Agents 01–06 нет; оставшиеся риски —
 в §9 (smoke только после реального прогона Agent 07).
