@@ -291,7 +291,11 @@ async def _send_marriage_notice(
     """Компактное публичное уведомление о браке (один раз на пару)."""
     if not getattr(p, "_marriage_is_new", True):
         return
-    married_at = getattr(p, "_married_at", None) or datetime.now().astimezone()
+    married_at = getattr(p, "_married_at", None)
+    if isinstance(married_at, (int, float)):
+        married_at = datetime.fromtimestamp(
+            married_at, tz=datetime.now().astimezone().tzinfo)
+    married_at = married_at or datetime.now().astimezone()
     date_str = married_at.strftime("%d.%m.%Y")
 
     card = CardBuilder(title="Новый союз на r!z3")

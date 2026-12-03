@@ -158,25 +158,31 @@ async def test_proposal_foreign_user_cannot_accept(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_proposal_double_click_single_accept(monkeypatch):
-    """Повторное нажатие не создаёт второй брак: state guard + lock."""
-    view = build_proposal_view(_member(1, "A"), _member(2, "B"), guild_id=1)
+    """Повторное нажатие не создаёт второй брак: state guard + lock
+    + атомарный accept по proposal_id (PG-токен)."""
+    view = build_proposal_view(
+        _member(1, "A"), _member(2, "B"), guild_id=1,
+        proposal_id="tok-1")
     accept = next(b for b in view.walk_children()
                   if isinstance(b, discord.ui.Button) and b.label == "Принять")
 
     calls = {"n": 0}
 
-    async def fake_accept(p):
+    async def fake_accept(guild_id, proposal_id, accepter_id):
         calls["n"] += 1
         await __import__("asyncio").sleep(0)
-        return True
+        assert proposal_id == "tok-1"
+        assert accepter_id == 2
+        return "accepted", 1700000000, True
+
+    async def fake_stats(guild_id, user_id, display_name):
+        return None
 
     monkeypatch.setattr(
-        "services.social.proposal._accept", fake_accept)
-
-    async def _true():
-        return True
-
-    view._pending_valid = _true
+        "storage.marriage_store.marriage_store.accept_proposal",
+        fake_accept)
+    monkeypatch.setattr(
+        "services.social.proposal._get_or_create_stats", fake_stats)
 
     interaction = SimpleNamespace(
         user=SimpleNamespace(id=2),
