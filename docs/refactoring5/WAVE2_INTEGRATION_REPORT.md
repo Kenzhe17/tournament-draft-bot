@@ -335,13 +335,23 @@ bet odds drift, market lifecycle), `test_marriage_pg.py`
 
 ## 16. CI
 
-Exact final HEAD: см. freeze-запись ниже (обновляется перед
-push).
+Code HEAD verified: **`fe919dd4716374fcd96cd84e9b0709d0f1921f6d`**
+— CI **4/4 green** (GitHub check-runs):
 
-- python-and-postgres: pending
-- panel-build: pending
-- docker-build: pending
-- docker-smoke: pending
+- python-and-postgres: success
+- panel-build: success
+- docker-build: success
+- docker-smoke: success
+
+Local full suite on this HEAD: **2752 passed, 7 skipped**
+(821s, real PostgreSQL via pgserver fixtures).
+
+## 16a. Freeze record
+
+Docs-only freeze commits may follow; the verified code HEAD is
+`fe919dd4716374fcd96cd84e9b0709d0f1921f6d`. Final frozen SHA
+of `integration/social-experience5` = HEAD after the freeze
+commit (CI re-verified on it before handoff).
 
 ## 17. Known limitations / remaining blockers
 
