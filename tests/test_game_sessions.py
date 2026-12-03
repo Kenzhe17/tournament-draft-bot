@@ -115,6 +115,7 @@ class FakeConn:
             sess = self.db.sessions.get(args[0])
             if sess and sess["status"] == "active":
                 sess.setdefault("state", {})["_resume_failures"] = 0
+                sess["state"]["_delivery_pending"] = False
             return "UPDATE 1"
         if s.startswith("UPDATE match_coin_grants SET amount="): 
             self.db.grants[(args[1], args[2])] = args[0]
@@ -140,10 +141,11 @@ class FakeConn:
         if "FROM minigame_sessions" in s and "FOR UPDATE" in s:
             return self.db.sessions.get(args[0])
         if "FROM minigame_sessions" in s and "SELECT session_id" in s \
-                and "status='active'" in s:
+                and ("status='active'" in s or "manual_review" in s):
             for sess in self.db.sessions.values():
                 if (sess["guild_id"] == args[0] and sess["player1_id"] == args[1]
-                        and sess["game_id"] == args[2] and sess["status"] == "active"):
+                        and sess["game_id"] == args[2]
+                        and sess["status"] in ("active", "manual_review")):
                     return {"session_id": sess["session_id"]}
             return None
         if "UPDATE minigame_sessions" in s and "attempts = attempts + 1" in s:
@@ -219,7 +221,7 @@ class FakeConn:
                 seconds=args[1])
             return {"session_id": args[0]}
         if "UPDATE minigame_sessions" in s and "jsonb_build_object" in s:
-            # defer_orphan / note_resume_failure
+            # defer_orphan / fail_resume_delivery
             sess = self.db.sessions.get(args[0])
             if not sess or sess["status"] != "active":
                 return None
@@ -229,7 +231,14 @@ class FakeConn:
             sess["state"][key] = int(sess["state"].get(key, 0)) + 1
             sess["deadline"] = datetime.now(timezone.utc) + timedelta(
                 seconds=args[1])
-            return {"n": sess["state"][key]}
+            if "manual_review" in s and key == "_resume_failures"                     and sess["state"][key] >= args[2]:
+                sess["status"] = "manual_review"
+                sess["ended_reason"] = "manual_review:resume_delivery_failed"
+            return {"n": sess["state"][key], "status": sess["status"],
+                    "guild_id": sess["guild_id"],
+                    "player1_id": sess["player1_id"],
+                    "player1_bet": sess["player1_bet"],
+                    "game_id": sess["game_id"]}
         if "UPDATE minigame_sessions" in s and "SET status=$2" in s \
                 and "ended_reason=$3" in s:
             # mark_manual_review
@@ -909,3 +918,46 @@ async def test_mark_manual_review_idempotent_and_blocks_actions(db):
     lc = await game_sessions.lifecycle_settle(
         res.session_id, kind="cancel")
     assert not lc.settled
+
+
+@pytest.mark.asyncio
+async def test_recovery_fetch_failure_bounded_manual_review(db):
+    """fetch_channel failure после claim — тот же bounded путь,
+    manual_review вместо forfeit."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST),
+                       channel_id=111, message_id=222)
+    await game_sessions.record_attempt(res.session_id)
+    db.sessions[res.session_id]["state"]["_boot"] = "old"
+    _expire(db, res.session_id)
+
+    class _NoChanBot:
+        def get_channel(self, cid):
+            return None
+        async def fetch_channel(self, cid):
+            raise RuntimeError("channel gone")
+    from cogs.games.recovery import GameRecoveryCog
+    cog = GameRecoveryCog(_NoChanBot())
+    for _ in range(game_sessions.MAX_RESUME_DELIVERY_FAILURES + 1):
+        rows = await game_sessions.expired_active_sessions()
+        if not rows:
+            break
+        await cog._handle(rows[0])
+        if db.sessions[res.session_id]["status"] != "active":
+            break
+        _expire(db, res.session_id)
+    sess = db.sessions[res.session_id]
+    assert sess["status"] == "manual_review"
+    assert _bal(db) == 9900
+
+
+@pytest.mark.asyncio
+async def test_start_blocked_by_unresolved_manual_review(db):
+    """Новый старт той же игры блокируется unresolved manual_review."""
+    db.balances[(G, U)] = 10000
+    res = await _start(db, bet=100, state=dict(_GUESS_ST))
+    await game_sessions.record_attempt(res.session_id)
+    await game_sessions.mark_manual_review(res.session_id, reason="x")
+    r2 = await _start(db, bet=100, state=dict(_GUESS_ST))
+    assert not r2.ok and r2.error == "already_active"
+    assert _bal(db) == 9900

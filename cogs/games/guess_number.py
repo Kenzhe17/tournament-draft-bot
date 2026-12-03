@@ -569,28 +569,81 @@ async def _sync_view_from_db(game_view: "GuessNumberView") -> bool:
 
 
 async def _db_blocked_gate(interaction, game_view) -> bool:
-    """True => view stays blocked (caller must return). Verifies the
-    PENDING action_id specifically, restores authoritative state,
-    then clears the block. No extra attempt, no new RNG."""
+    """Returns True => caller MUST stop (blocked OR reconciled — a
+    new move is NEVER executed in the callback that performs
+    reconciliation). Verifies the PENDING action_id outcome, checks
+    generation freshness, restores authoritative state (sync failure
+    keeps the block), then renders the stored result — terminal
+    outcomes display as a finished game. No new RNG, no attempt."""
     if not getattr(game_view, "_db_blocked", False):
         return False
     pend = getattr(game_view, "_pending_action_id", None)
     try:
-        if pend:
-            # Row present => pending action DID commit (its outcome is
-            # already in authoritative state); absent => it never
-            # committed and consumed no attempt.
-            await game_sessions.peek_action(game_view.session_id, pend)
-        await _sync_view_from_db(game_view)
+        stored = await game_sessions.peek_action(
+            game_view.session_id, pend) if pend else None
+        sess = await game_sessions.get_session(game_view.session_id)
     except Exception:
         await interaction.followup.send(
             "Технические неполадки. Действия временно недоступны — "
             "не повторяйте ход.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
         return True
-    game_view._db_blocked = False
-    game_view._pending_action_id = None
-    return False
+
+    async def _unblock():
+        game_view._db_blocked = False
+        game_view._pending_action_id = None
+
+    if not sess or sess.get("status") != "active":
+        await _unblock()
+        game_view.game_over = True
+        await interaction.followup.send(
+            "Игра уже завершена.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return True
+    st = sess.get("state") or {}
+    if int(st.get("_gen", -1)) != int(game_view._gen):
+        # Session was recovered meanwhile — this View is stale.
+        await _unblock()
+        game_view.game_over = True
+        await interaction.followup.send(
+            "Эта карточка устарела — игра продолжена в "
+            "восстановленной карточке.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    if not await _sync_view_from_db(game_view):
+        # Sync failed — block stays; no new move allowed.
+        await interaction.followup.send(
+            "Технические неполадки. Действия временно недоступны — "
+            "не повторяйте ход.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    await _unblock()
+
+    term = (stored or {}).get("terminal")
+    if term:
+        # Pending action committed a terminal outcome — render it as
+        # a finished game (actual credited, cap-aware).
+        tres = term.get("result")
+        if term.get("credited") is not None:
+            game_view._last_credited = int(term["credited"])
+        game_view.game_over = True
+        embed = game_view.create_embed(
+            "won" if tres == "won" else "lost")
+        rv = discord.ui.View(timeout=None)
+        rv.add_item(GuessNumberPlayAgainButton(
+            game_view.bet, game_view.user_id))
+        await interaction.edit_original_response(
+            view=compose(embed, rv))
+        await interaction.followup.send(
+            "Предыдущий ход восстановлен — результат зафиксирован.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+    else:
+        await interaction.edit_original_response(
+            view=compose(game_view.create_embed("playing"), game_view))
+        await interaction.followup.send(
+            "Состояние игры восстановлено. Повторите ход.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+    return True
 
 
 async def _reconcile_guess_action(interaction, game_view, action_id):

@@ -677,24 +677,78 @@ async def _sync_hl_view_from_db(game_view: "HighLowView") -> bool:
 
 
 async def _db_blocked_gate(interaction, game_view) -> bool:
-    """True => view stays blocked. Verifies the PENDING action_id,
-    restores authoritative state, then clears the block."""
+    """True => caller MUST stop. Verifies the PENDING action_id
+    outcome, checks generation, restores authoritative state (sync
+    failure keeps the block), renders stored terminal result — no
+    new move in the reconciliation callback, no new RNG/attempt."""
     if not getattr(game_view, "_db_blocked", False):
         return False
     pend = getattr(game_view, "_pending_action_id", None)
     try:
-        if pend:
-            await game_sessions.peek_action(game_view.session_id, pend)
-        await _sync_hl_view_from_db(game_view)
+        stored = await game_sessions.peek_action(
+            game_view.session_id, pend) if pend else None
+        sess = await game_sessions.get_session(game_view.session_id)
     except Exception:
         await interaction.followup.send(
             "Технические неполадки. Действия временно недоступны — "
             "не повторяйте ход.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
         return True
-    game_view._db_blocked = False
-    game_view._pending_action_id = None
-    return False
+
+    async def _unblock():
+        game_view._db_blocked = False
+        game_view._pending_action_id = None
+
+    if not sess or sess.get("status") != "active":
+        await _unblock()
+        game_view.game_over = True
+        await interaction.followup.send(
+            "Игра уже завершена.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return True
+    st = sess.get("state") or {}
+    if int(st.get("_gen", -1)) != int(game_view._gen):
+        await _unblock()
+        game_view.game_over = True
+        await interaction.followup.send(
+            "Эта карточка устарела — игра продолжена в "
+            "восстановленной карточке.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    if not await _sync_hl_view_from_db(game_view):
+        await interaction.followup.send(
+            "Технические неполадки. Действия временно недоступны — "
+            "не повторяйте ход.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return True
+    await _unblock()
+
+    term = (stored or {}).get("terminal")
+    if term:
+        tres = term.get("result")
+        if term.get("credited") is not None:
+            game_view._last_credited = int(term["credited"])
+        game_view.game_over = True
+        embed = game_view.create_embed(
+            "won" if tres == "won" else "lost")
+        rv = discord.ui.View(timeout=None)
+        rv.add_item(HighLowPlayAgainButton(
+            game_view.bet, game_view.user_id))
+        await interaction.edit_original_response(
+            view=compose(embed, rv))
+        await interaction.followup.send(
+            "Предыдущий ход восстановлен — результат зафиксирован.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+    else:
+        # Reconciliation consumed zero attempts; the card shows the
+        # authoritative state (current number included) — the player
+        # repeats the move explicitly.
+        await interaction.edit_original_response(
+            view=compose(game_view.create_embed("playing"), game_view))
+        await interaction.followup.send(
+            "Состояние игры восстановлено. Повторите ход.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+    return True
 
 
 async def _reconcile_hl_action(interaction, game_view, action_id):

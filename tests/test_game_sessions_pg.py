@@ -975,8 +975,16 @@ async def test_defer_orphan_bounded_pg(pg_pool):
     assert sess["state"]["_defer_count"] == 2
     assert sess["status"] == "active"
     # resume-failure counter
-    f1 = await game_sessions.note_resume_failure(res.session_id, 120)
-    assert f1 == 1
+    r1 = await game_sessions.fail_resume_delivery(
+        res.session_id, 120, escalate_after=2)
+    assert r1 == (1, False)
+    # Успешная доставка до лимита сбрасывает счётчик и pending.
     await game_sessions.clear_resume_failures(res.session_id)
     sess = await game_sessions.get_session(res.session_id)
     assert sess["state"]["_resume_failures"] == 0
+    assert sess["state"]["_delivery_pending"] is False
+    r2 = await game_sessions.fail_resume_delivery(
+        res.session_id, 120, escalate_after=1)
+    assert r2 == (1, True)
+    sess = await game_sessions.get_session(res.session_id)
+    assert sess["status"] == "manual_review"

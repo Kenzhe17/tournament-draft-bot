@@ -174,7 +174,8 @@ class GameControlCog(commands.Cog):
                 allowed_mentions=discord.AllowedMentions.none())
             return
         try:
-            rows = await game_sessions.stuck_sessions()
+            rows = await game_sessions.stuck_sessions(
+                guild_id=interaction.guild_id or None)
         except Exception as e:
             logger.error(f"games_stuck failed: {e}")
             await interaction.response.send_message(
@@ -186,16 +187,53 @@ class GameControlCog(commands.Cog):
                 "Зависших сессий нет.", ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none())
             return
-        lines = [
-            f"`{r['session_id'][:8]}` {r['game_id']} user={r['player1_id']} "
-            f"bet={r['player1_bet']} committed={'yes' if r['committed_at'] else 'no'} "
-            f"— {r['ended_reason']}"
-            for r in rows[:15]
-        ]
         await interaction.response.send_message(
-            "**Сессии manual_review** (разбор: `/admin game_abort <id>`):\n"
-            + "\n".join(lines),
+            f"**Сессии manual_review** (всего {len(rows)}; "
+            "разбор: `/admin game_abort <session_id>`):",
+            view=_StuckPager(rows, interaction.guild_id),
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
+class _StuckPager(discord.ui.View):
+    """Pagination for /admin games_stuck — 10 rows per page,
+    full copyable session_id on every row."""
+    PER_PAGE = 10
+
+    def __init__(self, rows: list, guild_id: int):
+        super().__init__(timeout=300)
+        self.rows = rows
+        self.guild_id = guild_id
+        self.page = 0
+
+    def _page_text(self) -> str:
+        chunk = self.rows[self.page * self.PER_PAGE:
+                          (self.page + 1) * self.PER_PAGE]
+        lines = [
+            f"`{r['session_id']}` {r['game_id']} "
+            f"user={r['player1_id']} bet={r['player1_bet']} "
+            f"committed={'yes' if r['committed_at'] else 'no'}"
+            for r in chunk
+        ]
+        total = len(self.rows)
+        pages = (total + self.PER_PAGE - 1) // self.PER_PAGE
+        return (f"**Сессии manual_review** — стр. {self.page + 1}/"
+                f"{pages} (всего {total}; "
+                "разбор: `/admin game_abort <session_id>`):\n"
+                + "\n".join(lines))
+
+    @discord.ui.button(label="◀", style=discord.ButtonStyle.secondary)
+    async def prev(self, interaction: discord.Interaction, button):
+        self.page = max(0, self.page - 1)
+        await interaction.response.edit_message(
+            content=self._page_text(), view=self,
+            allowed_mentions=discord.AllowedMentions.none())
+
+    @discord.ui.button(label="▶", style=discord.ButtonStyle.secondary)
+    async def nxt(self, interaction: discord.Interaction, button):
+        self.page += 1
+        await interaction.response.edit_message(
+            content=self._page_text(), view=self,
+            allowed_mentions=discord.AllowedMentions.none())
 
 
 async def setup(bot: commands.Bot):

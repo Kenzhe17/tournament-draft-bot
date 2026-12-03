@@ -102,14 +102,19 @@ class GameRecoveryCog(commands.Cog):
         #   session is settled terminally too.
         recoveries = int((state or {}).get("_recoveries", 0) or 0)
         resume_fails = int((state or {}).get("_resume_failures", 0) or 0)
+        delivery_pending = bool(
+            (state or {}).get("_delivery_pending"))
         same_boot = bool(state) and state.get("_boot") == game_sessions.BOOT_ID
         # technical = cross-restart failure eligible for ONE bounded
-        # resume; retry_delivery = claimed resume whose card edit
-        # failed — retry delivery (bounded), NEVER a forfeit.
+        # resume; retry_delivery = claimed resume whose delivery is
+        # pending/failed — retry delivery (bounded), NEVER a forfeit.
+        # _delivery_pending covers crash between claim and Discord
+        # delivery as well as any delivery-stage failure.
         technical = (not same_boot
                      and recoveries < game_sessions.MAX_SESSION_RESUMES)
-        retry_delivery = (0 < resume_fails
-                          < game_sessions.MAX_RESUME_DELIVERY_FAILURES)
+        retry_delivery = delivery_pending or (
+            0 < resume_fails
+            < game_sessions.MAX_RESUME_DELIVERY_FAILURES)
         if state and not (technical or retry_delivery):
             try:
                 res = await game_sessions.lifecycle_settle(
@@ -168,6 +173,12 @@ class GameRecoveryCog(commands.Cog):
         new_state["_gen"] = int(state.get("_gen", 0)) + 1
         new_state["_recoveries"] = recoveries + 1
         new_state["_boot"] = game_sessions.BOOT_ID
+        # Durable marker ATOMIC with the claim: delivery is not
+        # confirmed until the card edit succeeds. A crash between
+        # claim and delivery leaves _delivery_pending=True -> the
+        # session stays eligible for bounded retry/manual_review and
+        # can never be mistaken for a normal timeout.
+        new_state["_delivery_pending"] = True
         claim_secs = game_sessions._action_deadline_seconds(row["game_id"])
         try:
             new_ver = await game_sessions.claim_orphan(
@@ -185,6 +196,10 @@ class GameRecoveryCog(commands.Cog):
             return
         state = new_state
 
+        # Unified delivery pipeline: EVERY failure stage (channel
+        # fetch, message fetch, view build, card edit) goes through
+        # _delivery_failed — bounded counter + atomic manual_review
+        # escalation. None of them may turn into a forfeit.
         try:
             channel = self.bot.get_channel(channel_id)
             if channel is None:
@@ -194,56 +209,70 @@ class GameRecoveryCog(commands.Cog):
             logger.warning(
                 "game recovery: cannot reach card for session %s: %s",
                 sid, e)
+            await self._delivery_failed(row, sid, "fetch_card", e)
             return
 
-        game_view = self._build_view(row, state)
+        try:
+            game_view = self._build_view(row, state)
+        except Exception as e:
+            logger.warning(
+                "game recovery: view build failed for %s: %s", sid, e)
+            await self._delivery_failed(row, sid, "build_view", e)
+            return
         if game_view is None:
             logger.warning(
                 "game recovery: unsupported game %s session %s",
                 row["game_id"], sid)
+            await self._delivery_failed(row, sid, "unsupported_game", None)
             return
 
         embed = game_view.create_embed("playing")
         try:
             await message.edit(view=compose(embed, game_view))
-            # Delivery confirmed — a later normal timeout is terminal.
-            try:
-                await game_sessions.clear_resume_failures(sid)
-            except Exception as e:
-                logger.warning(
-                    "game recovery: clear_resume_failures failed %s: %s",
-                    sid, e)
         except Exception as e:
-            # Claim succeeded but delivery failed — this is NOT a normal
-            # timeout/loss. Bounded retry via note_resume_failure;
-            # after MAX_RESUME_DELIVERY_FAILURES the session is frozen
-            # for manual owner review instead of being forfeited.
             logger.warning(
                 "game recovery: resume edit failed for %s: %s", sid, e)
-            try:
-                n = await game_sessions.note_resume_failure(sid, 120)
-            except Exception as e2:
-                logger.error(
-                    f"game recovery: resume-failure note failed {sid}: {e2}")
-                return
-            if n is not None \
-                    and n >= game_sessions.MAX_RESUME_DELIVERY_FAILURES:
-                try:
-                    await game_sessions.mark_manual_review(
-                        sid, reason="resume_delivery_failed", actor_id=0)
-                    await self._notify_owner(
-                        f"🎮 Сессия {sid} ({row['game_id']}, "
-                        f"user={row['player1_id']}, bet={row['player1_bet']}) "
-                        f"не доставлена после {n} попыток — manual_review. "
-                        f"Разбор: /admin game_abort {sid}")
-                except Exception as e3:
-                    logger.error(
-                        f"game recovery: manual_review failed {sid}: {e3}")
+            await self._delivery_failed(row, sid, "edit", e)
             return
+        # Delivery confirmed — a later normal timeout is terminal.
+        try:
+            await game_sessions.clear_resume_failures(sid)
+        except Exception as e:
+            logger.warning(
+                "game recovery: clear_resume_failures failed %s: %s",
+                sid, e)
 
         logger.warning(
             "game recovery: resumed committed session %s (game=%s user=%s)",
             sid, row["game_id"], row["player1_id"])
+
+    async def _delivery_failed(self, row: dict, sid: str,
+                               stage: str, exc) -> None:
+        """Single failure path for all recovery-delivery stages.
+        Atomically bumps the failure counter and escalates to
+        manual_review at the limit. If the counter write itself
+        fails, _delivery_pending remains set — the session retries
+        next tick and can never forfeit on a bookkeeping error."""
+        logger.warning(
+            "game recovery: delivery stage '%s' failed for %s: %s",
+            stage, sid, exc)
+        try:
+            res = await game_sessions.fail_resume_delivery(
+                sid, 120,
+                escalate_after=game_sessions.MAX_RESUME_DELIVERY_FAILURES)
+        except Exception as e:
+            logger.error(
+                f"game recovery: resume-failure note failed {sid}: {e}")
+            return
+        if res is None:
+            return
+        n, transitioned = res
+        if transitioned:
+            await self._notify_owner(
+                f"🎮 Сессия {sid} ({row['game_id']}, "
+                f"user={row['player1_id']}, bet={row['player1_bet']}) "
+                f"не доставлена после {n} попыток (stage={stage}) — "
+                f"manual_review. Разбор: /admin game_abort {sid}")
 
     async def _notify_owner(self, text: str) -> None:
         """Best-effort DM to BOT_OWNER_ID — never breaks recovery."""
