@@ -195,6 +195,11 @@ precheck; daily ledger once; user_history. **14/14 passed.**
   `apply_bet_shift` (алгоритм вынесен в чистую функцию,
   идентичен legacy `save_bet`) → INSERT bets (с `match_type`) →
   UPDATE balance → `record_tx` → `finish_op`.
+  Market deadline проверяется `clock_timestamp()` ПОСЛЕ
+  получения advisory lock (не transaction-start `now()`) —
+  опоздавшая за время ожидания lock ставка отклоняется.
+  Отсутствующая строка `match_odds` = fail-closed отказ
+  («Рынок не найден»): устаревший confirm не создаёт рынок.
 - DB-level защита: lazy `bets_phase_uniq` UNIQUE INDEX по
   `(guild_id,user_id,tournament_id,match_type)` (создаётся в
   autocommit до tx; при legacy-дубликатах не встаёт — op_id PK
@@ -224,6 +229,22 @@ precheck; daily ledger once; user_history. **14/14 passed.**
   его сбой не отменяет принятую ставку. Карточка показывает
   фактически сохранённые odds из результата. `BetDuplicate`
   показывает сохранённый результат первой операции.
+- Идентичность match проверяется по ОБЕИМ командам: множество
+  `{team_a_name, team_b_name}` с карточки должно совпадать со
+  свежим матчем — смена соперника между preview и confirm
+  отклоняет операцию. `tournament_id`, `betting_phase`,
+  `match_index` проверяются там же.
+- Авторизация: `BetAmountModal` и `_BetConfirmView` принимают
+  `user_id` открывшего — submit/confirm/cancel отклоняются от
+  чужого пользователя и из чужого guild.
+- Receipt integrity: duplicate-ответ строится полностью из
+  сохранённого `economy_ops.result` (amount/team/odds/match_id);
+  сбой post-commit чтения баланса или Discord API не меняет
+  статус принятой ставки (`balance=None`, update — best-effort).
+- Коэффициенты: динамические — ставка фиксирует odds на момент
+  placement (`bet.odds`), а выплата считается по коэффициенту
+  на момент закрытия рынка (`match_odds` в settlement-tx) —
+  действующий контракт сохранён, в receipt это отражено.
 
 ### P0.3 — robbery item integrity (контракт с SESSION 15)
 
@@ -325,9 +346,90 @@ Discord grants, которые JSON-удаление не отзывает — �
 - Журнал Economy 3.0 — НЕ полная историческая выписка всех
   систем (shop/blackjack имеют собственные ledgers).
 
+### Final betting closure (третий проход)
+
+- **Empty market marker**: `resolve_match_bets` пишет durable
+  `bet_settlements`-маркер ДАЖЕ при нуле ставок (внутри того же
+  advisory-lock + tx). Без этого ставка, пришедшая после расчёта
+  пустого рынка, но до истечения betting-окна, проходила бы
+  placement — закрыто.
+- **Сериализация**: placement и ОБА пути закрытия рынка
+  (`matches_view` confirm winner, `match_stats_view` resolve)
+  используют один контракт — `pg_advisory_xact_lock(match_id)` +
+  `bet_settlements` + `clock_timestamp()` deadline. Ставка не
+  может вклиниться между чтением bets и фиксацией settlement.
+- **Досрочное закрытие / отмена турнира / смена фазы**:
+  - resolve до deadline → settlement marker блокирует любые
+    дальнейшие ставки на этот match_id (проверено PG-тестом
+    `test_early_close_settlement_blocks_other_bettor`).
+  - `store.delete` (отмена/завершение турнира) →
+    `_fresh_tournament` возвращает None → placement fail-closed
+    («Турнир не найден»). Старый confirm на новом турнире в том
+    же канале отклоняется по `tournament_id`.
+  - Смена фазы (`start_betting_phase`) → `betting_phase !=
+    match_type` → отказ; bets прошлого этапа недоступны для
+    новой фазы (phase-scoped op_id + phase check).
+  - Refund: механизма возврата ставок не существовало и не
+    введено — ставки финальны после подтверждения (действующие
+    правила без OWNER_DECISION не менялись); зависшие bets
+    удалённого турнира остаются в `bets` — исторический
+    артефакт, на балансы не влияет.
+- **PG regressions добавлены** (всего 26 в файле): lock-wait
+  past deadline, empty-market settlement → stale placement,
+  early close vs other bettor, missing market not auto-created,
+  duplicate confirm different amount/team → first receipt,
+  changed opponent reject, post-commit balance failure,
+  owner-binding confirm view.
+
+### Контракт item_reservations для SESSION 08 (integration handoff)
+
+`storage/item_reservations.py` + таблица `item_reservations`
+(additive schema через `economy_ledger.ensure_schema`) —
+единый authoritative mechanism резервирования предметов.
+Требования к интеграции (для S15 sell/gift/cases и S08):
+
+1. **Все операции резервируют предмет через item_reservations**,
+   а не check-then-act: `itemres.reserve(conn, op_id=..., kind=...,
+   ...)` ВНУТРИ финансовой транзакции. Частичный UNIQUE INDEX
+   `(guild_id,user_id,item_id) WHERE status IN
+   ('reserved','review')` — DB-level гарантия «один предмет —
+   одна операция» (robbery/sell/gift/equip не пересекаются).
+2. **Ownership generation / durable mutation receipt**: snapshot
+   предмета в `payload` при reserve; `committed` — только после
+   подтверждённой мутации инвентаря; `review` — неоднозначное
+   состояние → manual review, автоматический retry запрещён.
+3. **Общие locks и CAS**: резерв вставляется под row-lock'ами
+   финансовой tx; статусные переходы — `set_status` под tx;
+   сравнение payload/ownership generation перед мутацией.
+4. **Fail-closed при невозможности проверить резервы**: если PG
+   недоступен — операция отклоняется, JSON-fallback для
+   денежных/предметных мутаций отсутствует.
+5. **Recovery перечитывает актуальный op/reservation перед
+   мутацией**: `recover_pending_robberies()` (и аналог у S15)
+   читает `economy_ops`/`item_reservations` заново — никогда не
+   действует по устаревшему snapshot.
+6. **Запоздалый recovery не удаляет новый экземпляр предмета**:
+   удаление только при совпадении `item_id` + ownership
+   generation из payload; повторно купленный/выданный предмет
+   с тем же item_id не трогается без подтверждения generation.
+7. **Robbery не считается done до подтверждения item-leg**:
+   `economy_ops.status='item_pending'` → 'done' только после
+   reservation 'committed'.
+8. **Предметный payout зависит от подтверждённого изъятия**
+   либо от эквивалентного защищённого escrow-контракта.
+9. **Manual review не разрешает автоматически повторять
+   неоднозначную мутацию** — статус `review` требует решения
+   оператора.
+
+Реализация на стороне robbery — `services/robbery.py`
+(`_settle`/`_complete_item_leg`/`recover_pending_robberies`),
+образец для S15/S08. Инвентарь остаётся JSON-backed
+(`InventoryStore`, owner SESSION 15) — второго inventory engine
+не создаётся; `item_reservations` — единственный новый контур.
+
 ### PG regression evidence (hardening)
 
-`tests/test_economy_hardening_pg.py` — 18 тестов на реальном
+`tests/test_economy_hardening_pg.py` — 26 тестов на реальном
 pgserver: bet atomic commit-all / duplicate op / concurrent
 placement single-debit / market closed / settled market /
 odds-drift re-confirm / one-per-phase / insufficient-funds
@@ -335,7 +437,11 @@ rollback; cooldown restart-persistence / settle-blocked /
 two-sessions-same-member; _stealable_items policy+reservation /
 in-flight sell exclusion; item-leg recovery→committed /
 removal-failure→review→recovery; transfer near-cap actual
-credit / games-in-tx / cancel-wrong-guild. **18/18 passed.**
+credit / games-in-tx / cancel-wrong-guild; lock-wait past
+deadline / empty-market settlement / early close / missing
+market / duplicate-first-receipt / changed opponent /
+post-commit balance failure / owner binding.
+**26/26 passed.**
 
 Fresh DB: все таблицы `CREATE TABLE IF NOT EXISTS` (additive) —
 проверено pgserver-кластером с нуля. Legacy upgrade: колонки

@@ -82,6 +82,13 @@ async def _execute_bet(interaction: discord.Interaction, *, guild_id,
     except (IndexError, KeyError, TypeError):
         return {"status": "error", "error": replace_emojis(
             "Матч не найден — ставки недоступны.")}
+    # Идентичность ОБЕИХ команд: состав с confirm-карточки должен
+    # совпадать со свежим матчем — смена соперника/команд между
+    # preview и confirm отклоняет операцию.
+    if {str(team_a_name), str(team_b_name)} != \
+            {str(fresh_a), str(fresh_b)}:
+        return {"status": "error", "error": replace_emojis(
+            "Состав матча изменился — начните ставку заново.")}
     if team_name not in (fresh_a, fresh_b):
         return {"status": "error", "error": replace_emojis(
             "Состав матча изменился — начните ставку заново.")}
@@ -98,8 +105,14 @@ async def _execute_bet(interaction: discord.Interaction, *, guild_id,
                 "Нельзя ставить против своей команды!")}
 
     # 4. Баланс для UX-проверки (авторитетная — внутри tx).
-    balance = await user_balance_store.get_balance(
-        guild_id, interaction.user.id)
+    #    Сбой чтения → понятная ошибка, не исключение в callback.
+    try:
+        balance = await user_balance_store.get_balance(
+            guild_id, interaction.user.id)
+    except Exception:
+        logger.exception("bet pre-check balance read failed")
+        return {"status": "error", "error": replace_emojis(
+            "Не удалось проверить баланс. Попробуй позже.")}
     if amount > balance:
         return {"status": "error", "error": replace_emojis(
             f"Недостаточно средств. Ваш баланс: {balance} "
@@ -163,8 +176,14 @@ async def _execute_bet(interaction: discord.Interaction, *, guild_id,
 
     result["status"] = "ok"
     result["tournament"] = fresh
-    result["balance"] = await user_balance_store.get_balance(
-        guild_id, interaction.user.id)
+    # Чтение баланса ПОСЛЕ commit — только для отображения; его
+    # сбой не должен превращать подтверждённую ставку в ошибку.
+    try:
+        result["balance"] = await user_balance_store.get_balance(
+            guild_id, interaction.user.id)
+    except Exception:
+        logger.exception("post-bet balance read failed")
+        result["balance"] = None
     return result
 
 
@@ -203,7 +222,7 @@ class _BetConfirmView(View):
 
     def __init__(self, guild_id, tournament, match_type, match_index,
                  team_name, team_a_name, team_b_name, amount, odds,
-                 channel_id: int | None = None):
+                 channel_id: int | None = None, user_id: int | None = None):
         super().__init__(timeout=300)
         self.guild_id = guild_id
         self.tournament = tournament
@@ -215,6 +234,9 @@ class _BetConfirmView(View):
         self.amount = amount
         self.odds = odds
         self.channel_id = channel_id
+        # Владелец карточки: подтвердить/отменить может только
+        # пользователь, открывший ставку, в том же guild.
+        self.user_id = user_id
 
         confirm_btn = Button(
             label="Подтвердить ставку",
@@ -240,7 +262,18 @@ class _BetConfirmView(View):
             f"-# Средства спишутся только после подтверждения."
         )
 
+    def _owner_ok(self, interaction: discord.Interaction) -> bool:
+        if interaction.guild_id != self.guild_id:
+            return False
+        return self.user_id is None \
+            or interaction.user.id == self.user_id
+
     async def _confirm(self, interaction: discord.Interaction):
+        if not self._owner_ok(interaction):
+            await interaction.response.send_message(
+                "Эта карточка принадлежит другому пользователю.",
+                ephemeral=True)
+            return
         # Re-validate everything at confirm time (balance/market may
         # have changed). expected_odds = коэффициент на карточке:
         # если он изменился — попросят подтвердить заново.
@@ -270,7 +303,8 @@ class _BetConfirmView(View):
             new_view = _BetConfirmView(
                 self.guild_id, fresh, self.match_type,
                 self.match_index, team, fa, fb, self.amount,
-                res["odds"], channel_id=self.channel_id)
+                res["odds"], channel_id=self.channel_id,
+                user_id=self.user_id)
             await interaction.response.edit_message(
                 view=compose(
                     text=(
@@ -312,13 +346,18 @@ class _BetConfirmView(View):
         )
 
     async def _cancel(self, interaction: discord.Interaction):
+        if not self._owner_ok(interaction):
+            await interaction.response.send_message(
+                "Эта карточка принадлежит другому пользователю.",
+                ephemeral=True)
+            return
         await interaction.response.edit_message(
             view=compose(text="-# Ставка отменена.", view=None),
         )
 
 
 class BetAmountModal(Modal, title="Сумма ставки"):
-    def __init__(self, guild_id, tournament, match_type, match_index, team_name, team_a_name, team_b_name, channel_id: int | None = None):
+    def __init__(self, guild_id, tournament, match_type, match_index, team_name, team_a_name, team_b_name, channel_id: int | None = None, user_id: int | None = None):
         super().__init__()
         self.guild_id = guild_id
         self.tournament = tournament
@@ -328,10 +367,20 @@ class BetAmountModal(Modal, title="Сумма ставки"):
         self.team_a_name = team_a_name
         self.team_b_name = team_b_name
         self.channel_id = channel_id
+        # Владелец модалки: submit принимает только открывший
+        # пользователь в том же guild.
+        self.user_id = user_id
         self.amount = TextInput(label="Сумма ставки", placeholder="Введите сумму", required=True, max_length=10)
         self.add_item(self.amount)
 
     async def on_submit(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or (
+                self.user_id is not None
+                and interaction.user.id != self.user_id):
+            await interaction.response.send_message(
+                "Эта форма принадлежит другому пользователю.",
+                ephemeral=True)
+            return
         try:
             amount = int(self.amount.value)
         except ValueError:
@@ -367,6 +416,14 @@ class BetAmountModal(Modal, title="Сумма ставки"):
                 replace_emojis("Матч не найден — ставки недоступны."),
                 ephemeral=True)
             return
+        # Идентичность обеих команд карточки vs свежий матч.
+        if {str(self.team_a_name), str(self.team_b_name)} != \
+                {str(fa), str(fb)}:
+            await interaction.response.send_message(
+                replace_emojis(
+                    "Состав матча изменился — начните ставку заново."),
+                ephemeral=True)
+            return
         if self.team_name not in (fa, fb):
             await interaction.response.send_message(
                 replace_emojis(
@@ -374,7 +431,16 @@ class BetAmountModal(Modal, title="Сумма ставки"):
                 ephemeral=True)
             return
 
-        balance = await user_balance_store.get_balance(self.guild_id, interaction.user.id)
+        try:
+            balance = await user_balance_store.get_balance(
+                self.guild_id, interaction.user.id)
+        except Exception:
+            logger.exception("bet modal balance read failed")
+            await interaction.response.send_message(
+                replace_emojis(
+                    "Не удалось проверить баланс. Попробуй позже."),
+                ephemeral=True)
+            return
         if amount > balance:
             await interaction.response.send_message(replace_emojis(f"Недостаточно средств. Ваш баланс: {balance} {get_emoji('money')}"), ephemeral=True)
             return
@@ -404,7 +470,7 @@ class BetAmountModal(Modal, title="Сумма ставки"):
             self.guild_id, fresh, self.match_type,
             self.match_index, self.team_name, fa, fb,
             amount, actual_odds,
-            channel_id=self.channel_id)
+            channel_id=self.channel_id, user_id=self.user_id)
         await interaction.response.send_message(
             view=compose(
                 text=(

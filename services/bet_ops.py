@@ -177,8 +177,12 @@ async def place_bet_atomic(
                     "Операция ставки в недопустимом состоянии.")
 
             # --- market lifecycle checks (внутри lock) ---
+            # clock_timestamp(), не now(): now() = transaction-start,
+            # а мы могли ждать advisory lock дольше deadline —
+            # требуется ФАКТИЧЕСКОЕ время после получения lock.
             open_now = await conn.fetchval(
-                "SELECT ($1::float8 > extract(epoch from now()))",
+                "SELECT ($1::float8 > "
+                "extract(epoch from clock_timestamp()))",
                 float(market_open_until),
             )
             if not open_now:
@@ -226,21 +230,13 @@ async def place_bet_atomic(
                 match_id,
             )
             if odds_row is None:
-                # Как legacy: отсутствующий рынок = 1.9/1.9.
-                await conn.execute(
-                    """
-                    INSERT INTO match_odds
-                        (match_id, team_a_name, team_b_name,
-                         team_a_odds, team_b_odds,
-                         team_a_buffer, team_b_buffer)
-                    VALUES ($1, $2, $3, 1.9, 1.9, 0, 0)
-                    ON CONFLICT (match_id) DO NOTHING
-                    """,
-                    match_id, team_a_name, team_b_name,
-                )
-                odds_a = odds_b = 1.9
-                buf_a = buf_b = 0
-                db_a_name = db_b_name = ""
+                # Авторитетный рынок обязан существовать
+                # (initialize_match_odds_db при создании матча).
+                # Отсутствующая строка = устаревший confirm или
+                # неинициализированный рынок — НЕ создаём её
+                # автоматически: fail-closed.
+                raise BetPlaceError(
+                    "Рынок не найден — ставки недоступны.")
             else:
                 odds_a = float(odds_row["team_a_odds"])
                 odds_b = float(odds_row["team_b_odds"])

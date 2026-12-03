@@ -172,6 +172,16 @@ async def _set_games(conn, uid: int, games: int = 1) -> None:
         G, uid, games)
 
 
+async def _seed_odds(conn, match_id="t1_qualifiers_0",
+                     a=1.9, b=1.9):
+    """Авторитетный рынок обязан существовать (initialize_match_odds
+    при создании матча) — placement без строки отклоняется."""
+    await conn.execute(
+        "INSERT INTO match_odds (match_id, team_a_name, team_b_name,"
+        " team_a_odds, team_b_odds) VALUES ($1,'TeamX','TeamY',$2,$3)",
+        match_id, a, b)
+
+
 def _bet_kwargs(**over):
     kw = dict(
         guild_id=G, user_id=A, user_name="Alice",
@@ -194,6 +204,7 @@ async def test_bet_place_atomic_commits_all(pg_pool):
     """Списание + bet + odds shift + журнал + op — одна tx."""
     async with pg_pool.acquire() as conn:
         await _set_balance(conn, A, 1000)
+        await _seed_odds(conn)
 
     res = await bet_ops.place_bet_atomic(**_bet_kwargs())
     assert res["odds"] == pytest.approx(1.9)
@@ -226,6 +237,7 @@ async def test_bet_duplicate_op_no_second_debit(pg_pool):
     и журнал не меняются (req: duplicate execution)."""
     async with pg_pool.acquire() as conn:
         await _set_balance(conn, A, 1000)
+        await _seed_odds(conn)
 
     kw = _bet_kwargs()
     r1 = await bet_ops.place_bet_atomic(**kw)
@@ -247,6 +259,7 @@ async def test_bet_concurrent_placement_single_debit(pg_pool):
     списание, одна ставка (req: concurrent placement)."""
     async with pg_pool.acquire() as conn:
         await _set_balance(conn, A, 1000)
+        await _seed_odds(conn)
 
     results = await asyncio.gather(
         bet_ops.place_bet_atomic(**_bet_kwargs()),
@@ -333,6 +346,8 @@ async def test_bet_one_per_phase(pg_pool):
     баланс списан один раз."""
     async with pg_pool.acquire() as conn:
         await _set_balance(conn, A, 1000)
+        await _seed_odds(conn)
+        await _seed_odds(conn, "t1_qualifiers_1")
 
     await bet_ops.place_bet_atomic(**_bet_kwargs())
     with pytest.raises((BetDuplicate, BetPlaceError)):
@@ -695,3 +710,265 @@ async def test_transfer_cancel_wrong_guild(pg_pool):
     res = await economy_ops.execute_transfer_op(
         op_id, guild_id=G, actor_id=A)
     assert res.amount == 100
+
+
+# ---------------------------------------------------------------------------
+# Final betting closure — market lifecycle (P0)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_bet_waits_for_lock_then_rejects_past_deadline(pg_pool):
+    """Placement ждёт advisory lock; deadline проверяется
+    clock_timestamp() ПОСЛЕ получения lock — опоздавшая ставка
+    отклоняется, даже если на момент вызова окно было открыто."""
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 1000)
+        await _seed_odds(conn, "t1_lock_0")
+
+    # Держим advisory lock match_id в отдельной tx.
+    holder = await pg_pool.acquire()
+    hconn = holder
+    await hconn.execute("BEGIN")
+    await hconn.execute(
+        "SELECT pg_advisory_xact_lock("
+        "hashtextextended($1, 0))", "t1_lock_0")
+
+    deadline = time.time() + 0.4
+    task = asyncio.create_task(bet_ops.place_bet_atomic(**_bet_kwargs(
+        match_id="t1_lock_0", tournament_id="t1",
+        match_type="qualifiers",
+        market_open_until=deadline)))
+    await asyncio.sleep(0.8)   # deadline истёк, пока ждали lock
+    await hconn.execute("COMMIT")
+    await pg_pool.release(holder)
+
+    with pytest.raises(BetPlaceError):
+        await task
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, A) == 1000
+        assert await conn.fetchval(
+            "SELECT count(*) FROM bets WHERE guild_id=$1", G) == 0
+
+
+@pytest.mark.asyncio
+async def test_empty_market_settlement_blocks_late_bet(pg_pool):
+    """Рынок без ставок тоже получает durable settlement marker —
+    запоздалая ставка после расчёта отклоняется."""
+    from storage.bet_store import bet_store
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 1000)
+        await _seed_odds(conn, "t1_empty_0")
+
+    payouts, by_name = await bet_store.resolve_match_bets(
+        G, "t1", "t1_empty_0", "TeamX", 0)
+    assert payouts == {} and by_name == {}
+
+    async with pg_pool.acquire() as conn:
+        marker = await conn.fetchrow(
+            "SELECT 1 FROM bet_settlements WHERE settlement_key=$1",
+            "t1:t1_empty_0")
+        assert marker is not None
+
+    with pytest.raises(BetPlaceError):
+        await bet_ops.place_bet_atomic(**_bet_kwargs(
+            match_id="t1_empty_0"))
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, A) == 1000
+
+
+@pytest.mark.asyncio
+async def test_early_close_settlement_blocks_other_bettor(pg_pool):
+    """Досрочный расчёт (победитель подтверждён до deadline)
+    закрывает рынок для ВСЕХ — вторая ставка отклоняется."""
+    from storage.bet_store import bet_store
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 1000)
+        await _set_balance(conn, C, 1000)
+        await _seed_odds(conn, "t1_early_0")
+
+    # A ставит, рынок закрывается досрочно (resolve до deadline).
+    await bet_ops.place_bet_atomic(**_bet_kwargs(
+        match_id="t1_early_0"))
+    await bet_store.resolve_match_bets(
+        G, "t1", "t1_early_0", "TeamX", 0)
+
+    # C пытается поставить на тот же рынок — settlement marker
+    # отклоняет до phase/balance проверок.
+    with pytest.raises(BetPlaceError):
+        await bet_ops.place_bet_atomic(**_bet_kwargs(
+            user_id=C, user_name="Carol", match_id="t1_early_0"))
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, C) == 1000
+
+
+@pytest.mark.asyncio
+async def test_missing_market_not_auto_created(pg_pool):
+    """Устаревший confirm не создаёт отсутствующий рынок:
+    match_odds row отсутствует → fail-closed отказ."""
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 1000)
+        # match_odds для 't1_ghost_0' НЕ создан.
+
+    with pytest.raises(BetPlaceError):
+        await bet_ops.place_bet_atomic(**_bet_kwargs(
+            match_id="t1_ghost_0"))
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, A) == 1000
+        assert await conn.fetchval(
+            "SELECT count(*) FROM match_odds "
+            "WHERE match_id='t1_ghost_0'") == 0
+
+
+@pytest.mark.asyncio
+async def test_duplicate_confirm_returns_first_receipt(pg_pool):
+    """Повторный confirm с ДРУГОЙ суммой/стороной/match_id той же
+    фазы — receipt полностью из сохранённого result первой
+    операции (amount, team, odds, match identity)."""
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 5000)
+        await _seed_odds(conn)
+        await _seed_odds(conn, "t1_qualifiers_1")
+
+    r1 = await bet_ops.place_bet_atomic(**_bet_kwargs(amount=100))
+    with pytest.raises(BetDuplicate) as ei:
+        await bet_ops.place_bet_atomic(**_bet_kwargs(
+            match_id="t1_qualifiers_1", amount=500,
+            team_name="TeamY", team_index=1,
+            team_a_name="TeamY", team_b_name="TeamX"))
+    stored = ei.value.result
+    # Receipt — от ПЕРВОЙ ставки, не от подменённого confirm.
+    assert stored["amount"] == 100
+    assert stored["team_name"] == "TeamX"
+    assert stored["match_id"] == "t1_qualifiers_0"
+    assert stored["odds"] == pytest.approx(r1["odds"])
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, A) == 4900
+
+
+# ---------------------------------------------------------------------------
+# View-level lifecycle: fresh tournament identity + receipt safety
+# ---------------------------------------------------------------------------
+
+def _fake_tournament(team_names=None):
+    """Минимальный authoritative tournament для _execute_bet."""
+    from types import SimpleNamespace
+    tn = team_names or {0: "TeamX", 1: "TeamY"}
+    t = SimpleNamespace(
+        id="t1",
+        betting_phase="qualifiers",
+        betting_phase_start_time=time.time(),
+        betting_duration=180,
+        qualifier_matches=[[0, 1]],
+        semifinal_matches=[],
+        final_teams=[0, 1],
+        teams=[{"captain": "CapA"}, {"captain": "CapB"}],
+        team_names=tn,
+    )
+    t.is_betting_open = lambda: True
+    return t
+
+
+def _fake_interaction(uid=A, gid=G):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    return SimpleNamespace(
+        user=SimpleNamespace(id=uid, display_name="Alice"),
+        guild=SimpleNamespace(id=gid),
+        guild_id=gid,
+        client=SimpleNamespace(
+            update_tournament_message=AsyncMock()),
+    )
+
+
+@pytest.mark.asyncio
+async def test_execute_bet_rejects_changed_opponent(pg_pool,
+                                                   monkeypatch):
+    """Смена соперника между preview и confirm — отказ, списания
+    нет (identity обеих команд проверяется на fresh state)."""
+    import storage.json_store as js
+    from views import bet_modal
+
+    fake = _fake_tournament()
+    monkeypatch.setattr(js.store, "get", lambda g, c: fake)
+
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 1000)
+        await _seed_odds(conn)
+
+    res = await bet_modal._execute_bet(
+        _fake_interaction(), guild_id=G, tournament=fake,
+        match_type="qualifiers", match_index=0,
+        team_name="TeamX", team_a_name="TeamX",
+        team_b_name="TeamZ",   # карточка помнит другого соперника
+        amount=100, channel_id=123)
+    assert res["status"] == "error"
+    assert "изменился" in res["error"]
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, A) == 1000
+        assert await conn.fetchval(
+            "SELECT count(*) FROM bets WHERE guild_id=$1", G) == 0
+
+
+@pytest.mark.asyncio
+async def test_execute_bet_post_commit_balance_failure(
+        pg_pool, monkeypatch):
+    """Сбой чтения баланса ПОСЛЕ commit не превращает принятую
+    ставку в ошибку — receipt содержит сохранённый результат."""
+    import storage.json_store as js
+    from views import bet_modal
+    from storage.user_balance_store import user_balance_store
+
+    fake = _fake_tournament()
+    monkeypatch.setattr(js.store, "get", lambda g, c: fake)
+
+    calls = {"n": 0}
+
+    async def flaky_balance(g, u):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return 1000
+        raise RuntimeError("balance read boom")
+
+    monkeypatch.setattr(
+        user_balance_store, "get_balance", flaky_balance)
+
+    async with pg_pool.acquire() as conn:
+        await _set_balance(conn, A, 1000)
+        await _seed_odds(conn)
+
+    res = await bet_modal._execute_bet(
+        _fake_interaction(), guild_id=G, tournament=fake,
+        match_type="qualifiers", match_index=0,
+        team_name="TeamX", team_a_name="TeamX",
+        team_b_name="TeamY", amount=100, channel_id=123)
+    assert res["status"] == "ok"
+    assert res["balance"] is None
+    assert res["amount"] == 100 and res["team_name"] == "TeamX"
+    async with pg_pool.acquire() as conn:
+        assert await _cash(conn, A) == 900
+
+
+def test_confirm_view_owner_binding():
+    """Confirm/cancel принимает только владелец карточки в том же
+    guild (modal submit — та же проверка в on_submit)."""
+    from types import SimpleNamespace
+    from views.bet_modal import _BetConfirmView, BetAmountModal
+
+    fake = _fake_tournament()
+    view = _BetConfirmView(
+        G, fake, "qualifiers", 0, "TeamX", "TeamX", "TeamY",
+        100, 1.9, channel_id=1, user_id=A)
+    stranger = SimpleNamespace(
+        user=SimpleNamespace(id=B), guild_id=G)
+    owner = SimpleNamespace(
+        user=SimpleNamespace(id=A), guild_id=G)
+    other_guild = SimpleNamespace(
+        user=SimpleNamespace(id=A), guild_id=G + 1)
+    assert view._owner_ok(stranger) is False
+    assert view._owner_ok(owner) is True
+    assert view._owner_ok(other_guild) is False
+
+    modal = BetAmountModal(
+        G, fake, "qualifiers", 0, "TeamX", "TeamX", "TeamY",
+        channel_id=1, user_id=A)
+    assert modal.user_id == A

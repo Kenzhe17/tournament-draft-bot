@@ -679,6 +679,26 @@ class BetStore:
                     )
                     if again:
                         return {}, {}
+                    # Пустой рынок тоже закрывается durable-маркером:
+                    # без него ставка, пришедшая после расчёта, но до
+                    # истечения betting-окна, прошла бы placement.
+                    # Мы держим advisory lock match_id — маркер
+                    # уникален для этого рынка.
+                    await conn.execute(
+                        """
+                        INSERT INTO bet_settlements
+                            (settlement_key, guild_id, tournament_id,
+                             match_id, winning_team_name,
+                             winning_team_index, payouts,
+                             payouts_by_name)
+                        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
+                        ON CONFLICT (settlement_key) DO NOTHING
+                        """,
+                        settlement_key, guild_id, tournament_id,
+                        match_id, winning_team_name,
+                        winning_team_index,
+                        _json.dumps({}), _json.dumps({}),
+                    )
                     return {}, {}
 
                 bets = [

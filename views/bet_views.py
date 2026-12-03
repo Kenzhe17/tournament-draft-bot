@@ -157,6 +157,7 @@ class TeamSelectView(View):
             self.name_a,
             self.name_b,
             channel_id=self.channel_id,
+            user_id=interaction.user.id,
         )
         await interaction.response.send_modal(modal)
 
@@ -181,6 +182,7 @@ class TeamSelectView(View):
             self.name_a,
             self.name_b,
             channel_id=self.channel_id,
+            user_id=interaction.user.id,
         )
         await interaction.response.send_modal(modal)
 
