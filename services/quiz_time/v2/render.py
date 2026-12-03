@@ -2129,7 +2129,7 @@ class QuizTimeRenderer:
         published — вернуть receipt из journal."""
         try:
             ctx = self._resolve_context(plan, context)
-        except Exception:
+        except Exception:  # noqa: BLE001 — best-effort recovery probe
             return None
         idem = self._idempotency_key(plan, ctx)
         ev = await journal.publish_event(idem)
@@ -2291,7 +2291,7 @@ class QuizTimeRenderer:
         for f in files:
             try:
                 f.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 — file cleanup is best-effort
                 pass
 
     def _payload_for(self, draft: MessageDraft,
@@ -2648,7 +2648,7 @@ class QuizTimeRenderer:
         if created is not None:
             try:
                 ts = int(created.timestamp() * 1000)
-            except Exception:
+            except Exception:  # noqa: BLE001 — created_at may be non-datetime
                 ts = 0
         mode_str = ("cv2" if mode is True else
                     "classic" if mode is False else "unknown")

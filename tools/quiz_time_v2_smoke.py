@@ -1,3 +1,4 @@
+# ruff: noqa: BLE001, S110 — smoke cleanup/best-effort paths are intentional
 """Quiz Time 2.0 — real Discord smoke harness для Agent 07 (staging).
 
 Реальный прогон Universal Renderer против живого staging-канала:
@@ -488,7 +489,7 @@ async def _run_mode(mode: str, only: set[str] | None,
             else:
                 results.append((f"{mode}/{name}", True, ""))
                 print(f"PASS {mode}/{name}")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             # partial publication cleanup
             if isinstance(exc, R.PartialPublishError):
                 for pm in exc.sent:
@@ -537,7 +538,7 @@ async def _verify_no_dupes(mode, media, channel, journal, renderer,
                         f"ids {p1.message_ids} vs {p2.message_ids}, "
                         f"history {mid_after_first}->{mid_after_second}"))
         print(("PASS" if ok else "FAIL") + f" {mode}/no-dupes")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         results.append((f"{mode}/no-dupes", False, repr(exc)))
         print(f"FAIL {mode}/no-dupes: {exc!r}")
 
@@ -616,7 +617,7 @@ async def _run(args) -> int:
                 for rend, pub in cleanup:
                     try:
                         await pub.handle(rend, channel).delete_all()
-                    except Exception as exc:  # noqa: BLE001
+                    except Exception as exc:
                         cleanup_errors.append(repr(exc))
                         print(f"cleanup warn: {exc!r}")
             await client.close()
