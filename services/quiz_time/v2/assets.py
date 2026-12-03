@@ -1255,9 +1255,12 @@ class AssetResolver:
 
 
 def _phase_steps(phase: C.Phase) -> tuple[tuple[C.ContentItem, ...], ...]:
-    """Шаги фазы по parallel_group — локальная копия семантики
-    ``contracts.phase_steps`` (amended contract), чтобы resolver не
-    зависел от версии contracts.py."""
+    """Шаги фазы по parallel_group. Используем канонический
+    ``contracts.phase_steps`` (amended contract), если он есть;
+    иначе — локальная копия той же детерминированной семантики."""
+    canonical = getattr(C, "phase_steps", None)
+    if canonical is not None:
+        return canonical(phase)
     steps: list[list[C.ContentItem]] = []
     groups: dict[str, list[C.ContentItem]] = {}
     for item in phase.items:
