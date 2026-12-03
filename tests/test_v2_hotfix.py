@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+import pytest_asyncio
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -168,16 +169,16 @@ def _make_lobby():
     return session, view, layout
 
 
-@pytest.fixture
-def _rob_env(monkeypatch):
+@pytest_asyncio.fixture
+async def _rob_env(monkeypatch):
     """Моки балансов для robgroup без БД (settlement не вызывается —
     engine.execute мокается в тестах штурма)."""
     monkeypatch.setattr(
         rob.user_balance_store, "get_balance", AsyncMock(return_value=10000)
     )
-    rob.robbery_engine.cooldowns.clear()
+    await rob.robbery_engine.cooldowns.clear()
     yield
-    rob.robbery_engine.cooldowns.clear()
+    await rob.robbery_engine.cooldowns.clear()
     rob.robbery_engine.sessions.clear()
     rob.robbery_engine.lobbies_by_message.clear()
 

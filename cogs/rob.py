@@ -32,14 +32,16 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _cooldown_message(guild_id: int, user_id: int, scope: str) -> str | None:
+async def _cooldown_message(guild_id: int, user_id: int,
+                            scope: str) -> str | None:
     """Текст кулдауна или None (владелец бота — без кулдауна)."""
     if user_id == BOT_OWNER_ID:
         return None
-    on_cd, _ = robbery_engine.cooldowns.check(guild_id, user_id, scope)
+    on_cd, _ = await robbery_engine.cooldowns.check(
+        guild_id, user_id, scope)
     if not on_cd:
         return None
-    until = robbery_engine.cooldowns.remaining_until(
+    until = await robbery_engine.cooldowns.remaining_until(
         guild_id, user_id, scope)
     return f"Кулдаун! Попробуйте <t:{until}:R>."
 
@@ -173,7 +175,7 @@ class RobGroupLobbyView(discord.ui.View):
             leader_balance=leader_balance,
             is_owner=is_owner)
         if reason == "cooldown":
-            msg = _cooldown_message(
+            msg = await _cooldown_message(
                 session.guild_id, user_id, "group")
             await interaction.response.send_message(
                 view=text_card(msg or "Кулдаун!"), ephemeral=True)
@@ -247,14 +249,21 @@ class RobCog(commands.Cog):
 
     async def cog_load(self) -> None:
         bind_commands(crime_group, self, ["rob", "robgroup"])
+        # Recovery: довести item-leg операций, прерванных крашем
+        # между commit денег и подтверждением изъятия предмета.
+        try:
+            from services.robbery import recover_pending_robberies
+            await recover_pending_robberies()
+        except Exception:
+            logger.exception("robbery recovery scan failed")
 
     @crime_group.command(name="rob", description="Ограбить другого пользователя")
     @app_commands.describe(user="Пользователь, которого хотите ограбить")
     @app_commands.default_permissions()
     async def rob(self, interaction: discord.Interaction, user: discord.User) -> None:
         """Одиночное ограбление — solo-сессия единого engine."""
-        cd = _cooldown_message(interaction.guild_id, interaction.user.id,
-                               "solo")
+        cd = await _cooldown_message(interaction.guild_id,
+                                     interaction.user.id, "solo")
         if cd:
             await interaction.response.send_message(
                 view=text_card(cd), ephemeral=True)
@@ -293,8 +302,8 @@ class RobCog(commands.Cog):
     @app_commands.default_permissions()
     async def robgroup(self, interaction: discord.Interaction, user: discord.User) -> None:
         """Групповое ограбление — group-лобби единого engine."""
-        cd = _cooldown_message(interaction.guild_id, interaction.user.id,
-                               "group")
+        cd = await _cooldown_message(interaction.guild_id,
+                                     interaction.user.id, "group")
         if cd:
             await interaction.response.send_message(
                 view=text_card(cd), ephemeral=True)

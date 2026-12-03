@@ -60,6 +60,49 @@ CREATE INDEX IF NOT EXISTS economy_transactions_user_idx
     ON economy_transactions (guild_id, user_id, id DESC)
 """
 
+# Durable cooldown ограблений (Crime 3.0 hardening): проверка и
+# установка выполняются внутри settlement-транзакции под row lock —
+# сериализовано между конкурентными сессиями, переживает рестарт.
+# marker = fail_time + COOLDOWN (семантика legacy: активен пока
+# now < marker + COOLDOWN). scope: 'solo' | 'group' — раздельные
+# buckets, как в legacy.
+COOLDOWN_DDL = """
+CREATE TABLE IF NOT EXISTS robbery_cooldowns (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    scope TEXT NOT NULL,
+    marker TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (guild_id, user_id, scope)
+)
+"""
+
+# Durable item reservations (P0.3): резерв предмета под конкретную
+# финансовую операцию (robbery/sell/gift — контракт с SESSION 15).
+# status: reserved → committed | released | review.
+# Частичный UNIQUE-индекс по status IN ('reserved','review')
+# запрещает одновременное участие одного предмета в двух
+# конфликтующих операциях (на уровне БД, не только asyncio).
+ITEM_RESERVATIONS_DDL = """
+CREATE TABLE IF NOT EXISTS item_reservations (
+    op_id TEXT PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    item_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'reserved',
+    payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+)
+"""
+
+ITEM_RESERVATIONS_INDEX_DDL = """
+CREATE UNIQUE INDEX IF NOT EXISTS item_reservations_active_idx
+    ON item_reservations (guild_id, user_id, item_id)
+    WHERE status IN ('reserved', 'review')
+"""
+
 # DDL выполняется один раз НА БАЗУ (ключ — DATABASE_URL), а не на
 # каждый вызов: CREATE INDEX внутри каждой tx брал бы ShareLock на
 # economy_transactions и deadlock'ил конкурентные INSERT'ы
@@ -80,6 +123,9 @@ async def ensure_schema(conn) -> None:
     await conn.execute(OPS_DDL)
     await conn.execute(TX_DDL)
     await conn.execute(TX_INDEX_DDL)
+    await conn.execute(COOLDOWN_DDL)
+    await conn.execute(ITEM_RESERVATIONS_DDL)
+    await conn.execute(ITEM_RESERVATIONS_INDEX_DDL)
     _ddl_ready_url = url or None
 
 

@@ -178,6 +178,170 @@ precheck; daily ledger once; user_history. **14/14 passed.**
   robbery session исполняется не более одного раза
   (durable op_id); все движения — в одной tx с журналом.
 
+## Economy Integrity Hardening (второй проход)
+
+Поверх Economy 3.0 — закрытие дефектов финансовой целостности
+(P0.1–P0.5, P1.1–P1.3). Визуальная часть не менялась.
+
+### P0.1 — атомарное размещение ставки
+
+- `services/bet_ops.py::place_bet_atomic` — вся финансовая часть
+  в ОДНОЙ PG-транзакции: advisory xact lock по `match_id` →
+  `economy_ops.begin_op` (deterministic op_id
+  `bet_{guild}_{user}_{tournament}_{match_type}` — «1 ставка за
+  этап» на уровне PK) → market deadline (DB clock) →
+  `bet_settlements` check → existing phase bet → `user_balance`
+  FOR UPDATE + decay → `match_odds` FOR UPDATE +
+  `apply_bet_shift` (алгоритм вынесен в чистую функцию,
+  идентичен legacy `save_bet`) → INSERT bets (с `match_type`) →
+  UPDATE balance → `record_tx` → `finish_op`.
+- DB-level защита: lazy `bets_phase_uniq` UNIQUE INDEX по
+  `(guild_id,user_id,tournament_id,match_type)` (создаётся в
+  autocommit до tx; при legacy-дубликатах не встаёт — op_id PK
+  остаётся основной защитой, placement не блокируется).
+- Без PG — fail-closed (`get_pool` падает → исключение →
+  пользователь видит ошибку, JSON-fallback отсутствует).
+
+### P0.2 — market lifecycle
+
+- Placement и settlement (`bet_store.resolve_match_bets`) берут
+  ОДИН `pg_advisory_xact_lock(hashtextextended(match_id,0))` —
+  ставка не может вклиниться между чтением bets и фиксацией
+  settlement; после settlement `bet_settlements` блокирует
+  placement повторно (проверка внутри lock).
+- `views/bet_modal.py::_execute_bet`: fail-closed re-check
+  авторитетного состояния — `storage.json_store.store.get` по
+  `(guild_id, channel_id)` (старый tournament object НЕ является
+  разрешением на списание): `tournament_id`, `betting_phase`,
+  `is_betting_open()`, match identity (команды из свежего
+  турнира), «не против своей команды». Смена турнира в канале →
+  отказ «начните ставку заново».
+- Odds-drift: `expected_odds` сравнивается с фактическим внутри
+  tx (epsilon 0.001); расхождение → `BetOddsChanged` → карточка
+  перерисовывается с актуальными условиями и требует повторного
+  подтверждения.
+- Discord update (`update_tournament_message`) — ПОСЛЕ commit;
+  его сбой не отменяет принятую ставку. Карточка показывает
+  фактически сохранённые odds из результата. `BetDuplicate`
+  показывает сохранённый результат первой операции.
+
+### P0.3 — robbery item integrity (контракт с SESSION 15)
+
+- `storage/item_reservations.py` + таблица `item_reservations`
+  (additive, в `economy_ledger.ensure_schema`): `op_id` PK,
+  `(guild_id,user_id,item_id)` частичный UNIQUE INDEX по
+  `status IN ('reserved','review')` — один предмет не может
+  одновременно участвовать в robbery/sell/gift (DB-level).
+  Статусы: `reserved → committed | released | review`.
+- `robbery._settle`: предметный резерв создаётся ВНУТРИ
+  финансовой tx (savepoint на кандидата — гонка резерва →
+  следующий кандидат, не отмена штурма). Op получает
+  `status='item_pending'` при краже предмета.
+- Post-commit `_complete_item_leg`: JSON `remove_item` +
+  верификация отсутствия → reservation `committed` + op `done`
+  (+`item_removed` в result). Неуспех → reservation `review`
+  (manual review, предмет остаётся заблокированным) — деньги
+  уже зафиксированы, неоднозначное состояние не «додумывается».
+- `recover_pending_robberies()` — скан `economy_ops
+  status='item_pending'` при `RobCog.cog_load`; идемпотентно
+  доводит item-leg (вызов также при duplicate execute).
+- Sell-сторона (минимальный патч `cogs/sell.py`, shared-file):
+  перед созданием sale op проверяется отсутствие активного
+  `item_reservations` на предмет → отказ «участвует в другой
+  операции». Robbery-сторона (`_reserved_item_ids`) исключает
+  предметы с активными резервами И с in-flight
+  `shop_operations kind='sell'` (read-only проверка таблицы
+  SESSION 15).
+- Ограбление предмета не считается `done` до подтверждения
+  предметной части: op остаётся `item_pending`, резерв `review`
+  виден в `pending_reviews()`.
+
+### P0.4 — collection policy
+
+`_stealable_items` теперь требует: `collection_policy.item_allowed`
+(retired categories/types — pets/wardrobe/frames/colors/bundles —
+не крадутся), `item_type == 'cosmetic'` (role/service/case имеют
+Discord grants, которые JSON-удаление не отзывает — кража давала
+бы монеты без изъятия benefit), `is_active`, rarity-порог по
+балансу грабителя (как legacy), отсутствие активной резервации
+и in-flight sell. Вероятность предметного сценария
+(`ITEM_STEAL_CHANCE=0.5`) не изменена.
+
+### P0.5 — durable robbery cooldowns
+
+- Таблица `robbery_cooldowns (guild_id,user_id,scope,marker,
+  updated_at)` PK `(guild,user,scope)` — scope `solo|group`
+  (раздельные buckets legacy сохранены; owner exemption —
+  `BOT_OWNER_ID` пропускается).
+- Settlement-tx: `INSERT epoch ON CONFLICT DO NOTHING` +
+  `SELECT marker ... FOR UPDATE` для каждого участника
+  (sorted order) → проверка `marker + COOLDOWN > now` → при
+  провале UPSERT marker в ТОЙ ЖЕ tx. Сериализовано row-lock'ами
+  между конкурентными сессиями/лобби; переживает рестарт;
+  «старые неизвестные cooldown» не реконструируются (fail-open
+  для истории — как legacy in-memory).
+- `RobberyCooldowns.check/remaining_until/mark/clear` — async,
+  PG-first с in-memory fallback только для UX-precheck
+  (settlement от него не зависит). Все call-sites обновлены
+  (`cogs/rob.py`, `views/economy_view.py`, `join_group`).
+
+### P1.1 — financial result accuracy
+
+- `execute_transfer_op`: журнал получателя пишет
+  `receiver_credit = receiver_new - receiver_balance` (фактический
+  кредит после cap-clip), `meta.cap_clipped`; `TransferResult`
+  и receipt показывают actual credit. Sender journal — фактический
+  debit `-(amount+fee)`.
+- `robbery._settle`: `record_tx` пишет ФАКТИЧЕСКИЕ дельты после
+  cap-клампа (`actual_deltas` в result); cap-политика и комиссии
+  не изменены.
+
+### P1.2 — transfer authorization
+
+- `games >= 1` (player_stats) проверяется ВНУТРИ execution tx
+  для обеих сторон — недоступность таблицы → rollback → op
+  остаётся pending (fail-closed).
+- `cancel_transfer_op` проверяет `guild_id` + `actor_id` +
+  `status='pending'` под `FOR UPDATE`.
+- Replay не раскрывает чужой receipt: `execute` требует
+  `actor_id` == payload.from_user и guild совпадение.
+- TTL неподтверждённых переводов — открытое решение владельца;
+  pending-операции не удаляются (by design).
+
+### P1.3 — shared money contract
+
+- `economy_transactions` — журнал (append-only), не второй
+  баланс; `user_balance`/`user_bank` — единственные балансы;
+  `shop_operations` (S15) — durable ops продаж/покупок;
+  `item_reservations` — общий reservation-контракт;
+  `blackjack_ledger`, REP — вне scope, не тронуты.
+- Lock order (стабильный, во всех путях): advisory/xact lock
+  match_id → economy_ops row → robbery_cooldowns rows (sorted
+  user_id) → user_balance rows (sorted user_id) → match_odds /
+  item_reservations / bets. Пересечений, способных дать deadlock
+  при соблюдении порядка, нет; `economy_ops`/`bets`/`match_odds`
+  row-locks всегда берутся ПОСЛЕ balance-locks или в
+  детерминированном порядке внутри своего контура.
+- Журнал Economy 3.0 — НЕ полная историческая выписка всех
+  систем (shop/blackjack имеют собственные ledgers).
+
+### PG regression evidence (hardening)
+
+`tests/test_economy_hardening_pg.py` — 18 тестов на реальном
+pgserver: bet atomic commit-all / duplicate op / concurrent
+placement single-debit / market closed / settled market /
+odds-drift re-confirm / one-per-phase / insufficient-funds
+rollback; cooldown restart-persistence / settle-blocked /
+two-sessions-same-member; _stealable_items policy+reservation /
+in-flight sell exclusion; item-leg recovery→committed /
+removal-failure→review→recovery; transfer near-cap actual
+credit / games-in-tx / cancel-wrong-guild. **18/18 passed.**
+
+Fresh DB: все таблицы `CREATE TABLE IF NOT EXISTS` (additive) —
+проверено pgserver-кластером с нуля. Legacy upgrade: колонки
+`bets.match_type`, `match_odds.*` уже имели db.py-миграции;
+новые таблицы не требуют backfill.
+
 ## Известные ограничения
 
 - `economy_transactions` начинается с Economy 3.0 — истории
@@ -185,13 +349,16 @@ precheck; daily ledger once; user_history. **14/14 passed.**
 - `economy_ops` pending-операции не имеют TTL: неподтверждённый
   перевод остаётся pending до cancel/confirm (by design —
   пользователь может вернуться позже).
-- Robbery cooldowns и lobby-сессии — in-memory (single-process,
-  как legacy): рестарт обнуляет cooldown и активные лобби;
-  завершённое ограбление не повторится — op_id=session_id в PG.
-- Bet placement: списание и `save_bet` — два вызова под
-  placement-lock (single-process защита от гонки; межпроцессной
-  транзакционной связки bet↔balance нет — как и раньше, отдельный
-  follow-up для интегратора при желании).
+- Robbery cooldowns — durable PG (`robbery_cooldowns`),
+  рестарт-safe; активные lobby-сессии по-прежнему in-memory:
+  рестарт обрывает набор в лобби, но завершённое ограбление не
+  повторится — op_id=session_id в PG.
+- Bet placement — атомарен в одной PG-tx (см. hardening P0.1);
+  остаточный риск — crash между commit и Discord-рендером
+  карточки (финансово безопасно: op done, результат сохранён).
+- `item_reservations` — контракт готов и работает для robbery +
+  sell-guard; полноценная интеграция gift/equip-путей SESSION 15
+  — на стороне S15 (здесь только read-side exclusion).
 - `views/economy_view.py` соло-карточка ограбления — in-memory
   view (как legacy): после рестарта кнопка мертва, но повторного
   списания не будет (сессия не сохранена → execute не вызвать).

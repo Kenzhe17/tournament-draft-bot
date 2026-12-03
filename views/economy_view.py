@@ -757,7 +757,7 @@ class TransferOpBtn(discord.ui.DynamicItem[discord.ui.Button],
             return
         if self.act == "no":
             ok = await economy_ops.cancel_transfer_op(
-                op_id, actor_id=uid)
+                op_id, actor_id=uid, guild_id=gid)
             if ok:
                 await interaction.response.edit_message(
                     view=_view(
@@ -816,7 +816,9 @@ class TransferOpBtn(discord.ui.DynamicItem[discord.ui.Button],
                 fee=int(dup.result.get("fee", 0)),
                 total_deducted=int(dup.result.get("total_deducted", 0)),
                 from_balance=int(dup.result.get("from_balance", 0)),
-                to_balance=int(dup.result.get("to_balance", 0)))
+                to_balance=int(dup.result.get("to_balance", 0)),
+                receiver_credit=int(
+                    dup.result.get("receiver_credit", 0)))
             await _send_transfer_result(
                 interaction, result, to_user=to_user,
                 duplicate=True, edit=True)
@@ -845,6 +847,13 @@ async def _send_transfer_result(
         f"Комиссия: {_money(result.fee)}",
         f"Ваш баланс: {_money(result.from_balance)}",
     ]
+    # Фактическое зачисление может отличаться от запрошенного
+    # при cap-clip — показываем реальную сумму.
+    credited = getattr(result, "receiver_credit", 0)
+    if credited and credited != result.amount:
+        lines.append(
+            f"Получателю зачислено: **{_money(credited)}** "
+            "(лимит баланса)")
     if duplicate:
         lines.append(muted("(повторный запрос — перевод уже выполнен)"))
     view = _view("Перевод выполнен", lines, accent=colors.SUCCESS)
@@ -1094,9 +1103,10 @@ class RobTargetSelect(discord.ui.DynamicItem[discord.ui.Select],
 
         # Cooldown грабителя (кроме владельца бота).
         if uid != BOT_OWNER_ID:
-            on_cd, _ = robbery_engine.cooldowns.check(gid, uid)
+            on_cd, _ = await robbery_engine.cooldowns.check(gid, uid)
             if on_cd:
-                until = robbery_engine.cooldowns.remaining_until(gid, uid)
+                until = await robbery_engine.cooldowns.remaining_until(
+                    gid, uid)
                 await interaction.response.send_message(
                     f"Кулдаун! Попробуйте <t:{until}:R>.",
                     ephemeral=True)

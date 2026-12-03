@@ -80,13 +80,29 @@ async def pg_pool(pg_uri):
                 PRIMARY KEY (guild_id, user_id)
             )
         """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS player_stats (
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                games INTEGER DEFAULT 0,
+                PRIMARY KEY (guild_id, user_id)
+            )
+        """)
         async with conn.transaction():
             await economy_ledger.ensure_schema(conn)
         for t in ("user_balance", "user_bank", "bonus_cooldowns",
-                  "economy_ops", "economy_transactions"):
+                  "player_stats", "economy_ops", "economy_transactions",
+                  "robbery_cooldowns", "item_reservations"):
             await conn.execute(f"DELETE FROM {t}")
-    # Чистим in-memory состояние engine между тестами.
-    robbery_engine.cooldowns.clear()
+        # Transfer eligibility (games>=1) — обе стороны должны
+        # быть «игравшими»; проверяется внутри execution tx.
+        for uid in (A, B, C):
+            await conn.execute(
+                "INSERT INTO player_stats (guild_id, user_id, games) "
+                "VALUES ($1, $2, 1)", G, uid)
+    # Чистим состояние engine между тестами.
+    await robbery_engine.cooldowns.clear()
     robbery_engine.sessions.clear()
     robbery_engine.lobbies_by_message.clear()
     try:
@@ -339,7 +355,7 @@ async def test_transfer_cancel_and_guards(pg_pool):
     op_cancel = await economy_ops.create_transfer_op(
         guild_id=G, from_user=A, to_user=B, amount=100)
     assert await economy_ops.cancel_transfer_op(
-        op_cancel, actor_id=A) is True
+        op_cancel, actor_id=A, guild_id=G) is True
     with pytest.raises(EconomyOpStateError):
         await economy_ops.execute_transfer_op(
             op_cancel, guild_id=G, actor_id=A)
@@ -351,7 +367,7 @@ async def test_transfer_cancel_and_guards(pg_pool):
         await economy_ops.execute_transfer_op(
             op_other, guild_id=G, actor_id=B)
     assert await economy_ops.cancel_transfer_op(
-        op_other, actor_id=B) is False
+        op_other, actor_id=B, guild_id=G) is False
 
     # self-transfer и недостаток средств
     with pytest.raises(EconomyError):

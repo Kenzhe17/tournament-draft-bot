@@ -356,7 +356,9 @@ async def create_transfer_op(
     return op_id
 
 
-async def cancel_transfer_op(op_id: str, *, actor_id: int) -> bool:
+async def cancel_transfer_op(
+    op_id: str, *, actor_id: int, guild_id: int,
+) -> bool:
     pool = await _pool()
     async with pool.acquire() as conn:
         await ensure_schema(conn)
@@ -365,6 +367,8 @@ async def cancel_transfer_op(op_id: str, *, actor_id: int) -> bool:
                 "SELECT * FROM economy_ops WHERE op_id = $1 FOR UPDATE",
                 op_id)
             if row is None or row["kind"] != "transfer":
+                return False
+            if int(row["guild_id"]) != int(guild_id):
                 return False
             if int(row["actor_id"]) != int(actor_id):
                 return False
@@ -382,6 +386,7 @@ class TransferResult:
     total_deducted: int
     from_balance: int
     to_balance: int
+    receiver_credit: int = 0  # фактически зачислено (≤ amount)
 
 
 async def execute_transfer_op(
@@ -427,6 +432,8 @@ async def execute_transfer_op(
                     "from_balance": int(
                         stored.get("from_balance", 0)),
                     "to_balance": int(stored.get("to_balance", 0)),
+                    "receiver_credit": int(
+                        stored.get("receiver_credit", 0)),
                 })
             if op["status"] != "pending":
                 raise EconomyOpStateError(
@@ -447,6 +454,21 @@ async def execute_transfer_op(
             if amount < MIN_TRANSFER_AMOUNT:
                 raise EconomyError(
                     f"Минимальная сумма перевода: {MIN_TRANSFER_AMOUNT}.")
+
+            # Авторитетная eligibility-проверка внутри execution
+            # contract: действующая политика — обе стороны должны
+            # иметь >= 1 завершённую игру (player_stats.games).
+            # Недоступность таблицы → ошибка → tx rollback → op
+            # остаётся pending (fail-closed, не «успех без проверки»).
+            for uid in (from_user, to_user):
+                games = await conn.fetchval(
+                    "SELECT games FROM player_stats "
+                    "WHERE guild_id = $1 AND user_id = $2",
+                    guild_id, uid)
+                if games is None or int(games) < 1:
+                    raise EconomyError(
+                        "Перевод доступен только игрокам "
+                        "с завершёнными играми.")
 
             # Lock order: оба user_balance FOR UPDATE в стабильном
             # порядке user_id — без deadlock при встречных переводах.
@@ -479,6 +501,11 @@ async def execute_transfer_op(
             await _set_cash(
                 conn, guild_id, to_user, receiver_new)
 
+            # Фактически зачисленная получателю сумма (может быть
+            # меньше amount при cap-clip) — журнал и receipt
+            # обязаны показывать реальное движение, а не запрошенное.
+            receiver_credit = receiver_new - receiver_balance
+
             result = {
                 "op_id": op_id,
                 "amount": amount,
@@ -487,6 +514,7 @@ async def execute_transfer_op(
                 "from_balance": sender_balance - total,
                 "to_balance": receiver_new,
                 "to_user": to_user,
+                "receiver_credit": receiver_credit,
             }
             await record_tx(
                 conn, op_id=op_id, guild_id=guild_id,
@@ -495,10 +523,12 @@ async def execute_transfer_op(
                 meta={"fee": fee, "amount": amount})
             await record_tx(
                 conn, op_id=op_id, guild_id=guild_id,
-                user_id=to_user, kind="transfer", amount=amount,
+                user_id=to_user, kind="transfer",
+                amount=receiver_credit,
                 counterparty_id=from_user,
-                meta={"fee": fee, "gross_amount": amount})
+                meta={"fee": fee, "gross_amount": amount,
+                      "cap_clipped": receiver_credit != amount})
             await finish_op(conn, op_id, status="done", result=result)
             return TransferResult(**{k: result[k] for k in (
                 "op_id", "amount", "fee", "total_deducted",
-                "from_balance", "to_balance")})
+                "from_balance", "to_balance", "receiver_credit")})

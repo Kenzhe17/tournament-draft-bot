@@ -35,12 +35,13 @@ robbery engine: два сценария — ``solo`` и ``group`` — прохо
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import random
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -69,45 +70,80 @@ ITEM_RARITY_TIERS = (            # (min_balance, rarity_value)
 
 
 # ---------------------------------------------------------------------------
-# Cooldowns (in-memory, как раньше — single-process семантика)
+# Cooldowns — durable (PG robbery_cooldowns), сериализованные
 # ---------------------------------------------------------------------------
 
-class RobberyCooldowns:
-    """{guild_id: {scope: {user_id: marker}}} — marker =
-    fail_time + COOLDOWN.
+_COOLDOWN_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
-    Проверка: активен, пока ``now - marker < COOLDOWN`` (фактически
+
+def _cd_now(now: datetime | None = None) -> datetime:
+    """Aware UTC «сейчас». Naive-вход трактуется как UTC —
+    cooldown-маркеры в PG (timestamptz) всегда aware."""
+    dt = now or datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+class RobberyCooldowns:
+    """{(guild_id, user_id, scope): marker} — marker =
+    fail_time + COOLDOWN, хранится в PG (``robbery_cooldowns``).
+
+    Проверка: активен, пока ``now < marker + COOLDOWN`` (фактически
     2×COOLDOWN от момента провала — сохранено из legacy).
     ``scope`` = "solo" | "group" — legacy держал РАЗДЕЛЬНЫЕ
     cooldown-словари для /rob и /robgroup; разделение сохранено.
+
+    Методы async: authoritative check+set выполняются внутри
+    settlement-транзакции (см. ``_settle``) под row lock —
+    сериализовано между конкурентными сессиями и переживает
+    рестарт. In-memory ``_mem`` — только fallback для UX-precheck
+    при недоступности PG; settlement от него не зависит.
     """
 
     def __init__(self) -> None:
-        self._data: dict[int, dict[str, dict[int, datetime]]] = {}
+        self._mem: dict[tuple[int, int, str], datetime] = {}
 
-    def _bucket(self, guild_id: int, scope: str) -> dict[int, datetime]:
-        guild = self._data.setdefault(int(guild_id), {})
-        return guild.setdefault(scope, {})
+    async def _marker(self, guild_id: int, user_id: int,
+                      scope: str) -> datetime | None:
+        """Актуальный marker: PG → mem-fallback при сбое."""
+        try:
+            from storage.db import get_pool
+            from storage.economy_ledger import ensure_schema
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await ensure_schema(conn)
+                row = await conn.fetchrow(
+                    "SELECT marker FROM robbery_cooldowns "
+                    "WHERE guild_id = $1 AND user_id = $2 AND scope = $3",
+                    int(guild_id), int(user_id), scope)
+                if row is not None:
+                    return row["marker"]
+                return None
+        except Exception:
+            logger.debug("robbery cooldown PG read failed",
+                         exc_info=True)
+        return self._mem.get((int(guild_id), int(user_id), scope))
 
-    def check(self, guild_id: int, user_id: int,
-              scope: str = "solo",
-              now: datetime | None = None) -> tuple[bool, int]:
+    async def check(self, guild_id: int, user_id: int,
+                    scope: str = "solo",
+                    now: datetime | None = None) -> tuple[bool, int]:
         """(на кулдауне?, секунд до конца)."""
-        now = now or datetime.now()
-        marker = self._bucket(guild_id, scope).get(int(user_id))
+        now = _cd_now(now)
+        marker = await self._marker(guild_id, user_id, scope)
         if marker is None:
             return False, 0
-        remaining = COOLDOWN - (now - marker)
-        if remaining <= timedelta(0):
+        until = marker + COOLDOWN
+        if until <= now:
             return False, 0
-        return True, int(remaining.total_seconds())
+        return True, int((until - now).total_seconds())
 
-    def remaining_until(self, guild_id: int, user_id: int,
-                        scope: str = "solo",
-                        now: datetime | None = None) -> int:
+    async def remaining_until(self, guild_id: int, user_id: int,
+                              scope: str = "solo",
+                              now: datetime | None = None) -> int:
         """Unix-ts, когда кулдаун закончится (для <t:...:R>)."""
-        now = now or datetime.now()
-        marker = self._bucket(guild_id, scope).get(int(user_id))
+        now = _cd_now(now)
+        marker = await self._marker(guild_id, user_id, scope)
         if marker is None:
             return 0
         until = marker + COOLDOWN
@@ -115,15 +151,45 @@ class RobberyCooldowns:
             return 0
         return int(until.timestamp())
 
-    def mark(self, guild_id: int, user_id: int,
-             scope: str = "solo",
-             fail_time: datetime | None = None) -> None:
-        fail_time = fail_time or datetime.now()
-        self._bucket(guild_id, scope)[int(user_id)] = (
-            fail_time + COOLDOWN)
+    async def mark(self, guild_id: int, user_id: int,
+                   scope: str = "solo",
+                   fail_time: datetime | None = None) -> None:
+        """Поставить cooldown (UX/fallback; settlement ставит
+        durable-маркер внутри своей tx)."""
+        fail_time = _cd_now(fail_time)
+        marker = fail_time + COOLDOWN
+        self._mem[(int(guild_id), int(user_id), scope)] = marker
+        try:
+            from storage.db import get_pool
+            from storage.economy_ledger import ensure_schema
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await ensure_schema(conn)
+                await conn.execute(
+                    """
+                    INSERT INTO robbery_cooldowns
+                        (guild_id, user_id, scope, marker, updated_at)
+                    VALUES ($1, $2, $3, $4, now())
+                    ON CONFLICT (guild_id, user_id, scope)
+                    DO UPDATE SET marker = $4, updated_at = now()
+                    """,
+                    int(guild_id), int(user_id), scope, marker)
+        except Exception:
+            logger.debug("robbery cooldown PG write failed",
+                         exc_info=True)
 
-    def clear(self) -> None:
-        self._data.clear()
+    async def clear(self) -> None:
+        """Очистить (тесты): PG-строки и mem."""
+        self._mem.clear()
+        try:
+            from storage.db import get_pool
+            from storage.economy_ledger import ensure_schema
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await ensure_schema(conn)
+                await conn.execute("DELETE FROM robbery_cooldowns")
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -224,9 +290,11 @@ class RobberyEngine:
             if session.member_count >= GROUP_MAX_MEMBERS:
                 return "Банда полна (максимум 6 участников)!"
 
-            # Cooldown участника (кроме владельца бота)
+            # Cooldown участника (кроме владельца бота) — durable
+            # PG-precheck; authoritative проверка повторяется внутри
+            # settlement-транзакции.
             if not is_owner:
-                on_cd, _ = self.cooldowns.check(
+                on_cd, _ = await self.cooldowns.check(
                     session.guild_id, user_id,
                     scope=session.kind, now=now)
                 if on_cd:
@@ -254,10 +322,63 @@ class RobberyEngine:
         return 0.5
 
     @staticmethod
-    def _stealable_items(guild_id: int, victim_id: int,
-                         balance_for_tiers: int) -> list[Any]:
-        """Предметы жертвы, доступные грабителю по балансу."""
+    async def _reserved_item_ids(guild_id: int, victim_id: int
+                                 ) -> set[str]:
+        """item_id с активной durable-резервацией (robbery/sell/...)
+        — такой предмет нельзя выбирать для кражи."""
+        try:
+            from storage.db import get_pool
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT item_id FROM item_reservations "
+                    "WHERE guild_id = $1 AND user_id = $2 "
+                    "AND status IN ('reserved', 'review')",
+                    int(guild_id), int(victim_id))
+                reserved = {r["item_id"] for r in rows}
+                # In-flight продажи SESSION 15 (shop_operations):
+                # предмет уже списан в финансовый контур sell —
+                # кража параллельно дала бы двойное отчуждение.
+                try:
+                    srows = await conn.fetch(
+                        "SELECT item_id FROM shop_operations "
+                        "WHERE guild_id = $1 AND user_id = $2 "
+                        "AND kind = 'sell' "
+                        "AND status IN ('reserved', 'charged', 'unknown')",
+                        int(guild_id), int(victim_id))
+                    reserved.update(r["item_id"] for r in srows)
+                except Exception:
+                    # Таблица shop_operations может отсутствовать на
+                    # старых БД до её ensure_schema — не блокируем
+                    # кражу из-за read-only проверки чужого контура.
+                    logger.debug("shop_operations read failed",
+                                 exc_info=True)
+                return reserved
+        except Exception:
+            # PG недоступен → settlement всё равно упадёт в tx;
+            # здесь консервативно считаем, что резервов нет.
+            return set()
+
+    @staticmethod
+    async def _stealable_items(guild_id: int, victim_id: int,
+                               balance_for_tiers: int
+                               ) -> list[tuple[Any, Any]]:
+        """(item, cosmetic) жертвы, доступные грабителю.
+
+        Фильтры (P0.4):
+        - rarity-порог по балансу грабителя — как legacy;
+        - ``collection_policy.item_allowed`` — retired/удалённые
+          категории (pets, wardrobe, frames, colors, bundles с
+          ними) не крадутся и не монетизируются;
+        - только ``item_type == 'cosmetic'`` (icon/tag): у role/
+          service/case предметов есть Discord grants и эффекты,
+          которые JSON-удаление инвентаря не отзывает — их кража
+          давала бы монеты без изъятия реального benefit;
+        - ``is_active`` — скрытые/retired товары не участвуют;
+        - предмет с активной item_reservation исключается.
+        """
         from models.shop_item import CosmeticRarity
+        from services.collection_policy import item_allowed
         from storage.shop_store import inventory_store, shop_store
 
         rarity_by_tier = {
@@ -271,6 +392,8 @@ class RobberyEngine:
             for min_bal, name in ITEM_RARITY_TIERS
             if balance_for_tiers >= min_bal
         }
+        reserved = await RobberyEngine._reserved_item_ids(
+            guild_id, victim_id)
         out = []
         try:
             inventory = inventory_store.get_player_inventory(
@@ -278,9 +401,17 @@ class RobberyEngine:
         except Exception:
             return out
         for cosmetic in inventory:
+            if cosmetic.item_id in reserved:
+                continue
             item = shop_store.get_item(cosmetic.item_id)
-            if item is not None and item.rarity in available:
-                out.append(item)
+            if item is None or not item_allowed(item):
+                continue
+            if getattr(item, "item_type", "") != "cosmetic":
+                continue
+            if not getattr(item, "is_active", True):
+                continue
+            if item.rarity in available:
+                out.append((item, cosmetic))
         return out
 
     # ---------------------------------------------------------- settlement
@@ -345,10 +476,21 @@ class RobberyEngine:
     async def _settle(self, session: RobberySession, *,
                       roster: list[int],
                       rng: random.Random) -> dict[str, Any]:
-        """Авторитетный settlement на PG: исход + деньги + журнал
-        + идемпотентность — одна транзакция."""
+        """Авторитетный settlement: деньги + журнал + cooldown +
+        item reservation — атомарная PG-транзакция; подтверждение
+        изъятия предмета — отдельный durable шаг после commit.
+
+        Порядок (контракт P0.3, согласован с SESSION 15 sell-flow):
+        1. tx: cooldown check+lock → balance locks → outcome →
+           item_reservation('reserved') → deltas → журнал →
+           cooldown mark (fail) → op 'item_pending'|'done'.
+        2. post-commit: JSON remove_cosmetic + verify → tx:
+           reservation 'committed' → op 'done' (+item_removed).
+           Неуспех → reservation/op 'review' (manual review).
+        """
         from config import BOT_OWNER_ID
         from services.economy_ops import _cash_balance, _set_cash
+        from storage import item_reservations as itemres
         from storage.economy_ledger import (
             begin_op, ensure_schema, finish_op, get_op, record_tx)
         from storage.db import get_pool
@@ -357,19 +499,6 @@ class RobberyEngine:
         guild_id = session.guild_id
         victim_id = session.victim_id
         kind = session.kind
-
-        # Cooldown-проверка всех участников до денег (in-memory,
-        # единый процесс — как раньше). Владелец бота исключён.
-        now = datetime.now()
-        for member_id in roster:
-            if member_id == BOT_OWNER_ID:
-                continue
-            on_cd, _ = self.cooldowns.check(
-                guild_id, member_id, scope=kind, now=now)
-            if on_cd:
-                until = self.cooldowns.remaining_until(
-                    guild_id, member_id, scope=kind, now=now)
-                raise _CooldownHit(member_id, until)
 
         pool = await get_pool()
         async with pool.acquire() as conn:
@@ -389,7 +518,45 @@ class RobberyEngine:
                 if not fresh:
                     existing = await get_op(conn, session.session_id)
                     stored = (existing or {}).get("result") or {}
+                    status = (existing or {}).get("status")
+                    if status == "item_pending":
+                        # Краш между commit денег и подтверждением
+                        # предмета — довести item-leg идемпотентно.
+                        await self._complete_item_leg(session, stored)
+                        return {**stored, "duplicate": True,
+                                "recovered": True}
                     return {**stored, "duplicate": True}
+
+                # --- durable cooldown: check+lock всех участников ---
+                # INSERT epoch ON CONFLICT создаёт/блокирует строку
+                # (speculative wait на uncommitted insert), затем
+                # SELECT FOR UPDATE — сериализация между сессиями.
+                now = _cd_now()
+                epoch = _COOLDOWN_EPOCH
+                for uid in sorted(set(roster)):
+                    if uid == BOT_OWNER_ID:
+                        continue
+                    await conn.execute(
+                        """
+                        INSERT INTO robbery_cooldowns
+                            (guild_id, user_id, scope, marker)
+                        VALUES ($1, $2, $3, $4)
+                        ON CONFLICT (guild_id, user_id, scope)
+                        DO NOTHING
+                        """,
+                        guild_id, uid, kind, epoch)
+                    row = await conn.fetchrow(
+                        "SELECT marker FROM robbery_cooldowns "
+                        "WHERE guild_id = $1 AND user_id = $2 "
+                        "AND scope = $3 FOR UPDATE",
+                        guild_id, uid, kind)
+                    marker = row["marker"] if row else None
+                    if marker is None:
+                        continue
+                    until = marker + COOLDOWN
+                    if until > now:
+                        raise _CooldownHit(
+                            uid, int(until.timestamp()))
 
                 # Lock всех user_balance в стабильном порядке user_id.
                 involved = sorted({victim_id, *roster})
@@ -408,17 +575,54 @@ class RobberyEngine:
                 for uid in roster:
                     if balances.get(uid, 0) <= min_bal:
                         raise _AbortRobbery(
-                            f"У участника <@{uid}> недостаточно средств! "
+                            f"Участник <@{uid}>: недостаточно средств! "
                             f"Нужно больше {min_bal}.")
 
                 # Решение «кража предмета или монет» — как legacy:
                 # предметный бросок ДО броска успеха, только при
-                # наличии подходящих редкостей.
-                steal_item = None
-                stealable = self._stealable_items(
+                # наличии подходящих редкостей. Кандидаты уже
+                # отфильтрованы policy/reservation; финальный резерв
+                # — внутри tx под savepoint (гонка → следующий
+                # кандидат, не отмена штурма).
+                steal_pair = None
+                stealable = await self._stealable_items(
                     guild_id, victim_id, leader_balance)
                 if stealable and rng.random() < ITEM_STEAL_CHANCE:
-                    steal_item = rng.choice(stealable)
+                    candidates = list(stealable)
+                    while candidates and steal_pair is None:
+                        idx = rng.randrange(len(candidates))
+                        item, cosmetic = candidates.pop(idx)
+                        item_op_id = f"{session.session_id}:item"
+                        try:
+                            async with conn.transaction():
+                                await itemres.reserve(
+                                    conn,
+                                    op_id=item_op_id,
+                                    guild_id=guild_id,
+                                    user_id=victim_id,
+                                    item_id=item.id,
+                                    kind="robbery",
+                                    payload={
+                                        "session_id":
+                                            session.session_id,
+                                        "rob_kind": kind,
+                                        "leader_id":
+                                            session.leader_id,
+                                        "cosmetic": (
+                                            cosmetic.to_dict()
+                                            if hasattr(
+                                                cosmetic, "to_dict")
+                                            else {}),
+                                    })
+                            steal_pair = (item, cosmetic)
+                        except Exception as exc:
+                            # UniqueViolation (другой op держит
+                            # резерв) или иной сбой INSERT — savepoint
+                            # откачен, пробуем следующего кандидата.
+                            logger.debug(
+                                "robbery item reserve conflict "
+                                "item=%s: %s", item.id, exc)
+                steal_item = steal_pair[0] if steal_pair else None
 
                 if kind == "solo":
                     outcome = self._solo_outcome(
@@ -428,8 +632,10 @@ class RobberyEngine:
                     outcome = self._group_outcome(
                         balances, victim_id, roster, steal_item, rng)
 
-                # Применить денежные изменения (все суммы уже
-                # вычислены на залоченных балансах).
+                # Применить денежные изменения; журнал — по
+                # ФАКТИЧЕСКИМ дельтам после cap-клампа.
+                actual_deltas: dict[str, int] = {}
+                cap = _max_balance()
                 for uid, delta in outcome["deltas"].items():
                     if delta == 0:
                         continue
@@ -437,21 +643,21 @@ class RobberyEngine:
                     if new_bal < 0:
                         raise RuntimeError(
                             f"robbery negative balance user={uid}")
-                    cap = _max_balance()
                     if new_bal > cap and delta > 0:
                         # Кредит сверх cap — clamp, как add_balance.
                         new_bal = balances[uid] + min(
                             delta, max(0, cap - balances[uid]))
+                    actual = new_bal - balances[uid]
                     await _set_cash(conn, guild_id, uid, new_bal)
                     await record_tx(
                         conn,
                         op_id=session.session_id,
                         guild_id=guild_id, user_id=uid,
                         kind="robbery",
-                        amount=delta if new_bal == balances[uid] + delta
-                        else new_bal - balances[uid],
+                        amount=actual,
                         counterparty_id=(
-                            victim_id if uid != victim_id else roster[0]),
+                            victim_id if uid != victim_id
+                            else roster[0]),
                         meta={
                             "rob_kind": kind,
                             "victim_id": victim_id,
@@ -459,6 +665,31 @@ class RobberyEngine:
                             "item": outcome.get("item_id"),
                         },
                     )
+                    actual_deltas[str(uid)] = actual
+
+                # Cooldown при провале — durable, в той же tx
+                # (сериализовано row-lock'ами выше). Владелец
+                # исключён, семантика «только при провале» сохранена.
+                if not outcome["success"] and not outcome.get("empty"):
+                    fail_time = _cd_now()
+                    marker = fail_time + COOLDOWN
+                    for member_id in sorted(set(roster)):
+                        if member_id == BOT_OWNER_ID:
+                            continue
+                        await conn.execute(
+                            """
+                            INSERT INTO robbery_cooldowns
+                                (guild_id, user_id, scope, marker,
+                                 updated_at)
+                            VALUES ($1, $2, $3, $4, now())
+                            ON CONFLICT (guild_id, user_id, scope)
+                            DO UPDATE SET marker = $4,
+                                          updated_at = now()
+                            """,
+                            guild_id, member_id, kind, marker)
+                        # mem-fallback для UX-precheck.
+                        self.cooldowns._mem[
+                            (guild_id, member_id, kind)] = marker
 
                 result = {
                     "ok": True,
@@ -474,36 +705,80 @@ class RobberyEngine:
                     "item_name": outcome.get("item_name"),
                     "item_price": outcome.get("item_price"),
                     "success_chance": outcome["success_chance"],
+                    "deltas": actual_deltas,
                 }
                 await finish_op(
-                    conn, session.session_id, status="done",
+                    conn, session.session_id,
+                    status="item_pending" if steal_pair else "done",
                     result=result)
 
-        # Удаление предмета — после коммита денег (JSON-инвентарь
-        # вне PG-tx; деньги уже зафиксированы).
-        if outcome.get("item_id"):
-            try:
-                from storage.shop_store import inventory_store
-                removed = inventory_store.remove_item(
-                    guild_id, victim_id, outcome["item_id"])
-                if not removed:
-                    logger.warning(
-                        "robbery item %s not found for victim %s",
-                        outcome["item_id"], victim_id)
-            except Exception:
-                logger.exception(
-                    "robbery item removal failed guild=%s victim=%s",
-                    guild_id, victim_id)
-
-        # Cooldown — только при провале (как legacy), для всех
-        # участников group / грабителя solo.
-        if not outcome["success"] and not outcome.get("empty"):
-            for member_id in roster:
-                if member_id == BOT_OWNER_ID:
-                    continue
-                self.cooldowns.mark(guild_id, member_id, scope=kind)
+        # Post-commit: подтверждение изъятия предмета (JSON вне tx).
+        if steal_pair is not None:
+            await self._complete_item_leg(session, result)
 
         return result
+
+    async def _complete_item_leg(
+            self, session: RobberySession,
+            result: dict[str, Any]) -> None:
+        """Подтвердить durable-мутацию предмета после commit денег.
+
+        JSON-инвентарь (InventoryStore, SESSION 15) не транзакционен:
+        удаляем → проверяем отсутствие → reservation 'committed' +
+        op 'done'. Невозможность подтвердить → 'review' (manual
+        review): предмет остаётся зарезервированным, деньги уже
+        зафиксированы — неоднозначное состояние не «додумывается».
+        """
+        from storage import item_reservations as itemres
+        from storage.db import get_pool
+
+        guild_id = session.guild_id
+        victim_id = session.victim_id
+        item_id = result.get("item_id")
+        item_op_id = f"{session.session_id}:item"
+        if not item_id:
+            return
+
+        removed = False
+        try:
+            from storage.shop_store import inventory_store
+            inventory_store.remove_item(guild_id, victim_id, item_id)
+            remaining = inventory_store.get_player_inventory(
+                guild_id, victim_id)
+            removed = not any(
+                c.item_id == item_id for c in remaining)
+        except Exception:
+            logger.exception(
+                "robbery item removal failed guild=%s victim=%s "
+                "item=%s", guild_id, victim_id, item_id)
+
+        patch = {"item_removed": bool(removed)}
+        if not removed:
+            patch["item_review"] = True
+
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                await itemres.set_status(
+                    conn, item_op_id,
+                    "committed" if removed else "review",
+                    payload={"confirmed_at": _cd_now().isoformat()})
+                await conn.execute(
+                    """
+                    UPDATE economy_ops
+                    SET status = CASE WHEN $2::boolean
+                                      THEN 'done' ELSE status END,
+                        result = result || $3::jsonb
+                    WHERE op_id = $1
+                    """,
+                    session.session_id, removed,
+                    json.dumps(patch, ensure_ascii=False))
+        result.update(patch)
+        if not removed:
+            logger.error(
+                "robbery item %s removal unconfirmed guild=%s "
+                "victim=%s op=%s — manual review required",
+                item_id, guild_id, victim_id, session.session_id)
 
     # ---------------------------------------------------------- outcome math
 
@@ -635,6 +910,75 @@ class _CooldownHit(Exception):
 
 class _AbortRobbery(Exception):
     """Штурм отменён проверкой до движения денег (precheck)."""
+
+
+async def recover_pending_robberies(limit: int = 50) -> int:
+    """Recovery: довести item-leg операций, застрявших в
+    ``economy_ops.status='item_pending'`` (краш между commit
+    денег и подтверждением изъятия предмета).
+
+    Для каждой op пересоздаётся минимальная сессия и вызывается
+    ``_complete_item_leg`` — идемпотентно: JSON-проверка
+    «предмет отсутствует» + reservation 'committed' либо
+    'review' (manual review). Возвращает число обработанных op.
+    """
+    from storage.db import get_pool
+    from storage.economy_ledger import ensure_schema
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await ensure_schema(conn)
+        rows = await conn.fetch(
+            """
+            SELECT op_id, guild_id, payload, result
+            FROM economy_ops
+            WHERE status = 'item_pending' AND kind = 'robbery'
+            ORDER BY created_at
+            LIMIT $1
+            """,
+            int(limit),
+        )
+
+    def _dec(v):
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except (ValueError, TypeError):
+                return {}
+        return v or {}
+
+    done = 0
+    for row in rows:
+        payload = _dec(row["payload"])
+        result = _dec(row["result"])
+        if not result.get("item_id"):
+            # Нет предмета — можно закрыть op как done.
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        "UPDATE economy_ops SET status='done' "
+                        "WHERE op_id=$1 AND status='item_pending'",
+                        row["op_id"])
+            done += 1
+            continue
+        session = RobberySession(
+            session_id=row["op_id"],
+            guild_id=row["guild_id"],
+            kind=payload.get("rob_kind", "solo"),
+            leader_id=int(payload.get("leader_id") or 0),
+            victim_id=int(payload.get("victim_id") or 0),
+            members=list(payload.get("members") or []),
+        )
+        try:
+            await robbery_engine._complete_item_leg(session, result)
+            done += 1
+        except Exception:
+            logger.exception(
+                "robbery recovery failed op=%s", row["op_id"])
+    if done:
+        logger.info("robbery recovery: %d item_pending ops processed",
+                    done)
+    return done
 
 
 robbery_engine = RobberyEngine()
