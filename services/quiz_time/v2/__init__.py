@@ -1,7 +1,9 @@
-"""Quiz Time 2.0 — versioned IR, contracts, typed failures.
+"""Quiz Time 2.0 — versioned IR, contracts, typed failures, renderer.
 
 Public surface for Agents 01–07. See docs/QUIZ_TIME_V2_CONTRACT.md.
-Nothing in this package talks to Discord or PostgreSQL directly.
+IR/contracts/store не говорят с Discord/PG напрямую; ``render.py``
+получает только публичный ``RenderPlan`` и публикует через
+``discord.abc.Messageable`` (channel abstraction).
 """
 
 from services.quiz_time.v2.contracts import (
@@ -41,6 +43,20 @@ from services.quiz_time.v2.contracts import (
     question_ir_from_dict,
 )
 
+from services.quiz_time.v2.render import (
+    Compilation,
+    DictMediaResolver,
+    MediaRef,
+    MediaResolver,
+    MessageDraft,
+    PartialPublishError,
+    PreparedMedia,
+    PublicationHandle,
+    QuizTimeRenderer,
+    RenderContext,
+    StepPublication,
+)
+
 __all__ = [
     "SCHEMA_VERSION",
     "AnswerKind",
@@ -76,4 +92,15 @@ __all__ = [
     "ir_package_to_dict",
     "phase_steps",
     "question_ir_from_dict",
+    "Compilation",
+    "DictMediaResolver",
+    "MediaRef",
+    "MediaResolver",
+    "MessageDraft",
+    "PartialPublishError",
+    "PreparedMedia",
+    "PublicationHandle",
+    "QuizTimeRenderer",
+    "RenderContext",
+    "StepPublication",
 ]
