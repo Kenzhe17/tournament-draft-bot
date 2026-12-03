@@ -19,11 +19,12 @@ import pytest
 
 from services.quiz_time import restrictions as v1_res
 from services.quiz_time.v2 import automod as am
-from services.quiz_time.v2 import recovery as rec
+from services.quiz_time.v2 import guard_recovery as rec
 from services.quiz_time.v2 import restrictions as res
 from services.quiz_time.v2.contracts import (
     AnswerKind,
     AnswerSpec,
+    Choice,
     NumericRule,
     PreflightFailed,
     QuestionIR,
@@ -107,9 +108,12 @@ class _GuildAuto:
     """Guild с create/fetch automod rule для guard-тестов."""
 
     def __init__(self, gid: int = 1, rules: list[_Rule] | None = None,
-                 create_error: Exception | None = None):
+                 create_error: Exception | None = None,
+                 manage_guild: bool = True):
         self.id = gid
-        self.me = SimpleNamespace(id=7)
+        self.me = SimpleNamespace(
+            id=7,
+            guild_permissions=SimpleNamespace(manage_guild=manage_guild))
         self._rules = list(rules or [])
         self._create_error = create_error
         self.created: list[dict] = []
@@ -210,6 +214,14 @@ class _Store:
 
     async def get_session(self, session_id):
         return self.sessions.get(session_id)
+
+    async def active_session_for_guild(self, guild_id):
+        for s in self.sessions.values():
+            if int(s.get("guild_id") or 0) == int(guild_id) and \
+                    str(s.get("state") or "") not in {
+                        "finished", "cancelled", "failed"}:
+                return s
+        return None
 
     async def update_session(self, session_id, **fields):
         s = self.sessions.setdefault(session_id, {"id": session_id})
@@ -360,14 +372,37 @@ def test_numeric_unsupported_variants():
 
 
 def test_choice_and_empty_are_unsupported():
-    choice = AnswerSpec(kind=AnswerKind.CHOICE, choices=("a", "b"))
+    # Без correct-ветки choice непокрываем — честный unsupported.
+    choice = AnswerSpec(kind=AnswerKind.CHOICE,
+                        choices=(Choice(id="a", text="Вариант A"),
+                                 Choice(id="b", text="Вариант B")))
     cov = am.build_answer_coverage(choice)
     assert not cov.playable
-    assert cov.rejected[0].reason == "answer_kind_unsupported:choice"
+    assert cov.rejected[0].reason == "no_correct_choice"
+    # Typed Choice с correct -> playable (P1: labels/id скрываются);
+    # короткий id («a») честно uncoverable -> используем длинные id.
+    good = AnswerSpec(kind=AnswerKind.CHOICE, choices=(
+        Choice(id="alpha", text="Вариант А", correct=True),
+        Choice(id="beta", text="Вариант Б")))
+    gcov = am.build_answer_coverage(good)
+    assert gcov.playable, gcov.rejected
     empty = AnswerSpec(kind=AnswerKind.ALIASES, aliases=())
     assert not am.build_answer_coverage(empty).playable
     with pytest.raises(PreflightFailed, match="automod_unsafe"):
         am.require_coverage(choice, question_key="pkg#9")
+
+
+def test_choice_correct_labels_covered():
+    spec = AnswerSpec(kind=AnswerKind.CHOICE, choices=(
+        Choice(id="alpha", text="Париж", correct=True),
+        Choice(id="beta", text="Лондон")))
+    cov = am.build_answer_coverage(spec)
+    assert cov.playable, cov.rejected
+    assert am.match_hidden_answer("Париж", cov) == "Париж"
+    assert am.match_hidden_answer("Лондон", cov) is None
+    # Engine принимает и id варианта как ответ — id тоже скрыт.
+    if len("alpha") >= 3:
+        assert am.match_hidden_answer("alpha", cov) is not None
 
 
 def test_budget_overflow_fails_closed():
@@ -491,7 +526,8 @@ async def test_create_rule_durable_intent_and_snowflakes():
 @pytest.mark.asyncio
 async def test_create_rule_failure_marks_failed():
     store = _Store()
-    guild = _GuildAuto(create_error=RuntimeError("discord down"))
+    guild = _GuildAuto(create_error=discord.HTTPException(
+        SimpleNamespace(status=400, reason="bad request"), "bad"))
     game_ch = SimpleNamespace(id=10)
     guard = am.AutoModGuard(store=store)
     cov = am.build_answer_coverage(_aliases_spec("Париж"))
@@ -501,6 +537,23 @@ async def test_create_rule_failure_marks_failed():
         exempt_channel_ids=[])
     assert res["ok"] is False
     assert store.automod_states[0]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_create_rule_uncertain_outcome_stays_creating():
+    """P0.5: timeout после create — исход неизвестен, строка остаётся
+    'creating' как recovery obligation, а не terminal 'failed'."""
+    store = _Store()
+    guild = _GuildAuto(create_error=TimeoutError("read timed out"))
+    guard = am.AutoModGuard(store=store)
+    cov = am.build_answer_coverage(_aliases_spec("Париж"))
+    res = await guard.create_rule(
+        guild=guild, channel=SimpleNamespace(id=10), coverage=cov,
+        session_id="s" * 32, round_id="r" * 32, generation=1,
+        exempt_channel_ids=[])
+    assert res["ok"] is False
+    assert "uncertain" in res["reason"]
+    assert store.automod_states[0]["status"] == "creating"
 
 
 @pytest.mark.asyncio
@@ -545,37 +598,80 @@ async def test_delete_session_rules_only_own_states():
     ]
     guard = am.AutoModGuard(store=store)
     stats = await guard.delete_session_rules("s" * 32, ch)
-    assert stats["deleted"] == 2
+    # P0.5: ownership verification — правило id=6 названо 'Other-Rule'
+    # (не наш префикс), ledger-строка есть, но реальное правило чужое
+    # -> НЕ удаляем, state -> 'foreign'.
+    assert stats["deleted"] == 1
+    assert stats["foreign"] == 1
     assert store.automod_states[0]["status"] == "deleted"
+    assert store.automod_states[1]["status"] == "foreign"
     assert store.automod_states[2]["status"] == "active"  # чужая сессия
-    # Правило id=6 было в ledger -> удалено корректно; правила ВНЕ
-    # ledger (orphan sweep) чужих creator/prefix не трогаются —
-    # отдельный тест ниже.
 
 
 @pytest.mark.asyncio
-async def test_exempt_new_surface():
+async def test_sync_isolation_serialized_rmw():
+    """P0.4: sync_isolation — единый serialized read-modify-write:
+    fetch surfaces -> fetch rule -> edit при расхождении."""
+    store = _Store()
     guild = _GuildAuto(rules=[_Rule(rid=5, exempt=[11])])
-    guard = am.AutoModGuard(store=_Store())
-    ch = SimpleNamespace(id=20, parent_id=99, guild=guild)
-    res = await guard.exempt_new_surface(guild=guild, channel=ch,
-                                         rule_id=5)
-    assert res == "exempted"
+    # Поверхность 20 — новый канал, должен попасть в exempt.
+    guild.channels = [SimpleNamespace(id=20, type=None)]
+    game_ch = SimpleNamespace(id=10, guild=guild)
+    store.automod_states = [
+        {"id": 1, "session_id": "s" * 32, "rule_id": 5,
+         "status": "active", "guild_id": 1, "channel_id": 10,
+         "generation": 1}]
+    guard = am.AutoModGuard(store=store)
+    stats = await guard.sync_isolation(guild=guild, game_channel=game_ch,
+                                       guild_id=1)
+    assert stats["updated"] == 1
+    # exempt = все messaging-поверхности кроме игрового (id=10).
     assert 20 in guild._rules[0].exempt_channel_ids
-    # Повтор — уже exempt.
-    res2 = await guard.exempt_new_surface(guild=guild, channel=ch,
-                                          rule_id=5)
-    assert res2 == "missing"
-    # Лимит 50 -> fail closed.
-    guild._rules[0].exempt_channel_ids = list(range(1, 51))
-    ch2 = SimpleNamespace(id=99, parent_id=None, guild=guild)
-    assert await guard.exempt_new_surface(
-        guild=guild, channel=ch2, rule_id=5) == "limit"
-    # Thread под exempt-родителем покрыт.
-    guild._rules[0].exempt_channel_ids = [11]
-    th = SimpleNamespace(id=77, parent_id=11, guild=guild)
-    assert await guard.exempt_new_surface(
-        guild=guild, channel=th, rule_id=5) == "covered"
+    assert 10 not in guild._rules[0].exempt_channel_ids
+    # Повтор — already in sync.
+    stats2 = await guard.sync_isolation(guild=guild, game_channel=game_ch,
+                                        guild_id=1)
+    assert stats2["unchanged"] == 1
+
+
+@pytest.mark.asyncio
+async def test_sync_isolation_fail_closed_on_overflow():
+    """P0.4: exempt overflow -> AutoModIsolationError, правило не
+    трогаем (safety abort на стороне engine)."""
+    store = _Store()
+    guild = _GuildAuto(rules=[_Rule(rid=5)])
+    guild.channels = [SimpleNamespace(id=i, type=None)
+                      for i in range(1, 60)]
+    game_ch = SimpleNamespace(id=10, guild=guild)
+    store.automod_states = [
+        {"id": 1, "session_id": "s" * 32, "rule_id": 5,
+         "status": "active", "guild_id": 1, "channel_id": 10,
+         "generation": 1}]
+    guard = am.AutoModGuard(store=store)
+    with pytest.raises(am.AutoModIsolationError):
+        await guard.sync_isolation(guild=guild, game_channel=game_ch,
+                                   guild_id=1)
+    assert guild._rules[0].edits == []
+
+
+@pytest.mark.asyncio
+async def test_sync_isolation_concurrent_channels_one_lock():
+    """P0.4: два новых канала, созданных «одновременно» — оба
+    покрываются одним sync (нет stale read-modify-write)."""
+    store = _Store()
+    guild = _GuildAuto(rules=[_Rule(rid=5)])
+    guild.channels = [SimpleNamespace(id=20, type=None),
+                      SimpleNamespace(id=21, type=None)]
+    game_ch = SimpleNamespace(id=10, guild=guild)
+    store.automod_states = [
+        {"id": 1, "session_id": "s" * 32, "rule_id": 5,
+         "status": "active", "guild_id": 1, "channel_id": 10,
+         "generation": 1}]
+    guard = am.AutoModGuard(store=store)
+    stats = await guard.sync_isolation(guild=guild, game_channel=game_ch,
+                                       guild_id=1)
+    assert stats["updated"] == 1
+    assert {20, 21} <= set(guild._rules[0].exempt_channel_ids)
 
 
 # ------------------------------------------------------------- fencing
@@ -730,6 +826,7 @@ async def test_open_question_channel_durable_order():
 async def test_restore_session_slowmode_conflict_and_pending():
     store = _Store()
     sess = {"id": "s" * 32, "slowmode_original": 10}
+    store.sessions["s" * 32] = dict(sess)
     # Канал уже восстановлен -> already, флаг очищен.
     ch = _Channel(slowmode=10)
     out = await res.restore_session_slowmode(ch, sess, store=store)
@@ -896,8 +993,14 @@ async def test_emergency_unlock_releases_guild():
          "generation": 1, "created_at": datetime.now(UTC)}]
     store.sessions["s" * 32] = {"id": "s" * 32, "guild_id": 1,
                                 "channel_id": 42,
-                                "slowmode_original": None}
-    out = await rec.emergency_unlock(1, ch, store=store)
+                                "slowmode_original": None,
+                                "state": "finished"}
+
+    async def resolve(gid, cid):
+        return ch
+
+    out = await rec.emergency_unlock(1, resolve_channel=resolve,
+                                     store=store)
     assert out["ok"] is True
     assert store.automod_states[0]["status"] == "deleted"
     assert guild._rules[0].deleted
@@ -999,13 +1102,16 @@ async def test_gate_unsafe_answer_fails_per_question():
     await gate.preflight(guild_id=1, channel_id=42,
                          questions=[_question(AnswerSpec(
                              kind=AnswerKind.CHOICE,
-                             choices=("a", "b")))])
+                             choices=(Choice(id="a", text="x"),
+                                      Choice(id="b", text="y"))))])
     with pytest.raises(PreflightFailed):
         await gate.open_round(_ctx())
 
 
 @pytest.mark.asyncio
 async def test_gate_confirm_blocked_replay():
+    """P0.2: confirm_blocked — ТОЛЬКО по фактическому AutoMod
+    block-event. Regex replay без события не засчитывается."""
     store = _Store()
     _guild, ch = _gate_fakes(store)
     gate = gt.DiscordAnswerGate(
@@ -1013,9 +1119,57 @@ async def test_gate_confirm_blocked_replay():
     await gate.preflight(guild_id=1, channel_id=42,
                          questions=[_question(_aliases_spec("Париж"))])
     h = await gate.open_round(_ctx())
+
+    def _action(**kw):
+        base = {"rule_id": h.meta["rule_id"], "guild_id": 1,
+                "channel_id": 42, "user_id": 1,
+                "content": "париж", "matched_keyword": "Париж",
+                "message_id": 99,
+                "action": SimpleNamespace(
+                    type=discord.AutoModRuleActionType.block_message)}
+        base.update(kw)
+        return SimpleNamespace(**base)
+
+    # Без event — False даже при совпадающем контенте (fail closed).
+    assert await gate.confirm_blocked(h, user_id=1, content="париж",
+                                      matched="Париж") is False
+    # Чужой rule_id не маршрутизируется.
+    assert await gate.record_automod_action(
+        _action(rule_id=999999)) is False
+    # Фактический block-event -> True.
+    assert await gate.record_automod_action(_action()) is True
     assert await gate.confirm_blocked(h, user_id=1, content="париж",
                                       matched="Париж") is True
-    assert await gate.confirm_blocked(h, user_id=1, content="лондон",
+    # Тот же event повторно не засчитывается (used).
+    assert await gate.confirm_blocked(h, user_id=1, content="париж",
+                                      matched="Париж") is False
+    # Контент события не соответствует ответу -> False.
+    assert await gate.record_automod_action(
+        _action(user_id=2, content="совсем другой текст",
+                matched_keyword="Париж")) is True
+    assert await gate.confirm_blocked(h, user_id=2, content="париж",
+                                      matched="Париж") is False
+    # Неблокирующее action_type (не block_message) не принимается.
+    assert await gate.record_automod_action(
+        _action(user_id=3,
+                action=SimpleNamespace(
+                    type=discord.AutoModRuleActionType.send_alert_message))
+    ) is False
+    assert await gate.confirm_blocked(h, user_id=3, content="париж",
+                                      matched="Париж") is False
+
+
+@pytest.mark.asyncio
+async def test_gate_confirm_blocked_no_coverage_fails():
+    store = _Store()
+    _guild, ch = _gate_fakes(store)
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    await gate.preflight(guild_id=1, channel_id=42,
+                         questions=[_question(_aliases_spec("Париж"))])
+    h = await gate.open_round(_ctx())
+    h.meta["coverage"] = None
+    assert await gate.confirm_blocked(h, user_id=1, content="париж",
                                       matched="Париж") is False
 
 
@@ -1083,3 +1237,241 @@ async def test_channel_control_slowmode_seam(monkeypatch):
     ch.slowmode_delay = 3
     assert await ctl.restore_slowmode(7) is True
     assert ch.slowmode_delay == 3
+
+
+# ------------------------------------------- P0 hardening regressions
+
+
+@pytest.mark.asyncio
+async def test_preflight_fails_without_manage_guild():
+    """P0.1: нет Manage Guild -> preflight fail closed до анонса."""
+    store = _Store()
+    guild = _GuildAuto(manage_guild=False)
+    ch = _Channel(cid=42, guild=guild, overwrite=_OW())
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    with pytest.raises(PreflightFailed, match="manage_guild"):
+        await gate.preflight(guild_id=1, channel_id=42,
+                             questions=[_question(_aliases_spec("x"))])
+
+
+@pytest.mark.asyncio
+async def test_preflight_fails_when_rule_count_unavailable():
+    """P0.1: fetch_automod_rules упал -> PreflightFailed, не
+    «предположим что влезет»."""
+    store = _Store()
+    guild, ch = _gate_fakes(store)
+    guild.fetch_automod_rules = AsyncMock(
+        side_effect=RuntimeError("api down"))
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    with pytest.raises(PreflightFailed,
+                       match="rule_count_unavailable"):
+        await gate.preflight(guild_id=1, channel_id=42,
+                             questions=[_question(_aliases_spec("x"))])
+
+
+@pytest.mark.asyncio
+async def test_preflight_fails_when_isolation_enumeration_fails():
+    """P0.1: сбой перечисления поверхностей -> fail closed."""
+    store = _Store()
+    guild, _ch = _gate_fakes(store)
+
+    class _BadChannel(_Channel):
+        @property
+        def archived_threads(self):
+            raise RuntimeError("cannot list")
+
+    bad = _BadChannel(cid=42, guild=guild, overwrite=_OW())
+    bad.guild = guild
+    # archived_threads — property, бросающее при доступе: enumeration
+    # падает -> PreflightFailed.
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=bad), store=store)
+    with pytest.raises(PreflightFailed):
+        await gate.preflight(guild_id=1, channel_id=42,
+                             questions=[_question(_aliases_spec("x"))])
+
+
+@pytest.mark.asyncio
+async def test_restore_pending_slowmodes_skips_live_round():
+    """P0.3: slowmode живого открытого раунда НЕ восстанавливается."""
+    store = _Store()
+    store.sessions["live" + "0" * 28] = {
+        "id": "live" + "0" * 28, "guild_id": 1, "channel_id": 10,
+        "slowmode_original": 5, "state": "question_open"}
+    store.sessions["dead" + "0" * 28] = {
+        "id": "dead" + "0" * 28, "guild_id": 1, "channel_id": 10,
+        "slowmode_original": 7, "state": "finished"}
+    ch = _Channel(cid=10, slowmode=0)
+
+    async def resolve(gid, cid):
+        return ch
+
+    stats = await rec.restore_pending_slowmodes(
+        store=store, resolve_channel=resolve)
+    assert stats["skipped_live"] == 1
+    # Живое обязательство НЕ снято.
+    assert store.sessions["live" + "0" * 28]["slowmode_original"] == 5
+    # Мёртвая сессия — восстановлено (shared channel: последняя
+    # операция wins, но obligation снят).
+    assert stats["restored"] + stats["already"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_emergency_unlock_fails_on_unresolved():
+    """P0.6: unresolved канал/ошибки -> ok=False, не молчаливый
+    «всё хорошо»."""
+    store = _Store()
+    store.automod_states = [
+        {"id": 1, "session_id": "s" * 32, "rule_id": 5,
+         "status": "active", "guild_id": 1, "channel_id": 42,
+         "generation": 1, "created_at": datetime.now(UTC)}]
+
+    async def resolve(gid, cid):
+        return None  # канал недоступен
+
+    out = await rec.emergency_unlock(1, resolve_channel=resolve,
+                                     store=store)
+    assert out["ok"] is False
+    # State НЕ помечен deleted — обязательство живо для retry.
+    assert store.automod_states[0]["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_emergency_unlock_stops_active_session():
+    """P0.6: активная игра останавливается ДО cleanup."""
+    store = _Store()
+    store.sessions["sess-x"] = {
+        "id": "sess-x", "guild_id": 1, "channel_id": 42,
+        "state": "question_open", "slowmode_original": None}
+    calls: list[str] = []
+
+    async def stop(sid):
+        calls.append(sid)
+
+    out = await rec.emergency_unlock(
+        1, resolve_channel=AsyncMock(return_value=None),
+        store=store, stop_session=stop)
+    assert calls == ["sess-x"]
+    assert out["stopped_sessions"] == ["sess-x"]
+
+
+@pytest.mark.asyncio
+async def test_gate_late_restrict_after_close_rejected(monkeypatch):
+    """P0.8: restrict_user после close_round не доходит до Discord."""
+    store = _Store()
+    _guild, ch = _gate_fakes(store)
+    _patch_v1_store(monkeypatch, store)
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    await gate.preflight(guild_id=1, channel_id=42,
+                         questions=[_question(_aliases_spec("Париж"))])
+    h = await gate.open_round(_ctx())
+    rep = await gate.close_round(h)
+    assert rep.ok is True
+    release_at = datetime.now(UTC) + timedelta(seconds=30)
+    assert await gate.restrict_user(h, user_id=555,
+                                     release_at=release_at) is False
+    assert not store.restrictions  # late apply не создал запись
+
+
+@pytest.mark.asyncio
+async def test_gate_restrict_after_deadline_rejected(monkeypatch):
+    """P0.8: restrict с уже прошедшим deadline — не ограничиваем
+    пользователя после завершения вопроса."""
+    store = _Store()
+    _guild, ch = _gate_fakes(store)
+    _patch_v1_store(monkeypatch, store)
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    await gate.preflight(guild_id=1, channel_id=42,
+                         questions=[_question(_aliases_spec("Париж"))])
+    h = await gate.open_round(_ctx())
+    past = datetime.now(UTC) - timedelta(seconds=1)
+    assert await gate.restrict_user(h, user_id=555,
+                                     release_at=past) is False
+
+
+@pytest.mark.asyncio
+async def test_adopt_orphaned_rule_strict_identity():
+    """P0.5: adopt только при полном identity match
+    (name+creator+trigger patterns)."""
+    store = _Store()
+    cov = am.build_answer_coverage(_aliases_spec("Париж"))
+    sid, rid, gen = "s" * 32, "round-1", 1
+    want_name = am.rule_name(sid, gen, rid)
+    rule = _Rule(rid=77, name=want_name, creator_id=7)
+    rule.trigger = SimpleNamespace(
+        type=discord.AutoModRuleTriggerType.keyword,
+        regex_patterns=list(cov.patterns))
+    guild = _GuildAuto(rules=[rule])
+    ch = SimpleNamespace(id=10, guild=guild)
+    guard = am.AutoModGuard(store=store)
+    adopted = await guard.adopt_orphaned_rule(
+        guild=guild, channel=ch, coverage=cov,
+        session_id=sid, round_id=rid, generation=gen)
+    assert adopted is not None and adopted["rule_id"] == 77
+    assert store.automod_states[0]["status"] == "active"
+    assert store.automod_states[0]["rule_id"] == 77
+    # Чужой creator — не усыновляем.
+    store2 = _Store()
+    rule2 = _Rule(rid=78, name=want_name, creator_id=999)
+    rule2.trigger = rule.trigger
+    guild2 = _GuildAuto(rules=[rule2])
+    guard2 = am.AutoModGuard(store=store2)
+    assert await guard2.adopt_orphaned_rule(
+        guild=guild2, channel=SimpleNamespace(id=10, guild=guild2),
+        coverage=cov, session_id=sid, round_id=rid,
+        generation=gen) is None
+    # Другие patterns — не усыновляем.
+    store3 = _Store()
+    rule3 = _Rule(rid=79, name=want_name, creator_id=7)
+    rule3.trigger = SimpleNamespace(
+        type=discord.AutoModRuleTriggerType.keyword,
+        regex_patterns=["other.*pattern"])
+    guild3 = _GuildAuto(rules=[rule3])
+    guard3 = am.AutoModGuard(store=store3)
+    assert await guard3.adopt_orphaned_rule(
+        guild=guild3, channel=SimpleNamespace(id=10, guild=guild3),
+        coverage=cov, session_id=sid, round_id=rid,
+        generation=gen) is None
+
+def test_numeric_negative_fraction_nan():
+    """P1: NumericRule — точная семантика: отрицательные, дроби,
+    NaN/Inf невыразимы -> honest unsupported."""
+    # Отрицательное точное значение скрывается со знаком.
+    spec = AnswerSpec(kind=AnswerKind.NUMERIC,
+                      numeric=NumericRule(minimum=-4, maximum=-4))
+    cov = am.build_answer_coverage(spec)
+    assert cov.playable, cov.rejected
+    assert am.match_hidden_answer("-4", cov) is not None
+    assert am.match_hidden_answer("4", cov) is None
+    # Дробное значение.
+    spec2 = AnswerSpec(kind=AnswerKind.NUMERIC,
+                       numeric=NumericRule(minimum=1.5, maximum=1.5))
+    cov2 = am.build_answer_coverage(spec2)
+    assert cov2.playable, cov2.rejected
+    assert am.match_hidden_answer("1.5", cov2) is not None
+    assert am.match_hidden_answer("1,5", cov2) is not None
+    assert am.match_hidden_answer("15", cov2) is None
+    # NaN/Inf не перечислимы -> unsupported.
+    bad = AnswerSpec(kind=AnswerKind.NUMERIC,
+                     numeric=NumericRule(minimum=float("nan"),
+                                         maximum=float("nan")))
+    assert not am.build_answer_coverage(bad).playable
+    inf = AnswerSpec(kind=AnswerKind.NUMERIC,
+                     numeric=NumericRule(minimum=float("inf"),
+                                         maximum=float("inf")))
+    assert not am.build_answer_coverage(inf).playable
+
+
+def test_case_sensitive_aliases_exact_match():
+    """P1: case_sensitive=True — regex требует точного регистра."""
+    spec = AnswerSpec(kind=AnswerKind.ALIASES, aliases=("AbC",),
+                      case_sensitive=True)
+    cov = am.build_answer_coverage(spec)
+    assert cov.playable, cov.rejected
+    assert am.match_hidden_answer("AbC", cov) is not None
+    assert am.match_hidden_answer("abc", cov) is None
+    assert am.match_hidden_answer("xAbC", cov) is None

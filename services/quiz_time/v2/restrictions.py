@@ -40,9 +40,37 @@ logger = logging.getLogger(__name__)
 # восстановление.
 _CLEANUP_LOCKS: dict[str, asyncio.Lock] = {}
 
+# Общая блокировка на КАНАЛ для open/restore/watchdog slowmode и
+# restriction-release: snapshot->edit->verify не должны перемежать
+# с параллельным restore другого обязательства (P0.3).
+_CHANNEL_LOCKS: dict[int, asyncio.Lock] = {}
+
 
 def _cleanup_lock(session_id: str) -> asyncio.Lock:
     return _CLEANUP_LOCKS.setdefault(session_id, asyncio.Lock())
+
+
+def channel_lock(channel_id: int) -> asyncio.Lock:
+    """Общая per-channel asyncio.Lock для slowmode/restriction
+    операций (open, restore, watchdog, emergency)."""
+    return _CHANNEL_LOCKS.setdefault(int(channel_id), asyncio.Lock())
+
+
+async def fresh_channel(channel: Any) -> Any:
+    """Свежий fetch канала перед snapshot/edit/restore (P0.3):
+    cached-объект может нести устаревшие overwrites/slowmode.
+    При недоступности API — возвращаем переданный объект
+    (fail-операции ниже всё равно проверят результат)."""
+    guild = getattr(channel, "guild", None)
+    cid = getattr(channel, "id", None)
+    fetch = getattr(guild, "fetch_channel", None)
+    if fetch is None or cid is None:
+        return channel
+    try:
+        fresh = await fetch(int(cid))
+        return fresh if fresh is not None else channel
+    except Exception:
+        return channel
 
 # Публичный seam для Agent 04: менеджер overwrite'ов — тот же класс,
 # что в V1 (ledger, per-member lock, conflict-safe release).
@@ -75,11 +103,14 @@ async def apply_answer_restriction(
         res = await mgr.apply(
             guild_id=guild_id, user_id=user_id, session_id=session_id,
             round_id=round_id, release_after=release_after)
-        # Поздний apply (дедлайн прошёл во время HTTP) — сразу снимаем,
-        # не дожидаясь watchdog.
+        # Поздний apply (дедлайн прошёл во время HTTP) — снимаем
+        # ТОЛЬКО собственное ограничение (P0.8): release_all по
+        # round_id задел бы ограничения других игроков раунда.
         if res.get("ok") and release_after <= datetime.now(UTC):
             try:
-                await mgr.release_all(round_id=round_id)
+                await mgr.release_one({
+                    "id": res.get("restriction_id"),
+                    "user_id": user_id})
             except Exception:
                 logger.exception("qt2 late restriction release failed")
             res["released_late"] = True
@@ -143,27 +174,55 @@ async def restore_session_slowmode(channel: Any, session: dict[str, Any],
     if orig is None:
         return "none"
     orig = int(orig)
-    cur = int(getattr(channel, "slowmode_delay", 0) or 0)
-    if cur == orig:
-        await store.update_session(str(session["id"]),
-                                   slowmode_original=None)
-        return "already"
-    if cur != 0:
-        # Модератор выставил свой slowmode — не перезаписываем.
-        logger.warning("qt2 slowmode conflict session=%s current=%s "
-                       "original=%s", session.get("id"), cur, orig)
-        await store.update_session(str(session["id"]),
-                                   slowmode_original=None)
-        return "conflict"
-    try:
-        await channel.edit(slowmode_delay=orig,
-                           reason="Quiz Time V2 restore")
-    except Exception:
-        logger.exception("qt2 slowmode restore failed channel=%s",
-                         getattr(channel, "id", "?"))
-        return "pending"
-    await store.update_session(str(session["id"]), slowmode_original=None)
-    return "restored"
+    cid = int(getattr(channel, "id", 0) or 0)
+    async with channel_lock(cid):
+        ch = await fresh_channel(channel)
+        cur = int(getattr(ch, "slowmode_delay", 0) or 0)
+        sid = str(session["id"])
+
+        async def _cas_clear() -> None:
+            """Очистить obligation только если в ledger всё ещё наше
+            значение — stale snapshot не затирает более свежее
+            обязательство (P0.3)."""
+            try:
+                fresh = await store.get_session(sid)
+                if fresh is not None and \
+                        fresh.get("slowmode_original") == orig:
+                    await store.update_session(
+                        sid, slowmode_original=None)
+            except Exception:
+                logger.exception("qt2 slowmode CAS clear failed %s", sid)
+
+        if cur == orig:
+            await _cas_clear()
+            return "already"
+        if cur != 0:
+            # Модератор выставил свой slowmode — не перезаписываем.
+            logger.warning("qt2 slowmode conflict session=%s current=%s "
+                           "original=%s", sid, cur, orig)
+            await _cas_clear()
+            return "conflict"
+        try:
+            await ch.edit(slowmode_delay=orig,
+                          reason="Quiz Time V2 restore")
+        except Exception:
+            logger.exception("qt2 slowmode restore failed channel=%s",
+                             cid)
+            return "pending"
+        # Подтверждение фактического восстановления свежим fetch —
+        # без него обязательство НЕ закрываем.
+        try:
+            verify = await fresh_channel(ch)
+            actual = getattr(verify, "slowmode_delay", None)
+            actual = -1 if actual is None else int(actual)
+        except Exception:
+            actual = -1
+        if actual != orig:
+            logger.warning("qt2 slowmode restore unverified session=%s "
+                           "expected=%s actual=%s", sid, orig, actual)
+            return "pending"
+        await _cas_clear()
+        return "restored"
 
 
 async def cleanup_round_state(
@@ -300,30 +359,46 @@ class QuizChannelControl:
         ch = await self._channel()
         if ch is None:
             return None
-        try:
-            session = await self.store.get_session(self.session_id)
-        except Exception:
-            session = None
-        if session is None:
-            # Нет durable-intent места — fail closed (engine пропустит
-            # группу, а не оставит slowmode=0 без обязательства).
-            return None
-        original = int(getattr(ch, "slowmode_delay", 0) or 0)
-        if session.get("slowmode_original") is None:
+        cid = int(getattr(ch, "id", 0) or 0)
+        async with channel_lock(cid):
+            ch = await fresh_channel(ch)
             try:
-                await self.store.update_session(
-                    self.session_id, slowmode_original=original)
+                session = await self.store.get_session(self.session_id)
             except Exception:
-                logger.exception("qt2 slowmode obligation persist failed")
+                session = None
+            if session is None:
+                # Нет durable-intent места — fail closed (engine
+                # пропустит группу, а не оставит slowmode=0 без
+                # обязательства).
                 return None
-        if original != 0:
+            original = int(getattr(ch, "slowmode_delay", 0) or 0)
+            if session.get("slowmode_original") is None:
+                try:
+                    await self.store.update_session(
+                        self.session_id, slowmode_original=original)
+                except Exception:
+                    logger.exception(
+                        "qt2 slowmode obligation persist failed")
+                    return None
+            if original != 0:
+                try:
+                    await ch.edit(slowmode_delay=0,
+                                  reason="Quiz Time V2 question open")
+                except Exception:
+                    logger.exception("qt2 slowmode zero failed")
+                    return None
+            # Подтверждение факта: slowmode реально 0 на свежем fetch.
             try:
-                await ch.edit(slowmode_delay=0,
-                              reason="Quiz Time V2 question open")
+                verify = await fresh_channel(ch)
+                actual = getattr(verify, "slowmode_delay", None)
+                actual = -1 if actual is None else int(actual)
             except Exception:
-                logger.exception("qt2 slowmode zero failed")
+                actual = -1
+            if actual != 0:
+                logger.warning("qt2 slowmode zero unverified ch=%s "
+                               "actual=%s", cid, actual)
                 return None
-        return original
+            return original
 
     async def restore_slowmode(self, original: int | None) -> bool:
         if original is None:
@@ -331,23 +406,39 @@ class QuizChannelControl:
         ch = await self._channel()
         if ch is None:
             return False
-        cur = int(getattr(ch, "slowmode_delay", 0) or 0)
-        orig = int(original)
-        if cur == orig:
+        cid = int(getattr(ch, "id", 0) or 0)
+        async with channel_lock(cid):
+            ch = await fresh_channel(ch)
+            cur = int(getattr(ch, "slowmode_delay", 0) or 0)
+            orig = int(original)
+            if cur == orig:
+                return True
+            if cur != 0:
+                # Модератор изменил slowmode — не перезаписываем, но
+                # обязательство закрываем (engine сам очистит флаг).
+                logger.warning("qt2 slowmode conflict session=%s "
+                               "current=%s original=%s",
+                               self.session_id, cur, orig)
+                return True
+            try:
+                await ch.edit(slowmode_delay=orig,
+                              reason="Quiz Time V2 restore")
+            except Exception:
+                logger.exception("qt2 slowmode restore failed")
+                return False
+            # Фактическое подтверждение свежим fetch (P0.3).
+            try:
+                verify = await fresh_channel(ch)
+                actual = getattr(verify, "slowmode_delay", None)
+                actual = -1 if actual is None else int(actual)
+            except Exception:
+                actual = -1
+            if actual != orig:
+                logger.warning("qt2 slowmode restore unverified "
+                               "session=%s expected=%s actual=%s",
+                               self.session_id, orig, actual)
+                return False
             return True
-        if cur != 0:
-            # Модератор изменил slowmode — не перезаписываем, но
-            # обязательство закрываем (engine сам очистит флаг).
-            logger.warning("qt2 slowmode conflict session=%s current=%s "
-                           "original=%s", self.session_id, cur, orig)
-            return True
-        try:
-            await ch.edit(slowmode_delay=orig,
-                          reason="Quiz Time V2 restore")
-        except Exception:
-            logger.exception("qt2 slowmode restore failed")
-            return False
-        return True
 
 
 async def resolve_game_channel(resolve_channel: ChannelResolver,

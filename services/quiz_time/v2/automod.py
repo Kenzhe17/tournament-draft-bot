@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -44,6 +45,13 @@ logger = logging.getLogger(__name__)
 
 RULE_PREFIX = "QuizTimeV2-"
 CUSTOM_MESSAGE = _v1.CUSTOM_MESSAGE
+
+
+class AutoModIsolationError(RuntimeError):
+    """Изоляция канала не подтверждена (enumeration/overflow/API).
+
+    Fail-closed: engine обязан safety abort — продолжать игру с
+    guild-wide правилом без полного exempt-списка запрещено."""
 MAX_REGEX_PATTERNS = _v1.MAX_REGEX_PATTERNS
 MAX_REGEX_LENGTH = _v1.MAX_REGEX_LENGTH
 MAX_EXEMPT_CHANNELS = _v1.MAX_EXEMPT_CHANNELS
@@ -74,11 +82,15 @@ def accepted_answer_keys(spec: AnswerSpec) -> list[str]:
     - aliases -> каждый alias;
     - composite -> одна строка ``"part1 + part2 + ..."`` (части сами по
       себе НЕ являются принятыми ответами);
-    - numeric -> один канонический ключ правила (литерал для одиночного
-      значения, ``lo..hi/step`` для перечислимого диапазона); конкретное
-      число матчит движок (Agent 04), AutoMod лишь гарантирует, что
-      ЛЮБОЕ возможное значение скрыто. Неперечислимое правило -> пусто;
-    - choice -> пусто (unsupported для free-text окна).
+    - numeric -> канонический ключ NumericRule (литерал для одиночного
+      значения, ``lo..hi/step`` для перечислимого диапазона) + aliases
+      (канонические строковые формы — engine валидирует их наравне с
+      правилом); конкретное число матчит движок (Agent 04), AutoMod
+      лишь гарантирует, что ЛЮБОЕ возможное значение скрыто.
+      Неперечислимое правило -> только aliases;
+    - choice -> ``text`` каждой correct-ветки (``id`` — дополнительная
+      форма ответа engine'а, покрывается в by_answer под тем же ключом;
+      невыразимый id/text -> rejected, вопрос unsupported).
     """
     if spec.kind == AnswerKind.ALIASES:
         return [a for a in spec.aliases if str(a).strip()]
@@ -86,8 +98,16 @@ def accepted_answer_keys(spec: AnswerSpec) -> list[str]:
         parts = [str(p).strip() for p in spec.composite if str(p).strip()]
         return [" + ".join(parts)] if parts else []
     if spec.kind == AnswerKind.NUMERIC:
+        keys: list[str] = []
         key = numeric_canonical_key(spec.numeric)
-        return [key] if key else []
+        if key:
+            keys.append(key)
+        keys.extend(a for a in spec.aliases if str(a).strip())
+        return keys
+    if spec.kind == AnswerKind.CHOICE:
+        return [str(ch.text).strip() for ch in spec.choices
+                if getattr(ch, "correct", False)
+                and str(getattr(ch, "text", "") or "").strip()]
     return []
 
 
@@ -237,6 +257,8 @@ def numeric_rule_values(rule: NumericRule | None
     if tol is not None and abs(float(tol)) > 1e-12:
         return None
     lo = float(rule.minimum)
+    if not math.isfinite(lo):
+        return None
     hi = rule.maximum
     step = rule.step
     if hi is None:
@@ -244,14 +266,14 @@ def numeric_rule_values(rule: NumericRule | None
             return None
         return [lo]
     hi = float(hi)
-    if hi < lo:
+    if not math.isfinite(hi) or hi < lo:
         return None
     if step in (None, 0, 0.0):
         if abs(hi - lo) > 1e-12:
             return None
         return [lo]
     step = float(step)
-    if step <= 0:
+    if step <= 0 or not math.isfinite(step):
         return None
     # Прогрессия min + k*step <= max. Покрытие точное: последний
     # элемент обязан совпасть с maximum (иначе «хвост» диапазона —
@@ -261,6 +283,8 @@ def numeric_rule_values(rule: NumericRule | None
     for _ in range(MAX_NUMERIC_VALUES + 1):
         if v > hi + 1e-9:
             break
+        if not math.isfinite(v):
+            return None
         values.append(round(v, 9))
         v += step
     if not values:
@@ -272,23 +296,46 @@ def numeric_rule_values(rule: NumericRule | None
     return values
 
 
+def _num_variants(v: float) -> list[str]:
+    """Regex-литералы числа: '.' и ',' десятичные формы.
+
+    Engine ``_extract_number`` принимает оба разделителя — покрытие
+    обязано скрывать обе, иначе «1,5» останется видимым верным ответом.
+    """
+    lit = _num_literal(v)
+    out = [lit]
+    if "." in lit:
+        out.append(lit.replace(".", ","))
+    return out
+
+
 def _numeric_patterns(values: list[float]) -> str | None:
     """Regex для конечного множества чисел.
 
-    Границы ``[^\\d.,]`` с обеих сторон: Rust regex не поддерживает
-    look-around, поэтому «\\b42\\b» заменить нельзя — «3.42» и «42.5»
-    не должны совпадать. Компромисс: «42.» и «42,» (пунктуация после
-    числа) НЕ скрываются — консервативно, такие ответы просто не
-    получат очков (second gate), что зафиксировано в preflight.
+    Rust regex не поддерживает look-around, поэтому границы —
+    контекстные char-class guards с обеих сторон:
+
+    - prefix ``(?:^|[^\\w.,+\\-])``: «42» и «(42)» скрываются, но
+      «x42»/«abc42» НЕ совпадают — «x42» не является корректным
+      представлением числа (P1: частичное совпадение внутри слова
+      блокировать нельзя). «-42»/«+42»/«3-42» тоже НЕ совпадают как
+      42 — engine извлекает знаковое число;
+    - suffix ``(?:[.,]?(?:[^\\w.,]|$))``: «42,5»/«42x» не совпадают
+      как 42, но «42,»/«42.»/«42 » — совпадают (engine извлекает
+      ровно 42 — trailing punctuation не меняет число);
+    - «3.42», «42.5», «142» не совпадают — частичных блокировок
+    неправильных чисел нет.
     """
-    lits = sorted({_num_literal(v) for v in values}, key=len, reverse=True)
-    lits = [x for x in lits if x]
+    lits: list[str] = []
+    for v in values:
+        for x in _num_variants(v):
+            if x and x not in lits:
+                lits.append(x)
+    lits.sort(key=len, reverse=True)
     if not lits:
         return None
     alt = "|".join(re.escape(x) for x in lits)
-    # \b вокруг числа + контекстные guard'ы [^\d.,]: «3.42», «42.5»,
-    # «x42» не совпадают; «42.» совпадает через \.?$.
-    pattern = rf"(?i)(?:^|[^\d.,])\b(?:{alt})\b(?:[^\d.,]|\.?$)"
+    pattern = rf"(?:^|[^\w.,+\-])(?:{alt})[.,]?(?:[^\w.,]|$)"
     if len(pattern) > MAX_REGEX_LENGTH:
         return None
     return pattern
@@ -305,9 +352,41 @@ def _numeric_coverage(rule: NumericRule | None
     return [pat], []
 
 
+def _literal_exact_pattern(text: str) -> str | None:
+    """Case-sensitive exact-match паттерн: engine принимает ответ
+    только при ``content.strip() == alias`` — regex обязан требовать
+    ВСЁ сообщение целиком (``\\A…\\z``), без flex/регистра."""
+    lit = str(text).strip()
+    if not lit:
+        return None
+    pat = rf"\A\s*{re.escape(lit)}\s*\z"
+    return pat if len(pat) <= MAX_REGEX_LENGTH else None
+
+
+def _candidate_patterns(text: str, *, case_sensitive: bool
+                        ) -> tuple[list[str], str | None]:
+    """Паттерны для одной строки-ответа: literal-exact при
+    case_sensitive, иначе V1 flex (normalization/translit)."""
+    if case_sensitive:
+        pat = _literal_exact_pattern(text)
+        return ([pat], None) if pat else ([], "literal_too_long")
+    return _alias_patterns(text)
+
+
 def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
     """AutoMod-покрытие для ``AnswerSpec``. Не бросает — rejected
-    заполняется причинами; решение принимает ``require_coverage``."""
+    заполняется причинами; решение принимает ``require_coverage``.
+
+    Семантика синхронизирована с engine ``match_answer_spec``:
+    - ALIASES: каждый alias — равноправный ответ;
+    - COMPOSITE: только ПОЛНАЯ последовательность частей (одна часть
+      не является ответом и не скрывается);
+    - NUMERIC: NumericRule авторитетен — скрываются ВСЕ перечислимые
+      значения правила (число внутри любого текста); aliases —
+      канонические строки, engine принимает их наравне;
+    - CHOICE: скрываются ``text`` и ``id`` каждой correct-ветки
+      (engine принимает обе формы); невыразимая форма -> rejected.
+    """
     patterns: list[str] = []
     by_answer: dict[str, list[str]] = {}
     rejected: list[RejectedAnswer] = []
@@ -317,17 +396,44 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
             if p not in patterns:
                 patterns.append(p)
 
-    if spec is None or spec.kind == AnswerKind.CHOICE:
-        rejected.append(
-            RejectedAnswer("<choice>", "answer_kind_unsupported:choice"))
+    if spec is None:
+        rejected.append(RejectedAnswer("<spec>", "missing_answer_spec"))
         return AnswerCoverageV2(patterns=[], by_answer={}, rejected=rejected)
+
+    case_sensitive = bool(getattr(spec, "case_sensitive", False))
 
     if spec.kind == AnswerKind.NUMERIC:
         pats, rej = _numeric_coverage(spec.numeric)
         _add_patterns(pats)
+        # Aliases — канонические строки ответов: engine принимает их
+        # наравне с NumericRule, значит их тоже надо скрывать.
+        alias_pats: list[str] = []
+        for alias in spec.aliases:
+            if not str(alias).strip():
+                continue
+            ap, reason = _candidate_patterns(alias,
+                                             case_sensitive=case_sensitive)
+            if reason:
+                rejected.append(RejectedAnswer(str(alias), reason))
+                continue
+            alias_pats.extend(ap)
+        _add_patterns(alias_pats)
         keys = accepted_answer_keys(spec)
-        if pats and keys:
-            by_answer = {k: list(pats) for k in keys}
+        # Ключи: numeric-канон + aliases; numeric-паттерн общий для
+        # числового ключа, alias-паттерны привязаны к своему ключу.
+        num_key = numeric_canonical_key(spec.numeric)
+        alias_keys = [a for a in spec.aliases if str(a).strip()]
+        by_answer = {}
+        for k in keys:
+            kp: list[str] = []
+            if num_key and k == num_key:
+                kp.extend(pats)
+            if k in alias_keys:
+                ap, _ = _candidate_patterns(k,
+                                            case_sensitive=case_sensitive)
+                kp.extend(ap)
+            if kp:
+                by_answer[k] = kp
         rejected.extend(rej)
         return AnswerCoverageV2(patterns=patterns, by_answer=by_answer,
                                 rejected=rejected)
@@ -339,13 +445,73 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
                 RejectedAnswer("<composite>", "composite_empty"))
             return AnswerCoverageV2(patterns=[], by_answer={},
                                     rejected=rejected)
-        pats, reason = _composite_patterns(spec.composite)
-        if reason:
-            rejected.append(RejectedAnswer(keys[0], reason))
+        if case_sensitive:
+            joined = "".join(str(p) for p in spec.composite).strip()
+            pat = _literal_exact_pattern(joined)
+            pats = [pat] if pat else []
+            reason = None if pat else "literal_too_long"
+        else:
+            pats, reason = _composite_patterns(spec.composite)
+        if reason or not pats:
+            rejected.append(RejectedAnswer(
+                keys[0], reason or "composite_uncoverable"))
             return AnswerCoverageV2(patterns=[], by_answer={},
                                     rejected=rejected)
         _add_patterns(pats)
         by_answer = {keys[0]: list(pats)}
+        return AnswerCoverageV2(patterns=patterns, by_answer=by_answer,
+                                rejected=rejected)
+
+    if spec.kind == AnswerKind.CHOICE:
+        correct = [ch for ch in spec.choices
+                   if getattr(ch, "correct", False)]
+        if not correct:
+            rejected.append(
+                RejectedAnswer("<choice>", "no_correct_choice"))
+            return AnswerCoverageV2(patterns=[], by_answer={},
+                                    rejected=rejected)
+        per_choice: list[tuple[str, list[str]]] = []
+        for ch in correct:
+            label = str(getattr(ch, "text", "") or "").strip()
+            cid = str(getattr(ch, "id", "") or "").strip()
+            if not label and not cid:
+                rejected.append(
+                    RejectedAnswer("<choice>", "empty_choice_label"))
+                continue
+            key = label or cid
+            kp: list[str] = []
+            bad = False
+            for cand in (label, cid):
+                if not cand:
+                    continue
+                # Короткий/небезопасный id («a», «1») нельзя скрывать
+                # regex'ом без блокировки обычного чата — если engine
+                # принимает его как ответ, покрытие неполное ->
+                # честный unsupported, а не дыра в фильтре.
+                if cand == cid and len(cand) < 3:
+                    rejected.append(RejectedAnswer(
+                        key, f"choice_id_uncoverable:{cid!r}"))
+                    bad = True
+                    break
+                cp, reason = _candidate_patterns(
+                    cand, case_sensitive=case_sensitive)
+                if reason:
+                    rejected.append(RejectedAnswer(cand, reason))
+                    bad = True
+                    break
+                kp.extend(cp)
+            if bad:
+                continue
+            if kp:
+                per_choice.append((key, kp))
+                _add_patterns(kp)
+        if len(patterns) > MAX_REGEX_PATTERNS:
+            rejected.append(
+                RejectedAnswer("<budget>",
+                               f"too_many_patterns:{len(patterns)}"))
+            return AnswerCoverageV2(patterns=[], by_answer={},
+                                    rejected=rejected)
+        by_answer = {k: list(p) for k, p in per_choice}
         return AnswerCoverageV2(patterns=patterns, by_answer=by_answer,
                                 rejected=rejected)
 
@@ -356,7 +522,8 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
         return AnswerCoverageV2(patterns=[], by_answer={}, rejected=rejected)
     per_alias: list[tuple[str, list[str]]] = []
     for alias in aliases:
-        pats, reason = _alias_patterns(alias)
+        pats, reason = _candidate_patterns(alias,
+                                           case_sensitive=case_sensitive)
         if reason:
             rejected.append(RejectedAnswer(alias, reason))
             continue
@@ -402,7 +569,11 @@ def match_hidden_answer(content: str,
     if not content or not coverage.by_answer:
         return None
     for key, patterns in coverage.by_answer.items():
-        if _v1.content_matches_any(content, patterns):
+        # Паттерны — Rust-regex subset для Discord: ``\z`` там — конец
+        # строки, в Python ``re`` это ``\Z``. Транслируем только для
+        # Python-проверки (на API-границе уходит исходный ``\z``).
+        py_patterns = [p.replace("\\z", "\\Z") for p in patterns]
+        if _v1.content_matches_any(content, py_patterns):
             return key
     return None
 
@@ -415,8 +586,15 @@ def snowflakes(ids: Iterable[int]) -> list[discord.Object]:
     return [discord.Object(id=int(c)) for c in ids]
 
 
-def rule_name(session_id: str, generation: int) -> str:
-    return f"{RULE_PREFIX}{str(session_id)[:8]}-G{int(generation)}"
+def rule_name(session_id: str, generation: int,
+              round_id: str | None = None) -> str:
+    """Имя правила. ``generation`` — session-wide fencing (одинаков у
+    всех вопросов сессии), поэтому для уникальности в parallel/
+    последовательных раундах добавляем ``round_id``-префикс."""
+    base = f"{RULE_PREFIX}{str(session_id)[:8]}"
+    if round_id:
+        base += f"-{str(round_id)[:8]}"
+    return f"{base}-G{int(generation)}"
 
 
 def is_messaging_surface(channel: Any) -> bool:
@@ -567,6 +745,47 @@ def find_state_for_rule(states: Iterable[dict[str, Any]],
     return None
 
 
+def _bot_id(guild: Any) -> int | None:
+    """ID бота-владельца guild (``guild.me`` в discord.py)."""
+    me = getattr(guild, "me", None)
+    if me is not None and getattr(me, "id", None):
+        return int(me.id)
+    return None
+
+
+def _rule_is_ours(rule: Any, guild: Any) -> bool:
+    """Подтверждение ownership правила: наш префикс имени И
+    creator_id == bot (когда bot id известен). Чужой prefix или
+    чужой creator — правило не трогаем никогда."""
+    name = str(getattr(rule, "name", "") or "")
+    if not name.startswith(RULE_PREFIX):
+        return False
+    bot_id = _bot_id(guild)
+    creator = getattr(rule, "creator_id", None)
+    return not (bot_id is not None and creator is not None
+                and int(creator) != int(bot_id))
+
+
+def _create_outcome_uncertain(exc: BaseException) -> bool:
+    """Исход create_automod_rule НЕИЗВЕСТЕН (timeout/сеть/5xx) —
+    правило могло быть создано, 'failed' был бы ложным терминальным
+    статусом. Определённые 4xx — безопасный 'failed'."""
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError,
+                        ConnectionError)):
+        return True
+    status = getattr(exc, "status", None)
+    if isinstance(exc, discord.HTTPException):
+        if status is None:
+            return True
+        try:
+            return int(status) >= 500 or int(status) == 429
+        except (TypeError, ValueError):
+            return True
+    # Прочие исключения — тоже неоднозначны (локальная ошибка после
+    # отправки запроса): obligation сохраняем.
+    return True
+
+
 class AutoModGuard:
     """Жизненный цикл одного AutoMod-правила V2 с durable ledger.
 
@@ -596,12 +815,19 @@ class AutoModGuard:
             return {"ok": False,
                     "reason": f"automod_patterns_invalid:"
                               f"{';'.join(problems) or 'empty'}"}
+        # Exempt-список ВСЕГДА вычисляется свежим перед созданием
+        # правила (P0.1/P0.4): никаких cached/stale списков и никаких
+        # guild-wide правил при неподтверждённой изоляции. Переданный
+        # exempt_channel_ids допустим только в тестах.
         if exempt_channel_ids is None:
             try:
                 surfaces = await messaging_channel_ids(guild, channel)
                 exempt = compute_exempt(surfaces, int(channel.id))
+            except AutoModIsolationError:
+                raise
             except Exception as e:
-                return {"ok": False, "reason": f"isolation_failed:{e}"}
+                raise AutoModIsolationError(
+                    f"isolation_unconfirmed:{type(e).__name__}") from e
         else:
             exempt = sorted({int(c) for c in exempt_channel_ids
                              if int(c) != int(channel.id)})
@@ -617,7 +843,7 @@ class AutoModGuard:
                 patterns=list(coverage.patterns), status="creating")
             try:
                 rule = await guild.create_automod_rule(
-                    name=rule_name(session_id, generation),
+                    name=rule_name(session_id, generation, round_id),
                     event_type=discord.AutoModRuleEventType.message_send,
                     trigger=discord.AutoModTrigger(
                         type=discord.AutoModRuleTriggerType.keyword,
@@ -631,6 +857,15 @@ class AutoModGuard:
                     reason="Quiz Time V2 answer filter",
                 )
             except Exception as e:
+                if _create_outcome_uncertain(e):
+                    # Timeout/5xx/сеть: правило МОГЛО быть создано —
+                    # 'failed' было бы ложью. Оставляем 'creating' как
+                    # durable recovery obligation (adopt/sweep добьёт
+                    # по имени+creator+patterns).
+                    return {"ok": False,
+                            "reason": f"create_uncertain:"
+                                      f"{type(e).__name__}",
+                            "state_id": state_id}
                 await self.store.update_automod_state(
                     state_id, status="failed")
                 return {"ok": False,
@@ -653,16 +888,79 @@ class AutoModGuard:
             return {"ok": True, "rule_id": int(rule.id),
                     "state_id": state_id, "exempt": exempt}
 
+    async def adopt_orphaned_rule(self, *, guild: Any, channel: Any,
+                                  coverage: AnswerCoverageV2,
+                                  session_id: str, round_id: str,
+                                  generation: int,
+                                  state: dict[str, Any] | None = None
+                                  ) -> dict[str, Any] | None:
+        """Найти и усыновить правило, созданное Discord'ом, но потерянное
+        до persist (timeout/рестарт между create и update).
+
+        Идентификация СТРОГАЯ: имя ``rule_name(...)`` + creator_id ==
+        bot + event_type message_send + trigger regex == coverage
+        patterns. Нет полного совпадения — None (ничего не трогаем).
+        При успехе ledger-строка переводится в active+rule_id.
+        Вызывать под ``_RULE_LOCK`` либо как часть open_round claim.
+        """
+        try:
+            rules = await guild.fetch_automod_rules()
+        except Exception:
+            logger.exception("qt2 adopt: rule list failed")
+            return None
+        want_name = rule_name(session_id, generation, round_id)
+        want_pats = set(coverage.patterns)
+        bot_id = _bot_id(guild)
+        for rule in rules or []:
+            if str(getattr(rule, "name", "") or "") != want_name:
+                continue
+            creator = getattr(rule, "creator_id", None)
+            if bot_id is not None and creator is not None \
+                    and int(creator) != int(bot_id):
+                continue
+            trig = getattr(rule, "trigger", None)
+            rtype = getattr(trig, "type", None)
+            if rtype is not None and \
+                    getattr(rtype, "value", rtype) != \
+                    discord.AutoModRuleTriggerType.keyword.value:
+                continue
+            r_pats = set(getattr(trig, "regex_patterns", None) or [])
+            if want_pats and r_pats != want_pats:
+                continue
+            # Полное identity-совпадение — усыновляем.
+            sid = state.get("id") if state else None
+            if sid is None:
+                sid = await self.store.upsert_automod_state(
+                    session_id=session_id, round_id=round_id,
+                    guild_id=int(guild.id), channel_id=int(channel.id),
+                    rule_id=None, generation=int(generation),
+                    patterns=list(coverage.patterns), status="creating")
+            try:
+                await self.store.update_automod_state(
+                    int(sid), rule_id=int(rule.id), status="active")
+            except Exception:
+                logger.exception("qt2 adopt: state persist failed")
+                return None
+            logger.info("qt2 adopted orphaned rule %s name=%s",
+                        getattr(rule, "id", "?"), want_name)
+            return {"ok": True, "rule_id": int(rule.id),
+                    "state_id": int(sid), "adopted": True}
+        return None
+
     async def delete_rule(self, state: dict[str, Any],
                           channel: Any | None) -> str:
         """Удалить правило по ledger-строке.
 
-        "deleted" | "notfound" — подтверждённое отсутствие;
+        "deleted" | "notfound" | "foreign" — подтверждённое отсутствие
+        или чужое правило (НЕ трогаем, state остаётся для разбора);
         "error" — durable obligation (статус НЕ меняем на deleted).
         'creating'-строки без rule_id -> "error": правило могло быть
-        создано до падения persist, его добивает name-sweep по
-        ``QuizTimeV2-*`` + creator_id (recovery.orphan sweep).
-        """
+        создано до падения persist — его добирает adopt/sweep по
+        имени+creator+patterns.
+
+        Ownership проверяется по СВЕЖЕМУ fetch: name prefix +
+        creator_id == bot — без подтверждения rule не удаляется
+        (stale snapshot не основание для delete)."""
         rule_id = state.get("rule_id")
         guild = getattr(channel, "guild", None) if channel is not None \
             else None
@@ -675,6 +973,12 @@ class AutoModGuard:
         except Exception:
             logger.exception("qt2 automod rule fetch failed id=%s", rule_id)
             return "error"
+        if not _rule_is_ours(rule, guild):
+            logger.warning("qt2 refusing to delete foreign rule %s "
+                           "(name=%r creator=%r)", rule_id,
+                           getattr(rule, "name", "?"),
+                           getattr(rule, "creator_id", "?"))
+            return "foreign"
         try:
             await rule.delete(reason="Quiz Time V2 cleanup")
             return "deleted"
@@ -718,9 +1022,13 @@ class AutoModGuard:
     async def delete_session_rules(self, session_id: str,
                                    channel: Any | None) -> dict[str, int]:
         """Удалить все active/creating правила сессии. Возвращает
-        ``{"deleted","pending","errors"}``; pending>0 — cleanup не
-        подтверждён, intermission запускать нельзя."""
-        stats = {"deleted": 0, "pending": 0, "errors": 0}
+        ``{"deleted","pending","errors","foreign"}``; pending>0 —
+        cleanup не подтверждён, intermission запускать нельзя.
+        'foreign' — правило по ledger-id оказалось чужим: состояние
+        помечается foreign (не pending — блокировать cleanup из-за
+        чужого правила нельзя, но и не 'deleted')."""
+        stats = {"deleted": 0, "pending": 0, "errors": 0,
+                 "foreign": 0}
         states = await self.store.automod_states_for_session(
             session_id, ("active", "creating"))
         async with _RULE_LOCK:
@@ -730,45 +1038,83 @@ class AutoModGuard:
                     await self.store.update_automod_state(
                         int(st["id"]), status="deleted")
                     stats["deleted"] += 1
+                elif res == "foreign":
+                    await self.store.update_automod_state(
+                        int(st["id"]), status="foreign")
+                    stats["foreign"] += 1
                 else:
                     stats["pending"] += 1
                     stats["errors"] += 1
         return stats
 
-    async def exempt_new_surface(self, *, guild: Any, channel: Any,
-                                 rule_id: int) -> str:
-        """Новый канал/thread во время активного вопроса -> exempt.
+    async def sync_isolation(self, *, guild: Any, game_channel: Any,
+                             guild_id: int | None = None
+                             ) -> dict[str, int]:
+        """Полная пересинхронизация exempt-списков активных правил
+        гильдии с ТЕКУЩИМИ messaging-поверхностями (P0.4).
 
-        "exempted" | "covered" (parent уже exempt) | "missing"
-        (канал уже в списке) | "limit" (50 exemptions — fail closed,
-        движок обязан остановить сессию) | "error".
+        Единый serialized read-modify-write под ``_RULE_LOCK``: fetch
+        rule -> вычислить exempt из свежего перечисления surfaces ->
+        edit при расхождении. Покрывает одновременно созданные каналы,
+        threads, forum posts, voice text-chat — не только «один новый
+        канал». Родитель-thread покрывается exempt родителя.
+
+        Ошибка enumeration/overflow/API -> ``AutoModIsolationError``
+        (fail closed: engine делает safety abort, игра не продолжается
+        с дырявым фильтром). Возвращает stats по правилам.
         """
+        stats = {"rules": 0, "updated": 0, "unchanged": 0,
+                 "missing": 0, "errors": 0}
         try:
-            async with _RULE_LOCK:
-                rule = await guild.fetch_automod_rule(int(rule_id))
-        except Exception:
-            logger.critical("qt2 cannot fetch rule %s for new surface",
-                            rule_id)
-            return "error"
-        exempt = {int(x) for x in (getattr(rule, "exempt_channel_ids", None)
-                                   or [])}
-        parent_id = getattr(channel, "parent_id", None)
-        if parent_id and int(parent_id) in exempt:
-            return "covered"
-        if int(channel.id) in exempt:
-            return "missing"
-        if len(exempt) >= MAX_EXEMPT_CHANNELS:
-            logger.critical("qt2 exempt limit reached; cannot isolate "
-                            "new channel %s", channel.id)
-            return "limit"
-        try:
-            async with _RULE_LOCK:
-                await rule.edit(
-                    exempt_channels=snowflakes(
-                        sorted(exempt | {int(channel.id)})),
-                    reason="Quiz Time V2 new surface isolation")
-        except Exception:
-            logger.exception("qt2 failed to exempt new channel %s",
-                             channel.id)
-            return "error"
-        return "exempted"
+            surfaces = await messaging_channel_ids(guild, game_channel)
+            exempt = compute_exempt(surfaces, int(game_channel.id))
+        except AutoModIsolationError:
+            raise
+        except Exception as e:
+            raise AutoModIsolationError(
+                f"isolation_unconfirmed:{type(e).__name__}") from e
+        want = set(exempt)
+
+        states = await self.store.active_automod_states(
+            int(guild_id) if guild_id is not None else None)
+        async with _RULE_LOCK:
+            for st in states:
+                if guild_id is not None and \
+                        int(st.get("guild_id") or 0) != int(guild_id):
+                    continue
+                if int(st.get("channel_id") or 0) != \
+                        int(game_channel.id):
+                    continue
+                rule_id = st.get("rule_id")
+                if not rule_id:
+                    stats["missing"] += 1
+                    continue
+                stats["rules"] += 1
+                try:
+                    rule = await guild.fetch_automod_rule(int(rule_id))
+                except discord.NotFound:
+                    stats["missing"] += 1
+                    continue
+                except Exception:
+                    logger.exception("qt2 sync fetch failed rule=%s",
+                                     rule_id)
+                    stats["errors"] += 1
+                    continue
+                cur = {int(x) for x in
+                       (getattr(rule, "exempt_channel_ids", None) or [])}
+                if cur == want:
+                    stats["unchanged"] += 1
+                    continue
+                try:
+                    await rule.edit(
+                        exempt_channels=snowflakes(sorted(want)),
+                        reason="Quiz Time V2 isolation sync")
+                    stats["updated"] += 1
+                except Exception:
+                    logger.exception("qt2 sync edit failed rule=%s",
+                                     rule_id)
+                    stats["errors"] += 1
+        if stats["errors"]:
+            raise AutoModIsolationError(
+                f"isolation_sync_failed:errors={stats['errors']}")
+        return stats

@@ -2,14 +2,17 @@
 
 Public surface for Agents 01–07. See docs/QUIZ_TIME_V2_CONTRACT.md.
 ``contracts`` — чистый IR без Discord/PG. ``automod``/``restrictions``/
-``recovery`` — адаптеры Agent 05: Discord AutoMod + channel overwrites +
-slowmode + watchdog поверх общего ledger ``quiz_time_store``.
+``guard_recovery`` — адаптеры Agent 05: Discord AutoMod + channel
+overwrites + slowmode + watchdog поверх общего ledger
+``quiz_time_store`` (``recovery.py`` — Agent 06). ``gate`` —
+AnswerGate/ChannelControl seam для session engine.
 """
 
 from services.quiz_time.v2.automod import (
     RULE_PREFIX,
     AnswerCoverageV2,
     AutoModGuard,
+    AutoModIsolationError,
     RejectedAnswer,
     accepted_answer_keys,
     build_answer_coverage,
@@ -64,11 +67,12 @@ from services.quiz_time.v2.contracts import (
     question_ir_from_dict,
 )
 from services.quiz_time.v2.gate import (
+    BlockedEvent,
     DiscordAnswerGate,
     GateCloseReport,
     GateHandle,
 )
-from services.quiz_time.v2.recovery import (
+from services.quiz_time.v2.guard_recovery import (
     emergency_unlock,
     reconcile_automod_states,
     release_overdue_restrictions,
@@ -79,7 +83,9 @@ from services.quiz_time.v2.restrictions import (
     QuizChannelControl,
     RestrictionManager,
     apply_answer_restriction,
+    channel_lock,
     cleanup_round_state,
+    fresh_channel,
     open_question_channel,
     resolve_game_channel,
     restore_session_slowmode,
@@ -95,6 +101,8 @@ __all__ = [
     "AssetManifestEntry",
     "AssetStatus",
     "AutoModGuard",
+    "AutoModIsolationError",
+    "BlockedEvent",
     "CompatIssue",
     "CompatReport",
     "CompatStatus",
@@ -128,11 +136,13 @@ __all__ = [
     "apply_answer_restriction",
     "build_answer_coverage",
     "build_render_plan",
+    "channel_lock",
     "classify_answer_source",
     "cleanup_round_state",
     "compute_exempt",
     "emergency_unlock",
     "find_state_for_rule",
+    "fresh_channel",
     "ir_package_from_dict",
     "ir_package_to_dict",
     "match_hidden_answer",
