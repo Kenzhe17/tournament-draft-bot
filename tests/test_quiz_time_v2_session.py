@@ -286,18 +286,20 @@ class FakeRenderer:
         if request.kind in {"phase", "hint"}:
             self.message_seq += 1
             plan = request.plan
+            ctx = request.context
+            ctx_extra = (ctx.extra if ctx is not None else {}) or {}
             return c.PublishReceipt(
                 question_key=plan.question_key,
                 phase=plan.phase,
                 step_index=getattr(plan, "step_index", 0),
-                channel_id=777,
+                channel_id=int(ctx_extra.get("channel_id") or 0),
                 messages=(c.PublishMessage(
                     message_id=5000 + self.message_seq,
                     content_kind="text"),),
                 published_at_ms=int(self.clock.wall * 1000),
                 idempotency_key=request.idempotency_key or
                 (plan.idempotency_key if plan else ""),
-                generation=request.generation)
+                generation=(ctx.generation if ctx is not None else 0))
         return {"ok": True}
 
 
@@ -369,7 +371,8 @@ OID = 99
 def make_question(key: str = "pkg#1", *, ordinal: int = 1,
                   aliases=("paris",), text: str = "Capital of France?",
                   items=(), answer=None, status: str = "active",
-                  phases_extra=(), media_keys=()) -> c.QuestionIR:
+                  phases_extra=(), media_keys=(), extra=None
+                  ) -> c.QuestionIR:
     qitems = list(items) or [c.ContentItem(kind=c.ItemKind.TEXT,
                                            value=text)]
     phases = [c.Phase(kind=c.PhaseKind.QUESTION, items=tuple(qitems))]
@@ -379,7 +382,7 @@ def make_question(key: str = "pkg#1", *, ordinal: int = 1,
     return c.QuestionIR(
         question_key=key, ordinal=ordinal, phases=tuple(phases),
         answer=spec, status=status, media_asset_keys=tuple(media_keys),
-        source_format="siq5")
+        source_format="siq5", extra=dict(extra or {}))
 
 
 def answer_phase(text: str = "Answer: Paris") -> c.Phase:
@@ -534,9 +537,23 @@ def test_match_numeric():
     assert sm.match_answer_spec(spec, "нет числа") is None
 
 
-def test_match_choice_never_matches():
-    spec = c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=("a", "b"))
-    assert sm.match_answer_spec(spec, "a") is None
+def test_match_choice_only_correct_marked():
+    spec = c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
+        c.Choice(id="a", text="Alpha", correct=True),
+        c.Choice(id="b", text="Beta", correct=False),
+    ))
+    assert sm.match_answer_spec(spec, "alpha") == "Alpha"
+    assert sm.match_answer_spec(spec, "a") == "Alpha"
+    assert sm.match_answer_spec(spec, "beta") is None
+    assert sm.match_answer_spec(spec, "b") is None
+
+
+def test_match_choice_case_sensitive():
+    spec = c.AnswerSpec(kind=c.AnswerKind.CHOICE, case_sensitive=True,
+                        choices=(c.Choice(id="x", text="Exact",
+                                          correct=True),))
+    assert sm.match_answer_spec(spec, "Exact") == "Exact"
+    assert sm.match_answer_spec(spec, "exact") is None
 
 
 def test_build_session_plan_skips_unplayable():
@@ -544,21 +561,27 @@ def test_build_session_plan_skips_unplayable():
     excluded = make_question("pkg#2", ordinal=2, status="excluded")
     choice = make_question(
         "pkg#3", ordinal=3,
-        answer=c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=("x",)))
+        answer=c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
+            c.Choice(id="x", text="X"),)))
+    choice_ok = make_question(
+        "pkg#6", ordinal=6,
+        answer=c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
+            c.Choice(id="y", text="Why", correct=True),)))
     empty = make_question(
         "pkg#4", ordinal=4,
         answer=c.AnswerSpec(kind=c.AnswerKind.ALIASES, aliases=()))
     no_phase = c.QuestionIR(question_key="pkg#5", ordinal=5,
                             phases=(), answer=good.answer)
     plan = sm.build_session_plan(
-        [good, excluded, choice, empty, no_phase], config=make_config())
+        [good, excluded, choice, empty, no_phase, choice_ok],
+        config=make_config())
     usable = [q for q in plan.questions if q.usable]
-    assert len(usable) == 1
-    assert usable[0].question.question_key == "pkg#1"
+    assert {q.question.question_key for q in usable} == \
+        {"pkg#1", "pkg#6"}
     reasons = {q.question.question_key: q.skipped_reason
                for q in plan.questions if not q.usable}
     assert reasons["pkg#2"] == "question_excluded"
-    assert reasons["pkg#3"] == "unsupported:choice"
+    assert reasons["pkg#3"] == "choice_no_correct"
     assert reasons["pkg#4"] == "empty_answer"
     assert reasons["pkg#5"] == "missing_question_phase"
 
@@ -623,8 +646,10 @@ async def test_full_lifecycle_single_question(env):
     assert eng.state == "finished"
     sess = env["store"].sessions[SID]
     assert sess["state"] == "finished"
-    # reveal: ANSWER фаза опубликована renderer'ом
-    kinds = [(r.kind, r.is_reveal) for r in env["renderer"].requests]
+    # reveal: ANSWER фаза опубликована renderer'ом (is_reveal в
+    # публичном context.extra — QuestionIR renderer'у не передаётся)
+    kinds = [(r.kind, bool(r.context and r.context.extra.get("is_reveal")))
+             for r in env["renderer"].requests]
     assert ("phase", True) in kinds
     assert env["gate"].closed  # gate снят подтверждённо
     assert env["store"].stats_applied  # player stats применены
@@ -647,7 +672,10 @@ async def test_delayed_upload_timer_from_receipt(env):
 
 
 @pytest.mark.asyncio
-async def test_media_window_scoring_and_too_early(env):
+async def test_media_window_scoring_and_early_answer_scores(env):
+    """P0.2: обычный media-вопрос принимает ответы СРАЗУ после
+    подтверждённой публикации — игрок, угадавший до конца видео,
+    получает максимальные очки (elapsed от open < 0 -> 0)."""
     vid = c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
                         duration_ms=2000)
     q = make_question(items=(vid,))
@@ -660,23 +688,53 @@ async def test_media_window_scoring_and_too_early(env):
     assert rq.plan.window_ms == 2500
     assert rq.plan.answer_span_ms == 500
     pub_mono = rq.publish_mono
-    # ответ во время обязательного медиа — too early, не считается
+    # ответ во время обязательного медиа — ПРИНИМАЕТСЯ (default
+    # accept = publish t0), score = max (elapsed<0 -> 0)
     eng.submit_answer(7, "paris", source="automod",
                       received_wall=env["clock"].wall,
                       received_mono=pub_mono + 1.0)
-    await asyncio.sleep(0.2)
-    assert not env["store"].answers
-    # ответ в окне (open+50ms): elapsed 50ms из 500ms
     env["clock"].mono = pub_mono + 2.05
     env["clock"].wall = rq.answer_open_wall + 0.05
-    eng.submit_answer(7, "paris", source="automod",
+    eng.submit_answer(8, "paris", source="automod",
                       received_wall=env["clock"].wall,
                       received_mono=env["clock"].mono)
-    await asyncio.sleep(0.2)
-    rows = list(env["store"].answers.values())
-    assert len(rows) == 1
-    assert rows[0]["elapsed_ms"] == pytest.approx(50, abs=1)
-    assert rows[0]["score"] == pytest.approx(910, abs=2)  # ~1000*(1-0.9*0.1)
+    await asyncio.sleep(0.3)
+    rows = {a["user_id"]: a for a in env["store"].answers.values()}
+    assert set(rows) == {7, 8}
+    assert rows[7]["score"] == 1000      # ранний ответ — max score
+    assert rows[8]["elapsed_ms"] == pytest.approx(50, abs=1)
+    assert rows[8]["score"] == pytest.approx(910, abs=2)
+    env["clock"].advance(3.0)
+    await wait_for(lambda: task.done(), timeout=8)
+
+
+@pytest.mark.asyncio
+async def test_full_playback_gate_rejects_early(env):
+    """P0.2 strict-режим: require_full_playback вопрос принимает
+    ответы только после конца обязательных этапов (open)."""
+    vid = c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
+                        duration_ms=2000)
+    q = make_question(items=(vid,),
+                      extra={"require_full_playback": True})
+    cfg = make_config(question_ms=1000, media_buffer_ms=500)
+    eng, task = await run_engine(env, [q], config=cfg)
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    rq = eng.current[0]
+    assert rq.plan.require_full_playback
+    pub_mono = rq.publish_mono
+    # до open — отклоняется
+    eng.submit_answer(7, "paris", source="automod",
+                      received_wall=env["clock"].wall,
+                      received_mono=pub_mono + 1.0)
+    # после open — принимается
+    env["clock"].mono = pub_mono + 2.05
+    env["clock"].wall = rq.answer_open_wall + 0.05
+    eng.submit_answer(8, "paris", source="automod",
+                      received_wall=env["clock"].wall,
+                      received_mono=env["clock"].mono)
+    await asyncio.sleep(0.3)
+    rows = {a["user_id"]: a for a in env["store"].answers.values()}
+    assert set(rows) == {8}
     env["clock"].advance(3.0)
     await wait_for(lambda: task.done(), timeout=8)
 
@@ -1015,3 +1073,250 @@ async def test_preflight_requires_gate_and_renderer(env):
     assert await wait_for(lambda: task.done(), timeout=5)
     assert eng.state == "failed"
     assert "answer_gate_required" in (eng.error or "")
+
+
+# ------------------------------------------------------- hardening (P0/P1)
+
+
+@pytest.mark.asyncio
+async def test_sequential_playback_stage_intervals(env):
+    """P0.1 regression: последовательные этапы с интервалами —
+    каждый следующий шаг публикуется только после истечения
+    длительности предыдущего (фактическое server-side
+    воспроизведение, не publish-подряд)."""
+    items = (
+        c.ContentItem(kind=c.ItemKind.TEXT, value="stage1"),
+        c.ContentItem(kind=c.ItemKind.VIDEO, value="v1",
+                      duration_ms=2000),
+        c.ContentItem(kind=c.ItemKind.TEXT, value="stage3"),
+        c.ContentItem(kind=c.ItemKind.AUDIO, value="a1",
+                      duration_ms=1500),
+    )
+    q = make_question(items=items)
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+
+    def q_steps():
+        return sorted(
+            r.plan.step_index for r in env["renderer"].requests
+            if r.kind == "phase"
+            and r.plan.phase == c.PhaseKind.QUESTION)
+
+    # steps 0 (text,0ms) и 1 (video,2000ms) уже ушли; step 2 ждёт 2с.
+    assert await wait_for(lambda: q_steps() == [0, 1], timeout=5)
+    env["clock"].advance(1.0)   # < 2000ms — step 2 ещё не должен уйти
+    await asyncio.sleep(0.4)
+    assert q_steps() == [0, 1]
+    env["clock"].advance(1.5)   # суммарно 2.5s > 2000ms — step 2+3
+    assert await wait_for(lambda: q_steps() == [0, 1, 2, 3], timeout=5)
+    # порядок строго по step_index — sequential, не parallel
+    assert q_steps() == sorted(q_steps())
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+
+
+@pytest.mark.asyncio
+async def test_multi_pack_revision_binding(env):
+    """P0.6: одна сессия из двух пакетов — per-question pack_id/
+    revision_id в playback journal; нет self.revision_id or 0."""
+    q1 = make_question("pkA#1", ordinal=1)
+    q2 = make_question("pkB#1", ordinal=1, aliases=("london",),
+                       text="Capital of UK?")
+    env["v2store"].revisions[8] = {"pack_id": 2}
+    cfg = make_config()
+    plan = sm.build_session_plan(
+        [q1, q2], config=cfg,
+        question_pins={"pkA#1": (1, 7), "pkB#1": (2, 8)})
+    assert plan.questions[0].pack_id == 1
+    assert plan.questions[0].revision_id == 7
+    assert plan.questions[1].pack_id == 2
+    assert plan.questions[1].revision_id == 8
+    eng = sm.V2SessionEngine(
+        session_id=SID, guild_id=GID, channel_id=CID, owner_id=OID,
+        plan=plan, config=cfg, revision_id=None,
+        revision_pins={1: 7, 2: 8},
+        renderer=env["renderer"], gate=env["gate"],
+        channel_control=env["cc"], store=env["store"],
+        v2store=env["v2store"], mono=env["clock"].monotonic,
+        wall=env["clock"].time)
+    task = asyncio.ensure_future(eng.run())
+    # Группы последовательны: дожидаемся q1, проматываем окно,
+    # затем q2.
+    assert await wait_for(
+        lambda: len(env["v2store"].playback) >= 1, timeout=8)
+    env["clock"].advance(31.0)
+    assert await wait_for(
+        lambda: len(env["v2store"].playback) >= 2, timeout=8)
+    revs = {v["question_key"]: v["revision_id"]
+            for v in env["v2store"].playback.values()}
+    assert revs.get("pkA#1") == 7
+    assert revs.get("pkB#1") == 8
+    # pins записаны per-pack
+    assert env["v2store"].pins[(SID, 1)] == 7
+    assert env["v2store"].pins[(SID, 2)] == 8
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+
+
+@pytest.mark.asyncio
+async def test_gate_confirm_blocked_exception_rejects(env):
+    """P0.4: confirm_blocked exception/False — ответ НЕ засчитывается
+    (fail closed, никакого ok=True по умолчанию)."""
+    q = make_question()
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+
+    async def boom(handle, *, user_id, content, matched):
+        raise RuntimeError("automod down")
+
+    env["gate"].confirm_blocked = boom
+    eng.submit_answer(1, "paris", source="automod")
+    eng.submit_answer(2, "paris", source="admin")   # silent path ок
+    await asyncio.sleep(0.3)
+    rows = {a["user_id"]: a for a in env["store"].answers.values()}
+    assert set(rows) == {2}
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+
+
+@pytest.mark.asyncio
+async def test_restrict_user_failure_safety_abort(env):
+    """P0.4/P0.5: restrict_user False -> retry -> не подтверждено ->
+    safety abort (сессия не завершается успешно)."""
+    q = make_question()
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+
+    async def deny(handle, *, user_id, release_at):
+        return False
+
+    env["gate"].restrict_user = deny
+    eng.submit_answer(1, "paris", source="automod")
+    assert await wait_for(lambda: eng.stop_event.is_set(), timeout=8)
+    await wait_for(lambda: task.done(), timeout=8)
+    assert eng.stop_reason == "safety_abort"
+    assert env["store"].sessions[SID]["state"] in \
+        {"cancelled", "failed"}
+
+
+@pytest.mark.asyncio
+async def test_settle_uses_received_at_not_processing_time(env):
+    """P0.8: ответ, полученный ДО дедлайна, засчитывается даже если
+    обработан после; stale (до publish) и late (после deadline)
+    по received_at — отсекаются."""
+    q = make_question()
+    eng = make_engine(env, [q])
+    # НЕ запускаем run — собираем RuntimeQuestion вручную.
+    qp = eng.plan.questions[0]
+    assert qp.usable
+    await eng.store.create_round(
+        round_id=qp.round_id, session_id=SID, seq=qp.seq,
+        question_id=None)
+    rnd = env["store"].rounds[qp.round_id]
+    rnd["state"] = "question_open"
+    rnd["deadline_wall"] = env["clock"].wall + 30.0
+    rnd["automod_generation"] = 1
+    rq = sm.RuntimeQuestion(plan=qp)
+    rq.publish_wall = env["clock"].wall
+    rq.publish_mono = env["clock"].mono
+    rq.open_wall = rq.publish_wall
+    rq.open_mono = rq.publish_mono
+    rq.accept_wall = rq.publish_wall
+    rq.accept_mono = rq.publish_mono
+    rq.deadline_wall = rq.publish_wall + 30.0
+    rq.deadline_mono = rq.publish_mono + 30.0
+    rq.published = rq.db_open = True
+    eng.current = [rq]
+    # legits: received до deadline — считаем, даже если "обработка"
+    # происходит после deadline (monotonic clock уже дальше).
+    eng._mono = lambda: rq.deadline_mono + 100.0
+    eng._wall = lambda: rq.deadline_wall + 100.0
+    legit = sm.AnswerSubmission(
+        user_id=1, content="paris", source="admin",
+        received_wall=rq.deadline_wall - 0.5,
+        received_mono=rq.deadline_mono - 0.5)
+    stale = sm.AnswerSubmission(
+        user_id=2, content="paris", source="admin",
+        received_wall=rq.publish_wall - 1.0,
+        received_mono=rq.publish_mono - 1.0)
+    late = sm.AnswerSubmission(
+        user_id=3, content="paris", source="admin",
+        received_wall=rq.deadline_wall + 1.0,
+        received_mono=rq.deadline_mono + 1.0)
+    await eng._settle_answer(rq, legit)
+    await eng._settle_answer(rq, stale)
+    await eng._settle_answer(rq, late)
+    rows = {a["user_id"] for a in env["store"].answers.values()}
+    assert rows == {1}
+
+
+@pytest.mark.asyncio
+async def test_answer_reveal_only_without_answer_phase(env):
+    """P1: вопрос без ANSWER-фазы — обязательный reveal-only шаг
+    публикуется post-close с правильным ответом в plan.reveal."""
+    q = make_question()   # только QUESTION-фаза
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+    reveals = [r for r in env["renderer"].requests
+               if r.kind == "phase" and r.plan is not None
+               and r.plan.phase == c.PhaseKind.ANSWER]
+    assert reveals, "reveal-only ANSWER step не опубликован"
+    plan = reveals[0].plan
+    assert plan.reveal is not None
+    assert plan.reveal.display_text == "paris"
+    assert plan.extra.get("reveal_only") is True
+
+
+
+
+@pytest.mark.asyncio
+async def test_question_result_and_empty_final_leaderboard(env):
+    """P1: результаты вопроса с очками + финальный рейтинг даже
+    при нуле ответов."""
+    q = make_question()
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    env["clock"].advance(31.0)   # без ответов -> финал с 0 correct
+    assert await wait_for(lambda: task.done(), timeout=8)
+    results = [r for r in env["renderer"].requests if r.kind == "result"]
+    assert results and "Ответов не было" in results[0].text
+    finals = [r for r in env["renderer"].requests
+              if r.kind == "leaderboard"]
+    assert finals and "Пока никто не ответил" in finals[-1].text
+
+
+@pytest.mark.asyncio
+async def test_stats_failure_blocks_finalize(env):
+    """P1: failed stats persistence — finalize_session_state НЕ
+    вызывается (recovery доведёт идемпотентно)."""
+    q = make_question()
+
+    async def boom(*a, **kw):
+        raise RuntimeError("stats db down")
+
+    env["store"].apply_session_stats = boom
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    eng.submit_answer(1, "paris", source="admin")
+    await asyncio.sleep(0.3)
+    env["clock"].advance(31.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
+    assert env["store"].finalized == []
+    assert "persist_failed" in (eng.error or "")
+
+
+@pytest.mark.asyncio
+async def test_already_played_question_not_consumed(env):
+    """P1 durable anti-repeat: question_key со state='done' в
+    playback этой сессии пропускается как already_played."""
+    q = make_question()
+    await env["v2store"].save_playback(
+        session_id=SID, round_id="old-r", revision_id=7,
+        question_key="pkg#1", phase_state="done")
+    eng, task = await run_engine(env, [q])
+    assert await wait_for(lambda: task.done(), timeout=8)
+    assert eng.state == "finished"
+    assert not env["store"].rounds          # раунд не создавался
+    assert any(s["reason"] == "already_played" for s in eng.skipped)

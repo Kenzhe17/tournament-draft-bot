@@ -111,38 +111,70 @@ class WindowExceeded(c.V2Error):
 class AssetRef:
     """Ссылка на подготовленный asset для renderer'а (native Discord
     attachment). Сам файл резолвит renderer через assets-пайплайн
-    (Agent 02); engine передаёт только ключ/путь/метаданные."""
+    (Agent 02); engine передаёт только ключ/путь/метаданные.
+
+    ``prepared_path`` — производный файл Agent 02 (пусто →
+    ``storage_path``). ``actual_duration_ms`` — фактическая
+    длительность prepared media по probe Agent 02, если известна:
+    используется для реального sequential playback вместо
+    декларативного ``ContentItem.duration_ms``."""
 
     asset_key: str
     kind: str = "image"
     storage_path: str = ""
+    prepared_path: str = ""
     mime: str = ""
     source_ref: str = ""
     size: int = 0
+    actual_duration_ms: int | None = None
+
+
+@dataclass(frozen=True)
+class RenderContext:
+    """Публичный контекст отображения — зеркало ``render.RenderContext``
+    Agent 03 (структурная совместимость, без импорта).
+
+    Содержит ТОЛЬКО публичные display-метаданные: номер вопроса,
+    оригинальные имена темы/раунда, generation fence, idempotency key
+    и дедлайн таймера. ``QuestionIR``/``AnswerSpec``/showman-метаданные
+    сюда не попадают (P0.3). Идентификаторы сессии/раунда — в
+    ``extra`` (нужны только для журнала, не для отображения)."""
+
+    question_number: int = 0
+    total_questions: int = 0
+    theme_name: str = ""
+    round_name: str = ""
+    max_points: int = 1000
+    generation: int = 0
+    idempotency_key: str = ""
+    deadline_ts: float | None = None
+    show_instructions: bool = True
+    accent_color: int = 0x3498DB
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class RenderRequest:
-    """Универсальный запрос к renderer'у.
+    """Универсальный запрос к renderer'у (public boundary).
 
     ``kind``:
-    - ``announcement`` / ``notice`` / ``leaderboard`` — текстовые
-      сообщения сессии (``text`` + ``info``);
-    - ``phase`` — публикация RenderPlan фазы вопроса (QUESTION до
-      дедлайна; ANSWER/EXPLANATION только на reveal, ``is_reveal=True``);
+    - ``announcement`` / ``notice`` / ``leaderboard`` / ``result`` —
+      текстовые сообщения сессии (``text`` + ``info``);
+    - ``phase`` — публикация RenderPlan ОДНОГО шага (QUESTION до
+      дедлайна; ANSWER/EXPLANATION только на reveal);
     - ``hint`` — серверная подсказка QUESTION-фазы, публикуемая по
       времени (``publish_after_ms`` — offset от publish receipt).
-    """
+
+    Никогда не содержит ``QuestionIR``/``AnswerSpec``: план уже
+    публичен по построению (leak guard), ``media`` — только assets,
+    реально используемые items текущего плана/шага."""
 
     kind: str
     plan: c.RenderPlan | None = None
-    question: c.QuestionIR | None = None
-    round_id: str = ""
-    generation: int = 0
-    assets: tuple[AssetRef, ...] = ()
+    context: RenderContext | None = None
+    media: tuple[AssetRef, ...] = ()
     text: str = ""
     info: dict[str, Any] = field(default_factory=dict)
-    is_reveal: bool = False
     publish_after_ms: int | None = None
     idempotency_key: str = ""
 
@@ -151,8 +183,8 @@ class RenderRequest:
 class PhaseRenderer(Protocol):
     """Agent 03 seam: RenderPlan -> Discord. Обязан возвращать
     ``PublishReceipt`` для kind in {phase, hint} и любое сообщение
-    для announcement/notice/leaderboard. Никогда не получает
-    AnswerSpec/правильные ответы для QUESTION-фаз."""
+    для announcement/notice/leaderboard/result. Никогда не получает
+    AnswerSpec/правильные ответы/полный QuestionIR."""
 
     async def render(self, request: RenderRequest) -> Any: ...
 
@@ -334,6 +366,12 @@ class QuestionPlan:
     accepted_answers: tuple[str, ...] = ()
     public_question: c.QuestionIR | None = None
     skipped_reason: str | None = None
+    # P0.6 — иммутабельная привязка раунда к pack/revision
+    # (question_pins; None -> fallback на engine-level pack/rev).
+    pack_id: int | None = None
+    revision_id: int | None = None
+    # P0.2 — явный opt-in «ответы только после обязательных этапов».
+    require_full_playback: bool = False
 
     @property
     def usable(self) -> bool:
@@ -379,16 +417,30 @@ def idempotency_key(session_id: str, round_seq: int, question_key: str,
 # ------------------------------------------------------- pure plan logic
 
 
-def _stage_duration(items: tuple[c.ContentItem, ...]) -> int:
+def _asset_duration_ms(item: c.ContentItem,
+                       by_key: dict[str, AssetRef]) -> int:
+    """Эффективная длительность элемента: фактическая длительность
+    prepared media (probe Agent 02, ``AssetRef.actual_duration_ms``)
+    имеет приоритет над декларативным ``item.duration_ms``."""
+    if item.asset_key:
+        ref = by_key.get(item.asset_key)
+        if ref is not None and ref.actual_duration_ms:
+            return int(ref.actual_duration_ms)
+    return int(item.duration_ms or 0)
+
+
+def _stage_duration(items: tuple[c.ContentItem, ...],
+                    by_key: dict[str, AssetRef] | None = None
+                    ) -> int:
     """Длительность этапа = max duration_ms обязательных элементов
     (``wait_for_finish``). Необязательные/фоновые элементы не продлевают
     окно; элементы без duration_ms считаются мгновенными (text)."""
+    assets = by_key or {}
     best = 0
     for it in items:
         if not it.wait_for_finish:
             continue
-        dur = int(it.duration_ms or 0)
-        best = max(best, dur)
+        best = max(best, _asset_duration_ms(it, assets))
     return best
 
 
@@ -403,7 +455,9 @@ def _hint_offset_ms(item: c.ContentItem) -> int | None:
     return off if off is not None and off > 0 else None
 
 
-def plan_stages(question: c.QuestionIR) -> tuple[StagePlan, ...]:
+def plan_stages(question: c.QuestionIR,
+                assets: dict[str, AssetRef] | None = None
+                ) -> tuple[StagePlan, ...]:
     """Разбить QUESTION-фазу на последовательные этапы.
 
     Элементы с одинаковым ``parallel_group`` (идущие подряд) образуют
@@ -411,6 +465,8 @@ def plan_stages(question: c.QuestionIR) -> tuple[StagePlan, ...]:
     последовательный этап. Порядок исходный, без перестановок.
     Отложенные подсказки (``publish_after_ms``) в playback не входят —
     они публикуются сервером во время окна ответов.
+    ``assets`` — prepared AssetRef по asset_key: фактическая длительность
+    media (Agent 02 probe) переопределяет декларативную.
     """
     phase = question.phase(c.PhaseKind.QUESTION)
     if phase is None:
@@ -421,6 +477,7 @@ def plan_stages(question: c.QuestionIR) -> tuple[StagePlan, ...]:
         return ()
     if len(items) != len(phase.items):
         phase = replace(phase, items=items)
+    by_key = dict(assets) if assets else {}
     # Та же декомпозиция, что и контрактный phase_steps: общий
     # parallel_group -> один шаг, item без группы -> отдельный шаг.
     stages: list[StagePlan] = []
@@ -429,7 +486,7 @@ def plan_stages(question: c.QuestionIR) -> tuple[StagePlan, ...]:
             index=i, items=step,
             parallel_group=(step[0].parallel_group
                             if len(step) > 1 else None),
-            duration_ms=_stage_duration(step)))
+            duration_ms=_stage_duration(step, by_key)))
     return tuple(stages)
 
 
@@ -466,9 +523,10 @@ def scheduled_hints(question: c.QuestionIR) -> tuple[ScheduledHint, ...]:
     return tuple(out)
 
 
-def playback_ms_for(question: c.QuestionIR) -> int:
+def playback_ms_for(question: c.QuestionIR,
+                    assets: dict[str, AssetRef] | None = None) -> int:
     """Сумма длительностей обязательных последовательных этапов."""
-    return sum(s.duration_ms for s in plan_stages(question))
+    return sum(s.duration_ms for s in plan_stages(question, assets))
 
 
 def answer_span_ms(window_ms: int, playback_ms: int) -> int:
@@ -496,21 +554,26 @@ def accepted_answer_strings(spec: c.AnswerSpec) -> tuple[str, ...]:
     """Канонические строки ответов для AutoMod coverage и matching.
 
     - aliases: сами aliases;
-    - composite: склеенная строка (части идут подряд) + каждая часть
-      как отдельный кандидат только если частей >1 не требуется —
-      composite засчитывается только при совпадении ВСЕХ частей;
-    - numeric: каноническое представление правила (не строка —
-      AutoMod coverage для numeric строится по unit/границам если
-      возможно, иначе вопрос fail-closed исключается gate'ом).
+    - composite: склеенная строка (части идут подряд);
+    - numeric: строкового ответа нет (матчится отдельной веткой);
+    - choice: тексты/id только ПОМЕЧЕННЫХ correct вариантов —
+      непомеченные варианты не являются ответами.
     """
     if spec.kind == c.AnswerKind.COMPOSITE:
         joined = "".join(spec.composite).strip()
         return (joined,) if joined else ()
     if spec.kind == c.AnswerKind.NUMERIC:
-        # Строкового ответа нет — numeric матчится отдельной веткой;
-        # для automod coverage отдаём unit-агностичные границы не можем,
-        # поэтому возвращаем пусто и полагаемся на gate.preflight.
         return ()
+    if spec.kind == c.AnswerKind.CHOICE:
+        out: list[str] = []
+        for ch in spec.choices:
+            if not ch.correct:
+                continue
+            for s in (ch.text, ch.id):
+                s = (s or "").strip()
+                if s and s not in out:
+                    out.append(s)
+        return tuple(out)
     return tuple(a for a in spec.aliases if a.strip())
 
 
@@ -537,13 +600,36 @@ def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
       порядке (subsequence по нормализованным словам); ответ =
       склейка частей.
     - NUMERIC: явные правила NumericRule (min/max/step/tolerance/unit).
-    - CHOICE: free-text не поддерживается -> всегда None (вопрос
-      исключается на preflight как unsupported).
+    - CHOICE: free-text ответ засчитывается только при точном
+      совпадении с текстом/id ПОМЕЧЕННОГО correct варианта
+      (нормализация общая). Coverage AutoMod для choice строится
+      из тех же accepted-строк; gate без точного покрытия —
+      fail closed на open_round.
     """
     if not text or spec is None:
         return None
     if spec.kind == c.AnswerKind.CHOICE:
-        return None
+        if spec.case_sensitive:
+            t = text.strip()
+            for ch in spec.choices:
+                if not ch.correct:
+                    continue
+                for cand in (ch.text, ch.id):
+                    if cand and t == cand.strip():
+                        return (ch.text or ch.id or "").strip()
+            return None
+        candidates: list[str] = []
+        canonical: dict[str, str] = {}
+        for ch in spec.choices:
+            if not ch.correct:
+                continue
+            for cand in (ch.text, ch.id):
+                cand = (cand or "").strip()
+                if cand and cand not in candidates:
+                    candidates.append(cand)
+                    canonical[cand] = (ch.text or ch.id or cand).strip()
+        m = qm_engine.answer_matches(text, candidates)
+        return canonical.get(m, m) if m else None
     if spec.case_sensitive:
         # Case-sensitive режим: только точное совпадение после strip —
         # нормализация регистра запрещена контрактом spec'а.
@@ -566,7 +652,7 @@ def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
         if rule.maximum is not None and num > rule.maximum:
             return None
         if rule.step:
-            # Значение должно попадать на сетку step (в пределах
+            # Значение обязано попадать на сетку step (в пределах
             # tolerance, если задан).
             k = num / rule.step
             nearest = round(k) * rule.step
@@ -574,14 +660,15 @@ def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
             if abs(num - nearest) > tol:
                 return None
         elif rule.tolerance is not None:
-            # Без step tolerance трактуем как абсолютную точность —
-            # но якоря нет; применяем только при composite min/max ок.
-            pass
+            # tolerance без step — недопустимо как единственный
+            # критерий (нет якоря «правильного» значения): вопрос
+            # отсекается на plan (numeric_unconstrained).
+            return None
         unit = (rule.unit or "").strip().lower()
         if unit and unit not in text.lower():
             return None
-        m = _NUMBER_RE.search(text)
-        return m.group(0) if m else None
+        nm = _NUMBER_RE.search(text)
+        return nm.group(0) if nm else None
     if spec.kind == c.AnswerKind.COMPOSITE:
         norm = qm_engine.normalize_answer(text)
         if not norm:
@@ -635,6 +722,36 @@ def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
     return qm_engine.answer_matches(text, candidates)
 
 
+def _requires_full_playback(q: c.QuestionIR) -> bool:
+    """Явный opt-in сценария «ответы только после обязательных
+    этапов» (P0.2): ``answer_opens_after_playback`` /
+    ``require_full_playback`` в extra вопроса, фазы или любого
+    item.options/extra. По умолчанию False — ответы принимаются
+    сразу после подтверждённой публикации (скорость важнее)."""
+    truthy = {"1", "true", "yes", "on"}
+
+    def _flag(d: dict[str, Any] | None) -> bool:
+        if not d:
+            return False
+        for k in ("answer_opens_after_playback", "require_full_playback"):
+            v = d.get(k)
+            if v is True or (isinstance(v, str)
+                             and v.strip().lower() in truthy):
+                return True
+        return False
+
+    if _flag(getattr(q, "extra", None)):
+        return True
+    for ph in getattr(q, "phases", ()) or ():
+        if _flag(getattr(ph, "extra", None)):
+            return True
+        for it in getattr(ph, "items", ()) or ():
+            if _flag(getattr(it, "options", None)) or \
+                    _flag(getattr(it, "extra", None)):
+                return True
+    return False
+
+
 def build_session_plan(
     questions: list[c.QuestionIR],
     *,
@@ -642,6 +759,7 @@ def build_session_plan(
     assets: dict[str, c.AssetManifestEntry] | None = None,
     groups: list[list[c.QuestionIR]] | None = None,
     generation: int = 1,
+    question_pins: dict[str, tuple[int, int]] | None = None,
 ) -> SessionPlan:
     """Построить SessionPlan из QuestionIR (server-side, с ответами).
 
@@ -649,7 +767,9 @@ def build_session_plan(
     - проверяет playable: QUESTION-фаза, AnswerSpec, assets stored,
       window <= cap — иначе skipped_reason (вопрос не потребляется);
     - ``groups`` — явные parallel-группы (список списков QuestionIR);
-      None -> каждая вопрос отдельная последовательная группа.
+      None -> каждая вопрос отдельная последовательная группа;
+    - ``question_pins`` — question_key -> (pack_id, revision_id)
+      иммутабельная привязка раунда (P0.6, multi-pack).
     """
     asset_map = dict(assets or {})
     if groups is None:
@@ -660,8 +780,10 @@ def build_session_plan(
         qgroup = QuestionGroup()
         for q in grp:
             seq += 1
+            pin = (question_pins or {}).get(q.question_key)
             qp = _plan_question(q, seq=seq, generation=generation,
-                                config=config, assets=asset_map)
+                                config=config, assets=asset_map,
+                                pin=pin)
             qgroup.questions.append(qp)
         plan.groups.append(qgroup)
     return plan
@@ -669,10 +791,13 @@ def build_session_plan(
 
 def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
                    config: V2SessionConfig,
-                   assets: dict[str, c.AssetManifestEntry]
+                   assets: dict[str, c.AssetManifestEntry],
+                   pin: tuple[int, int] | None = None
                    ) -> QuestionPlan:
     qp = QuestionPlan(question=q, round_id=str(uuid.uuid4()), seq=seq,
                       generation=generation)
+    if pin is not None:
+        qp.pack_id, qp.revision_id = pin
     if q.status != "active":
         qp.skipped_reason = f"question_{q.status}"
         return qp
@@ -681,29 +806,51 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
         return qp
     # AnswerSpec должен быть разрешим в free-text окне.
     spec = q.answer
-    if spec.kind == c.AnswerKind.CHOICE:
-        qp.skipped_reason = "unsupported:choice"
+    if spec.kind == c.AnswerKind.CHOICE and \
+            not any(ch.correct for ch in spec.choices):
+        qp.skipped_reason = "choice_no_correct"
         return qp
     accepted = accepted_answer_strings(spec)
     if spec.kind == c.AnswerKind.NUMERIC:
-        # Numeric без строк нет — проверяем, что правило задано.
-        if spec.numeric is None:
-            qp.skipped_reason = "empty_answer"
+        rule = spec.numeric
+        if rule is None or not (
+                rule.minimum is not None or rule.maximum is not None
+                or rule.step):
+            # Numeric без ни одного ограничения не имеет точного
+            # ответа — честный отказ, вопрос не потребляется.
+            qp.skipped_reason = "numeric_unconstrained"
             return qp
-    elif not accepted:
+    elif spec.kind != c.AnswerKind.CHOICE and not accepted:
         qp.skipped_reason = "empty_answer"
         return qp
+    if not c.answer_display_text(spec).strip():
+        # Обязательный reveal без контента невозможен — вопрос
+        # не потребляем (reveal-only step не скрывает ошибку).
+        qp.skipped_reason = "empty_answer_reveal"
+        return qp
     # Assets: каждый обязательный asset_key обязан быть stored.
+    def _ref(entry: c.AssetManifestEntry) -> AssetRef:
+        extra = getattr(entry, "extra", None) or {}
+        actual = extra.get("actual_duration_ms") or extra.get(
+            "duration_ms")
+        try:
+            actual_ms = int(actual) if actual else None
+        except (TypeError, ValueError):
+            actual_ms = None
+        return AssetRef(
+            asset_key=entry.key, kind=entry.kind.value,
+            storage_path=entry.storage_path,
+            prepared_path=entry.prepared_path,
+            mime=entry.mime, source_ref=entry.source_ref,
+            size=entry.size, actual_duration_ms=actual_ms)
+
     refs: list[AssetRef] = []
     for key in q.media_asset_keys:
         entry = assets.get(key)
         if entry is None or entry.status != c.AssetStatus.STORED:
             qp.skipped_reason = f"asset_not_ready:{key}"
             return qp
-        refs.append(AssetRef(
-            asset_key=entry.key, kind=entry.kind.value,
-            storage_path=entry.storage_path, mime=entry.mime,
-            source_ref=entry.source_ref, size=entry.size))
+        refs.append(_ref(entry))
     # Также собираем asset_key из items фазы (могут быть не в
     # media_asset_keys — покрываем оба источника).
     seen = {r.asset_key for r in refs}
@@ -714,12 +861,10 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
             if entry is None or entry.status != c.AssetStatus.STORED:
                 qp.skipped_reason = f"asset_not_ready:{it.asset_key}"
                 return qp
-            refs.append(AssetRef(
-                asset_key=entry.key, kind=entry.kind.value,
-                storage_path=entry.storage_path, mime=entry.mime,
-                source_ref=entry.source_ref, size=entry.size))
+            refs.append(_ref(entry))
             seen.add(it.asset_key)
-    stages = plan_stages(q)
+    ref_map = {r.asset_key: r for r in refs}
+    stages = plan_stages(q, ref_map)
     if not stages:
         # Нет публикуемых шагов QUESTION-фазы (пусто или только
         # отложенные hints) — вопросу нечего показывать.
@@ -745,6 +890,7 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
         q, {h.index for h in qp.hints})
     qp.assets = tuple(refs)
     qp.accepted_answers = tuple(dict.fromkeys(coverage_answers))
+    qp.require_full_playback = _requires_full_playback(q)
     return qp
 
 
@@ -787,8 +933,18 @@ class RuntimeQuestion:
     gate: GateHandle | None = None
     receipt: c.PublishReceipt | None = None
     message_id: int | None = None
+    # ``publish_*`` — t0: момент подтверждённой публикации ПЕРВОГО
+    # шага вопроса (якорь дедлайна и anti-stale fencing).
+    # ``open_*`` — момент окончания playback обязательных шагов
+    # (якорь скоринга; formula = t0 + playback_ms).
+    # ``accept_*`` — момент открытия приёма ответов (= publish_* по
+    # умолчанию; для require_full_playback — = open_*).
     publish_wall: float = 0.0
     publish_mono: float = 0.0
+    open_wall: float = 0.0
+    open_mono: float = 0.0
+    accept_wall: float = 0.0
+    accept_mono: float = 0.0
     deadline_wall: float = 0.0
     deadline_mono: float = 0.0
     published: bool = False
@@ -799,11 +955,12 @@ class RuntimeQuestion:
 
     @property
     def answer_open_mono(self) -> float:
-        return self.publish_mono + self.plan.playback_ms / 1000.0
+        """Монотонный якорь скоринга (окончание playback)."""
+        return self.open_mono or self.publish_mono
 
     @property
     def answer_open_wall(self) -> float:
-        return self.publish_wall + self.plan.playback_ms / 1000.0
+        return self.open_wall or self.publish_wall
 
     @property
     def key(self) -> str:
@@ -884,7 +1041,10 @@ class V2SessionEngine:
         # Буфер ответов до db_open + общий буфер событий.
         self._answer_buf: deque[AnswerSubmission] = deque(maxlen=1000)
         self.event_log: deque[SessionEvent] = deque(maxlen=5000)
-        self.inflight_answers = 0
+        self._inflight: set[asyncio.Task] = set()
+        self._gate_breach = False
+        self._unresolved_cleanup: list[RuntimeQuestion] = []
+        self._durable_obligations: list[str] = []
         self.notifications: deque[str] = deque(maxlen=200)
         self.skipped: list[dict[str, str]] = []
         self._seq_counter = 0
@@ -994,6 +1154,15 @@ class V2SessionEngine:
                                               "runtime_failure"}
                 or self.state == "cancelled")
         except asyncio.CancelledError:
+            # P0.5: гарантированный cleanup при отмене задачи —
+            # shield, чтобы повторная отмена не оборвала barrier;
+            # refs остаются до подтверждённого снятия обязательств.
+            self._emit("engine_cancelled")
+            try:
+                await asyncio.wait_for(
+                    asyncio.shield(self._cleanup_all()), timeout=10)
+            except Exception:
+                logger.exception("v2 cancel cleanup failed")
             raise
         except c.PlaybackCancelled:
             self._emit("playback_cancelled")
@@ -1073,6 +1242,27 @@ class V2SessionEngine:
         if self.skipped:
             logger.info("v2 preflight skipped %d questions session=%s",
                         len(self.skipped), self.session_id)
+        # P1 durable anti-repeat: V2 question_key, уже доведённый до
+        # 'done' в ЭТОЙ сессии (restart/replay), не потребляем
+        # повторно — вопрос не считается сыгранным дважды.
+        try:
+            rows_pb = await self.v2store.playback_for_session(
+                self.session_id)
+        except Exception:
+            rows_pb = []
+        done_keys = {str(r.get("question_key")) for r in (rows_pb or [])
+                     if str(r.get("phase_state")) == "done"}
+        if done_keys:
+            for qp in self.plan.questions:
+                if qp.usable and \
+                        qp.question.question_key in done_keys:
+                    qp.skipped_reason = "already_played"
+                    self.skipped.append({
+                        "question_key": qp.question.question_key,
+                        "reason": "already_played"})
+                    self._emit("question_skipped",
+                               question_key=qp.question.question_key,
+                               reason="already_played")
         await self._set_state("announcement")
 
     async def _announcement(self) -> None:
@@ -1126,6 +1316,8 @@ class V2SessionEngine:
             if self.stop_event.is_set():
                 raise c.PlaybackCancelled("stopped during prepare")
             qp = rq.plan
+            rev = self._revision_for(qp)
+            pack = self._pack_for(qp)
             try:
                 await self.store.create_round(
                     round_id=qp.round_id, session_id=self.session_id,
@@ -1149,9 +1341,22 @@ class V2SessionEngine:
                 key = idempotency_key(
                     self.session_id, qp.seq, qp.question.question_key,
                     "question", qp.generation)
+                # P0.6: единый round-start API Agent 06 — сериализован
+                # с repin (FOR UPDATE на session), проверяет pin
+                # (session,pack)==revision и отсутствие unresolved
+                # publish intents. Store без метода — legacy path.
+                starter = getattr(self.v2store, "start_round_playback",
+                                  None)
+                if starter is not None:
+                    await starter(
+                        session_id=self.session_id,
+                        round_id=qp.round_id, pack_id=pack,
+                        revision_id=rev,
+                        question_key=qp.question.question_key,
+                        phase_kind="question")
                 await self.v2store.save_playback(
                     session_id=self.session_id, round_id=qp.round_id,
-                    revision_id=self.revision_id or 0,
+                    revision_id=rev,
                     question_key=qp.question.question_key,
                     phase_index=0, phase_kind="question",
                     phase_state="publishing", idempotency_key=key)
@@ -1175,7 +1380,7 @@ class V2SessionEngine:
                         closed_at=datetime.now(UTC))
                     await self.v2store.save_playback(
                         session_id=self.session_id, round_id=qp.round_id,
-                        revision_id=self.revision_id or 0,
+                        revision_id=rev,
                         question_key=qp.question.question_key,
                         phase_index=0, phase_kind="question",
                         phase_state="failed",
@@ -1192,7 +1397,12 @@ class V2SessionEngine:
             orig = await self.channel_control.slowmode_zero()
             if orig is None:
                 self._emit("slowmode_failed")
-                await self._cleanup_partial(prepared)
+                ok = await self._cleanup_partial(prepared)
+                if not ok:
+                    await self._set_state("failed")
+                    if not self.stop_reason:
+                        self.stop_reason = "safety_abort"
+                    raise c.V2Error("cleanup_failed_slowmode")
                 await self._abort_unpublished(prepared, cleanup=False)
                 return
             self._slowmode_original = orig
@@ -1203,15 +1413,21 @@ class V2SessionEngine:
             except Exception:
                 logger.exception("v2 slowmode_original persist failed")
 
-        # ---- publish: renderer -> PublishReceipt ПО ШАГАМ
-        # (generation fence + durable quiz_v2_publish_journal).
-        # Шаги публикуются последовательно; QUESTION-окно ответов
-        # открывается только после подтверждения последнего
-        # обязательного QUESTIONшага каждого вопроса.
+        # ---- publish + sequential playback: renderer ->
+        # PublishReceipt ПО ШАГАМ (generation fence + durable
+        # quiz_v2_publish_events protocol Agent 06).
+        #
+        # Round-robin по вопросам группы: на каждом шаге публикуются
+        # шаги ВСЕХ вопросов, затем движок ждёт максимальную
+        # эффективную длительность шага (фактическая prepared-media
+        # длительность Agent 02 > декларативная). Так parallel group
+        # остаётся ОДНОВРЕМЕННЫМ показом, а последовательные этапы
+        # каждого вопроса идут в своём порядке и в своё время.
+        # Между шагами — interruptible wait (stop/pause/hints).
         try:
+            step_map: dict[int, tuple] = {}
+            pub_q_map: dict[int, c.QuestionIR] = {}
             for rq in prepared:
-                if self.stop_event.is_set():
-                    raise c.PlaybackCancelled("stopped during publish")
                 qp = rq.plan
                 pub_q = qp.public_question or qp.question
                 qphase = pub_q.phase(c.PhaseKind.QUESTION)
@@ -1224,31 +1440,63 @@ class V2SessionEngine:
                     raise c.UnsupportedScenario(
                         "empty_phase",
                         f"{qp.question.question_key}:question")
-                last_receipt: c.PublishReceipt | None = None
-                for step_index in range(len(steps)):
+                step_map[id(rq)] = steps
+                pub_q_map[id(rq)] = pub_q
+            max_steps = max(len(s) for s in step_map.values())
+            for step_index in range(max_steps):
+                if self.stop_event.is_set():
+                    raise c.PlaybackCancelled("stopped during publish")
+                round_wait_ms = 0
+                for rq in prepared:
+                    steps = step_map[id(rq)]
+                    if step_index >= len(steps):
+                        continue
+                    qp = rq.plan
+                    pub_q = pub_q_map[id(rq)]
+                    step_items = steps[step_index]
                     plan = c.build_render_plan(
                         pub_q, c.PhaseKind.QUESTION,
                         step_index=step_index,
+                        published_at_ms=int(self._wall() * 1000),
+                        deadline_ms=(int(rq.deadline_wall * 1000)
+                                     if rq.deadline_wall else None),
                         idempotency_key=idempotency_key(
                             self.session_id, qp.seq,
                             qp.question.question_key, "question",
                             qp.generation, step_index))
-                    receipt = await self._render_phase(plan, qp, rq)
-                    self._verify_receipt(receipt, qp, "question",
-                                         step_index)
-                    await self._record_publish(
-                        rq, c.PhaseKind.QUESTION.value, step_index,
-                        plan, receipt)
-                    if last_receipt is None and receipt.message_ids:
+                    receipt = await self._publish_step(
+                        rq, plan, "question", step_index, step_items)
+                    rq.receipt = receipt
+                    if rq.message_id is None and receipt.message_ids:
                         rq.message_id = int(receipt.message_ids[0])
-                    last_receipt = receipt
-                if last_receipt is None:
-                    raise c.PublishFailed("no_steps_published")
-                rq.receipt = last_receipt
-                # Якорь окна — момент подтверждения последнего
-                # обязательного QUESTIONшага этого вопроса.
-                rq.publish_wall = self._wall()
-                rq.publish_mono = self._mono()
+                    # t0-якорь: момент подтверждения ПЕРВОГО шага.
+                    # Дедлайн = t0 + window; open (scoring anchor) =
+                    # t0 + playback; accept = t0 (default) или open
+                    # (require_full_playback). Никакого двойного
+                    # учёта: playback входит в window ровно один раз.
+                    if not rq.published:
+                        t_wall, t_mono = self._wall(), self._mono()
+                        rq.publish_wall, rq.publish_mono = t_wall, t_mono
+                        rq.open_wall = t_wall + qp.playback_ms / 1000.0
+                        rq.open_mono = t_mono + qp.playback_ms / 1000.0
+                        if qp.require_full_playback:
+                            rq.accept_wall, rq.accept_mono = \
+                                rq.open_wall, rq.open_mono
+                        else:
+                            rq.accept_wall, rq.accept_mono = \
+                                t_wall, t_mono
+                        rq.deadline_wall = t_wall + qp.window_ms / 1000.0
+                        rq.deadline_mono = t_mono + qp.window_ms / 1000.0
+                        await self._open_round_db(rq, receipt)
+                    # Длительность шага для ожидания до следующего
+                    # раунда публикаций (max внутри parallel-шага).
+                    round_wait_ms = max(
+                        round_wait_ms,
+                        self._step_duration_ms(step_items, qp))
+                # Sequential playback: ждём длительность только что
+                # опубликованного раунда шагов (interruptible).
+                if round_wait_ms > 0:
+                    await self._wait_playback(round_wait_ms, prepared)
         except Exception as e:
             # Publish failed для вопроса — вопрос не потребляется;
             # cleanup открытого обязателен (fail closed при его сбое).
@@ -1269,46 +1517,9 @@ class V2SessionEngine:
             await self._abort_unpublished(prepared, cleanup=False)
             return
 
-        # Всё подтверждено: открываем окна ответов. Якорь — момент
-        # publish receipt последнего QUESTIONшага каждого вопроса
-        # (publish_*), а не момент начала prepare: медленная
-        # публикация не должна красть время у игроков.
-        for rq in prepared:
-            qp = rq.plan
-            publish_wall = rq.publish_wall or self._wall()
-            publish_mono = rq.publish_mono or self._mono()
-            deadline_wall = publish_wall + qp.window_ms / 1000.0
-            deadline_mono = publish_mono + qp.window_ms / 1000.0
-            rq.publish_wall, rq.publish_mono = publish_wall, publish_mono
-            rq.deadline_wall, rq.deadline_mono = deadline_wall, deadline_mono
-            rq.published = True
-            rq.db_open = True
-            # automod_generation — fencing-колонка, обязательная для
-            # record_answer guard (>0). rule_id берём из gate meta,
-            # если Agent 05 его туда положил.
-            rule_id = None
-            if rq.gate is not None:
-                rule_id = rq.gate.meta.get("rule_id")
-            await self.store.update_round(
-                qp.round_id, state="question_open",
-                opened_at=datetime.fromtimestamp(publish_wall, tz=UTC),
-                deadline_at=datetime.fromtimestamp(deadline_wall, tz=UTC),
-                question_message_id=rq.message_id,
-                automod_generation=qp.generation,
-                automod_rule_id=(int(rule_id)
-                                 if rule_id is not None else None))
-            await self.v2store.save_playback(
-                session_id=self.session_id, round_id=qp.round_id,
-                revision_id=self.revision_id or 0,
-                question_key=qp.question.question_key,
-                phase_index=0, phase_kind="question",
-                phase_state="published",
-                published_message_id=rq.message_id,
-                deadline_at=datetime.fromtimestamp(deadline_wall, tz=UTC),
-                idempotency_key=(rq.receipt.idempotency_key
-                                 if rq.receipt else ""))
-            # Использованным вопрос считается только теперь — после
-            # подтверждённой публикации.
+        # Окна ответов уже открыты по мере подтверждения первого
+        # шага каждого вопроса (_open_round_db): t0/deadline/open
+        # выставлены в publish-цикле по фактическим receipt'ам.
         await self._set_state("question_open")
         self.rounds_done += len(prepared)
         self._emit("group_open",
@@ -1318,17 +1529,289 @@ class V2SessionEngine:
 
         # ---- answer window: события, подсказки, дедлайны, control
         outcome = await self._answer_window(prepared)
-        if outcome == "annulled" or self.state == "failed":
+        if outcome == "annulled":
             self.current = []
             return
+        # stopped/failed-drain: всё равно идём в close — cleanup
+        # barrier обязателен (gate/slowmode не должны остаться
+        # висеть), _close_group сам зафиксирует failed-состояние.
         if outcome == "stopped" or self.stop_event.is_set():
-            # Stop/cancel: закрываем группу штатно (reveal+cleanup),
-            # финализация cancelled — без выплат.
             pass
 
         # ---- close + reveal + cleanup barrier
         await self._close_group(prepared)
         self.current = []
+
+    # ------------------------------------------------- publish protocol
+
+    def _revision_for(self, qp: QuestionPlan) -> int:
+        """P0.6: revision вопроса из question_pins; fallback —
+        engine-level revision_id (single-pack совместимость)."""
+        if qp.revision_id is not None:
+            return int(qp.revision_id)
+        return int(self.revision_id or 0)
+
+    def _pack_for(self, qp: QuestionPlan) -> int:
+        if qp.pack_id is not None:
+            return int(qp.pack_id)
+        return int(self.pack_id or 0)
+
+    def _step_duration_ms(self, items: tuple[c.ContentItem, ...],
+                          qp: QuestionPlan) -> int:
+        """Длительность шага для playback-ожидания: max эффективной
+        длительности обязательных элементов (actual prepared-media
+        duration приоритетнее декларативной)."""
+        by_key = {a.asset_key: a for a in qp.assets}
+        best = 0
+        for it in items:
+            if not it.wait_for_finish:
+                continue
+            best = max(best, _asset_duration_ms(it, by_key))
+        return best
+
+    async def _wait_playback(self, duration_ms: int,
+                             rqs: list[RuntimeQuestion]) -> None:
+        """Interruptible sequential-playback wait: stop →
+        PlaybackCancelled; pause → часы playback приостанавливаются
+        (discord-контент продолжает играть, но следующие шаги и
+        hints ждут). Во время ожидания стреляют due hints."""
+        if duration_ms <= 0:
+            return
+        end = self._mono() + duration_ms / 1000.0
+        paused_at: float | None = None
+        while True:
+            if self.stop_event.is_set():
+                raise c.PlaybackCancelled("stopped during playback")
+            if self.skip_event.is_set():
+                # Skip во время playback: остаток шагов публикуется
+                # быстро (обязательные элементы не теряются), окно
+                # ответов завершится немедленно в _answer_window.
+                return
+            if not self.pause_event.is_set():
+                if paused_at is None:
+                    paused_at = self._mono()
+                await asyncio.sleep(0.1)
+                continue
+            if paused_at is not None:
+                end += self._mono() - paused_at
+                paused_at = None
+            remaining = end - self._mono()
+            if remaining <= 0:
+                return
+            await asyncio.sleep(min(0.1, remaining))
+            await self._fire_due_hints(rqs)
+
+    async def _open_round_db(self, rq: RuntimeQuestion,
+                             receipt: c.PublishReceipt) -> None:
+        """Открытие окна ответов вопроса в БД — сразу после
+        подтверждения ПЕРВОГО шага (t0). Дальнейшие шаги публикуются
+        внутри окна; очки разрешены с момента accept (P0.2)."""
+        qp = rq.plan
+        rq.published = True
+        rq.db_open = True
+        rule_id = None
+        if rq.gate is not None:
+            rule_id = rq.gate.meta.get("rule_id")
+        await self.store.update_round(
+            qp.round_id, state="question_open",
+            opened_at=datetime.fromtimestamp(rq.publish_wall, tz=UTC),
+            deadline_at=datetime.fromtimestamp(rq.deadline_wall, tz=UTC),
+            question_message_id=rq.message_id,
+            automod_generation=qp.generation,
+            automod_rule_id=(int(rule_id) if rule_id is not None else None))
+        await self.v2store.save_playback(
+            session_id=self.session_id, round_id=qp.round_id,
+            revision_id=self._revision_for(qp),
+            question_key=qp.question.question_key,
+            phase_index=0, phase_kind="question",
+            phase_state="published",
+            published_message_id=rq.message_id,
+            deadline_at=datetime.fromtimestamp(rq.deadline_wall, tz=UTC),
+            idempotency_key=(receipt.idempotency_key or ""))
+
+    def _render_context(self, qp: QuestionPlan,
+                        plan: c.RenderPlan,
+                        deadline_ts: float | None = None
+                        ) -> RenderContext:
+        """Публичный RenderContext для шага (Agent 03 boundary)."""
+        q = qp.question
+        return RenderContext(
+            question_number=qp.seq, total_questions=self.question_total,
+            theme_name=q.theme_name or "", round_name=q.round_name or "",
+            generation=qp.generation,
+            idempotency_key=plan.idempotency_key,
+            deadline_ts=deadline_ts,
+            extra={
+                "session_id": self.session_id,
+                "round_id": qp.round_id,
+                "question_key": qp.question.question_key,
+                "channel_id": self.channel_id,
+                "is_reveal": plan.phase is not c.PhaseKind.QUESTION,
+            })
+
+    @staticmethod
+    def _media_for_items(items: tuple[c.ContentItem, ...],
+                         qp: QuestionPlan) -> tuple[AssetRef, ...]:
+        """P0.3: renderer получает ТОЛЬКО assets, реально
+        используемые items текущего шага — не весь manifest вопроса
+        (будущие шаги/answer-фазы attachments не утекают)."""
+        keys = {it.asset_key for it in items if it.asset_key}
+        if not keys:
+            return ()
+        return tuple(a for a in qp.assets if a.asset_key in keys)
+
+    def _request_for(self, kind: str, plan: c.RenderPlan,
+                     qp: QuestionPlan,
+                     items: tuple[c.ContentItem, ...] = (),
+                     **kw: Any) -> RenderRequest:
+        return RenderRequest(
+            kind=kind, plan=plan,
+            context=self._render_context(qp, plan),
+            media=self._media_for_items(items or plan.items, qp),
+            idempotency_key=plan.idempotency_key, **kw)
+
+    async def _publish_step(self, rq: RuntimeQuestion,
+                            plan: c.RenderPlan, phase_kind: str,
+                            step_index: int,
+                            items: tuple[c.ContentItem, ...],
+                            kind: str = "phase",
+                            publish_after_ms: int | None = None
+                            ) -> c.PublishReceipt:
+        """Durable publish protocol Agent 06 (P0.7):
+
+        intent → claim → render/publish → per-message receipts →
+        confirm. ``should_send=False`` — шаг уже разрешён (published/
+        partial/cancelled): receipt восстанавливается из event msgs,
+        blind retry запрещён; неразрешённый исход — PublishFailed
+        (fail closed, recovery через reconcile/unresolved_publishes).
+        """
+        qp = rq.plan
+        rev = self._revision_for(qp)
+        key = plan.idempotency_key
+        record_intent = getattr(self.v2store, "record_publish_intent",
+                                None)
+        if record_intent is None:
+            # Legacy store (FakeStore/PG до Agent-06 merge): publish +
+            # journal first-receipt-wins.
+            receipt = await self._render_step(plan, qp, items, kind,
+                                              publish_after_ms)
+            self._verify_receipt(receipt, qp, phase_kind, step_index)
+            await self._record_publish(rq, phase_kind, step_index,
+                                       plan, receipt)
+            return receipt
+
+        res = await record_intent(
+            session_id=self.session_id, round_id=qp.round_id,
+            idempotency_key=key, question_key=qp.question.question_key,
+            phase_kind=phase_kind, phase_index=0,
+            generation=qp.generation, step_seq=step_index,
+            channel_id=self.channel_id, revision_id=rev,
+            message_ordinals=[0],
+            payload={"phase": plan.phase.value,
+                     "step_index": step_index,
+                     "steps_total": plan.steps_total})
+        event = (res or {}).get("event") or {}
+        should_send = bool((res or {}).get("should_send", True))
+        if not should_send:
+            existing = self._receipt_from_event(event, qp, phase_kind,
+                                                step_index)
+            if existing is None:
+                raise c.PublishFailed(
+                    f"publish_unresolved:{event.get('state', '?')}")
+            await self._record_publish(rq, phase_kind, step_index,
+                                       plan, existing)
+            return existing
+
+        claim = getattr(self.v2store, "mark_publish_sending", None)
+        if claim is not None:
+            claimed = await claim(key, generation=qp.generation)
+            if claimed is None:
+                raise c.PublishFailed("publish_claim_lost")
+        try:
+            receipt = await self._render_step(plan, qp, items, kind,
+                                              publish_after_ms)
+        except Exception as e:
+            fail = getattr(self.v2store, "record_publish_failure", None)
+            if fail is not None:
+                await fail(key, f"{type(e).__name__}:{e}"[:400],
+                           ambiguous=True, generation=qp.generation)
+            raise
+        self._verify_receipt(receipt, qp, phase_kind, step_index)
+        # Per-message receipts: ordinal = index в receipt.messages.
+        # Число сообщений неизвестно до publish — intent объявляет
+        # ordinal 0; батч-protocol принимает фактический список,
+        # при отказе — fallback на single receipt первого сообщения.
+        rec = getattr(self.v2store, "record_publish_receipts", None)
+        try:
+            if rec is not None and receipt.messages:
+                await rec(key, [
+                    {"ordinal": i, "message_id": int(m.message_id),
+                     "channel_id": receipt.channel_id}
+                    for i, m in enumerate(receipt.messages)],
+                    generation=qp.generation)
+            else:
+                raise AttributeError("no_batch_receipt")
+        except Exception:
+            single = getattr(self.v2store, "record_publish_receipt",
+                             None)
+            if single is not None and receipt.message_ids:
+                await single(key, channel_id=receipt.channel_id,
+                             message_id=int(receipt.message_ids[0]),
+                             ordinal=0, generation=qp.generation)
+        await self._record_publish(rq, phase_kind, step_index, plan,
+                                   receipt)
+        return receipt
+
+    @staticmethod
+    def _receipt_from_event(event: dict[str, Any], qp: QuestionPlan,
+                            phase_kind: str,
+                            step_index: int
+                            ) -> c.PublishReceipt | None:
+        """Восстановить PublishReceipt из подтверждённого event
+        (state published/partial с message ids). None — исход не
+        доказан, повторная отправка небезопасна."""
+        state = str((event or {}).get("state") or "")
+        if state not in {"published", "partial"}:
+            return None
+        msgs = (event or {}).get("messages") or []
+        messages = tuple(
+            c.PublishMessage(message_id=int(m.get("message_id") or 0),
+                             content_kind=str(m.get("content_kind")
+                                              or "text"),
+                             detail=str(m.get("detail") or ""))
+            for m in msgs
+            if int(m.get("message_id") or 0) > 0)
+        if not messages:
+            return None
+        return c.PublishReceipt(
+            question_key=qp.question.question_key,
+            phase=c.PhaseKind(phase_kind)
+            if phase_kind in {p.value for p in c.PhaseKind} else
+            c.PhaseKind.QUESTION,
+            step_index=int(step_index),
+            channel_id=int(event.get("channel_id") or 0),
+            messages=messages,
+            published_at_ms=int(event.get("updated_ms") or 0),
+            idempotency_key=str(event.get("idempotency_key") or ""),
+            generation=int(event.get("generation") or 0))
+
+    async def _render_step(self, plan: c.RenderPlan,
+                           qp: QuestionPlan,
+                           items: tuple[c.ContentItem, ...],
+                           kind: str = "phase",
+                           publish_after_ms: int | None = None
+                           ) -> c.PublishReceipt:
+        assert self.renderer is not None
+        res = await self.renderer.render(self._request_for(
+            kind, plan, qp, items,
+            publish_after_ms=publish_after_ms))
+        # Agent 03 StepPublication оборачивает receipt — принимаем
+        # обе формы (adapter может вернуть любой PublishReceipt).
+        receipt = getattr(res, "receipt", res)
+        if not isinstance(receipt, c.PublishReceipt):
+            raise c.PublishFailed(
+                f"bad_receipt:{type(res).__name__}")
+        return receipt
 
     async def _record_publish(self, rq: RuntimeQuestion,
                               phase_kind: str, step_index: int,
@@ -1339,48 +1822,46 @@ class V2SessionEngine:
         сообщения. Сбой записи — PublishFailed (fail closed)."""
         await self.v2store.record_publish(
             session_id=self.session_id, round_id=rq.plan.round_id,
-            revision_id=self.revision_id or 0,
+            revision_id=self._revision_for(rq.plan),
             question_key=rq.key, phase_kind=phase_kind,
             step_index=step_index,
             idempotency_key=plan.idempotency_key,
             message_ids=receipt.message_ids)
 
-    async def _render_phase(self, plan: c.RenderPlan,
-                            qp: QuestionPlan,
-                            rq: RuntimeQuestion) -> c.PublishReceipt:
-        assert self.renderer is not None
-        return await self.renderer.render(RenderRequest(
-            kind="phase", plan=plan, question=qp.question,
-            round_id=qp.round_id, generation=qp.generation,
-            assets=qp.assets,
-            idempotency_key=plan.idempotency_key))
-
     def _verify_receipt(self, receipt: Any, qp: QuestionPlan,
                         phase: str, step_index: int = 0
                         ) -> c.PublishReceipt:
-        """Generation/idempotency/step fencing: receipt обязан
-        подтверждать именно этот шаг плана. Несоответствие —
-        PublishFailed."""
+        """Строгий receipt fencing (P0.7): session/round контекст,
+        generation, idempotency_key, phase/step, канал и ВСЕ
+        message_ids. Пустые id и zero generation невалидны."""
         if not isinstance(receipt, c.PublishReceipt):
             raise c.PublishFailed(
                 f"bad_receipt:{type(receipt).__name__}")
         expected_key = idempotency_key(
             self.session_id, qp.seq, qp.question.question_key,
             phase, qp.generation, step_index)
-        if receipt.idempotency_key and \
-                receipt.idempotency_key != expected_key:
+        if receipt.idempotency_key != expected_key:
             raise c.PublishFailed(
                 f"idempotency_mismatch:{receipt.idempotency_key}!="
                 f"{expected_key}")
+        if receipt.question_key != qp.question.question_key:
+            raise c.PublishFailed(
+                f"question_mismatch:{receipt.question_key}")
         if receipt.step_index != step_index:
             raise c.PublishFailed(
                 f"step_mismatch:{receipt.step_index}!={step_index}")
-        if receipt.generation and receipt.generation != qp.generation:
+        if int(receipt.generation or 0) != int(qp.generation):
             raise c.PublishFailed(
                 f"generation_mismatch:{receipt.generation}!="
                 f"{qp.generation}")
-        if not receipt.messages or not receipt.channel_id:
+        if int(receipt.channel_id or 0) != int(self.channel_id):
+            raise c.PublishFailed(
+                f"channel_mismatch:{receipt.channel_id}!="
+                f"{self.channel_id}")
+        if not receipt.messages:
             raise c.PublishFailed("empty_receipt")
+        if any(int(m.message_id or 0) <= 0 for m in receipt.messages):
+            raise c.PublishFailed("empty_message_id")
         return receipt
 
     async def _answer_window(self,
@@ -1417,10 +1898,20 @@ class V2SessionEngine:
             except TimeoutError:
                 pass
         # Финальный drain: ответы, пришедшие у самого дедлайна, ещё
-        # могут быть в буфере — обрабатываем до закрытия.
+        # могут быть в буфере — обрабатываем до закрытия. Drain по
+        # captured received_at: опоздавшая ОБРАБОТКА не теряет
+        # ответ, полученный до дедлайна (P0.8).
         self._drain_answers()
-        # Дедлайн группы наступил — дожидаемся in-flight и закрываем.
-        await self._drain_inflight()
+        # Дедлайн группы наступил — дожидаемся in-flight. Timeout
+        # drain НЕ означает завершение: остаток отменяется, сессия
+        # уходит в safety abort (fail closed, P0.5).
+        if not await self._drain_inflight():
+            self._emit("inflight_drain_failed")
+            self.error = self.error or "inflight_drain_timeout"
+            if not self.stop_reason:
+                self.stop_reason = "safety_abort"
+            if self.state != "failed":
+                await self._set_state("failed")
         return "done"
 
     async def _annul_group(self, rqs: list[RuntimeQuestion],
@@ -1442,7 +1933,7 @@ class V2SessionEngine:
                 closed_at=datetime.now(UTC))
             await self.v2store.save_playback(
                 session_id=self.session_id, round_id=rq.plan.round_id,
-                revision_id=self.revision_id or 0,
+                revision_id=self._revision_for(rq.plan),
                 question_key=rq.plan.question.question_key,
                 phase_index=0, phase_kind="question",
                 phase_state="failed", last_error=f"annulled:{reason}")
@@ -1453,13 +1944,27 @@ class V2SessionEngine:
                 self.stop_reason = "safety_abort"
         self.current = []
 
-    async def _drain_inflight(self) -> None:
-        for _ in range(100):
-            if self.inflight_answers <= 0:
-                return
-            await asyncio.sleep(0.05)
-        logger.error("v2 drain incomplete session=%s inflight=%s",
-                     self.session_id, self.inflight_answers)
+    async def _drain_inflight(self, timeout: float = 15.0) -> bool:
+        """Дождаться завершения in-flight settle-задач.
+
+        True — все завершены подтверждённо; False — по таймауту
+        остались незавершённые (они отменяются, но это НЕ считается
+        завершением — вызывающий обязан fail closed)."""
+        if not self._inflight:
+            return True
+        done, pending = await asyncio.wait(
+            set(self._inflight), timeout=timeout)
+        if pending:
+            for t in pending:
+                t.cancel()
+            _, still = await asyncio.wait(pending, timeout=2.0)
+            self._inflight.difference_update(done)
+            self._inflight.difference_update(still)
+            logger.error("v2 drain incomplete session=%s pending=%d",
+                         self.session_id, len(still))
+            return False
+        self._inflight.difference_update(done)
+        return True
 
     async def _fire_due_hints(self, rqs: list[RuntimeQuestion]) -> None:
         """Запланированные подсказки: сервер публикует их в момент
@@ -1469,6 +1974,10 @@ class V2SessionEngine:
         now = self._mono()
         for rq in rqs:
             if not rq.published or rq.closed:
+                continue
+            # P0.1: hint никогда не публикуется после закрытия окна
+            # (deadline) — опоздавшая подсказка не раскрывает лишнего.
+            if rq.deadline_mono and now >= rq.deadline_mono:
                 continue
             pub_mono = rq.publish_mono
             for hint in rq.plan.hints:
@@ -1484,33 +1993,19 @@ class V2SessionEngine:
                     items=(hint.item,),
                     idempotency_key=idempotency_key(
                         self.session_id, rq.plan.seq, rq.key,
-                        f"hint{hint.index}", rq.plan.generation))
+                        "hint", rq.plan.generation, hint.index))
                 try:
-                    receipt = await self.renderer.render(RenderRequest(
-                        kind="hint", plan=plan, question=rq.plan.question,
-                        round_id=rq.plan.round_id,
-                        generation=rq.plan.generation, assets=rq.plan.assets,
-                        publish_after_ms=hint.publish_after_ms,
-                        idempotency_key=plan.idempotency_key))
-                    if isinstance(receipt, c.PublishReceipt):
-                        try:
-                            await self.v2store.record_publish(
-                                session_id=self.session_id,
-                                round_id=rq.plan.round_id,
-                                revision_id=self.revision_id or 0,
-                                question_key=rq.key, phase_kind="hint",
-                                step_index=hint.index,
-                                idempotency_key=plan.idempotency_key,
-                                message_ids=receipt.message_ids)
-                        except Exception:
-                            logger.exception(
-                                "v2 hint journal failed q=%s i=%s",
-                                rq.key, hint.index)
+                    await self._publish_step(
+                        rq, plan, "hint", hint.index, (hint.item,),
+                        kind="hint",
+                        publish_after_ms=hint.publish_after_ms)
                     self._emit("hint_published", question_key=rq.key,
                                index=hint.index)
-                except Exception:
+                except Exception as e:
                     logger.exception("v2 hint publish failed q=%s i=%s",
                                      rq.key, hint.index)
+                    self._emit("hint_failed", question_key=rq.key,
+                               index=hint.index, error=str(e)[:200])
 
     # ------------------------------------------------------- answers
 
@@ -1529,16 +2024,13 @@ class V2SessionEngine:
                 continue
             rq = matched_rq
             try:
-                # asyncio.ensure_future — settle асинхронен (store +
-                # restrictions); inflight счётчик для drain barrier.
-                self.inflight_answers += 1
+                # Managed task set: подтверждённый drain через
+                # asyncio.wait, не счётчик (P0.5).
                 task = asyncio.ensure_future(
                     self._settle_answer(rq, sub))
-                task.add_done_callback(
-                    lambda _t: setattr(self, "inflight_answers",
-                                       max(0, self.inflight_answers - 1)))
+                self._inflight.add(task)
+                task.add_done_callback(self._inflight.discard)
             except Exception:
-                self.inflight_answers = max(0, self.inflight_answers - 1)
                 logger.exception("v2 answer dispatch failed")
 
     def _match_round(self, sub: AnswerSubmission
@@ -1547,29 +2039,39 @@ class V2SessionEngine:
 
         Допустимы только source in {automod, admin} (как V1: обычные
         сообщения не являются ответами — правильные блокирует AutoMod,
-        admins идут silent-путём). Проверяет окно по monotonic/wall и
-        совпадение AnswerSpec. Ответ до конца обязательных медиа —
-        too_early (не зачитывается)."""
+        admins идут silent-путём). Fencing по CAPTURED received_at
+        (P0.8): ответ, полученный до дедлайна, не теряется из-за
+        поздней обработки; stale-события до публикации и после
+        дедлайна отбрасываются. ``require_full_playback`` вопросы
+        принимают ответы только после open (конец обязательных
+        этапов); по умолчанию приём с момента первой публикации —
+        скорость важнее (P0.2)."""
         if sub.source not in ANSWER_SOURCES:
             return None
-        now_mono = self._mono()
-        now_wall = self._wall()
         saw_too_early = False
         for rq in self.current:
             if not rq.published or not rq.db_open or rq.closed:
                 continue
-            if now_mono > rq.deadline_mono or now_wall > rq.deadline_wall:
+            rm, rw = sub.received_mono, sub.received_wall
+            # Stale: получено до подтверждённой публикации t0.
+            if rm and rm < rq.publish_mono:
+                continue
+            if rw and rw < rq.publish_wall:
+                continue
+            # Late по полученному времени — не засчитываем.
+            if rm and rm > rq.deadline_mono:
+                continue
+            if rw and rw > rq.deadline_wall:
                 continue
             matched = match_answer_spec(rq.plan.question.answer,
                                         sub.content)
             if matched is None:
                 continue
+            # Strict playback: ответ до конца обязательных этапов.
             too_early = False
-            if sub.received_mono and sub.received_mono < \
-                    rq.answer_open_mono:
+            if rm and rm < rq.accept_mono:
                 too_early = True
-            if sub.received_wall and sub.received_wall < \
-                    rq.answer_open_wall:
+            if rw and rw < rq.accept_wall:
                 too_early = True
             if too_early:
                 saw_too_early = True
@@ -1579,44 +2081,74 @@ class V2SessionEngine:
             self._emit("answer_too_early", user_id=sub.user_id)
         return None
 
+    async def _confirm_blocked(self, rq: RuntimeQuestion,
+                               sub: AnswerSubmission,
+                               matched: str) -> bool:
+        """P0.4 strict gate: automod-ответ засчитывается ТОЛЬКО после
+        подтверждённого block event. Проверяем идентичность handle
+        (round/generation/session из gate meta) и результат
+        ``confirm_blocked``: исключение или False — НЕ засчитываем
+        (fail closed, без ok=True по умолчанию)."""
+        if self.gate is None or rq.gate is None:
+            return False
+        handle = rq.gate
+        meta = getattr(handle, "meta", None) or {}
+        # Identity checks: handle обязан принадлежать этому раунду
+        # и generation (stale handle от прошлого раунда отвергаем).
+        if str(getattr(handle, "round_id", "")) != rq.plan.round_id:
+            self._emit("gate_identity_mismatch", question_key=rq.key)
+            return False
+        gen = meta.get("generation")
+        if gen is not None and int(gen) != int(rq.plan.generation):
+            self._emit("gate_generation_mismatch", question_key=rq.key)
+            return False
+        sess = meta.get("session_id")
+        if sess is not None and str(sess) != str(self.session_id):
+            self._emit("gate_session_mismatch", question_key=rq.key)
+            return False
+        try:
+            ok = await self.gate.confirm_blocked(
+                handle, user_id=sub.user_id, content=sub.content,
+                matched=matched)
+        except Exception:
+            logger.exception("v2 confirm_blocked failed q=%s u=%s",
+                             rq.key, sub.user_id)
+            return False
+        return bool(ok)
+
     async def _settle_answer(self, rq: RuntimeQuestion,
                              sub: AnswerSubmission) -> None:
-        """Финальное начисление: fencing → coverage → score →
-        record_answer → restriction. Запускается как task."""
+        """Финальное начисление: fencing по captured received_at →
+        coverage → score → record_answer → restriction.
+        Запускается как managed task (drain barrier перед close)."""
         try:
-            now_mono = self._mono()
-            now_wall = self._wall()
-            # Re-check fencing на момент обработки (не постановки).
-            if rq.closed or now_mono > rq.deadline_mono or \
-                    now_wall > rq.deadline_wall:
+            if rq.closed:
                 return
-            if sub.received_wall and rq.receipt is not None:
-                floor = (rq.receipt.published_at_ms or 0) / 1000.0
-                if floor and sub.received_wall < floor - 1.0:
-                    return
-            if sub.received_mono and sub.received_mono < \
-                    rq.answer_open_mono:
+            # P0.8: своевременность — по received_at, не по времени
+            # обработки. Опоздавшая обработка легитимного ответа не
+            # теряет его; stale (до t0) и late (после deadline)
+            # ответы отсекаются здесь повторно.
+            rm = sub.received_mono or self._mono()
+            rw = sub.received_wall or self._wall()
+            if rm > rq.deadline_mono or rw > rq.deadline_wall:
                 return
-            if sub.received_wall and sub.received_wall < \
-                    rq.answer_open_wall:
+            if rm < rq.publish_mono or rw < rq.publish_wall:
+                return
+            if rm < rq.accept_mono or rw < rq.accept_wall:
                 return
             matched = match_answer_spec(rq.plan.question.answer,
                                         sub.content)
             if matched is None:
                 return
-            if sub.source == "automod" and self.gate is not None and \
-                    rq.gate is not None:
-                try:
-                    ok = await self.gate.confirm_blocked(
-                        rq.gate, user_id=sub.user_id, content=sub.content,
-                        matched=matched)
-                except Exception:
-                    ok = True  # gate не смог подтвердить — не блокируем
-                if not ok:
-                    return
-            # Скоринг по фактическому окну ответа.
-            elapsed_ms = max(0, int((sub.received_mono
-                                    - rq.answer_open_mono) * 1000))
+            if sub.source == "automod" and \
+                    not await self._confirm_blocked(rq, sub, matched):
+                return
+            if rq.closed:
+                return
+            # Скоринг по фактическому окну ответа: elapsed от конца
+            # playback (open); ответ раньше open -> 0 -> max_score
+            # (скорость вознаграждается, P0.2).
+            elapsed_ms = max(0, int((rm - rq.answer_open_mono) * 1000))
             duration_ms = max(1, int(rq.plan.answer_span_ms))
             score = qm_engine.score_for_elapsed(
                 elapsed_ms=elapsed_ms, duration_ms=duration_ms,
@@ -1627,7 +2159,7 @@ class V2SessionEngine:
                 user_id=sub.user_id, answer_source=sub.source,
                 score=score, elapsed_ms=elapsed_ms,
                 matched_answer=matched[:200],
-                received_at=sub.received_wall or now_wall)
+                received_at=rw)
             if row is None:
                 self._emit("answer_duplicate", user_id=sub.user_id,
                            question_key=rq.key)
@@ -1637,24 +2169,53 @@ class V2SessionEngine:
                        source=sub.source)
             # Per-user overwrite до конца вопроса — только обычные
             # игроки (automod source); admin — silent, без ограничений.
+            # Cleanup уже прошёл -> restrict не нужен и не должен
+            # блокировать завершение (late settle после barrier).
             if sub.source == "automod" and rq.gate is not None and \
-                    self.gate is not None:
+                    self.gate is not None and not rq.closed:
                 release_at = datetime.fromtimestamp(
                     rq.deadline_wall, tz=UTC)
-                try:
-                    await self.gate.restrict_user(
-                        rq.gate, user_id=sub.user_id,
-                        release_at=release_at)
-                except Exception:
-                    logger.exception("v2 restrict_user failed u=%s",
-                                     sub.user_id)
+                ok = await self._restrict_with_retry(rq, sub.user_id,
+                                                     release_at)
+                if not ok and not rq.closed:
+                    # P0.4/P0.5: ограничение не подтверждено даже
+                    # после retry — safety abort (fail closed).
+                    self._gate_breach = True
+                    self._emit("restrict_failed",
+                               user_id=sub.user_id, question_key=rq.key)
+                    if not self.stop_reason:
+                        self.stop_reason = "safety_abort"
+                    self.stop_event.set()
+                    self.pause_event.set()
+                    self._wake.set()
             # Публичное компактное уведомление без пинга; admin —
             # скрытное начисление, без уведомлений.
             if sub.source != "admin":
                 self.notifications.append(
                     f"⚡ <@{sub.user_id}> угадал! **+{score} очков**")
+        except asyncio.CancelledError:
+            raise
         except Exception:
             logger.exception("v2 settle_answer failed")
+
+    async def _restrict_with_retry(self, rq: RuntimeQuestion,
+                                   user_id: int,
+                                   release_at: datetime) -> bool:
+        """restrict_user с одной повторной попыткой. True —
+        подтверждено; False — ограничение НЕ подтверждено
+        (нарушение containment, engine уходит в safety abort)."""
+        assert self.gate is not None and rq.gate is not None
+        for attempt in range(2):
+            try:
+                ok = await self.gate.restrict_user(
+                    rq.gate, user_id=user_id, release_at=release_at)
+            except Exception:
+                logger.exception("v2 restrict_user attempt=%d u=%s",
+                                 attempt, user_id)
+                ok = False
+            if ok:
+                return True
+        return False
 
     def drain_notifications(self) -> list[str]:
         """Забрать накопленные публичные уведомления (adapter отправляет
@@ -1671,9 +2232,16 @@ class V2SessionEngine:
         и остановка сессии (fail closed)."""
         await self._set_state("question_closing")
         # Финальный drain перед закрытием: ответы, поступившие в
-        # processing у дедлайна, ещё легитимны (received_at < deadline).
+        # processing у дедлайна, ещё легитимны (received_at <
+        # deadline). Timeout — НЕ завершение: fail closed (P0.5).
         self._drain_answers()
-        await self._drain_inflight()
+        drained = await self._drain_inflight()
+        if not drained:
+            self._emit("inflight_drain_failed", stage="close")
+            self.error = self.error or "inflight_drain_timeout"
+            if not self.stop_reason:
+                self.stop_reason = "safety_abort"
+            await self._set_state("failed")
         # Flush уведомлений перед reveal.
         await self._flush_notifications()
 
@@ -1690,12 +2258,14 @@ class V2SessionEngine:
             # закрытия окна; RenderPlan не содержит ответов до этого.
             await self._reveal(rq)
             answers = await self.store.answers_for_round(rq.plan.round_id)
+            # P1: результаты вопроса с очками игроков (public).
+            await self._publish_question_result(rq, answers)
             await self.store.update_round(
                 rq.plan.round_id, state="result",
                 result_message_id=rq.message_id)
             await self.v2store.save_playback(
                 session_id=self.session_id, round_id=rq.plan.round_id,
-                revision_id=self.revision_id or 0,
+                revision_id=self._revision_for(rq.plan),
                 question_key=rq.plan.question.question_key,
                 phase_index=0, phase_kind="question",
                 phase_state="done",
@@ -1708,12 +2278,20 @@ class V2SessionEngine:
                        answers=len(answers))
         await self._set_state("cleanup")
         ok = await self._cleanup_rqs(rqs)
-        self.cleanup_ok = ok
-        if not ok:
-            await self._set_state("failed")
+        self.cleanup_ok = ok and drained
+        if not ok or not drained or self.state == "failed":
+            # P0.5: неподтверждённый cleanup/drain — durable recovery
+            # obligation, refs сохраняем, intermission/next question
+            # запрещены (run() прервётся по state==failed).
+            if not ok:
+                self._unresolved_cleanup = list(rqs)
+                self._durable_obligations.append(
+                    f"cleanup:{self.session_id}")
+            if self.state != "failed":
+                await self._set_state("failed")
             if not self.stop_reason:
                 self.stop_reason = "safety_abort"
-            self.error = "cleanup_barrier_failed"
+            self.error = self.error or "cleanup_barrier_failed"
             return
         await self._set_state("result")
         # Промежуточный рейтинг по leaderboard_every.
@@ -1721,42 +2299,64 @@ class V2SessionEngine:
         if every > 0 and (self.rounds_done % every) == 0:
             await self._publish_leaderboard("Промежуточный рейтинг")
 
+    async def _publish_question_result(
+            self, rq: RuntimeQuestion, answers: list[dict[str, Any]]
+    ) -> None:
+        """P1: результаты вопроса — очки игроков публично.
+        Best-effort: сбой не блокирует cleanup barrier."""
+        if self.renderer is None:
+            return
+        scored = sorted(
+            (a for a in answers
+             if a.get("user_id") is not None),
+            key=lambda a: int(a.get("score") or 0), reverse=True)
+        if scored:
+            lines = [f"{i + 1}. <@{int(a['user_id'])}> — "
+                     f"{int(a.get('score') or 0)}"
+                     for i, a in enumerate(scored[:10])]
+            text = (f"Результаты: {rq.key}\n" + "\n".join(lines))
+        else:
+            text = f"Результаты: {rq.key}\nОтветов не было."
+        try:
+            await self.renderer.render(RenderRequest(
+                kind="result", text=text,
+                info={"question_key": rq.key,
+                      "answers": len(scored)}))
+        except Exception:
+            logger.exception("v2 question result failed q=%s", rq.key)
+
     async def _reveal(self, rq: RuntimeQuestion) -> None:
         """Публикация ANSWER/EXPLANATION фаз после закрытия окна —
-        по шагам ``phase_steps`` каждой фазы. ANSWER-план несёт
-        ``reveal`` (фазовый leak guard contracts), QUESTION/EXPLANATION
-        — reveal=None. Best-effort: сбой reveal не блокирует cleanup
-        barrier, но фиксируется в playback.last_error."""
+        по шагам ``phase_steps`` каждой фазы через durable publish
+        protocol. ANSWER ОБЯЗАТЕЛЕН post-close: при отсутствии
+        answer-фазы ``build_render_plan`` строит reveal-only шаг
+        (``items=()``, ``reveal`` заполнен) — раскрытие правильного
+        ответа не отменяется отсутствием answer-медиа (P1).
+        Best-effort: сбой reveal не блокирует cleanup barrier, но
+        фиксируется в playback.last_error."""
         if self.renderer is None:
             return
         q = rq.plan.question
         for phase in (c.PhaseKind.ANSWER, c.PhaseKind.EXPLANATION):
             target = q.phase(phase)
-            if target is None:
-                continue  # фазы нет — нормально
+            if target is None and phase is not c.PhaseKind.ANSWER:
+                continue  # EXPLANATION без фазы — нормально
             try:
-                steps = c.phase_steps(target)
+                steps = c.phase_steps(target) if target is not None \
+                    else ((),)
             except Exception:
-                steps = ()
+                steps = ((),)
             for step_index in range(len(steps)):
                 try:
                     plan = c.build_render_plan(
                         q, phase, step_index=step_index,
+                        published_at_ms=int(self._wall() * 1000),
                         idempotency_key=idempotency_key(
                             self.session_id, rq.plan.seq, rq.key,
                             phase.value, rq.plan.generation,
                             step_index))
-                    receipt = await self.renderer.render(RenderRequest(
-                        kind="phase", plan=plan, question=q,
-                        round_id=rq.plan.round_id,
-                        generation=rq.plan.generation, assets=rq.plan.assets,
-                        is_reveal=True,
-                        idempotency_key=plan.idempotency_key))
-                    if isinstance(receipt, c.PublishReceipt):
-                        self._verify_receipt(receipt, rq.plan,
-                                             phase.value, step_index)
-                        await self._record_publish(
-                            rq, phase.value, step_index, plan, receipt)
+                    await self._publish_step(
+                        rq, plan, phase.value, step_index, plan.items)
                 except c.UnsupportedScenario:
                     break  # фаза невыразима — переходим к следующей
                 except Exception as e:
@@ -1767,7 +2367,7 @@ class V2SessionEngine:
                         await self.v2store.save_playback(
                             session_id=self.session_id,
                             round_id=rq.plan.round_id,
-                            revision_id=self.revision_id or 0,
+                            revision_id=self._revision_for(rq.plan),
                             question_key=rq.key, phase_index=0,
                             phase_kind=phase.value, phase_state="failed",
                             last_error=(f"reveal:{type(e).__name__}"
@@ -1843,7 +2443,7 @@ class V2SessionEngine:
                     await self.v2store.save_playback(
                         session_id=self.session_id,
                         round_id=rq.plan.round_id,
-                        revision_id=self.revision_id or 0,
+                        revision_id=self._revision_for(rq.plan),
                         question_key=rq.key, phase_index=0,
                         phase_kind="question", phase_state="done",
                         published_message_id=rq.message_id,
@@ -1859,7 +2459,7 @@ class V2SessionEngine:
                     await self.v2store.save_playback(
                         session_id=self.session_id,
                         round_id=rq.plan.round_id,
-                        revision_id=self.revision_id or 0,
+                        revision_id=self._revision_for(rq.plan),
                         question_key=rq.key, phase_index=0,
                         phase_kind="question", phase_state="failed",
                         last_error="unpublished")
@@ -1869,12 +2469,27 @@ class V2SessionEngine:
             await self._cleanup_rqs(rqs)
         self.current = []
 
-    async def _cleanup_all(self, publish_result: bool = False) -> None:
-        """Глобальный cleanup при stop/cancel/fail — все текущие."""
+    async def _cleanup_all(self, publish_result: bool = False
+                           ) -> bool:
+        """Глобальный cleanup при stop/cancel/fail — все текущие.
+
+        True — обязательства подтверждённо сняты. False — cleanup не
+        подтверждён: runtime references СОХРАНЯЮТСЯ
+        (``_unresolved_cleanup``) до подтверждённого восстановления,
+        durable obligation фиксируется (P0.5)."""
         rqs = list(self.current)
-        self.current = []
-        if rqs:
-            await self._cleanup_rqs(rqs)
+        if not rqs:
+            return True
+        ok = await self._cleanup_rqs(rqs)
+        if ok:
+            self.current = []
+        else:
+            self._unresolved_cleanup = list(rqs)
+            self._durable_obligations.append(
+                f"global_cleanup:{self.session_id}")
+            self._emit("cleanup_unconfirmed",
+                       questions=[r.key for r in rqs])
+        return ok
 
     # ------------------------------------------------------- misc loop
 
@@ -1964,56 +2579,78 @@ class V2SessionEngine:
             except Exception:
                 logger.exception("v2 finalize cancelled failed")
             return
-        rows = await self.store.session_scores(self.session_id)
+        try:
+            rows = await self.store.session_scores(self.session_id)
+        except Exception:
+            logger.exception("v2 session_scores failed")
+            rows = []
         prize = int(session.get("prize_pool") or 0)
-        if self.renderer is not None and rows:
-            if prize > 0:
-                cfg = session.get("config") or {}
-                if isinstance(cfg, str):
-                    try:
-                        cfg = json.loads(cfg)
-                    except Exception:
-                        cfg = {}
-                shares = [0.5, 0.3, 0.2]
-                raw = cfg.get("prize_shares") if isinstance(cfg, dict) \
-                    else None
-                if isinstance(raw, (list, tuple)) and raw:
-                    try:
-                        shares = [max(0.0, float(x)) for x in raw][:3]
-                    except Exception:
-                        shares = [0.5, 0.3, 0.2]
-                total_w = sum(shares) or 1.0
-                shares = [s / total_w for s in shares]
-                amounts = [int(prize * s) for s in shares[:len(rows)]]
-                if amounts:
-                    amounts[0] += prize - sum(amounts)
-                for i, amount in enumerate(amounts):
-                    if amount <= 0:
-                        continue
-                    uid = int(rows[i]["user_id"])
-                    await self.store.record_reward(
-                        grant_key=f"quiz:{self.session_id}:{uid}",
-                        session_id=self.session_id,
-                        guild_id=self.guild_id, user_id=uid,
-                        amount=amount, rank=i + 1)
-            lines = [f"{i + 1}. <@{int(r['user_id'])}> — "
-                     f"{int(r['total_score'])}"
-                     for i, r in enumerate(rows[:10])]
+        # P1: финальный рейтинг публикуется ДАЖЕ при нуле правильных
+        # ответов — игроки видят результат сессии.
+        if self.renderer is not None:
+            if rows:
+                lines = [f"{i + 1}. <@{int(r['user_id'])}> — "
+                         f"{int(r['total_score'])}"
+                         for i, r in enumerate(rows[:10])]
+            else:
+                lines = ["Пока никто не ответил."]
             try:
                 await self.renderer.render(RenderRequest(
                     kind="leaderboard",
                     text="🏁 **Quiz Time — финальный рейтинг**\n"
                          + "\n".join(lines)
                          + f"\nПризовой фонд: `{prize}`",
-                    info={"prize": prize}))
+                    info={"prize": prize, "rows": len(rows)}))
             except Exception:
                 logger.exception("v2 final leaderboard failed")
-        if rows:
+        # P1: failed stats/reward persistence ЗАПРЕЩАЕТ финализацию —
+        # finalize_session_state не вызываем, recovery доведёт
+        # идемпотентно (grant_key / stats_applied).
+        persist_error: str | None = None
+        if prize > 0 and rows:
+            cfg = session.get("config") or {}
+            if isinstance(cfg, str):
+                try:
+                    cfg = json.loads(cfg)
+                except Exception:
+                    cfg = {}
+            shares = [0.5, 0.3, 0.2]
+            raw = cfg.get("prize_shares") if isinstance(cfg, dict) \
+                else None
+            if isinstance(raw, (list, tuple)) and raw:
+                try:
+                    shares = [max(0.0, float(x)) for x in raw][:3]
+                except Exception:
+                    shares = [0.5, 0.3, 0.2]
+            total_w = sum(shares) or 1.0
+            shares = [s / total_w for s in shares]
+            amounts = [int(prize * s) for s in shares[:len(rows)]]
+            if amounts:
+                amounts[0] += prize - sum(amounts)
+            for i, amount in enumerate(amounts):
+                if amount <= 0:
+                    continue
+                uid = int(rows[i]["user_id"])
+                try:
+                    await self.store.record_reward(
+                        grant_key=f"quiz:{self.session_id}:{uid}",
+                        session_id=self.session_id,
+                        guild_id=self.guild_id, user_id=uid,
+                        amount=amount, rank=i + 1)
+                except Exception as e:
+                    persist_error = f"reward:{type(e).__name__}:{e}"
+                    break
+        if persist_error is None and rows:
             try:
                 await self.store.apply_session_stats(
                     self.session_id, self.guild_id, rows)
-            except Exception:
-                logger.exception("v2 apply_session_stats failed")
+            except Exception as e:
+                persist_error = f"stats:{type(e).__name__}:{e}"
+        if persist_error is not None:
+            self.error = f"persist_failed:{persist_error}"[:400]
+            logger.error("v2 finalize persist failed session=%s: %s",
+                         self.session_id, persist_error)
+            return
         try:
             await self.store.finalize_session_state(
                 self.session_id, cancelled=False)
@@ -2092,6 +2729,22 @@ async def recover_session(session_id: str, *,
             report["publishes"] = len(pubs or [])
     except Exception:
         logger.exception("v2 recovery journal read failed %s",
+                         session_id)
+
+    # 1c) P0.7: unresolved publish intents — шаги без подтверждённого
+    # исхода (intent/sending/unknown). Recovery обязан их учитывать:
+    # только reconcile/cancel, никакого blind retry.
+    try:
+        unres_fn = getattr(v2store, "unresolved_publishes", None)
+        if unres_fn is not None:
+            unres = await unres_fn(session_id=session_id, limit=500)
+            report["unresolved_publishes"] = [
+                {"idempotency_key": str(u.get("idempotency_key") or ""),
+                 "state": str(u.get("state") or ""),
+                 "round_id": str(u.get("round_id") or "")}
+                for u in (unres or [])]
+    except Exception:
+        logger.exception("v2 recovery unresolved publishes failed %s",
                          session_id)
 
     # 2) Rounds: незакрытые → cancelled (begin_round_close/annul семантика
