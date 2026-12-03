@@ -198,6 +198,9 @@ class RuntimeRound:
     db_open: bool = False
     opened_monotonic: float = 0.0
     deadline_monotonic: float = 0.0
+    # Серверное время публикации карточки (msg.created_at) — нижняя
+    # граница допустимого ответа.
+    published_at: float = 0.0
 
 
 @dataclass
@@ -220,6 +223,11 @@ class Runtime:
     reminder_seconds: int = 10
     cleanup_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     inflight_answers: int = 0
+    # Причина остановки: owner_finish|owner_cancel|safety_abort|
+    # runtime_failure. Определяет, разрешены ли призовые выплаты.
+    stop_reason: str | None = None
+    # Последний подтверждённый cleanup barrier (pause/resume gate).
+    cleanup_ok: bool | None = None
     # Раунд, чья карточка ещё отправляется (AutoMod-правило уже активно).
     opening: RuntimeRound | None = None
     # Буфер ответов на границе публикации: (user_id, content, source,
@@ -556,16 +564,25 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     "/quiz emergency_unlock или /quiz stop.", ephemeral=True)
                 return
             # Не запускаем новую игру при незакрытых recovery
-            # obligations (restrictions/AutoMod) — сначала emergency
-            # cleanup или watchdog должен их завершить.
-            pending_restr = await quiz_time_store.pending_release_restrictions()
+            # obligations ЭТОЙ гильдии: restrictions, AutoMod
+            # active/creating, pending slowmode restore.
+            pending_restr = [
+                r for r in await quiz_time_store.pending_release_restrictions()
+                if int(r["guild_id"]) == interaction.guild_id]
             active_rules = await quiz_time_store.active_automod_states(
                 interaction.guild_id)
-            if pending_restr or active_rules:
+            creating_rules = await quiz_time_store.creating_automod_states(
+                older_than_seconds=0, guild_id=interaction.guild_id)
+            slow_pending = await quiz_time_store.sessions_with_slowmode_original(
+                interaction.guild_id)
+            obligations = (len(pending_restr) + len(active_rules)
+                           + len(creating_rules) + len(slow_pending))
+            if obligations:
                 await interaction.followup.send(
                     "Есть незавершённые обязательства восстановления "
                     f"(restrictions={len(pending_restr)}, "
-                    f"automod={len(active_rules)}). Дождитесь watchdog "
+                    f"automod={len(active_rules) + len(creating_rules)}, "
+                    f"slowmode={len(slow_pending)}). Дождитесь watchdog "
                     "или выполните /quiz emergency_unlock.",
                     ephemeral=True)
                 return
@@ -701,6 +718,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         rt.pause_event.clear()
         await self._set_state(rt, "paused")
         cleanup = await self._cleanup_round(rt, publish_result=False)
+        rt.cleanup_ok = bool(cleanup.get("ok"))
         if cleanup.get("ok"):
             await interaction.response.send_message(
                 "Quiz Time на паузе.", ephemeral=True)
@@ -718,7 +736,15 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             await interaction.response.send_message("Нет активной игры.",
                                                     ephemeral=True)
             return
+        # Resume запрещён до подтверждённого cleanup: незакрытые
+        # обязательства сначала добивает watchdog/emergency.
+        if rt.cleanup_ok is False:
+            await interaction.response.send_message(
+                "Возобновление запрещено: предыдущая очистка не подтверждена. "
+                "Выполните /quiz emergency_unlock.", ephemeral=True)
+            return
         rt.pause_event.set()
+        rt.cleanup_ok = None
         await self._set_state(rt, "preparing")
         await interaction.response.send_message("Quiz Time продолжается.",
                                                 ephemeral=True)
@@ -739,15 +765,33 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @is_bot_owner()
     async def quiz_cancel_round(self, interaction: discord.Interaction) -> None:
         rt = self._runtime_for_guild(interaction.guild_id)
-        if rt is None or rt.current is None:
+        # opening-раунд (пре-публикация) тоже аннулируем — иначе send
+        # завершится и опубликует вопрос после cancel.
+        rnd = rt.current if rt is not None else None
+        opening = rt.opening if rt is not None else None
+        if rt is None or (rnd is None and opening is None):
             await interaction.response.send_message("Нет активного вопроса.",
                                                     ephemeral=True)
             return
-        await quiz_time_store.annul_round(rt.current.round_id)
-        if rt.current is not None:
-            rt.current.deadline_at = time.time()
-            rt.current.closed = True
+        target = rnd or opening
+        await quiz_time_store.annul_round(target.round_id)
+        target.deadline_at = time.time()
+        target.closed = True
+        target.published = False
+        target.db_open = False
+        if rt.opening is target:
+            rt.opening = None
+            rt.pending_answers.clear()
+        if rt.current is target:
+            rt.current = None
+        # Закрываем admission и дожидаемся in-flight settlement.
+        for _ in range(40):
+            if rt.inflight_answers <= 0:
+                break
+            await asyncio.sleep(0.05)
+        rt.pending_answers.clear()
         cleanup = await self._cleanup_round(rt, publish_result=False)
+        rt.cleanup_ok = bool(cleanup.get("ok"))
         # _close_round пропустится (closed=True) — проводим state machine
         # до intermission вручную, иначе следующий вопрос не стартует.
         # При неполной очистке следующий вопрос не запускаем: сессия failed.
@@ -771,10 +815,12 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             await interaction.response.send_message("Нет активной игры.",
                                                     ephemeral=True)
             return
+        rt.stop_reason = "owner_finish"
         rt.stop_event.set()
         rt.pause_event.set()
         await self._set_state(rt, "finished")
         cleanup = await self._cleanup_round(rt, publish_result=False)
+        rt.cleanup_ok = bool(cleanup.get("ok"))
         await self._finalize_session(rt, cancelled=False)
         await interaction.response.send_message(
             "Quiz Time завершён."
@@ -794,8 +840,18 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         # во время emergency cleanup.
         rt = self._runtime_for_guild(interaction.guild_id)
         if rt is not None:
+            rt.stop_reason = "safety_abort"
             rt.stop_event.set()
             rt.pause_event.set()
+            # Закрываем admission: текущий/открывающийся раунд гасим.
+            for rnd in (rt.current, rt.opening):
+                if rnd is not None:
+                    rnd.closed = True
+                    rnd.published = False
+                    rnd.db_open = False
+                    rnd.deadline_at = time.time()
+            rt.opening = None
+            rt.pending_answers.clear()
             if rt.task is not None:
                 rt.task.cancel()
                 try:
@@ -913,6 +969,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
             seq = 0
             for qid in qids:
+                # Не запускаем следующий вопрос при failed/terminal
+                # состоянии — незакрытые обязательства не «штатное»
+                # завершение.
+                if rt.state in {"failed", "finished", "cancelled"}:
+                    break
                 if rt.stop_event.is_set():
                     break
                 # pause gate
@@ -959,11 +1020,14 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 # Cleanup barrier: «Чат открыт» и следующий вопрос — только
                 # после подтверждённого восстановления канала. При ошибках
                 # обязательства остаются в ledger (watchdog/emergency).
-                if not cleanup.get("ok", False):
+                if not cleanup.get("ok", False) \
+                        or not cleanup.get("drained", True):
                     logger.error(
                         "quiz cleanup incomplete session=%s stats=%s — "
                         "stopping session, obligations kept in ledger",
                         rt.session_id, cleanup)
+                    if not rt.stop_reason:
+                        rt.stop_reason = "safety_abort"
                     await self._set_state(rt, "failed")
                     break
                 # Intermission (тоже прерываемая паузой).
@@ -983,6 +1047,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             raise
         except Exception:
             logger.exception("quiz session failed %s", rt.session_id)
+            if not rt.stop_reason:
+                rt.stop_reason = "runtime_failure"
             try:
                 await self._set_state(rt, "failed")
                 await self._cleanup_round(rt, publish_result=False)
@@ -1124,6 +1190,20 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             deadline_monotonic=est_mono + duration,
             last_reminder_at=est_opened)
         rt.opening = rnd
+        # Pause/cancel во время подготовки: прерываем до публикации.
+        if rt.stop_event.is_set() or rt.state == "paused" or rnd.closed:
+            rt.opening = None
+            rt.pending_answers.clear()
+            await quiz_time_store.update_round(
+                round_id, state="cancelled", closed_at=datetime.now(UTC))
+            try:
+                await rule.delete(reason="Quiz Time interrupted pre-publish")
+            except Exception:
+                pass
+            await quiz_time_store.update_automod_state(state_id,
+                                                       status="deleted")
+            await self._cleanup_round(rt, publish_result=False)
+            raise RuntimeError("interrupted")
         try:
             msg = await channel.send(
                 view=_question_view(question, seq, total_questions,
@@ -1135,10 +1215,23 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             # Fail closed: вопрос не опубликован — правило и slowmode
             # снимаем, раунд аннулируем, состояние остаётся preparing.
             rt.opening = None
+            rt.pending_answers.clear()
             await quiz_time_store.update_round(
                 round_id, state="cancelled", closed_at=datetime.now(UTC))
             await self._cleanup_round(rt, publish_result=False)
             raise
+        # Cancel/pause мог прийти пока send() был в полёте.
+        if rnd.closed or rt.stop_event.is_set() or rt.state == "paused":
+            rt.opening = None
+            rt.pending_answers.clear()
+            try:
+                await msg.delete()
+            except Exception:
+                pass
+            await quiz_time_store.update_round(
+                round_id, state="cancelled", closed_at=datetime.now(UTC))
+            await self._cleanup_round(rt, publish_result=False)
+            raise RuntimeError("interrupted")
         # Публикация подтверждена. Синхронный блок без await: listener не
         # может вклиниться между send и установку rt.current.
         opened = time.time()
@@ -1150,6 +1243,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         rnd.deadline_monotonic = opened_mono + duration
         rnd.question_message = msg
         rnd.published = True
+        try:
+            rnd.published_at = msg.created_at.timestamp()
+        except Exception:
+            rnd.published_at = opened
         rt.current = rnd
         rt.opening = None
         # Фиксируем открытие в БД — после этого record_answer принимает
@@ -1158,18 +1255,39 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             round_id, state="question_open", opened_at=datetime.now(UTC),
             deadline_at=datetime.fromtimestamp(deadline, tz=UTC))
         rnd.db_open = True
+        # Синхронизируем отображаемый дедлайн карточки с фактическим
+        # (оценка est_deadline заменяется точным publish+duration).
+        try:
+            await msg.edit(view=_question_view(
+                question, seq, total_questions, duration, deadline,
+                media_names, media_items=media_items))
+        except Exception:
+            logger.debug("quiz deadline view sync failed round=%s",
+                         round_id)
         # Публикация успешна — фиксируем показ и открываем вопрос.
         await quiz_time_store.mark_question_shown(
             int(question["id"]), rt.session_id, round_id)
         await self._set_state(rt, "question_open")
         # Drain буфера ответов, пришедших между send и db_open.
+        # Админские ответы никогда не дают публичных уведомлений.
+        publish_floor = 0.0
+        try:
+            publish_floor = msg.created_at.timestamp()
+        except Exception:
+            pass
         buffered = list(rt.pending_answers)
         rt.pending_answers.clear()
-        for user_id, content, source, received in buffered:
+        for user_id, content, source, received, rmono in buffered:
+            # Ответ до фактической публикации (server-side created_at
+            # вопроса) не засчитываем — сообщение могло уйти в Gateway
+            # до того, как Discord сохранил карточку.
+            if publish_floor and received < publish_floor - 1.0:
+                continue
             try:
                 matched = await self._try_record_answer(
-                    rt, rnd, user_id, content, source, received)
-                if matched:
+                    rt, rnd, user_id, content, source, received,
+                    received_monotonic=rmono)
+                if matched and source != "admin":
                     await self._queue_notification(rt, matched)
             except Exception:
                 logger.exception("quiz buffered answer failed")
@@ -1342,6 +1460,33 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 return {"ok": False, "close_error": True,
                         "cleanup_error": True}
 
+    async def _safety_abort(self, rt: Runtime, reason: str) -> None:
+        """Universal abort: закрыть admission, погасить текущий/открывающийся
+        раунд, выполнить cleanup barrier, failed state, без призовых
+        выплат (finalize увидит stop_reason=safety_abort)."""
+        logger.error("quiz safety abort session=%s reason=%s",
+                     rt.session_id, reason)
+        if not rt.stop_reason:
+            rt.stop_reason = "safety_abort"
+        rt.stop_event.set()
+        for rnd in (rt.current, rt.opening):
+            if rnd is not None:
+                rnd.closed = True
+                rnd.published = False
+                rnd.db_open = False
+                rnd.deadline_at = min(rnd.deadline_at, time.time())
+        rt.opening = None
+        rt.pending_answers.clear()
+        try:
+            await self._set_state(rt, "failed")
+        except Exception:
+            pass
+        try:
+            await self._cleanup_round(rt, publish_result=False)
+        except Exception:
+            logger.exception("quiz safety abort cleanup failed")
+        rt.cleanup_ok = False
+
     async def _delete_automod_rule(self, channel: discord.TextChannel | None,
                                    rule_id: int | None) -> str:
         """Удалить AutoMod-правило с подтверждением.
@@ -1464,9 +1609,13 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             return
         if session.get("finalized_at") is not None:
             return
-        if cancelled or rt.state == "failed":
-            # Завершение владельцем vs аварийная отмена: cancelled —
-            # без призовых выплат, только терминальный статус.
+        # stop_reason определяет финализацию: только owner_finish даёт
+        # штатное завершение с призовыми выплатами. safety_abort /
+        # runtime_failure / owner_cancel — без выплат.
+        no_payout = cancelled or rt.state == "failed" or (
+            rt.stop_reason in {"owner_cancel", "safety_abort",
+                               "runtime_failure"})
+        if no_payout:
             await quiz_time_store.finalize_session_state(
                 rt.session_id, cancelled=True)
             return
@@ -1513,16 +1662,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                    allowed_mentions=discord.AllowedMentions.none())
             except Exception:
                 pass
-        # Player stats — ровно один раз (persistent claim), иначе повторная
-        # финализация задвоит счётчики.
-        if rows and await quiz_time_store.claim_session_stats(rt.session_id):
-            for r in rows:
-                await quiz_time_store.upsert_player_stats(
-                    rt.guild_id, int(r["user_id"]),
-                    delta_score=int(r["total_score"]),
-                    correct=int(r["correct_count"]),
-                    elapsed_ms=int(r.get("total_time_ms") or 0),
-                    is_first_correct=False)
+        # Player stats — атомарно для всей сессии (claim + upsert'ы в
+        # одной транзакции), иначе повторная финализация задвоит счётчики.
+        if rows:
+            await quiz_time_store.apply_session_stats(
+                rt.session_id, rt.guild_id, rows)
         # Терминальный переход + finalized_at — в одном атомарном UPDATE.
         await quiz_time_store.finalize_session_state(
             rt.session_id, cancelled=False)
@@ -1551,7 +1695,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             content = getattr(action, "content", "") or ""
             matched = await self._try_record_answer(
                 rt, rnd, int(action.user_id), content,
-                source="automod", received_at=time.time())
+                source="automod", received_at=time.time(),
+                received_monotonic=time.monotonic())
             if matched:
                 await self._queue_notification(rt, matched)
         except Exception:
@@ -1581,7 +1726,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 return
             await self._try_record_answer(
                 rt, rnd, member.id, message.content,
-                source="admin", received_at=time.time())
+                source="admin", received_at=time.time(),
+                received_monotonic=time.monotonic())
             # No public notification for admins.
         except Exception:
             logger.exception("quiz on_message failed")
@@ -1615,7 +1761,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         parent_id = getattr(channel, "parent_id", None)
         rule_id = rnd.automod_rule_id
         if not rule_id:
-            rt.stop_event.set()
+            await self._safety_abort(rt, "no_automod_rule_id")
             return
         try:
             async with self._automod_lock:
@@ -1623,7 +1769,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         except Exception:
             logger.critical("quiz cannot fetch rule %s for new surface",
                             rule_id)
-            rt.stop_event.set()
+            await self._safety_abort(rt, "rule_fetch_failed")
             return
         exempt = {int(x) for x in (rule.exempt_channel_ids or [])}
         # Thread под уже exempt-родителем покрыт родителем.
@@ -1635,7 +1781,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             logger.critical(
                 "quiz exempt limit reached; cannot isolate new channel %s",
                 channel.id)
-            rt.stop_event.set()
+            await self._safety_abort(rt, "exempt_limit")
             return
         try:
             async with self._automod_lock:
@@ -1645,7 +1791,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         except Exception:
             logger.exception("quiz failed to exempt new channel %s",
                              channel.id)
-            rt.stop_event.set()
+            await self._safety_abort(rt, "exempt_edit_failed")
 
     @commands.Cog.listener()
     async def on_guild_channel_create(self, channel) -> None:
@@ -1667,27 +1813,36 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
     async def _try_record_answer(self, rt: Runtime, rnd: RuntimeRound,
                                  user_id: int, content: str,
-                                 source: str, received_at: float
+                                 source: str, received_at: float,
+                                 received_monotonic: float | None = None
                                  ) -> dict[str, Any] | None:
         rt.inflight_answers += 1
         try:
             # Граница публикации: до db_open ответы только буферизуем —
             # начисление до фактической публикации/открытия в БД запрещено.
+            # Сохраняем wall-clock и monotonic метки момента события.
             if not rnd.db_open and not rnd.closed:
                 rt.pending_answers.append(
-                    (user_id, content, source, received_at))
+                    (user_id, content, source, received_at,
+                     received_monotonic if received_monotonic is not None
+                     else time.monotonic()))
                 return None
             return await self._settle_answer(
-                rt, rnd, user_id, content, source, received_at)
+                rt, rnd, user_id, content, source, received_at,
+                received_monotonic)
         finally:
             rt.inflight_answers = max(0, rt.inflight_answers - 1)
 
     async def _settle_answer(self, rt: Runtime, rnd: RuntimeRound,
                              user_id: int, content: str,
-                             source: str, received_at: float
+                             source: str, received_at: float,
+                             received_monotonic: float | None = None
                              ) -> dict[str, Any] | None:
-        # Round fencing: не принимаем события после закрытия/дедлайна.
+        # Round fencing: не принимаем события после закрытия/дедлайна
+        # и до фактической публикации карточки.
         if rnd.closed or time.time() > rnd.deadline_at:
+            return None
+        if rnd.published_at and received_at < rnd.published_at - 1.0:
             return None
         question = rnd.question
         accepted = list(question.get("right_answers") or [])
@@ -1701,11 +1856,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             pats = rnd.answer_patterns.get(matched) or []
             if not qm_automod.content_matches_any(content, pats):
                 return None
-        # Monotonic clock для длительности процесса; received_at —
-        # время поступления события для проверки своевременности.
-        elapsed_ms = max(0, int((time.monotonic() - rnd.opened_monotonic)
-                                * 1000)) if rnd.opened_monotonic else \
-            max(0, int((received_at - rnd.opened_at) * 1000))
+        # Monotonic clock по метке момента события (не обработки):
+        # задержка drain/очереди не раздувает elapsed.
+        if received_monotonic is not None and rnd.opened_monotonic:
+            elapsed_ms = max(0, int((received_monotonic
+                                    - rnd.opened_monotonic) * 1000))
+        elif rnd.opened_monotonic:
+            elapsed_ms = max(0, int((time.monotonic()
+                                    - rnd.opened_monotonic) * 1000))
+        else:
+            elapsed_ms = max(0, int((received_at - rnd.opened_at) * 1000))
         duration_ms = int((rnd.deadline_monotonic - rnd.opened_monotonic)
                           * 1000) if rnd.deadline_monotonic else \
             int((rnd.deadline_at - rnd.opened_at) * 1000)
@@ -1724,11 +1884,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             channel = await self._channel(rt.guild_id, rt.channel_id)
             if channel is not None and time.time() <= rnd.deadline_at:
                 mgr = qm_restrictions.RestrictionManager(channel)
-                await mgr.apply(
+                res = await mgr.apply(
                     guild_id=rt.guild_id, user_id=user_id,
                     session_id=rt.session_id, round_id=rnd.round_id,
                     release_after=datetime.fromtimestamp(
                         rnd.deadline_at, tz=UTC))
+                if not res.get("ok"):
+                    # Не игнорируем: ledger-запись (если создана) остаётся
+                    # obligation для watchdog; до применения mute — нет.
+                    logger.warning(
+                        "quiz restriction apply incomplete user=%s "
+                        "round=%s result=%s", user_id, rnd.round_id, res)
                 # Если mute применился уже после дедлайна (cleanup успел
                 # раньше) — снимаем сразу, не дожидаясь watchdog.
                 if time.time() > rnd.deadline_at:
@@ -1741,6 +1907,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
     async def _queue_notification(self, rt: Runtime,
                                   info: dict[str, Any]) -> None:
+        # Административные ответы — скрытое начисление, без публичных
+        # сообщений/реакций ни при каких обстоятельствах.
+        if info.get("source") == "admin":
+            return
         name = "🛡" if info.get("source") == "admin" else "⚡"
         rt.notify_buffer.append(
             f"{name} <@{info['user_id']}> угадал! **+{info['score']} очков**")
@@ -1784,6 +1954,19 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 await quiz_time_store.update_session(
                     str(s["id"]), state="cancelled",
                     finished_at=datetime.now(UTC))
+            # Незавершённая финализация: finished без finalized_at —
+            # доводим идемпотентно (rewards по grant_key, stats атомарно
+            # по stats_applied).
+            for s in await quiz_time_store.sessions_needing_finalize():
+                logger.warning(
+                    "quiz recovery: unfinished finalization %s",
+                    s["id"])
+                rt = Runtime(
+                    session_id=str(s["id"]),
+                    guild_id=int(s["guild_id"]),
+                    channel_id=int(s["channel_id"]),
+                    state=str(s.get("state") or "finished"))
+                await self._finalize_session(rt, cancelled=False)
         except Exception:
             logger.exception("quiz recovery failed")
 
@@ -1871,9 +2054,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 async with self._automod_lock:
                     try:
                         states = await quiz_time_store.active_automod_states()
+                        creating = await quiz_time_store.creating_automod_states(
+                            older_than_seconds=0)
                         # Зависшие create-intent'ы: сессия не жива —
                         # помечаем failed (правило при наличии снимет sweep).
-                        for st in await quiz_time_store.creating_automod_states():
+                        for st in creating:
                             sid = str(st.get("session_id") or "")
                             rt = self.runtimes.get(sid)
                             if rt is not None and rt.state in {
@@ -1881,8 +2066,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                     "closing", "cleanup", "intermission",
                                     "paused"}:
                                 continue
-                            await quiz_time_store.update_automod_state(
-                                int(st["id"]), status="failed")
+                            if st.get("created_at") and \
+                                    (datetime.now(UTC) - st["created_at"]
+                                     ).total_seconds() > 600:
+                                await quiz_time_store.update_automod_state(
+                                    int(st["id"]), status="failed")
                         for st in states:
                             sid = str(st.get("session_id") or "")
                             rt = self.runtimes.get(sid)
@@ -1923,7 +2111,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                     and rt.opening.automod_rule_id:
                                 ids.add(int(rt.opening.automod_rule_id))
                             keep.setdefault(rt.guild_id, set()).update(ids)
-                        for st in states:
+                        for st in states + creating:
                             sid = str(st.get("session_id") or "")
                             rt = self.runtimes.get(sid)
                             if rt is not None and rt.state in {
@@ -1933,8 +2121,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                 keep.setdefault(
                                     int(st["guild_id"]), set()).add(
                                         int(st["rule_id"]))
+                        # Guilds со stale creating-строками без runtime
+                        # тоже попадают в sweep — create intent без
+                        # сохранённого rule_id после рестарта.
                         guild_ids = set(keep) | {
-                            int(s["guild_id"]) for s in states}
+                            int(s["guild_id"]) for s in states + creating}
                         bot_id = getattr(
                             getattr(self.bot, "user", None), "id", None)
                         for gid in guild_ids:
@@ -1973,6 +2164,39 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                         rule.id)
                     except Exception:
                         logger.exception("quiz automod reconcile failed")
+                # Slowmode recovery: незавершённые обязательства по ВСЕМ
+                # сессиям независимо от terminal state. Изменения
+                # модераторов не перезаписываем.
+                try:
+                    for s in await quiz_time_store.sessions_with_slowmode_original():
+                        orig = s.get("slowmode_original")
+                        if orig is None:
+                            continue
+                        ch = await self._channel(int(s["guild_id"]),
+                                                 int(s["channel_id"]))
+                        if ch is None:
+                            continue
+                        cur = int(getattr(ch, "slowmode_delay", 0) or 0)
+                        if cur == int(orig):
+                            # Уже восстановлено — просто закрываем флаг.
+                            await quiz_time_store.update_session(
+                                str(s["id"]), slowmode_original=None)
+                        elif cur == 0:
+                            if await qm_restrictions.restore_slowmode(
+                                    ch, int(orig)):
+                                await quiz_time_store.update_session(
+                                    str(s["id"]), slowmode_original=None)
+                        else:
+                            # slowmode изменён модератором — не трогаем,
+                            # обязательство закрываем с warning.
+                            logger.warning(
+                                "quiz slowmode conflict session=%s "
+                                "current=%s original=%s",
+                                s["id"], cur, orig)
+                            await quiz_time_store.update_session(
+                                str(s["id"]), slowmode_original=None)
+                except Exception:
+                    logger.exception("quiz slowmode watchdog failed")
             except asyncio.CancelledError:
                 raise
             except Exception:

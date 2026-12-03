@@ -9,8 +9,10 @@ from unittest.mock import AsyncMock
 import discord
 import pytest
 
+from cogs.quiz_time import QuizTimeCog, Runtime
 from services.quiz_time import engine as qm_engine
 from services.quiz_time import restrictions as qm_restrictions
+from storage.quiz_time_store import quiz_time_store
 
 # ---------------------------------------------------------------- fakes
 
@@ -258,3 +260,65 @@ def test_answer_matches_rejects_negation_and_enumeration():
                                     acc2) is None
     assert qm_engine.answer_matches("Санкт-Петербург", acc2) == \
         "Санкт-Петербург"
+
+
+def _fake_bot():
+    return SimpleNamespace(
+        get_guild=lambda gid: None,
+        fetch_guild=AsyncMock(side_effect=RuntimeError("no guild")))
+
+
+# ------------------------------------------------- admin notification leak
+
+@pytest.mark.asyncio
+async def test_admin_answer_never_public_notification():
+    """_queue_notification отсекает source=admin на входе — ни buffer,
+    ни task, ни публичных сообщений."""
+    cog = QuizTimeCog(bot=_fake_bot())
+    rt = Runtime(session_id="s" * 32, guild_id=1, channel_id=2)
+    await cog._queue_notification(
+        rt, {"user_id": 1, "score": 500, "source": "admin",
+             "elapsed_ms": 100})
+    assert rt.notify_buffer == []
+    assert rt.notify_task is None
+
+
+# ------------------------------------------------- finalize no-payout
+
+@pytest.mark.asyncio
+async def test_finalize_safety_abort_no_payouts(monkeypatch):
+    """stop_reason=safety_abort → cancelled-финализация без rewards."""
+    sid = "a" * 32
+    rt = Runtime(session_id=sid, guild_id=1, channel_id=2,
+                 stop_reason="safety_abort")
+    session = {"id": sid, "state": "finished", "finalized_at": None,
+               "prize_pool": 300, "config": {}}
+    monkeypatch.setattr(quiz_time_store, "get_session",
+                        AsyncMock(return_value=session))
+    fin = AsyncMock(return_value=True)
+    rew = AsyncMock()
+    monkeypatch.setattr(quiz_time_store, "finalize_session_state", fin)
+    monkeypatch.setattr(quiz_time_store, "record_reward", rew)
+    monkeypatch.setattr(quiz_time_store, "session_scores",
+                        AsyncMock(return_value=[{"user_id": 5}]))
+    await QuizTimeCog(bot=_fake_bot())._finalize_session(rt, cancelled=False)
+    fin.assert_awaited_once_with(sid, cancelled=True)
+    rew.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_finalize_owner_finish_pays(monkeypatch):
+    """owner_finish → обычная финализация с rewards и finished."""
+    sid = "b" * 32
+    rt = Runtime(session_id=sid, guild_id=1, channel_id=2,
+                 stop_reason="owner_finish")
+    session = {"id": sid, "state": "finished", "finalized_at": None,
+               "prize_pool": 0, "config": {}}
+    monkeypatch.setattr(quiz_time_store, "get_session",
+                        AsyncMock(return_value=session))
+    fin = AsyncMock(return_value=True)
+    monkeypatch.setattr(quiz_time_store, "finalize_session_state", fin)
+    monkeypatch.setattr(quiz_time_store, "session_scores",
+                        AsyncMock(return_value=[]))
+    await QuizTimeCog(bot=_fake_bot())._finalize_session(rt, cancelled=False)
+    fin.assert_awaited_once_with(sid, cancelled=False)

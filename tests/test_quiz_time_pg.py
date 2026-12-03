@@ -316,3 +316,38 @@ async def test_settlement_close_serialization(store):
     assert await store.answers_for_round(rid) == []
     row = await store.get_round(rid)
     assert row["state"] == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_finalize_stats_atomic_and_idempotent(store):
+    """apply_session_stats: claim+upsert атомарны, повтор — False,
+    sessions_needing_finalize находит finished без finalized_at."""
+    sid = str(uuid4())
+    await store.create_session(
+        session_id=sid, guild_id=5, channel_id=50, owner_id=95,
+        config={}, pack_ids=[], topic_filter=[],
+        question_count=1, prize_pool=0)
+    rows = [{"user_id": 5001, "total_score": 300, "correct_count": 1,
+             "total_time_ms": 5000, "fastest_ms": 5000},
+            {"user_id": 5002, "total_score": 200, "correct_count": 1,
+             "total_time_ms": 9000, "fastest_ms": 9000}]
+    assert await store.apply_session_stats(sid, 5, rows) is True
+    # Повторное применение — False, счётчики не задваиваются.
+    assert await store.apply_session_stats(sid, 5, rows) is False
+    st = await store.player_stats(5, 5001)
+    assert st["total_score"] == 300 and st["sessions_played"] == 1
+
+    # finished без finalized_at → sessions_needing_finalize.
+    await store.finalize_session_state(sid, cancelled=False)
+    # finalized_at уже установлен — не должен попасть в список.
+    assert all(str(s["id"]) != sid
+               for s in await store.sessions_needing_finalize())
+    # Отдельная finished-сессия без finalized_at — попадает.
+    sid2 = str(uuid4())
+    await store.create_session(
+        session_id=sid2, guild_id=5, channel_id=50, owner_id=95,
+        config={}, pack_ids=[], topic_filter=[],
+        question_count=1, prize_pool=0)
+    await store.update_session(sid2, state="finished")
+    assert any(str(s["id"]) == sid2
+               for s in await store.sessions_needing_finalize())

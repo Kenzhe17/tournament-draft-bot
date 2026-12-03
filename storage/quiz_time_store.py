@@ -794,6 +794,77 @@ class QuizTimeStore:
                 1 if is_first_correct else 0, elapsed_ms,
             )
 
+    async def apply_session_stats(self, session_id: str, guild_id: int,
+                                  rows: list[dict[str, Any]]) -> bool:
+        """Атомарно применить player stats всей сессии.
+
+        Claim stats_applied + все upsert'ы — одна транзакция: падение
+        между игроками откатывает всё, stats_applied не выставляется
+        до фактического применения. False — уже применено ранее.
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            async with conn.transaction():
+                claimed = await conn.fetchrow(
+                    """
+                    UPDATE quiz_sessions
+                    SET stats_applied=TRUE, updated_at=now()
+                    WHERE id=$1::uuid AND stats_applied=FALSE
+                    RETURNING id
+                    """,
+                    session_id)
+                if claimed is None:
+                    return False
+                for r in rows:
+                    await conn.execute(
+                        """
+                        INSERT INTO quiz_player_stats
+                            (guild_id, user_id, total_score, correct_count,
+                             total_time_ms, sessions_played,
+                             first_correct_count, fastest_ms, updated_at)
+                        VALUES ($1,$2,$3,$4,$5,1,0,$6,now())
+                        ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                            total_score = quiz_player_stats.total_score
+                                + EXCLUDED.total_score,
+                            correct_count = quiz_player_stats.correct_count
+                                + EXCLUDED.correct_count,
+                            total_time_ms = quiz_player_stats.total_time_ms
+                                + EXCLUDED.total_time_ms,
+                            sessions_played = quiz_player_stats.sessions_played
+                                + 1,
+                            fastest_ms = CASE
+                                WHEN quiz_player_stats.fastest_ms IS NULL
+                                    THEN EXCLUDED.fastest_ms
+                                WHEN EXCLUDED.fastest_ms IS NULL
+                                    THEN quiz_player_stats.fastest_ms
+                                ELSE LEAST(quiz_player_stats.fastest_ms,
+                                           EXCLUDED.fastest_ms)
+                            END,
+                            updated_at = now()
+                        """,
+                        guild_id, int(r["user_id"]),
+                        int(r["total_score"]), int(r["correct_count"]),
+                        int(r.get("total_time_ms") or 0),
+                        int(r.get("fastest_ms") or 0) or None,
+                    )
+                return True
+
+    async def sessions_needing_finalize(self) -> list[dict[str, Any]]:
+        """finished-сессии без finalized_at — кандидаты на доведение
+        финализации после рестарта (rewards идемпотентны по grant_key,
+        stats — по stats_applied)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT * FROM quiz_sessions
+                WHERE state='finished' AND finalized_at IS NULL
+                ORDER BY finished_at
+                """)
+            return [dict(r) for r in rows]
+
     # ------------------------------------------------ restrictions ledger
 
     async def add_restriction(self, *, guild_id: int, channel_id: int,
