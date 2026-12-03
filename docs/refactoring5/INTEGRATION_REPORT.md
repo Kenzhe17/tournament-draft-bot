@@ -9,7 +9,7 @@
 | База | `integration/experience4` | `c24e69f8` | Phase A+B complete, CI 4/4 |
 | S09 visual foundation | `feat/exp4-09-visual-identity` | `e7c69c83` (PR #84 draft → experience4) | merged |
 | S10 cleanup | `feat/refactoring5-10-cleanup` | `b1b7e257` | merged |
-| **Интеграция** | `integration/social-experience5` | `c5f3be52` | draft PR #87 → experience4 |
+| **Интеграция** | `integration/social-experience5` | branch tip (code HEAD `c5f3be52`) | draft PR #87 → experience4 |
 
 Production `feat/classic-riz3-cv2` @ `b3d968d8` — НЕ тронута.
 
