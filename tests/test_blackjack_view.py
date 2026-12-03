@@ -1,4 +1,4 @@
-"""BLACKJACK 2.0 — тесты CV2-view: payload, dispatch, ownership, stale-кнопки.
+"""BLACKJACK 3.0 — тесты CV2-view: payload, dispatch, ownership, stale-кнопки.
 
 Заменяет legacy tests/test_blackjack.py (старый free-play движок удалён).
 """
@@ -102,9 +102,11 @@ class BuildViewTests(unittest.TestCase):
 
     def test_done_round_shows_result_and_replay_buttons(self):
         stored = _stored(phase="done", outcome=OUT_WIN, stake=500)
-        view, _file = bv.build_game_view(stored)
+        # credited_payout — фактическая ledger-сумма (win: 2×500=1000)
+        view, _file = bv.build_game_view(stored, credited_payout=1000)
         text = _texts(view)
         self.assertIn("Выплата", text)
+        self.assertIn("начислено на баланс", text)
         self.assertIn("Изменение", text)
         self.assertIn("Сыграть ещё", text)
         self.assertIn("Изменить ставку", text)
@@ -113,6 +115,15 @@ class BuildViewTests(unittest.TestCase):
                for c in getattr(row, "children", [])]
         self.assertIn(f"bj2:again:{stored.round_id}:v{stored.version}", ids)
         self.assertIn(f"bj2:close:{stored.round_id}:v{stored.version}", ids)
+
+    def test_done_round_unconfirmed_payout_not_presented_as_credited(self):
+        """Без ledger-подтверждения вычисленная выплата не выдаётся
+        за начисленную."""
+        stored = _stored(phase="done", outcome=OUT_WIN, stake=500)
+        view, _file = bv.build_game_view(stored, credited_payout=None)
+        text = _texts(view)
+        self.assertIn("не подтверждена", text)
+        self.assertNotIn("начислено на баланс", text)
 
     def test_hidden_dealer_card(self):
         stored = _stored()

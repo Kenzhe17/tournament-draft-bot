@@ -1,4 +1,4 @@
-"""BLACKJACK 2.0 — точка входа /games blackjack и оркестрация.
+"""BLACKJACK 3.0 — точка входа /games blackjack и оркестрация.
 
 Публичный контракт (совместимость с Dockerfile smoke-import и
 cogs/tournament.py): ``start_blackjack(interaction)``.
@@ -171,6 +171,25 @@ async def show_bet_menu(
         allowed_mentions=discord.AllowedMentions.none())
 
 
+async def _credited_payout(stored) -> int | None:
+    """Фактическая ledger-выплата завершённой раздачи со ставкой.
+
+    Возвращает сумму из blackjack_ledger (op='payout'), а не
+    вычисленную по правилам — UI показывает только подтверждённое
+    начисление. None для активной/бесплатной раздачи или если
+    ledger-запись отсутствует (аномалия → UI пометит как
+    неподтверждённую)."""
+    if stored.stake <= 0 or stored.status != "settled":
+        return None
+    try:
+        return await blackjack_store.get_ledger_amount(
+            stored.round_id, "payout")
+    except Exception:
+        logger.info("blackjack ledger payout read failed %s",
+                    stored.round_id, exc_info=True)
+        return None
+
+
 async def deal_round(
     interaction: discord.Interaction,
     *,
@@ -256,6 +275,9 @@ async def deal_round(
     if stored is None:
         await _fail("Ошибка состояния раздачи.")
         return
+    # Фактическая ledger-выплата для отображения «начислено на баланс»;
+    # для активной/бесплатной раздачи ledger 'payout' ещё нет.
+    credited = await _credited_payout(stored)
     if not created:
         # идемпотентный повтор подтверждения
         if stored.message_id is not None:
@@ -272,7 +294,7 @@ async def deal_round(
         # delivery_state pending/failed → повторная попытка доставки
         logger.info("blackjack op replay: redelivering %s", round_id)
 
-    view, png = build_game_view(stored)
+    view, png = build_game_view(stored, credited_payout=credited)
 
     # ---------- атомарная доставка ----------
     # CAS-захват права на отправку: только один обработчик (в т.ч.
@@ -567,7 +589,8 @@ async def sync_round_card(client: discord.Client, round_id: str) -> bool:
             if channel is None:
                 channel = await client.fetch_channel(fresh.channel_id)
             msg = await channel.fetch_message(fresh.message_id)
-            view, png = build_game_view(fresh)
+            credited = await _credited_payout(fresh)
+            view, png = build_game_view(fresh, credited_payout=credited)
             kwargs = {"view": view,
                       "allowed_mentions": discord.AllowedMentions.none()}
             if png is not None:
@@ -614,7 +637,8 @@ async def render_round_card(
             await blackjack_store.finish_card_render(
                 stored.round_id, render_op, False)
             return False
-        view, f = build_game_view(fresh)
+        credited = await _credited_payout(fresh)
+        view, f = build_game_view(fresh, credited_payout=credited)
         kwargs = {"view": view,
                   "allowed_mentions": discord.AllowedMentions.none()}
         if f is not None:

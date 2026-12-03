@@ -62,6 +62,7 @@ DELETE_TABLES = [
     "betting_stats",
     "bonus_cooldowns",
     "whoami_cooldowns",
+    "whoami_history",
     "minigame_stats",
     "minigame_sessions",
     "banner_voice_daily",

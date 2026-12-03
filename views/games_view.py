@@ -1,8 +1,14 @@
-"""Enhanced view for mini-games menu with categories and game cards."""
-from config import GAMES_CHANNEL_ID, replace_emojis, get_emoji
+"""Entertainment Hub 3.0 — меню развлечений + legacy category views.
+
+Главный экран (/games list) — плоский hub: Blackjack, Whoami 2.0,
+внезапные события. Category/GameSelect views сохранены для
+совместимости карточек игр (blackjack game card, denial для
+скрытых/удалённых игр).
+"""
+from config import GAMES_CHANNEL_ID, replace_emojis
 
 import discord
-from utils.design import compose
+from utils.design import compose, colors, rz_em, emoji_component
 from discord.ui import Button, View, Select
 from typing import Optional
 
@@ -28,14 +34,157 @@ def _visible_games(category: str) -> list:
     return [g for g in get_games_by_category(category) if _launchable(g)]
 
 
+# ------------------------------------------------------------------
+# Entertainment Hub 3.0 — плоское меню: Blackjack, Whoami, события.
+# Скрытые/удалённые мини-игры в навигацию не возвращаются; их
+# legacy-вызовы отклоняются ephemeral-сообщением (GameSelect ниже
+# и _launchable-фильтр категорий).
+# ------------------------------------------------------------------
+
+def entertainment_items() -> list[tuple[str, str, str]]:
+    """Публичные разделы Entertainment Hub: (key, title, desc)."""
+    return [
+        ("blackjack", "Blackjack 3.0",
+         "Карточная игра против дилера. Ставки на монеты или "
+         "бесплатно, победа и блэкджек — выплата 2×."),
+        ("whoami", "Whoami 2.0",
+         "Узнай, кто ты на самом деле: 2500 ответов, 6 редкостей, "
+         "анти-повтор. Команда `/whoami`, кулдаун 3 часа."),
+        ("events", "Внезапные события",
+         "Случайные события появляются в чате: быстрые клики, "
+         "загадки, кубики, розыгрыши и вопросы. Призы — монеты, "
+         "опыт, репутация и предметы."),
+    ]
+
+
+def main_embed(user, balance: int) -> discord.Embed:
+    """Главная карточка Entertainment Hub."""
+    lines = [f" {user.mention}\n"]
+    for _key, title, desc in entertainment_items():
+        lines.append(f"**{title}** — {desc}")
+        lines.append("")
+    lines.append(
+        f"Ваш баланс: **{balance:,}** {rz_em('coin')}\n"
+        "-# Выберите раздел ниже. Скрытые и удалённые мини-игры "
+        "недоступны.")
+    embed = discord.Embed(
+        title="РАЗВЛЕЧЕНИЯ | Главное меню",
+        description="\n".join(lines),
+        color=discord.Color(colors.NEUTRAL),
+    )
+    embed.set_thumbnail(url=user.display_avatar.url)
+    return embed
+
+
+def events_info_embed() -> discord.Embed:
+    """Доступная информация о спонтанных событиях (без секретов)."""
+    from services.event_games import GAME_DEFS
+
+    titles = " · ".join(d["title"] for d in GAME_DEFS.values())
+    embed = discord.Embed(
+        title="Внезапные события",
+        description=(
+            "В чате периодически появляются **внезапные события** — "
+            "ограниченные по времени испытания с призами.\n\n"
+            "**Как это работает:**\n"
+            "• Событие приходит само — следите за сообщениями в чате.\n"
+            "• Участвуйте кнопками, модалками или ответами в чат — "
+            "правила указаны в карточке события.\n"
+            "• Во время чат-событий может включаться slowmode "
+            "5 секунд.\n"
+            "• Число попыток не ограничено там, где это указано.\n"
+            "• Победитель и награда объявляются отдельным "
+            "сообщением.\n\n"
+            f"**Типы событий ({len(GAME_DEFS)}):** {titles}\n\n"
+            "Призы: монеты, опыт, репутация и предметы — размеры "
+            "указаны в карточке каждого события."),
+        color=discord.Color(colors.SOCIAL),
+    )
+    return embed
+
+
+async def _hub_ephemeral(interaction: discord.Interaction,
+                         **kwargs) -> None:
+    kwargs.setdefault("ephemeral", True)
+    kwargs.setdefault("allowed_mentions", discord.AllowedMentions.none())
+    await interaction.response.send_message(**kwargs)
+
+
+async def _deny_wrong_guild(interaction: discord.Interaction) -> None:
+    """Ephemeral-отказ, если interaction пришёл из другого guild."""
+    await _hub_ephemeral(
+        interaction,
+        content="Это меню недоступно на этом сервере.")
+
+
+class _HubButton(discord.ui.Button):
+    """Кнопка Entertainment Hub с проверкой владельца меню."""
+
+    def __init__(self, label: str, style, custom_id: str,
+                 user_id: int, guild_id: int, emoji: str | None = None):
+        super().__init__(label=label, style=style, custom_id=custom_id,
+                         emoji=emoji_component(emoji) if emoji else None)
+        self.user_id = user_id
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction):
+        if interaction.guild_id != self.guild_id:
+            await _deny_wrong_guild(interaction)
+            return False
+        if interaction.user.id != self.user_id:
+            await _hub_ephemeral(
+                interaction,
+                content=replace_emojis(
+                    "• Это меню вызвал другой игрок. Введите `/games` "
+                    "для открытия своего меню!"))
+            return False
+        return True
+
+
+class HubBlackjackButton(_HubButton):
+    def __init__(self, user_id: int, guild_id: int):
+        super().__init__("Blackjack 3.0", discord.ButtonStyle.primary,
+                         "hub_blackjack", user_id, guild_id,
+                         emoji="rz_controller")
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        from games.blackjack import start_blackjack
+        await start_blackjack(interaction)
+
+
+class HubWhoamiButton(_HubButton):
+    def __init__(self, user_id: int, guild_id: int):
+        super().__init__("Whoami 2.0", discord.ButtonStyle.success,
+                         "hub_whoami", user_id, guild_id,
+                         emoji="rz_profile")
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        # Тот же flow, что и /whoami: публичная CV2-карточка,
+        # кулдаун и anti-repeat — в services.whoami.
+        from services.whoami import run_whoami
+        await run_whoami(interaction)
+
+
+class HubEventsButton(_HubButton):
+    def __init__(self, user_id: int, guild_id: int):
+        super().__init__("Внезапные события", discord.ButtonStyle.secondary,
+                         "hub_events", user_id, guild_id,
+                         emoji="rz_bell")
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        await _hub_ephemeral(interaction, embed=events_info_embed())
+
+
 class GamesMainView(View):
-    """Main view for mini-games menu with user balance."""
+    """Главное меню Entertainment Hub: Blackjack, Whoami, события."""
 
     def __init__(self, user_id: int, guild_id: int):
         super().__init__(timeout=180)  # 3 минуты
         self.user_id = user_id
         self.guild_id = guild_id
-        self.add_item(GameCategorySelect(user_id, guild_id))
+        self.add_item(HubBlackjackButton(user_id, guild_id))
+        self.add_item(HubWhoamiButton(user_id, guild_id))
+        self.add_item(HubEventsButton(user_id, guild_id))
 
     async def get_balance(self) -> int:
         """Получить баланс пользователя."""
@@ -43,11 +192,15 @@ class GamesMainView(View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Проверка: только пользователь который вызвал /games может нажимать."""
+        if interaction.guild_id != self.guild_id:
+            await _deny_wrong_guild(interaction)
+            return False
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message(
-                replace_emojis("• Это меню вызвал другой игрок. Введите `/games` для открытия своего меню!"),
-                ephemeral=True
-            )
+            await _hub_ephemeral(
+                interaction,
+                content=replace_emojis(
+                    "• Это меню вызвал другой игрок. Введите `/games` "
+                    "для открытия своего меню!"))
             return False
         return True
 
@@ -110,7 +263,7 @@ class GameCategorySelect(Select):
         embed = discord.Embed(
             title=f" {category_info['name'].upper()} | Страница {page} из {total_pages}",
             description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {page} из {total_pages}\n Игр в категории: {len(games)}\n\n**Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
-            color=discord.Color.from_rgb(69, 69, 69)
+            color=discord.Color(colors.NEUTRAL)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
@@ -138,6 +291,9 @@ class GamesCategoryView(View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Проверка: только пользователь который вызвал /games может нажимать."""
+        if interaction.guild_id != self.guild_id:
+            await _deny_wrong_guild(interaction)
+            return False
         if interaction.user.id != self.user_id:
             await interaction.response.send_message(
                 replace_emojis("• Это меню вызвал другой игрок. Введите `/games` для открытия своего меню!"),
@@ -207,8 +363,8 @@ class GameSelect(Select):
                 f" Режим: ставки {game.min_bet:,}–{game.max_bet:,} или бесплатно\n"
                 f" Категория: {category_info['name']}\n"
                 f" Выплата: победа/блэкджек 2×, ничья у дилера, оба BJ — возврат\n"
-                f" Мин. ставка: {game.min_bet} {get_emoji('money')}\n"
-                f" Макс. ставка: {game.max_bet:,} {get_emoji('money')}\n"
+                f" Мин. ставка: {game.min_bet} {rz_em('coin')}\n"
+                f" Макс. ставка: {game.max_bet:,} {rz_em('coin')}\n"
             )
         else:
             game_details = (
@@ -216,14 +372,14 @@ class GameSelect(Select):
                 f" Команда: `/{game.command} bet:100`\n"
                 f" Категория: {category_info['name']}\n"
                 f" Множитель: {game.multiplier}x\n"
-                f" Мин. ставка: {game.min_bet} {get_emoji('money')}\n"
-                f" Макс. ставка: {game.max_bet:,} {get_emoji('money')}\n"
+                f" Мин. ставка: {game.min_bet} {rz_em('coin')}\n"
+                f" Макс. ставка: {game.max_bet:,} {rz_em('coin')}\n"
             )
 
         embed = discord.Embed(
             title=f" {game.name.upper()} | Игровой режим",
             description=f" {game.short_description}\n\n**Информация об игре:**\n{game_details} Статус: {status_text}\n\n**Правила и особенности:**\n {game.how_to_play}\n\nНажмите кнопку ниже для запуска игры или вернитесь в меню",
-            color=discord.Color.from_rgb(69, 69, 69)
+            color=discord.Color(colors.NEUTRAL)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
@@ -250,6 +406,9 @@ class GameCardView(View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Проверка: только пользователь который вызвал /games может нажимать."""
+        if interaction.guild_id != self.guild_id:
+            await _deny_wrong_guild(interaction)
+            return False
         if interaction.user.id != self.user_id:
             await interaction.response.send_message(
                 replace_emojis("• Это меню вызвал другой игрок. Введите `/games` для открытия своего меню!"),
@@ -297,7 +456,7 @@ class PlayButton(Button):
             embed = discord.Embed(
                 title=f"{self.game.name}",
                 description=guide_text,
-                color=discord.Color.from_rgb(218, 165, 32)  # goldenrod
+                color=discord.Color(colors.CHAMPAGNE)
             )
         else:
             command = f"/{self.game.command} bet:100"
@@ -305,7 +464,7 @@ class PlayButton(Button):
             embed = discord.Embed(
                 title=f"Как начать игру {self.game.name}",
                 description=f"Играйте на канале <#{GAMES_CHANNEL_ID}>\n\n**Команда:** `{command}`\n\nСкопируйте команду, замените значение ставки и отправьте её в чат.",
-                color=discord.Color.from_rgb(69, 69, 69)
+                color=discord.Color(colors.NEUTRAL)
             )
 
         await interaction.response.send_message( view=compose(embed), ephemeral=True)
@@ -353,7 +512,7 @@ class BackToCategoryButton(Button):
         embed = discord.Embed(
             title=f" {category_info['name'].upper()} | Страница {page} из {total_pages}",
             description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {page} из {total_pages}\nИгр в категории: {len(games)}\n\n **Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
-            color=discord.Color.from_rgb(69, 69, 69)
+            color=discord.Color(colors.NEUTRAL)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
@@ -381,24 +540,13 @@ class BackToMainMenuButton(Button):
         self.guild_id = guild_id
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Вернуться в главное меню."""
-        # Получить баланс для главного экрана
-        balance = await user_balance_store.get_balance(self.guild_id, self.user_id)
-
-        # Получить список игр по статусу
-        from storage.games_config import get_all_games
-        all_games = get_all_games()
-        ready_games = [g for g in all_games if _launchable(g)]
-
-        embed = discord.Embed(
-            title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nДоступно игр: **{len(ready_games)}**\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-        view = GamesMainView(self.user_id, self.guild_id)
-        await interaction.response.edit_message( view=compose(embed, view))
+        """Вернуться в главное меню Entertainment Hub."""
+        from storage.user_balance_store import user_balance_store
+        balance = await user_balance_store.get_balance(
+            self.guild_id, self.user_id)
+        await interaction.response.edit_message(
+            embed=main_embed(interaction.user, balance),
+            view=GamesMainView(self.user_id, self.guild_id))
 
 
 class BackButton(Button):
@@ -442,7 +590,7 @@ class BackButton(Button):
             embed = discord.Embed(
                 title=f" {category_info['name'].upper()} | Страница {new_page} из {self.total_pages}",
                 description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {new_page} из {self.total_pages}\n Игр в категории: {len(games)}\n\n**Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
-                color=discord.Color.from_rgb(69, 69, 69)
+                color=discord.Color(colors.NEUTRAL)
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
@@ -498,7 +646,7 @@ class ForwardButton(Button):
             embed = discord.Embed(
                 title=f" {category_info['name'].upper()} | Страница {new_page} из {self.total_pages}",
                 description=f" {category_info['description']}\n\n **Информация о категории:**\nСтраница: {new_page} из {self.total_pages}\n Игр в категории: {len(games)}\n\n**Игры на странице:**\n{games_text}\n\nВыберите игру в меню ниже или используйте кнопки пагинации",
-                color=discord.Color.from_rgb(69, 69, 69)
+                color=discord.Color(colors.NEUTRAL)
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
 

@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "cooldown_seconds": 10800,
+  "history_limit": 50,
+  "weight_total": 10000,
+  "rarities": {
+    "common": {
+      "label": "Обычный",
+      "weight": 5000,
+      "probability_percent": 50.0,
+      "count": 1000,
+      "color": "#A8B8D0"
+    },
+    "uncommon": {
+      "label": "Необычный",
+      "weight": 2500,
+      "probability_percent": 25.0,
+      "count": 600,
+      "color": "#AAC6B3"
+    },
+    "rare": {
+      "label": "Редкий",
+      "weight": 1500,
+      "probability_percent": 15.0,
+      "count": 400,
+      "color": "#B9A2DB"
+    },
+    "epic": {
+      "label": "Эпический",
+      "weight": 700,
+      "probability_percent": 7.0,
+      "count": 250,
+      "color": "#D6B2C8"
+    },
+    "legendary": {
+      "label": "Легендарный",
+      "weight": 250,
+      "probability_percent": 2.5,
+      "count": 180,
+      "color": "#D4C19F"
+    },
+    "mythic": {
+      "label": "Мифический",
+      "weight": 50,
+      "probability_percent": 0.5,
+      "count": 70,
+      "color": "#CF9EA8"
+    }
+  },
+  "categories": {
+    "ff": {
+      "label": "Free Fire и турниры",
+      "count": 500
+    },
+    "absurd": {
+      "label": "Абсурдный юмор",
+      "count": 401
+    },
+    "life": {
+      "label": "Повседневная жизнь",
+      "count": 314
+    },
+    "internet": {
+      "label": "Интернет и мемы",
+      "count": 281
+    },
+    "personality": {
+      "label": "Характеры и привычки",
+      "count": 264
+    },
+    "discord": {
+      "label": "Discord и r!z3",
+      "count": 269
+    },
+    "fantasy": {
+      "label": "Фантастика и аниме",
+      "count": 320
+    },
+    "unexpected": {
+      "label": "Неожиданные персонажи",
+      "count": 151
+    }
+  }
+}

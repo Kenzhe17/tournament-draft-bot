@@ -366,7 +366,7 @@ class TournamentBot(commands.Bot):
             except Exception as e:
                 logger.warning("Не удалось зарегистрировать %s: %s", _group.name, e)
 
-        # BLACKJACK 2.0: динамические кнопки раздач — dispatch по
+        # BLACKJACK 3.0: динамические кнопки раздач — dispatch по
         # custom_id bj2:<action>:<round_id> работает и после рестарта.
         try:
             from views.blackjack_view import BlackjackActionButton
@@ -1259,7 +1259,7 @@ class TournamentBot(commands.Bot):
         except Exception as e:
             logger.error(f"minigame drain failed: {e}")
 
-        # BLACKJACK 2.0: восстановить активные раздачи после рестарта
+        # BLACKJACK 3.0: восстановить активные раздачи после рестарта
         # и запустить sweeper тайм-аута (90с → авто-Stand).
         if DATABASE_URL:
             try:
