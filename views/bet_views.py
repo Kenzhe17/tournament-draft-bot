@@ -155,7 +155,8 @@ class TeamSelectView(View):
             self.match_index,
             self.name_a,  # Team name, not index
             self.name_a,
-            self.name_b
+            self.name_b,
+            channel_id=self.channel_id,
         )
         await interaction.response.send_modal(modal)
 
@@ -178,7 +179,8 @@ class TeamSelectView(View):
             self.match_index,
             self.name_b,  # Team name, not index
             self.name_a,
-            self.name_b
+            self.name_b,
+            channel_id=self.channel_id,
         )
         await interaction.response.send_modal(modal)
 

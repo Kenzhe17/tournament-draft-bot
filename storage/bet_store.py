@@ -520,6 +520,29 @@ class BetStore:
                             return bet
             return None
 
+    async def get_user_pending_bets(self, guild_id: int, user_id: int) -> list[Bet]:
+        """Все нерасчитанные ставки пользователя (Economy Hub 3.0).
+
+        Строки bets удаляются при расчёте — это и есть «активные»
+        ставки. Сортировка: свежие первыми.
+        """
+        if self._use_db:
+            from storage.db import get_pool
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT guild_id, user_id, user_name, tournament_id, match_id, team_name, team_index, amount, odds FROM bets WHERE guild_id = $1 AND user_id = $2 ORDER BY match_id DESC",
+                    guild_id, user_id
+                )
+                return [Bet(guild_id=row["guild_id"], user_id=row["user_id"], user_name=row["user_name"], tournament_id=row["tournament_id"], match_id=row["match_id"], team_name=row["team_name"], team_index=row.get("team_index", 0), amount=row["amount"], odds=row["odds"]) for row in rows]
+        else:
+            out: list[Bet] = []
+            for bets in self._bets.values():
+                for bet in bets:
+                    if bet.user_id == user_id and bet.guild_id == guild_id:
+                        out.append(bet)
+            return out
+
     async def delete_bets_by_match(self, tournament_id: str, match_id: str) -> None:
         """Удалить все ставки для матча."""
         # DO NOT delete odds - keep them for display

@@ -914,54 +914,26 @@ class TournamentCog(commands.Cog):
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:
-        """Показать баланс пользователя."""
-        # Defer ДО PG-чтений баланса — медленный pool не должен
-        # приводить к 10062 Unknown interaction.
-        await interaction.response.defer()
-        from services.response_renderer import (
-            UiError,
-            error_result,
-            render_result,
-            respond,
-        )
-        from utils.design.formatters import money
+        """Economy Hub 3.0 — единый личный хаб экономики (ephemeral)."""
+        from views.economy_view import send_hub
 
-        guild_id = interaction.guild_id
-        user_id = interaction.user.id
         try:
-            cash = await user_balance_store.get_balance(guild_id, user_id)
-            safe = await user_bank_store.get_bank_balance(guild_id, user_id)
+            await send_hub(interaction)
         except Exception:
-            logger.exception(
-                "balance read failed guild=%s user=%s", guild_id, user_id
-            )
+            logger.exception("economy hub failed")
+            from services.response_renderer import (
+                UiError, error_result, respond)
             await respond(
                 interaction,
                 error_result(
                     UiError(
-                        code="balance_read_failed",
-                        text="Не удалось загрузить баланс. Попробуй ещё раз.",
+                        code="economy_hub_failed",
+                        text="Не удалось загрузить экономику. "
+                             "Попробуй ещё раз.",
                         retryable=True,
                     )
                 ),
             )
-            return
-        total = cash + safe
-
-        await respond(
-            interaction,
-            render_result(
-                title="Баланс",
-                body=[
-                    f"Наличные: {money(cash)}",
-                    f"В сейфе: {money(safe)}",
-                    f"Всего: {money(total)}",
-                ],
-                kind="info",
-                footer="Награда дня — `/daily`",
-                ephemeral=False,
-            ),
-        )
 
     @server_group.command(name="check2fa", description="Найти роли и каналы, из-за которых просит 2FA")
     @app_commands.checks.has_permissions(administrator=True)
@@ -2467,63 +2439,30 @@ class TournamentCog(commands.Cog):
     @economy_group.command(name="pay", description="Передать монеты другому игроку")
     @app_commands.describe(user="Игрок", amount="Сумма")
     async def pay(self, interaction: discord.Interaction, user: discord.User, amount: int) -> None:
-        """Передать монеты с комиссией 10%."""
-        from storage.user_balance_store import user_balance_store
+        """Перевод монет — Economy 3.0: durable op + подтверждение.
+
+        Деньги двигаются только после нажатия «Подтвердить» на
+        карточке (economy_ops.execute_transfer_op): одна атомарная
+        PG-транзакция debit+credit+журнал, повторный клик по тому
+        же op_id не списывает средства второй раз.
+        """
+        from views.economy_view import send_pay_confirm
 
         if amount < 100:
-            await interaction.response.send_message(replace_emojis("Минимальная сумма: 100 🪙"), ephemeral=True)
-            return
-
-        if user.id == interaction.user.id:
-            await interaction.response.send_message(replace_emojis("Нельзя передать самому себе"), ephemeral=True)
-            return
-
-        # Check if sender has at least 1 game played
-        sender_stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
-        if not sender_stats or sender_stats.games < 1:
             await interaction.response.send_message(
-                replace_emojis("Вы должны сыграть хотя бы 1 игру в турнире для использования /pay"),
-                ephemeral=True
-            )
+                replace_emojis("Минимальная сумма: 100 🪙"),
+                ephemeral=True)
             return
-
-        # Check if recipient has at least 1 game played
-        recipient_stats = await player_stats_store.get(interaction.guild_id, user.id)
-        if not recipient_stats or recipient_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis(f"{user.mention} должен сыграть хотя бы 1 игру в турнире для получения перевода"),
-                ephemeral=True
-            )
-            return
-
-        # Базовая комиссия 10%
-        base_fee_percent = 0.1
-
         try:
-            result = await user_balance_store.transfer_balance(
-                interaction.guild_id, interaction.user.id,
-                interaction.guild_id, user.id,
-                amount, base_fee_percent
-            )
-
-            fee_display = int(base_fee_percent * 100)
-            embed = discord.Embed(
-                title=replace_emojis("Передача монет"),
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-            embed.description = f"{interaction.user.mention}, Вы успешно **передали** {get_emoji('money')}\n\n**Комиссия:** {fee_display}%\n**Списалось:** {result['total_deducted']:,} {get_emoji('money')}"
-            embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {result['amount']:,} {get_emoji('money')}", inline=False)
-
-            try:
-                await interaction.response.send_message( view=compose(embed))
-            except (discord.NotFound, discord.DiscordServerError):
-                pass
-        except ValueError as e:
-            try:
-                await interaction.response.send_message(replace_emojis(f"{str(e)}"), ephemeral=True)
-            except (discord.NotFound, discord.DiscordServerError):
-                pass
+            await send_pay_confirm(
+                interaction, to_user=user.id, amount=amount,
+                guild_id=interaction.guild_id,
+                user_id=interaction.user.id)
+        except Exception:
+            logger.exception("economy pay failed")
+            await interaction.response.send_message(
+                "Не удалось подготовить перевод. Попробуй ещё раз.",
+                ephemeral=True)
 
     @economy_group.command(name="gift", description="Передать предмет другому игроку")
     @app_commands.describe(user="Игрок", item_id="ID предмета")
@@ -3152,6 +3091,12 @@ class TournamentCog(commands.Cog):
         bind_commands(player_group, self, ["profile", "history", "rank", "divorce"])
         bind_commands(player_set_group, self, ["bio", "birthday"])
         bind_commands(economy_group, self, ["balance", "pay", "gift", "bet"])
+
+        # Economy 3.0: persistent DynamicItems хаба (кнопки/селекты
+        # econ* работают после рестарта; каждый callback проверяет
+        # guild + владельца и перепроверяет состояние).
+        from views.economy_view import all_dynamic_items
+        self.bot.add_dynamic_items(*all_dynamic_items())
         bind_commands(admin_group, self, [
             "edit", "fix", "fix_userid", "reset", "resetprogress",
             "debug_emoji",
