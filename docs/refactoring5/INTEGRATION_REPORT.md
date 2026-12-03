@@ -9,7 +9,7 @@
 | База | `integration/experience4` | `c24e69f8` | Phase A+B complete, CI 4/4 |
 | S09 visual foundation | `feat/exp4-09-visual-identity` | `e7c69c83` (PR #84 draft → experience4) | merged |
 | S10 cleanup | `feat/refactoring5-10-cleanup` | `b1b7e257` | merged |
-| **Интеграция** | `integration/social-experience5` | `d9cabda0` | draft PR #87 → experience4 |
+| **Интеграция** | `integration/social-experience5` | `c5f3be52` | draft PR #87 → experience4 |
 
 Production `feat/classic-riz3-cv2` @ `b3d968d8` — НЕ тронута.
 
@@ -86,8 +86,11 @@ S05/S07 веток не существует (по состоянию GitHub); S
   конкурирующих нет.
 - Полный pytest: **2531 passed, 7 skipped** локально
   (PG-тесты на pgserver, синтетические данные).
-- CI на `d9cabda0`: **4/4 success** — python-and-postgres,
+- CI на `c5f3be52`: **4/4 success** — python-and-postgres,
   panel-build, docker-smoke, docker-build.
+- Дополнение: финальный `rz_*` emoji registry — 104 ключа
+  (54+10+6+4+6+24), `docs/design/EMOJI_REGISTRY.md`,
+  import-time validation коллизий имён.
 - Skipped (7): PG/env-gated тесты без локальных сервисов
   (как в Phase A).
 
