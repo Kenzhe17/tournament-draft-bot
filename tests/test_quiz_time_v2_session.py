@@ -413,18 +413,19 @@ def env(monkeypatch):
             "renderer": renderer, "gate": gate, "cc": cc}
 
 
-def make_engine(env, questions, *, groups=None, config=None,
-                assets=None, revision_id=7):
+def make_engine(env, questions, *, config=None,
+                assets=None, revision_id=7, **engine_kw):
     cfg = config or make_config()
     plan = sm.build_session_plan(
-        questions, config=cfg, assets=assets, groups=groups)
+        questions, config=cfg, assets=assets,
+        question_pins=engine_kw.pop("question_pins", None))
     return sm.V2SessionEngine(
         session_id=SID, guild_id=GID, channel_id=CID, owner_id=OID,
         plan=plan, config=cfg, revision_id=revision_id,
         renderer=env["renderer"], gate=env["gate"],
         channel_control=env["cc"], store=env["store"],
         v2store=env["v2store"], mono=env["clock"].monotonic,
-        wall=env["clock"].time)
+        wall=env["clock"].time, **engine_kw)
 
 
 async def wait_for(pred, timeout: float = 5.0, interval: float = 0.02):
@@ -486,10 +487,11 @@ def test_compute_window_ms_formula_and_cap():
     assert sm.compute_window_ms(cfg2, 200_000) == 210_000
 
 
-def test_answer_span_excludes_playback():
-    # window 35s, playback 25s -> фактическое окно ответа 10s
-    assert sm.answer_span_ms(35_000, 25_000) == 10_000
-    assert sm.answer_span_ms(30_000, 0) == 30_000
+def test_answer_span_is_window():
+    # §12.4: окно ответов = window_ms целиком от последнего
+    # обязательного шага; playback входит в формулу §6.6 один раз.
+    assert sm.answer_span_ms(35_000) == 35_000
+    assert sm.answer_span_ms(30_000) == 30_000
 
 
 def test_scheduled_hints_detected_and_excluded_from_stages():
@@ -528,62 +530,63 @@ def test_match_composite():
     assert sm.match_answer_spec(spec, "new") is None
 
 
-def test_match_numeric():
-    spec = c.AnswerSpec(
+def test_match_numeric_text_as_alias():
+    """Plain numeric text — обычный aliases-ответ (§12.1)."""
+    spec = c.AnswerSpec(kind=c.AnswerKind.ALIASES,
+                        aliases=("42", "сорок два"))
+    assert sm.match_answer_spec(spec, "ответ 42") == "42"
+    assert sm.match_answer_spec(spec, "сорок два") == "сорок два"
+    assert sm.match_answer_spec(spec, "43") is None
+
+
+def test_match_rejects_non_playable_kinds():
+    """NumericRule/choice — не playable: matching ничего не
+    принимает (единая семантика с gate coverage)."""
+    numeric = c.AnswerSpec(
         kind=c.AnswerKind.NUMERIC,
         numeric=c.NumericRule(minimum=1, maximum=100, step=1))
-    assert sm.match_answer_spec(spec, "ответ 42") is not None
-    assert sm.match_answer_spec(spec, "ответ 142") is None
-    assert sm.match_answer_spec(spec, "нет числа") is None
+    assert sm.match_answer_spec(numeric, "42") is None
+    choice = c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
+        c.Choice(id="a", text="Alpha", correct=True),))
+    assert sm.match_answer_spec(choice, "alpha") is None
+    assert sm.accepted_answer_strings(numeric) == ()
+    assert sm.accepted_answer_strings(choice) == ()
 
 
-def test_match_choice_only_correct_marked():
-    spec = c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
-        c.Choice(id="a", text="Alpha", correct=True),
-        c.Choice(id="b", text="Beta", correct=False),
-    ))
-    assert sm.match_answer_spec(spec, "alpha") == "Alpha"
-    assert sm.match_answer_spec(spec, "a") == "Alpha"
-    assert sm.match_answer_spec(spec, "beta") is None
-    assert sm.match_answer_spec(spec, "b") is None
-
-
-def test_match_choice_case_sensitive():
-    spec = c.AnswerSpec(kind=c.AnswerKind.CHOICE, case_sensitive=True,
-                        choices=(c.Choice(id="x", text="Exact",
-                                          correct=True),))
-    assert sm.match_answer_spec(spec, "Exact") == "Exact"
-    assert sm.match_answer_spec(spec, "exact") is None
-
-
-def test_build_session_plan_skips_unplayable():
+def test_build_session_plan_playable_admission():
+    """§12.3 canonical reason codes: не-playable AnswerKind →
+    answer_kind_not_playable; пустой ответ/фаза — свои коды."""
     good = make_question("pkg#1", ordinal=1)
-    excluded = make_question("pkg#2", ordinal=2, status="excluded")
+    numeric = make_question(
+        "pkg#2", ordinal=2,
+        answer=c.AnswerSpec(
+            kind=c.AnswerKind.NUMERIC,
+            numeric=c.NumericRule(minimum=1, maximum=9)))
     choice = make_question(
         "pkg#3", ordinal=3,
         answer=c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
-            c.Choice(id="x", text="X"),)))
-    choice_ok = make_question(
-        "pkg#6", ordinal=6,
-        answer=c.AnswerSpec(kind=c.AnswerKind.CHOICE, choices=(
-            c.Choice(id="y", text="Why", correct=True),)))
+            c.Choice(id="x", text="X", correct=True),)))
     empty = make_question(
         "pkg#4", ordinal=4,
         answer=c.AnswerSpec(kind=c.AnswerKind.ALIASES, aliases=()))
     no_phase = c.QuestionIR(question_key="pkg#5", ordinal=5,
                             phases=(), answer=good.answer)
+    excluded = make_question("pkg#6", ordinal=6, status="excluded")
     plan = sm.build_session_plan(
-        [good, excluded, choice, empty, no_phase, choice_ok],
+        [good, numeric, choice, empty, no_phase, excluded],
         config=make_config())
     usable = [q for q in plan.questions if q.usable]
-    assert {q.question.question_key for q in usable} == \
-        {"pkg#1", "pkg#6"}
+    assert {q.question.question_key for q in usable} == {"pkg#1"}
     reasons = {q.question.question_key: q.skipped_reason
                for q in plan.questions if not q.usable}
-    assert reasons["pkg#2"] == "question_excluded"
-    assert reasons["pkg#3"] == "choice_no_correct"
-    assert reasons["pkg#4"] == "empty_answer"
-    assert reasons["pkg#5"] == "missing_question_phase"
+    assert reasons["pkg#2"] == c.R_ANSWER_KIND_NOT_PLAYABLE
+    assert reasons["pkg#3"] == c.R_ANSWER_KIND_NOT_PLAYABLE
+    assert reasons["pkg#4"] == c.R_EMPTY_ANSWER
+    assert reasons["pkg#5"] == c.R_MISSING_PHASE
+    assert reasons["pkg#6"] == "question_excluded"
+    # один активный вопрос на чат: каждый QuestionIR — своя группа
+    assert all(len(g.questions) == 1 for g in plan.groups)
+    assert len(plan.groups) == len(plan.questions)
 
 
 def test_build_session_plan_asset_not_ready():
@@ -592,7 +595,7 @@ def test_build_session_plan_asset_not_ready():
     q = make_question(media_keys=("a1",))
     plan = sm.build_session_plan([q], config=make_config(),
                                  assets={"a1": entry})
-    assert plan.questions[0].skipped_reason == "asset_not_ready:a1"
+    assert plan.questions[0].skipped_reason == c.R_ASSET_NOT_READY
     entry2 = c.AssetManifestEntry(
         key="a1", kind=c.ItemKind.IMAGE,
         status=c.AssetStatus.STORED, storage_path="m/a1.png")
@@ -607,7 +610,7 @@ def test_build_session_plan_window_exceeded():
                         duration_ms=500_000)
     q = make_question(items=(vid,))
     plan = sm.build_session_plan([q], config=make_config())
-    assert "window_exceeded" in (plan.questions[0].skipped_reason or "")
+    assert plan.questions[0].skipped_reason == c.R_WINDOW_EXCEEDED
 
 
 # ---------------------------------------------------------------- engine
@@ -673,65 +676,74 @@ async def test_delayed_upload_timer_from_receipt(env):
 
 @pytest.mark.asyncio
 async def test_media_window_scoring_and_early_answer_scores(env):
-    """P0.2: обычный media-вопрос принимает ответы СРАЗУ после
-    подтверждённой публикации — игрок, угадавший до конца видео,
-    получает максимальные очки (elapsed от open < 0 -> 0)."""
-    vid = c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
-                        duration_ms=2000)
-    q = make_question(items=(vid,))
+    """§12.4 + P0.2: окно открывается на последнем обязательном шаге;
+    ответ во время playback принимается и скорится с elapsed=0
+    (максимум — скорость важнее)."""
+    items = (c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
+                           duration_ms=2000),
+             c.ContentItem(kind=c.ItemKind.TEXT, value="stage2"))
+    q = make_question(items=items)
     cfg = make_config(question_ms=1000, media_buffer_ms=500)
     eng, task = await run_engine(env, [q], config=cfg)
+    # step0 (video) подтверждён -> published, но окно ещё НЕ открыто
+    # (open — на step1, последнем обязательном).
     assert await wait_for(lambda: eng.current and eng.current[0].published)
     rq = eng.current[0]
-    # window = max(1s, 2s+0.5s) = 2.5s; answer span = 0.5s
+    assert not rq.db_open
     assert rq.plan.playback_ms == 2000
     assert rq.plan.window_ms == 2500
-    assert rq.plan.answer_span_ms == 500
-    pub_mono = rq.publish_mono
-    # ответ во время обязательного медиа — ПРИНИМАЕТСЯ (default
-    # accept = publish t0), score = max (elapsed<0 -> 0)
+    assert rq.plan.answer_span_ms == 2500
+    pub_mono, pub_wall = rq.publish_mono, rq.publish_wall
+    # Ответ во время обязательного видео — ПРИНИМАЕТСЯ (accept=t0),
+    # буферизуется до открытия окна и скорится elapsed=0 -> max.
     eng.submit_answer(7, "paris", source="automod",
-                      received_wall=env["clock"].wall,
+                      received_wall=pub_wall + 1.0,
                       received_mono=pub_mono + 1.0)
-    env["clock"].mono = pub_mono + 2.05
-    env["clock"].wall = rq.answer_open_wall + 0.05
+    # Проигрываем 2s видео -> step1 -> окно открывается.
+    env["clock"].advance(2.0)
+    assert await wait_for(lambda: rq.db_open, timeout=5)
+    open_mono, open_wall = rq.open_mono, rq.open_wall
+    # deadline = open + window (2.5s), а не publish + window.
+    assert abs(rq.deadline_wall - (open_wall + 2.5)) < 0.01
+    # Ответ сразу после open — обычный скоринг от open.
     eng.submit_answer(8, "paris", source="automod",
-                      received_wall=env["clock"].wall,
-                      received_mono=env["clock"].mono)
+                      received_wall=open_wall + 0.05,
+                      received_mono=open_mono + 0.05)
     await asyncio.sleep(0.3)
     rows = {a["user_id"]: a for a in env["store"].answers.values()}
     assert set(rows) == {7, 8}
     assert rows[7]["score"] == 1000      # ранний ответ — max score
-    assert rows[8]["elapsed_ms"] == pytest.approx(50, abs=1)
-    assert rows[8]["score"] == pytest.approx(910, abs=2)
+    assert rows[8]["elapsed_ms"] == pytest.approx(50, abs=5)
+    assert rows[8]["score"] == pytest.approx(982, abs=3)
     env["clock"].advance(3.0)
     await wait_for(lambda: task.done(), timeout=8)
 
 
 @pytest.mark.asyncio
 async def test_full_playback_gate_rejects_early(env):
-    """P0.2 strict-режим: require_full_playback вопрос принимает
-    ответы только после конца обязательных этапов (open)."""
-    vid = c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
-                        duration_ms=2000)
-    q = make_question(items=(vid,),
+    """§12.4 strict-режим: require_full_playback принимает ответы
+    только после подтверждения последнего обязательного шага."""
+    items = (c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
+                           duration_ms=2000),
+             c.ContentItem(kind=c.ItemKind.TEXT, value="stage2"))
+    q = make_question(items=items,
                       extra={"require_full_playback": True})
     cfg = make_config(question_ms=1000, media_buffer_ms=500)
     eng, task = await run_engine(env, [q], config=cfg)
     assert await wait_for(lambda: eng.current and eng.current[0].published)
     rq = eng.current[0]
     assert rq.plan.require_full_playback
-    pub_mono = rq.publish_mono
-    # до open — отклоняется
+    pub_mono, pub_wall = rq.publish_mono, rq.publish_wall
+    # до open (последний обязательный шаг) — отклоняется
     eng.submit_answer(7, "paris", source="automod",
-                      received_wall=env["clock"].wall,
+                      received_wall=pub_wall + 1.0,
                       received_mono=pub_mono + 1.0)
+    env["clock"].advance(2.0)
+    assert await wait_for(lambda: rq.db_open, timeout=5)
     # после open — принимается
-    env["clock"].mono = pub_mono + 2.05
-    env["clock"].wall = rq.answer_open_wall + 0.05
     eng.submit_answer(8, "paris", source="automod",
-                      received_wall=env["clock"].wall,
-                      received_mono=env["clock"].mono)
+                      received_wall=rq.open_wall + 0.05,
+                      received_mono=rq.open_mono + 0.05)
     await asyncio.sleep(0.3)
     rows = {a["user_id"]: a for a in env["store"].answers.values()}
     assert set(rows) == {8}
@@ -843,8 +855,8 @@ async def test_skip_closes_early_with_answers(env):
 
 @pytest.mark.asyncio
 async def test_partial_publish_failure_continues_session(env):
-    """Parallel group: publish второго вопроса падает — первый
-    закрывается reveal'ом, второй cancelled; сессия продолжается."""
+    """Publish второго вопроса падает — первый закрывается
+    reveal'ом, второй cancelled; сессия продолжается."""
     q1 = make_question("pkg#1", ordinal=1)
     q2 = make_question("pkg#2", ordinal=2, aliases=("london",),
                        text="Capital of UK?")
@@ -854,18 +866,10 @@ async def test_partial_publish_failure_continues_session(env):
                     and "pkg#2" in req.plan.question_key)
 
     env["renderer"].fail_pred = fail_second
-    cfg = make_config()
-    plan = sm.build_session_plan([q1, q2], config=cfg,
-                                 groups=[[q1, q2]])
-    eng = sm.V2SessionEngine(
-        session_id=SID, guild_id=GID, channel_id=CID, owner_id=OID,
-        plan=plan, config=cfg, revision_id=7,
-        renderer=env["renderer"], gate=env["gate"],
-        channel_control=env["cc"], store=env["store"],
-        v2store=env["v2store"], mono=env["clock"].monotonic,
-        wall=env["clock"].time)
-    task = asyncio.ensure_future(eng.run())
-    # группа прерывается на publish-ошибке — ждём завершения задачи
+    eng, task = await run_engine(env, [q1, q2])
+    # q1 играется полностью (30s fake window), затем q2 publish fail.
+    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    env["clock"].advance(31.0)
     assert await wait_for(lambda: task.done(), timeout=8)
     assert task.exception() is None
     # q1 опубликован -> done; q2 не опубликован -> failed
@@ -916,34 +920,36 @@ async def test_prepare_failure_skips_question_not_consumed(env):
 
 
 @pytest.mark.asyncio
-async def test_parallel_group_independent_windows(env):
+async def test_parallel_questions_forbidden(env):
+    """§6.11/§12.5: один активный вопрос на чат — попытка открыть
+    два QuestionIR одновременно = safety abort, а не parallel
+    rounds. build_session_plan сам по себе групп никогда не
+    создаёт (каждый вопрос — своя последовательная группа)."""
     q1 = make_question("pkg#1", ordinal=1)
-    vid = c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
-                        duration_ms=5000)
     q2 = make_question("pkg#2", ordinal=2, aliases=("london",),
-                       text="Capital of UK?", items=(vid,))
-    cfg = make_config(question_ms=1000, media_buffer_ms=1000)
-    eng, task = await run_engine(env, [q1, q2], groups=[[q1, q2]],
-                                 config=cfg)
-    assert await wait_for(
-        lambda: len(eng.current) == 2
-        and all(r.published for r in eng.current))
-    r1, r2 = eng.current
-    # q2: playback 5s + buffer 1s -> window 6s (cap не достигнут);
-    # q1 text-only -> window max(1s, 0+1s) = 1s
-    assert r2.plan.window_ms == 6000
-    assert r1.plan.window_ms == 1000
-    # ответ на q2 в его окне (после 5s media, до deadline 6s)
-    env["clock"].mono = r2.answer_open_mono + 0.1
-    env["clock"].wall = r2.answer_open_wall + 0.1
-    eng.submit_answer(1, "london", source="automod",
-                      received_wall=env["clock"].wall,
-                      received_mono=env["clock"].mono)
-    await asyncio.sleep(0.2)
-    assert any(a["user_id"] == 1 for a in env["store"].answers.values())
-    env["clock"].advance(31.0)
+                       text="Capital of UK?")
+    # План из двух вопросов — две последовательные группы.
+    plan = sm.build_session_plan([q1, q2], config=make_config())
+    assert len(plan.groups) == 2
+    assert all(len(g.questions) == 1 for g in plan.groups)
+    # Ручная multi-question группа — прямое нарушение инварианта.
+    cfg = make_config()
+    plan2 = sm.SessionPlan(groups=[sm.QuestionGroup(questions=[
+        plan.questions[0], plan.questions[1]])])
+    eng = sm.V2SessionEngine(
+        session_id=SID, guild_id=GID, channel_id=CID, owner_id=OID,
+        plan=plan2, config=cfg, revision_id=7,
+        renderer=env["renderer"], gate=env["gate"],
+        channel_control=env["cc"], store=env["store"],
+        v2store=env["v2store"], mono=env["clock"].monotonic,
+        wall=env["clock"].time)
+    task = asyncio.ensure_future(eng.run())
     assert await wait_for(lambda: task.done(), timeout=8)
-    assert len(env["store"].answers) >= 1
+    assert eng.stop_reason == "safety_abort"
+    assert eng.state == "failed"
+    # ни один QUESTION-step не опубликован, gate не открывался
+    assert not [r for r in env["renderer"].requests if r.kind == "phase"]
+    assert not env["gate"].opened
 
 
 @pytest.mark.asyncio

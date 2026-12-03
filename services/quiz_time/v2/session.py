@@ -30,22 +30,37 @@ Lifecycle (docs/QUIZ_TIME_V2_CONTRACT.md §1, §5, §6):
 - финальный рейтинг; prize по умолчанию 0; та же идемпотентность
   выплат (``record_reward`` grant_key) и ``apply_session_stats``.
 
-Media window (§6.5–6.6, утверждено владельцем):
+Media window (§6.5–6.6, §12.4 — утверждено, финальный контракт):
 
 - ``playback_ms`` — сумма длительностей обязательных последовательных
   этапов QUESTION-фазы (``wait_for_finish`` items; внутри parallel
   group берётся max). Фоновые/необязательные элементы не учитываются.
 - ``window_ms = max(configured_ms, playback_ms + media_buffer_ms)``,
   cap ``max_window_ms`` (default 180с, owner-configurable). Превышение —
-  explicit skip причины ``window_exceeded``, вопрос НЕ считается
-  использованным и не обрезается.
-- Окно ответов открывается после подтверждённой публикации QUESTION-
-  фазы и длительности обязательных медиа: ответы раньше
-  ``open_mono = publish_mono + playback_ms`` отклоняются (too_early),
-  после ``deadline_mono = publish_mono + window_ms`` — late.
+  explicit ``window_exceeded``, вопрос НЕ считается использованным
+  и не обрезается.
+- **Один активный вопрос на чат** (§6.11/§12.5): ``parallel_group``
+  группирует только items ОДНОГО вопроса; несколько QuestionIR
+  одновременно не планируются и не запускаются.
+- **Playable admission** (§12.1–12.3): только ``AnswerKind`` из
+  ``contracts.PLAYABLE_ANSWER_KINDS`` (aliases free-text; composite —
+  только как свободный текст). NumericRule/choice/специальные
+  composite — ``answer_kind_not_playable``; канонические reason
+  codes — ``contracts.R_*``.
+- **Timeline** (§12.4): обязательные QUESTION-шаги публикуются
+  последовательно с реальными задержками/длительностями; окно
+  ответов открывается в момент подтверждённой публикации
+  ПОСЛЕДНЕГО обязательного шага: ``open_*`` = receipt последнего
+  mandatory-шага, ``deadline_*`` = open + window_ms. Ответы,
+  полученные раньше open (во время playback), принимаются по
+  умолчанию и скорятся с elapsed=0 (максимум — скорость важнее,
+  P0.2); ``require_full_playback`` отклоняет их (accept=open).
+- Scheduled hints — только внутри answer window (не раньше open,
+  не позже deadline), offset от publish receipt первого шага.
 - Скоринг нормализуется на фактическое окно ответа
-  ``answer_span_ms = window_ms - playback_ms`` — длительность медиа не
-  учитывается дважды (она не входит в окно ответа).
+  ``answer_span_ms = window_ms``; длительность медиа входит в
+  формулу окна ровно один раз (double counting исключён — ANSWER/
+  EXPLANATION/background/replic в окно не входят).
 
 События: все входящие ответы/управление проходят через
 ``SessionEvent`` с wall+monotonic timestamps (``event_log`` —
@@ -380,8 +395,10 @@ class QuestionPlan:
 
 @dataclass
 class QuestionGroup:
-    """Группа вопросов, открываемых одновременно (parallel group).
-    Последовательные группы — по одной в списке SessionPlan.groups."""
+    """Один вопрос одной группы. §6.11/§12.5: один активный вопрос
+    на чат — группа всегда содержит ровно один QuestionPlan;
+    ``parallel_group`` — только items внутри вопроса. Несколько
+    QuestionIR одновременно не планируются."""
 
     questions: list[QuestionPlan] = field(default_factory=list)
 
@@ -529,10 +546,13 @@ def playback_ms_for(question: c.QuestionIR,
     return sum(s.duration_ms for s in plan_stages(question, assets))
 
 
-def answer_span_ms(window_ms: int, playback_ms: int) -> int:
-    """Фактическое окно ответов = window - playback (медиа не входит
-    в скоринговое окно — двойной учёт исключён по контракту §6.6)."""
-    return max(0, int(window_ms) - int(playback_ms))
+def answer_span_ms(window_ms: int) -> int:
+    """Фактическое окно ответов = ``window_ms`` (§12.4): окно
+    открывается на последнем обязательном QUESTION-шаге и длится
+    ``window_ms`` — формула §6.6 уже учитывает playback ровно один
+    раз (``playback + buffer``), повторное вычитание было бы двойным
+    учётом в обратную сторону."""
+    return max(0, int(window_ms))
 
 
 def compute_window_ms(config: V2SessionConfig,
@@ -553,83 +573,40 @@ def compute_window_ms(config: V2SessionConfig,
 def accepted_answer_strings(spec: c.AnswerSpec) -> tuple[str, ...]:
     """Канонические строки ответов для AutoMod coverage и matching.
 
-    - aliases: сами aliases;
-    - composite: склеенная строка (части идут подряд);
-    - numeric: строкового ответа нет (матчится отдельной веткой);
-    - choice: тексты/id только ПОМЕЧЕННЫХ correct вариантов —
-      непомеченные варианты не являются ответами.
-    """
+    Только playable kinds (§12.1): aliases — сами aliases;
+    composite — склеенная строка (части идут подряд) + части для
+    coverage. Прочие kinds не playable → пустое покрытие (вопрос
+    отсекается планом раньше)."""
+    if spec.kind not in c.PLAYABLE_ANSWER_KINDS:
+        return ()
     if spec.kind == c.AnswerKind.COMPOSITE:
         joined = "".join(spec.composite).strip()
         return (joined,) if joined else ()
-    if spec.kind == c.AnswerKind.NUMERIC:
-        return ()
-    if spec.kind == c.AnswerKind.CHOICE:
-        out: list[str] = []
-        for ch in spec.choices:
-            if not ch.correct:
-                continue
-            for s in (ch.text, ch.id):
-                s = (s or "").strip()
-                if s and s not in out:
-                    out.append(s)
-        return tuple(out)
     return tuple(a for a in spec.aliases if a.strip())
-
-
-_NUMBER_RE = re.compile(r"[-+]?\d+(?:[.,]\d+)?")
-
-
-def _extract_number(text: str) -> float | None:
-    m = _NUMBER_RE.search(text or "")
-    if not m:
-        return None
-    try:
-        return float(m.group(0).replace(",", "."))
-    except ValueError:
-        return None
 
 
 def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
     """Сопоставить сообщение с AnswerSpec. Возвращает канонический
     matched_answer (для ``quiz_answers.matched_answer``) или None.
 
+    Единая семантика с Agent 05: только playable kinds
+    (``PLAYABLE_ANSWER_KINDS``) и ровно то покрытие, что уходит в
+    gate — accepted answers НЕ расширяются за пределы AutoMod
+    coverage. Прочие kinds → None (вопрос не playable, до matching
+    не доходит).
+
     - ALIASES: ``engine.answer_matches`` (нормализация RU/KZ->LAT,
       ё/е, пунктуация, однозначность, negation/enumeration guard).
-    - COMPOSITE: все части должны встретиться в тексте в исходном
-      порядке (subsequence по нормализованным словам); ответ =
-      склейка частей.
-    - NUMERIC: явные правила NumericRule (min/max/step/tolerance/unit).
-    - CHOICE: free-text ответ засчитывается только при точном
-      совпадении с текстом/id ПОМЕЧЕННОГО correct варианта
-      (нормализация общая). Coverage AutoMod для choice строится
-      из тех же accepted-строк; gate без точного покрытия —
-      fail closed на open_round.
+      Plain numeric text — обычные aliases-строки.
+    - COMPOSITE: свободный текст — все части должны встретиться
+      в исходном порядке (subsequence по нормализованным словам);
+      ответ = склейка частей. Специальные composite-правила не
+      поддерживаются и не матчатся.
     """
     if not text or spec is None:
         return None
-    if spec.kind == c.AnswerKind.CHOICE:
-        if spec.case_sensitive:
-            t = text.strip()
-            for ch in spec.choices:
-                if not ch.correct:
-                    continue
-                for cand in (ch.text, ch.id):
-                    if cand and t == cand.strip():
-                        return (ch.text or ch.id or "").strip()
-            return None
-        candidates: list[str] = []
-        canonical: dict[str, str] = {}
-        for ch in spec.choices:
-            if not ch.correct:
-                continue
-            for cand in (ch.text, ch.id):
-                cand = (cand or "").strip()
-                if cand and cand not in candidates:
-                    candidates.append(cand)
-                    canonical[cand] = (ch.text or ch.id or cand).strip()
-        m = qm_engine.answer_matches(text, candidates)
-        return canonical.get(m, m) if m else None
+    if spec.kind not in c.PLAYABLE_ANSWER_KINDS:
+        return None
     if spec.case_sensitive:
         # Case-sensitive режим: только точное совпадение после strip —
         # нормализация регистра запрещена контрактом spec'а.
@@ -642,33 +619,6 @@ def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
             if t == joined:
                 return joined
         return None
-    if spec.kind == c.AnswerKind.NUMERIC:
-        rule = spec.numeric
-        num = _extract_number(text)
-        if num is None or rule is None:
-            return None
-        if rule.minimum is not None and num < rule.minimum:
-            return None
-        if rule.maximum is not None and num > rule.maximum:
-            return None
-        if rule.step:
-            # Значение обязано попадать на сетку step (в пределах
-            # tolerance, если задан).
-            k = num / rule.step
-            nearest = round(k) * rule.step
-            tol = rule.tolerance if rule.tolerance is not None else 1e-9
-            if abs(num - nearest) > tol:
-                return None
-        elif rule.tolerance is not None:
-            # tolerance без step — недопустимо как единственный
-            # критерий (нет якоря «правильного» значения): вопрос
-            # отсекается на plan (numeric_unconstrained).
-            return None
-        unit = (rule.unit or "").strip().lower()
-        if unit and unit not in text.lower():
-            return None
-        nm = _NUMBER_RE.search(text)
-        return nm.group(0) if nm else None
     if spec.kind == c.AnswerKind.COMPOSITE:
         norm = qm_engine.normalize_answer(text)
         if not norm:
@@ -757,35 +707,30 @@ def build_session_plan(
     *,
     config: V2SessionConfig,
     assets: dict[str, c.AssetManifestEntry] | None = None,
-    groups: list[list[c.QuestionIR]] | None = None,
     generation: int = 1,
     question_pins: dict[str, tuple[int, int]] | None = None,
 ) -> SessionPlan:
     """Построить SessionPlan из QuestionIR (server-side, с ответами).
 
     - фильтрует status!=active (skip reason ``question_{status}``);
-    - проверяет playable: QUESTION-фаза, AnswerSpec, assets stored,
-      window <= cap — иначе skipped_reason (вопрос не потребляется);
-    - ``groups`` — явные parallel-группы (список списков QuestionIR);
-      None -> каждая вопрос отдельная последовательная группа;
+    - проверяет playable: QUESTION-фаза, playable AnswerSpec
+      (``PLAYABLE_ANSWER_KINDS``), assets stored, window <= cap —
+      иначе skipped_reason с каноническим ``R_*`` кодом (вопрос не
+      потребляется);
+    - **один активный вопрос на чат** (§6.11/§12.5): каждый
+      QuestionIR — отдельная последовательная группа; одновременные
+      вопросы/раунды не планируются;
     - ``question_pins`` — question_key -> (pack_id, revision_id)
       иммутабельная привязка раунда (P0.6, multi-pack).
     """
     asset_map = dict(assets or {})
-    if groups is None:
-        groups = [[q] for q in questions]
     plan = SessionPlan(groups=[], assets=asset_map)
-    seq = 0
-    for grp in groups:
-        qgroup = QuestionGroup()
-        for q in grp:
-            seq += 1
-            pin = (question_pins or {}).get(q.question_key)
-            qp = _plan_question(q, seq=seq, generation=generation,
-                                config=config, assets=asset_map,
-                                pin=pin)
-            qgroup.questions.append(qp)
-        plan.groups.append(qgroup)
+    for seq, q in enumerate(questions, start=1):
+        pin = (question_pins or {}).get(q.question_key)
+        qp = _plan_question(q, seq=seq, generation=generation,
+                            config=config, assets=asset_map,
+                            pin=pin)
+        plan.groups.append(QuestionGroup(questions=[qp]))
     return plan
 
 
@@ -802,31 +747,24 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
         qp.skipped_reason = f"question_{q.status}"
         return qp
     if q.phase(c.PhaseKind.QUESTION) is None:
-        qp.skipped_reason = "missing_question_phase"
+        qp.skipped_reason = c.R_MISSING_PHASE
         return qp
-    # AnswerSpec должен быть разрешим в free-text окне.
+    # Playable admission (§12.1–12.3): только AnswerKind из
+    # PLAYABLE_ANSWER_KINDS (aliases free-text; composite — только
+    # как свободный текст). NumericRule/choice/специальные composite
+    # исключены — IR сохраняется для diagnostics, но в игру не идёт.
     spec = q.answer
-    if spec.kind == c.AnswerKind.CHOICE and \
-            not any(ch.correct for ch in spec.choices):
-        qp.skipped_reason = "choice_no_correct"
+    if spec is None or spec.kind not in c.PLAYABLE_ANSWER_KINDS:
+        qp.skipped_reason = c.R_ANSWER_KIND_NOT_PLAYABLE
         return qp
     accepted = accepted_answer_strings(spec)
-    if spec.kind == c.AnswerKind.NUMERIC:
-        rule = spec.numeric
-        if rule is None or not (
-                rule.minimum is not None or rule.maximum is not None
-                or rule.step):
-            # Numeric без ни одного ограничения не имеет точного
-            # ответа — честный отказ, вопрос не потребляется.
-            qp.skipped_reason = "numeric_unconstrained"
-            return qp
-    elif spec.kind != c.AnswerKind.CHOICE and not accepted:
-        qp.skipped_reason = "empty_answer"
+    if not accepted:
+        qp.skipped_reason = c.R_EMPTY_ANSWER
         return qp
     if not c.answer_display_text(spec).strip():
         # Обязательный reveal без контента невозможен — вопрос
         # не потребляем (reveal-only step не скрывает ошибку).
-        qp.skipped_reason = "empty_answer_reveal"
+        qp.skipped_reason = c.R_EMPTY_ANSWER
         return qp
     # Assets: каждый обязательный asset_key обязан быть stored.
     def _ref(entry: c.AssetManifestEntry) -> AssetRef:
@@ -848,7 +786,7 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
     for key in q.media_asset_keys:
         entry = assets.get(key)
         if entry is None or entry.status != c.AssetStatus.STORED:
-            qp.skipped_reason = f"asset_not_ready:{key}"
+            qp.skipped_reason = c.R_ASSET_NOT_READY
             return qp
         refs.append(_ref(entry))
     # Также собираем asset_key из items фазы (могут быть не в
@@ -859,7 +797,7 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
         if it.asset_key and it.asset_key not in seen:
             entry = assets.get(it.asset_key)
             if entry is None or entry.status != c.AssetStatus.STORED:
-                qp.skipped_reason = f"asset_not_ready:{it.asset_key}"
+                qp.skipped_reason = c.R_ASSET_NOT_READY
                 return qp
             refs.append(_ref(entry))
             seen.add(it.asset_key)
@@ -868,23 +806,26 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
     if not stages:
         # Нет публикуемых шагов QUESTION-фазы (пусто или только
         # отложенные hints) — вопросу нечего показывать.
-        qp.skipped_reason = "empty_question_content"
+        qp.skipped_reason = c.R_EMPTY_PHASE
         return qp
     playback = sum(s.duration_ms for s in stages)
     try:
         window = compute_window_ms(config, playback)
-    except WindowExceeded as e:
-        qp.skipped_reason = str(e)
+    except WindowExceeded:
+        qp.skipped_reason = c.R_WINDOW_EXCEEDED
         return qp
-    # Composite тоже даёт AutoMod coverage по склейке; numeric —
-    # только если gate умеет (preflight gate'а решит финально).
+    # AutoMod coverage = ровно accepted answers playable spec'а
+    # (для composite — части + склейка); gate без покрытия —
+    # fail closed на open_round (Agent 05).
     coverage_answers = list(accepted)
     if spec.kind == c.AnswerKind.COMPOSITE:
         coverage_answers = list(spec.composite) + coverage_answers
     qp.stages = stages
     qp.playback_ms = playback
     qp.window_ms = window
-    qp.answer_span_ms = answer_span_ms(window, playback)
+    # §12.4: окно ответов = window_ms от последнего обязательного
+    # QUESTION-шага — формула уже содержит playback один раз.
+    qp.answer_span_ms = answer_span_ms(window)
     qp.hints = scheduled_hints(q)
     qp.public_question = public_question(
         q, {h.index for h in qp.hints})
@@ -921,24 +862,31 @@ class AnswerSubmission:
 
 @dataclass
 class RuntimeQuestion:
-    """Runtime-состояние одного QuestionPlan внутри параллельной группы.
+    """Runtime-состояние одного QuestionPlan (один активный вопрос
+    на чат — §6.11/§12.5).
 
-    ``publish_*`` — момент подтверждённой публикации QUESTION-фазы
-    (PublishReceipt); ``deadline_*`` — publish + window_ms. Окно ответов
-    открывается в ``answer_open_*`` = publish + playback_ms (после
-    обязательных медиа). Медиа-длительность входит в window ровно один
-    раз — скоринговое окно = deadline - answer_open."""
+    Якоря времени (§12.4):
+    - ``publish_*`` — t0: подтверждённая публикация ПЕРВОГО шага
+      (anti-stale fencing + база offset для hints);
+    - ``open_*`` — подтверждённая публикация ПОСЛЕДНЕГО обязательного
+      (``wait_for_finish``) QUESTION-шага = момент открытия окна
+      ответов и якорь скоринга;
+    - ``deadline_*`` = open + window_ms;
+    - ``accept_*`` — момент открытия приёма (= publish_* по
+      умолчанию, чтобы speed-ответы не терялись; для
+      ``require_full_playback`` — = open_*)."""
 
     plan: QuestionPlan
     gate: GateHandle | None = None
     receipt: c.PublishReceipt | None = None
     message_id: int | None = None
     # ``publish_*`` — t0: момент подтверждённой публикации ПЕРВОГО
-    # шага вопроса (якорь дедлайна и anti-stale fencing).
-    # ``open_*`` — момент окончания playback обязательных шагов
-    # (якорь скоринга; formula = t0 + playback_ms).
-    # ``accept_*`` — момент открытия приёма ответов (= publish_* по
-    # умолчанию; для require_full_playback — = open_*).
+    # шага вопроса (anti-stale fencing, база hint offsets).
+    # ``open_*`` — момент подтверждённой публикации ПОСЛЕДНЕГО
+    # обязательного шага: открытие окна ответов, якорь дедлайна
+    # и скоринга (§12.4).
+    # ``accept_*`` — приём ответов (= publish_* по умолчанию;
+    # для require_full_playback — = open_*).
     publish_wall: float = 0.0
     publish_mono: float = 0.0
     open_wall: float = 0.0
@@ -1202,7 +1150,11 @@ class V2SessionEngine:
             raise c.PreflightFailed(f"session_not_found:{self.session_id}")
         # Session pins (multi-pack immutable mapping): каждый
         # (pack_id -> revision_id) pin'ится один раз; конфликт —
-        # RevisionConflict наружу (fail closed).
+        # RevisionConflict наружу (fail closed). P0.6: pins собираются
+        # из трёх источников — revision_pins engine'а, engine-level
+        # (pack_id, revision_id) и per-question question_pins
+        # (иммутабельная привязка раунда; без pin start_round_playback
+        # отклоняет раунд).
         pins: dict[int, int] = dict(self.revision_pins)
         if self.revision_id is not None:
             pid = self.pack_id
@@ -1217,6 +1169,11 @@ class V2SessionEngine:
                 raise c.PreflightFailed(
                     f"revision_pack_unknown:{self.revision_id}")
             pins.setdefault(int(pid), int(self.revision_id))
+        for qp in usable:
+            if qp.pack_id is not None and qp.revision_id is not None:
+                # Явный per-question pin имеет приоритет над
+                # engine-level fallback для того же pack.
+                pins[int(qp.pack_id)] = int(qp.revision_id)
         for pid, rid in pins.items():
             await self.v2store.pin_session_revision(
                 self.session_id, int(pid), int(rid))
@@ -1299,10 +1256,25 @@ class V2SessionEngine:
 
     async def _play_group(self, group: QuestionGroup) -> None:
         """prepare → publish → answer window → close → reveal →
-        cleanup barrier для одной группы (1+ вопросов параллельно)."""
+        cleanup barrier для одной группы.
+
+        §6.11/§12.5 — один активный вопрос на чат: группа обязана
+        содержать ровно один usable QuestionPlan. Попытка запустить
+        несколько QuestionIR одновременно — нарушение инварианта,
+        fail closed (safety abort), а не «параллельные раунды»."""
         usable = [q for q in group.questions if q.usable]
         if not usable:
             return
+        if len(usable) > 1:
+            self._emit("parallel_questions_forbidden",
+                       questions=[q.question.question_key
+                                  for q in usable])
+            logger.error("v2 parallel questions forbidden session=%s",
+                         self.session_id)
+            if not self.stop_reason:
+                self.stop_reason = "safety_abort"
+            await self._set_state("failed")
+            raise c.V2Error("parallel_questions_forbidden")
         rqs = [RuntimeQuestion(plan=q) for q in usable]
         self.current = rqs
 
@@ -1417,31 +1389,42 @@ class V2SessionEngine:
         # PublishReceipt ПО ШАГАМ (generation fence + durable
         # quiz_v2_publish_events protocol Agent 06).
         #
-        # Round-robin по вопросам группы: на каждом шаге публикуются
-        # шаги ВСЕХ вопросов, затем движок ждёт максимальную
-        # эффективную длительность шага (фактическая prepared-media
-        # длительность Agent 02 > декларативная). Так parallel group
-        # остаётся ОДНОВРЕМЕННЫМ показом, а последовательные этапы
-        # каждого вопроса идут в своём порядке и в своё время.
-        # Между шагами — interruptible wait (stop/pause/hints).
+        # Sequential playback: шаги вопроса публикуются в исходном
+        # порядке; перед следующим шагом движок ждёт фактическую
+        # длительность предыдущего (prepared-media duration Agent 02
+        # > декларативная item.duration_ms). Группа — один вопрос
+        # (§12.5), поэтому round-robin вырождается в честную
+        # последовательность. Между шагами — interruptible wait
+        # (stop/pause/hints). Окно ответов открывается на последнем
+        # обязательном шаге (§12.4).
         try:
             step_map: dict[int, tuple] = {}
             pub_q_map: dict[int, c.QuestionIR] = {}
+            open_idx_map: dict[int, int] = {}
             for rq in prepared:
                 qp = rq.plan
                 pub_q = qp.public_question or qp.question
                 qphase = pub_q.phase(c.PhaseKind.QUESTION)
                 if qphase is None:
                     raise c.UnsupportedScenario(
-                        "missing_phase",
+                        c.R_MISSING_PHASE,
                         f"{qp.question.question_key}:question")
                 steps = c.phase_steps(qphase)
                 if not steps:
                     raise c.UnsupportedScenario(
-                        "empty_phase",
+                        c.R_EMPTY_PHASE,
                         f"{qp.question.question_key}:question")
                 step_map[id(rq)] = steps
                 pub_q_map[id(rq)] = pub_q
+                # §12.4: окно ответов открывается на подтверждении
+                # ПОСЛЕДНЕГО обязательного (wait_for_finish) шага.
+                # Шаги только из необязательных элементов окно не
+                # удерживают; если обязательных нет — открываем на
+                # последнем шаге (playback=0, всё мгновенно).
+                mandatory = [i for i, s in enumerate(steps)
+                             if any(it.wait_for_finish for it in s)]
+                open_idx_map[id(rq)] = (max(mandatory) if mandatory
+                                        else len(steps) - 1)
             max_steps = max(len(s) for s in step_map.values())
             for step_index in range(max_steps):
                 if self.stop_event.is_set():
@@ -1469,30 +1452,35 @@ class V2SessionEngine:
                     rq.receipt = receipt
                     if rq.message_id is None and receipt.message_ids:
                         rq.message_id = int(receipt.message_ids[0])
-                    # t0-якорь: момент подтверждения ПЕРВОГО шага.
-                    # Дедлайн = t0 + window; open (scoring anchor) =
-                    # t0 + playback; accept = t0 (default) или open
-                    # (require_full_playback). Никакого двойного
-                    # учёта: playback входит в window ровно один раз.
+                    # t0-якорь: подтверждение ПЕРВОГО шага —
+                    # anti-stale fencing и база hint offsets.
+                    # accept = t0 по умолчанию (speed-ответы во время
+                    # playback не теряются, P0.2); require_full_
+                    # playback переопределяет accept=open ниже.
                     if not rq.published:
                         t_wall, t_mono = self._wall(), self._mono()
                         rq.publish_wall, rq.publish_mono = t_wall, t_mono
-                        rq.open_wall = t_wall + qp.playback_ms / 1000.0
-                        rq.open_mono = t_mono + qp.playback_ms / 1000.0
-                        if qp.require_full_playback:
-                            rq.accept_wall, rq.accept_mono = \
-                                rq.open_wall, rq.open_mono
-                        else:
-                            rq.accept_wall, rq.accept_mono = \
-                                t_wall, t_mono
-                        rq.deadline_wall = t_wall + qp.window_ms / 1000.0
-                        rq.deadline_mono = t_mono + qp.window_ms / 1000.0
-                        await self._open_round_db(rq, receipt)
-                    # Длительность шага для ожидания до следующего
-                    # раунда публикаций (max внутри parallel-шага).
-                    round_wait_ms = max(
-                        round_wait_ms,
-                        self._step_duration_ms(step_items, qp))
+                        rq.accept_wall, rq.accept_mono = \
+                            t_wall, t_mono
+                        rq.published = True
+                    # §12.4/§5: окно ответов открывается на
+                    # подтверждении последнего обязательного шага —
+                    # deadline = open + window_ms, DB round
+                    # 'question_open' в той же точке. Шаги после
+                    # open_idx (необязательные) публикуются уже внутри
+                    # окна.
+                    if not rq.db_open and \
+                            step_index == open_idx_map[id(rq)]:
+                        await self._open_answer_window(rq, receipt)
+                    # Sequential playback: ждём длительность шага
+                    # только если за ним есть следующий шаг этого
+                    # вопроса (у последнего своя длительность уже
+                    # входит в формулу окна — ждать её перед открытием
+                    # окна не нужно).
+                    if step_index < len(steps) - 1:
+                        round_wait_ms = max(
+                            round_wait_ms,
+                            self._step_duration_ms(step_items, qp))
                 # Sequential playback: ждём длительность только что
                 # опубликованного раунда шагов (interruptible).
                 if round_wait_ms > 0:
@@ -1517,9 +1505,9 @@ class V2SessionEngine:
             await self._abort_unpublished(prepared, cleanup=False)
             return
 
-        # Окна ответов уже открыты по мере подтверждения первого
-        # шага каждого вопроса (_open_round_db): t0/deadline/open
-        # выставлены в publish-цикле по фактическим receipt'ам.
+        # Окна ответов открыты на последнем обязательном шаге каждого
+        # вопроса (_open_answer_window): open/deadline/accept выставлены
+        # в publish-цикле по фактическим receipt'ам.
         await self._set_state("question_open")
         self.rounds_done += len(prepared)
         self._emit("group_open",
@@ -1601,20 +1589,31 @@ class V2SessionEngine:
             await asyncio.sleep(min(0.1, remaining))
             await self._fire_due_hints(rqs)
 
-    async def _open_round_db(self, rq: RuntimeQuestion,
-                             receipt: c.PublishReceipt) -> None:
-        """Открытие окна ответов вопроса в БД — сразу после
-        подтверждения ПЕРВОГО шага (t0). Дальнейшие шаги публикуются
-        внутри окна; очки разрешены с момента accept (P0.2)."""
+    async def _open_answer_window(self, rq: RuntimeQuestion,
+                                  receipt: c.PublishReceipt) -> None:
+        """Открытие окна ответов — на подтверждении ПОСЛЕДНЕГО
+        обязательного QUESTION-шага (§12.4, §5, §6.5):
+
+        ``open_*`` = момент receipt (якорь дедлайна и скоринга),
+        ``deadline_*`` = open + window_ms, ``accept_*`` для
+        ``require_full_playback`` = open. DB round → 'question_open'
+        с точным deadline_at в той же точке; playback → 'published'.
+        """
         qp = rq.plan
-        rq.published = True
         rq.db_open = True
+        t_wall, t_mono = self._wall(), self._mono()
+        rq.open_wall, rq.open_mono = t_wall, t_mono
+        rq.deadline_wall = t_wall + qp.window_ms / 1000.0
+        rq.deadline_mono = t_mono + qp.window_ms / 1000.0
+        if qp.require_full_playback:
+            rq.accept_wall, rq.accept_mono = \
+                rq.open_wall, rq.open_mono
         rule_id = None
         if rq.gate is not None:
             rule_id = rq.gate.meta.get("rule_id")
         await self.store.update_round(
             qp.round_id, state="question_open",
-            opened_at=datetime.fromtimestamp(rq.publish_wall, tz=UTC),
+            opened_at=datetime.fromtimestamp(t_wall, tz=UTC),
             deadline_at=datetime.fromtimestamp(rq.deadline_wall, tz=UTC),
             question_message_id=rq.message_id,
             automod_generation=qp.generation,
@@ -1739,25 +1738,66 @@ class V2SessionEngine:
         self._verify_receipt(receipt, qp, phase_kind, step_index)
         # Per-message receipts: ordinal = index в receipt.messages.
         # Число сообщений неизвестно до publish — intent объявляет
-        # ordinal 0; батч-protocol принимает фактический список,
-        # при отказе — fallback на single receipt первого сообщения.
+        # ordinal 0; для multi-message шага ordinal'ы досоздаются
+        # повторным идемпотентным intent с полным списком (контракт
+        # Agent 06: identity/digest валидируются, msg-строки
+        # добавляются только отсутствующие).
         rec = getattr(self.v2store, "record_publish_receipts", None)
+        confirmed = False
         try:
             if rec is not None and receipt.messages:
-                await rec(key, [
+                n_msgs = len(receipt.messages)
+                if n_msgs > 1 and record_intent is not None:
+                    await record_intent(
+                        session_id=self.session_id,
+                        round_id=qp.round_id,
+                        idempotency_key=key,
+                        question_key=qp.question.question_key,
+                        phase_kind=phase_kind, phase_index=0,
+                        generation=qp.generation, step_seq=step_index,
+                        channel_id=self.channel_id, revision_id=rev,
+                        message_ordinals=list(range(n_msgs)),
+                        payload={"phase": plan.phase.value,
+                                 "step_index": step_index,
+                                 "steps_total": plan.steps_total})
+                out = await rec(key, [
                     {"ordinal": i, "message_id": int(m.message_id),
                      "channel_id": receipt.channel_id}
                     for i, m in enumerate(receipt.messages)],
                     generation=qp.generation)
+                # Подтверждение: event обязан дойти до 'published'
+                # (все per-message receipts зафиксированы
+                # транзакционно). Иное состояние — не подтверждённая
+                # публикация, blind retry запрещён.
+                ev_state = str(((out or {}).get("event") or {})
+                               .get("state") or "")
+                confirmed = ev_state == "published"
             else:
                 raise AttributeError("no_batch_receipt")
         except Exception:
             single = getattr(self.v2store, "record_publish_receipt",
                              None)
             if single is not None and receipt.message_ids:
-                await single(key, channel_id=receipt.channel_id,
-                             message_id=int(receipt.message_ids[0]),
-                             ordinal=0, generation=qp.generation)
+                try:
+                    await single(key, channel_id=receipt.channel_id,
+                                 message_id=int(receipt.message_ids[0]),
+                                 ordinal=0, generation=qp.generation)
+                    confirmed = True
+                except Exception:
+                    confirmed = False
+        if rec is not None and not confirmed:
+            # PublishReceipt получен, но durable confirmation не
+            # достигнута — исход неизвестен: фиксируем ambiguous
+            # failure (state 'unknown' → только reconcile, не retry).
+            fail = getattr(self.v2store, "record_publish_failure", None)
+            if fail is not None:
+                try:
+                    await fail(key, "receipt_unconfirmed",
+                               ambiguous=True,
+                               generation=qp.generation)
+                except Exception:
+                    pass
+            raise c.PublishFailed("publish_receipt_unconfirmed")
         await self._record_publish(rq, phase_kind, step_index, plan,
                                    receipt)
         return receipt
@@ -1767,11 +1807,15 @@ class V2SessionEngine:
                             phase_kind: str,
                             step_index: int
                             ) -> c.PublishReceipt | None:
-        """Восстановить PublishReceipt из подтверждённого event
-        (state published/partial с message ids). None — исход не
-        доказан, повторная отправка небезопасна."""
+        """Восстановить PublishReceipt из подтверждённого event.
+
+        Только state 'published' (все сообщения шага подтверждены
+        per-message receipts). 'partial' — шаг опубликован НЕ
+        полностью: обязательный контент потерян, повторная отправка
+        запрещена контрактом §5.1 → None → PublishFailed → safe
+        abort. 'unknown'/'sending' — исход не доказан → None."""
         state = str((event or {}).get("state") or "")
-        if state not in {"published", "partial"}:
+        if state != "published":
             return None
         msgs = (event or {}).get("messages") or []
         messages = tuple(
@@ -1967,23 +2011,30 @@ class V2SessionEngine:
         return True
 
     async def _fire_due_hints(self, rqs: list[RuntimeQuestion]) -> None:
-        """Запланированные подсказки: сервер публикует их в момент
-        offset от publish receipt соответствующего вопроса."""
+        """Запланированные подсказки (§12.4): сервер публикует их
+        внутри answer window — не раньше open (последний обязательный
+        шаг) и не позже deadline. Offset ``publish_after_ms`` — от
+        publish receipt первого шага; если offset попадает в
+        playback, подсказка сдвигается к открытию окна."""
         if self.renderer is None:
             return
         now = self._mono()
         for rq in rqs:
-            if not rq.published or rq.closed:
+            if not rq.published or not rq.db_open or rq.closed:
                 continue
             # P0.1: hint никогда не публикуется после закрытия окна
             # (deadline) — опоздавшая подсказка не раскрывает лишнего.
             if rq.deadline_mono and now >= rq.deadline_mono:
                 continue
             pub_mono = rq.publish_mono
+            open_mono = rq.open_mono or pub_mono
             for hint in rq.plan.hints:
                 if hint.index in rq.hints_fired:
                     continue
-                if now < pub_mono + hint.publish_after_ms / 1000.0:
+                # Не раньше окна ответов: max(t0+offset, open).
+                fire_at = max(pub_mono + hint.publish_after_ms / 1000.0,
+                              open_mono)
+                if now < fire_at:
                     continue
                 rq.hints_fired.add(hint.index)
                 plan = c.RenderPlan(
@@ -2059,9 +2110,12 @@ class V2SessionEngine:
             if rw and rw < rq.publish_wall:
                 continue
             # Late по полученному времени — не засчитываем.
-            if rm and rm > rq.deadline_mono:
+            # deadline_* = 0 до открытия окна (§12.4: окно открывается
+            # на последнем обязательном шаге) — late-check только
+            # после установки дедлайна.
+            if rq.deadline_mono and rm and rm > rq.deadline_mono:
                 continue
-            if rw and rw > rq.deadline_wall:
+            if rq.deadline_wall and rw and rw > rq.deadline_wall:
                 continue
             matched = match_answer_spec(rq.plan.question.answer,
                                         sub.content)
@@ -2130,7 +2184,8 @@ class V2SessionEngine:
             # ответы отсекаются здесь повторно.
             rm = sub.received_mono or self._mono()
             rw = sub.received_wall or self._wall()
-            if rm > rq.deadline_mono or rw > rq.deadline_wall:
+            if rq.deadline_mono and \
+                    (rm > rq.deadline_mono or rw > rq.deadline_wall):
                 return
             if rm < rq.publish_mono or rw < rq.publish_wall:
                 return
