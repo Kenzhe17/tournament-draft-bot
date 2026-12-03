@@ -1424,6 +1424,7 @@ class QuizTimeRenderer:
         if not plan.question_key:
             raise PreflightFailed("empty_question_key",
                                   "RenderPlan без question_key")
+        QuizTimeRenderer._assert_json_safe_plan(plan)
         # фазовая изоляция reveal: только ANSWER-фаза post-close
         if plan.reveal is not None and plan.phase is not PhaseKind.ANSWER:
             raise V2Error("render_plan_reveal_leak",
@@ -1432,6 +1433,47 @@ class QuizTimeRenderer:
             raise UnsupportedScenario(
                 "missing_answer_reveal",
                 f"{plan.question_key}: ANSWER-план без reveal")
+
+    @staticmethod
+    def _assert_json_safe_plan(plan: RenderPlan) -> None:
+        """Public-only boundary (TZ): options/extra структура плана
+        обязана быть JSON-совместимой. ``plan_is_public`` проверяет
+        ключи сериализованного dict — но asdict() превращает
+        контрабандный QuestionIR/AnswerSpec внутри ``extra`` в
+        обычный dict и ключевая проверка его не ловит. Живой объект
+        здесь отсекает любые не-JSON значения (dataclass-инстансы,
+        bytes, callables) до того, как они попадут в payload/journal.
+        """
+        def walk(node: Any, path: str) -> None:
+            if node is None or isinstance(node, (str, int, float,
+                                                 bool)):
+                return
+            if isinstance(node, (list, tuple)):
+                for i, v in enumerate(node):
+                    walk(v, f"{path}[{i}]")
+                return
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    if not isinstance(k, str):
+                        raise V2Error(
+                            "render_plan_not_public",
+                            f"{plan.question_key}: не-строковый ключ "
+                            f"{path}.{k!r}")
+                    walk(v, f"{path}.{k}")
+                return
+            raise V2Error(
+                "render_plan_not_public",
+                f"{plan.question_key}: {path} содержит "
+                f"не-JSON значение {type(node).__name__}")
+
+        for label, mapping in (
+                ("options", plan.options), ("extra", plan.extra)):
+            walk(mapping or {}, label)
+        for i, item in enumerate(plan.items):
+            walk(item.options or {}, f"items[{i}].options")
+            walk(item.extra or {}, f"items[{i}].extra")
+        if plan.reveal is not None:
+            walk(plan.reveal.extra or {}, "reveal.extra")
 
     @staticmethod
     def _resolve_context(plan: RenderPlan,
@@ -1652,8 +1694,8 @@ class QuizTimeRenderer:
                     "непроверенных медиа запрещена")
             raise AssetNotReady(
                 "unresolved_media",
-                f"{item.kind.value} item без asset_key: "
-                f"value={value[:80]!r}")
+                f"{item.kind.value} item без asset_key "
+                "(значение источника не раскрывается)")
         # Композиция image+audio->MP4: member-элементы подавлены,
         # файл эмитится на позиции первого member'а.
         comp = member_of.get(item.asset_key)
@@ -2737,11 +2779,13 @@ def _check_media_consistency(kind: str, mime: str,
     классифицироваться как image и т.п. (P0.5 regression)."""
     m = (mime or "").lower()
     ext = Path(filename or "").suffix.lower()
+    # filename здесь — потенциально сырое имя актива: в ошибки
+    # попадают только производные ext/mime, само имя не раскрываем.
     if kind == "image":
         if m.startswith(("audio/", "video/")):
             raise PreflightFailed(
                 "media_kind_mismatch",
-                f"kind=image но mime={mime!r} file={filename!r}")
+                f"kind=image но mime={mime!r}")
         if ext and ext not in _IMAGE_EXTS and m and not m.startswith(
                 "image/"):
             raise PreflightFailed(
@@ -2751,11 +2795,11 @@ def _check_media_consistency(kind: str, mime: str,
         if m.startswith("image/"):
             raise PreflightFailed(
                 "media_kind_mismatch",
-                f"kind={kind} но mime={mime!r} file={filename!r}")
+                f"kind={kind} но mime={mime!r}")
         if ext and ext in _IMAGE_EXTS:
             raise PreflightFailed(
                 "media_kind_mismatch",
-                f"kind={kind} но image-ext={ext} file={filename!r}")
+                f"kind={kind} но image-ext={ext}")
 
 
 def _gen_filename(prepared: PreparedMedia, item: ContentItem,

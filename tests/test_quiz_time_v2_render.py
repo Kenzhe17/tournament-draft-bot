@@ -1471,3 +1471,178 @@ class TestReceiptShape:
         assert pub.receipt.channel_id == CHANNEL_ID
         for m in pub.receipt.messages:
             assert m.message_id > 0
+
+
+class TestPublicBoundary:
+    """Strict public renderer: только RenderPlan + RenderContext +
+    prepared файлы текущего шага. QuestionIR/AnswerSpec/future
+    hints/answer assets до close boundary запрещены."""
+
+    @pytest.mark.asyncio
+    async def test_smuggled_answer_spec_in_plan_extra_rejected(self):
+        """asdict() превращает AnswerSpec в dict — plan_is_public
+        его не ловит; live-object check обязателен."""
+        spec = C.AnswerSpec(kind=C.AnswerKind.ALIASES,
+                            aliases=("секрет",))
+        plan = _text_plan(extra={"payload": spec})
+        r = _renderer()
+        with pytest.raises(C.V2Error, match="render_plan_not_public"):
+            await r.compile(plan, context=_ctx())
+
+    @pytest.mark.asyncio
+    async def test_smuggled_question_ir_in_item_extra_rejected(self):
+        qir = C.QuestionIR(
+            question_key="leak", ordinal=1, source_format="siq5",
+            question_type="t", round_name="r", theme_name="t",
+            phases=(), answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES))
+        item = C.ContentItem(kind=C.ItemKind.TEXT, value="текст",
+                             extra={"leak": qir})
+        plan = _text_plan(items=(item,))
+        r = _renderer()
+        with pytest.raises(C.V2Error, match="render_plan_not_public"):
+            await r.compile(plan, context=_ctx())
+
+    @pytest.mark.asyncio
+    async def test_non_str_option_key_rejected(self):
+        plan = _text_plan(options={1: "x"})
+        r = _renderer()
+        with pytest.raises(C.V2Error, match="render_plan_not_public"):
+            await r.compile(plan, context=_ctx())
+
+    @pytest.mark.asyncio
+    async def test_json_safe_nested_options_allowed(self):
+        plan = _text_plan(options={
+            "meta": {"tags": ["a", 1, None, True],
+                     "nested": {"x": 2.5}}})
+        r = _renderer()
+        comp = await r.compile(plan, context=_ctx())
+        assert comp.drafts
+
+    @pytest.mark.asyncio
+    async def test_request_question_object_never_used(self):
+        """PhaseRenderer seam: request.question (QuestionIR/AnswerSpec
+        у engine) игнорируется — публичный контент только из plan."""
+        qir = C.QuestionIR(
+            question_key="req", ordinal=1, source_format="siq5",
+            question_type="t", round_name="r", theme_name="t",
+            phases=(), answer=C.AnswerSpec(
+                kind=C.AnswerKind.ALIASES, aliases=("hidden",)))
+        plan = _text_plan("Вопрос без утечек")
+        req = SimpleNamespace(
+            kind="phase", plan=plan, question=qir,
+            idempotency_key=plan.idempotency_key,
+            round_id="r1", generation=1,
+            info={"session_id": "s1"},
+            channel=None)
+        channel, http = make_channel()
+        r = _renderer(publish_journal=_journal()).bind_channel(channel)
+        receipt = await r.render(req)
+        blob = json.dumps(http.sends[0]["payload"],
+                          ensure_ascii=False)
+        assert "hidden" not in blob
+        assert receipt.question_key == plan.question_key
+
+
+class TestLeakSafety:
+    """Никаких утечек через filenames/descriptions/URLs/components/
+    embeds/error messages/preview: raw source filenames, asset
+    references и item.value в публичных payloads и ошибках."""
+
+    @pytest.mark.asyncio
+    async def test_unresolved_media_error_redacts_source(self):
+        secret = "https://internal.example/answers/map_secret.png"
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value=secret),))
+        r = _renderer()
+        with pytest.raises(C.AssetNotReady) as ei:
+            await r.compile(plan, context=_ctx())
+        assert secret not in str(ei.value)
+        assert "map_secret" not in str(ei.value)
+
+    @pytest.mark.asyncio
+    async def test_kind_mismatch_error_redacts_filename(self):
+        media = {"k1": R.PreparedMedia(
+            asset_key="k1", filename="answer_is_42.mp4",
+            mime="image/png", kind="video", data=b"x")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.VIDEO, value="v.mp4",
+                          asset_key="k1"),))
+        r = _renderer(assets=media)
+        with pytest.raises(C.PreflightFailed) as ei:
+            await r.compile(plan, context=_ctx())
+        assert "answer_is_42" not in str(ei.value)
+
+    @pytest.mark.asyncio
+    async def test_payload_has_no_raw_names_or_refs(self):
+        """Полный payload не содержит raw filename, asset_key,
+        source_ref, storage_path из prepared/request assets."""
+        channel, http = make_channel()
+        media = {"k-secret": _media(
+            "k-secret", filename="q7_answer_map_FINAL.png",
+            mime="image/png")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE,
+                          value="archive/images/q7_answer_map_FINAL.png",
+                          asset_key="k-secret"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        blob = json.dumps(http.sends[0]["payload"],
+                          ensure_ascii=False).lower()
+        for needle in ("q7_answer_map", "k-secret", "archive/images",
+                       "final.png"):
+            assert needle not in blob
+        # и multipart filenames тоже обезличены
+        for f in http.sends[0]["params"].files:
+            assert "answer" not in f.filename.lower()
+            assert "q7" not in f.filename.lower()
+
+
+class TestGifAnimated:
+    """Разрешённые media types: GIF и animated WebP — image kind,
+    gallery в CV2, embed image в classic."""
+
+    @pytest.mark.asyncio
+    async def test_gif_cv2_gallery(self):
+        channel, http = make_channel()
+        media = {"g1": _media("g1", filename="anim.GIF",
+                              mime="image/gif")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.gif",
+                          asset_key="g1"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        fname = http.sends[0]["params"].files[0].filename
+        assert fname.endswith(".gif")
+        payload = http.sends[0]["payload"]
+        assert f"attachment://{fname}" in json.dumps(payload)
+        assert any(c.get("type") == 12
+                   for c in _walk_components(payload))  # MediaGallery
+
+    @pytest.mark.asyncio
+    async def test_animated_webp_cv2(self):
+        channel, http = make_channel()
+        media = {"w1": _media("w1", filename="anim.webp",
+                              mime="image/webp")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.webp",
+                          asset_key="w1"),))
+        r = _renderer(assets=media)
+        await r.publish_phase(channel, plan, context=_ctx())
+        fname = http.sends[0]["params"].files[0].filename
+        assert fname.endswith(".webp")
+
+    @pytest.mark.asyncio
+    async def test_gif_classic_embed_image(self):
+        channel, http = make_channel()
+        media = {"g1": _media("g1", filename="anim.gif",
+                              mime="image/gif")}
+        plan = _text_plan(items=(
+            C.ContentItem(kind=C.ItemKind.IMAGE, value="a.gif",
+                          asset_key="g1"),))
+        r = _renderer(assets=media, prefer_components=False)
+        await r.publish_phase(channel, plan, context=_ctx())
+        payload = http.sends[0]["payload"]
+        fname = http.sends[0]["params"].files[0].filename
+        embeds = payload.get("embeds") or []
+        assert embeds and embeds[0].get("image", {}).get(
+            "url") == f"attachment://{fname}"

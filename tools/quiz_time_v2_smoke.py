@@ -67,7 +67,7 @@ def _find_ffmpeg() -> tuple[str | None, str | None]:
     return shutil.which("ffmpeg"), shutil.which("ffprobe")
 
 
-def _run(cmd: list[str]) -> None:
+def _run_cmd(cmd: list[str]) -> None:
     proc = subprocess.run(cmd, capture_output=True, check=False,
                           timeout=FFMPEG_TIMEOUT)
     if proc.returncode != 0:
@@ -108,20 +108,26 @@ def generate_media(media_dir: Path) -> dict[str, Path]:
             "медиа (PATH или static-ffmpeg dev-зависимость)")
     media_dir.mkdir(parents=True, exist_ok=True)
 
-    # PNG 320x240 через Pillow
+    # PNG 320x240 через Pillow (12 шт — multi-message stage)
     from PIL import Image
-    for i in range(1, 4):
+    for i in range(1, 13):
         img = Image.new("RGB", (320, 240),
-                        (200 - i * 40, 80 + i * 30, 120))
+                        (200 - i * 15, 80 + i * 12, 120))
         img.save(media_dir / f"qt2_smoke_{i}.png")
 
+    # animated GIF через Pillow (3 кадра)
+    frames = [Image.new("RGB", (120, 90), c)
+              for c in ((220, 40, 40), (40, 200, 60), (40, 60, 220))]
+    frames[0].save(media_dir / "qt2_smoke.gif", save_all=True,
+                   append_images=frames[1:], duration=120, loop=0)
+
     wav = media_dir / "qt2_smoke.wav"
-    _run([ffmpeg, "-y", "-f", "lavfi", "-i",
-          "sine=frequency=440:duration=1", "-ac", "1", "-ar", "44100",
-          str(wav)])
+    _run_cmd([ffmpeg, "-y", "-f", "lavfi", "-i",
+              "sine=frequency=440:duration=1", "-ac", "1", "-ar", "44100",
+              str(wav)])
 
     mp4 = media_dir / "qt2_smoke.mp4"
-    _run([ffmpeg, "-y",
+    _run_cmd([ffmpeg, "-y",
           "-f", "lavfi", "-i",
           "testsrc=size=320x240:rate=15:duration=2",
           "-f", "lavfi", "-i",
@@ -140,6 +146,9 @@ def generate_media(media_dir: Path) -> dict[str, Path]:
         "smoke/img1": media_dir / "qt2_smoke_1.png",
         "smoke/img2": media_dir / "qt2_smoke_2.png",
         "smoke/img3": media_dir / "qt2_smoke_3.png",
+        **{f"smoke/img{i}": media_dir / f"qt2_smoke_{i}.png"
+           for i in range(4, 13)},
+        "smoke/gif1": media_dir / "qt2_smoke.gif",
         "smoke/aud1": wav,
         "smoke/vid1": mp4,
         "smoke/html1": media_dir / "qt2_smoke.html",
@@ -230,6 +239,39 @@ async def sc_multi(ctx, media, renderer, channel):
     pub = await renderer.publish_phase(
         channel, plan, context=_ctx(3, ctx.mode, ctx.deadline),
         assets=media)
+    return [pub]
+
+
+@scenario("gif-only")
+async def sc_gif(ctx, media, renderer, channel):
+    """GIF — разрешённый image type (animated), реальный файл."""
+    q = _question("smoke#3g", (C.ContentItem(
+        kind=C.ItemKind.IMAGE, value="anim.gif",
+        asset_key="smoke/gif1"),))
+    plan = _plan(q, C.PhaseKind.QUESTION)
+    pub = await renderer.publish_phase(
+        channel, plan, context=_ctx(30, ctx.mode, ctx.deadline),
+        assets=media)
+    return [pub]
+
+
+@scenario("multi-message-stage")
+async def sc_multi_msg(ctx, media, renderer, channel):
+    """Шаг из >10 изображений -> несколько Discord-сообщений;
+    receipt.messages покрывает все, per-message receipts в journal."""
+    q = _question("smoke#3m", tuple(
+        C.ContentItem(kind=C.ItemKind.IMAGE, value=f"{i}.png",
+                      asset_key=f"smoke/img{i}",
+                      parallel_group="g")
+        for i in range(1, 13)))
+    plan = _plan(q, C.PhaseKind.QUESTION)
+    pub = await renderer.publish_phase(
+        channel, plan, context=_ctx(31, ctx.mode, ctx.deadline),
+        assets=media)
+    if len(pub.receipt.messages) < 2:
+        raise RuntimeError(
+            f"multi-message stage опубликовал "
+            f"{len(pub.receipt.messages)} сообщений, ожидалось >=2")
     return [pub]
 
 
@@ -572,10 +614,11 @@ async def _run(args) -> int:
         return 1
     _write_html(files["smoke/html1"])
 
-    kind_map = {".png": "image", ".wav": "audio", ".mp4": "video",
-                ".html": "text"}
-    mime_map = {".png": "image/png", ".wav": "audio/wav",
-                ".mp4": "video/mp4", ".html": "text/html"}
+    kind_map = {".png": "image", ".gif": "image", ".wav": "audio",
+                ".mp4": "video", ".html": "text"}
+    mime_map = {".png": "image/png", ".gif": "image/gif",
+                ".wav": "audio/wav", ".mp4": "video/mp4",
+                ".html": "text/html"}
     media: dict[str, R.PreparedMedia] = {}
     for key, path in files.items():
         if not path.exists():
