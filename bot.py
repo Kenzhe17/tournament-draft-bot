@@ -1110,7 +1110,7 @@ class TournamentBot(commands.Bot):
         from storage.player_stats_store import player_stats_store
         from views.birthdays_view import days_until_birthday
         from services.social.birthday_congrats import (
-            build_congrats_view, congrats_file,
+            build_congrats_view,
         )
 
         for guild in self.guilds:
@@ -1147,7 +1147,9 @@ class TournamentBot(commands.Bot):
                     try:
                         await channel.send(
                             view=build_congrats_view(member),
-                            file=congrats_file(),
+                            allowed_mentions=discord.AllowedMentions(
+                                users=[member], everyone=False, roles=False,
+                            ),
                         )
                         greeted += 1
                     except Exception as e:
