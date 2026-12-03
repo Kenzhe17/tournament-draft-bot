@@ -232,7 +232,11 @@ async def set_value(
                 guild_id, key,
             )
             current_version = row["version"] if row else None
-            if expected_version is not None and current_version != expected_version:
+            if expected_version == -1:
+                # Create-if-absent CAS: строка не должна существовать.
+                if row is not None:
+                    raise VersionConflictError(current_version)
+            elif expected_version is not None and current_version != expected_version:
                 raise VersionConflictError(current_version)
 
             new_version = (current_version or 0) + 1

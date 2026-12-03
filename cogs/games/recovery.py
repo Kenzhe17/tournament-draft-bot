@@ -1,0 +1,221 @@
+"""Periodic recovery worker for orphaned paid-game sessions.
+
+Runs every RECOVERY_INTERVAL seconds:
+- active sessions past their deadline are orphan candidates;
+- UNCOMMITTED orphans (committed_at IS NULL) -> idempotent refund
+  via refund_if_uncommitted (safe to repeat);
+- COMMITTED orphans -> boot-marker disambiguation (rev.5):
+  * state['_boot'] == current process boot -> normal in-process game
+    timeout -> TERMINAL settle via lifecycle_settle (committed ->
+    forfeit), never resumed. Prevents the infinite
+    expire->resume->expire loop for inactive players.
+  * boot mismatch -> technical failure (process died) -> resume from
+    persisted state with a fresh View, bounded by
+    state['_recoveries'] < MAX_SESSION_RESUMES; afterwards terminal
+    settle as well.
+  Sessions lacking state/message coords are left active and logged
+  for manual resolution — technical failures never become losses.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+import discord
+from discord.ext import commands
+
+from services import game_sessions
+from utils.design import compose
+
+logger = logging.getLogger(__name__)
+
+RECOVERY_INTERVAL = 60
+MAX_RESUMES_PER_TICK = 10
+
+
+class GameRecoveryCog(commands.Cog):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        self._task: asyncio.Task | None = None
+
+    async def cog_load(self) -> None:
+        try:
+            await game_sessions.ensure_schema()
+        except Exception as e:
+            logger.error(f"game_sessions schema init failed: {e}")
+        self._task = asyncio.create_task(self._loop())
+
+    async def cog_unload(self) -> None:
+        if self._task:
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+
+    async def _loop(self) -> None:
+        while True:
+            try:
+                await asyncio.sleep(RECOVERY_INTERVAL)
+                await self._tick()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("game recovery tick failed")
+
+    async def _tick(self) -> None:
+        rows = await game_sessions.expired_active_sessions(
+            limit=MAX_RESUMES_PER_TICK)
+        for row in rows:
+            try:
+                await self._handle(row)
+            except Exception:
+                logger.exception(
+                    "game recovery failed for session %s", row["session_id"])
+
+    async def _handle(self, row: dict) -> None:
+        sid = row["session_id"]
+        if row.get("committed_at") is None:
+            # Pre-commitment orphan: idempotent full refund.
+            credited = await game_sessions.refund_if_uncommitted(sid)
+            if credited is not None:
+                logger.warning(
+                    "game recovery: refunded uncommitted orphan %s "
+                    "(game=%s user=%s amount=%s)",
+                    sid, row["game_id"], row["player1_id"], credited)
+            return
+
+        # Committed session: resume from persisted state — never
+        # refund, never forfeit on technical failure.
+        state = row.get("state")
+
+        # Timeout-vs-crash disambiguation (rev.5):
+        # - state['_boot'] == current BOOT_ID -> the game timed out in
+        #   THIS process. That is a normal game timeout, not a technical
+        #   failure: settle terminally (committed -> forfeit), never
+        #   resume — regardless of message coords. This is what
+        #   prevents the infinite expire->resume->expire loop.
+        # - boot mismatch (or missing, pre-rev.5 rows) -> the process
+        #   died: a technical failure. Resume is allowed only while
+        #   state['_recoveries'] < MAX_SESSION_RESUMES; afterwards the
+        #   session is settled terminally too.
+        recoveries = int((state or {}).get("_recoveries", 0) or 0)
+        same_boot = bool(state) and state.get("_boot") == game_sessions.BOOT_ID
+        if state and (same_boot or recoveries >= game_sessions.MAX_SESSION_RESUMES):
+            try:
+                res = await game_sessions.lifecycle_settle(
+                    sid, kind="timeout")
+            except Exception as e:
+                logger.error(
+                    "game recovery: terminal settle failed for %s: %s",
+                    sid, e)
+                return
+            logger.warning(
+                "game recovery: terminal settle for %s "
+                "(game=%s user=%s same_boot=%s recoveries=%s) "
+                "settled=%s refunded=%s err=%s",
+                sid, row["game_id"], row["player1_id"],
+                same_boot, recoveries, res.settled, res.refunded,
+                res.error)
+            return
+
+        channel_id = row.get("channel_id")
+        message_id = row.get("message_id")
+        if not state or not channel_id or not message_id:
+            # Coord-less committed orphan: back off the deadline so it
+            # cannot starve the recovery queue; owner resolves it via
+            # /admin game_abort (technical refund).
+            logger.warning(
+                "game recovery: committed orphan %s lacks state/coords "
+                "(game=%s user=%s) — deadline pushed, awaiting owner",
+                sid, row["game_id"], row["player1_id"])
+            try:
+                await game_sessions.extend_deadline(sid, 600)
+            except Exception as e:
+                logger.error(f"game recovery: coord-less backoff failed {sid}: {e}")
+            return
+
+        # Fencing claim: bump state['_gen'] so any stale View is
+        # rejected by apply_action, extend deadline, stamp
+        # recovery_claimed_at — CAS on state_version so a concurrent
+        # live action makes the claim fail instead of being overwritten.
+        # _recoveries/_boot mark this as a bounded technical-failure
+        # resume: the next same-boot expiry settles terminally.
+        new_state = dict(state)
+        new_state["_gen"] = int(state.get("_gen", 0)) + 1
+        new_state["_recoveries"] = recoveries + 1
+        new_state["_boot"] = game_sessions.BOOT_ID
+        claim_secs = game_sessions._action_deadline_seconds(row["game_id"])
+        try:
+            new_ver = await game_sessions.claim_orphan(
+                sid,
+                expected_state_version=int(row["state_version"] or 0),
+                new_state=new_state,
+                claim_seconds=claim_secs,
+            )
+        except Exception as e:
+            logger.error(f"game recovery: claim failed for {sid}: {e}")
+            return
+        if new_ver is None:
+            # Session changed under us — a live handler owns it.
+            logger.info("game recovery: claim lost for %s — skipping", sid)
+            return
+        state = new_state
+
+        try:
+            channel = self.bot.get_channel(channel_id)
+            if channel is None:
+                channel = await self.bot.fetch_channel(channel_id)
+            message = await channel.fetch_message(message_id)
+        except Exception as e:
+            logger.warning(
+                "game recovery: cannot reach card for session %s: %s",
+                sid, e)
+            return
+
+        game_view = self._build_view(row, state)
+        if game_view is None:
+            logger.warning(
+                "game recovery: unsupported game %s session %s",
+                row["game_id"], sid)
+            return
+
+        embed = game_view.create_embed("playing")
+        try:
+            await message.edit(view=compose(embed, game_view))
+        except Exception as e:
+            logger.warning(
+                "game recovery: resume edit failed for %s: %s", sid, e)
+            return
+
+        logger.warning(
+            "game recovery: resumed committed session %s (game=%s user=%s)",
+            sid, row["game_id"], row["player1_id"])
+
+    def _build_view(self, row: dict, state: dict):
+        from cogs.games.guess_number import (
+            GuessNumberView, GuessNumberGuessButton, GuessNumberCancelButton)
+        from cogs.games.high_low import HighLowView
+        gid = row["guild_id"]
+        uid = row["player1_id"]
+        bet = row["player1_bet"]
+        sid = row["session_id"]
+        if row["game_id"] == "guess_number":
+            view = GuessNumberView(
+                gid, uid, bet, int(state["secret_number"]),
+                session_id=sid, state=state)
+            view.add_item(GuessNumberGuessButton(view))
+            view.add_item(GuessNumberCancelButton(view))
+            view._sync_cancel_label()
+            return view
+        if row["game_id"] == "high_low":
+            view = HighLowView(gid, uid, bet, session_id=sid, state=state)
+            view.sync_buttons()
+            view._sync_cancel_label()
+            return view
+        return None
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(GameRecoveryCog(bot))
