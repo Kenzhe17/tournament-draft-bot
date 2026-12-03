@@ -57,6 +57,12 @@ async def get_pool() -> asyncpg.Pool:
             _env_int("PG_POOL_MAX", 10),
             _env_int("PG_COMMAND_TIMEOUT", 30),
         )
+        # Startup migration: economy ledger table + append-only
+        # guard. Idempotent; failure here fails pool init — the bot
+        # must not run with an unjournaled balance layer.
+        async with _pool.acquire() as _c:
+            from storage import economy_ledger as _el
+            await _el.ensure_schema(_c)
     return _pool
 
 

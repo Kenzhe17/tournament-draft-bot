@@ -37,6 +37,18 @@ amount`, else the transaction aborts. On `operation_id` conflict the
 existing row is verified to describe the identical movement; divergent
 reuse raises (id-collision = integrity violation, tx aborts).
 
+Append-only enforcement: `ensure_schema()` installs a DB trigger
+(`economy_ledger_no_mutation`) rejecting UPDATE/DELETE on the table
+for the runtime role. It runs at pool init (`storage/db.py`) — a
+startup migration, not per-write DDL. Only a privileged role altering
+the trigger could mutate history — that is an admin action.
+
+Account lifecycle journaling: `_ensure_row` writes a `mint` entry
+(0→100) on first account creation AND on recreation after `reset`
+(unique op_id per creation: `mint:{g}:{u}:wallet:{seq}`). `reset_user`
+journals the burn-to-zero (`reset`). Reconciliation therefore covers
+new/reset/recreated accounts without fabricated history.
+
 ## Operation taxonomy
 
 `mint` (admin grant, daily, rewards, prizes, opening), `burn` (fees,
@@ -61,8 +73,20 @@ mutation — no commit without both.
 
 Stable operation ids: `adminadj:{op_id}`, `matchgrant:{match_id}:{user}`,
 `decay:{g}:{u}:{day}`, `mgdebit:{session}`, `mgsettle:{session}`,
-`opening:{g}:{u}:{acct}`. Non-retryable one-shot callers get
-`op:{uuid}` — they are never re-executed, so no fake idempotency.
+`mint:{g}:{u}:wallet:{seq}`, `opening:{g}:{u}:{acct}`.
+`transfer_balance` accepts a business `operation_id` in `ledger=` and
+derives per-leg ids (`{op}:fee`, `{op}:out`, `{op}:in`, `{op}:burn`)
+sharing one `tx_id` — retryable callers must supply it; uuid-based
+`transfer:{uuid}`/`op:{uuid}` ids are for non-retryable one-shots only.
+
+Transfer legs: sender gets an explicit `fee` leg (when fee>0) plus a
+`transfer` out-leg; receiver gets a `transfer` in-leg with actual
+credited amount. Cap-related burn (`requested - credited`) is recorded
+in leg metadata (`cap_burn`); a full burn also writes an explicit
+`burn` row (amount=0 marker) on the sender so `SUM(amount)` per tx_id
+shows conservation. Lock ordering is deterministic — both account rows
+are locked in sorted (guild_id, user_id) order, so reciprocal
+transfers cannot deadlock.
 
 ## Explicitly NOT covered in 1.0 (documented gaps)
 
@@ -85,18 +109,33 @@ ledger coverage before then.
 
 ## Cutover / rollback
 
-1. Deploy additive migration (table created lazily on first write —
-   `record()` runs `CREATE TABLE IF NOT EXISTS` inside the caller's
-   tx, so no separate migration step is required; a dedicated
-   migration may still be added for explicitness).
+1. Deploy additive migration — `ensure_schema()` runs at pool init
+   (`storage/db.py::get_pool`): table + indexes + append-only trigger.
+   Failure fails pool init — the bot must not run unjournaled.
+   `record()` still runs `CREATE TABLE IF NOT EXISTS` inside the
+   caller's tx as a safety net for repointed pools.
 2. Run `snapshot_opening_balances(conn)` once per guild inside one
-   transaction → `opening` entries at a consistent watermark.
+   transaction → `opening` entries at a consistent watermark; both
+   balance tables are read `FOR UPDATE`. Accounts that already have an
+   `opening` entry are SKIPPED — re-running after balance changes
+   creates no conflict and no duplicate history; accounts created
+   after the first snapshot get their opening entry on the next run.
    Historical movements before the watermark are UNKNOWN and are
    never fabricated.
-3. Reconciliation valid only for post-snapshot deltas:
-   `opening.balance_after + SUM(non-opening amount) == current`.
+3. `reconciliation()` returns per-account buckets:
+   - `discrepancies` — journal reconstruction != current balance
+     (uninstrumented write OR corruption — investigate);
+   - `coverage_gaps` — balance rows with no opening AND no mint
+     baseline (pre-ledger accounts / Phase-2 paths — EXPECTED, not
+     proof of tampering);
+   - `sequence_breaks` — before/after chain violations inside the
+     journal (integrity bug);
+   - `ledger_only` — journaled accounts with no balance row and
+     non-zero expected balance (expected==0 = clean reset).
+   Accounts without `opening` reconcile from their `mint` baseline
+   (`SUM(amount)` must equal current).
 4. Rollback: old code simply stops writing ledger rows; table is
-   inert. Ledger data is preserved (append-only, never dropped by
+   inert and append-only. Ledger data is preserved (never dropped by
    application code). Old code is NOT ledger-covered — say so.
 
 ## Reports (owner-only, read-only)
@@ -109,6 +148,10 @@ sanctions or clawbacks are derived from the ledger.
 
 `tests/test_economy_ledger_pg.py` (real PG, distinct connections):
 actual-delta journaling, cap-aware amounts, admin idempotency,
-transfer legs/tx_id/conservation, ledger-failure rollback, divergent
-op_id rejection, opening snapshot idempotency, reconciliation clean +
-uninstrumented-write detection, bank atomicity, concurrent debits.
+transfer legs/tx_id/conservation + explicit fee leg, ledger-failure
+rollback of every leg, divergent op_id rejection, opening snapshot
+idempotency/retry-after-change/concurrent-writes, new-account and
+reset/recreated-account reconciliation, append-only UPDATE/DELETE
+guard, concurrent first bank deposits, reciprocal transfers,
+decay-vs-credit race, uninstrumented-write detection, bank
+atomicity, concurrent debits.

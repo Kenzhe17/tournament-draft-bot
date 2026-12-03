@@ -426,6 +426,7 @@ async def expired_active_sessions(limit: int = 50) -> list[dict]:
 async def _credit_once(
     conn, *, guild_id: int, user_id: int, amount: int, op_id: str,
     ledger_op_type: str = "payout", ledger_reason: str = "",
+    actor_id: int = 0,
 ) -> int:
     """Idempotent credit inside caller's transaction (dedupe on
     match_coin_grants). Returns actually credited amount."""
@@ -476,7 +477,7 @@ async def _credit_once(
             account="wallet", amount=add, balance_before=balance,
             balance_after=balance + add, op_type=ledger_op_type,
             source="services.game_sessions", entity_id=op_id,
-            reason=ledger_reason)
+            actor_id=actor_id, reason=ledger_reason)
     return add
 
 
@@ -928,6 +929,7 @@ async def technical_refund(
                 op_id=f"mgsettle:{session_id}",
                 ledger_op_type="refund",
                 ledger_reason=f"technical_refund:{reason}",
+                actor_id=actor_id,
             )
             upd = await conn.fetchrow(
                 """
@@ -1045,14 +1047,16 @@ async def lifecycle_settle(
 
             if uncommitted and kind in {"cancel", "timeout"}:
                 # Pre-commitment: атомарный полный возврат.
+                reason = ("cancel_refund" if kind == "cancel"
+                          else "timeout_refund")
                 credited = await _credit_once(
                     conn, guild_id=sess["guild_id"],
                     user_id=sess["player1_id"],
                     amount=int(sess["player1_bet"] or 0),
                     op_id=f"mgsettle:{session_id}",
+                    ledger_op_type="refund",
+                    ledger_reason=reason,
                 )
-                reason = ("cancel_refund" if kind == "cancel"
-                          else "timeout_refund")
                 upd = await conn.fetchrow(
                     """
                     UPDATE minigame_sessions

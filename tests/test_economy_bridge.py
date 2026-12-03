@@ -94,6 +94,10 @@ class FakeConn:
 
     async def fetchrow(self, sql: str, *args):
         s = " ".join(sql.split())
+        if "INSERT INTO user_balance" in s:
+            # _ensure_row (RETURNING): fake treats row as existing.
+            self.db.balances.setdefault((args[0], args[1]), 100)
+            return None
         if "FROM arcade_escrow" in s and "state, entries" in s:
             row = self.db.escrows.get(args[0])
             return {"state": row["state"], "entries": json.dumps(row["entries"])} if row else None

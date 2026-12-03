@@ -83,22 +83,39 @@ CREATE INDEX IF NOT EXISTS economy_ledger_tx_idx
     ON economy_ledger (tx_id) WHERE tx_id IS NOT NULL;
 """
 
-_schema_ready = False
+# DB-level append-only guard: installed once by ensure_schema()
+# (startup migration). Normal runtime (same DB role) cannot UPDATE or
+# DELETE journal rows; only a privileged role altering/dropping the
+# trigger could — that is an admin action, not a runtime path.
+_GUARD_DDL = """
+CREATE OR REPLACE FUNCTION economy_ledger_immutable() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'economy_ledger is append-only';
+END;
+$$;
+DROP TRIGGER IF EXISTS economy_ledger_no_mutation ON economy_ledger;
+CREATE TRIGGER economy_ledger_no_mutation
+    BEFORE UPDATE OR DELETE ON economy_ledger
+    FOR EACH ROW EXECUTE FUNCTION economy_ledger_immutable();
+"""
+
+_schema_ready = False  # informational only — ensure_schema never skips
 
 
 async def ensure_schema(conn=None) -> None:
-    """Create ledger table. Idempotent; safe inside any tx."""
-    global _schema_ready
-    if _schema_ready:
-        return
+    """Create ledger table + append-only guard. Idempotent; safe inside
+    any tx. No process-global skip flag: a repointed pool (tests,
+    failover) must still get the guard installed."""
     if conn is not None:
         await conn.execute(_DDL)
+        await conn.execute(_GUARD_DDL)
     else:
         from storage.db import get_pool
         pool = await get_pool()
         async with pool.acquire() as c:
             await c.execute(_DDL)
-    _schema_ready = True
+            await c.execute(_GUARD_DDL)
 
 
 def new_operation_id() -> str:
@@ -205,21 +222,42 @@ async def snapshot_opening_balances(
     consistent point: balances read FOR UPDATE are journaled with
     balance_before=balance_after=current value, amount=0. Historical
     movements before this watermark are unknown and are NEVER
-    fabricated. Idempotent via operation_id 'opening:{g}:{u}:{acct}'.
+    fabricated.
 
-    Returns {"wallet": n, "bank": n} rows journaled this call.
+    Idempotent AND safe to re-run after balances change:
+    - accounts that already have an 'opening' entry are SKIPPED —
+      re-running after balance changes creates no conflict and no
+      duplicated history;
+    - accounts created after the first snapshot (no opening entry yet)
+      get one on the next run; reconciliation orders by entry_id so
+      their earlier journaled mint/moves stay correct.
+
+    Returns {"wallet": n, "bank": n} rows journaled THIS call.
     """
     counts = {"wallet": 0, "bank": 0}
     await conn.execute(_DDL)
+    gw = "WHERE guild_id=$1" if guild_id is not None else ""
+    gargs = (guild_id,) if guild_id is not None else ()
+    existing = {
+        (int(r["guild_id"]), int(r["user_id"]), r["account"])
+        for r in await conn.fetch(
+            "SELECT DISTINCT guild_id, user_id, account"
+            " FROM economy_ledger WHERE op_type='opening'"
+            + (" AND guild_id=$1" if guild_id is not None else ""),
+            *gargs,
+        )
+    }
     wallet_rows = await conn.fetch(
-        """
+        f"""
         SELECT guild_id, user_id, balance FROM user_balance
-        """ + ("WHERE guild_id=$1" if guild_id is not None else "")
-        + " ORDER BY guild_id, user_id"
-        + (" FOR UPDATE" if guild_id is None else ""),
-        *((guild_id,) if guild_id is not None else ()),
+        {gw} ORDER BY guild_id, user_id FOR UPDATE
+        """,
+        *gargs,
     )
     for r in wallet_rows:
+        if (int(r["guild_id"]), int(r["user_id"]),
+                "wallet") in existing:
+            continue
         bal = int(r["balance"])
         await record(
             conn,
@@ -235,13 +273,16 @@ async def snapshot_opening_balances(
     bank_rows = []
     if bank_exists:
         bank_rows = await conn.fetch(
-            """
+            f"""
             SELECT guild_id, user_id, bank_balance FROM user_bank
-            """ + ("WHERE guild_id=$1" if guild_id is not None else "")
-            + " ORDER BY guild_id, user_id",
-            *((guild_id,) if guild_id is not None else ()),
+            {gw} ORDER BY guild_id, user_id FOR UPDATE
+            """,
+            *gargs,
         )
     for r in bank_rows:
+        if (int(r["guild_id"]), int(r["user_id"]),
+                "bank") in existing:
+            continue
         bal = int(r["bank_balance"])
         await record(
             conn,
@@ -289,97 +330,148 @@ async def op_history(
     return [dict(r) for r in rows]
 
 
-async def reconciliation(conn, *, guild_id: Optional[int] = None) -> dict:
-    """Compare journaled net movement vs current balances.
+def _empty_account_report() -> dict:
+    return {"discrepancies": [], "coverage_gaps": [],
+            "sequence_breaks": [], "ledger_only": []}
 
-    Valid ONLY for movements after the opening snapshot — the delta
-    between 'opening' balance_after and current balance must equal
-    SUM(amount) of non-opening entries per account. Discrepancies mean
-    either an uninstrumented write path or ledger corruption.
+
+async def _reconcile_account(
+    conn, *, account: str, table: str, bal_col: str,
+    guild_id: Optional[int],
+) -> dict:
+    """Per-account reconciliation for one balance table.
+
+    For every account (union of balance rows and ledger entries):
+    - opening entry exists  -> expected = opening.balance_after
+      + SUM(amount of entries AFTER it);
+    - no opening, has entries -> expected = SUM(all amounts); valid
+      only if the first entry is a 'mint' 0->100 baseline, otherwise
+      the account predates the ledger -> coverage_gap;
+    - balance row but ZERO ledger entries -> coverage_gap
+      (uninstrumented write path or pre-ledger account);
+    - ledger entries but NO balance row -> ledger_only; expected==0
+      means a clean reset, anything else is a discrepancy;
+    - sequence check: entries ordered by entry_id must chain
+      balance_before == previous balance_after — a break means the
+      journal does not describe a consistent balance history
+      (integrity discrepancy, distinct from a coverage gap).
     """
-    gw = "AND guild_id=$1" if guild_id is not None else ""
-    args = [guild_id] if guild_id is not None else []
-    out = {"wallet": [], "bank": []}
-    wallet = await conn.fetch(
+    out = _empty_account_report()
+    bargs = [guild_id] if guild_id is not None else []
+
+    eargs: list = [account]
+    egw = ""
+    if guild_id is not None:
+        eargs.append(guild_id)
+        egw = f"AND guild_id=${len(eargs)}"
+    entries = await conn.fetch(
         f"""
-        WITH opening AS (
-            SELECT guild_id, user_id, balance_after
-            FROM economy_ledger
-            WHERE op_type='opening' AND account='wallet' {gw}
-        ),
-        moves AS (
-            SELECT guild_id, user_id, SUM(amount) AS net
-            FROM economy_ledger
-            WHERE op_type<>'opening' AND account='wallet' {gw}
-            GROUP BY guild_id, user_id
-        ),
-        cur AS (
-            SELECT guild_id, user_id, balance
-            FROM user_balance
-            WHERE 1=1 {"AND guild_id=$1" if guild_id is not None else ""}
-        )
-        SELECT o.guild_id, o.user_id, o.balance_after AS opening,
-               COALESCE(m.net,0) AS net,
-               c.balance AS current,
-               (o.balance_after + COALESCE(m.net,0)) AS expected
-        FROM opening o
-        LEFT JOIN moves m ON m.guild_id=o.guild_id AND m.user_id=o.user_id
-        LEFT JOIN cur c ON c.guild_id=o.guild_id AND c.user_id=o.user_id
+        SELECT entry_id, guild_id, user_id, amount, balance_before,
+               balance_after, op_type, operation_id
+        FROM economy_ledger
+        WHERE account=$1 {egw}
+        ORDER BY guild_id, user_id, entry_id
         """,
-        *args,
+        *eargs,
     )
-    for r in wallet:
-        exp = int(r["expected"])
-        cur = int(r["current"]) if r["current"] is not None else None
-        if cur is not None and cur != exp:
-            out["wallet"].append({
-                "guild_id": int(r["guild_id"]),
-                "user_id": int(r["user_id"]),
-                "expected": exp, "current": cur,
-                "diff": cur - exp,
-            })
-    bank_exists = await conn.fetchval(
-        "SELECT to_regclass('user_bank') IS NOT NULL")
-    if bank_exists:
-        bank = await conn.fetch(
-            f"""
-            WITH opening AS (
-                SELECT guild_id, user_id, balance_after
-                FROM economy_ledger
-                WHERE op_type='opening' AND account='bank' {gw}
-            ),
-            moves AS (
-                SELECT guild_id, user_id, SUM(amount) AS net
-                FROM economy_ledger
-                WHERE op_type<>'opening' AND account='bank' {gw}
-                GROUP BY guild_id, user_id
-            ),
-            cur AS (
-                SELECT guild_id, user_id, bank_balance AS balance
-                FROM user_bank
-                WHERE 1=1 {"AND guild_id=$1" if guild_id is not None else ""}
-            )
-            SELECT o.guild_id, o.user_id, o.balance_after AS opening,
-                   COALESCE(m.net,0) AS net,
-                   c.balance AS current,
-                   (o.balance_after + COALESCE(m.net,0)) AS expected
-            FROM opening o
-            LEFT JOIN moves m ON m.guild_id=o.guild_id AND m.user_id=o.user_id
-            LEFT JOIN cur c ON c.guild_id=o.guild_id AND c.user_id=o.user_id
-            """,
-            *args,
-        )
-        for r in bank:
-            exp = int(r["expected"])
-            cur = int(r["current"]) if r["current"] is not None else None
-            if cur is not None and cur != exp:
-                out["bank"].append({
-                    "guild_id": int(r["guild_id"]),
-                    "user_id": int(r["user_id"]),
-                    "expected": exp, "current": cur,
-                    "diff": cur - exp,
-                })
+    by_acct: dict = {}
+    for e in entries:
+        by_acct.setdefault(
+            (int(e["guild_id"]), int(e["user_id"])), []).append(e)
+
+    cur_rows = await conn.fetch(
+        f"SELECT guild_id, user_id, {bal_col} AS balance"
+        f" FROM {table} WHERE 1=1"
+        + (" AND guild_id=$1" if guild_id is not None else ""),
+        *bargs,
+    )
+    current = {
+        (int(r["guild_id"]), int(r["user_id"])): int(r["balance"])
+        for r in cur_rows
+    }
+
+    all_keys = set(by_acct) | set(current)
+    for g, u in sorted(all_keys):
+        ents = by_acct.get((g, u), [])
+        cur = current.get((g, u))
+        base = {"guild_id": g, "user_id": u, "account": account}
+        if not ents:
+            # Balance row with zero journal coverage.
+            out["coverage_gaps"].append(
+                {**base, "current": cur,
+                 "reason": "balance row has no ledger entries"})
+            continue
+        opening = next(
+            (e for e in ents if e["op_type"] == "opening"), None)
+        if opening is not None:
+            oid = int(opening["entry_id"])
+            expected = int(opening["balance_after"]) + sum(
+                int(e["amount"]) for e in ents
+                if int(e["entry_id"]) > oid
+                and e["op_type"] != "opening")
+        else:
+            first = ents[0]
+            has_mint_baseline = (
+                first["op_type"] == "mint"
+                and int(first["balance_before"]) == 0)
+            if not has_mint_baseline:
+                out["coverage_gaps"].append(
+                    {**base, "current": cur,
+                     "reason": "no opening entry and no mint "
+                               "baseline — pre-ledger account"})
+                continue
+            expected = sum(int(e["amount"]) for e in ents)
+        # Sequence integrity: before/after must chain per account.
+        prev_after = None
+        broken = None
+        for e in ents:
+            if prev_after is not None and \
+                    int(e["balance_before"]) != prev_after:
+                broken = {"entry_id": int(e["entry_id"]),
+                          "operation_id": e["operation_id"],
+                          "expected_before": prev_after,
+                          "actual_before": int(e["balance_before"])}
+                break
+            prev_after = int(e["balance_after"])
+        if broken is not None:
+            out["sequence_breaks"].append({**base, **broken})
+        if cur is None:
+            if expected != 0:
+                out["ledger_only"].append(
+                    {**base, "expected": expected,
+                     "reason": "ledger entries but no balance row"})
+            # expected == 0 -> clean reset (row deleted after burn)
+        elif cur != expected:
+            out["discrepancies"].append(
+                {**base, "expected": expected, "current": cur,
+                 "diff": cur - expected})
     return out
+
+
+async def reconciliation(conn, *, guild_id: Optional[int] = None) -> dict:
+    """Full reconciliation report.
+
+    Returns per-account buckets so callers can distinguish:
+    - discrepancies: journal says X, balance table says Y
+      (uninstrumented write OR ledger corruption — investigate);
+    - coverage_gaps: balance rows with no usable journal baseline
+      (expected until Phase-2 paths are instrumented — NOT proof of
+      tampering);
+    - sequence_breaks: before/after chain violations inside the
+      journal itself (integrity bug);
+    - ledger_only: journaled accounts with no balance row and
+      non-zero expected balance.
+    """
+    wallet = await _reconcile_account(
+        conn, account="wallet", table="user_balance",
+        bal_col="balance", guild_id=guild_id)
+    bank = _empty_account_report()
+    if await conn.fetchval(
+            "SELECT to_regclass('user_bank') IS NOT NULL"):
+        bank = await _reconcile_account(
+            conn, account="bank", table="user_bank",
+            bal_col="bank_balance", guild_id=guild_id)
+    return {"wallet": wallet, "bank": bank}
 
 
 async def coverage(conn) -> dict:

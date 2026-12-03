@@ -70,11 +70,19 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
+                    # ensure-row -> FOR UPDATE: конкурентные первые
+                    # операции не теряют обновления (upsert сам по себе
+                    # не защищает read-modify-write).
+                    await conn.execute(
+                        "INSERT INTO user_bank (guild_id, user_id,"
+                        " bank_balance) VALUES ($1,$2,0)"
+                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
+                        guild_id, user_id)
                     row = await conn.fetchrow(
                         "SELECT bank_balance FROM user_bank"
                         " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
                         guild_id, user_id)
-                    before = int(row["bank_balance"]) if row else 0
+                    before = int(row["bank_balance"])
                     await conn.execute(
                         """
                         INSERT INTO user_bank (guild_id, user_id, bank_balance)
@@ -107,11 +115,16 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
+                    await conn.execute(
+                        "INSERT INTO user_bank (guild_id, user_id,"
+                        " bank_balance) VALUES ($1,$2,0)"
+                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
+                        guild_id, user_id)
                     row = await conn.fetchrow(
                         "SELECT bank_balance FROM user_bank"
                         " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
                         guild_id, user_id)
-                    before = int(row["bank_balance"]) if row else 0
+                    before = int(row["bank_balance"])
                     after = before + amount
                     await conn.execute(
                         """
@@ -146,11 +159,16 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
+                    await conn.execute(
+                        "INSERT INTO user_bank (guild_id, user_id,"
+                        " bank_balance) VALUES ($1,$2,0)"
+                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
+                        guild_id, user_id)
                     row = await conn.fetchrow(
                         "SELECT bank_balance FROM user_bank"
                         " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
                         guild_id, user_id)
-                    before = int(row["bank_balance"]) if row else 0
+                    before = int(row["bank_balance"])
                     after = max(0, before - amount)
                     await conn.execute(
                         """

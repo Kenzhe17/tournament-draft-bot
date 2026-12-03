@@ -70,11 +70,14 @@ async def pg_pool(pg_uri):
     user_bank_store._db_mode = True
     async with pool.acquire() as conn:
         await conn.execute(_SCHEMA)
-        await el.ensure_schema(conn)
+        # Drop ledger (with append-only trigger) BEFORE cleanup —
+        # the guard must reject runtime UPDATE/DELETE, so tests
+        # reset it structurally instead.
+        await conn.execute("DROP TABLE IF EXISTS economy_ledger CASCADE")
         for t in ("user_balance", "user_bank", "user_decay_marks",
-                  "admin_finance_ops", "match_coin_grants",
-                  "economy_ledger"):
+                  "admin_finance_ops", "match_coin_grants"):
             await conn.execute(f"DELETE FROM {t}")
+        await el.ensure_schema(conn)
     try:
         yield pool
     finally:
@@ -160,10 +163,26 @@ async def test_transfer_two_legs_shared_tx_conserved(pg_pool):
     assert await _bal(pg_pool, U2) == 1000
     out_rows = await _ledger_rows(pg_pool, U)
     in_rows = await _ledger_rows(pg_pool, U2)
-    assert out_rows[-1]["amount"] == -(1000 + fee)
+    # Sender legs: explicit fee leg + transfer-out leg.
+    fee_leg = [r for r in out_rows if r["op_type"] == "fee"]
+    out_leg = [r for r in out_rows if r["op_type"] == "transfer"]
+    assert len(fee_leg) == 1 and fee_leg[0]["amount"] == -fee
+    assert len(out_leg) == 1 and out_leg[0]["amount"] == -1000
+    # before/after chain on sender account.
+    assert fee_leg[0]["balance_before"] == 10000
+    assert fee_leg[0]["balance_after"] == 10000 - fee
+    assert out_leg[0]["balance_before"] == 10000 - fee
+    assert out_leg[0]["balance_after"] == 10000 - 1000 - fee
+    # Per-leg unique operation_ids, shared tx_id.
+    op_ids = {r["operation_id"] for r in out_rows + in_rows}
+    assert len(op_ids) == len(out_rows) + len(in_rows)
+    tx_ids = {r["tx_id"] for r in out_rows + in_rows
+              if r["tx_id"] is not None}
+    assert len(tx_ids) == 1
     assert in_rows[-1]["amount"] == 1000
-    assert out_rows[-1]["tx_id"] == in_rows[-1]["tx_id"]
-    assert out_rows[-1]["op_type"] == "transfer"
+    assert in_rows[-1]["op_type"] == "transfer"
+    assert in_rows[-1]["source"] == \
+        "user_balance_store.transfer_balance"
 
 
 @pytest.mark.asyncio
@@ -231,7 +250,11 @@ async def test_opening_snapshot_and_reconciliation(pg_pool):
     await user_bank_store.add_to_bank(G, U, 40)
     async with pg_pool.acquire() as conn:
         rec = await el.reconciliation(conn, guild_id=G)
-    assert rec["wallet"] == [] and rec["bank"] == []
+    for acct in ("wallet", "bank"):
+        assert rec[acct]["discrepancies"] == []
+        assert rec[acct]["sequence_breaks"] == []
+        assert rec[acct]["coverage_gaps"] == []
+        assert rec[acct]["ledger_only"] == []
 
 
 @pytest.mark.asyncio
@@ -247,7 +270,7 @@ async def test_uninstrumented_write_detected_by_reconciliation(pg_pool):
     async with pg_pool.acquire() as conn:
         rec = await el.reconciliation(conn, guild_id=G)
     assert any(d["user_id"] == U2 and d["diff"] == 27
-               for d in rec["wallet"])
+               for d in rec["wallet"]["discrepancies"])
 
 
 @pytest.mark.asyncio
@@ -275,3 +298,195 @@ async def test_concurrent_debits_serialize(pg_pool):
     assert await _bal(pg_pool, U) == 200
     rows = await _ledger_rows(pg_pool, U)
     assert sum(int(r["amount"]) for r in rows) == -800
+
+
+# ---------------------------------------------------------------------------
+# Track B hardening tests
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_append_only_guard_blocks_update_delete(pg_pool):
+    """Runtime UPDATE/DELETE on economy_ledger must be rejected by
+    the DB-level trigger installed by ensure_schema."""
+    await _seed(pg_pool, U, 100)
+    await user_balance_store.add_balance(G, U, 10)
+    async with pg_pool.acquire() as conn:
+        with pytest.raises(asyncpg.exceptions.RaiseError,
+                           match="append-only"):
+            await conn.execute(
+                "UPDATE economy_ledger SET amount=0"
+                " WHERE guild_id=$1", G)
+        with pytest.raises(asyncpg.exceptions.RaiseError,
+                           match="append-only"):
+            await conn.execute(
+                "DELETE FROM economy_ledger WHERE guild_id=$1", G)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_first_bank_deposits(pg_pool):
+    """ensure-row + FOR UPDATE: parallel first deposits on a fresh
+    bank account must not lose updates."""
+    from storage.user_bank_store import user_bank_store as ubs
+    await asyncio.gather(
+        ubs.add_to_bank(G, 7001, 100),
+        ubs.add_to_bank(G, 7001, 200),
+        ubs.add_to_bank(G, 7001, 300),
+    )
+    assert await ubs.get_bank_balance(G, 7001) == 600
+    rows = await _ledger_rows(pg_pool, 7001, account="bank")
+    assert sum(int(r["amount"]) for r in rows) == 600
+
+
+@pytest.mark.asyncio
+async def test_reciprocal_transfers_no_deadlock(pg_pool):
+    """A->B and B->A concurrently: deterministic lock order — both
+    complete, conservation holds."""
+    await _seed(pg_pool, U, 5000)
+    await _seed(pg_pool, U2, 5000)
+    await asyncio.gather(
+        user_balance_store.transfer_balance(
+            G, U, G, U2, 1000, fee_percent=0.0,
+            ledger={"operation_id": "rcp:a"}),
+        user_balance_store.transfer_balance(
+            G, U2, G, U, 700, fee_percent=0.0,
+            ledger={"operation_id": "rcp:b"}),
+    )
+    assert await _bal(pg_pool, U) == 5000 - 1000 + 700
+    assert await _bal(pg_pool, U2) == 5000 - 700 + 1000
+
+
+@pytest.mark.asyncio
+async def test_transfer_explicit_op_id_legs(pg_pool):
+    """Business op id -> per-leg operation_ids + shared tx_id."""
+    await _seed(pg_pool, U, 5000)
+    await _seed(pg_pool, U2, 0)
+    await user_balance_store.transfer_balance(
+        G, U, G, U2, 500, fee_percent=0.0,
+        ledger={"operation_id": "pay-op-1", "tx_id": "pay-tx-1"})
+    rows = await _ledger_rows(pg_pool, U)
+    in_rows = await _ledger_rows(pg_pool, U2)
+    assert [r["operation_id"] for r in rows] == ["pay-op-1:out"]
+    assert [r["operation_id"] for r in in_rows] == ["pay-op-1:in"]
+    assert all(r["tx_id"] == "pay-tx-1"
+               for r in rows + in_rows)
+
+
+@pytest.mark.asyncio
+async def test_snapshot_retry_after_balance_change(pg_pool):
+    """Re-running snapshot after balances moved: no conflict, no
+    duplicate history; new accounts get their opening entry."""
+    await _seed(pg_pool, U, 700)
+    async with pg_pool.acquire() as conn:
+        c1 = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert c1["wallet"] == 1
+    await user_balance_store.add_balance(G, U, 100)
+    # New account created AFTER first snapshot.
+    await user_balance_store.get_balance(G, 7002)
+    async with pg_pool.acquire() as conn:
+        c2 = await el.snapshot_opening_balances(conn, guild_id=G)
+        total_open = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE op_type='opening'")
+    # U skipped (already has opening); 7002 gets one.
+    assert c2["wallet"] == 1 and total_open == 2
+    async with pg_pool.acquire() as conn:
+        c3 = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert c3 == {"wallet": 0, "bank": 0}
+
+
+@pytest.mark.asyncio
+async def test_new_account_reconciliation_no_opening(pg_pool):
+    """Account created post-cutover (mint entry, no opening) must
+    reconcile via mint baseline — not a coverage gap."""
+    await _seed(pg_pool, U, 100)
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    await user_balance_store.get_balance(G, 7003)
+    await user_balance_store.add_balance(G, 7003, 50)
+    async with pg_pool.acquire() as conn:
+        rec = await el.reconciliation(conn, guild_id=G)
+    w = rec["wallet"]
+    assert w["discrepancies"] == [] and w["coverage_gaps"] == []
+    assert w["sequence_breaks"] == []
+
+
+@pytest.mark.asyncio
+async def test_reset_and_recreated_account_reconciliation(pg_pool):
+    """reset burns to 0 + row deleted; recreation mints again with a
+    NEW operation_id — reconciliation stays consistent."""
+    await user_balance_store.get_balance(G, 7004)  # mint 0->100
+    await user_balance_store.add_balance(G, 7004, 400)  # 500
+    await user_balance_store.reset_user(G, 7004)
+    await user_balance_store.get_balance(G, 7004)  # recreate -> mint#2
+    await user_balance_store.add_balance(G, 7004, 25)
+    async with pg_pool.acquire() as conn:
+        rec = await el.reconciliation(conn, guild_id=G)
+        rows = await conn.fetch(
+            "SELECT operation_id, op_type, amount FROM economy_ledger"
+            " WHERE guild_id=$1 AND user_id=$2 AND account='wallet'"
+            " ORDER BY entry_id", G, 7004)
+    w = rec["wallet"]
+    assert w["discrepancies"] == [] and w["coverage_gaps"] == []
+    assert w["sequence_breaks"] == []
+    mints = [r for r in rows if r["op_type"] == "mint"]
+    assert len(mints) == 2
+    assert mints[0]["operation_id"] != mints[1]["operation_id"]
+
+
+@pytest.mark.asyncio
+async def test_ledger_failure_rolls_back_transfer_legs(pg_pool,
+                                                       monkeypatch):
+    """Failure on ANY leg aborts the whole transfer — no partial
+    financial movement."""
+    await _seed(pg_pool, U, 5000)
+    await _seed(pg_pool, U2, 0)
+    import storage.economy_ledger as elmod
+    real_record = elmod.record
+
+    async def _fail_on_in(conn, **kw):
+        if kw.get("operation_id", "").endswith(":in"):
+            raise RuntimeError("simulated ledger failure")
+        return await real_record(conn, **kw)
+
+    monkeypatch.setattr(elmod, "record", _fail_on_in)
+    with pytest.raises(RuntimeError, match="simulated"):
+        await user_balance_store.transfer_balance(
+            G, U, G, U2, 1000, fee_percent=0.0)
+    assert await _bal(pg_pool, U) == 5000
+    assert await _bal(pg_pool, U2) == 0
+
+
+@pytest.mark.asyncio
+async def test_decay_vs_credit_race_conservation(pg_pool):
+    """Concurrent get_balance (decay path) and add_balance on a
+    large balance: journal reconstruction stays consistent."""
+    from storage.user_balance_store import DECAY_THRESHOLD
+    await _seed(pg_pool, U, DECAY_THRESHOLD + 5000)
+    await asyncio.gather(
+        user_balance_store.get_balance(G, U),
+        user_balance_store.add_balance(G, U, 100),
+        user_balance_store.get_balance(G, U),
+    )
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+        rec = await el.reconciliation(conn, guild_id=G)
+    assert rec["wallet"]["discrepancies"] == []
+    assert rec["wallet"]["sequence_breaks"] == []
+
+
+@pytest.mark.asyncio
+async def test_snapshot_concurrent_with_writes(pg_pool):
+    """Snapshot FOR UPDATE serializes against concurrent mutations —
+    reconciliation afterwards is clean."""
+    await _seed(pg_pool, U, 300)
+    await asyncio.gather(
+        user_balance_store.add_balance(G, U, 10),
+        user_balance_store.add_balance(G, U, 10),
+        user_balance_store.add_balance(G, U, 10),
+    )
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+        await user_balance_store.add_balance(G, U, 5)
+        rec = await el.reconciliation(conn, guild_id=G)
+    assert rec["wallet"]["discrepancies"] == []
+    assert rec["wallet"]["sequence_breaks"] == []

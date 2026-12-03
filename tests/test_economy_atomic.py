@@ -102,6 +102,11 @@ class FakeConn:
     async def fetchrow(self, sql: str, *params):
         db = self._db
         s = " ".join(sql.split())
+        if "INSERT INTO user_balance" in s:
+            # _ensure_row (RETURNING): fake treats row as existing —
+            # no mint journal in fake mode.
+            db.balances.setdefault((params[0], params[1]), 100)
+            return None
         if "FROM user_balance" in s:
             key = (params[0], params[1])
             if key not in db.balances:

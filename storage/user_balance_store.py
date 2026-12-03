@@ -199,15 +199,46 @@ class UserBalanceStore:
 
     @staticmethod
     async def _ensure_row(conn, guild_id: int, user_id: int) -> None:
-        """Гарантировать существование строки баланса (дефолт 100)."""
-        await conn.execute(
+        """Гарантировать существование строки баланса (дефолт 100).
+
+        Первое создание аккаунта журналируется как mint 0->100 в
+        economy_ledger В ТОЙ ЖЕ транзакции. op_id уникален для каждого
+        (пере)создания: reset удаляет строку, повторный _ensure_row
+        пишет новый mint — sequence в reconciliation остаётся
+        непрерывным. Конкурентные первые INSERT сериализуются
+        UNIQUE(guild_id,user_id) — двойной mint невозможен.
+        """
+        row = await conn.fetchrow(
             """
             INSERT INTO user_balance (guild_id, user_id, balance)
             VALUES ($1, $2, 100)
             ON CONFLICT (guild_id, user_id) DO NOTHING
+            RETURNING user_id
             """,
             guild_id, user_id
         )
+        if row is None:
+            return
+        # Таблица может ещё не существовать на свежей БД — создать
+        # до COUNT (record() внутри _journal создаст её повторно,
+        # IF NOT EXISTS — дёшево).
+        from storage import economy_ledger as el
+        await conn.execute(el._DDL)
+        # Порядковый номер создания — уникален на аккаунт.
+        seq = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE operation_id LIKE $1",
+            f"mint:{guild_id}:{user_id}:wallet:%",
+        )
+        await _journal(
+            conn, guild_id=guild_id, user_id=user_id, account="wallet",
+            amount=100, before=0, after=100, method="_ensure_row",
+            ledger={
+                "operation_id":
+                    f"mint:{guild_id}:{user_id}:wallet:{seq}",
+                "op_type": "mint",
+                "reason": "initial balance",
+            })
 
     @staticmethod
     async def _apply_decay(conn, guild_id: int, user_id: int, balance: int) -> int:
@@ -267,7 +298,7 @@ class UserBalanceStore:
                 async with conn.transaction():
                     await self._ensure_row(conn, guild_id, user_id)
                     row = await conn.fetchrow(
-                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2",
+                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                         guild_id, user_id
                     )
                     return await self._apply_decay(conn, guild_id, user_id, row["balance"])
@@ -715,45 +746,36 @@ class UserBalanceStore:
 
         if self._use_db:
             # Атомарный перевод: одна транзакция, обе строки под
-            # FOR UPDATE — списание и начисление либо обе, либо ни одной.
+            # FOR UPDATE в ДЕТЕРМИНИРОВАННОМ порядке (guild,user) —
+            # встречные переводы не дедлочатся. Списание и начисление
+            # либо обе, либо ни одной.
             from storage.db import get_pool
+            from storage import economy_ledger as el
             pool = await get_pool()
-            tx_id = (ledger or {}).get("tx_id") or f"tx:{uuid.uuid4().hex}"
+            spec = dict(ledger or {})
+            base_op = spec.get("operation_id") or \
+                f"transfer:{uuid.uuid4().hex}"
+            tx_id = spec.get("tx_id") or f"tx:{uuid.uuid4().hex}"
+            a_key = (from_guild, from_user)
+            b_key = (to_guild, to_user)
+            lock_order = sorted({a_key, b_key})
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await self._ensure_row(conn, from_guild, from_user)
-                    row = await conn.fetchrow(
-                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
-                        from_guild, from_user
-                    )
-                    sender_balance = await self._apply_decay(
-                        conn, from_guild, from_user, row["balance"]
-                    )
+                    bals: dict = {}
+                    for g, u in lock_order:
+                        await self._ensure_row(conn, g, u)
+                        row = await conn.fetchrow(
+                            "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
+                            g, u
+                        )
+                        bals[(g, u)] = await self._apply_decay(
+                            conn, g, u, row["balance"])
+                    sender_balance = bals[a_key]
                     if sender_balance < total:
                         raise ValueError(
                             f"Insufficient balance. Need {total} but have {sender_balance}"
                         )
-                    await conn.execute(
-                        "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
-                        sender_balance - total, from_guild, from_user
-                    )
-                    await _journal(
-                        conn, guild_id=from_guild, user_id=from_user,
-                        account="wallet", amount=-total,
-                        before=sender_balance, after=sender_balance - total,
-                        method="transfer_balance",
-                        ledger={**(ledger or {}), "tx_id": tx_id,
-                                "op_type": "transfer",
-                                "entity_id": f"{to_guild}:{to_user}"})
-
-                    await self._ensure_row(conn, to_guild, to_user)
-                    row = await conn.fetchrow(
-                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
-                        to_guild, to_user
-                    )
-                    receiver_balance = await self._apply_decay(
-                        conn, to_guild, to_user, row["balance"]
-                    )
+                    receiver_balance = bals[b_key]
                     # Cap применяется только к доходу «сверх потолка».
                     # Баланс, уже превышающий MAX_BALANCE (cap-exempt
                     # выплаты blackjack и т.п.), не должен обрезаться —
@@ -775,26 +797,78 @@ class UserBalanceStore:
                             f"{SAFE_BALANCE_CAP} would be exceeded "
                             f"({receiver_balance} + {amount})"
                         )
+                    sender_new = sender_balance - total
+                    await conn.execute(
+                        "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
+                        sender_new, from_guild, from_user
+                    )
                     await conn.execute(
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         receiver_new, to_guild, to_user
                     )
                     credited = receiver_new - receiver_balance
+                    cap_burn = amount - credited
+                    # Журнал: у каждой leg — уникальный operation_id,
+                    # общий tx_id. Комиссия — отдельная fee-нога,
+                    # cap-burn зафиксирован в metadata (средства не
+                    # существуют как строка баланса — это сгорание
+                    # «запрошено vs зачислено»).
+                    if fee:
+                        await el.record(
+                            conn, operation_id=f"{base_op}:fee",
+                            tx_id=tx_id, guild_id=from_guild,
+                            user_id=from_user, account="wallet",
+                            amount=-fee, balance_before=sender_balance,
+                            balance_after=sender_balance - fee,
+                            op_type="fee",
+                            source="user_balance_store.transfer_balance",
+                            entity_id=f"{to_guild}:{to_user}",
+                            metadata={"transfer_amount": amount})
+                    await el.record(
+                        conn, operation_id=f"{base_op}:out",
+                        tx_id=tx_id, guild_id=from_guild,
+                        user_id=from_user, account="wallet",
+                        amount=-amount,
+                        balance_before=sender_balance - fee,
+                        balance_after=sender_new,
+                        op_type="transfer",
+                        source="user_balance_store.transfer_balance",
+                        entity_id=f"{to_guild}:{to_user}",
+                        metadata={"fee": fee, "sent": amount})
                     if credited:
-                        await _journal(
-                            conn, guild_id=to_guild, user_id=to_user,
-                            account="wallet", amount=credited,
-                            before=receiver_balance, after=receiver_new,
-                            method="transfer_balance",
-                            ledger={**(ledger or {}), "tx_id": tx_id,
-                                    "op_type": "transfer",
-                                    "entity_id": f"{from_guild}:{from_user}"})
+                        await el.record(
+                            conn, operation_id=f"{base_op}:in",
+                            tx_id=tx_id, guild_id=to_guild,
+                            user_id=to_user, account="wallet",
+                            amount=credited,
+                            balance_before=receiver_balance,
+                            balance_after=receiver_new,
+                            op_type="transfer",
+                            source="user_balance_store.transfer_balance",
+                            entity_id=f"{from_guild}:{from_user}",
+                            metadata={"requested": amount,
+                                      "cap_burn": cap_burn})
+                    elif cap_burn:
+                        # Полное сгорание при cap — фиксируем явной
+                        # burn-строкой на отправителе, чтобы SUM по
+                        # tx_id показывал консервацию.
+                        await el.record(
+                            conn, operation_id=f"{base_op}:burn",
+                            tx_id=tx_id, guild_id=from_guild,
+                            user_id=from_user, account="wallet",
+                            amount=0, balance_before=sender_new,
+                            balance_after=sender_new,
+                            op_type="burn",
+                            source="user_balance_store.transfer_balance",
+                            entity_id=f"{to_guild}:{to_user}",
+                            metadata={"cap_burn": cap_burn,
+                                      "counterpart": "receiver"})
 
                     return {
                         'amount': amount,
                         'fee': fee,
                         'total_deducted': total,
-                        'from_balance': sender_balance - total,
+                        'from_balance': sender_new,
                         'to_balance': receiver_new,
                     }
 
