@@ -127,6 +127,9 @@ class FakeConn:
             return "UPDATE 1"
         return "OK"
 
+    async def fetchval(self, sql, *args):
+        return 1
+
     async def fetchrow(self, sql, *args):
         s = " ".join(sql.split())
         if "INSERT INTO match_coin_grants" in s:

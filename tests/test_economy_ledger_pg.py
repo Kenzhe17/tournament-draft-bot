@@ -70,10 +70,12 @@ async def pg_pool(pg_uri):
     user_bank_store._db_mode = True
     async with pool.acquire() as conn:
         await conn.execute(_SCHEMA)
-        # Drop ledger (with append-only trigger) BEFORE cleanup —
-        # the guard must reject runtime UPDATE/DELETE, so tests
-        # reset it structurally instead.
-        await conn.execute("DROP TABLE IF EXISTS economy_ledger CASCADE")
+        # Drop ledger-family tables (with append-only triggers)
+        # BEFORE cleanup — the guard must reject runtime
+        # UPDATE/DELETE/TRUNCATE, so tests reset structurally.
+        for t in ("economy_ledger", "economy_ops",
+                  "economy_cutover_epochs"):
+            await conn.execute(f"DROP TABLE IF EXISTS {t} CASCADE")
         for t in ("user_balance", "user_bank", "user_decay_marks",
                   "admin_finance_ops", "match_coin_grants"):
             await conn.execute(f"DELETE FROM {t}")
@@ -238,7 +240,8 @@ async def test_opening_snapshot_and_reconciliation(pg_pool):
     await _seed(pg_pool, U2, 50)
     async with pg_pool.acquire() as conn:
         counts = await el.snapshot_opening_balances(conn, guild_id=G)
-    assert counts == {"wallet": 2, "bank": 1}
+    assert counts["wallet"] == 2 and counts["bank"] == 1
+    assert counts["epoch_id"].startswith("epoch:")
     # Idempotent: second snapshot writes nothing new.
     async with pg_pool.acquire() as conn:
         await el.snapshot_opening_balances(conn, guild_id=G)
@@ -320,6 +323,9 @@ async def test_append_only_guard_blocks_update_delete(pg_pool):
                            match="append-only"):
             await conn.execute(
                 "DELETE FROM economy_ledger WHERE guild_id=$1", G)
+        with pytest.raises(asyncpg.exceptions.RaiseError,
+                           match="append-only"):
+            await conn.execute("TRUNCATE economy_ledger")
 
 
 @pytest.mark.asyncio
@@ -391,7 +397,7 @@ async def test_snapshot_retry_after_balance_change(pg_pool):
     assert c2["wallet"] == 1 and total_open == 2
     async with pg_pool.acquire() as conn:
         c3 = await el.snapshot_opening_balances(conn, guild_id=G)
-    assert c3 == {"wallet": 0, "bank": 0}
+    assert c3["wallet"] == 0 and c3["bank"] == 0
 
 
 @pytest.mark.asyncio
@@ -488,5 +494,86 @@ async def test_snapshot_concurrent_with_writes(pg_pool):
         await el.snapshot_opening_balances(conn, guild_id=G)
         await user_balance_store.add_balance(G, U, 5)
         rec = await el.reconciliation(conn, guild_id=G)
+    assert rec["wallet"]["discrepancies"] == []
+    assert rec["wallet"]["sequence_breaks"] == []
+
+
+# ------------------------------------------------------- rev2 hardening
+
+@pytest.mark.asyncio
+async def test_reserve_op_replay_and_divergent(pg_pool):
+    """economy_ops: identical replay returns stored result with zero
+    new mutations; divergent reuse fails closed."""
+    await _seed(pg_pool, U, 5000)
+    await _seed(pg_pool, U2, 0)
+    kw = dict(fee_percent=0.0,
+              ledger={"operation_id": "biz-1"})
+    r1 = await user_balance_store.transfer_balance(
+        G, U, G, U2, 500, **kw)
+    assert r1["total_deducted"] == 500
+    bal_u, bal_u2 = await _bal(pg_pool, U), await _bal(pg_pool, U2)
+    # Identical replay -> stored result, NO new mutation.
+    r2 = await user_balance_store.transfer_balance(
+        G, U, G, U2, 500, **kw)
+    assert r2.get("replayed") is True
+    assert r2["total_deducted"] == r1["total_deducted"]
+    assert await _bal(pg_pool, U) == bal_u
+    assert await _bal(pg_pool, U2) == bal_u2
+    # Divergent reuse (different amount) -> fail closed.
+    with pytest.raises(RuntimeError, match="divergent"):
+        await user_balance_store.transfer_balance(
+            G, U, G, U2, 700, fee_percent=0.0,
+            ledger={"operation_id": "biz-1"})
+    assert await _bal(pg_pool, U) == bal_u
+
+
+@pytest.mark.asyncio
+async def test_reserve_op_concurrent_replay(pg_pool):
+    """Concurrent identical business ops: exactly one applies,
+    the other replays the stored result — no double spend."""
+    await _seed(pg_pool, U, 5000)
+    await _seed(pg_pool, U2, 0)
+    kw = dict(fee_percent=0.0,
+              ledger={"operation_id": "biz-race"})
+    r1, r2 = await asyncio.gather(
+        user_balance_store.transfer_balance(G, U, G, U2, 400, **kw),
+        user_balance_store.transfer_balance(G, U, G, U2, 400, **kw),
+    )
+    # One applied, one replayed (order irrelevant).
+    kinds = sorted("replay" if r.get("replayed") else "new"
+                   for r in (r1, r2))
+    assert kinds == ["new", "replay"]
+    assert await _bal(pg_pool, U) == 4600
+    assert await _bal(pg_pool, U2) == 400
+
+
+@pytest.mark.asyncio
+async def test_snapshot_epoch_recorded(pg_pool):
+    """Each snapshot run writes an immutable epoch row in the same
+    tx; opening entries carry the epoch in metadata."""
+    await _seed(pg_pool, U, 100)
+    async with pg_pool.acquire() as conn:
+        counts = await el.snapshot_opening_balances(conn, guild_id=G)
+        epoch = counts["epoch_id"]
+        er = await conn.fetchrow(
+            "SELECT * FROM economy_cutover_epochs WHERE epoch_id=$1",
+            epoch)
+        meta = await conn.fetchval(
+            "SELECT metadata->>'epoch' FROM economy_ledger"
+            " WHERE op_type='opening' LIMIT 1")
+    assert er is not None and int(er["wallet_count"]) >= 1
+    assert meta == epoch
+
+
+@pytest.mark.asyncio
+async def test_reconciliation_repeatable_read(pg_pool):
+    """reconciliation() on a bare conn wraps itself in REPEATABLE
+    READ — consistent snapshot across ledger+balance reads."""
+    await _seed(pg_pool, U, 100)
+    await user_balance_store.add_balance(G, U, 50)
+    async with pg_pool.acquire() as conn:
+        # Outside tx -> wrapper opens repeatable_read itself.
+        rec = await el.reconciliation(conn, guild_id=G)
+    # Mint-baseline account: no opening, mint 0->100 + add 50.
     assert rec["wallet"]["discrepancies"] == []
     assert rec["wallet"]["sequence_breaks"] == []

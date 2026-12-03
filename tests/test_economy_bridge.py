@@ -92,6 +92,9 @@ class FakeConn:
             return "OK"
         raise AssertionError("unexpected execute: " + s[:80])
 
+    async def fetchval(self, sql, *args):
+        return 1
+
     async def fetchrow(self, sql: str, *args):
         s = " ".join(sql.split())
         if "INSERT INTO user_balance" in s:

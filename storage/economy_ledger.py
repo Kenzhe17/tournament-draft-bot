@@ -98,6 +98,37 @@ DROP TRIGGER IF EXISTS economy_ledger_no_mutation ON economy_ledger;
 CREATE TRIGGER economy_ledger_no_mutation
     BEFORE UPDATE OR DELETE ON economy_ledger
     FOR EACH ROW EXECUTE FUNCTION economy_ledger_immutable();
+DROP TRIGGER IF EXISTS economy_ledger_no_truncate ON economy_ledger;
+CREATE TRIGGER economy_ledger_no_truncate
+    BEFORE TRUNCATE ON economy_ledger
+    FOR EACH STATEMENT EXECUTE FUNCTION economy_ledger_immutable();
+"""
+
+# Business-operation idempotency: reserve BEFORE financial mutation,
+# store fingerprint + result atomically in the SAME tx. Replay of an
+# identical request returns the stored result with zero new balance
+# mutations; divergent reuse fails closed. This is the authoritative
+# dedup layer — a ledger row collision alone is NOT idempotency.
+_OPS_DDL = """
+CREATE TABLE IF NOT EXISTS economy_ops (
+    op_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    fingerprint JSONB NOT NULL,
+    result JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+"""
+
+# Immutable cutover epochs: one row per snapshot run, written in the
+# SAME tx as the opening entries — the epoch is the watermark.
+_EPOCHS_DDL = """
+CREATE TABLE IF NOT EXISTS economy_cutover_epochs (
+    epoch_id TEXT PRIMARY KEY,
+    guild_id BIGINT,
+    wallet_count INTEGER NOT NULL DEFAULT 0,
+    bank_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 """
 
 _schema_ready = False  # informational only — ensure_schema never skips
@@ -109,12 +140,16 @@ async def ensure_schema(conn=None) -> None:
     failover) must still get the guard installed."""
     if conn is not None:
         await conn.execute(_DDL)
+        await conn.execute(_OPS_DDL)
+        await conn.execute(_EPOCHS_DDL)
         await conn.execute(_GUARD_DDL)
     else:
         from storage.db import get_pool
         pool = await get_pool()
         async with pool.acquire() as c:
             await c.execute(_DDL)
+            await c.execute(_OPS_DDL)
+            await c.execute(_EPOCHS_DDL)
             await c.execute(_GUARD_DDL)
 
 
@@ -151,11 +186,15 @@ async def record(
     balance_after - balance_before MUST equal amount — enforced.
     On operation_id conflict the row is verified to describe the SAME
     movement; a divergent reuse raises (integrity violation aborts tx).
+
+    NO schema DDL here — hot path. The table is created once by
+    ensure_schema() at pool init; a missing table self-heals via a
+    cheap catalog check (covers exotic pools that bypassed get_pool).
     """
-    # DDL every call: CREATE TABLE IF NOT EXISTS is cheap, and a
-    # process-global "already ensured" flag would be wrong when the
-    # pool is repointed at a fresh database (tests, failover).
-    await conn.execute(_DDL)
+    exists = await conn.fetchval(
+        "SELECT to_regclass('economy_ledger') IS NOT NULL")
+    if not exists:
+        await conn.execute(_DDL)
     if account not in ACCOUNTS:
         raise ValueError(f"unknown account {account!r}")
     if op_type not in OP_TYPES:
@@ -210,6 +249,73 @@ async def record(
 
 
 # ---------------------------------------------------------------------------
+# Business-operation idempotency (economy_ops)
+# ---------------------------------------------------------------------------
+
+async def reserve_op(
+    conn, op_id: str, kind: str, fingerprint: dict,
+) -> Optional[dict]:
+    """Reserve a stable business operation id BEFORE mutations.
+
+    Call inside the same tx as the financial mutation, before any
+    balance write. Returns:
+    - None            -> op is new; proceed with mutations, then
+                         complete_op(conn, op_id, result) before commit;
+    - dict            -> identical replay: return it to the caller
+                         WITHOUT any new balance mutation;
+    - raises          -> divergent reuse (different kind/fingerprint)
+                         — fail closed, tx aborts.
+    """
+    exists = await conn.fetchval(
+        "SELECT to_regclass('economy_ops') IS NOT NULL")
+    if not exists:
+        await conn.execute(_OPS_DDL)
+    fp = json.loads(json.dumps(fingerprint, default=list))
+    ins = await conn.fetchrow(
+        """
+        INSERT INTO economy_ops (op_id, kind, fingerprint, result)
+        VALUES ($1,$2,$3::jsonb,NULL)
+        ON CONFLICT (op_id) DO NOTHING
+        RETURNING op_id
+        """,
+        op_id, kind, json.dumps(fp),
+    )
+    if ins is not None:
+        return None
+    row = await conn.fetchrow(
+        "SELECT kind, fingerprint, result FROM economy_ops"
+        " WHERE op_id=$1", op_id)
+    if row is None:
+        return None  # conflicting tx rolled back — treat as new
+    prev_fp = row["fingerprint"]
+    if isinstance(prev_fp, str):
+        prev_fp = json.loads(prev_fp)
+    res = row["result"]
+    if isinstance(res, str):
+        res = json.loads(res)
+    same = row["kind"] == kind and (prev_fp or {}) == fp
+    if not same:
+        raise RuntimeError(
+            f"economy_ops divergent op_id reuse: {op_id}")
+    # Unknown-commit recovery: result may still be NULL if the first
+    # tx crashed mid-flight — the row is invisible then anyway
+    # (uncommitted), so a committed NULL means caller bug; treat as
+    # replay-without-result only if result exists, else raise.
+    if res is None:
+        raise RuntimeError(
+            f"economy_ops op reserved but never completed: {op_id}")
+    return {**res, "replayed": True}
+
+
+async def complete_op(conn, op_id: str, result: dict) -> None:
+    """Store the actual result of a reserved op — same tx as the
+    financial mutation, so result and balances commit atomically."""
+    await conn.execute(
+        "UPDATE economy_ops SET result=$2::jsonb WHERE op_id=$1",
+        op_id, json.dumps(result, default=list))
+
+
+# ---------------------------------------------------------------------------
 # Opening-balance snapshot (cutover)
 # ---------------------------------------------------------------------------
 
@@ -233,9 +339,33 @@ async def snapshot_opening_balances(
       their earlier journaled mint/moves stay correct.
 
     Returns {"wallet": n, "bank": n} rows journaled THIS call.
+
+    CONSISTENCY PROTOCOL — call this as the FIRST statement inside a
+    fresh transaction (it issues SET TRANSACTION ISOLATION LEVEL
+    REPEATABLE READ). Under REPEATABLE READ every read in the tx sees
+    one committed snapshot: wallet rows, bank rows and the
+    already-opened set are mutually consistent. Concurrent writers
+    either commit before the snapshot (their rows are locked by
+    FOR UPDATE and their journal entries precede the opening entries
+    in entry_id order) or after it (their mint/move entries exist
+    with no opening — reconciliation's mint-baseline path covers
+    them). New accounts created mid-snapshot are never half-seen.
+
+    Each run writes an immutable `economy_cutover_epochs` row in the
+    SAME tx — the epoch is the durable watermark; opening entries
+    carry it in metadata. Re-snapshotting NEVER rewrites or hides
+    existing openings (skip logic) — it can only add openings for
+    accounts that had none, which is additive information, not
+    concealment of missing journal entries.
     """
     counts = {"wallet": 0, "bank": 0}
+    # Must be the first statement of the caller's tx.
+    await conn.execute(
+        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
     await conn.execute(_DDL)
+    await conn.execute(_OPS_DDL)
+    await conn.execute(_EPOCHS_DDL)
+    epoch_id = f"epoch:{uuid.uuid4().hex}"
     gw = "WHERE guild_id=$1" if guild_id is not None else ""
     gargs = (guild_id,) if guild_id is not None else ()
     existing = {
@@ -266,6 +396,7 @@ async def snapshot_opening_balances(
             account="wallet", amount=0, balance_before=bal,
             balance_after=bal, op_type="opening",
             source="economy_ledger.snapshot", reason="cutover",
+            metadata={"epoch": epoch_id},
         )
         counts["wallet"] += 1
     bank_exists = await conn.fetchval(
@@ -291,8 +422,15 @@ async def snapshot_opening_balances(
             account="bank", amount=0, balance_before=bal,
             balance_after=bal, op_type="opening",
             source="economy_ledger.snapshot", reason="cutover",
+            metadata={"epoch": epoch_id},
         )
         counts["bank"] += 1
+    await conn.execute(
+        "INSERT INTO economy_cutover_epochs"
+        " (epoch_id, guild_id, wallet_count, bank_count)"
+        " VALUES ($1,$2,$3,$4)",
+        epoch_id, guild_id, counts["wallet"], counts["bank"])
+    counts["epoch_id"] = epoch_id
     return counts
 
 
@@ -449,6 +587,17 @@ async def _reconcile_account(
 
 
 async def reconciliation(conn, *, guild_id: Optional[int] = None) -> dict:
+    """Consistent-snapshot wrapper: runs the report under REPEATABLE
+    READ when the caller is not already inside a transaction, so all
+    reads (ledger entries + both balance tables) see one committed
+    state. Inside a caller tx the caller's isolation applies."""
+    if conn.is_in_transaction():
+        return await _reconciliation(conn, guild_id=guild_id)
+    async with conn.transaction(isolation="repeatable_read"):
+        return await _reconciliation(conn, guild_id=guild_id)
+
+
+async def _reconciliation(conn, *, guild_id: Optional[int] = None) -> dict:
     """Full reconciliation report.
 
     Returns per-account buckets so callers can distinguish:

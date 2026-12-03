@@ -99,6 +99,9 @@ class FakeConn:
             raise AssertionError(f"unexpected execute: {s[:100]}")
         return "OK"
 
+    async def fetchval(self, sql, *args):
+        return 1
+
     async def fetchrow(self, sql: str, *params):
         db = self._db
         s = " ".join(sql.split())

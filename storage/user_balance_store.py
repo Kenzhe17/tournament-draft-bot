@@ -219,11 +219,12 @@ class UserBalanceStore:
         )
         if row is None:
             return
-        # Таблица может ещё не существовать на свежей БД — создать
-        # до COUNT (record() внутри _journal создаст её повторно,
-        # IF NOT EXISTS — дёшево).
         from storage import economy_ledger as el
-        await conn.execute(el._DDL)
+        # Редкий путь (создание аккаунта): таблицы может не быть на
+        # экзотическом pool — self-heal один раз, без DDL в hot path.
+        if not await conn.fetchval(
+                "SELECT to_regclass('economy_ledger') IS NOT NULL"):
+            await el.ensure_schema(conn)
         # Порядковый номер создания — уникален на аккаунт.
         seq = await conn.fetchval(
             "SELECT COUNT(*) FROM economy_ledger"
@@ -753,14 +754,28 @@ class UserBalanceStore:
             from storage import economy_ledger as el
             pool = await get_pool()
             spec = dict(ledger or {})
-            base_op = spec.get("operation_id") or \
-                f"transfer:{uuid.uuid4().hex}"
-            tx_id = spec.get("tx_id") or f"tx:{uuid.uuid4().hex}"
+            business_op = spec.get("operation_id")
+            base_op = business_op or f"transfer:{uuid.uuid4().hex}"
+            tx_id = spec.get("tx_id") or (
+                f"tx:{business_op}" if business_op
+                else f"tx:{uuid.uuid4().hex}")
             a_key = (from_guild, from_user)
             b_key = (to_guild, to_user)
             lock_order = sorted({a_key, b_key})
             async with pool.acquire() as conn:
                 async with conn.transaction():
+                    # Business idempotency: резервируем op_id ДО
+                    # финансовых мутаций. Replay -> сохранённый
+                    # результат без новых движений; divergent -> fail.
+                    if business_op:
+                        replay = await el.reserve_op(
+                            conn, business_op, "transfer",
+                            {"from": [from_guild, from_user],
+                             "to": [to_guild, to_user],
+                             "amount": amount,
+                             "fee_percent": fee_percent})
+                        if replay is not None:
+                            return replay
                     bals: dict = {}
                     for g, u in lock_order:
                         await self._ensure_row(conn, g, u)
@@ -864,13 +879,16 @@ class UserBalanceStore:
                             metadata={"cap_burn": cap_burn,
                                       "counterpart": "receiver"})
 
-                    return {
+                    result = {
                         'amount': amount,
                         'fee': fee,
                         'total_deducted': total,
                         'from_balance': sender_new,
                         'to_balance': receiver_new,
                     }
+                    if business_op:
+                        await el.complete_op(conn, business_op, result)
+                    return result
 
         # JSON fallback: однопроцессный asyncio — проверки и записи
         # в async-методах без внутренних await атомарны для event loop.
