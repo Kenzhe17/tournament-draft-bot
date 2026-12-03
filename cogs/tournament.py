@@ -880,20 +880,28 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="top", description="Показать таблицу лидеров")
     async def top(self, interaction: discord.Interaction) -> None:
-        """Показать таблицу лидеров сервера."""
-        from utils.embeds import build_leaderboard_embed
-        from views.leaderboard_view import UniversalLeaderboardView
+        """Показать таблицу лидеров сервера (компактные страницы)."""
+        from views.top_view import build_top_view
 
-        view = UniversalLeaderboardView(interaction.guild_id, interaction.user.id, "elo")
-        await view.initialize()
-
-        embed = await build_leaderboard_embed(interaction.guild_id, page=1, leaderboard_type="elo", user_id=interaction.user.id)
-
+        await interaction.response.defer()
         try:
-            await interaction.response.send_message( view=compose(embed, view))
-        except discord.NotFound:
-            # Interaction expired, use followup
-            await interaction.followup.send( view=compose(embed, view))
+            view = await build_top_view(
+                interaction.guild_id,
+                interaction.user.id,
+                category="elo",
+                page=1,
+            )
+        except Exception:
+            logger.exception("top view build failed")
+            await interaction.followup.send(
+                "Не удалось загрузить лидерборд. Попробуйте позже.",
+                ephemeral=True,
+            )
+            return
+        await interaction.followup.send(
+            view=view,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @app_commands.command(name="help", description="Показать справку по командам")
     async def help_command(self, interaction: discord.Interaction) -> None:
@@ -1358,19 +1366,32 @@ class TournamentCog(commands.Cog):
 
     #     await interaction.response.send_modal(MinigameTournamentModal(interaction.guild_id, interaction.user.id))
 
-    @player_group.command(name="profile", description="Показать ваш профиль")
+    @player_group.command(name="profile", description="Показать профиль игрока")
     @app_commands.describe(user="Пользователь (пусто = ваш профиль)")
     async def profile(self, interaction: discord.Interaction, user: discord.Member = None) -> None:
-        """Показать детальный профиль игрока (CV2, без PNG)."""
-        from views.profile_view import build_profile_layout
+        """Открыть Profile Hub 4.0 — социальная карточка + разделы."""
+        from views.profile_hub_view import build_profile_hub
 
         # Если пользователь не указан, показываем профиль автора
         target_user = user if user else interaction.user
 
         await interaction.response.defer()
-        layout = await build_profile_layout(interaction.guild, target_user)
+        try:
+            view = await build_profile_hub(
+                interaction.guild,
+                target_user,
+                invoker_id=interaction.user.id,
+                section="main",
+            )
+        except Exception:
+            logger.exception("profile hub build failed")
+            await interaction.followup.send(
+                "Не удалось загрузить профиль. Попробуйте позже.",
+                ephemeral=True,
+            )
+            return
         await interaction.followup.send(
-            view=layout,
+            view=view,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
@@ -3242,7 +3263,7 @@ def _help_category_embed(value: str) -> discord.Embed | None:
             description=(
                 f" **Персональный аккаунт и матчи**\n\n"
                 f" **Доступные команды:**\n"
-                f"{dot}  `/player profile` — PNG-карточка профиля со статой\n"
+                f"{dot}  `/player profile` — Профиль игрока (хаб: соцкарта, стата, история, Free Fire, коллекция)\n"
                 f"{dot}  `/player history` — История матчей\n"
                 f"{dot}  `/player rank` — Ранг и прогресс до следующего\n"
                 f"{dot}  `/player set bio|birthday` — Поля профиля `(кулдаун 7 дней)`\n"
