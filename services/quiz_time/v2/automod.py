@@ -636,16 +636,61 @@ async def messaging_channel_ids(guild: Any,
                                 game_channel: Any) -> list[int]:
     """Все messaging-поверхности, которые нужно exempt, КРОМЕ игровой.
 
-    Включает threads игрового канала — они НЕ покрываются exempt
-    родителя (игровой канал сам не exempt). Учитывает archived public/
-    private threads; невозможность перечислить archived — fail closed
-    (RuntimeError automod_isolation_unconfirmed), а не «надеемся».
+    Exclusion semantics (P0.2): AutoMod-правило срабатывает на КАЖДОМ
+    messaging-channel ID, включая threads/forum-posts — наследование
+    exempt родителем для threads НЕ является документированной
+    гарантией Discord API. Поэтому exempt-список строится ЯВНО по
+    каждому enumerable surface:
+
+    - корневые text/voice/news/forum/media каналы гильдии;
+    - ВСЕ активные threads гильдии (``guild.threads`` — public+private,
+      любой parent, включая threads игрового канала: это отдельные
+      channel ID, правило на них тоже сработает);
+    - archived threads: глобальный ``guild.archived_threads``
+      (public+private), затем archived threads игрового канала
+      (дублирующая ветка для guild-объектов без метода).
+
+    Невозможность перечислить archived — fail closed (RuntimeError
+    ``automod_isolation_unconfirmed``), а не «надеемся». Остаточная
+    гонка: канал/thread, созданный МЕЖДУ enumeration и create/edit
+    правила — закрывается ``sync_isolation`` (engine вызывает на
+    channel/thread create событиях) + лимитом 50 exempt (overflow ->
+    PreflightFailed). Абсолютная изоляция при ПРОИЗВОЛЬНОЙ смене
+    topology между sync и действием правила не гарантируется —
+    это задокументированный residual race (§12.6).
     """
     ids = set(root_channel_ids(guild, int(game_channel.id)))
+    # Все АКТИВНЫЕ threads гильдии — не только под игровым каналом:
+    # exempt родителя не доказан для child threads.
     for t in getattr(guild, "threads", []) or []:
-        if getattr(t, "parent_id", None) == game_channel.id \
-                and int(t.id) != int(game_channel.id):
-            ids.add(int(t.id))
+        tid = int(getattr(t, "id", 0) or 0)
+        if tid and tid != int(game_channel.id):
+            ids.add(tid)
+    # Archived threads гильдии — глобальная энумерация, если доступна.
+    guild_archived = getattr(guild, "archived_threads", None)
+    if guild_archived is not None:
+        for private in (False, True):
+            try:
+                agen = guild_archived(private=private, limit=None)
+                async for t in agen:
+                    tid = int(getattr(t, "id", 0) or 0)
+                    if tid and tid != int(game_channel.id):
+                        ids.add(tid)
+            except discord.Forbidden as e:
+                raise RuntimeError(
+                    "automod_isolation_unconfirmed: cannot list "
+                    f"{'private' if private else 'public'} archived "
+                    f"guild threads ({e.status})") from e
+            except AttributeError:
+                # Метод есть, но сигнатура иная — пропускаем к
+                # per-channel ветке.
+                break
+            except Exception as e:
+                raise RuntimeError(
+                    "automod_isolation_unconfirmed: guild "
+                    "archived_threads enumeration failed"
+                ) from e
+    # Дублирующая ветка: archived threads игрового канала.
     archived = getattr(game_channel, "archived_threads", None)
     if archived is not None:
         supports_private = isinstance(game_channel, discord.TextChannel)
@@ -657,9 +702,9 @@ async def messaging_channel_ids(guild: Any,
                 else:
                     agen = game_channel.archived_threads(limit=None)
                 async for t in agen:
-                    if getattr(t, "parent_id", None) == game_channel.id \
-                            and int(t.id) != int(game_channel.id):
-                        ids.add(int(t.id))
+                    tid = int(getattr(t, "id", 0) or 0)
+                    if tid and tid != int(game_channel.id):
+                        ids.add(tid)
             except discord.Forbidden as e:
                 raise RuntimeError(
                     "automod_isolation_unconfirmed: cannot list "
@@ -673,6 +718,7 @@ async def messaging_channel_ids(guild: Any,
                 ) from e
     ids.discard(int(game_channel.id))
     return sorted(ids)
+
 
 
 def compute_exempt(channel_ids: Iterable[int],

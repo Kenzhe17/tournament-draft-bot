@@ -129,6 +129,9 @@ class _GuildAuto:
             raise self._create_error
         r = _Rule(rid=900 + len(self.created), name=kw.get("name", ""),
                   creator_id=7)
+        r.exempt_channel_ids = [
+            int(getattr(o, "id", o))
+            for o in (kw.get("exempt_channels") or [])]
         self._rules.append(r)
         return r
 
@@ -457,7 +460,9 @@ async def test_messaging_channel_ids_includes_game_threads():
     )
     game.archived_threads = None
     ids = await am.messaging_channel_ids(guild, game)
-    assert set(ids) == {11, 20}
+    # P0.2: ВСЕ threads гильдии exempt'ятся явно — наследование exempt
+    # родителем для child threads не гарантировано Discord API.
+    assert set(ids) == {11, 20, 21}
 
 
 @pytest.mark.asyncio
@@ -473,7 +478,8 @@ async def test_messaging_channel_ids_archived_threads():
     game = _GameChan()
     guild = SimpleNamespace(channels=[game], threads=[])
     ids = await am.messaging_channel_ids(guild, game)
-    assert 30 in ids and 31 not in ids
+    # P0.2: archived threads ЛЮБОГО родителя exempt'ятся явно.
+    assert 30 in ids and 31 in ids
 
 
 @pytest.mark.asyncio
@@ -1475,3 +1481,143 @@ def test_case_sensitive_aliases_exact_match():
     assert am.match_hidden_answer("AbC", cov) is not None
     assert am.match_hidden_answer("abc", cov) is None
     assert am.match_hidden_answer("xAbC", cov) is None
+
+
+# ------------------------------------------- P0.5 final regressions
+
+
+def _keyword_rule(rid: int) -> _Rule:
+    r = _Rule(rid=rid, name=f"QuizTimeV2-q{rid}-G1")
+    r.trigger = SimpleNamespace(
+        type=discord.AutoModRuleTriggerType.keyword)
+    return r
+
+
+@pytest.mark.asyncio
+async def test_preflight_fails_on_full_keyword_rule_quota():
+    """P0.3: 6 KEYWORD rules на guild — лимит Discord, fail closed."""
+    store = _Store()
+    guild = _GuildAuto(rules=[_keyword_rule(i) for i in range(1, 7)])
+    ch = _Channel(cid=42, guild=guild, overwrite=_OW())
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    with pytest.raises(PreflightFailed, match="rule_budget"):
+        await gate.preflight(guild_id=1, channel_id=42,
+                             questions=[_question(_aliases_spec("x"))])
+    # 5 keyword + 1 non-keyword (spam) — влезает.
+    other = _Rule(rid=99, name="SpamFilter")
+    other.trigger = SimpleNamespace(
+        type=discord.AutoModRuleTriggerType.spam)
+    guild2 = _GuildAuto(rules=[_keyword_rule(i) for i in range(1, 6)]
+                        + [other])
+    ch2 = _Channel(cid=42, guild=guild2, overwrite=_OW())
+    gate2 = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch2), store=_Store())
+    await gate2.preflight(guild_id=1, channel_id=42,
+                          questions=[_question(_aliases_spec("x"))])
+
+
+@pytest.mark.asyncio
+async def test_record_automod_action_rejects_foreign_ids():
+    """P0.5: события чужой гильдии/канала не маршрутизируются."""
+    store = _Store()
+    _guild, ch = _gate_fakes(store)
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    await gate.preflight(guild_id=1, channel_id=42,
+                         questions=[_question(_aliases_spec("Париж"))])
+    h = await gate.open_round(_ctx())
+    rid = h.meta["rule_id"]
+
+    def _a(**kw):
+        base = {"rule_id": rid, "guild_id": 1, "channel_id": 42,
+                "user_id": 7, "content": "париж",
+                "matched_keyword": "Париж", "message_id": 1,
+                "action": SimpleNamespace(
+                    type=discord.AutoModRuleActionType.block_message)}
+        base.update(kw)
+        return SimpleNamespace(**base)
+
+    assert await gate.record_automod_action(_a(guild_id=2)) is False
+    assert await gate.record_automod_action(_a(channel_id=43)) is False
+    assert await gate.record_automod_action(_a(user_id=0)) is False
+    # Duplicate delivery: два одинаковых event — второй тоже
+    # записывается, но used-флаг не даёт зачесть один ответ дважды.
+    assert await gate.record_automod_action(_a()) is True
+    assert await gate.record_automod_action(_a(message_id=2)) is True
+    assert await gate.confirm_blocked(h, user_id=7, content="париж",
+                                      matched="Париж") is True
+    assert await gate.confirm_blocked(h, user_id=7, content="париж",
+                                      matched="Париж") is True  # 2nd ev
+    assert await gate.confirm_blocked(h, user_id=7, content="париж",
+                                      matched="Париж") is False  # exhausted
+
+
+@pytest.mark.asyncio
+async def test_create_rule_no_empty_exempt_fallback():
+    """P0.1: сбой enumeration -> AutoModIsolationError ДО ledger-intent
+    и ДО Discord create — правило с пустым exempt не создаётся."""
+    store = _Store()
+
+    class _BadGuild(_GuildAuto):
+        @property
+        def archived_threads(self):
+            raise RuntimeError("boom")
+
+    guild = _BadGuild()
+    game_ch = SimpleNamespace(id=10, guild=guild)
+    cov = am.build_answer_coverage(_aliases_spec("Париж"))
+    guard = am.AutoModGuard(store=store)
+    with pytest.raises(am.AutoModIsolationError):
+        await guard.create_rule(
+            guild=guild, channel=game_ch, coverage=cov,
+            session_id="s" * 32, round_id="r" * 32, generation=1,
+            exempt_channel_ids=None)
+    assert store.automod_states == []      # нет durable intent
+    assert guild.created == []             # нет Discord create
+    assert guild._rules == []
+
+
+@pytest.mark.asyncio
+async def test_sync_isolation_picks_up_foreign_parent_thread():
+    """P0.2 topology: новый thread под ЧУЖИМ каналом появляется после
+    open — sync_isolation добавляет его в exempt явно."""
+    store = _Store()
+    guild = _GuildAuto(rules=[_Rule(rid=5)])
+    guild.channels = [SimpleNamespace(id=11, type=None)]
+    game_ch = SimpleNamespace(id=10, guild=guild)
+    store.automod_states = [
+        {"id": 1, "session_id": "s" * 32, "rule_id": 5,
+         "status": "active", "guild_id": 1, "channel_id": 10,
+         "generation": 1}]
+    guard = am.AutoModGuard(store=store)
+    await guard.sync_isolation(guild=guild, game_channel=game_ch,
+                               guild_id=1)
+    # Новый private thread под каналом 11 — не под игровым.
+    guild.threads = [SimpleNamespace(id=77, parent_id=11)]
+    stats = await guard.sync_isolation(guild=guild, game_channel=game_ch,
+                                       guild_id=1)
+    assert stats["updated"] == 1
+    assert 77 in guild._rules[0].exempt_channel_ids
+    assert 10 not in guild._rules[0].exempt_channel_ids
+
+
+@pytest.mark.asyncio
+async def test_gate_open_uses_fresh_surfaces_not_stale():
+    """P0.1: open_round вычисляет exempt свежим — канал, созданный
+    между preflight и open, попадает в exempt созданного правила."""
+    store = _Store()
+    guild, ch = _gate_fakes(store)
+    gate = gt.DiscordAnswerGate(
+        resolve_channel=AsyncMock(return_value=ch), store=store)
+    await gate.preflight(guild_id=1, channel_id=42,
+                         questions=[_question(_aliases_spec("Париж"))])
+    # Новый канал ПОСЛЕ preflight — stale cache недопустим.
+    guild.channels = [SimpleNamespace(id=55, type=None)]
+    h = await gate.open_round(_ctx())
+    assert h.meta["rule_id"]
+    rule = guild._rules[-1]
+    assert 55 in [int(getattr(o, "id", o))
+                  for o in (rule.exempt_channel_ids or [])]
+    assert 42 not in [int(getattr(o, "id", o))
+                      for o in (rule.exempt_channel_ids or [])]
