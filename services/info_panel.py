@@ -79,7 +79,18 @@ def _section_file(section: InfoSection) -> discord.File:
 async def send_section_card(
     interaction: discord.Interaction, key: str
 ) -> None:
-    """Ephemeral карточка раздела (ответ на select/кнопку)."""
+    """Ephemeral карточка раздела (ответ на select/кнопку).
+
+    P0: флаг info_panel_enabled и guild-изоляция проверяются на
+    КАЖДОМ callback — панель, опубликованная до выключения флага
+    или из другого guild, не отдаёт контент.
+    """
+    if interaction.guild_id is None or not await panel_enabled(
+        interaction.guild_id
+    ):
+        await interaction.response.send_message(
+            "Информационный центр недоступен.", ephemeral=True)
+        return
     section = section_by_key(key)
     if section is None:
         await interaction.response.send_message(
@@ -106,6 +117,12 @@ class _InfoNavButton(discord.ui.Button):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        if interaction.guild_id is None or not await panel_enabled(
+            interaction.guild_id
+        ):
+            await interaction.response.send_message(
+                "Информационный центр недоступен.", ephemeral=True)
+            return
         await interaction.response.send_message(
             "Выберите раздел информационного центра:",
             view=_ephemeral_nav_view(),
@@ -236,15 +253,38 @@ async def sync_info_panel(
 
     binding = await ui_bindings_store.latest(guild.id, PANEL_KIND)
 
+    # 0) Pending/unknown intent без подтверждённой доставки —
+    # НЕ пересоздавать панель вслепую: требуется reconciliation
+    # (repair) перед повторной отправкой. Иначе concurrent/timeout
+    # publish мог бы создать второе сообщение.
+    if binding:
+        state = ((binding.get("payload") or {}).get("state")
+                 if isinstance(binding.get("payload"), dict)
+                 else binding.get("payload"))
+        mid = binding.get("message_id")
+        if state in ("pending", "unknown") or (
+            not mid and state is None
+        ):
+            return ("panel: delivery не подтверждена "
+                    f"(state={state}) — требуется repair, "
+                    "повторная отправка заблокирована")
+
     # 1) Существующий binding → проверить сообщение.
     if binding and binding.get("channel_id") and binding.get("message_id"):
         b_channel = guild.get_channel(int(binding["channel_id"]))
+        channel_unknown = False
         if b_channel is None:
             try:
                 b_channel = await guild.fetch_channel(
                     int(binding["channel_id"]))
-            except Exception:  # noqa: BLE001
+            except discord.NotFound:
+                # Канал подтверждённо удалён → recreate ниже.
                 b_channel = None
+            except Exception as exc:  # noqa: BLE001
+                # Timeout/Forbidden/HTTPException — исход неизвестен,
+                # НЕ пересоздаём панель.
+                logger.warning("info_panel channel fetch failed: %s", exc)
+                return "panel: канал недоступен (unknown) — повторите позже"
         msg = None
         if isinstance(b_channel, discord.TextChannel):
             try:

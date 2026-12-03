@@ -1,13 +1,22 @@
 """Привязка Free Fire UID к Discord-пользователю (Profile Hub 4.0).
 
 Изолированное JSON-хранилище: guild_id:user_id ->
-{ff_uid, region, linked_at, info, stats, fetched_at}.
+{ff_uid, region, linked_at, rev, info, stats, fetched_at}.
 
 ``info``/``stats`` — последние успешно полученные ответы API
 (кэш для отображения в профиле); ``fetched_at`` — unix-время.
 Хранение снапшотов позволяет показывать FF-блок без запроса к API
 на каждый просмотр профиля; обновление — только по кнопке
 (с действующими cooldown'ами /ff info|stats).
+
+Wave I hardening:
+- ``rev`` — monotonically increasing fencing token. Смена
+  UID/region инвалидирует старый API-кэш и делает in-flight
+  запросы, стартовавшие для старой привязки, неспособными
+  записать результат (update_snapshot проверяет rev + uid/region).
+- Ошибка durable-записи — исключение, а не «успешная привязка».
+- Повреждённый JSON не перезаписывается пустым состоянием:
+  после CorruptLoad все мутации fail-closed до исправления файла.
 
 Никаких токенов/ключей здесь нет — только публичные данные API.
 """
@@ -31,11 +40,20 @@ LINKS_FILE = DATA_DIR / "ff_links.json"
 SNAPSHOT_TTL_SECONDS = 6 * 3600
 
 
+class FFLinksStoreError(RuntimeError):
+    """Durable-запись не удалась — операция НЕ считается успешной."""
+
+
+class FFLinksCorruptError(FFLinksStoreError):
+    """Файл привязок повреждён — запись заблокирована (fail-closed)."""
+
+
 class FFLinksStore:
     """Привязки FF UID + кэш последних ответов API."""
 
     def __init__(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self._corrupt = False
         self._links: dict[str, dict[str, Any]] = self._load()
 
     @staticmethod
@@ -52,16 +70,29 @@ class FFLinksStore:
                         str(k): v for k, v in data.items()
                         if isinstance(v, dict)
                     }
+                # Валидный JSON, но не объект — считаем corrupt.
+                raise ValueError("ff_links.json: not a dict")
+        except FileNotFoundError:
+            return {}
         except Exception:
-            logger.exception("FFLinksStore: failed to load %s", LINKS_FILE)
+            # Файл есть, но не читается/не парсится → corrupt-флаг:
+            # _save() будет отказываться, чтобы не затереть данные.
+            logger.exception(
+                "FFLinksStore: %s is corrupt — writes disabled", LINKS_FILE)
+            self._corrupt = True
         return {}
 
     def _save(self) -> None:
+        if self._corrupt:
+            raise FFLinksCorruptError(
+                "ff_links.json повреждён — запись заблокирована")
         try:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
             atomic_write_json(LINKS_FILE, self._links, indent=None)
-        except Exception:
+        except Exception as exc:
             logger.exception("FFLinksStore: failed to save %s", LINKS_FILE)
+            raise FFLinksStoreError(
+                f"ff_links.json write failed: {exc}") from exc
 
     # ------------------------------------------------------------- API
 
@@ -80,23 +111,49 @@ class FFLinksStore:
         info: dict[str, Any] | None = None,
         stats: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Создать/обновить привязку. Возвращает сохранённую запись."""
+        """Создать/обновить привязку. Возвращает сохранённую запись.
+
+        Смена UID или region инвалидирует старый API-кэш
+        (info/stats/fetched_at/last_errors) и увеличивает ``rev`` —
+        in-flight запросы для старой привязки не смогут записать
+        результат. Исключение FFLinksStoreError — привязка НЕ
+        считается сохранённой.
+        """
         key = self._key(guild_id, user_id)
         existing = self._links.get(key) or {}
         now = time.time()
+        uid = str(ff_uid)
+        reg = str(region or "ru").lower()
+        identity_changed = bool(existing) and (
+            str(existing.get("ff_uid") or "") != uid
+            or str(existing.get("region") or "").lower() != reg
+        )
         link = {
-            "ff_uid": str(ff_uid),
-            "region": str(region or "ru").lower(),
+            "ff_uid": uid,
+            "region": reg,
             "linked_at": existing.get("linked_at") or now,
-            "info": info if info is not None else existing.get("info"),
-            "stats": stats if stats is not None else existing.get("stats"),
+            # fencing token: инвалидирует старые API-снапшоты
+            "rev": int(existing.get("rev") or 0) + (
+                1 if identity_changed or not existing else 0
+            ),
+            "info": (
+                None if identity_changed
+                else (info if info is not None else existing.get("info"))
+            ),
+            "stats": (
+                None if identity_changed
+                else (stats if stats is not None else existing.get("stats"))
+            ),
             "fetched_at": (
-                now if (info is not None or stats is not None)
-                else existing.get("fetched_at")
+                None if identity_changed
+                else (
+                    now if (info is not None or stats is not None)
+                    else existing.get("fetched_at")
+                )
             ),
         }
         self._links[key] = link
-        self._save()
+        self._save()  # raise → привязка не подтверждена
         return dict(link)
 
     def update_snapshot(
@@ -106,11 +163,32 @@ class FFLinksStore:
         *,
         info: dict[str, Any] | None = None,
         stats: dict[str, Any] | None = None,
+        expected_rev: int | None = None,
+        ff_uid: str | None = None,
+        region: str | None = None,
     ) -> bool:
-        """Обновить кэш API-данных привязки. False — привязки нет."""
+        """Обновить кэш API-данных привязки. False — запись отклонена.
+
+        Fencing: ``expected_rev`` и/или ``ff_uid``+``region`` должны
+        соответствовать ТЕКУЩЕЙ привязке — результат API-запроса,
+        стартовавшего для старого UID, не перезапишет новую привязку.
+        Подтверждённый снапшот сохраняется только для того же
+        UID/region (partial failure: передаются только успешные поля).
+        """
         key = self._key(guild_id, user_id)
         link = self._links.get(key)
         if link is None:
+            return False
+        if expected_rev is not None and (
+            int(link.get("rev") or 0) != int(expected_rev)
+        ):
+            return False
+        if ff_uid is not None and str(link.get("ff_uid")) != str(ff_uid):
+            return False
+        if region is not None and (
+            str(link.get("region") or "").lower()
+            != str(region or "").lower()
+        ):
             return False
         if info is not None:
             link["info"] = info

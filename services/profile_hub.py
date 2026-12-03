@@ -13,6 +13,7 @@ None → используются значения по умолчанию бе�
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import Any
@@ -397,63 +398,89 @@ async def fetch_collection_entries(
 # Раздел: Free Fire
 # ---------------------------------------------------------------------------
 
+_ff_refresh_locks: dict[tuple[int, int], asyncio.Lock] = {}
+
+
 async def refresh_ff_snapshot(
     guild_id: int, user_id: int
 ) -> dict[str, Any] | None:
     """Обновить кэш FF-данных привязки через API.
 
     Вызывается только по явному действию владельца (cooldown
-    проверяется вызывающим кодом). Возвращает link-запись или
-    None, если привязки нет / API недоступен.
+    проверяется вызывающим кодом). Сериализуется per-user lock'ом;
+    результат пишется только если привязка (rev + uid/region) не
+    изменилась за время запроса — stale API-ответ не перезапишет
+    новую привязку. Возвращает link-запись или None.
     """
+    import asyncio
+
     from services.freefire_service import FreeFireError, freefire_service
     from storage.ff_links_store import ff_links_store
     from utils.ff_stats_formatter import MODE_BY_KEY
 
-    link = ff_links_store.get_link(guild_id, user_id)
-    if not link:
-        return None
-    uid = str(link.get("ff_uid") or "")
-    region = str(link.get("region") or "ru")
-    if not uid:
-        return None
+    key = (int(guild_id), int(user_id))
+    lock = _ff_refresh_locks.setdefault(key, asyncio.Lock())
+    async with lock:
+        link = ff_links_store.get_link(guild_id, user_id)
+        if not link:
+            return None
+        # Fencing snapshot: привязка может смениться, пока API
+        # отвечает — фиксируем rev/uid/region на момент запроса.
+        fence_rev = int(link.get("rev") or 0)
+        uid = str(link.get("ff_uid") or "")
+        region = str(link.get("region") or "ru")
+        if not uid:
+            return None
 
-    info: dict[str, Any] | None = None
-    stats: dict[str, Any] | None = None
-    errors: list[str] = []
+        info: dict[str, Any] | None = None
+        stats: dict[str, Any] | None = None
+        errors: list[str] = []
 
-    if freefire_service.configured:
-        try:
-            info = await freefire_service.get_info(region, uid)
-        except FreeFireError as e:
-            errors.append(f"info: {e}")
-        except Exception:
-            logger.debug("profile_hub: ff info fetch failed", exc_info=True)
-            errors.append("info: внутренняя ошибка")
-        gamemode, matchmode, _ = MODE_BY_KEY["br_career"]
-        try:
-            stats = await freefire_service.get_stats(
-                region, uid, gamemode=gamemode, matchmode=matchmode
-            )
-        except FreeFireError as e:
-            errors.append(f"stats: {e}")
-        except Exception:
-            logger.debug("profile_hub: ff stats fetch failed", exc_info=True)
-            errors.append("stats: внутренняя ошибка")
-    else:
-        errors.append("API не настроен (FREEFIRE_API_KEY)")
+        if freefire_service.configured:
+            try:
+                info = await freefire_service.get_info(region, uid)
+            except FreeFireError as e:
+                errors.append(f"info: {e}")
+            except Exception:
+                logger.debug("profile_hub: ff info fetch failed",
+                             exc_info=True)
+                errors.append("info: внутренняя ошибка")
+            gamemode, matchmode, _ = MODE_BY_KEY["br_career"]
+            try:
+                stats = await freefire_service.get_stats(
+                    region, uid, gamemode=gamemode, matchmode=matchmode
+                )
+            except FreeFireError as e:
+                errors.append(f"stats: {e}")
+            except Exception:
+                logger.debug("profile_hub: ff stats fetch failed",
+                             exc_info=True)
+                errors.append("stats: внутренняя ошибка")
+        else:
+            errors.append("API не настроен (FREEFIRE_API_KEY)")
 
-    if info is None and stats is None:
-        # Полный сбой — не затираем старый кэш, возвращаем его как есть.
-        return ff_links_store.get_link(guild_id, user_id)
+        if info is None and stats is None:
+            # Полный сбой — не затираем старый кэш, возвращаем его
+            # как есть (только если привязка всё ещё та же).
+            current = ff_links_store.get_link(guild_id, user_id)
+            if current and int(current.get("rev") or 0) == fence_rev:
+                return current
+            return current
 
-    ff_links_store.update_snapshot(
-        guild_id, user_id, info=info, stats=stats
-    )
-    updated = ff_links_store.get_link(guild_id, user_id) or {}
-    if errors:
-        updated["last_errors"] = errors
-    return updated
+        # Partial failure честно: пишем только успешные поля, но
+        # только если привязка не сменилась за время запроса.
+        written = ff_links_store.update_snapshot(
+            guild_id, user_id, info=info, stats=stats,
+            expected_rev=fence_rev, ff_uid=uid, region=region,
+        )
+        if not written:
+            # Привязка сменилась/удалена во время запроса —
+            # возвращаем актуальное состояние без ложного кэша.
+            return ff_links_store.get_link(guild_id, user_id)
+        updated = ff_links_store.get_link(guild_id, user_id) or {}
+        if errors:
+            updated["last_errors"] = errors
+        return updated
 
 
 def ff_snapshot_summary(link: dict[str, Any]) -> dict[str, Any]:

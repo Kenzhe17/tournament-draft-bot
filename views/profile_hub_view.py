@@ -25,6 +25,7 @@ custom_id кнопок кодируют guild/user/section/page для диаг�
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from typing import Any
@@ -86,6 +87,22 @@ def _xp_bar(xp, xp_next) -> str:
     frac = min(1.0, max(0.0, xp_f / nxt_f))
     filled = round(frac * 10)
     return "▰" * filled + "▱" * (10 - filled)
+
+
+def _public_birthday(raw) -> str:
+    """Публичный формат ДР: только день.месяц — год и возраст
+    не раскрываются на публичной карточке."""
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    # «ДД.ММ.ГГГГ» / «ДД-ММ-ГГГГ» → «ДД.ММ»
+    parts = re.split(r"[.\-/]", text)
+    if len(parts) >= 3 and all(p.isdigit() for p in parts[:3]):
+        return f"{parts[0].zfill(2)}.{parts[1].zfill(2)}"
+    # «ДД.ММ» уже публичный формат
+    if len(parts) == 2 and all(p.isdigit() for p in parts):
+        return f"{parts[0].zfill(2)}.{parts[1].zfill(2)}"
+    return ""  # неизвестный формат — не публикуем
 
 
 def _avatar_url(user) -> str | None:
@@ -150,7 +167,7 @@ def _section_main(data: dict[str, Any]) -> list[str]:
     description = (data.get("description") or "").strip()
     if description:
         personal.append(_esc(description))
-    birthday = (data.get("birthday") or "").strip()
+    birthday = _public_birthday(data.get("birthday"))
     if birthday:
         personal.append(f"{rz_em('cake') or '🎂'} {_esc(birthday)}")
     partner = (data.get("partner") or "").strip()
@@ -463,12 +480,32 @@ class ProfileHubView(discord.ui.LayoutView):
         self._user = user
         self._history_cache: tuple[list[dict], int, int] | None = None
         self._collection_cache: tuple[list[dict], int, int] | None = None
+        # Сериализует конкурентные callback'и — состояние
+        # section/page/caches не должно гоняться между
+        # одновременными взаимодействиями.
+        self._lock = asyncio.Lock()
         self._render()
 
     # ------------------------------------------------------------- auth
 
     def _is_owner(self, interaction: discord.Interaction) -> bool:
         return int(interaction.user.id) == int(self.user_id)
+
+    def _is_invoker(self, interaction: discord.Interaction) -> bool:
+        return int(interaction.user.id) == int(self.invoker_id)
+
+    def _guild_ok(self, interaction: discord.Interaction) -> bool:
+        """Callback валиден только в том же guild, что и карточка."""
+        return int(getattr(interaction, "guild_id", 0) or 0) == int(
+            self.guild_id
+        )
+
+    async def _deny(self, interaction: discord.Interaction,
+                    text: str) -> None:
+        try:
+            await interaction.response.send_message(text, ephemeral=True)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------- render
 
@@ -640,34 +677,58 @@ class ProfileHubView(discord.ui.LayoutView):
     # ------------------------------------------------------------- callbacks
 
     async def _on_section_select(self, interaction: discord.Interaction) -> None:
+        # Навигация карточки — только у инициатора и в том же guild.
+        if not self._guild_ok(interaction):
+            await self._deny(interaction,
+                             "Эта карточка принадлежит другому серверу.")
+            return
+        if not self._is_invoker(interaction):
+            await self._deny(
+                interaction,
+                "Этой карточкой управляет только тот, кто её открыл.")
+            return
         value = ""
         try:
             value = interaction.data.get("values", [""])[0]
         except Exception:
             pass
         section = value if value in profile_hub.SECTION_KEYS else "main"
-        if section == "settings" and not self._is_owner(interaction):
+        if section == "settings":
+            # Приватный раздел — отдельный ephemeral response,
+            # публичная карточка не редактируется.
+            if not self._is_owner(interaction):
+                await self._deny(
+                    interaction,
+                    "Настройки профиля доступны только владельцу.")
+                return
             await interaction.response.send_message(
-                "Настройки профиля доступны только владельцу.",
-                ephemeral=True,
-            )
+                _section_settings(self._data), ephemeral=True)
             return
-        self.section = section
-        self.page = 1
-        await self._load_section(interaction)
-        self._render()
-        await interaction.response.edit_message(view=self)
+        async with self._lock:
+            self.section = section
+            self.page = 1
+            await self._load_section(interaction)
+            self._render()
+            await interaction.response.edit_message(view=self)
 
     async def _on_page(self, interaction: discord.Interaction) -> None:
+        if not self._guild_ok(interaction) or not self._is_invoker(
+            interaction
+        ):
+            await self._deny(interaction,
+                             "Этой карточкой управляет только тот, "
+                             "кто её открыл.")
+            return
         cid = str(interaction.data.get("custom_id") or "")
         try:
             page = int(cid.rsplit(":", 1)[-1])
         except (ValueError, IndexError):
             page = self.page
-        self.page = max(1, page)
-        await self._load_section(interaction)
-        self._render()
-        await interaction.response.edit_message(view=self)
+        async with self._lock:
+            self.page = max(1, page)
+            await self._load_section(interaction)
+            self._render()
+            await interaction.response.edit_message(view=self)
 
     async def _load_section(self, interaction) -> None:
         """Подгрузить данные текущего раздела (history/collection)."""
@@ -729,6 +790,10 @@ class ProfileHubView(discord.ui.LayoutView):
         обработан). Вызывается из views/profile_hub_view.dispatch —
         либо привязывается к кнопкам при рендере.
         """
+        if not self._guild_ok(interaction):
+            await self._deny(interaction,
+                             "Эта карточка принадлежит другому серверу.")
+            return True
         if not self._is_owner(interaction):
             await interaction.response.send_message(
                 "Эти действия доступны только владельцу профиля.",
@@ -741,15 +806,33 @@ class ProfileHubView(discord.ui.LayoutView):
         if action == "ffunlink":
             from storage.ff_links_store import ff_links_store
 
-            removed = ff_links_store.remove_link(
-                self.guild_id, self.user_id
-            )
-            await interaction.response.send_message(
-                "Привязка Free Fire удалена."
-                if removed
-                else "Привязка не найдена.",
-                ephemeral=True,
-            )
+            try:
+                removed = ff_links_store.remove_link(
+                    self.guild_id, self.user_id
+                )
+            except Exception:
+                logger.exception("profile_hub: ff unlink failed")
+                await self._deny(
+                    interaction,
+                    "Не удалось удалить привязку — попробуйте позже.")
+                return True
+            # Карточка должна отразить удаление привязки.
+            data = dict(self._data or {})
+            data["ff_link"] = None
+            async with self._lock:
+                self._data = data
+                self._render()
+                try:
+                    await interaction.response.edit_message(view=self)
+                except Exception:
+                    await interaction.response.send_message(
+                        "Привязка Free Fire удалена.", ephemeral=True)
+                    return True
+            try:
+                await interaction.followup.send(
+                    "Привязка Free Fire удалена.", ephemeral=True)
+            except Exception:
+                pass
             return True
         if action == "ffrefresh":
             from storage.ff_cooldowns import (
@@ -882,8 +965,16 @@ class FFLinkModal(discord.ui.Modal, title="Привязка Free Fire UID"):
                 ephemeral=True,
             )
             return
-        # Повторная проверка владельца на submit — modal мог быть
-        # открыт до смены прав/состава.
+        # Повторная проверка владельца и guild на submit — modal мог
+        # быть открыт до смены прав/переезда на другой сервер.
+        if int(getattr(interaction, "guild_id", 0) or 0) != int(
+            self._hub.guild_id
+        ):
+            await interaction.response.send_message(
+                "Эта карточка принадлежит другому серверу.",
+                ephemeral=True,
+            )
+            return
         if int(interaction.user.id) != int(self._hub.user_id):
             await interaction.response.send_message(
                 "Привязкой может управлять только владелец профиля.",
@@ -891,22 +982,54 @@ class FFLinkModal(discord.ui.Modal, title="Привязка Free Fire UID"):
             )
             return
 
-        from storage.ff_links_store import ff_links_store
-
-        ff_links_store.set_link(
-            self._hub.guild_id,
-            self._hub.user_id,
-            ff_uid=uid,
-            region=region,
+        from storage.ff_cooldowns import (
+            ff_info_cooldowns, ff_stats_cooldowns,
         )
+        from storage.ff_links_store import (
+            FFLinksStoreError, ff_links_store,
+        )
+
+        # Ошибка durable-записи ≠ успешная привязка.
         try:
-            await profile_hub.refresh_ff_snapshot(
-                self._hub.guild_id, self._hub.user_id
+            saved = ff_links_store.set_link(
+                self._hub.guild_id,
+                self._hub.user_id,
+                ff_uid=uid,
+                region=region,
             )
-        except Exception:
-            logger.debug("profile_hub: ff snapshot refresh failed",
-                         exc_info=True)
+        except FFLinksStoreError:
+            logger.exception("profile_hub: ff link save failed")
+            await interaction.response.send_message(
+                "Не удалось сохранить привязку — попробуйте позже.",
+                ephemeral=True,
+            )
+            return
+
+        # Тот же API-cooldown, что у кнопки «Обновить» — modal submit
+        # не обходит rate limit.
+        remaining = max(
+            ff_info_cooldowns.seconds_left(interaction.user.id),
+            ff_stats_cooldowns.seconds_left(interaction.user.id),
+        )
+        refreshed = False
+        if remaining <= 0:
+            try:
+                await profile_hub.refresh_ff_snapshot(
+                    self._hub.guild_id, self._hub.user_id
+                )
+                ff_info_cooldowns.mark_used(interaction.user.id)
+                ff_stats_cooldowns.mark_used(interaction.user.id)
+                refreshed = True
+            except Exception:
+                logger.debug("profile_hub: ff snapshot refresh failed",
+                             exc_info=True)
+        fresh = ff_links_store.get_link(
+            self._hub.guild_id, self._hub.user_id) or saved
+        extra = "" if refreshed or remaining <= 0 else (
+            " Данные обновятся позже — API cooldown активен."
+        )
         await interaction.response.send_message(
-            f"Free Fire UID `{uid}` ({region.upper()}) привязан к профилю.",
+            f"Free Fire UID `{uid}` ({region.upper()}) привязан к профилю."
+            + extra,
             ephemeral=True,
         )

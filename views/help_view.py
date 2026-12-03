@@ -55,16 +55,24 @@ def _options(sections) -> list[discord.SelectOption]:
     ]
 
 
-def _send_category(
+async def _send_category(
     interaction: discord.Interaction, key: str
 ) -> None:
+    """Отправить ephemeral-карточку раздела /help.
+
+    Async: все response.send_message обязаны быть awaited —
+    fire-and-forget оставлял interaction без ответа."""
+    if interaction.guild_id is None:
+        await interaction.response.send_message(
+            "Справка доступна только на сервере.", ephemeral=True)
+        return
     embed = category_embed(key, interaction.user, interaction.guild)
     if embed is None:
         # Не раскрываем существование раздела без прав.
-        interaction.response.send_message(
+        await interaction.response.send_message(
             "Этот раздел недоступен.", ephemeral=True)
         return
-    interaction.response.send_message(
+    await interaction.response.send_message(
         view=compose(embed, HelpPersistentView()), ephemeral=True)
 
 
@@ -92,7 +100,7 @@ class _HelpSelect(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        _send_category(interaction, self.values[0])
+        await _send_category(interaction, self.values[0])
 
 
 class _HelpStaffButton(discord.ui.Button):
@@ -145,7 +153,7 @@ class _StaffSectionSelect(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        _send_category(interaction, self.values[0])
+        await _send_category(interaction, self.values[0])
 
 
 class HelpPersistentView(discord.ui.View):
