@@ -77,6 +77,8 @@ class FakeBannerStore:
         self.auto: dict[int, bool] = {}
         self.day_stats: list = []
         self.batch_calls = 0
+        self.styles: dict[int, str] = {}
+        self.hashes: dict[int, str] = {}
 
     # voice
     async def get_voice_day_map(self, guild_id, day):
@@ -116,6 +118,21 @@ class FakeBannerStore:
 
     async def set_auto_enabled(self, guild_id, enabled):
         self.auto[guild_id] = enabled
+
+    # style / content-hash (Session 18)
+    async def get_style(self, guild_id):
+        # classic — тесты покрывают прежний пайплайн «участник дня»;
+        # community-стиль покрыт tests/test_banner_community.py.
+        return self.styles.get(guild_id, "classic")
+
+    async def set_style(self, guild_id, style):
+        self.styles[guild_id] = style
+
+    async def get_content_hash(self, guild_id):
+        return self.hashes.get(guild_id)
+
+    async def set_content_hash(self, guild_id, digest):
+        self.hashes[guild_id] = digest
 
 
 @pytest.fixture
