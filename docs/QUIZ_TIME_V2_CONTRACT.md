@@ -128,9 +128,15 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
 ## 5. Контракт на операции
 
 - **Assets**: только доверенные ручные импорты. Внешние URL в пакете
-  не скачиваются (как в siq.py). Media отдаётся только через
-  контролируемый media-эндпоинт и **не раньше reveal-фазы** —
-  правильные ответы/медиа ответа закрыты до конца вопроса.
+  не скачиваются (как в siq.py). **В первой версии публичный
+  медиасервер НЕ создаётся**: медиа публикуется как native Discord
+  attachments из подготовленных локальных файлов; резерв — fallback
+  рендерер. Хранение: Railway volume **500 MB**; storage quota, asset
+  leases, bounded cache, cleanup. Оригинальные .siq и используемые
+  assets **не удаляются автоматически**; подготовленные производные
+  файлы чистятся по безопасной LRU-политике; файлы активной игры не
+  удаляются никогда. Media правильных ответов не публична до reveal
+  (см. §6.10).
 - **Readiness/fallback**: вопрос playable только если все обязательные
   `asset_key` имеют status `stored`; иначе `AssetNotReady` → вопрос
   исключается с причиной, не «публикуется без картинки».
@@ -164,10 +170,15 @@ Reimport по стабильным `(pack_id, ordinal)` **не удаляет** 
    sequential/AV-фаз окно ответов = подтверждённое окно после
    завершения обязательных медиа (`wait_for_finish`). Fairness: все
    игроки видят одинаковый RenderPlan и одинаковый deadline.
-6. 30с минимум по умолчанию; для длинных медиа окно увеличивается по
-   согласованной политике (≥ max duration_ms обязательных
-   wait_for_finish items + базовые 30с, capped согласованным максимумом
-   — финальное значение утверждает Agent 04 на staging).
+   Синхронное воспроизведение на клиентах Discord **не обещается**.
+6. **Media window (утверждено)**: базовые 30с; для мультимедиа —
+   `max(configured_duration, playback_duration + 10с)`; default
+   maximum window **180с**, расширяется owner-only настройкой.
+   Последовательные сценарии суммируют фактическую длительность всех
+   обязательных этапов. Необходимый контент ради лимита не обрезается:
+   превышение окна → explicit compatibility reason либо изменение
+   настройки владельцем. Начисление очков нормализуется
+   относительно **фактического** окна ответа.
 7. Preflight проверяет лимиты Discord (длина сообщений, attachments,
    components) и AutoMod до старта; **нет гарантии 100% пакетов** —
    unsupported честно маркируется.
@@ -193,7 +204,7 @@ SHA**, PR в `integration/quiz-time-v2`. Никаких параллельных
 |---|---|---|
 | **00** Coordinator | этот контракт, `contracts.py` schema bumps, merge в integration | чужие ветки |
 | **01 Importer** | `services/quiz_time/v2/importer.py` (siq4/siq5 → IR), маппинг scenario/atom→phases, AnswerSpec | store, renderer, engine |
-| **02 Assets** | `services/quiz_time/v2/assets.py`, media-эндпоинт, manifest fill, sandbox/лимиты | importer, contracts schema |
+| **02 Assets** | `services/quiz_time/v2/assets.py`, prepared-files pipeline (native attachments), manifest fill, sandbox/лимиты, storage quota/leases/bounded LRU cache | importer, contracts schema |
 | **03 Renderer** | `services/quiz_time/v2/render.py` (RenderPlan→Discord CV2), publish receipts | engine, store |
 | **04 Session engine** | `services/quiz_time/v2/session.py` — фазы, таймеры, скоринг через существующий `QuizTimeStore`/`engine.py` | automod, renderer internals |
 | **05 AutoMod/restrictions** | адаптер `automod.py`/`restrictions.py` под V2-раунды | engine, store |
@@ -204,7 +215,7 @@ SHA**, PR в `integration/quiz-time-v2`. Никаких параллельных
 - 01→contracts: производит `PackageIR`/`AssetManifestEntry`/
   `CompatReport`.
 - 02→contracts+store: `AssetManifestEntry`, `set_asset_status`,
-  media endpoint.
+  prepared media files для native attachments.
 - 03→contracts: потребляет только `RenderPlan` (+`PublishReceipt`).
 - 04→contracts+store+engine: `QuestionIR` (server side),
   `quiz_v2_playback`, `QuizTimeStore` timers/scoring/rewards.
@@ -217,21 +228,37 @@ V2 **выключен по умолчанию** (feature flag `QUIZ_TIME_V2_ENAB
 production. Переключение V1↔V2 — только через pin/revision, без
 потери сессий.
 
-## 8. Открытые места для согласования (зафиксированы до старта)
+## 8. Утверждённые решения финализации (owner, замена открытых вопросов)
 
-1. **Components V2 hotfix**: Quiz Time 1.0 уже использует
-   `discord.py>=2.7` `discord.ui.LayoutView` (CV2). На момент foundation
-   worktree `feat/quiz-time-1.0` чист @ `16d92fa6`; незавершённого
-   hotfix в коде не обнаружено. Если у владельца есть WIP по CV2 —
-   прислать до старта Agents 01–07; V2 renderer (Agent 03) обязан
-   использовать тот же CV2-подход и не ломать fallback на classic
-   components там, где CV2 недоступен.
-2. Точный cap увеличения окна для длинных медиа (политика §6.6) —
-   предложить на staging, утвердить до merge Agent 04.
-3. Формат media-эндпоинта (Agent 02) и TTL signed URL — утвердить
-   совместно с §6.10 до публичного доступа.
-4. Нужен ли `parallel_group` UI (несколько screen-items одновременно)
-   в MVP или откладываем — решение Agent 03/04 на staging.
+1. **Components V2 — без отдельного legacy hotfix.** WIP по CV2 в
+   `feat/quiz-time-1.0` отсутствует (HEAD `16d92fa6` чист, PR #85 без
+   новых коммитов). Известные проблемы CV2 переносятся в исправления
+   **Universal Renderer** (Agent 03):
+   - empty TextDisplay;
+   - attachment filename mismatch;
+   - attachment preservation on edit;
+   - media-only questions;
+   - native Discord fallback.
+   Components V2 **не обязателен** для воспроизведения вопроса:
+   renderer обязан иметь рабочий classic/native fallback.
+2. **Media window** — см. §6.6 (утверждённая формула, cap 180с
+   owner-configurable, sequential = сумма обязательных этапов,
+   скоринг от фактического окна, без обещания клиентской синхронизации).
+3. **Media endpoint / storage** — см. §5 Assets (без публичного
+   медиасервера в v1; native attachments + prepared files + fallback;
+   500 MB volume; quota/leases/bounded cache/LRU cleanup; исходные
+   SIQ и используемые assets не удаляются; файлы активной игры не
+   трогаем).
+4. **Parallel groups — MVP объём (утверждено)**: text+image;
+   multiple images; text+audio; image+audio; text+video;
+   последовательные группы; несколько одновременно отображаемых
+   статических элементов; при необходимости компоновка image+audio в
+   MP4. Для сложных синхронных сценариев — безопасная адаптация либо
+   explicit `unsupported` reason. **Будущие подсказки и ответы не
+   помещаются в доступное для перемотки видео.**
+
+Открытых блокеров для старта Agents 01–06 нет; оставшиеся риски —
+в §9 (smoke только после реального прогона Agent 07).
 
 ## 9. Критерии приёмки foundation
 
