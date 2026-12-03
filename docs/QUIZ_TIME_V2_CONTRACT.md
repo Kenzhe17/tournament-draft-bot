@@ -455,3 +455,178 @@ preview, feature-flag routing и staging E2E. Контрактные правк�
 - [x] CI зелёный (pytest, включая pgserver PG-тесты — 3160 passed,
       7 skipped на foundation SHA).
 - [ ] Smoke в Discord — **не заявляем** до реального прогона Agent 07.
+
+## 10. Question compatibility matrix (обязательный deliverable)
+
+**Совместный артефакт Agents 01 (Importer) + 04 (Engine)**, публикуется
+в PR-описании или `docs/` до открытия финальных PR. По каждому типу
+вопроса SIQ:
+
+| Поле | Содержание |
+|---|---|
+| исходный тип SIQ | сырое имя типа/атрибута из пакета |
+| способ определения | как importer классифицирует (scenario/atom/params) |
+| обязательные поля | что должно присутствовать для playable |
+| поддерживаемые форматы медиа | image/audio/video/html-допустимость |
+| способ воспроизведения | phases/items/parallel_group/placement |
+| приём и проверка ответа | AnswerSpec.kind + правила Engine |
+| раскрытие ответа | answer_display_text / reveal-only |
+| причины отклонения | стабильные коды `UnsupportedScenario.reason` |
+
+Классификация: **SUPPORTED / UNSUPPORTED / INVALID**, с тремя
+уровнями совместимости и каноническими reason codes — §12.2/§12.3.
+Матрица обязана включать version-specific default mappings
+механик `simple`/`forAll` (§12.1). Неподдерживаемые и некорректные
+вопросы **не попадают в игровой пул** (`status=excluded|unsupported` + `exclude_reason`). Запрещено:
+молча преобразовывать в другой тип вопроса, угадывать правильный
+ответ, терять медиаэлементы без compat-issue. Новые игровые механики
+на этом этапе не добавляются.
+
+## 11. Integration gate (финальная проверка перед merge)
+
+Зелёные agent PR по отдельности **не являются** доказательством
+работоспособности системы. Integration принимается только при:
+
+- [ ] **Contract baseline**: все agent-ветки содержат минимум
+      `9261cd20` (final scope ratification) — merge/rebase до
+      финальных PR.
+- [ ] **Ownership**: ни один файл не изменён двумя агентами
+      (`recovery.py`=06, `guard_recovery.py`=05 и т.д.).
+- [ ] **Сериализация**: IR↔store JSONB round-trip идентичен
+      (`ir_package_to_dict`/`from_dict`, asdict-совместимость).
+- [ ] **Сквозной тест** Import → Validate → Prepare → Render →
+      Answer → Reveal → Close на реальном пакете.
+- [ ] **Restart recovery**: kill между publish-шагами →
+      reconciliation без дублей и без lost receipts (§5.1).
+- [ ] **Partial Discord send**: multi-message шаг, часть сообщений
+      ушла → per-message receipts + safe abort path.
+- [ ] **Unknown/unsupported types**: вопросы вне matrix →
+      excluded с причиной, пул не загрязняется.
+- [ ] **PostgreSQL concurrency**: session→round lock ordering,
+      pin/repin vs round start, publish claim races.
+- [ ] **Joint publication pipeline test (03+04+06)**: реальный
+      прогон intent → CAS claim → Discord send → per-message
+      receipt → confirmation → recovery на одном SHA — не сумма
+      модульных тестов.
+- [ ] **Joint Answer Engine ↔ AutoMod test (04+05)**: equivalence
+      принятия ответов и channel isolation (ноль влияния на
+      другие каналы) на реальном gate.
+- [ ] **CI 4/4** на итоговом integration SHA (python-and-postgres,
+      panel-build, docker-smoke, docker-build).
+- [ ] **Agent 07 E2E** на staging: реальный preview, feature-flag
+      routing, smoke в Discord.
+- [ ] **Финальный integration audit** — один SHA, все worktrees
+      чисты, ownership files проверен, нет foreign changes.
+
+## 12. Final scope ratification (owner, действует поверх всего выше)
+
+Quiz Time V2 — **универсальный проигрыватель совместимых SIQ v4/v5
+пакетов внутри одного текстового канала Discord**. Это сужение scope
+существующего проекта, не новая разработка. Критерий качества —
+корректность каждого playable вопроса, а не максимальное покрытие SIQ.
+
+### 12.1 Разрешённый контент и воспроизведение
+
+- **Content**: text; image (single/multiple); GIF, animated WebP и
+  прочие корректно сохраняемые анимации; audio; video; любые
+  совместимые комбинации.
+- **Playback**: single; sequential; parallel items **внутри одного
+  вопроса**; mixed; progressive text/image hints.
+- **Механики**: только `simple` и `forAll` с документированными
+  version-specific default mappings.
+- **Ответы**: только open free-text aliases. Точные числа — обычные
+  текстовые строки. `AnswerKind.COMPOSITE` допустим только как
+  свободный текст (упорядоченные части склеиваются в один ответ);
+  специальные composite-правила запрещены.
+- **Запрещены в playable**: special numeric rules (NumericRule/
+  tolerance/ranges), choices, coordinates, matching, специальные
+  composite rules и прочие механики; HTML и интерактивный контент.
+- **Сохранение IR**: `NumericRule`, `Choice` и прочие поля НЕ
+  удаляются — исходная семантика сохраняется для diagnostics,
+  backward compatibility и immutable revision history, но
+  **playable admission их отклоняет** (`answer_kind_not_playable`).
+- **Reveal**: поддерживает все разрешённые media types и
+  explanation phases.
+
+### 12.2 Три уровня совместимости (вместо одного статуса)
+
+Каждый вопрос/пакет классифицируется на трёх независимых уровнях:
+
+1. **Structural compatibility** — выразим ли вопрос в IR вообще
+   (фазы, items, answer spec, scenario_atoms). Не зависит от медиа.
+2. **Prepared technical compatibility** — пройдут ли assets
+   sandbox/лимиты/подготовку (Media Engine). Провал → excluded с
+   причиной, не silent drop.
+3. **Runtime readiness** — playable ли вопрос в конкретной сессии
+   (active status, assets stored, window <= cap, answer kind
+   playable, gate coverage).
+
+Итоговый `CompatStatus`/`status` вопроса = пересечение уровней;
+каждый отказ фиксируется каноническим reason code (§12.3).
+
+### 12.3 Канонические reason codes
+
+Единые коды поддерживаемости (определены в `contracts.py`,
+экспортированы): `unsupported_qtype`, `unsupported_answer_kind`,
+`unsupported_media_kind` (html/interactive), `unsupported_mechanic`,
+`invalid_question`, `answer_kind_not_playable`, `missing_phase`,
+`empty_phase`, `empty_answer`, `asset_not_ready`, `window_exceeded`,
+`step_out_of_range`. Новые коды — только через Agent 00.
+
+### 12.4 Timeline contract (единый для Engine/Renderer/Store)
+
+- **Pre-answer stages**: все обязательные QUESTION-шаги
+  (`wait_for_finish`) публикуются последовательно с соблюдением
+  межшаговых задержек/длительностей исходного сценария; timer
+  ответов НЕ стартует до подтверждения последнего обязательного
+  шага (publish receipt).
+- **Answer window**: открывается после последнего обязательного
+  QUESTIONшага; длительность — §6.6 media window formula;
+  `deadline_at` един для всех игроков сессии.
+- **Scheduled hints**: `publish_after_ms` items публикуются сервером
+  по offset от publish receipt, внутри answer window, не входят в
+  playback и не раскрывают ответы.
+- **Post-close**: ANSWER (всегда, reveal-only допустим) →
+  EXPLANATION; только после закрытия окна.
+- **Parallel group duration**: параллельные items шага длятся
+  `max(duration)` группы, не суммой.
+- **No double counting**: в окно ответа входит только фактическая
+  длительность обязательных QUESTION-медиа (§6.5); ANSWER/
+  EXPLANATION/background/replic не входят; `elapsed_ms` меряется
+  один раз от последнего обязательного шага до ответа/дедлайна.
+- **Scoring**: нормализация относительно фактического окна
+  (`answer_span_ms`); механика simple/forAll — §1, без изменений.
+
+### 12.5 Инварианты всех слоёв
+
+- **Один активный вопрос на канал** — обязательный invariant на
+  ВСЕХ слоях (Importer не группирует вопросы, Engine не планирует
+  parallel QuestionIR, Renderer не получает второй вопрос,
+  Store/session — один активный playback на канал). Нарушение —
+  blocker интеграции.
+- **Public-only boundary**: renderer получает только `RenderPlan` +
+  `public_question`-проекцию; полный `QuestionIR` с AnswerSpec
+  renderer'у не передаётся.
+
+### 12.6 AutoMod safety (приоритет — ноль влияния на другие каналы)
+
+- **API limits**: AutoMod KEYWORD rules — max 6 на guild;
+  regex patterns — max 10 на rule; regex length — 260; exempt
+  channels — 50. Превышение — `PreflightFailed`, не silent
+  truncation.
+- **Fail-closed**: любой сбой вычисления exempt surfaces/
+  isolation → запрет открытия gate (нет empty-exemption fallback).
+- **Topology**: проверяются threads, forum posts, category
+  inheritance и dynamic channel topology; admin bypass
+  учитывается; **абсолютная изоляция при произвольном изменении
+  topology не гарантируется** — это документируется, а не
+  замалчивается.
+- **Чужие rules**: мутации только собственных `QuizTimeV2-*` rules
+  (creator_id); чужие moderation rules/overwrite/slowmode не
+  трогаются.
+- **Retries**: никаких опасных автоматических retries;
+  неподтверждённое восстановление ≠ успех.
+- **Answer Engine ↔ AutoMod**: единая политика — gate строится из
+  playable AnswerSpec (aliases free-text); numeric/choice вопросы
+  не playable → gate для них не открывается; покрытие проверяется
+  реальными тестами, не предположением.
