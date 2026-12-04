@@ -96,11 +96,24 @@ class _PlanMediaResolver:
         self._resolver = asset_resolver
         self._comp_groups = dict(composition_groups or {})
         self._compositions = dict(compositions or {})
-        self._plan_cache: dict[int, tuple[C.ContentItem, ...]] = {}
+        self._plan_cache: dict[tuple, tuple[C.ContentItem, ...]] = {}
+
+    @staticmethod
+    def _plan_cache_key(plan: C.RenderPlan) -> tuple:
+        """Стабильный ключ кэша comp-aware items. ``id(plan)``
+        НЕЛЬЗЯ: после GC Python переиспользует адреса, и кэш
+        возвращал чужой steps-набор → resolver отдавал пустой
+        mapping → ``no_media_resolver`` на publish (live E2E
+        qt2mediae2e#8/#11)."""
+        return (
+            plan.question_key, plan.phase.value, plan.phase_index,
+            plan.step_index, plan.steps_total,
+            tuple((it.kind.value, it.asset_key, it.parallel_group,
+                   it.value) for it in plan.items))
 
     def items_for_plan(self, plan: C.RenderPlan
                        ) -> tuple[C.ContentItem, ...]:
-        key = id(plan)
+        key = self._plan_cache_key(plan)
         cached = self._plan_cache.get(key)
         if cached is None:
             cached = _comp_aware_items(
@@ -234,7 +247,7 @@ class DiscordPhaseRenderer:
     async def render(self, request: Any) -> Any:
         kind = str(getattr(request, "kind", "") or "")
         channel = await self._channel(request)
-        if kind in {"announcement", "notice", "leaderboard"}:
+        if kind in {"announcement", "notice", "leaderboard", "result"}:
             text = str(getattr(request, "text", "") or "")
             if not text.strip():
                 return None
