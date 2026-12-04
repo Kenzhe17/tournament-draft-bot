@@ -354,8 +354,9 @@ bet odds drift, market lifecycle), `test_marriage_pg.py`
 
 ## 15. Test results
 
-- Full pytest suite: **результат в момент freeze — см. CI**
-  (python-and-postgres job).
+- Full pytest suite on closure HEAD: **2760 passed, 7 skipped**
+  (817s, real PostgreSQL via pgserver fixtures) — includes
+  +8 new joint regressions (§18.3).
 - Fresh DB: pgserver-фикстуры создают чистый кластер;
   `ensure_schema` покрывает все additive DDL.
 - Upgrade: representative legacy schema — `ADD COLUMN IF NOT
@@ -363,16 +364,9 @@ bet odds drift, market lifecycle), `test_marriage_pg.py`
 
 ## 16. CI
 
-Code HEAD verified: **`fe919dd4716374fcd96cd84e9b0709d0f1921f6d`**
-— CI **4/4 green** (GitHub check-runs):
-
-- python-and-postgres: success
-- panel-build: success
-- docker-build: success
-- docker-smoke: success
-
-Local full suite on this HEAD: **2752 passed, 7 skipped**
-(821s, real PostgreSQL via pgserver fixtures).
+Closure code HEAD: **`12b9bbea`** (f5ebc40e + ops-store-mode
+fix). CI verification on final pushed HEAD — см. freeze record
+ниже после push.
 
 ## 16a. Freeze record
 
