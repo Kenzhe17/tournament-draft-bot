@@ -427,6 +427,7 @@ async def purchase(
                 await _acquire_item_reservation(
                     op_id, guild_id, user_id, comp.id, "purchase",
                     payload={"component_of": item.id},
+                    ops_store=purchase_ops_store,
                 )
         except _ReservationConflict as exc:
             logger.info(

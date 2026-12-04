@@ -240,6 +240,7 @@ async def _acquire_item_reservation(
     kind: str,
     payload: dict | None = None,
     iid: str | None = None,
+    ops_store=None,
 ) -> str:
     """Захватить durable-резерв предмета для shop-операции.
 
@@ -251,9 +252,13 @@ async def _acquire_item_reservation(
     JSON-fallback режим (``_use_db=False``) не имеет PG-резервов —
     возвращает синтетический rid, реальной durable-блокировки нет
     (как и у самого ops store в этом режиме).
+    ``ops_store`` — store, в котором создан op (purchase ops
+    могут жить в shop_purchase_service.purchase_ops_store,
+    отключённом от PG независимо от этого модуля).
     Возвращает rid резерва.
     """
-    if not getattr(purchase_ops_store, "_use_db", True):
+    store = ops_store or purchase_ops_store
+    if not getattr(store, "_use_db", True):
         return f"json:{op_id}:{item_id}"
     from storage import item_reservations as itemres
     from storage.db import get_pool
