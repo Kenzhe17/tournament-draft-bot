@@ -1,50 +1,84 @@
-"""Цветовая палитра r!z3 2.0 — дизайн-система Discord Components V2.
+"""Цветовые токены r!z3 Social Experience 5.0.
 
-Палитра Assets 2.0: тёмный минимализм, фиолетовые акценты.
-- Базовый чёрный: #090516
-- Глубокий фиолетовый: #170A2D
-- Акцентный фиолетовый: #A83FFF
-- Светлый текст: #F8F6FF
+Approved palette: Soft Dark Social Gaming — спокойные пастельные
+оттенки на нативном фоне Discord. Фиолетовый Signature — фирменный
+акцент, а не основной цвет каждого элемента.
 
-Семантические цвета приглушены — акцент используется для смысла,
-а не для декоративной перегрузки. Длинная цветная полоса слева
-(accent_color Container) намеренно не задаётся — см. containers.py.
+Длинная цветная полоса слева (accent_color Container) намеренно не
+задаётся общими карточками — акцент выражается через kind, заголовок,
+thumbnail и семантический текст. См. containers.py/layouts.py.
 """
 
-# --- Базовая палитра ---
-BG = 0x090516             # основной фон (#090516)
-PANEL = 0x170A2D          # глубокий фиолетовый (#170A2D)
-BRAND = 0xA83FFF          # акцентный фиолетовый (#A83FFF)
-TEXT = 0xF8F6FF           # основной текст (#F8F6FF)
-TEXT_SECONDARY = 0xB7B0D9  # вторичный текст
-TEXT_MUTED = 0x6F6A8F     # приглушённый текст
-DIVIDER = 0x2E2750        # разделители
+# --- Утверждённая палитра Social Experience 5.0 ---
+SIGNATURE = 0xB9A2DB  # фирменный акцент (#B9A2DB)
+PEARL = 0xE1D9EC      # светлый текст/акценты для тёмных asset'ов
+BLUSH = 0xD6B2C8      # social/welcome/marriage
+MIST = 0xA8B8D0       # нейтральный info/secondary
+SAGE = 0xAAC6B3       # success/positive
+CHAMPAGNE = 0xD4C19F  # reward/economy/achievement
+ROSE = 0xCF9EA8       # error/danger
+AMBER = 0xCEAF8C      # warning/cooldown/intermediate
+NIGHT = 0x292630      # глубокий нейтральный фон для asset'ов/ролей
 
-# --- Цветовые категории (акценты) ---
-SUCCESS = 0x3BA55D        # приглушённый зелёный
-ERROR = 0xE5484D          # красный
-WARNING = 0xE5A93C        # янтарный
-INFO = BRAND              # нейтрально-информационный -> фирменный фиолетовый
-ECONOMY = 0xE8B84B        # золотистый
-NEUTRAL = 0x8A8FA3        # нейтральный
+# --- Семейства карточек ---
+# Social — атмосферные compact cards; Utility — функциональные;
+# Competitive — турниры/BR/Ultimatum; System — ошибки/статусы/admin.
+SOCIAL = BLUSH
+UTILITY = MIST
+COMPETITIVE = SIGNATURE
+SYSTEM = MIST
 
-# --- Семантические алиасы для интерфейсов ---
+FAMILY_ACCENTS = {
+    "social": SOCIAL,
+    "utility": UTILITY,
+    "competitive": COMPETITIVE,
+    "system": SYSTEM,
+}
+
+# --- Обратная совместимость: старые имена -> новые токены ---
+BG = NIGHT
+PANEL = NIGHT
+BRAND = SIGNATURE
+TEXT = PEARL
+TEXT_SECONDARY = MIST
+TEXT_MUTED = MIST
+DIVIDER = NIGHT
+
+SUCCESS = SAGE
+ERROR = ROSE
+WARNING = AMBER
+INFO = SIGNATURE
+ECONOMY = CHAMPAGNE
+NEUTRAL = MIST
+
 PRIMARY = INFO
 SECONDARY = NEUTRAL
 DANGER = ERROR
 ACCENT = BRAND
 
-# Карты/темы
-TOURNAMENT = 0xA83FFF     # турниры — фирменный фиолетовый
-DRAFT = 0x5B7FD4          # драфт — синий
-MATCH = 0xD98A3D          # матчи — оранжевый
-PROFILE = 0x4DB6AC        # профиль — бирюзовый
-RATING = 0xA83FFF         # рейтинг/ELO — фиолетовый/золотистый (выбран фиолетовый)
-GAME = 0x8E6FF0           # мини-игры — мягкий фиолетовый
-MODERATION = 0xB85C5C     # модерация — сдержанный красный
-FREEFIRE = 0xE0654F       # Free Fire
-PET = 0xE8C86A            # питомцы
-CASE = 0xE8B84B           # кейсы/лут — золотистый
+# Семантические алиасы для существующих интерфейсов.
+TOURNAMENT = SIGNATURE
+DRAFT = MIST
+MATCH = AMBER
+PROFILE = BLUSH
+RATING = CHAMPAGNE
+GAME = BLUSH
+MODERATION = ROSE
+FREEFIRE = AMBER
+PET = CHAMPAGNE
+CASE = CHAMPAGNE
+
+COLOR_TOKENS = {
+    "SIGNATURE": SIGNATURE,
+    "PEARL": PEARL,
+    "BLUSH": BLUSH,
+    "MIST": MIST,
+    "SAGE": SAGE,
+    "CHAMPAGNE": CHAMPAGNE,
+    "ROSE": ROSE,
+    "AMBER": AMBER,
+    "NIGHT": NIGHT,
+}
 
 
 def accent_hex(value: int) -> str:

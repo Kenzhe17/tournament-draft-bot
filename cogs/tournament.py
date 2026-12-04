@@ -42,6 +42,8 @@ from cogs.groups import (
     games_group,
     bind_commands,
 )
+from services.help_guide import main_embed as _help_main_embed
+from views.help_view import GuideView, HelpGuideView
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -53,9 +55,21 @@ logger = logging.getLogger(__name__)
 # per-process asyncio.Lock не является гарантией атомарности.
 
 
+# Whoami 2.0 — helpers/card живут в services.whoami (общие для
+# /whoami и кнопки Entertainment Hub). Имена ре-экспортированы
+# для обратной совместимости (тесты, старые импорты).
+from services.whoami import (  # noqa: E402
+    _whoami_ambiguous_notice,
+    _whoami_card,
+    _whoami_private_notice,
+    _whoami_refund_or_log,
+    _whoami_rarity_emoji,
+)
+
+
 # Tournaments 2.0: /tournament create разрешает только эти режимы.
 # Legacy-значения FormationMode (elo/skill/random/random-auto)
-# остаются валидными для уже созданных турниров и /mmsquad.
+# остаются валидными для уже созданных турниров.
 ALLOWED_CREATE_FORMATIONS = (
     FormationMode.DRAFT, FormationMode.BALANCED_SR, FormationMode.RANDOM,
 )
@@ -139,6 +153,19 @@ async def _perform_tournament_delete(
         except Exception as e:
             logger.warning(f"Не удалось удалить сообщение турнира: {e}")
 
+    # Durable-закрытие betting-рынка: in-memory delete не
+    # останавливает уже начатый place_bet_atomic — маркер в PG
+    # сериализован с placement общим advisory lock.
+    try:
+        from services import bet_ops
+        await bet_ops.set_market_state(
+            guild_id=guild.id, tournament_id=str(tournament.id),
+            state="closed", reason="tournament_deleted")
+    except Exception:
+        logger.warning(
+            "bet market close on tournament delete failed",
+            exc_info=True)
+
     store.delete(guild.id, channel_id)
     logger.info("Турнир удален на сервере %s", guild.id)
 
@@ -160,17 +187,6 @@ async def _perform_tournament_delete(
         before={"phase": tournament.phase.value},
         dedup_key=f"tdelete:{tournament.id}",
     )
-
-    # Разблокировать канал если он был заблокирован поиском
-    if hasattr(bot, 'mm_cog'):
-        from cogs.mm import LOCKED_CHANNELS
-        if channel_id in LOCKED_CHANNELS:
-            del LOCKED_CHANNELS[channel_id]
-            logger.info(f"Channel {channel_id} unlocked after tournament deletion")
-
-    # Сбросить лимит поиска если освободился турнир
-    if hasattr(bot, 'mm_cog'):
-        await bot.mm_cog.reset_search_limit(guild.id)
 
     # Update organizer setup embed if it exists
     from storage.organizer_store import organizer_store as org_store
@@ -283,23 +299,6 @@ class TournamentCog(commands.Cog):
                 return
         except Exception:
             pass
-        # Проверить если канал заблокирован поиском (только если есть активные игроки)
-        from cogs.mm import LOCKED_CHANNELS
-        if interaction.channel_id in LOCKED_CHANNELS:
-            # Проверить если поиск действительно активен (есть игроки)
-            from storage.mm_search_store import mm_search_store
-            search_channel_id = LOCKED_CHANNELS[interaction.channel_id]
-            search = mm_search_store.get(interaction.guild_id, search_channel_id)
-            if search and search.players:
-                await interaction.response.send_message(
-                    "Этот канал заблокирован для поиска MM. Используйте другой канал или дождитесь завершения поиска.",
-                    ephemeral=True
-                )
-                return
-            else:
-                # Поиск пустой, разблокировать канал
-                del LOCKED_CHANNELS[interaction.channel_id]
-
         # Валидация аргументов и состояния — до архивации и до defer:
         # невалидный ввод не должен архивировать предыдущий турнир
         # или занимать слот канала.
@@ -315,7 +314,7 @@ class TournamentCog(commands.Cog):
 
         # Validate formation mode — r!z3 CLASSIC: только draft,
         # balanced-sr и random. Legacy-значения FormationMode
-        # сохраняются для старых турниров и /mmsquad, но создание
+        # сохраняются для старых турниров, но создание
         # через /tournament create ими запрещено (проверка и на
         # сервере, не только в UI).
         formation_mode = parse_create_formation(formation)
@@ -611,6 +610,16 @@ class TournamentCog(commands.Cog):
             except Exception:
                 pass
             try:
+                from services import bet_ops
+                await bet_ops.set_market_state(
+                    guild_id=t.guild_id, tournament_id=str(t.id),
+                    state="closed", reason="deleteall")
+            except Exception:
+                logger.warning(
+                    "bet market close on deleteall failed",
+                    exc_info=True)
+                pass
+            try:
                 store.delete(t.guild_id, t.channel_id)
                 deleted += 1
                 from services import tournament_audit_service as audit_svc
@@ -624,12 +633,6 @@ class TournamentCog(commands.Cog):
                 )
             except Exception as e:
                 logger.error(f"deleteall: store.delete failed for {t.guild_id}:{t.channel_id}: {e}")
-
-        if getattr(self.bot, "mm_cog", None):
-            try:
-                await self.bot.mm_cog.reset_search_limit(interaction.guild_id)
-            except Exception:
-                pass
 
         suffix = (
             f" · завершённых защищено: **{skipped_completed}**"
@@ -914,82 +917,58 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="top", description="Показать таблицу лидеров")
     async def top(self, interaction: discord.Interaction) -> None:
-        """Показать таблицу лидеров сервера."""
-        from utils.embeds import build_leaderboard_embed
-        from views.leaderboard_view import UniversalLeaderboardView
+        """Показать таблицу лидеров сервера (компактные страницы)."""
+        from views.top_view import build_top_view
 
-        view = UniversalLeaderboardView(interaction.guild_id, interaction.user.id, "elo")
-        await view.initialize()
-
-        embed = await build_leaderboard_embed(interaction.guild_id, page=1, leaderboard_type="elo", user_id=interaction.user.id)
-
+        await interaction.response.defer()
         try:
-            await interaction.response.send_message( view=compose(embed, view))
-        except discord.NotFound:
-            # Interaction expired, use followup
-            await interaction.followup.send( view=compose(embed, view))
+            view = await build_top_view(
+                interaction.guild_id,
+                interaction.user.id,
+                category="elo",
+                page=1,
+            )
+        except Exception:
+            logger.exception("top view build failed")
+            await interaction.followup.send(
+                "Не удалось загрузить лидерборд. Попробуйте позже.",
+                ephemeral=True,
+            )
+            return
+        await interaction.followup.send(
+            view=view,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @app_commands.command(name="help", description="Показать справку по командам")
     async def help_command(self, interaction: discord.Interaction) -> None:
-        """Показать интерактивную справку."""
-        embed = discord.Embed(
-            title=f"СПРАВКА ПО КОМАНДАМ",
-            description=f" **Добро пожаловать в справку!**\nЗдесь вы найдёте информацию о всех командах бота.\n\n **Выберите категорию в меню ниже:**\nТурниры — Топ, Battle Royale, Ультиматум и Ranked Matchmaking\nПрофиль — Карточка игрока, ранг и история матчей\nСоциальное — Репутация, брак и дни рождения\nЭкономика — Баланс, сейф, переводы и криминал\nМагазин — Покупка предметов и инвентарь\nПитомцы — RPG-питомцы сами\nМини-игры — Игры с дилером и игры на монеты\nСистема рангов — Ранги, уровни и ELO\nОрганизаторам — Турниры, инфо-центр и баннер\nПравила сервера — Свод правил и регламент",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
+        """Показать интерактивную справку (Help 5.0, permission-aware)."""
+        embed = _help_main_embed(interaction.user, interaction.guild)
         view = HelpGuideView(current=None)
         await interaction.response.send_message( view=compose(embed, view), ephemeral=False)
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:
-        """Показать баланс пользователя."""
-        # Defer ДО PG-чтений баланса — медленный pool не должен
-        # приводить к 10062 Unknown interaction.
-        await interaction.response.defer()
-        from services.response_renderer import (
-            UiError,
-            error_result,
-            render_result,
-            respond,
-        )
-        from utils.design.formatters import money
+        """Economy Hub 3.0 — единый личный хаб экономики (ephemeral)."""
+        from views.economy_view import send_hub
 
-        guild_id = interaction.guild_id
-        user_id = interaction.user.id
         try:
-            cash = await user_balance_store.get_balance(guild_id, user_id)
-            safe = await user_bank_store.get_bank_balance(guild_id, user_id)
+            await send_hub(interaction)
         except Exception:
-            logger.exception(
-                "balance read failed guild=%s user=%s", guild_id, user_id
-            )
+            logger.exception("economy hub failed")
+            from services.response_renderer import (
+                UiError, error_result, respond)
             await respond(
                 interaction,
                 error_result(
                     UiError(
-                        code="balance_read_failed",
-                        text="Не удалось загрузить баланс. Попробуй ещё раз.",
+                        code="economy_hub_failed",
+                        text="Не удалось загрузить экономику. "
+                             "Попробуй ещё раз.",
                         retryable=True,
                     )
                 ),
             )
-            return
-        total = cash + safe
-
-        await respond(
-            interaction,
-            render_result(
-                title="Баланс",
-                body=[
-                    f"Наличные: {money(cash)}",
-                    f"В сейфе: {money(safe)}",
-                    f"Всего: {money(total)}",
-                ],
-                kind="info",
-                footer="Награда дня — `/daily`",
-                ephemeral=False,
-            ),
-        )
 
     @server_group.command(name="check2fa", description="Найти роли и каналы, из-за которых просит 2FA")
     @app_commands.checks.has_permissions(administrator=True)
@@ -1112,27 +1091,15 @@ class TournamentCog(commands.Cog):
 
     #     await interaction.response.send_modal(DiceBetModal())
 
-    @games_group.command(name="list", description="Показать доступные мини-игры")
+    @games_group.command(name="list", description="Развлечения: блэкджек, whoami, события")
     async def games(self, interaction: discord.Interaction) -> None:
-        """Показать список мини-игр."""
-        from views.games_view import GamesMainView
+        """Entertainment Hub: Blackjack, Whoami 2.0, внезапные события."""
+        from views.games_view import GamesMainView, main_embed
         from storage.user_balance_store import user_balance_store
-        from storage.games_config import get_all_games
 
-        # Получить баланс
-        balance = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-
-        # Получить список игр по статусу
-        all_games = get_all_games()
-        ready_games = [g for g in all_games if g.status in ("ready", "available")]
-        dev_games = [g for g in all_games if g.status == "dev"]
-
-        embed = discord.Embed(
-            title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
+        balance = await user_balance_store.get_balance(
+            interaction.guild_id, interaction.user.id)
+        embed = main_embed(interaction.user, balance)
 
         view = GamesMainView(interaction.user.id, interaction.guild_id)
         await interaction.response.send_message( view=compose(embed, view), ephemeral=True)
@@ -1240,7 +1207,7 @@ class TournamentCog(commands.Cog):
 
     #     await interaction.response.send_modal(RouletteModal(interaction.guild_id, interaction.user.id))
 
-    @games_group.command(name="blackjack", description="Блэкджек 2.0 против дилера — ставки или бесплатно")
+    @games_group.command(name="blackjack", description="Blackjack 3.0 против дилера — ставки или бесплатно")
     async def blackjack(self, interaction: discord.Interaction) -> None:
         from games.blackjack import start_blackjack
 
@@ -1393,19 +1360,32 @@ class TournamentCog(commands.Cog):
 
     #     await interaction.response.send_modal(MinigameTournamentModal(interaction.guild_id, interaction.user.id))
 
-    @player_group.command(name="profile", description="Показать ваш профиль")
+    @player_group.command(name="profile", description="Показать профиль игрока")
     @app_commands.describe(user="Пользователь (пусто = ваш профиль)")
     async def profile(self, interaction: discord.Interaction, user: discord.Member = None) -> None:
-        """Показать детальный профиль игрока (CV2, без PNG)."""
-        from views.profile_view import build_profile_layout
+        """Открыть Profile Hub 4.0 — социальная карточка + разделы."""
+        from views.profile_hub_view import build_profile_hub
 
         # Если пользователь не указан, показываем профиль автора
         target_user = user if user else interaction.user
 
         await interaction.response.defer()
-        layout = await build_profile_layout(interaction.guild, target_user)
+        try:
+            view = await build_profile_hub(
+                interaction.guild,
+                target_user,
+                invoker_id=interaction.user.id,
+                section="main",
+            )
+        except Exception:
+            logger.exception("profile hub build failed")
+            await interaction.followup.send(
+                "Не удалось загрузить профиль. Попробуйте позже.",
+                ephemeral=True,
+            )
+            return
         await interaction.followup.send(
-            view=layout,
+            view=view,
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
@@ -1438,6 +1418,8 @@ class TournamentCog(commands.Cog):
     @app_commands.describe(value="Дата: ДД.ММ.ГГГГ или ГГГГ-ММ-ДД («-» — убрать)")
     async def player_set_birthday(self, interaction: discord.Interaction, value: str) -> None:
         """Установить день рождения."""
+        from services.social.cards import error_card, utility_card
+
         raw = value.strip()
         new_value = ""
         if raw not in ("-", "—", "none", "нет"):
@@ -1450,8 +1432,22 @@ class TournamentCog(commands.Cog):
                     continue
             if not normalized:
                 await interaction.response.send_message(
-                    "Неверный формат даты. Используйте ДД.ММ.ГГГГ "
-                    "(например, 25.12.2004).",
+                    view=error_card(
+                        "Неверная дата",
+                        "Используйте формат ДД.ММ.ГГГГ "
+                        "(например, 25.12.2004).",
+                    ),
+                    ephemeral=True,
+                )
+                return
+            year = int(normalized[-4:])
+            if year < 1900 or year > datetime.now().year:
+                await interaction.response.send_message(
+                    view=error_card(
+                        "Неверная дата",
+                        "Год рождения должен быть между 1900 и "
+                        f"{datetime.now().year}.",
+                    ),
                     ephemeral=True,
                 )
                 return
@@ -1460,9 +1456,15 @@ class TournamentCog(commands.Cog):
         if not await self._check_profile_field_cooldown(interaction, "birthday"):
             return
         await self._save_profile_field(interaction, birthday=new_value)
-        suffix = "" if new_value else " Дата убрана."
+        if new_value:
+            d, m, y = (int(x) for x in new_value.split("."))
+            body = f"День рождения сохранён: **{d:02d}.{m:02d}.{y}**."
+            body += " Год виден только тебе и не публикуется."
+        else:
+            body = "День рождения убран из профиля."
         await interaction.response.send_message(
-            f"День рождения обновлён.{suffix}", ephemeral=True
+            view=utility_card(title="День рождения обновлён", body=body),
+            ephemeral=True,
         )
 
     async def _check_profile_field_cooldown(
@@ -1477,10 +1479,12 @@ class TournamentCog(commands.Cog):
             interaction.guild_id, interaction.user.id, field
         )
         if left > 0:
+            from services.social.cards import cooldown_card
             await interaction.response.send_message(
-                replace_emojis(
+                view=cooldown_card(
                     f"Это поле можно менять **раз в 7 дней**.\n"
-                    f"Осталось: **{format_remaining(left)}**"
+                    f"Осталось: **{format_remaining(left)}**",
+                    title="Cooldown профиля",
                 ),
                 ephemeral=True,
             )
@@ -1554,28 +1558,26 @@ class TournamentCog(commands.Cog):
     async def rep(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Дать +1 репутацию: раз в 24 часа, один раз на пару навсегда."""
         from services import reputation as rep_svc
-        from utils.design import colors
-        from utils.design.layouts import DesignView
+        from services.social.cards import (
+            cooldown_card, em, error_card, status_card,
+        )
 
         guild_id = interaction.guild_id
 
         async def _err(title: str, text: str) -> None:
             await interaction.response.send_message(
-                view=DesignView.simple(
-                    title=title, body=text, accent=colors.ERROR,
-                    timeout=None,
-                ),
+                view=error_card(title, text),
                 ephemeral=True,
             )
 
         if user.id == interaction.user.id:
-            await _err("ОШИБКА", "Нельзя выдать репутацию самому себе.")
+            await _err("Нельзя выдать репутацию себе", "Выберите другого участника.")
             return
         if user.bot:
-            await _err("ОШИБКА", "Нельзя выдать репутацию боту.")
+            await _err("Нельзя выдать репутацию боту", "Выберите участника, а не бота.")
             return
         if interaction.user.bot:
-            await _err("ОШИБКА", "Боты не могут выдавать репутацию.")
+            await _err("Боты не могут выдавать репутацию", "Используйте команду от аккаунта участника.")
             return
 
         # Legacy-история /rep (rep_given.json): пары, уже выдававшие
@@ -1604,50 +1606,57 @@ class TournamentCog(commands.Cog):
                 __import__("time").time() + rep_svc.REP_MANUAL_COOLDOWN_HOURS * 3600
             )
             body = "\n".join([
-                f"Получатель: {user.mention}",
-                f"Начислено: +{rep_svc.REP_MANUAL_AMOUNT} REP",
+                f"{em('rep')} Получатель: {user.mention}",
+                f"Начислено: **+{rep_svc.REP_MANUAL_AMOUNT} REP**",
                 f"Текущая репутация: {result.rep_after}",
                 f"Следующая выдача доступна <t:{cooldown_ts}:R>.",
             ])
             await interaction.response.send_message(
-                view=DesignView.simple(
-                    title="РЕПУТАЦИЯ ВЫДАНА", body=body,
-                    accent=colors.SUCCESS, timeout=None,
-                )
+                view=status_card(
+                    title="Репутация выдана", body=body, tone="success",
+                ),
+                ephemeral=True,
             )
         elif result.status == "already_pair":
             await _err(
-                "РЕПУТАЦИЯ УЖЕ ВЫДАНА",
+                "Репутация уже выдана",
                 f"Вы уже выдавали репутацию {user.mention}.\n"
                 "Повторная выдача одному человеку запрещена.",
             )
         elif result.status == "cooldown":
             ts = int(result.next_available_at.timestamp()) if result.next_available_at else 0
-            await _err(
-                "ЛИМИТ РЕПУТАЦИИ",
-                f"Вы сможете выдать репутацию снова <t:{ts}:R> "
-                f"({rep_svc.format_cooldown(result.cooldown_seconds)}).",
+            await interaction.response.send_message(
+                view=cooldown_card(
+                    f"Вы сможете выдать репутацию снова <t:{ts}:R> "
+                    f"({rep_svc.format_cooldown(result.cooldown_seconds)}).",
+                    title="Лимит репутации",
+                ),
+                ephemeral=True,
             )
         else:
-            await _err("ОШИБКА", "Не удалось обработать выдачу репутации. Попробуйте позже.")
+            await _err("Не удалось выдать репутацию", "Попробуйте позже.")
 
     @app_commands.command(name="marry", description="Предложить руку и сердце пользователю")
     @app_commands.describe(user="Пользователь")
     async def marry(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Отправить предложение о браке."""
         from services.social.proposal import (
-            _get_or_create_stats, build_proposal_view,
+            PROPOSAL_TTL_SECONDS, _get_or_create_stats,
+            build_proposal_view,
         )
-        from services.social.common import banner_file, BANNER_PROPOSAL
+        from services.social.cards import error_card
+        from storage.marriage_store import marriage_store
 
         if user.id == interaction.user.id:
             await interaction.response.send_message(
-                replace_emojis("Нельзя жениться на себе."), ephemeral=True
+                view=error_card("Нельзя жениться на себе", "Выберите другого участника."),
+                ephemeral=True,
             )
             return
         if user.bot:
             await interaction.response.send_message(
-                replace_emojis("Нельзя жениться на боте."), ephemeral=True
+                view=error_card("Нельзя жениться на боте", "Выберите участника, а не бота."),
+                ephemeral=True,
             )
             return
 
@@ -1657,19 +1666,60 @@ class TournamentCog(commands.Cog):
 
         if own_stats.spouse_id:
             await interaction.response.send_message(
-                replace_emojis("Вы уже состоите в браке. Сначала разведитесь через `/player divorce`."),
+                view=error_card(
+                    "Вы уже состоите в браке",
+                    "Сначала расторгните союз через `/player divorce`.",
+                ),
                 ephemeral=True,
             )
             return
         if target_stats.spouse_id:
             await interaction.response.send_message(
-                replace_emojis(f"{user.mention} уже состоит в браке."), ephemeral=True
+                view=error_card(
+                    "Собеседник уже занят",
+                    f"{user.mention} уже состоит в браке.",
+                ),
+                ephemeral=True,
             )
             return
 
-        view = build_proposal_view(interaction.user, user, guild_id=guild_id)
-        await interaction.response.send_message(
-            view=view, file=banner_file(BANNER_PROPOSAL))
+        # PG-резерв с токеном: не более одного активного предложения
+        # на участника; accept/decline адресуются proposal_id.
+        # Fail-closed: сбой БД — отказ, а не «считаем что ок».
+        try:
+            proposal_id = await marriage_store.try_claim_proposal(
+                guild_id, interaction.user.id, user.id,
+                ttl_seconds=PROPOSAL_TTL_SECONDS,
+            )
+        except Exception:
+            logger.exception("marry claim failed")
+            await interaction.response.send_message(
+                view=error_card(
+                    "Не удалось создать предложение",
+                    "Хранилище временно недоступно. Попробуйте позже.",
+                ),
+                ephemeral=True,
+            )
+            return
+        if not proposal_id:
+            await interaction.response.send_message(
+                view=error_card(
+                    "Предложение уже активно",
+                    "У вас или у собеседника уже есть необработанное "
+                    "предложение. Дождитесь его завершения.",
+                ),
+                ephemeral=True,
+            )
+            return
+
+        view = build_proposal_view(
+            interaction.user, user, guild_id=guild_id,
+            proposal_id=proposal_id)
+        try:
+            await interaction.response.send_message(view=view)
+        except Exception:
+            await marriage_store.release_proposal(guild_id, proposal_id)
+            raise
 
     @player_group.command(name="divorce", description="Разорвать брак")
     async def divorce(self, interaction: discord.Interaction) -> None:
@@ -1677,25 +1727,28 @@ class TournamentCog(commands.Cog):
         stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
         spouse_id = getattr(stats, "spouse_id", 0) if stats else 0
         if not spouse_id:
+            from services.social.cards import error_card
             await interaction.response.send_message(
-                replace_emojis("Вы не состоите в браке."), ephemeral=True
+                view=error_card("Вы не состоите в браке", "Союз не найден."),
+                ephemeral=True,
             )
             return
 
-        spouse_stats = await player_stats_store.get(interaction.guild_id, spouse_id)
-        if stats:
-            stats.spouse_id = 0
-            await player_stats_store.set(stats)
-        if spouse_stats:
-            spouse_stats.spouse_id = 0
-            await player_stats_store.set(spouse_stats)
+        # Версия союза для проверки при подтверждении развода:
+        # married_at из реестра marriages (None — legacy без записи).
+        from storage.marriage_store import marriage_store as _mstore
+        try:
+            married_at = await _mstore.get_marriage(
+                interaction.guild_id, interaction.user.id, spouse_id)
+        except Exception:
+            married_at = None
 
-        embed = discord.Embed(
-            title="РАЗВОД | /player divorce",
-            description=f" {interaction.user.mention} подал(а) на развод. Брак расторгнут.",
-            color=discord.Color.from_rgb(69, 69, 69),
-        )
-        await interaction.response.send_message(view=compose(embed))
+        from services.social.divorce import build_divorce_view
+
+        view = build_divorce_view(
+            interaction.user, spouse_id,
+            married_at=married_at, guild_id=interaction.guild_id)
+        await interaction.response.send_message(view=view, ephemeral=True)
 
     @app_commands.command(name="birthdays", description="Дни рождения на сервере (по ближайшим)")
     async def birthdays(self, interaction: discord.Interaction) -> None:
@@ -1707,14 +1760,12 @@ class TournamentCog(commands.Cog):
             return
 
         from views.birthdays_view import collect_entries
-        from services.social.birthdays import (
-            build_birthdays_view, birthdays_file,
-        )
+        from services.social.birthdays import build_birthdays_view
 
         entries = await collect_entries(interaction.guild)
         view = build_birthdays_view(entries)
         await interaction.response.send_message(
-            view=view, file=birthdays_file(),
+            view=view,
             allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="браки", description="Действующие браки на сервере")
@@ -1726,9 +1777,7 @@ class TournamentCog(commands.Cog):
             )
             return
 
-        from services.social.marriages import (
-            build_marriages_view, marriages_file,
-        )
+        from services.social.marriages import build_marriages_view
         from storage.marriage_store import marriage_store
 
         entries = await marriage_store.list_active(interaction.guild_id)
@@ -1738,19 +1787,17 @@ class TournamentCog(commands.Cog):
             guild_id=interaction.guild_id,
         )
         await interaction.response.send_message(
-            view=view, file=marriages_file(),
+            view=view,
             allowed_mentions=discord.AllowedMentions.none())
 
     @app_commands.command(name="birthdaytest", description="Тест поздравления с днём рождения")
     @app_commands.describe(user="Пользователь для тестового поздравления")
     async def birthdaytest(self, interaction: discord.Interaction, user: discord.Member) -> None:
         """Отправить тестовое поздравление с днём рождения."""
-        from services.social.birthday_congrats import (
-            build_congrats_view, congrats_file,
-        )
+        from services.social.birthday_congrats import build_congrats_view
 
         await interaction.response.send_message(
-            view=build_congrats_view(user), file=congrats_file())
+            view=build_congrats_view(user))
 
     @app_commands.command(name="welcometest", description="Тест welcome-сообщения в настроенный канал")
     @app_commands.default_permissions(administrator=True)
@@ -2416,257 +2463,100 @@ class TournamentCog(commands.Cog):
     @economy_group.command(name="pay", description="Передать монеты другому игроку")
     @app_commands.describe(user="Игрок", amount="Сумма")
     async def pay(self, interaction: discord.Interaction, user: discord.User, amount: int) -> None:
-        """Передать монеты с комиссией 10%."""
-        from storage.user_balance_store import user_balance_store
+        """Перевод монет — Economy 3.0: durable op + подтверждение.
+
+        Деньги двигаются только после нажатия «Подтвердить» на
+        карточке (economy_ops.execute_transfer_op): одна атомарная
+        PG-транзакция debit+credit+журнал, повторный клик по тому
+        же op_id не списывает средства второй раз.
+        """
+        from views.economy_view import send_pay_confirm
 
         if amount < 100:
-            await interaction.response.send_message(replace_emojis("Минимальная сумма: 100 🪙"), ephemeral=True)
-            return
-
-        if user.id == interaction.user.id:
-            await interaction.response.send_message(replace_emojis("Нельзя передать самому себе"), ephemeral=True)
-            return
-
-        # Check if sender has at least 1 game played
-        sender_stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
-        if not sender_stats or sender_stats.games < 1:
             await interaction.response.send_message(
-                replace_emojis("Вы должны сыграть хотя бы 1 игру в турнире для использования /pay"),
-                ephemeral=True
-            )
+                replace_emojis("Минимальная сумма: 100 🪙"),
+                ephemeral=True)
             return
-
-        # Check if recipient has at least 1 game played
-        recipient_stats = await player_stats_store.get(interaction.guild_id, user.id)
-        if not recipient_stats or recipient_stats.games < 1:
+        try:
+            await send_pay_confirm(
+                interaction, to_user=user.id, amount=amount,
+                guild_id=interaction.guild_id,
+                user_id=interaction.user.id)
+        except Exception:
+            logger.exception("economy pay failed")
             await interaction.response.send_message(
-                replace_emojis(f"{user.mention} должен сыграть хотя бы 1 игру в турнире для получения перевода"),
-                ephemeral=True
-            )
-            return
-
-        # Базовая комиссия 10%
-        base_fee_percent = 0.1
-        pet_bonus_text = ""
-
-        # Применить бонус питомца (Щедрый перевод) через новый сервис
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-
-            if pet and pet.fullness > 0:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(interaction.guild_id, interaction.user.id, "pay", interaction.client)
-
-                if energy_consumed:
-                    # Получаем каталог питомца
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Щедрый перевод":
-                            bonus_value = ability.get("max_val", 0)
-
-                            fee_reduction = bonus_value / 100
-                            base_fee_percent = base_fee_percent * (1 - fee_reduction)
-                            logger.info(f"Applied pay fee reduction: {bonus_value}% from {pet.pet_name}")
-                            pet_bonus_text = f"\n\n🐾 **Золотой лис ({pet.pet_name}):** Скидка **-{bonus_value:.1f}%** на комиссию перевода!"
-        except Exception as e:
-            logger.error(f"Error getting pet bonus: {e}")
-
-        try:
-            result = await user_balance_store.transfer_balance(
-                interaction.guild_id, interaction.user.id,
-                interaction.guild_id, user.id,
-                amount, base_fee_percent
-            )
-
-            fee_display = int(base_fee_percent * 100)
-            embed = discord.Embed(
-                title=replace_emojis("Передача монет"),
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-            embed.description = f"{interaction.user.mention}, Вы успешно **передали** {get_emoji('money')}\n\n**Комиссия:** {fee_display}%\n**Списалось:** {result['total_deducted']:,} {get_emoji('money')}{pet_bonus_text}"
-            embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {result['amount']:,} {get_emoji('money')}", inline=False)
-
-            try:
-                await interaction.response.send_message( view=compose(embed))
-            except (discord.NotFound, discord.DiscordServerError):
-                pass
-        except ValueError as e:
-            try:
-                await interaction.response.send_message(replace_emojis(f"{str(e)}"), ephemeral=True)
-            except (discord.NotFound, discord.DiscordServerError):
-                pass
+                "Не удалось подготовить перевод. Попробуй ещё раз.",
+                ephemeral=True)
 
     @economy_group.command(name="gift", description="Передать предмет другому игроку")
     @app_commands.describe(user="Игрок", item_id="ID предмета")
     async def gift(self, interaction: discord.Interaction, user: discord.User, item_id: str) -> None:
         """Передать предмет с комиссией 10% от стоимости."""
-        from storage.user_balance_store import user_balance_store
-        from storage.shop_store import inventory_store, shop_store
+        from services.collection_service import gift_item
 
         if user.id == interaction.user.id:
             await interaction.response.send_message(replace_emojis("• Нельзя подарить самому себе"), ephemeral=True)
             return
 
-        # Check if sender has at least 1 game played
-        sender_stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
-        if not sender_stats or sender_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis("Вы должны сыграть хотя бы 1 игру в турнире для использования /gift"),
-                ephemeral=True
-            )
-            return
-
-        # Check if recipient has at least 1 game played
-        recipient_stats = await player_stats_store.get(interaction.guild_id, user.id)
-        if not recipient_stats or recipient_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis(f"{user.mention} должен сыграть хотя бы 1 игру в турнире для получения подарка"),
-                ephemeral=True
-            )
-            return
-
-        # Get item info
-        item = shop_store.get_item(item_id)
-        if not item:
-            await interaction.response.send_message(replace_emojis("• Предмет не найден"), ephemeral=True)
-            return
-
-        # Discord-роли нельзя передавать как предметы: роль —
-        # отдельная сущность аккаунта, инвентарная запись без
-        # переноса роли привела бы к рассинхронизации.
-        if item.item_type == "role":
-            await interaction.response.send_message(
-                replace_emojis("• Роли нельзя передавать как предметы"),
-                ephemeral=True
-            )
-            return
-
-        # Check if sender has the item
-        sender_inventory = inventory_store.get_player_inventory(interaction.guild_id, interaction.user.id)
-        has_item = any(cosmetic.item_id == item_id for cosmetic in sender_inventory)
-
-        if not has_item:
-            await interaction.response.send_message(replace_emojis("• У вас нет этого предмета"), ephemeral=True)
-            return
-
-        # Calculate fee
-        base_fee_percent = 0.1  # 10% комиссия
-
-        # Применить бонус питомца (Торговый нюх)
-        pet_bonus_text = ""
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-
-            if pet and pet.fullness > 0:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(interaction.guild_id, interaction.user.id, "gift", interaction.client)
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Торговый нюх":
-                            bonus_value = ability.get("max_val", 0)
-
-                            fee_reduction = bonus_value / 100
-                            base_fee_percent = base_fee_percent * (1 - fee_reduction)
-                            logger.info(f"Applied gift fee reduction: {bonus_value}% from {pet.pet_name}")
-                            pet_bonus_text = f"\n\n🐾 **Мимик-собиратель ({pet.pet_name}):** Торговый сбор уменьшен на **-{bonus_value:.1f}%**!"
-        except Exception as e:
-            logger.error(f"Error getting pet bonus for gift: {e}")
-
-        fee = int(item.price * base_fee_percent)
-
-        # Check sender has enough balance for fee
-        sender_balance = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        if sender_balance < fee:
-            await interaction.response.send_message(
-                replace_emojis(f"• Недостаточно монет для комиссии. Нужно: {fee} {get_emoji('money')}, есть: {sender_balance} {get_emoji('money')}"),
-                ephemeral=True
-            )
-            return
-
-        # Deduct fee
-        await user_balance_store.subtract_balance(interaction.guild_id, interaction.user.id, fee)
-
-        # Transfer item
-        result = inventory_store.transfer_cosmetic(
-            interaction.guild_id, interaction.user.id,
-            interaction.guild_id, user.id,
-            item_id
+        # Единый authoritative service: те же проверки (policy,
+        # владение, дубликат у получателя, комиссия), durable
+        # операция kind="gift" и recovery — как в инвентаре.
+        result = await gift_item(
+            interaction.guild_id, interaction.user.id, user.id, item_id
         )
 
-        if result['success']:
-            # Icon map для значков
-            icon_map = {
-                "icon_letter": "icon_letter",
-                "icon_paw": "icon_paw",
-                "icon_bluestacks": "icon_bluestacks",
-                "icon_teacup": "icon_teacup",
-                "icon_ribbon": "icon_ribbon",
-                "icon_18plus": "icon_18plus",
-                "icon_heart": "icon_heart",
-                "icon_v_badge": "icon_v_badge",
-                "icon_cards": "icon_cards",
-                "icon_cat_ears": "icon_cat_ears",
-                "icon_wing": "icon_wing",
-                "icon_fuck_you": "icon_fuck_you",
-                "icon_zzz": "icon_zzz",
-            }
-
-            # Rare emoji map
-            rare_map = {
-                "basic": "rare_basic",
-                "premium": "rare_premium",
-                "elite": "rare_elite",
-                "special": "rare_special",
-            }
-
-            rare_emoji = rare_map.get(item.rarity.value, "")
-
-            # Определить отображение предмета
-            if item.cosmetic_type.value == "icon":
-                icon_emoji = icon_map.get(item.value, "")
-                item_display = f"{replace_emojis(icon_emoji)} **{item.name}**"
-            else:  # tag
-                item_display = f"**{item.value}**"
-
-            embed = discord.Embed(
-                title="Передача предмета",
-                description=f"{interaction.user.mention}, Вы успешно **подарили** {item_display} • {replace_emojis(rare_emoji)}\n\n• **Комиссия:** {int(base_fee_percent * 100)}% ({fee} {get_emoji('money')})\n• **Стоимость:** {item.price} {get_emoji('money')}\n\n**Пользователь**\n {user.mention} **получил** — {item_display}{pet_bonus_text}",
-                color=discord.Color.green()
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-            await interaction.response.send_message( view=compose(embed), ephemeral=False)
-        elif result['compensated']:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
-            embed = discord.Embed(
-                title="Передача не удалась",
-                description=f"{interaction.user.mention}, у получателя уже есть этот предмет. Комиссия возвращена.",
-                color=discord.Color.from_rgb(69, 69, 69)
-            )
-            embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-            await interaction.response.send_message( view=compose(embed), ephemeral=False)
-        else:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
+        if not result.ok:
             await interaction.response.send_message(
-                replace_emojis(f"• Не удалось передать предмет: {result['item_name']}"),
-                ephemeral=True
+                replace_emojis(f"• {result.message}"), ephemeral=True
             )
+            return
+
+        item = result.item
+        fee = result.fee
+        base_fee_percent = 0.1  # 10% комиссия (GIFT_FEE_RATE)
+
+        # Icon map для значков
+        icon_map = {
+            "icon_letter": "icon_letter",
+            "icon_paw": "icon_paw",
+            "icon_bluestacks": "icon_bluestacks",
+            "icon_teacup": "icon_teacup",
+            "icon_ribbon": "icon_ribbon",
+            "icon_18plus": "icon_18plus",
+            "icon_heart": "icon_heart",
+            "icon_v_badge": "icon_v_badge",
+            "icon_cards": "icon_cards",
+            "icon_cat_ears": "icon_cat_ears",
+            "icon_wing": "icon_wing",
+            "icon_fuck_you": "icon_fuck_you",
+            "icon_zzz": "icon_zzz",
+        }
+
+        # Rare emoji map
+        rare_map = {
+            "basic": "rare_basic",
+            "premium": "rare_premium",
+            "elite": "rare_elite",
+            "special": "rare_special",
+        }
+
+        rare_emoji = rare_map.get(item.rarity.value, "")
+
+        # Определить отображение предмета
+        if item.cosmetic_type.value == "icon":
+            icon_emoji = icon_map.get(item.value, "")
+            item_display = f"{replace_emojis(icon_emoji)} **{item.name}**"
+        else:  # tag
+            item_display = f"**{item.value}**"
+
+        embed = discord.Embed(
+            title="Передача предмета",
+            description=f"{interaction.user.mention}, Вы успешно **подарили** {item_display} • {replace_emojis(rare_emoji)}\n\n• **Комиссия:** {int(base_fee_percent * 100)}% ({fee} {get_emoji('money')})\n• **Стоимость:** {item.price} {get_emoji('money')}\n\n**Пользователь**\n {user.mention} **получил** — {item_display}",
+            color=discord.Color.green()
+        )
+        embed.set_thumbnail(url=interaction.user.display_avatar.url)
+
+        await interaction.response.send_message( view=compose(embed), ephemeral=False)
 
     @admin_group.command(name="debug_emoji", description="Проверить конфигурацию эмодзи")
     @is_bot_owner()
@@ -2721,84 +2611,10 @@ class TournamentCog(commands.Cog):
 
     @app_commands.command(name="whoami", description="Узнать кто ты на самом деле")
     async def whoami(self, interaction: discord.Interaction) -> None:
-        """Узнать кто ты на самом деле."""
-        from storage.db import get_pool
-        import random
-        from storage.whoami_responses import WHOAMI_RESPONSES
-
-        guild_id = interaction.guild_id
-        user_id = interaction.user.id
-
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            # Get last use time
-            record = await conn.fetchrow(
-                "SELECT last_use FROM whoami_cooldowns WHERE guild_id = $1 AND user_id = $2",
-                guild_id, user_id
-            )
-
-            now = datetime.now()
-            cooldown_hours = 3
-
-            if record and record["last_use"]:
-                last_use = record["last_use"]
-                time_passed = now - last_use
-
-                if time_passed < timedelta(hours=cooldown_hours):
-                    # Calculate remaining time
-                    remaining = timedelta(hours=cooldown_hours) - time_passed
-                    hours = int(remaining.total_seconds() // 3600)
-                    minutes = int((remaining.total_seconds() % 3600) // 60)
-
-                    await interaction.response.send_message(
-                        replace_emojis(f"• Вы уже узнали кто ты!\nСледующий вопрос: <t:{int((last_use + timedelta(hours=cooldown_hours)).timestamp())}:R>"),
-                        ephemeral=True
-                    )
-                    return
-
-            # Get random response
-            response = random.choice(WHOAMI_RESPONSES)
-
-            # Update last use time
-            await conn.execute(
-                """
-                INSERT INTO whoami_cooldowns (guild_id, user_id, last_use)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (guild_id, user_id) DO UPDATE SET last_use = $3
-                """,
-                guild_id, user_id, now
-            )
-
-        embed = discord.Embed(
-            title=f"**Кто я?**",
-            description=f"  {response} ",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-
-        # Squad Hub: компактный блок команды / поиска команды
-        try:
-            from storage.team_store import team_store
-            from storage import squad_store
-            team = await team_store.get_membership(
-                guild_id, user_id)
-            if team is not None:
-                role = ("Капитан" if team.is_captain(user_id)
-                        else "Участник")
-                embed.add_field(
-                    name="Команда",
-                    value=f"**{team.team_name}** · {role}",
-                    inline=False)
-            else:
-                lfg = await squad_store.get_lfg(guild_id, user_id)
-                if lfg is not None and lfg.is_active:
-                    embed.add_field(
-                        name="Статус",
-                        value="**Ищу команду**",
-                        inline=False)
-        except Exception:
-            pass
-
-        await interaction.response.send_message( view=compose(embed))
+        """Whoami 2.0 — делегировано services.whoami.run_whoami
+        (общий flow для /whoami и кнопки Entertainment Hub)."""
+        from services.whoami import run_whoami
+        await run_whoami(interaction)
 
     @app_commands.command(name="daily", description="Получить ежедневный бонус (лимит 500 монет)")
     async def daily(self, interaction: discord.Interaction) -> None:
@@ -3146,6 +2962,12 @@ class TournamentCog(commands.Cog):
         bind_commands(player_group, self, ["profile", "history", "rank", "divorce"])
         bind_commands(player_set_group, self, ["bio", "birthday"])
         bind_commands(economy_group, self, ["balance", "pay", "gift", "bet"])
+
+        # Economy 3.0: persistent DynamicItems хаба (кнопки/селекты
+        # econ* работают после рестарта; каждый callback проверяет
+        # guild + владельца и перепроверяет состояние).
+        from views.economy_view import all_dynamic_items
+        self.bot.add_dynamic_items(*all_dynamic_items())
         bind_commands(admin_group, self, [
             "edit", "fix", "fix_userid", "reset", "resetprogress",
             "debug_emoji",
@@ -3274,244 +3096,6 @@ async def send_tournament_notification(tournament, guild, action: str) -> None:
         logger.error(f"Failed to send tournament notification: {e}")
 
 
-def _help_category_embed(value: str) -> discord.Embed | None:
-    """Embed раздела /help. Общий контент для Guide и HelpGuide меню."""
-    from utils.ranks import RANKS
-
-    dot = replace_emojis('a_dot_smaller')
-    money = get_emoji('money')
-    gray = discord.Color.from_rgb(69, 69, 69)
-    org_color = discord.Color.from_rgb(100, 38, 56)
-    footer = f"\n\n{dot}  Используйте выпадающее меню ниже для перехода в другие разделы "
-
-    # Тиры (без поддивизионов): первая ступень каждого тира
-    from utils.ranks import rank_tier_name
-
-    tier_first: dict[str, tuple[str, int]] = {}
-    for _rank_name, min_level_, _badge in RANKS:
-        tier_ = rank_tier_name(min_level_)
-        if tier_ not in tier_first:
-            tier_first[tier_] = (tier_, min_level_)
-    rank_lines = "\n".join(
-        f"{dot} {get_emoji(tier)} **{tier}:** `{min_level}+ lvl`"
-        for tier, min_level in reversed(list(tier_first.values()))
-    )
-
-    if value == "tournaments":
-        return discord.Embed(
-            title="РАЗДЕЛ: ТУРНИРЫ",
-            description=(
-                f" **Турниры, рейтинговые матчи и статистика**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/top` — Таблица лидеров `(уровень / монеты / ELO / репутация)`\n"
-                f"{dot}  `/booyah` — Зал славы, рекорды и история турниров\n"
-                + (f"{dot}  `/mm squad` — Поиск матча 4×4 (Ranked Matchmaking)\n"
-                   f"{dot}  `/mm delete` — Удалить поиски на сервере (орг)\n"
-                   if _cfg.MM_ENABLED else "")
-                + f"{dot}  `/tournament create|delete` — Турнирная сетка (орг)\n"
-                f"{dot}  `/br create|delete` — Battle Royale (орг)\n"
-                f"{dot}  `/tournament ультиматум создать|удалить` — Ультиматум (орг)\n"
-                f"{dot}  `/team create|status|delete` — Команды для BR\n"
-                f"{dot}  `/ff info|stats` — Статистика Free Fire\n"
-                f"{dot}  `/player ulti`, `/player ulti_history` — Рейтинг Ультиматума (Соло/Дуо)\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "profile":
-        return discord.Embed(
-            title="РАЗДЕЛ: ПРОФИЛЬ",
-            description=(
-                f" **Персональный аккаунт и матчи**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/player profile` — PNG-карточка профиля со статой\n"
-                f"{dot}  `/player history` — История матчей\n"
-                f"{dot}  `/player rank` — Ранг и прогресс до следующего\n"
-                f"{dot}  `/player set bio|birthday` — Поля профиля `(кулдаун 7 дней)`\n"
-                f"{dot}  `/whoami` — Кто ты на самом деле\n"
-                f"{dot}  `/birthdaytest` — Тест поздравления `(админ)`\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "social":
-        return discord.Embed(
-            title="РАЗДЕЛ: СОЦИАЛЬНОЕ",
-            description=(
-                f" **Репутация, брак и дни рождения**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/rep` — +1 репутация `(1 раз на человека, раз в 24ч)`\n"
-                f"{dot}  `/reputation profile|history|stats` — Репутация\n"
-                f"{dot}  `/reputation adjust` — Корректировка REP `(админ)`\n"
-                f"{dot}  `/tag claim` — +5 REP за серверный тег\n"
-                f"{dot}  `/invites` — Статистика приглашений\n"
-                f"{dot}  `/marry @user` — Предложение руки и сердца\n"
-                f"{dot}  `/player divorce` — Расторгнуть брак\n"
-                f"{dot}  `/birthdays` — Дни рождения участников сервера\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "economy":
-        return discord.Embed(
-            title="РАЗДЕЛ: ЭКОНОМИКА",
-            description=(
-                f" **Финансы, сейф и криминал**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/economy balance` — Баланс `(наличные + сейф)`\n"
-                f"{dot}  `/daily` — Ежедневный бонус\n"
-                f"{dot}  `/economy pay @user сумма` — Перевод монет\n"
-                f"{dot}  `/economy gift @user предмет` — Подарить предмет\n"
-                f"{dot}  `/economy sell предмет` — Продать за 50% стоимости\n"
-                f"{dot}  `/economy bet` — Статистика ставок\n"
-                f"{dot}  `/economy bank status|deposit|withdraw` — Сейф `(комиссия 5% на пополнение)`\n"
-                f"{dot}  `/crime rob @user` — Одиночное ограбление\n"
-                f"{dot}  `/crime robgroup @user` — Групповое ограбление\n\n"
-                f" **Защита средств:**\n"
-                f"{dot} Наличные уязвимы для ограблений, сейф — нет\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "shop":
-        return discord.Embed(
-            title="РАЗДЕЛ: МАГАЗИН",
-            description=(
-                f" **Покупка товаров и инвентарь**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/shop` — Магазин: роли, питомцы и предметы\n"
-                f"{dot}  `/inventory` — Ваш инвентарь\n\n"
-                f" **Редкости предметов:**\n"
-                f"{dot} Basic → Special — от `700` до `5,950` {money}\n\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "pets":
-        return discord.Embed(
-            title="РАЗДЕЛ: ПИТОМЦЫ",
-            description=(
-                f" **RPG-система питомцев с уникальными способностями**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/pet profile` — Профиль питомца, сытость, энергия\n"
-                f"{dot}  `/pet catalog` — Каталог всех питомцев\n"
-                f"{dot}  `/pet top` — Топ питомцев по уровню\n"
-                f"{dot}  `/pet release` — Отпустить питомца `(удалить навсегда)`\n"
-                f"{dot}  `/pet coowner @игрок` — Со-опекунство\n"
-                f"{dot}  `/pet coowner_remove` — Убрать со-опекуна / выйти\n\n"
-                f" **Покупка и уход:**\n"
-                f"{dot} Питомцы покупаются через `/shop`, категория «Питомцы»\n"
-                f"{dot} Кормление — 30 монет `(сытость, энергия, EXP)`\n"
-                f"{dot} Таинственное яйцо — 500 монет, шанс 20%\n\n"
-                f" **Цены по редкости:**\n"
-                f"{dot} Обычный `3,000` / Необычный `8,000` {money}\n"
-                f"{dot} Эпический `15,000` / Легендарный `30,000` {money}\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "games":
-        return discord.Embed(
-            title="РАЗДЕЛ: МИНИ-ИГРЫ",
-            description=(
-                f" **Игры с дилером и игры на монеты**\n\n"
-                f" **Доступные команды:**\n"
-                f"{dot}  `/games list` — Меню всех игр\n"
-                f"{dot}  `/games coin_flip` — Монетка `(1.6x)`\n"
-                f"{dot}  `/games dice_roll` — Кубик 1-6 `(4.8x)`\n"
-                f"{dot}  `/games guess_number` — Число 1-100 `(2.5x)`\n"
-                f"{dot}  `/games high_low` — Выше или ниже `(до 3.7x)`\n"
-                f"{dot}  `/games blackjack` — Блэкджек 2.0 `(ставки 2× или бесплатно)`\n"
-                f"{dot}  `/games roulette` — Рулетка `(1.6x-30x)`\n"
-                f"{dot}  `/games mathquiz` — Математическая дуэль\n"
-                f"{dot}  `/games stats` — Статистика казино `(админ)`\n\n"
-                + footer
-            ),
-            color=gray,
-        )
-
-    if value == "ranks":
-        return discord.Embed(
-            title="СИСТЕМА РАНГОВ",
-            description=(
-                f" **Система рангов по уровням:**\n{rank_lines}\n\n"
-                f"{dot} `/top` — ELO-таблица лидеров\n"
-                f"{dot} `/player rank` — Текущий ранг и прогресс\n"
-                f"{dot} `/player ulti` — Рейтинг Ультиматума"
-            ),
-            color=gray,
-        )
-
-    if value == "organizers":
-        return discord.Embed(
-            title="РАЗДЕЛ: ОРГАНИЗАТОРАМ",
-            description=(
-                f" **Турниры, инфо-центр и баннер `(админы/орги)`**\n\n"
-                f" **Турниры:**\n"
-                f"{dot}  `/tournament create|delete|deleteall|test` — Сетка турнира\n"
-                f"{dot}  `/br create|delete|test_fill|test_teams|test_stats` — Battle Royale\n"
-                f"{dot}  `/tournament ультиматум создать|удалить|сетка|статус|история|исправить` — Ультиматум\n"
-                + (f"{dot}  `/mm squad|delete|test` — Matchmaking 4×4\n"
-                   if _cfg.MM_ENABLED else "")
-                + f"{dot}  `/team create|delete|status` — Команды BR\n\n"
-                f" **Сервер и контент:**\n"
-                f"{dot}  `/server role|welcome|check2fa|off` — Настройки сервера\n"
-                f"{dot}  `/info publish|update|status|validate` — Информационный центр\n"
-                f"{dot}  `/banner preview|update|status|leaderboard|auto` — Дневной баннер\n"
-                f"{dot}  `/getemojiid` — ID всех эмодзи сервера\n\n"
-                f" **Админ-инструменты:**\n"
-                f"{dot}  `/admin edit|fix|fix_userid|reset|debug_emoji` — Игроки и отладка\n"
-                f"{dot}  `/admin forcedrop|isolate|delete_thread` — Экстренные действия\n"
-                + footer
-            ),
-            color=org_color,
-        )
-
-    if value == "rules":
-        embed = discord.Embed(
-            title="СВОД ПРАВИЛ И РЕГЛАМЕНТ R1Z3",
-            color=gray,
-        )
-        embed.add_field(
-            name="  1. Базовые правила сервера",
-            value="• **Уважение.** Без оскорблений, провокаций и токсичности — нарушение: **мьют 3 часа**, при повторе бан.\n\n• **Без рекламы и спама.** Сторонние серверы и ссылки — **мьют или пермабан**.\n\n• **Без 18+, шок-контента и вредоносных файлов** — **мьют или пермабан**.",
-            inline=False
-        )
-        embed.add_field(
-            name="  2. Регламент турниров",
-            value="Запись на турнир является обязательством участвовать:\n\n• **Неявка, уход с матча, игнор тиммейтов** — **VAC 30 минут**.\n\n• **Читы, багоюз, оскорбление организаторов** — **дисквалификация и пермабан**.",
-            inline=False
-        )
-        embed.add_field(
-            name="  3. Шкала варнов",
-            value="**1, 2, 3 варна** — только **VAC 30 минут**, без мьюта.\n**4 варн** — **1 час мьюта**, дальше удвоение за каждый варн.\n\n> 📝 **Примечание:** Точные определения нарушений — на усмотрение администрации.",
-            inline=False
-        )
-        return embed
-
-    return None
-
-
-_HELP_OPTIONS = [
-    discord.SelectOption(label="Правила сервера", description="Свод правил и регламент турниров", value="rules"),
-    discord.SelectOption(label="Турниры", description="Топ, BR, Ультиматум и Ranked MM", value="tournaments"),
-    discord.SelectOption(label="Профиль", description="Карточка игрока, ранг и история матчей", value="profile"),
-    discord.SelectOption(label="Социальное", description="Репутация, брак и дни рождения", value="social"),
-    discord.SelectOption(label="Экономика", description="Баланс, сейф, переводы и криминал", value="economy"),
-    discord.SelectOption(label="Магазин", description="Покупка предметов и инвентарь", value="shop"),
-    discord.SelectOption(label="Питомцы", description="RPG-питомцы с способностями", value="pets"),
-    discord.SelectOption(label="Мини-игры", description="Игры с дилером и игры на монеты", value="games"),
-    discord.SelectOption(label="Система рангов", description="Ранги, уровни и ELO", value="ranks"),
-    discord.SelectOption(label="Организаторам", description="Турниры, инфо-центр и баннер", value="organizers"),
-]
-
-
 class _ResetProgressConfirmView(discord.ui.View):
     """Подтверждение полного сброса прогресса (только для вызвавшего)."""
 
@@ -3579,79 +3163,6 @@ class _ResetProgressConfirmView(discord.ui.View):
             item.disabled = True
         await interaction.response.edit_message(
             content="Сброс отменён.", view=self)
-
-
-class GuideSelectMenu(discord.ui.Select):
-    """Выпадающее меню для гайда."""
-
-    def __init__(self, current=None):
-        options = [
-            discord.SelectOption(
-                label=opt.label,
-                description=opt.description,
-                value=opt.value,
-                default=(opt.value == current),
-            )
-            for opt in _HELP_OPTIONS
-        ]
-        super().__init__(
-            placeholder="Выберите категорию...",
-            min_values=1,
-            max_values=1,
-            options=options
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        embed = _help_category_embed(self.values[0])
-        if embed is None:
-            await interaction.response.defer(ephemeral=True)
-            return
-        view = GuideView(current=self.values[0])
-        await interaction.response.send_message(view=compose(embed, view), ephemeral=True)
-
-
-class GuideView(discord.ui.View):
-    """View для гайда с выпадающим меню."""
-
-    def __init__(self, current=None):
-        super().__init__(timeout=None)
-        self.add_item(GuideSelectMenu(current=current))
-
-
-class HelpGuideSelectMenu(discord.ui.Select):
-    """Выпадающее меню для справки (без главного экрана)."""
-    def __init__(self, current=None):
-        options = [
-            discord.SelectOption(
-                label=opt.label,
-                description=opt.description,
-                value=opt.value,
-                default=(opt.value == current),
-            )
-            for opt in _HELP_OPTIONS
-        ]
-        super().__init__(
-            placeholder="Выберите категорию...",
-            min_values=1,
-            max_values=1,
-            options=options
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        embed = _help_category_embed(self.values[0])
-        if embed is None:
-            await interaction.response.defer(ephemeral=True)
-            return
-        view = HelpGuideView(current=self.values[0])
-        await interaction.response.send_message(view=compose(embed, view), ephemeral=True)
-
-
-class HelpGuideView(discord.ui.View):
-    """View для справки с выпадающим меню (без главного экрана)."""
-
-    def __init__(self, current=None):
-        super().__init__(timeout=None)
-        self.add_item(HelpGuideSelectMenu(current=current))
 
 
 # Модульный алиас: cogs.ultimatum присоединяет свою группу

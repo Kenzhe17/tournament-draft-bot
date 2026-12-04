@@ -1,0 +1,360 @@
+[
+  {
+    "name": "proposal_pending",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### Предложение руки и сердца"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**Инициатор:** <@101>\n**Получатель:** <@202>\n\nСвязать свои судьбы на r!z3?"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "*Ожидаем решения <@202>.*"
+          },
+          {
+            "type": 1,
+            "components": [
+              {
+                "type": 2,
+                "style": 3,
+                "disabled": false,
+                "label": "Принять",
+                "custom_id": "665f6fd6f509c7a2621a371bac2f5ae3",
+                "emoji": {
+                  "id": null,
+                  "name": "💍"
+                }
+              },
+              {
+                "type": 2,
+                "style": 2,
+                "disabled": false,
+                "label": "Отклонить",
+                "custom_id": "26cdd801f78ec19be34ae1c60ea934d6",
+                "emoji": {
+                  "id": null,
+                  "name": "❌"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "proposal_accepted",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### Предложение руки и сердца"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**Инициатор:** <@101>\n**Получатель:** <@202>\n\nСвязать свои судьбы на r!z3?"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "*Предложение принято.*"
+          },
+          {
+            "type": 1,
+            "components": [
+              {
+                "type": 2,
+                "style": 3,
+                "disabled": true,
+                "label": "Принять",
+                "custom_id": "0da69560176673f485c972da9790bb9f",
+                "emoji": {
+                  "id": null,
+                  "name": "💍"
+                }
+              },
+              {
+                "type": 2,
+                "style": 2,
+                "disabled": true,
+                "label": "Отклонить",
+                "custom_id": "713e90b78595003133cb36750d8db42e",
+                "emoji": {
+                  "id": null,
+                  "name": "❌"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "divorce_confirm",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### ❌ Развод"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**<@101>**, ты уверен(а)?\nСупруг(а): <@202>\n\nБрак будет расторгнут без возможности отмены."
+          },
+          {
+            "type": 1,
+            "components": [
+              {
+                "type": 2,
+                "style": 4,
+                "disabled": false,
+                "label": "Подтвердить развод",
+                "custom_id": "d7bff467e73c353555cfa5d667d11024",
+                "emoji": {
+                  "id": null,
+                  "name": "❌"
+                }
+              },
+              {
+                "type": 2,
+                "style": 2,
+                "disabled": false,
+                "label": "Отмена",
+                "custom_id": "c3e91d47f56425142f169390e6b9e5da",
+                "emoji": {
+                  "id": null,
+                  "name": "✅"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "divorce_done",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### ❌ Развод"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "<@101> — брак с <@202> расторгнут."
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "*Если что-то пошло не так — можно подать новое предложение через `/marry`.*"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "birthdays",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### 🎂 Дни рождения"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "Ближайшие праздники сообщества r!z3."
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**Сегодня**"
+          },
+          {
+            "type": 10,
+            "content": "<@1> — 3 декабря · сегодня"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**Ближайшие**"
+          },
+          {
+            "type": 10,
+            "content": "<@2> — 10 декабря · 7 дн."
+          },
+          {
+            "type": 10,
+            "content": "<@3> — 29 февраля · 45 дн."
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "*Не забудь поздравить именинников!*"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "birthday_congrats",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### 🎂 С днём рождения!"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**<@1>**, сегодня особенный день — твой день рождения!"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "От всего сообщества **r!z3** желаем ярких моментов, хорошего настроения и незабываемых побед."
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "*Пусть этот год принесёт тебе много приятных воспоминаний.*"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "marriages",
+    "components": [
+      {
+        "type": 17,
+        "accent_color": null,
+        "spoiler": false,
+        "components": [
+          {
+            "type": 10,
+            "content": "### Браки участников r!z3"
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "Союзы, заключённые в нашем сообществе."
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**01 · <@1> 💍 <@2>**\nДата заключения: 01.06.2025 · вместе 550 дн.\n\n**02 · <@3> 💍 <@4>**\nДата заключения: 15.01.2026 · вместе 322 дн."
+          },
+          {
+            "type": 14,
+            "divider": true,
+            "spacing": 1
+          },
+          {
+            "type": 10,
+            "content": "**Всего действующих браков:** 2"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -98,6 +98,31 @@ def rank_tier_name(level: int) -> str:
     return name
 
 
+# Тир ранга -> ключ rz_rank_* Emoji Registry (Social Experience 5.0).
+# Используется для emoji_component()/rz_em() вместо legacy RANK_EMOJIS.
+RANK_TIER_EMOJI_KEYS: dict[str, str] = {
+    "Bronze": "rank_bronze",
+    "Silver": "rank_silver",
+    "Gold": "rank_gold",
+    "Platinum": "rank_platinum",
+    "Diamond": "rank_diamond",
+    "Heroic": "rank_heroic",
+    "Elite Heroic": "rank_elite_heroic",
+    "Master": "rank_master",
+    "Elite Master": "rank_elite_master",
+    "Grandmaster": "rank_grandmaster",
+}
+
+
+def rank_emoji_key(level: int) -> str:
+    """Ключ ``rank_*`` реестра для тира уровня (напр. ``rank_gold``).
+
+    Подразделения (Gold I–IV и т.п.) НЕ имеют отдельных ключей —
+    они отображаются текстом через rank_name().
+    """
+    return RANK_TIER_EMOJI_KEYS.get(rank_tier_name(level), "rank_bronze")
+
+
 def rank_badge_path(level: int) -> Path | None:
     """Путь к PNG-эмблеме ступени (None если файла нет)."""
     _, badge = rank_for_level(level)

@@ -35,7 +35,11 @@ from storage.reputation_store import (
     reputation_store,
 )
 from utils.design import colors
-from utils.design.layouts import DesignView, profile_view
+from utils.design.layouts import DesignView
+from services.social.cards import (
+    cooldown_card, em, ecomp, error_card, status_card, system_card,
+    utility_card,
+)
 from utils.permissions import is_bot_owner
 
 if TYPE_CHECKING:
@@ -67,20 +71,40 @@ _SOURCE_TITLES = {
 }
 
 
-def _card(title: str, lines: list[str], accent: int = colors.NEUTRAL) -> DesignView:
-    return DesignView.simple(
-        title=title, body="\n".join(lines), accent=accent, timeout=None
+_ACCENT_TONE = {
+    colors.ERROR: "error",
+    colors.SUCCESS: "success",
+    colors.WARNING: "warning",
+    colors.INFO: "info",
+}
+
+
+def _card(title: str, lines: list[str], accent: int = colors.NEUTRAL):
+    """System-family карточка для служебных/админ-ответов."""
+    return system_card(
+        title=title,
+        body="\n".join(lines),
+        tone=_ACCENT_TONE.get(accent, "info"),
     )
 
 
 def _invite_link_text(url: str) -> str:
     return (
-        "**ТВОЯ ПРИГЛАСИТЕЛЬНАЯ ССЫЛКА**\n"
+        f"{em('invite')} **Твоя пригласительная ссылка**\n"
         f"{url}\n\n"
         "Приглашай друзей в r!z3 и получай +5 REP за каждого "
         "подтверждённого участника.\n"
         "Проверка приглашения: 72 часа.\n"
         "Ссылка постоянная и не меняется при повторном нажатии."
+    )
+
+
+async def _send_invite_link(interaction: discord.Interaction, url: str) -> None:
+    await interaction.followup.send(
+        view=utility_card(
+            title="Пригласительная ссылка", body=_invite_link_text(url),
+        ),
+        ephemeral=True,
     )
 
 
@@ -115,9 +139,7 @@ async def _on_my_invite_click(interaction: discord.Interaction) -> None:
         inv = await _verify_invite_alive(interaction.client, guild_id, code)
         if inv is None:
             return False
-        await interaction.followup.send(
-            _invite_link_text(inv.url), ephemeral=True
-        )
+        await _send_invite_link(interaction, inv.url)
         return True
 
     # 1. Действующая ссылка?
@@ -143,16 +165,17 @@ async def _on_my_invite_click(interaction: discord.Interaction) -> None:
             if fcode and await _reply_existing(fcode):
                 return
             await interaction.followup.send(
-                "Ссылка создаётся другим запросом — попробуйте через пару секунд.",
+                view=error_card(
+                    "Ссылка создаётся",
+                    "Ссылка создаётся другим запросом — попробуйте через пару секунд.",
+                ),
                 ephemeral=True,
             )
             return
         await reputation_store.set_invite_owner(
             guild_id, new_invite.code, user_id, channel_id
         )
-        await interaction.followup.send(
-            _invite_link_text(new_invite.url), ephemeral=True
-        )
+        await _send_invite_link(interaction, new_invite.url)
         return
 
     # 3. Первое создание — резервируем слот в PG
@@ -169,7 +192,10 @@ async def _on_my_invite_click(interaction: discord.Interaction) -> None:
             if fcode and await _reply_existing(fcode):
                 return
         await interaction.followup.send(
-            "Ссылка уже создаётся — попробуйте через несколько секунд.",
+            view=cooldown_card(
+                "Ссылка уже создаётся — попробуйте через несколько секунд.",
+                title="Подожди немного",
+            ),
             ephemeral=True,
         )
         return
@@ -190,16 +216,17 @@ async def _on_my_invite_click(interaction: discord.Interaction) -> None:
     await reputation_store.set_invite_owner(
         guild_id, new_invite.code, user_id, channel_id
     )
-    await interaction.followup.send(
-        _invite_link_text(new_invite.url), ephemeral=True
-    )
+    await _send_invite_link(interaction, new_invite.url)
 
 
 async def _create_personal_invite(interaction, channel):
     """Создать Discord-инвайт или вернуть None с уже отправленной ошибкой."""
     if channel is None or not isinstance(channel, discord.TextChannel):
         await interaction.followup.send(
-            "Персональную ссылку можно создать только в текстовом канале.",
+            view=error_card(
+                "Недоступно здесь",
+                "Персональную ссылку можно создать только в текстовом канале.",
+            ),
             ephemeral=True,
         )
         return None
@@ -210,14 +237,19 @@ async def _create_personal_invite(interaction, channel):
         )
     except discord.Forbidden:
         await interaction.followup.send(
-            "У бота нет права создавать приглашения в этом канале.",
+            view=error_card(
+                "Нет прав",
+                "У бота нет права создавать приглашения в этом канале.",
+            ),
             ephemeral=True,
         )
         return None
     except Exception as exc:
         logger.warning("create_invite failed: %s", exc)
         await interaction.followup.send(
-            "Не удалось создать ссылку, попробуйте позже.",
+            view=error_card(
+                "Не удалось создать ссылку", "Попробуйте позже.",
+            ),
             ephemeral=True,
         )
         return None
@@ -228,6 +260,7 @@ def _invite_link_button(owner_id: int) -> discord.ui.Button:
         label="Моя ссылка",
         style=discord.ButtonStyle.primary,
         custom_id=f"rep_my_invite_link:{owner_id}",
+        emoji=ecomp("invite"),
     )
 
     async def _cb(interaction: discord.Interaction) -> None:
@@ -461,25 +494,53 @@ class ReputationCog(commands.Cog):
         tracked = sum(breakdown.values())
         legacy = max(0, total - tracked)
 
+        # Актуальный cooldown выдачи /rep (read-only, та же формула)
+        try:
+            avail = await rep_svc.manual_rep_availability(guild_id, user.id)
+        except Exception:
+            avail = {"on_cooldown": False, "cooldown_seconds": 0,
+                     "next_available_at": None}
+        if avail.get("on_cooldown"):
+            ts = int(avail["next_available_at"].timestamp()) if avail.get("next_available_at") else 0
+            give_line = (
+                f"Выдача `/rep` другому: cooldown до <t:{ts}:R> "
+                f"({rep_svc.format_cooldown(avail['cooldown_seconds'])})"
+            )
+        else:
+            give_line = "Выдача `/rep` другому: доступна"
+
+        # Недавние собственные операции (фактический журнал)
+        recent: list = []
+        try:
+            recent = await reputation_store.get_transactions(
+                guild_id, user.id, limit=8
+            )
+        except Exception:
+            pass
+
         lines = [
             f"**{user.display_name}**",
-            f"Всего репутации: {total}",
+            f"Всего репутации: **{total}**",
             f"Доступно REP: **{rep_info['balance']}** "
             f"(потрачено: {rep_info['spent_total']})",
         ]
         if breakdown.get(SRC_INVITE):
-            lines.append(f"Получено за приглашения: {breakdown[SRC_INVITE]}")
+            lines.append(f"За приглашения: {breakdown[SRC_INVITE]}")
         if breakdown.get(SRC_MANUAL):
-            lines.append(f"Получено через /rep: {breakdown[SRC_MANUAL]}")
+            lines.append(f"Через /rep: {breakdown[SRC_MANUAL]}")
         if breakdown.get(SRC_BOOST):
-            lines.append(f"Получено за буст: {breakdown[SRC_BOOST]}")
+            lines.append(f"За буст: {breakdown[SRC_BOOST]}")
         for src, val in breakdown.items():
             if src not in (SRC_INVITE, SRC_MANUAL, SRC_BOOST) and val:
-                lines.append(f"Получено ({src}): {val}")
+                lines.append(f"{_SOURCE_TITLES.get(src, src)}: {val}")
         if legacy:
             lines.append(f"Репутация до обновления: {legacy}")
         lines.append(f"Подтверждённых приглашений: {invite_stats['rewarded']}")
         lines.append(f"Выдано репутации другим: {given}")
+        lines.append("")
+        lines.append(give_line)
+        lines.append("`/invites` — статистика приглашений · `/tag claim` — награда за тег")
+
         if spend_history:
             lines.append("")
             lines.append("**Расходы REP (магазин):**")
@@ -496,11 +557,30 @@ class ReputationCog(commands.Cog):
                     f"({sp.get('price')} монет){status}{date_str}"
                 )
 
+        if recent:
+            lines.append("")
+            lines.append("**Последние операции:**")
+            for tx in recent:
+                src = _SOURCE_TITLES.get(tx["source"], tx["source"].lower())
+                when = tx.get("created_at")
+                ts = int(when.timestamp()) if isinstance(when, datetime) else 0
+                date_str = f" <t:{ts}:d>" if ts else ""
+                actor = tx.get("actor_user_id") or 0
+                extra = ""
+                if tx["source"] == SRC_MANUAL and actor and actor != user.id:
+                    extra = f" от <@{actor}>"
+                sign = "+" if tx["amount"] >= 0 else ""
+                lines.append(f"{sign}{tx['amount']} REP — {src}{extra}{date_str}")
+            lines.append("-# Полная история операций — у администратора (`/reputation history`).")
+        else:
+            lines.append("")
+            lines.append("-# Операций в журнале пока нет — репутация начисляется за /rep, приглашения, буст и тег.")
+
         await interaction.response.send_message(
-            view=profile_view(
-                title="ТВОЯ РЕПУТАЦИЯ",
-                lines=lines,
-                thumbnail=user.display_avatar.url,
+            view=utility_card(
+                title=f"{em('rep')} Твоя репутация",
+                body=lines,
+                footer=f"{user.display_name} · r!z3",
             ),
             allowed_mentions=discord.AllowedMentions.none(),
             ephemeral=False,
@@ -517,7 +597,7 @@ class ReputationCog(commands.Cog):
         if not txs:
             await interaction.response.send_message(
                 view=_card(
-                    "ИСТОРИЯ РЕПУТАЦИИ",
+                    f"{em('rep')} История репутации",
                     [f"{user.display_name}: операций пока нет."],
                 ),
                 ephemeral=True,
@@ -538,11 +618,12 @@ class ReputationCog(commands.Cog):
             extra = ""
             if tx["source"] == SRC_MANUAL and actor and actor != user.id:
                 extra = f" — от <@{actor}>"
+            sign = "+" if tx["amount"] >= 0 else ""
             lines.append(
-                f"+{tx['amount']} REP — {src}{extra} · {date_str}"
+                f"{sign}{tx['amount']} REP — {src}{extra} · {date_str}"
             )
         await interaction.response.send_message(
-            view=_card("ИСТОРИЯ РЕПУТАЦИИ", [f"{user.display_name}:"] + lines),
+            view=_card(f"{em('rep')} История репутации", [f"{user.display_name}:"] + lines),
             ephemeral=False,
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -571,7 +652,7 @@ class ReputationCog(commands.Cog):
             lines.append(f"Репутация до обновления (без истории): {data['legacy_rep']}")
 
         await interaction.response.send_message(
-            view=_card("СТАТИСТИКА РЕПУТАЦИИ", lines, colors.INFO),
+            view=_card(f"{em('rep')} Статистика репутации", lines, colors.INFO),
             ephemeral=False,
         )
 
@@ -593,19 +674,19 @@ class ReputationCog(commands.Cog):
     ) -> None:
         if user.bot:
             await interaction.response.send_message(
-                view=_card("ОШИБКА", ["Нельзя изменить репутацию боту."]),
+                view=error_card("Недоступно", "Нельзя изменить репутацию боту."),
                 ephemeral=True,
             )
             return
         if amount == 0:
             await interaction.response.send_message(
-                view=_card("ОШИБКА", ["Изменение не может быть равным 0."]),
+                view=error_card("Недоступно", "Изменение не может быть равным 0."),
                 ephemeral=True,
             )
             return
         if abs(amount) > 1000:
             await interaction.response.send_message(
-                view=_card("ОШИБКА", ["Слишком большое изменение (максимум ±1000)."]),
+                view=error_card("Слишком большое изменение", "Максимум ±1000 REP."),
                 ephemeral=True,
             )
             return
@@ -620,7 +701,7 @@ class ReputationCog(commands.Cog):
         )
         if result is None:
             await interaction.response.send_message(
-                view=_card("ОШИБКА", ["Не удалось изменить репутацию."]),
+                view=error_card("Не удалось изменить репутацию", "Попробуйте позже."),
                 ephemeral=True,
             )
             return
@@ -628,7 +709,7 @@ class ReputationCog(commands.Cog):
         sign = "+" if amount > 0 else ""
         await interaction.response.send_message(
             view=_card(
-                "РЕПУТАЦИЯ ИЗМЕНЕНА",
+                f"{em('rep')} Репутация изменена",
                 [
                     f"Участник: {user.mention}",
                     f"Изменение: {sign}{amount} REP",
@@ -660,45 +741,54 @@ class ReputationCog(commands.Cog):
 
         if result is None:
             await interaction.response.send_message(
-                view=_card("ОШИБКА", ["Команда доступна только участникам сервера."]),
+                view=error_card("Недоступно", "Команда доступна только участникам сервера."),
                 ephemeral=True,
             )
             return
         status = result.get("status")
         if status == "ok":
+            # Применённый тег — из актуальных данных Discord
+            tag_line = ""
+            _gid, _en, tag = rep_svc.primary_guild_info(member)
+            if tag:
+                tag_line = f"Тег сервера: **{tag}**\n"
             await interaction.response.send_message(
-                view=_card(
-                    "НАГРАДА ПОЛУЧЕНА",
-                    [
-                        "Установлен тег сервера.",
-                        f"Начислено: +{rep_svc.REP_SERVER_TAG_AMOUNT} REP",
-                        f"Текущая репутация: {result['rep_after']}",
-                        "Награда доступна только один раз.",
-                    ],
-                    colors.SUCCESS,
+                view=status_card(
+                    title=f"{em('check')} Награда получена",
+                    body=(
+                        "Установлен тег сервера.\n"
+                        f"{tag_line}"
+                        f"Начислено: **+{rep_svc.REP_SERVER_TAG_AMOUNT} REP**\n"
+                        f"Текущая репутация: {result['rep_after']}\n"
+                        "Награда доступна только один раз."
+                    ),
+                    tone="success",
                 ),
                 ephemeral=True,
             )
         elif status == "already":
             await interaction.response.send_message(
-                view=_card(
-                    "НАГРАДА УЖЕ ПОЛУЧЕНА",
-                    [
+                view=status_card(
+                    title="Награда уже получена",
+                    body=(
                         f"Вы уже получали +{rep_svc.REP_SERVER_TAG_AMOUNT} REP "
-                        "за установку тега сервера.",
-                        "Эта награда доступна только один раз.",
-                    ],
+                        "за установку тега сервера.\n"
+                        "Эта награда доступна только один раз."
+                    ),
+                    tone="info",
                 ),
                 ephemeral=True,
             )
         else:
             await interaction.response.send_message(
-                view=_card(
-                    "ТЕГ НЕ НАЙДЕН",
-                    [
-                        "Установите и подтвердите тег этого сервера "
-                        "в настройках Discord, затем повторите /tag claim.",
-                    ],
+                view=status_card(
+                    title="Тег не найден",
+                    body=(
+                        "Требование: установленный и подтверждённый тег "
+                        "этого сервера в настройках Discord.\n"
+                        "Установите тег, затем повторите `/tag claim`."
+                    ),
+                    tone="warning",
                 ),
                 ephemeral=True,
             )
@@ -710,7 +800,20 @@ class ReputationCog(commands.Cog):
         user = interaction.user
         stats = await reputation_store.get_user_invite_stats(guild_id, user.id)
 
+        if stats["invited"] == 0:
+            head = "Приглашённых пока нет — поделись своей ссылкой."
+        elif stats["rewarded"] == 0:
+            head = (
+                f"Приглашено: {stats['invited']}, но подтверждённых "
+                "пока нет — проверка занимает 72 часа."
+            )
+        else:
+            head = (
+                f"Подтверждено: {stats['rewarded']} из {stats['invited']} "
+                "приглашённых."
+            )
         lines = [
+            head,
             f"Всего приглашено: {stats['invited']}",
             f"Подтверждено: {stats['rewarded']}",
             f"Ожидают проверки: {stats['pending']}",
@@ -718,7 +821,7 @@ class ReputationCog(commands.Cog):
             f"REP за приглашения: {stats['rewarded'] * REP_INVITE_AMOUNT}",
         ]
         view = DesignView(
-            title="ПРИГЛАШЕНИЯ", accent=colors.INFO, timeout=None
+            title=f"{em('invite')} Приглашения", timeout=None
         )
         view.text(f"**{user.display_name}**\n" + "\n".join(lines))
         view.row(_invite_link_button(user.id))
@@ -754,7 +857,7 @@ class ReputationCog(commands.Cog):
                 f"reason={r['reject_reason'] or '—'}"
             )
         await interaction.response.send_message(
-            view=_card("ДИАГНОСТИКА ПРИГЛАШЕНИЙ", lines, colors.INFO),
+            view=_card(f"{em('search')} Диагностика приглашений", lines, colors.INFO),
             ephemeral=True,
         )
 

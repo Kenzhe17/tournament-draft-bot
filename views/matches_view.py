@@ -9,7 +9,7 @@ import logging
 from typing import TYPE_CHECKING
 
 import discord
-from utils.design import compose, text_card
+from utils.design import colors as design_colors, compose, text_card
 
 from models.tournament import TournamentPhase, TournamentSize, FormationMode, TournamentStateError
 from storage.json_store import store
@@ -100,7 +100,7 @@ async def _open_admin_stats_match(
         embed = discord.Embed(
             title=replace_emojis("Выберите команду"),
             description="Выберите команду для заполнения статистики:",
-            color=discord.Color.gold()
+            color=discord.Color(design_colors.SIGNATURE)
         )
         await interaction.response.send_message(
             view=compose(embed, team_view), ephemeral=True)
@@ -128,7 +128,7 @@ def _build_admin_stats_embed(tournament, match_type: str, match_index: int, matc
     embed = discord.Embed(
         title=replace_emojis("Статистика матча"),
         description=f"**{team_a_name}** vs **{team_b_name}**",
-        color=discord.Color.gold()
+        color=discord.Color(design_colors.SIGNATURE)
     )
     embed.add_field(name=team_a_name, value="\n".join(_lines(team_a_data)) or "Нет данных", inline=True)
     embed.add_field(name=team_b_name, value="\n".join(_lines(team_b_data)) or "Нет данных", inline=True)
@@ -711,7 +711,7 @@ class AdminEditStatsButton(discord.ui.Button):
         team_view = AdminStatsTeamSelectView(self.guild_id, self.channel_id, self.tournament, self.match_type, self.match_index, self.match)
         embed = discord.Embed(
             title="Выберите команду для редактирования",
-            color=discord.Color.gold()
+            color=discord.Color(design_colors.SIGNATURE)
         )
         await interaction.response.edit_message( view=compose(embed, team_view))
 

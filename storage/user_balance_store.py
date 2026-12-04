@@ -501,9 +501,61 @@ class UserBalanceStore:
                     return add
 
         # JSON-режим: PG нет — фолбэк на обычное начисление
-        # (защита только in-memory processed-флагом).
+        # (защита только in-memory processed-флагом). Это НЕ
+        # durable idempotency: финансовое recovery обязано
+        # использовать grant_stats (PG-only, fail-closed).
         await self.add_balance(guild_id, user_id, amount)
         return amount
+
+    async def grant_stats(
+        self,
+        guild_id: int,
+        user_id: int,
+        base_key: str,
+        topup_prefix: str,
+    ) -> dict:
+        """Authoritative сводка committed-грантов операции.
+
+        Возвращает {"total": int, "suffixes": set[int]}:
+        - total — SUM(amount) всех строк match_coin_grants с
+          match_id = base_key ИЛИ match_id LIKE '{topup_prefix}:%'
+          (фактически зачисленные суммы, включая cap-усечённые);
+        - suffixes — числовые суффиксы занятых top-up ключей
+          (нужны, чтобы выбрать следующий свободный n даже если
+          payload-счётчик попыток потерян при краше).
+
+        PG-only: JSON-фолбэк не хранит durable grant-ledger —
+        при недоступности PG бросает RuntimeError. Финансовое
+        recovery обязано fail-closed, а не гадать по payload.
+        """
+        if not self._use_db:
+            raise RuntimeError(
+                "grant_stats requires PostgreSQL — "
+                "JSON fallback is not a durable grant ledger"
+            )
+        from storage.db import get_pool
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(self._GRANT_DDL)
+            rows = await conn.fetch(
+                """
+                SELECT match_id, amount FROM match_coin_grants
+                WHERE guild_id = $1 AND user_id = $2
+                  AND (match_id = $3 OR match_id LIKE $4)
+                """,
+                guild_id, user_id, base_key, topup_prefix + ":%",
+            )
+        total = 0
+        suffixes: set[int] = set()
+        prefix_len = len(topup_prefix) + 1
+        for row in rows:
+            total += int(row["amount"] or 0)
+            mid = str(row["match_id"])
+            if mid.startswith(topup_prefix + ":"):
+                suffix = mid[prefix_len:]
+                if suffix.isdigit():
+                    suffixes.add(int(suffix))
+        return {"total": total, "suffixes": suffixes}
 
     async def subtract_balance(self, guild_id: int, user_id: int, amount: int) -> int:
         """Subtract coins from user balance. Returns new balance.

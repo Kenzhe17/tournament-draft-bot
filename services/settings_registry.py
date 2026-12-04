@@ -72,13 +72,10 @@ def _reg(**kw: Any) -> SettingDef:
 
 for _key, _desc in [
     ("feature.tournaments_enabled", "Турниры (создание и участие)"),
-    ("feature.matchmaking_enabled", "Ranked Matchmaking (очереди и поиск)"),
     ("feature.minigames_enabled", "Мини-игры"),
     ("feature.shop_enabled", "Магазин и косметика"),
-    ("feature.ocr_enabled", "OCR-обработка скриншотов результатов"),
     ("feature.welcome_enabled", "Приветствия новых участников"),
     ("feature.coin_drop_enabled", "Спонтанные ивенты с монетами"),
-    ("feature.pet_enabled", "Питомцы"),
     ("feature.betting_enabled", "Ставки на матчи"),
     ("feature.betting_odds_enabled", "Динамические коэффициенты ставок"),
 ]:
@@ -99,6 +96,21 @@ _reg(key="feature.player_hub_enabled", type="bool", default=False,
 _reg(key="feature.info_panel_enabled", type="bool", default=False,
      module="feature", permission="feature_flags.manage",
      description="Информационные панели (Experience 4.0, Session 07)")
+
+# ------------------------------------------------------------------
+# Social Experience 5.0 — migration gate (P0, fail-closed).
+# Разрешает ОДНОРАЗОВЫЕ миграционные операции: drain сессий
+# удалённых мини-игр, recovery pet/egg/wardrobe-операций,
+# migration settlements (minigame_refund), компенсации.
+# Обычный recovery сохранённых функций от флага НЕ зависит.
+# Включение — только явным решением владельца (Control Center /
+# settings.manage) или env MIGRATION_OPERATIONS_ENABLED=1 для
+# изолированного ops-запуска. Default OFF.
+# ------------------------------------------------------------------
+_reg(key="migration.operations_enabled", type="bool", default=False,
+     module="migration", scope="global", permission="settings.manage",
+     description="Migration gate: одноразовые миграционные операции "
+                 "Social Experience 5.0 (default OFF, fail-closed)")
 
 # ------------------------------------------------------------------
 # ELO / Skill Rating — зеркало utils/elo_config.py::ELO_CONFIG.
@@ -166,39 +178,6 @@ _reg(key="rating.catch_up_enabled", type="bool", default=True,
      description="Catch-up бонус для игроков ниже среднего ELO")
 
 # ------------------------------------------------------------------
-# Matchmaking — веса балансировки и таймауты.
-# Применяется только к новым матчам (applies_to=new_only): состав
-# уже начатого матча не меняется.
-# ------------------------------------------------------------------
-
-_reg(key="matchmaking.balance_weight_sum", type="float", default=0.40,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес суммарного SR команд", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_top", type="float", default=0.30,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес топ-игроков команд", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_dist", type="float", default=0.20,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес распределения SR", applies_to="new_only")
-_reg(key="matchmaking.balance_weight_spread", type="float", default=0.10,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Вес разброса внутри команд", applies_to="new_only")
-_reg(key="matchmaking.balance_sum_tolerance", type="float", default=1.0,
-     module="matchmaking", min=0.0, max=100.0,
-     description="Допуск минимальной разницы суммарного SR",
-     applies_to="new_only")
-_reg(key="matchmaking.balance_epsilon", type="float", default=0.001,
-     module="matchmaking", min=0.0, max=1.0,
-     description="Порог «практически равного» balance_score",
-     applies_to="new_only")
-_reg(key="matchmaking.ready_timeout_seconds", type="int", default=90,
-     module="matchmaking", min=10, max=3600,
-     description="Таймаут Ready Check «Найден матч» (сек)", consumers_pending=True)
-_reg(key="matchmaking.match_start_retry_cooldown", type="float",
-     default=120.0, module="matchmaking", min=0.0, max=86400.0,
-     description="Cooldown повторной попытки запуска матча (сек)", consumers_pending=True)
-
-# ------------------------------------------------------------------
 # Economy — лимиты и суммы. Денежные операции игроков панелью
 # выполняются только через транзакционные сервисы бота.
 # ------------------------------------------------------------------
@@ -213,7 +192,7 @@ _reg(key="economy.max_bet", type="int", default=1000,
      module="economy", min=1, max=10**12, permission="economy.manage",
      description="Максимальная ставка (обычные игры)", consumers_pending=True)
 
-# BLACKJACK 2.0 — ставки блэкджека (виртуальная валюта).
+# BLACKJACK 3.0 — ставки блэкджека (виртуальная валюта).
 # По умолчанию ВЫКЛ: платный режим включается только явным
 # решением владельца (Stage 2 rollout). Ошибка чтения настроек —
 # fail-closed (_bets_enabled → False).
@@ -526,6 +505,12 @@ _reg(key="discord.organizer_role_ids", type="json", default=[],
 _reg(key="discord.welcome_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал приветствий (runtime через discord_cfg)")
+_reg(key="discord.roles_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал ролей — навигация welcome-карточки (runtime через discord_cfg)")
+_reg(key="discord.chat_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал общения — навигация welcome-карточки (runtime через discord_cfg)")
 _reg(key="discord.squad_hub_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал публичной карточки Squad Hub (runtime через discord_cfg)")

@@ -1,4 +1,4 @@
-"""BLACKJACK 2.0 — entry/orchestration тесты:
+"""BLACKJACK 3.0 — entry/orchestration тесты:
 kill-switch fail-closed, op_id идемпотентность подтверждения,
 граничные значения ставок.
 """

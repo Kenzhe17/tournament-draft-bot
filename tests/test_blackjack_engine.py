@@ -1,4 +1,4 @@
-"""Unit-тесты правил BLACKJACK 2.0 (games/blackjack_engine)."""
+"""Unit-тесты правил BLACKJACK 3.0 (games/blackjack_engine)."""
 
 import unittest
 

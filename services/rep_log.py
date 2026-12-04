@@ -26,7 +26,6 @@ from storage.reputation_store import (
     reputation_store,
 )
 from utils.design import colors
-from utils.design.layouts import DesignView
 
 if TYPE_CHECKING:
     from bot import TournamentBot
@@ -189,8 +188,15 @@ def _amount_str(amount: int) -> str:
     return f"{amount:+d} REP"
 
 
-def build_log_view(row: dict[str, Any], guild_name: str = "") -> DesignView:
-    """Components V2 карточка события репутации."""
+def build_log_view(row: dict[str, Any], guild_name: str = "") -> discord.ui.LayoutView:
+    """Components V2 карточка события репутации (Social 3.0).
+
+    Компактная social-family карточка без баннера: источник,
+    участники, сумма и баланс. ``allowed_mentions`` — у отправителя.
+    """
+    from services.social.cards import em
+    from utils.design.containers import CardBuilder
+
     source = row["source"]
     user_id = int(row["user_id"])
     actor_id = int(row.get("actor_user_id") or 0)
@@ -201,7 +207,6 @@ def build_log_view(row: dict[str, Any], guild_name: str = "") -> DesignView:
     date_str = f"<t:{ts}:f>" if ts else "—"
 
     if source == SRC_MANUAL:
-        title = "РЕПУТАЦИЯ ПОЛУЧЕНА"
         src_line = "Источник: Выдача от участника"
         people = [
             f"Получатель: <@{user_id}>",
@@ -209,7 +214,6 @@ def build_log_view(row: dict[str, Any], guild_name: str = "") -> DesignView:
         ]
         accent = colors.SUCCESS
     elif source == SRC_INVITE:
-        title = "НАГРАДА ЗА ПРИГЛАШЕНИЕ"
         src_line = "Источник: Приглашение участника"
         people = [
             f"Пригласивший: <@{actor_id or user_id}>",
@@ -217,48 +221,49 @@ def build_log_view(row: dict[str, Any], guild_name: str = "") -> DesignView:
         ]
         accent = colors.SUCCESS
     elif source == SRC_BOOST:
-        title = "НАГРАДА ЗА ПОДДЕРЖКУ СЕРВЕРА"
         src_line = "Источник: Буст сервера"
         people = [f"Участник: <@{user_id}>"]
         if guild_name:
             people.append(f"Сервер: {guild_name}")
         accent = colors.SUCCESS
     elif source == SRC_SERVER_TAG:
-        title = "НАГРАДА ЗА ТЕГ СЕРВЕРА"
         src_line = "Источник: Установка серверного тега"
         reason = f"Причина: Установка тега {guild_name}" if guild_name else "Причина: Установка серверного тега"
         people = [f"Участник: <@{user_id}>", reason]
         accent = colors.SUCCESS
     elif source == SRC_ADMIN:
-        title = "РЕПУТАЦИЯ ИЗМЕНЕНА"
         src_line = "Источник: Корректировка администратора"
         people = [f"Участник: <@{user_id}>"]
         accent = colors.WARNING if amount < 0 else colors.INFO
     else:
-        title = "РЕПУТАЦИЯ ОБНОВЛЕНА"
         src_line = f"Источник: {source}"
         people = [f"Участник: <@{user_id}>"]
         accent = colors.NEUTRAL
 
-    # Баннер reputation.png первым элементом карточки
-    from services.social.common import BANNER_REPUTATION
-    view = DesignView(timeout=None)
-    view.component(
-        discord.ui.MediaGallery(
-            discord.MediaGalleryItem(media=f"attachment://{BANNER_REPUTATION}")
-        )
-    )
-    view.sep(large=True)
-    view.text(f"> ## {title}")
-    view.sep()
-    view.text(f"> {src_line}")
-    view.sep()
-    view.lines(*people)
-    view.text(f"Начислено: {_amount_str(amount)}")
-    view.sep()
-    view.lines(f"Текущая репутация: {balance}", f"Дата: {date_str}")
-    # accent используется только информационно; контейнер без цветной полосы
-    _ = accent
+    _ = accent  # семантика уже отражена в title карточки
+
+    if source == SRC_MANUAL:
+        title = f"{em('rep')} Репутация получена"
+    elif source == SRC_INVITE:
+        title = f"{em('invite')} Награда за приглашение"
+    elif source == SRC_BOOST:
+        title = f"{em('sparkle')} Награда за поддержку сервера"
+    elif source == SRC_SERVER_TAG:
+        title = f"{em('check')} Награда за тег сервера"
+    elif source == SRC_ADMIN:
+        title = f"{em('settings')} Репутация изменена"
+    else:
+        title = f"{em('rep')} Репутация обновлена"
+
+    card = CardBuilder(title=title)
+    card.text(f"> {src_line}")
+    card.sep()
+    card.lines(*people)
+    card.text(f"Начислено: {_amount_str(amount)}")
+    card.sep()
+    card.lines(f"Текущая репутация: {balance}", f"Дата: {date_str}")
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(card.build())
     return view
 
 
@@ -300,10 +305,8 @@ async def publish_pending(bot: "TournamentBot", limit: int = 20) -> int:
                 continue
 
             view = build_log_view(row, guild_name=channel.guild.name)
-            from services.social.common import BANNER_REPUTATION, banner_file
             message = await channel.send(
                 view=view,
-                file=banner_file(BANNER_REPUTATION),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
             await reputation_store.mark_rep_log_sent(

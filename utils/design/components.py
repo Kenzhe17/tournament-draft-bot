@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import discord
 
-
 # Роли стилей
 STYLE_PRIMARY = discord.ButtonStyle.primary
 STYLE_SECONDARY = discord.ButtonStyle.secondary
@@ -37,6 +36,7 @@ def btn(
     style: str = "secondary",
     custom_id: str | None = None,
     url: str | None = None,
+    emoji: object | None = None,
     disabled: bool = False,
     row: int | None = None,
     **kwargs,
@@ -44,6 +44,7 @@ def btn(
     """Кнопка дизайн-системы.
 
     style: 'primary' | 'secondary' | 'success' | 'danger' | 'link'
+    emoji: unicode-строка или discord.PartialEmoji (см. emojis.emoji_component).
     """
     resolved_style = _STYLE_MAP.get(style, STYLE_SECONDARY)
 
@@ -52,6 +53,7 @@ def btn(
         label=label,
         custom_id=custom_id,
         url=url,
+        emoji=emoji,
         disabled=disabled,
         row=row,
         **kwargs,
@@ -99,6 +101,7 @@ def option(
     value: str,
     *,
     description: str | None = None,
+    emoji: object | None = None,
     default: bool = False,
 ) -> discord.SelectOption:
     """SelectOption."""
@@ -106,5 +109,6 @@ def option(
         label=label,
         value=value,
         description=description,
+        emoji=emoji,
         default=default,
     )

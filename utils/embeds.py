@@ -10,6 +10,7 @@ from models.tournament import FormationMode, RegistrationState, Tournament, Tour
 from storage.bet_store import bet_store
 from storage.player_stats_store import player_stats_store
 from utils.cosmetics import format_player_name, clean_tournament_nickname
+from utils.design import colors as design_colors, rz_em
 
 # Helper функции для визуальных улучшений
 def get_rarity_color(rarity: str) -> discord.Color:
@@ -25,16 +26,16 @@ def get_rarity_color(rarity: str) -> discord.Color:
 
 
 def get_phase_color(phase: TournamentPhase) -> discord.Color:
-    """Получить цвет по фазе турнира."""
+    """Получить цвет по фазе турнира (Social 5.0 competitive tokens)."""
     colors = {
-        TournamentPhase.SETUP: discord.Color.dark_purple(),
-        TournamentPhase.DRAFT: discord.Color.dark_blue(),
-        TournamentPhase.QUALIFIERS: discord.Color.dark_green(),
-        TournamentPhase.SEMIFINALS: discord.Color.dark_orange(),
-        TournamentPhase.FINAL: discord.Color.dark_red(),
-        TournamentPhase.COMPLETE: discord.Color.gold()
+        TournamentPhase.SETUP: discord.Color(design_colors.MIST),
+        TournamentPhase.DRAFT: discord.Color(design_colors.SIGNATURE),
+        TournamentPhase.QUALIFIERS: discord.Color(design_colors.MIST),
+        TournamentPhase.SEMIFINALS: discord.Color(design_colors.SIGNATURE),
+        TournamentPhase.FINAL: discord.Color(design_colors.SIGNATURE),
+        TournamentPhase.COMPLETE: discord.Color(design_colors.CHAMPAGNE),
     }
-    return colors.get(phase, discord.Color.default())
+    return colors.get(phase, discord.Color(design_colors.MIST))
 
 
 def _room_status_suffix(tournament, phase: str, index: int) -> str:
@@ -54,6 +55,100 @@ def _room_status_suffix(tournament, phase: str, index: int) -> str:
     except Exception:
         pass
     return " · Ожидаются данные"
+
+
+def _registered_count(tournament: Tournament) -> int:
+    """Фактическое число зарегистрированных участников."""
+    pool = getattr(tournament, "players_pool", None) or []
+    all_players = getattr(tournament, "all_players", None)
+    if all_players is None:
+        # Тестовые double без property — собираем из кругов напрямую.
+        all_players = set()
+        for circle in range(1, 5):
+            all_players |= set(getattr(tournament, f"circle{circle}", []) or [])
+    return len(set(all_players) | set(pool))
+
+
+def _team_name(tournament: Tournament, team_index: int) -> str:
+    team = tournament.teams[team_index] if team_index < len(tournament.teams) else {}
+    captain = team.get("captain", f"П{team_index + 1}")
+    return tournament.team_names.get(team_index, captain)
+
+
+def _kd_text(kills: int, deaths: int) -> str:
+    """Реальный K/D без выдуманных показателей."""
+    return f"{int(kills or 0)}/{int(deaths or 0)}"
+
+
+def _match_kd_line(tournament: Tournament, match_id: str) -> str:
+    """Компактная строка K/D по уже введённой статистике матча."""
+    stats = tournament.temp_match_stats.get(match_id, {})
+    if not stats:
+        return ""
+    parts = []
+    for name in sorted(stats):
+        stat = stats.get(name) or {}
+        display = _player_display(tournament, name, tournament.guild_id)
+        parts.append(f"{display} {_kd_text(stat.get('kills', 0), stat.get('deaths', 0))}")
+    return " · K/D " + ", ".join(parts) if parts else ""
+
+
+def _team_roster_members(team: dict) -> list[str]:
+    return [
+        team.get(f"circle{c}") for c in range(1, 5)
+        if team.get(f"circle{c}")
+    ]
+
+
+def _match_kd_block(
+    tournament: Tournament,
+    match_id: str,
+    team_a: dict,
+    team_b: dict,
+    name_a: str,
+    name_b: str,
+) -> str:
+    """K/D матча, сгруппированный по командам (компактно для 4×4/32).
+
+    Только реальные kills/deaths из temp_match_stats. Детальная
+    статистика остаётся в существующей приватной навигации.
+    """
+    stats = tournament.temp_match_stats.get(match_id) or {}
+    if not stats:
+        return ""
+    members_a = set(_team_roster_members(team_a))
+    members_b = set(_team_roster_members(team_b))
+
+    def _line(label: str, members: set[str]) -> str:
+        parts = []
+        for name in sorted(members):
+            stat = stats.get(name)
+            if isinstance(stat, dict):
+                parts.append(
+                    f"{name} {_kd_text(stat.get('kills', 0), stat.get('deaths', 0))}"
+                )
+        return f"{label}: " + " · ".join(parts) if parts else ""
+
+    line_a = _line(name_a, members_a)
+    line_b = _line(name_b, members_b)
+    # Статистика вне ростеров команд — отдельной строкой, не теряем.
+    rest = sorted(set(stats) - members_a - members_b)
+    rest_parts = []
+    for name in rest:
+        stat = stats.get(name) or {}
+        rest_parts.append(
+            f"{name} {_kd_text(stat.get('kills', 0), stat.get('deaths', 0))}"
+        )
+    if rest_parts:
+        rest_line = "Прочие: " + " · ".join(rest_parts)
+    else:
+        rest_line = ""
+    lines = [x for x in (line_a, line_b, rest_line) if x]
+    return "\n  " + "\n  ".join(lines) if lines else ""
+
+
+def _winner_mark(name: str) -> str:
+    return f" {rz_em('check')} **{name}**"
 
 
 def create_progress_bar(current: int, total: int, length: int = 10) -> str:
@@ -724,7 +819,9 @@ async def build_setup_embed(
         description = (
             f" **Организатор:** {organizer_mention}\n\n"
             f" **Информация о турнире:**\n"
+            f" Формат: Classic Clash Squad\n"
             f" Размер: {tournament.size.value}\n"
+            f" Регистрация: {_registered_count(tournament)}/{int(tournament.size.value)}\n"
             f" Режим формирования: {formation_text}\n"
             f" Статус регистрации: {status_text}\n"
             f" **Пул игроков:**\n"
@@ -757,7 +854,9 @@ async def build_setup_embed(
         description = (
             f" **Организатор:** {organizer_mention}\n\n"
             f" **Информация о турнире:**\n"
+            f" Формат: Classic Clash Squad\n"
             f" Размер: {tournament.size.value}\n"
+            f" Регистрация: {_registered_count(tournament)}/{int(tournament.size.value)}\n"
             f" Режим формирования: {formation_text}\n"
             f" Статус регистрации: {status_text}\n"
             + "\n\n".join(circle_sections) + "\n\n"
@@ -765,9 +864,9 @@ async def build_setup_embed(
         )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} {tournament.size.value} | {status_text} | {formation_text}",
+        title=f"битва отрядов · регистрация · {status_text.lower()}",
         description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
+        color=get_phase_color(getattr(tournament, "phase", None))
     )
 
     return embed
@@ -833,17 +932,28 @@ async def build_draft_embed(
     if len(available) > 25:
         warning = f"\n\n**Внимание:** В пуле более 25 игроков! Выбор ограничен текущим кругом."
 
+    available_names = [
+        _player_display(tournament, name, guild.id)
+        for name in available[:12]
+    ]
+    available_text = ", ".join(available_names)
+    if len(available) > len(available_names):
+        available_text += f" … (+{len(available) - len(available_names)})"
+    if not available_text:
+        available_text = "нет"
+
     description = (
         f"{replace_emojis(current_line)}\n\n"
+        f"**Доступные игроки:** {available_text}\n\n"
         f" **Выборы по кругам:**\n"
         + "\n\n".join(picks_sections)
         + warning
     )
 
     embed = discord.Embed(
-        title=f"Порядок капитанов | Фаза Драфта",
+        title="битва отрядов · драфт",
         description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
+        color=get_phase_color(tournament.phase)
     )
 
     return embed
@@ -896,24 +1006,23 @@ async def build_qualifiers_embed(
         # Get room info
         # Not added to description anymore - will be added as embed fields later
 
-        # Check if winner is set (only show confirmed winners, not pending)
+        # Подтверждённый победитель этого конкретного матча —
+        # независимо от того, завершена ли вся фаза.
         winner_info = ""
+        match_state = "Ожидается"
         if i < len(tournament.qualifier_winners) and tournament.qualifier_winners[i] is not None:
-            # Only show if confirmed (not pending for next phase)
-            # Check if this match is already completed (moved to next phase)
-            is_completed = False
-            if tournament.phase.value in ["semifinals", "final", "complete"]:
-                # If we're past qualifiers, show confirmed winners
-                is_completed = True
+            winner_idx = tournament.qualifier_winners[i]
+            winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
+            winner_info = f"\n  {_winner_mark(winner_name)}"
+            match_state = "Завершён"
 
-            if is_completed:
-                winner_idx = tournament.qualifier_winners[i]
-                # Use team_names to get the custom team name
-                winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
-                winner_info = f"\n  **Победитель:** {winner_name}"
-
+        kd_block = _match_kd_block(
+            tournament, f"{tournament.id}_qualifier_{i}",
+            team_a_data, team_b_data, name_a, name_b,
+        )
         matches_section.append(
-            f" **Отбор #{i + 1}:**  **{name_a}:** vs  **{name_b}:** {winner_info}"
+            f" **Отбор #{i + 1}:** **{name_a}** vs **{name_b}** "
+            f"`{match_state}`{winner_info}{kd_block}"
             f"{_room_status_suffix(tournament, 'qualifier', i)}"
         )
 
@@ -931,9 +1040,9 @@ async def build_qualifiers_embed(
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ТУРНИРНАЯ СЕТКА — ОТБОР",
+        title="битва отрядов · отбор",
         description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
+        color=get_phase_color(tournament.phase)
     )
 
     if footer:
@@ -999,22 +1108,30 @@ async def build_semifinals_embed(
         # Get room info
         # Not added to description anymore - will be added as embed fields later
 
-        # Check if winner is set (only show confirmed winners, not pending)
+        # Статус конкретного матча: подтверждённый победитель,
+        # pending-подтверждение или ожидание — независимо от
+        # состояния соседних матчей фазы.
         winner_info = ""
+        match_state = "Ожидается"
+        pend = getattr(tournament, "semifinal_pending_winners", [])
         if i < len(tournament.semifinal_winners) and tournament.semifinal_winners[i] is not None:
-            # Only show if confirmed (moved to final or complete)
-            is_completed = False
-            if tournament.phase.value in ["final", "complete"]:
-                is_completed = True
+            winner_idx = tournament.semifinal_winners[i]
+            winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
+            winner_info = f"\n  {_winner_mark(winner_name)}"
+            match_state = "Завершён"
+        elif i < len(pend) and pend[i] is not None:
+            pend_idx = pend[i]
+            pend_name = tournament.team_names.get(pend_idx, f"Team {pend_idx + 1}")
+            winner_info = f"\n  ⏳ {pend_name} — ожидает подтверждения"
+            match_state = "Подтверждение"
 
-            if is_completed:
-                winner_idx = tournament.semifinal_winners[i]
-                # Use team_names to get the custom team name
-                winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
-                winner_info = f"\n  **Победитель:** {winner_name}"
-
+        kd_block = _match_kd_block(
+            tournament, f"{tournament.id}_semifinal_{i}",
+            team_a_data, team_b_data, name_a, name_b,
+        )
         matches_section.append(
-            f" **Игра #{i + 1}:** {name_a} vs {name_b}{winner_info}"
+            f" **Полуфинал #{i + 1}:** **{name_a}** vs **{name_b}** "
+            f"`{match_state}`{winner_info}{kd_block}"
             f"{_room_status_suffix(tournament, 'semifinal', i)}"
         )
 
@@ -1032,9 +1149,9 @@ async def build_semifinals_embed(
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ТУРНИРНАЯ СЕТКА — ПОЛУФИНАЛ",
+        title="битва отрядов · полуфинал",
         description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
+        color=get_phase_color(tournament.phase)
     )
 
     if footer:
@@ -1103,11 +1220,16 @@ async def build_final_embed(
 
     # Check if winner is set (only show confirmed winner when tournament is complete)
     winner_info = ""
+    match_state = "Ожидается"
     if tournament.winner_team_index is not None and tournament.phase.value == "complete":
         winner_idx = tournament.winner_team_index
         # Use team_names to get the custom team name
         winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
-        winner_info = f"\n  **Победитель:** {winner_name}"
+        winner_info = f"\n  {_winner_mark(winner_name)}"
+        match_state = "Завершён"
+    elif getattr(tournament, "final_pending_winner", None) is not None:
+        winner_info = "\n  ⏳ Победитель ожидает подтверждения"
+        match_state = "Подтверждение"
 
     # Build footer
     footer = ""
@@ -1116,18 +1238,22 @@ async def build_final_embed(
     elif tournament.betting_phase == "final":
         footer = "СТАВКИ ЗАКРЫТЫ"
 
+    kd_block = _match_kd_block(
+        tournament, f"{tournament.id}_final_0",
+        team_a_data, team_b_data, name_a, name_b,
+    )
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
-        f" **Главная битва:**\n"
-        f" **Финал:** {name_a} vs {name_b}{winner_info}"
-        f"{_room_status_suffix(tournament, 'final', 0)}\n\n\n\n"
+        f" **Финал:** **{name_a}** vs **{name_b}** "
+        f"`{match_state}`{winner_info}{kd_block}"
+        f"{_room_status_suffix(tournament, 'final', 0)}\n\n"
         f" **Участники команд:**\n"
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ТУРНИРНАЯ СЕТКА — ФИНАЛ",
+        title="битва отрядов · финал",
         description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
+        color=get_phase_color(tournament.phase)
     )
 
     if footer:
@@ -1172,9 +1298,9 @@ async def build_winner_embed(
     idx = tournament.winner_team_index
     if idx is None:
         return discord.Embed(
-            title=f" {replace_emojis('winner')} ПОБЕДИТЕЛЬ ТУРНИРА",
-            description="Победитель не определен",
-            color=discord.Color.from_rgb(69, 69, 69)
+            title="битва отрядов · победитель",
+            description="Победитель не определён",
+            color=discord.Color(design_colors.CHAMPAGNE)
         )
 
     # Get winning team captain name and full roster
@@ -1323,30 +1449,29 @@ async def build_winner_embed(
         if players:
             team_list += f" **{team_name}:** {', '.join(players)}\n"
 
-    # Calculate display values for stats
-    best_kd_display = f"{best_kd:.2f}" if best_kd > 0 else "0.00"
-    best_avg_display = f"{best_avg:.1f}" if best_avg > 0 else "0.0"
-    best_kills_display = str(best_kills) if best_kills > 0 else "0"
-    max_payout_display = f"{max_payout:,}" if max_payout > 0 else "0"
+    total_kills = sum(player_total_kills.values())
+    total_deaths = sum(player_total_deaths.values())
+    best_kd_display = _kd_text(
+        player_total_kills.get(best_kd_player, 0),
+        player_total_deaths.get(best_kd_player, 0),
+    ) if best_kd_player else "—"
 
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
-        f" **Победитель:**\n"
-        f" **{winner_team_name}** — {replace_emojis('winner')}  {roster_str}\n\n\n"
-        f" **Список команд:**\n"
-        f"{team_list}\n"
-        f" **Статистика турнира:**\n"
-        f" **Best K/D:** {best_kd_player if best_kd_player else 'Нет данных'} ({best_kd_display})\n"
-        f" **Best AVG:** {best_avg_player if best_avg_player else 'Нет данных'} ({best_avg_display})\n"
-        f" **Max Kills:** {best_kills_player if best_kills_player else 'Нет данных'} ({best_kills_display})\n"
-        f" **Лудик:** {max_payout_player if max_payout_player else 'Нет данных'} ({max_payout_display} {get_emoji('money') if max_payout > 0 else ''})\n\n"
+        f" **Победитель:** **{winner_team_name}** {rz_em('crown')}\n"
+        f" **Капитан:** {captain_name}\n"
+        f" **Состав:** {roster_str}\n\n"
+        f" **Команды:**\n{team_list}\n"
+        f" **Итоги:** матчей с K/D — {total_matches}; "
+        f"K/D турнира — {_kd_text(total_kills, total_deaths)}\n"
+        f" **Best K/D:** {best_kd_player or 'Нет данных'} ({best_kd_display})\n\n"
         f"Поздравляем победителей! Спасибо всем за участие"
     )
 
     embed = discord.Embed(
-        title=f" {replace_emojis('winner')} ПОБЕДИТЕЛЬ ТУРНИРА",
+        title="битва отрядов · победитель",
         description=description,
-        color=discord.Color.from_rgb(69, 69, 69)
+        color=discord.Color(design_colors.CHAMPAGNE)
     )
 
 

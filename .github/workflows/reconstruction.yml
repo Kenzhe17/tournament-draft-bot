@@ -108,7 +108,8 @@ jobs:
               from discord.ext import commands
 
               import bot  # noqa: F401 — модуль бота без исключений
-              import cogs.mod  # noqa: F401
+              # cogs.mod удалён в SESSION 10 (moderation system);
+              # moderation_store сохранён для voice_control.
               import cogs.voice_control as vc_cog
               import services.voice_control as vc
               from storage import moderation_store as modstore

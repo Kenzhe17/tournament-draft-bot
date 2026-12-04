@@ -23,6 +23,20 @@ CASES_FILE = DATA_DIR / "cases.json"
 CASE_HISTORY_FILE = DATA_DIR / "case_history.json"
 
 
+class ItemGrantUncertain(Exception):
+    """Исход записи предмета-награды в инвентарь НЕИЗВЕСТЕН.
+
+    atomic write мог закоммититься, а ответ потеряться — нельзя
+    ни сообщать успех, ни делать refund. Операция кейса остаётся
+    charged и разрешается recover_pending по case_reward
+    (идемпотентная довыдача проверит фактическое владение).
+    """
+
+    def __init__(self, item_id: str):
+        super().__init__(f"item grant uncertain: {item_id}")
+        self.item_id = item_id
+
+
 class CaseStore:
     """Хранилище кейсов."""
 
@@ -240,7 +254,6 @@ class CaseStore:
             drop_type = "nothing"
 
         # Обработать результат
-        pet_bonus_info = {"golden_fox_bonus": 0, "golden_fox_name": None, "mimic_bonus": 0, "mimic_name": None}
 
         async def _persist_reward(desc: dict) -> None:
             """Зафиксировать выбранную награду ДО её выдачи."""
@@ -266,56 +279,9 @@ class CaseStore:
         elif drop_type.startswith("coins_"):
             coins_amount = int(drop_type.split("_")[1])
 
-            # Применить бонус питомца к монетам (Золотая лапа)
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, user_id)
-
-                if pet:
-                    # Списать энергию за использование способности
-                    energy_consumed = await pet_store.consume_energy_for_ability(guild_id, user_id, "case_open")
-
-                    if energy_consumed:
-                        from storage.pet_store import pet_catalog
-                        pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                        if pet_def:  # Способности открыты с 1 возраста
-                            ability = pet_def["abilities"][1]
-                            if ability["name"] == "Золотая лапа":
-                                bonus_percent = ability.get("max_val", 0)
-                                bonus_coins = int(coins_amount * (bonus_percent / 100))
-                                coins_amount += bonus_coins
-                                pet_bonus_info["golden_fox_bonus"] = bonus_percent
-                                pet_bonus_info["golden_fox_name"] = pet.pet_name
-            except Exception as e:
-                logger.error(f"Error applying pet bonus to case: {e}")
-
-            # Применить Секретный тайник (Мимик-собиратель) - только к монетам
-            # Работает только если энергии достаточно
-            try:
-                from storage.pet_store import pet_store
-                pet = await pet_store.get_user_pet(guild_id, user_id)
-
-                if pet and pet.energy >= 30:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def and pet_def["id"] == "mimic_collector":
-                        ability_mimic = pet_def["abilities"][1]
-                        if ability_mimic["name"] == "Секретный тайник":
-                            mimic_chance = ability_mimic.get("max_val", 0)
-                            if random.random() < (mimic_chance / 100):
-                                bonus_range = random.uniform(0.25, 0.5)
-                                extra_coins = int(coins_amount * bonus_range)
-                                coins_amount += extra_coins
-                                pet_bonus_info["mimic_bonus"] = extra_coins
-                                pet_bonus_info["mimic_name"] = pet.pet_name
-            except Exception as e:
-                logger.error(f"Error applying mimic bonus to case: {e}")
-
             await _persist_reward({"kind": "coins", "amount": coins_amount, "gkey": grant_key or ""})
             await _grant_coins(coins_amount)
-            result = {"type": "coins", "value": coins_amount, "rarity": "common", "pet_bonus": pet_bonus_info}
+            result = {"type": "coins", "value": coins_amount, "rarity": "common"}
         elif drop_type.startswith("item_"):
             # Выбрать случайный предмет по редкости
             rarity_str = drop_type.replace("item_", "")
@@ -332,13 +298,14 @@ class CaseStore:
                     from storage.shop_items import initialize_shop_items
                     initialize_shop_items()
 
-                items = shop_store.get_items_by_rarity(rarity)
+                from services.collection_policy import filter_allowed
+                items = filter_allowed(shop_store.get_items_by_rarity(rarity))
                 # Fallback to coins if no items of this rarity
                 if not items:
                     fallback_coins = case.price // 2
                     await _persist_reward({"kind": "coins", "amount": fallback_coins, "key_suffix": ":fb", "gkey": (grant_key or "") + ":fb"})
                     await _grant_coins(fallback_coins, ":fb")
-                    result = {"type": "coins", "value": fallback_coins, "rarity": "common", "pet_bonus": pet_bonus_info}
+                    result = {"type": "coins", "value": fallback_coins, "rarity": "common"}
                 else:
                     item = random.choice(items)
                     # Проверить есть ли уже этот предмет в инвентаре
@@ -349,52 +316,42 @@ class CaseStore:
                         # Предмет уже есть - выдать полную стоимость
                         await _persist_reward({"kind": "coins", "amount": item.price, "key_suffix": ":dup", "gkey": (grant_key or "") + ":dup"})
                         await _grant_coins(item.price, ":dup")
-                        result = {"type": "coins", "value": item.price, "rarity": "common", "pet_bonus": pet_bonus_info}
+                        result = {"type": "coins", "value": item.price, "rarity": "common"}
                     else:
-                        # Добавить в инвентарь
+                        # Добавить в инвентарь — tri-state outcome:
+                        # committed — предмет на диске; unknown —
+                        # запись МОГЛА закоммититься (нельзя ни
+                        # сообщать успех, ни возвращать деньги —
+                        # recovery доведёт по case_reward); иное —
+                        # запись доказанно не выполнена → ошибка
+                        # кейса → безопасный refund.
                         await _persist_reward({"kind": "item", "item_id": item.id})
                         from models.shop_item import PlayerCosmetic
+                        from storage.shop_store import (
+                            WRITE_COMMITTED, WRITE_UNKNOWN,
+                        )
                         cosmetic = PlayerCosmetic(
                             guild_id=guild_id,
                             user_id=user_id,
                             item_id=item.id,
                             equipped=False
                         )
-                        inventory_store.add_cosmetic(cosmetic)
-                        result = {"type": "item", "value": item.name, "rarity": item.rarity.value, "item_id": item.id, "pet_bonus": pet_bonus_info}
+                        res = inventory_store.add_cosmetic(cosmetic)
+                        if res == WRITE_UNKNOWN:
+                            raise ItemGrantUncertain(item.id)
+                        if res != WRITE_COMMITTED:
+                            raise RuntimeError(
+                                "inventory write not committed"
+                            )
+                        result = {"type": "item", "value": item.name, "rarity": item.rarity.value, "item_id": item.id}
             else:
-                result = {"type": "nothing", "value": "Ничего", "rarity": "common", "pet_bonus": pet_bonus_info}
+                result = {"type": "nothing", "value": "Ничего", "rarity": "common"}
         else:
             await _persist_reward({"kind": "nothing"})
-            result = {"type": "nothing", "value": "Ничего", "rarity": "common", "pet_bonus": pet_bonus_info}
+            result = {"type": "nothing", "value": "Ничего", "rarity": "common"}
 
         # Записать в историю
         self._add_to_history(guild_id, user_id, case_id, result)
-
-        # Проверить дополнительную награду от питомца (Секретный тайник)
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(guild_id, user_id)
-            
-            if pet and pet.fullness > 0:
-                from storage.pet_store import pet_catalog
-                pet_def = pet_catalog.get_pet(pet.pet_type.value)
-                
-                if pet_def:  # Способности открыты с 1 возраста
-                    ability = pet_def["abilities"][1]
-                    if ability["name"] == "Секретный тайник":
-                        bonus_chance = ability.get("max_val", 0)
-
-                        if random.random() < (bonus_chance / 100):
-                            # Дополнительная награда: 25-50% от базовой
-                            if result["type"] == "coins":
-                                base_value = result["value"]
-                                extra_percent = random.uniform(0.25, 0.50)
-                                extra_value = int(base_value * extra_percent)
-                                await user_balance_store.add_balance(guild_id, user_id, extra_value)
-                                result["extra_reward"] = extra_value
-        except Exception as e:
-            logger.error(f"Error applying pet extra reward: {e}")
 
         return result
 

@@ -234,6 +234,11 @@ CREATE TABLE IF NOT EXISTS ult2_audit (
 );
 CREATE INDEX IF NOT EXISTS idx_ult2_audit_tournament
     ON ult2_audit (tournament_id, id);
+
+-- Repair-intent основной карточки (Single Message Lifecycle):
+-- резервируется до Discord send, cleared после CAS commit.
+ALTER TABLE ult2_tournaments
+    ADD COLUMN IF NOT EXISTS repair_state JSONB;
 """
 
 ELO_SCHEMA = """

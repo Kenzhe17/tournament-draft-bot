@@ -77,6 +77,8 @@ class FakeConn:
             raise RuntimeError(f"injected failure: {marker}")
         s = " ".join(sql.split())
 
+        if "pg_advisory_xact_lock" in s:
+            return "OK"  # advisory lock — no-op в fake
         if "INSERT INTO user_balance" in s and "LEAST" in s:
             # Кредит от bet settlement: (g, u, payout, MAX_BALANCE)
             g, u, payout, mx = params

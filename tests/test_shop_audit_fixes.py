@@ -377,8 +377,6 @@ async def test_sync_reseeds_missing_defaults_keeps_hidden(
         i.id: i for i in catalog_env["shop"].get_all_items_raw()
     }
     # Дефолтный отсутствовавший товар восстановлен
-    assert "frame_ember" in all_items
-    assert "bundle_shadow" in all_items
     assert "tag_shadow" in all_items
     # Скрытый остался скрытым
     assert all_items["tag_pro"].is_active is False
@@ -387,7 +385,6 @@ async def test_sync_reseeds_missing_defaults_keeps_hidden(
     # В активный каталог скрытый не попадает
     active_ids = {i.id for i in catalog_env["shop"].get_all_items()}
     assert "tag_pro" not in active_ids
-    assert "frame_ember" in active_ids
 
 
 @pytest.mark.asyncio
@@ -557,59 +554,6 @@ async def test_credit_sale_once_idempotent(pg_pool, catalog_env):
     assert n == 1
 
 
-# ===================================================== P1: wardrobe recovery
-
-
-@pytest.mark.asyncio
-async def test_wardrobe_op_recovery(pg_pool, catalog_env):
-    """kind='wardrobe': charged-операция после рестарта —
-    предмет в гардеробе → done; иначе refund обеих валют."""
-    from services import shop_purchase_service as svc
-    from storage.shop_purchase_ops_store import purchase_ops_store
-    from storage.user_balance_store import user_balance_store
-    from storage.wardrobe_store import wardrobe_store
-    from storage.rep_balance_store import rep_balance_store
-
-    # Подготовить баланс
-    async with pg_pool.acquire() as conn:
-        await conn.execute(
-            "INSERT INTO user_balance (guild_id,user_id,balance) "
-            "VALUES ($1,$2,5000) ON CONFLICT DO NOTHING", G, U)
-        await conn.execute(
-            "INSERT INTO player_stats (guild_id,user_id,reputation) "
-            "VALUES ($1,$2,50) ON CONFLICT DO NOTHING", G, U)
-
-    # Операция 1: предмет НЕ в гардеробе → refund
-    op1 = purchase_ops_store.new_op_id()
-    await purchase_ops_store.create(
-        op1, G, U, "wardrobe", "1001", 1200,
-        payload={"ff_item": "1001"}, rep_amount=1,
-    )
-    await purchase_ops_store.charge(op1, G, U, 1200, rep_amount=1)
-    # Имитируем состояние после crash: списано, гардероб пуст
-    status = await svc._recover_wardrobe_op(
-        await purchase_ops_store.get(op1)
-    )
-    assert status == "refunded"
-    op = await purchase_ops_store.get(op1)
-    assert op["status"] == "refunded"
-
-    # Операция 2: предмет УЖЕ в гардеробе → done без выдачи
-    wardrobe_store._data[f"{G}:{U}"] = {"1002": {"equipped": False}}
-    op2 = purchase_ops_store.new_op_id()
-    await purchase_ops_store.create(
-        op2, G, U, "wardrobe", "1002", 800,
-        payload={"ff_item": "1002"}, rep_amount=1,
-    )
-    await purchase_ops_store.charge(op2, G, U, 800, rep_amount=1)
-    status = await svc._recover_wardrobe_op(
-        await purchase_ops_store.get(op2)
-    )
-    assert status == "done"
-    op = await purchase_ops_store.get(op2)
-    assert op["status"] == "done"
-
-
 # ===================================== P0: guild-scope владельца
 
 
@@ -627,47 +571,6 @@ def test_owner_guild_scope(monkeypatch):
     assert v2._is_admin(owner, None) is False
     assert v2._is_admin_uid(OWNER, 777) is True
     assert v2._is_admin_uid(OWNER, 888) is False
-
-
-# ============================ P1: moderation actions из панели
-
-
-def test_moderation_actions_registered():
-    """Кнопки панели Moderation больше не 400: handlers
-    зарегистрированы."""
-    from services import admin_actions
-    allowed = admin_actions.allowed_actions()
-    assert "moderation.case_status" in allowed
-    assert "moderation.report_action" in allowed
-
-
-@pytest.mark.asyncio
-async def test_moderation_case_status_validation():
-    """case_status: невалидный статус/отсутствие guild → ошибка,
-    терминальный переход не из нетерминального → ok=False."""
-    from services import admin_actions
-
-    with pytest.raises(ValueError):
-        await admin_actions._h_mod_case_status(
-            1, {"case_id": 5, "status": "active"}, 1)
-    with pytest.raises(ValueError):
-        await admin_actions._h_mod_case_status(
-            0, {"case_id": 5, "status": "completed"}, 1)
-    with pytest.raises(ValueError):
-        await admin_actions._h_mod_case_status(
-            1, {"case_id": 0, "status": "revoked"}, 1)
-
-
-@pytest.mark.asyncio
-async def test_moderation_report_action_validation():
-    from services import admin_actions
-
-    with pytest.raises(ValueError):
-        await admin_actions._h_mod_report_action(
-            1, {"report_id": 5, "action": "nuke"}, 1)
-    with pytest.raises(ValueError):
-        await admin_actions._h_mod_report_action(
-            0, {"report_id": 5, "action": "claim"}, 1)
 
 
 # ==================== P0: изоляция guild в Control Center API

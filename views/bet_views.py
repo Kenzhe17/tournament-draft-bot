@@ -155,7 +155,9 @@ class TeamSelectView(View):
             self.match_index,
             self.name_a,  # Team name, not index
             self.name_a,
-            self.name_b
+            self.name_b,
+            channel_id=self.channel_id,
+            user_id=interaction.user.id,
         )
         await interaction.response.send_modal(modal)
 
@@ -178,7 +180,9 @@ class TeamSelectView(View):
             self.match_index,
             self.name_b,  # Team name, not index
             self.name_a,
-            self.name_b
+            self.name_b,
+            channel_id=self.channel_id,
+            user_id=interaction.user.id,
         )
         await interaction.response.send_modal(modal)
 
@@ -294,6 +298,21 @@ class ToggleBettingButton(Button):
             tournament.betting_open = not tournament.betting_open
             status = "открыты" if tournament.betting_open else "закрыты"
             store.set(tournament)
+
+            # Durable lifecycle: закрытие/переоткрытие рынка
+            # видно place_bet_atomic внутри защищённой tx.
+            try:
+                from services import bet_ops
+                await bet_ops.set_market_state(
+                    guild_id=self.guild_id,
+                    tournament_id=str(tournament.id),
+                    state="open" if tournament.betting_open
+                    else "closed",
+                    reason="toggle_betting")
+            except Exception:
+                import logging
+                logging.warning(
+                    "bet_market_state update failed", exc_info=True)
 
             await interaction.response.send_message(
                 replace_emojis("Ставки {status}."),

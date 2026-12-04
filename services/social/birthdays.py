@@ -1,18 +1,24 @@
-"""V2-карточка /birthdays: баннер + именинники сегодня и ближайшие."""
+"""Social 3.0 — /birthdays: компактный список именинников.
+
+Без баннеров и года рождения: только день/месяц и сколько дней
+осталось. Участник, покинувший сервер, не показывается
+(фильтрация — в views.birthdays_view.collect_entries).
+"""
 
 from __future__ import annotations
 
-import discord
 from discord.utils import escape_mentions
 
-from services.social.common import (
-    BANNER_BIRTHDAYS, banner_file, social_view,
-)
+from services.social.cards import em
+from utils.design.containers import CardBuilder
 
 _MONTHS = (
     "января", "февраля", "марта", "апреля", "мая", "июня",
     "июля", "августа", "сентября", "октября", "ноября", "декабря",
 )
+
+_TODAY_LIMIT = 5
+_UPCOMING_LIMIT = 5
 
 
 def _display_name(entry: dict) -> str:
@@ -39,43 +45,45 @@ def _birthday_label(birthday: str, days: int) -> str:
         return birthday
 
 
-def build_birthdays_view(entries: list[dict]) -> discord.ui.LayoutView:
+def build_birthdays_view(entries: list[dict]):
     """Собрать V2-view списка дней рождения.
 
     entries — результат collect_entries() (отсортирован по days).
     """
-    view = social_view(BANNER_BIRTHDAYS, timeout=None)
-    view.text("**Дни рождения участников**\nБлижайшие праздники сообщества r!z3")
-    view.sep()
+    import discord
+
+    card = CardBuilder(title=f"{em('cake')} Дни рождения")
+    card.text("Ближайшие праздники сообщества r!z3.")
+    card.sep()
 
     if not entries:
-        view.text("Пока нет сохранённых дней рождения.")
-        view.sep()
-        view.text("*Установить дату можно через `/player set birthday`.*")
+        card.text("Пока нет сохранённых дней рождения.")
+        card.sep()
+        card.text("*Установить дату можно через `/player set birthday`.*")
+        view = discord.ui.LayoutView(timeout=None)
+        view.add_item(card.build())
         return view
 
-    today_entries = [e for e in entries if e["days"] == 0][:5]
-    upcoming = [e for e in entries if e["days"] > 0][:5]
+    today_entries = [e for e in entries if e["days"] == 0][:_TODAY_LIMIT]
+    upcoming = [e for e in entries if e["days"] > 0][:_UPCOMING_LIMIT]
 
     if today_entries:
-        view.text("**СЕГОДНЯ**")
+        card.text("**Сегодня**")
         for e in today_entries:
-            view.text(
+            card.text(
                 f"{_display_name(e)} — {_birthday_label(e['birthday'], e['days'])}"
             )
-        view.sep()
+        card.sep()
 
     if upcoming:
-        view.text("**БЛИЖАЙШИЕ**")
+        card.text("**Ближайшие**")
         for e in upcoming:
-            view.text(
+            card.text(
                 f"{_display_name(e)} — {_birthday_label(e['birthday'], e['days'])}"
             )
-        view.sep()
+        card.sep()
 
-    view.text("*Не забудь поздравить именинников!*")
+    card.text("*Не забудь поздравить именинников!*")
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(card.build())
     return view
-
-
-def birthdays_file() -> discord.File:
-    return banner_file(BANNER_BIRTHDAYS)

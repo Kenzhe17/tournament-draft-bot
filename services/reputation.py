@@ -70,6 +70,36 @@ async def give_manual_rep(
     )
 
 
+async def manual_rep_availability(
+    guild_id: int,
+    giver_id: int,
+    store: ReputationStore | None = None,
+) -> dict[str, Any]:
+    """Актуальный cooldown выдачи /rep для UI (read-only).
+
+    Формула не меняется — то же окно, что проверяет
+    ``try_give_manual_rep`` (rep_giver_state.last_rep_at +
+    reputation.manual_cooldown_hours).
+    """
+    store = store or reputation_store
+    row = await store.get_giver_state(guild_id, giver_id)
+    last = (row or {}).get("last_rep_at")
+    if last is not None and last.tzinfo is None:
+        last = last.replace(tzinfo=timezone.utc)
+    cooldown = timedelta(
+        hours=_setting_int("reputation.manual_cooldown_hours", REP_MANUAL_COOLDOWN_HOURS)
+    )
+    available_at = (last + cooldown) if last is not None else None
+    now = _now()
+    on_cd = available_at is not None and now < available_at
+    return {
+        "on_cooldown": on_cd,
+        "next_available_at": available_at,
+        "cooldown_seconds": max(0, int((available_at - now).total_seconds()))
+        if on_cd else 0,
+    }
+
+
 def format_cooldown(seconds: int) -> str:
     """Человекочитаемый остаток cooldown: '13 часов 42 минуты'."""
     seconds = max(0, int(seconds))

@@ -24,16 +24,16 @@ router = APIRouter(prefix="/api/shop", tags=["shop"])
 
 MANAGE = rbac.PERM_SETTINGS_MANAGE
 
-# Категории — фактическая модель SHOP 2.0 (shop_items.category).
-# pets/cases — не товары каталога (свои подсистемы), access —
-# не существует в модели.
+# Категории — фактическая модель SHOP 2.0 (shop_items.category)
+# после Global Refactoring 5.0. Удалённые владельцем категории
+# (frames, color_roles, bundles, pets, wardrobe, eggs) отклоняются
+# _validate — совпадает с services.collection_policy.
 CATEGORIES = {
-    "icons", "tags", "frames", "bundles", "color_roles",
-    "services", "roles",
+    "icons", "tags", "services", "roles", "bundles",
 }
 RARITIES = {"basic", "premium", "elite", "special"}
 ITEM_TYPES = {"cosmetic", "role", "service"}
-COSMETIC_TYPES = {"color", "icon", "tag", "frame"}
+COSMETIC_TYPES = {"color", "icon", "tag", "frame"}  # legacy enum values
 
 
 class ItemBody(BaseModel):
@@ -65,6 +65,32 @@ def _validate(body: ItemBody) -> None:
         raise HTTPException(422, f"unknown item_type: {body.item_type}")
     if body.cosmetic_type not in COSMETIC_TYPES:
         raise HTTPException(422, f"unknown cosmetic_type: {body.cosmetic_type}")
+    # Collection policy: удалённые типы/категории нельзя создать
+    # или вернуть в оборот через Control Center.
+    from services.collection_policy import (
+        ALLOWED_CATEGORIES, ALLOWED_COSMETIC_TYPES,
+        ALLOWED_ITEM_TYPES, item_allowed,
+    )
+    if body.category not in ALLOWED_CATEGORIES:
+        raise HTTPException(
+            422, f"category removed from catalog: {body.category}")
+    if body.item_type not in ALLOWED_ITEM_TYPES:
+        raise HTTPException(
+            422, f"item_type removed from catalog: {body.item_type}")
+    if (
+        body.item_type == "cosmetic"
+        and body.cosmetic_type not in ALLOWED_COSMETIC_TYPES
+    ):
+        raise HTTPException(
+            422,
+            f"cosmetic_type removed from catalog: {body.cosmetic_type}")
+    if body.bundle is not None:
+        from storage.shop_store import shop_store
+        for cid in body.bundle:
+            comp = shop_store.get_item(cid)
+            if comp is None or not item_allowed(comp):
+                raise HTTPException(
+                    422, f"bundle component unavailable: {cid}")
     if body.item_type == "role" and not body.role_id:
         raise HTTPException(422, "role items require role_id")
     # Двойная оплата обязательна: платный товар не может иметь

@@ -42,20 +42,6 @@ def _tournament_row(t) -> dict[str, Any]:
     }
 
 
-def _mm_row(s) -> dict[str, Any]:
-    return {
-        "channel_id": s.channel_id,
-        "format": getattr(s.format, "value", str(s.format)),
-        "state": s.state,
-        "players": len(s.players or []),
-        "player_names": list(s.players or [])[:16],
-        "required": getattr(s, "required_players", None),
-        "timer_started": s.timer_started,
-        "tournament_channel_id": s.tournament_channel_id,
-        "match_num": s.match_num,
-    }
-
-
 def _guild_resources(guild) -> dict[str, Any]:
     channels = [
         {"id": str(c.id), "name": getattr(c, "name", ""),
@@ -74,7 +60,6 @@ async def collect_snapshot(bot) -> dict[str, Any]:
     """Собрать read-only снимок состояния бота."""
     from services import vac_service
     from storage.json_store import store as json_store
-    from storage.mm_search_store import mm_search_store
 
     tournaments: dict[str, list[dict[str, Any]]] = {}
     try:
@@ -83,13 +68,6 @@ async def collect_snapshot(bot) -> dict[str, Any]:
                 _tournament_row(t))
     except Exception as exc:  # noqa: BLE001
         log.warning("snapshot: tournaments failed: %s", exc)
-
-    mm: dict[str, list[dict[str, Any]]] = {}
-    try:
-        for s in mm_search_store.all():
-            mm.setdefault(str(s.guild_id), []).append(_mm_row(s))
-    except Exception as exc:  # noqa: BLE001
-        log.warning("snapshot: mm searches failed: %s", exc)
 
     guilds: dict[str, Any] = {}
     for g in getattr(bot, "guilds", []) or []:
@@ -102,7 +80,7 @@ async def collect_snapshot(bot) -> dict[str, Any]:
             log.warning("snapshot: guild %s failed: %s", g.id, exc)
 
     vac_active: dict[str, int] = {}
-    for gid_s in tournaments.keys() | mm.keys():
+    for gid_s in tournaments.keys():
         try:
             rows = await vac_service.list_active_vacs(int(gid_s))
             vac_active[gid_s] = len(rows)
@@ -111,7 +89,8 @@ async def collect_snapshot(bot) -> dict[str, Any]:
 
     return {
         "tournaments": tournaments,
-        "matchmaking": mm,
+        # MM удалён (Refactoring 5.0); ключ сохранён для совместимости API
+        "matchmaking": {},
         "vac_active_count": vac_active,
         "guilds": guilds,
     }

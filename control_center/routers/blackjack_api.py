@@ -1,4 +1,4 @@
-"""API спорных раздач BLACKJACK 2.0 (Control Center).
+"""API спорных раздач BLACKJACK 3.0 (Control Center).
 
 Диагностика и разрешение delivery_state='disputed' — закрытый
 админ-раздел: просмотр по audit.view, все изменяющие действия

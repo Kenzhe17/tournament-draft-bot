@@ -74,6 +74,9 @@ async def claim_daily_bonus(guild_id: int, user_id: int, *,
 
     pool = await get_pool()
     async with pool.acquire() as conn:
+        # DDL журнала в autocommit до tx — как economy_ops.
+        from storage.economy_ledger import ensure_schema
+        await ensure_schema(conn)
         async with conn.transaction():
             # Сериализация claim'ов одного пользователя МЕЖДУ
             # процессами/репликами: advisory xact-lock живёт до
@@ -151,6 +154,21 @@ async def claim_daily_bonus(guild_id: int, user_id: int, *,
                 """,
                 guild_id, user_id, now, today, streak)
 
+            # Журнал Economy 3.0 — в той же транзакции: кредит и
+            # запись истории неразделимы. Сбой журнала откатывает
+            # и начисление (fail-closed, без «частичного» состояния).
+            from storage.economy_ledger import (
+                ensure_schema, record_tx)
+            await ensure_schema(conn)
+            await record_tx(
+                conn,
+                op_id=f"daily:{guild_id}:{user_id}:"
+                      f"{int(now.timestamp())}",
+                guild_id=guild_id, user_id=user_id,
+                kind="daily", amount=add,
+                meta={"reward": reward, "streak": streak,
+                      "credited": add})
+
             return DailyClaim(
                 granted=True,
                 reward=reward,
@@ -160,3 +178,95 @@ async def claim_daily_bonus(guild_id: int, user_id: int, *,
                 next_available_ts=int(
                     (now + timedelta(hours=COOLDOWN_HOURS)
                      ).timestamp()))
+
+
+@dataclass(frozen=True)
+class DailyStatus:
+    """Read-only статус ежедневной награды для Economy Hub.
+
+    Ничего не изменяет — никаких записей cooldown/баланса.
+    """
+
+    can_claim: bool
+    # Награда, которую пользователь получил бы при claim сейчас
+    # (серия посчитана по тем же правилам, что и claim_daily_bonus).
+    reward: int
+    streak: int          # текущая серия (без +1 за завтрашний claim)
+    next_streak: int     # серия, которая будет записана при claim
+    balance: int         # текущий баланс наличных
+    next_available_ts: int
+    cooldown_remaining: int
+
+
+async def daily_status(
+    guild_id: int,
+    user_id: int,
+    *,
+    now: datetime | None = None,
+) -> DailyStatus:
+    """Статус награды без побочных эффектов (для карточки хаба)."""
+    from storage.db import get_pool
+    from storage.user_balance_store import user_balance_store
+
+    guild_id = int(guild_id)
+    user_id = int(user_id)
+    now = now or datetime.now()
+    today: date = now.date()
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        record = await conn.fetchrow(
+            "SELECT last_claim, last_streak_date, streak "
+            "FROM bonus_cooldowns "
+            "WHERE guild_id = $1 AND user_id = $2",
+            guild_id, user_id)
+
+    balance = await user_balance_store.get_balance(guild_id, user_id)
+
+    streak = int(record["streak"] or 0) if record else 0
+    last_streak_date = (
+        record["last_streak_date"] if record else None)
+    last_claim = record["last_claim"] if record else None
+
+    # Серия, которая будет записана при ближайшем claim —
+    # та же логика, что в claim_daily_bonus.
+    next_streak = 1
+    if record and last_streak_date:
+        if (today - last_streak_date).days == 1:
+            next_streak = streak + 1
+        elif last_claim and last_claim.date() == today:
+            next_streak = streak or 1
+        else:
+            next_streak = 1
+
+    reward = min(
+        _BASE_REWARD + (next_streak - 1) * _STREAK_STEP,
+        _MAX_REWARD)
+
+    if record and last_claim:
+        elapsed = now - last_claim
+        if elapsed < timedelta(hours=COOLDOWN_HOURS):
+            remaining = int(
+                (timedelta(hours=COOLDOWN_HOURS)
+                 - elapsed).total_seconds())
+            return DailyStatus(
+                can_claim=False,
+                reward=reward,
+                streak=streak,
+                next_streak=next_streak,
+                balance=balance,
+                next_available_ts=int(
+                    (last_claim
+                     + timedelta(hours=COOLDOWN_HOURS)
+                     ).timestamp()),
+                cooldown_remaining=max(remaining, 0))
+
+    return DailyStatus(
+        can_claim=True,
+        reward=reward,
+        streak=streak,
+        next_streak=next_streak,
+        balance=balance,
+        next_available_ts=int(
+            (now + timedelta(hours=COOLDOWN_HOURS)).timestamp()),
+        cooldown_remaining=0)

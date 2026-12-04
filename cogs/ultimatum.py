@@ -26,7 +26,7 @@ from utils.permissions import is_org, is_org_check
 from views.ultimatum_view import (
     CID, build_bracket_view, build_matches_panel, build_match_detail,
     build_org_menu, build_registration_view, load_context,
-    post_or_update_bracket, refresh_all_ult_views,
+    post_or_update_bracket, refresh_all_ult_views, refresh_registration,
 )
 
 logger = logging.getLogger(__name__)
@@ -244,8 +244,10 @@ class UltimatumCog(commands.Cog):
         if ctx is None:
             await interaction.response.send_message("Ошибка создания.", ephemeral=True)
             return
-        _, _, _, entrants, invites = ctx
-        view = build_registration_view(t, entrants, invites)
+        _, ent_map, matches, entrants, invites = ctx
+        view = build_registration_view(
+            t, entrants, invites, matches=matches, ent_map=ent_map,
+        )
         msg = await interaction.channel.send(view=view)
         await ultimatum_store.set_message_ids(t.id, message_id=msg.id)
         await ultimatum_store.log(t.id, interaction.user.id, "create")
@@ -1090,15 +1092,9 @@ async def _announce_final(bot: commands.Bot, t: UltTournament) -> None:
                 else f"{e.place_group} места" if e.place_group else "—"
             )
             view.text(f"• {place_txt}: {e.label()} (`{e.wins}:{e.losses}`)")
-        # В канал турнира
-        if t.channel_id:
-            channel = bot.get_channel(t.channel_id)
-            if channel is None:
-                guild = bot.get_guild(t.guild_id)
-                if guild:
-                    channel = await guild.fetch_channel(t.channel_id)
-            if channel:
-                await channel.send(view=view)
+        # Основная карточка остаётся единственным публичным сообщением:
+        # финальный результат редактирует её же, а не создаёт новый embed.
+        await refresh_registration(bot, t)
         # DM организатору
         try:
             org = bot.get_user(t.created_by) or await bot.fetch_user(t.created_by)

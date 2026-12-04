@@ -73,6 +73,20 @@ async def update_game(
             and updates["min_bet"] > updates["max_bet"]):
         raise HTTPException(422, "min_bet > max_bet")
 
+    # Lifecycle policy (SESSION 10): is_active в minigames не может
+    # обходить games_config — sync_games_to_db перезаписывает флаг
+    # при старте. Включение скрытой/удалённой игры — только через
+    # изменение status в storage/games_config.py.
+    if updates.get("is_active") is True:
+        from storage.games_config import get_game_by_id
+        game = get_game_by_id(game_id)
+        if game is None or game.status not in ("ready", "available"):
+            raise HTTPException(
+                422,
+                "game is hidden/removed by lifecycle policy; "
+                "enable via storage/games_config.py status",
+            )
+
     pool = await get_pool()
     sets, args = [], []
     for k, v in updates.items():

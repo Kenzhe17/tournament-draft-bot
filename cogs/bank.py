@@ -1,6 +1,5 @@
 """Модуль банковского сейфа - /bank команды."""
 
-import asyncio
 import logging
 from typing import TYPE_CHECKING
 
@@ -9,6 +8,8 @@ from utils.design import compose
 from discord import app_commands
 from discord.ext import commands
 
+from services import economy_ops
+from services.economy_ops import EconomyError
 from storage.user_balance_store import user_balance_store
 from storage.user_bank_store import user_bank_store
 from storage.player_stats_store import player_stats_store
@@ -18,15 +19,6 @@ if TYPE_CHECKING:
     from bot import TournamentBot
 
 logger = logging.getLogger(__name__)
-
-# User locks for concurrent operations
-_user_locks: dict[int, asyncio.Lock] = {}
-
-def get_user_lock(user_id: int) -> asyncio.Lock:
-    """Get or create a lock for a user."""
-    if user_id not in _user_locks:
-        _user_locks[user_id] = asyncio.Lock()
-    return _user_locks[user_id]
 
 
 def get_bank_limit(level: int) -> int:
@@ -58,10 +50,29 @@ class BankCog(commands.Cog):
     async def bank(
         self,
         interaction: discord.Interaction,
-        action: str,
-        amount: str = None
+        action: str | None = None,
+        amount: str | None = None
     ) -> None:
-        """Команда банка."""
+        """Команда банка.
+
+        Без аргументов — карточка Bank 3.0 (кошелёк/сейф + кнопки
+        «Внести»/«Снять» через modal). Legacy-действия status,
+        deposit, withdraw сохранены.
+        """
+        if action is None:
+            from views.economy_view import _bank_card
+            try:
+                await interaction.response.send_message(
+                    view=await _bank_card(
+                        interaction.guild_id, interaction.user.id),
+                    ephemeral=True)
+            except Exception:
+                logger.exception("bank card failed")
+                await interaction.response.send_message(
+                    "Не удалось загрузить сейф. Попробуйте ещё раз.",
+                    ephemeral=True)
+            return
+
         action = action.lower()
 
         if action == "status":
@@ -76,197 +87,156 @@ class BankCog(commands.Cog):
                 ephemeral=True
             )
 
+    async def _level_and_limit(self, interaction: discord.Interaction):
+        """(level, bank_limit) или None — профиль не найден."""
+        stats = await player_stats_store.get(
+            interaction.guild_id, interaction.user.id)
+        if not stats:
+            return None, None
+        return stats.level, get_bank_limit(stats.level)
+
+    @staticmethod
+    def _parse_amount(raw: str | None) -> int | None | str:
+        """'all' → None, число → int, ошибка → str сообщения."""
+        if raw and raw.lower() == "all":
+            return None
+        if not raw:
+            return "Укажите сумму или 'all'!"
+        try:
+            value = int(raw)
+        except ValueError:
+            return "Неверная сумма!"
+        if value <= 0:
+            return "Сумма должна быть больше нуля!"
+        return value
+
     async def show_status(self, interaction: discord.Interaction) -> None:
         """Показать статус сейфа."""
-        async with get_user_lock(interaction.user.id):
-            user_id = interaction.user.id
-            guild_id = interaction.guild_id
+        user_id = interaction.user.id
+        guild_id = interaction.guild_id
 
-            # Получить статистику игрока для уровня
-            stats = await player_stats_store.get(guild_id, user_id)
-            if not stats:
-                await interaction.response.send_message(
-                    f"Профиль не найден!",
-                    ephemeral=True
-                )
-                return
-
-            level = stats.level
-            cash = await user_balance_store.get_balance(guild_id, user_id)
-            bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-
-            # Рассчитать лимиты
-            bank_limit = get_bank_limit(level)
-            next_limit = get_next_bank_limit(level)
-            next_level_tier = ((level - 1) // 10 + 1) * 10 + 1
-
-            # Диапазон уровней
-            level_tier = ((level - 1) // 10) * 10 + 1
-            level_tier_end = level_tier + 9
-
-            # Процент заполнения
-            fill_percent = (bank / bank_limit * 100) if bank_limit > 0 else 0
-
-            # Build embed
-            embed = discord.Embed(
-                title=f"**БАНКОВСКИЙ СЕЙФ | /bank**",
-                color=3447003  # Синий
+        # Получить статистику игрока для уровня
+        stats = await player_stats_store.get(guild_id, user_id)
+        if not stats:
+            await interaction.response.send_message(
+                f"Профиль не найден!",
+                ephemeral=True
             )
-            embed.set_thumbnail(url="https://cdn.discordapp.com/embed/avatars/0.png")
+            return
 
-            embed.add_field(
-                name=f"  Уровень и Сейф",
-                value=f"• Ваш ранг: **Уровень {level}** *(Диапазон {level_tier}–{level_tier_end} ур.)*\n• Лимит сейфа: **{bank_limit:,}** {get_emoji('money')}\n• Следующий уровень сейфа: **{next_limit:,}** {get_emoji('money')} *(на {next_level_tier} ур.)*",
-                inline=False
-            )
+        level = stats.level
+        cash = await user_balance_store.get_balance(guild_id, user_id)
+        bank = await user_bank_store.get_bank_balance(guild_id, user_id)
 
-            embed.add_field(
-                name=f"  Состояние счетов",
-                value=f"• Наличные: **{cash:,}** {get_emoji('money')} *(уязвимы для /rob)*\n• В сейфе: **{bank:,} / {bank_limit:,}** {get_emoji('money')} ({fill_percent:.0f}%)\n• Защита сейфа: **100% Абсолютная**",
-                inline=False
-            )
+        # Рассчитать лимиты
+        bank_limit = get_bank_limit(level)
+        next_limit = get_next_bank_limit(level)
+        next_level_tier = ((level - 1) // 10 + 1) * 10 + 1
 
-            await interaction.response.send_message( view=compose(embed), ephemeral=True)
+        # Диапазон уровней
+        level_tier = ((level - 1) // 10) * 10 + 1
+        level_tier_end = level_tier + 9
+
+        # Процент заполнения
+        fill_percent = (bank / bank_limit * 100) if bank_limit > 0 else 0
+
+        # Build embed
+        embed = discord.Embed(
+            title=f"**БАНКОВСКИЙ СЕЙФ | /bank**",
+            color=3447003  # Синий
+        )
+        embed.set_thumbnail(url="https://cdn.discordapp.com/embed/avatars/0.png")
+
+        embed.add_field(
+            name=f"  Уровень и Сейф",
+            value=f"• Ваш ранг: **Уровень {level}** *(Диапазон {level_tier}–{level_tier_end} ур.)*\n• Лимит сейфа: **{bank_limit:,}** {get_emoji('money')}\n• Следующий уровень сейфа: **{next_limit:,}** {get_emoji('money')} *(на {next_level_tier} ур.)*",
+            inline=False
+        )
+
+        embed.add_field(
+            name=f"  Состояние счетов",
+            value=f"• Наличные: **{cash:,}** {get_emoji('money')} *(уязвимы для /rob)*\n• В сейфе: **{bank:,} / {bank_limit:,}** {get_emoji('money')} ({fill_percent:.0f}%)\n• Защита сейфа: **100% Абсолютная**",
+            inline=False
+        )
+
+        await interaction.response.send_message( view=compose(embed), ephemeral=True)
 
     async def deposit(self, interaction: discord.Interaction, amount: str) -> None:
-        """Пополнить сейф."""
-        async with get_user_lock(interaction.user.id):
-            user_id = interaction.user.id
-            guild_id = interaction.guild_id
+        """Пополнить сейф — одна атомарная транзакция (Economy 3.0)."""
+        user_id = interaction.user.id
+        guild_id = interaction.guild_id
 
-            # Получить статистику для уровня
-            stats = await player_stats_store.get(guild_id, user_id)
-            if not stats:
-                await interaction.response.send_message(
-                    f"Профиль не найден!",
-                    ephemeral=True
-                )
-                return
-
-            level = stats.level
-            cash = await user_balance_store.get_balance(guild_id, user_id)
-            bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-            bank_limit = get_bank_limit(level)
-
-            # Парсинг суммы
-            if amount and amount.lower() == "all":
-                deposit_amount = cash
-            elif amount:
-                try:
-                    deposit_amount = int(amount)
-                except ValueError:
-                    await interaction.response.send_message(
-                        f"Неверная сумма!",
-                        ephemeral=True
-                    )
-                    return
-            else:
-                await interaction.response.send_message(
-                    f"Укажите сумму или 'all'!",
-                    ephemeral=True
-                )
-                return
-
-            # Проверка наличия средств
-            if cash <= 0:
-                await interaction.response.send_message(
-                    f"**Недостаточно средств:** У вас на руках нет запрошенной суммы наличных!",
-                    ephemeral=True
-                )
-                return
-
-            if deposit_amount > cash:
-                await interaction.response.send_message(
-                    f"**Недостаточно средств:** У вас на руках нет запрошенной суммы наличных!",
-                    ephemeral=True
-                )
-                return
-
-            # Проверка свободного места
-            space_left = bank_limit - bank
-            if space_left <= 0:
-                next_limit = get_next_bank_limit(level)
-                next_level_tier = ((level - 1) // 10 + 1) * 10 + 1
-                await interaction.response.send_message(
-                    f"**Сейф переполнен:** На вашем ранге (**Уровень {level}**) максимальный лимит сейфа — **{bank_limit:,}** {get_emoji('money')}. Повышайте уровень персонажа, чтобы получить доступ к **{next_limit:,}** {get_emoji('money')} на {next_level_tier} уровне!",
-                    ephemeral=True
-                )
-                return
-
-            # Фактический взнос
-            actual_deposit = min(deposit_amount, space_left)
-
-            # Комиссия 5%
-            fee = (actual_deposit * 5 + 99) // 100  # Округление вверх
-            net_amount = actual_deposit - fee
-
-            # Транзакция
-            await user_balance_store.subtract_balance(guild_id, user_id, actual_deposit)
-            await user_bank_store.add_to_bank(guild_id, user_id, net_amount)
-
-            # Новые балансы
-            new_cash = await user_balance_store.get_balance(guild_id, user_id)
-            new_bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-
+        level, bank_limit = await self._level_and_limit(interaction)
+        if level is None:
             await interaction.response.send_message(
-                f"**Сейф пополнен!** Вы внесли **{actual_deposit:,}** {get_emoji('money')}.\n• Комиссия банка (5%): **{fee:,}** {get_emoji('money')}\n• Зачислено в сейф: **{net_amount:,}** {get_emoji('money')}\n• Теперь в сейфе: **{new_bank:,} / {bank_limit:,}** {get_emoji('money')}.",
-                ephemeral=True
-            )
+                "Профиль не найден!", ephemeral=True)
+            return
+
+        parsed = self._parse_amount(amount)
+        if isinstance(parsed, str):
+            await interaction.response.send_message(parsed, ephemeral=True)
+            return
+
+        try:
+            result = await economy_ops.bank_move(
+                guild_id, user_id, "deposit", parsed,
+                bank_limit=bank_limit)
+        except EconomyError as e:
+            await interaction.response.send_message(str(e), ephemeral=True)
+            return
+        except Exception:
+            logger.exception(
+                "bank deposit failed guild=%s user=%s", guild_id, user_id)
+            await interaction.response.send_message(
+                "Операция не выполнена. Попробуйте ещё раз.",
+                ephemeral=True)
+            return
+
+        await interaction.response.send_message(
+            f"**Сейф пополнен!** Вы внесли **{result.moved:,}** {get_emoji('money')}.\n"
+            f"• Комиссия банка (5%): **{result.fee:,}** {get_emoji('money')}\n"
+            f"• Зачислено в сейф: **{result.moved - result.fee:,}** {get_emoji('money')}\n"
+            f"• Теперь в сейфе: **{result.bank:,} / {result.bank_limit:,}** {get_emoji('money')}.",
+            ephemeral=True
+        )
 
     async def withdraw(self, interaction: discord.Interaction, amount: str) -> None:
-        """Снять со сейфа."""
-        async with get_user_lock(interaction.user.id):
-            user_id = interaction.user.id
-            guild_id = interaction.guild_id
+        """Снять со сейфа — одна атомарная транзакция (Economy 3.0)."""
+        user_id = interaction.user.id
+        guild_id = interaction.guild_id
 
-            bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-
-            # Парсинг суммы
-            if amount and amount.lower() == "all":
-                withdraw_amount = bank
-            elif amount:
-                try:
-                    withdraw_amount = int(amount)
-                except ValueError:
-                    await interaction.response.send_message(
-                        f"Неверная сумма!",
-                        ephemeral=True
-                    )
-                    return
-            else:
-                await interaction.response.send_message(
-                    f"Укажите сумму или 'all'!",
-                    ephemeral=True
-                )
-                return
-
-            # Проверка наличия в сейфе
-            if bank <= 0:
-                await interaction.response.send_message(
-                    f"**Недостаточно средств:** В сейфе нет средств для вывода!",
-                    ephemeral=True
-                )
-                return
-
-            if withdraw_amount > bank:
-                await interaction.response.send_message(
-                    f"**Недостаточно средств:** В сейфе нет запрошенной суммы!",
-                    ephemeral=True
-                )
-                return
-
-            # Транзакция (без комиссии)
-            await user_bank_store.subtract_from_bank(guild_id, user_id, withdraw_amount)
-            await user_balance_store.add_balance(guild_id, user_id, withdraw_amount)
-
-            # Новые балансы
-            new_cash = await user_balance_store.get_balance(guild_id, user_id)
-            new_bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-
+        level, bank_limit = await self._level_and_limit(interaction)
+        if level is None:
             await interaction.response.send_message(
-                f"**Вывод выполнен!** Вы перевели **{withdraw_amount:,}** {get_emoji('money')} из сейфа в наличные.\n• На руках: **{new_cash:,}** {get_emoji('money')} *(уязвимы)*\n• В сейфе осталось: **{new_bank:,}** {get_emoji('money')}.",
-                ephemeral=True
-            )
+                "Профиль не найден!", ephemeral=True)
+            return
+
+        parsed = self._parse_amount(amount)
+        if isinstance(parsed, str):
+            await interaction.response.send_message(parsed, ephemeral=True)
+            return
+
+        try:
+            result = await economy_ops.bank_move(
+                guild_id, user_id, "withdraw", parsed,
+                bank_limit=bank_limit)
+        except EconomyError as e:
+            await interaction.response.send_message(str(e), ephemeral=True)
+            return
+        except Exception:
+            logger.exception(
+                "bank withdraw failed guild=%s user=%s", guild_id, user_id)
+            await interaction.response.send_message(
+                "Операция не выполнена. Попробуйте ещё раз.",
+                ephemeral=True)
+            return
+
+        await interaction.response.send_message(
+            f"**Вывод выполнен!** Вы перевели **{result.moved:,}** {get_emoji('money')} из сейфа в наличные.\n"
+            f"• На руках: **{result.cash:,}** {get_emoji('money')} *(уязвимы)*\n"
+            f"• В сейфе осталось: **{result.bank:,}** {get_emoji('money')}.",
+            ephemeral=True
+        )
 
 
 async def setup(bot: commands.Bot) -> None:

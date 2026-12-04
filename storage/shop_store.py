@@ -1,6 +1,8 @@
 """Storage для системы магазина и косметики."""
 
 import json
+import logging
+import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,6 +15,37 @@ from config import DATA_DIR  # noqa: E402 — единый путь из config
 from storage.json_atomic import atomic_write_json
 SHOP_FILE = DATA_DIR / "shop_items.json"
 INVENTORY_FILE = DATA_DIR / "player_inventory.json"
+
+logger = logging.getLogger(__name__)
+
+
+# Исходы durable-мутации инвентаря (tri-state).
+#
+# committed       — запись подтверждена на диске;
+# not_committed   — запись ДОКАЗАННО не выполнена (pre-replace
+#                   сбой либо файл проверенно содержит старое
+#                   состояние) — безопасно повторять/возвращать;
+# unknown         — исход НЕОДНОЗНАЧЕН: os.replace мог выполниться,
+#                   а последующий шаг упасть. Вызывающий код обязан
+#                   перечитать authoritative durable state под
+#                   блокировкой и проверить provenance — до этого
+#                   возврат денег/предметов запрещён.
+WRITE_COMMITTED = "committed"
+WRITE_NOT_COMMITTED = "not_committed"
+WRITE_UNKNOWN = "unknown"
+
+
+class WriteOutcome(str):
+    """Исход durable-мутации инвентаря.
+
+    ``bool(outcome)`` — True только для committed: неизвестный
+    исход записи консервативно трактуется как неуспех, но
+    вызывающий код различает tri-state прямым сравнением
+    с WRITE_COMMITTED / WRITE_NOT_COMMITTED / WRITE_UNKNOWN.
+    """
+
+    def __bool__(self) -> bool:
+        return self == WRITE_COMMITTED
 
 
 class ShopStore:
@@ -119,6 +152,10 @@ class InventoryStore:
         self._inventory: dict[str, list[PlayerCosmetic]] = {}  # guild_id:user_id -> list of cosmetics
         self._use_db = True  # Использовать PostgreSQL
         self._mtime: float | None = None
+        # Fail-closed: файл существует, но не парсится — мутации
+        # запрещены, иначе ближайший save() затёр бы данные пустым
+        # инвентарём. Читаем только то, что удалось загрузить.
+        self._corrupt = False
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self.load()
 
@@ -131,6 +168,7 @@ class InventoryStore:
     def load(self) -> None:
         """Загрузить инвентарь из файла."""
         self._inventory = {}
+        self._corrupt = False
         self._mtime = self._file_mtime()
         if self._mtime is None:
             return
@@ -140,8 +178,16 @@ class InventoryStore:
                 data = json.load(f)
                 for key, cosmetics_data in data.items():
                     self._inventory[key] = [PlayerCosmetic.from_dict(c) for c in cosmetics_data]
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            # Битый файл: НЕ обнуляем «успешно» — фиксируем
+            # повреждение, мутации fail-closed до восстановления
+            # файла (внешняя правка изменит mtime → load() повторится).
             self._inventory = {}
+            self._corrupt = True
+            logger.error(
+                "Инвентарь %s повреждён — мутации заблокированы "
+                "до восстановления файла", INVENTORY_FILE,
+            )
 
     def _refresh_if_changed(self) -> None:
         """Подхватить внешние изменения файла (CLI-сброс и т.п.).
@@ -153,14 +199,108 @@ class InventoryStore:
         if self._file_mtime() != self._mtime:
             self.load()
 
-    def save(self) -> None:
-        """Сохранить инвентарь в файл."""
-        data = {
-            key: [cosmetic.to_dict() for cosmetic in cosmetics]
+    def _clone_state(self) -> dict[str, list[PlayerCosmetic]]:
+        """Глубокая (по записям) копия состояния для copy-on-write."""
+        import copy as _copy
+        return {
+            key: [_copy.copy(c) for c in cosmetics]
             for key, cosmetics in self._inventory.items()
         }
-        atomic_write_json(INVENTORY_FILE, data)
+
+    def _serialize_state(
+        self, state: dict[str, list[PlayerCosmetic]]
+    ) -> dict:
+        return {
+            key: [cosmetic.to_dict() for cosmetic in cosmetics]
+            for key, cosmetics in state.items()
+        }
+
+    def _persist(
+        self, state: dict[str, list[PlayerCosmetic]]
+    ) -> WriteOutcome:
+        """Durable-запись нового состояния ДО подтверждения мутации.
+
+        Сначала атомарная запись файла, потом — и только при успехе —
+        подмена in-memory состояния. Исход — tri-state:
+
+        - committed: файл подтверждённо содержит новое состояние;
+        - not_committed: сбой ДО os.replace либо файл проверенно
+          содержит прежнее состояние — мутация доказанно не
+          произошла, повтор безопасен;
+        - unknown: os.replace мог выполниться, а последующий шаг
+          упасть (или файл содержит состояние, отличное и от
+          нового, и от прежнего). Память НЕ подменяется;
+          вызывающий обязан перечитать файл под блокировкой.
+        """
+        data = self._serialize_state(state)
+        previous = self._serialize_state(self._inventory)
+        existed = INVENTORY_FILE.exists()
+        try:
+            atomic_write_json(INVENTORY_FILE, data)
+        except Exception:  # noqa: BLE001
+            logger.exception(
+                "Inventory save failed — classifying write outcome"
+            )
+            return self._resolve_write_outcome(
+                state, data, previous, existed
+            )
+        self._inventory = state
         self._mtime = self._file_mtime()
+        return WriteOutcome(WRITE_COMMITTED)
+
+    def _resolve_write_outcome(
+        self,
+        state: dict[str, list[PlayerCosmetic]],
+        intended: dict,
+        previous: dict,
+        existed: bool,
+    ) -> WriteOutcome:
+        """Классифицировать неоднозначный сбой atomic_write_json.
+
+        Читаем ФАКТИЧЕСКОЕ содержимое файла: совпадение с новым
+        состоянием → committed (подменяем память, как при успехе);
+        с прежним → not_committed; отсутствует при отсутствии до
+        записи → not_committed; нечитаемо/иное → unknown.
+        """
+        try:
+            current = json.loads(
+                INVENTORY_FILE.read_text(encoding="utf-8")
+            )
+        except FileNotFoundError:
+            current = None
+        except Exception:  # noqa: BLE001
+            logger.exception(
+                "Inventory file unreadable after failed write"
+            )
+            return WriteOutcome(WRITE_UNKNOWN)
+        if current is None:
+            # Файла нет: если его не было и до записи — запись
+            # доказанно не дошла; если был — данные пропали,
+            # исход неизвестен.
+            return WriteOutcome(
+                WRITE_NOT_COMMITTED if not existed else WRITE_UNKNOWN
+            )
+        if current == intended:
+            # os.replace закоммитился — фиксируем как успех.
+            self._inventory = state
+            self._mtime = self._file_mtime()
+            return WriteOutcome(WRITE_COMMITTED)
+        if current == previous:
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        return WriteOutcome(WRITE_UNKNOWN)
+
+    def save(self) -> None:
+        """Сохранить инвентарь в файл (legacy-точка входа).
+
+        Fail-closed: при повреждённом файле или ошибке записи
+        исключение пробрасывается, in-memory состояние не меняется.
+        """
+        if self._corrupt:
+            raise RuntimeError(
+                "Inventory file corrupt — refusing to overwrite"
+            )
+        if self._persist(self._clone_state()) != WRITE_COMMITTED:
+            raise RuntimeError("Inventory save failed")
 
     def _get_key(self, guild_id: int, user_id: int) -> str:
         """Получить ключ для хранения."""
@@ -172,33 +312,98 @@ class InventoryStore:
         key = self._get_key(guild_id, user_id)
         return self._inventory.get(key, [])
 
-    def add_cosmetic(self, cosmetic: PlayerCosmetic) -> None:
-        """Добавить косметический предмет в инвентарь."""
+    def _writable(self) -> bool:
+        """True — мутация допустима (файл читаем, не corrupt)."""
+        return not self._corrupt
+
+    @property
+    def corrupt(self) -> bool:
+        """True — файл инвентаря нечитаем: in-memory состояние
+        НЕ является доказанным (содержимое на диске неизвестно).
+        Recovery обязан трактовать это как «состояние неизвестно»,
+        а не как «предметов нет»."""
+        return self._corrupt
+
+    @staticmethod
+    def _new_iid() -> str:
+        return uuid.uuid4().hex[:16]
+
+    def assign_iid(
+        self, guild_id: int, user_id: int, item_id: str
+    ) -> str | None:
+        """Присвоить durable iid legacy-записи (у которой iid="").
+
+        Возвращает iid ТОЛЬКО при подтверждённой durable-записи —
+        иначе None (unknown-исход тоже None: идентичность нельзя
+        считать существующей, не доказав запись). Повторный вызов
+        идемпотентен: уже размеченная запись возвращает свой iid.
+        """
         self._refresh_if_changed()
-        key = self._get_key(cosmetic.guild_id, cosmetic.user_id)
-        if key not in self._inventory:
-            self._inventory[key] = []
-
-        # Проверяем есть ли уже такой предмет
-        for existing in self._inventory[key]:
-            if existing.item_id == cosmetic.item_id:
-                return False  # Уже есть
-
-        self._inventory[key].append(cosmetic)
-        self.save()
-        return True
-
-    def equip_cosmetic(self, guild_id: int, user_id: int, item_id: str) -> bool:
-        """Экипировать косметический предмет."""
-        self._refresh_if_changed()
+        if not self._writable():
+            return None
         key = self._get_key(guild_id, user_id)
-        if key not in self._inventory:
-            return False
+        src = self._inventory.get(key) or []
+        target = next(
+            (c for c in src if c.item_id == item_id), None
+        )
+        if target is None:
+            return None
+        if target.iid:
+            return target.iid
+        state = self._clone_state()
+        new_iid = self._new_iid()
+        for c in state.get(key, []):
+            if c.item_id == item_id and not c.iid:
+                c.iid = new_iid
+                break
+        if self._persist(state) != WRITE_COMMITTED:
+            return None
+        return new_iid
+
+    def add_cosmetic(self, cosmetic: PlayerCosmetic) -> WriteOutcome:
+        """Добавить косметический предмет в инвентарь.
+
+        Каждая запись получает durable iid (ownership generation),
+        если у неё его ещё нет — идентичность экземпляра нужна
+        recovery sell/gift для отличия повторно приобретённого
+        предмета с тем же item_id.
+
+        Copy-on-write: durable-запись файла предшествует подмене
+        in-memory состояния. Исход — tri-state WriteOutcome:
+        committed — мутация подтверждена; not_committed —
+        доказанно не выполнена; unknown — требуется перечитывание
+        файла под блокировкой. ``bool(outcome)`` — True только
+        для committed.
+        """
+        self._refresh_if_changed()
+        if not self._writable():
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        if not cosmetic.iid:
+            cosmetic.iid = self._new_iid()
+        key = self._get_key(cosmetic.guild_id, cosmetic.user_id)
+        for existing in self._inventory.get(key, []):
+            if existing.item_id == cosmetic.item_id:
+                return WriteOutcome(WRITE_NOT_COMMITTED)  # Уже есть
+        state = self._clone_state()
+        state.setdefault(key, []).append(cosmetic)
+        return self._persist(state)
+
+    def equip_cosmetic(
+        self, guild_id: int, user_id: int, item_id: str
+    ) -> WriteOutcome:
+        """Экипировать косметический предмет (copy-on-write)."""
+        self._refresh_if_changed()
+        if not self._writable():
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        key = self._get_key(guild_id, user_id)
+        src = self._inventory.get(key)
+        if not src:
+            return WriteOutcome(WRITE_NOT_COMMITTED)
 
         # Найти предмет и его тип
         target_cosmetic = None
         target_type = None
-        for cosmetic in self._inventory[key]:
+        for cosmetic in src:
             if cosmetic.item_id == item_id:
                 target_cosmetic = cosmetic
                 # Получить тип предмета
@@ -208,58 +413,157 @@ class InventoryStore:
                 break
 
         if not target_cosmetic or not target_type:
-            return False
+            return WriteOutcome(WRITE_NOT_COMMITTED)
 
+        state = self._clone_state()
+        new_list = state[key]
         # Снять все предметы того же типа (кроме текущего)
-        for cosmetic in self._inventory[key]:
+        for cosmetic in new_list:
             if cosmetic.item_id != item_id:
                 item = shop_store.get_item(cosmetic.item_id)
                 if item and item.cosmetic_type.value == target_type:
                     cosmetic.equipped = False
-
         # Экипировать текущий предмет
-        target_cosmetic.equipped = True
-        self.save()
-        return True
+        for cosmetic in new_list:
+            if cosmetic.item_id == item_id:
+                cosmetic.equipped = True
+                break
+        return self._persist(state)
 
-    def unequip_cosmetic(self, guild_id: int, user_id: int, item_id: str) -> bool:
-        """Снять косметический предмет."""
+    def unequip_cosmetic(
+        self, guild_id: int, user_id: int, item_id: str
+    ) -> WriteOutcome:
+        """Снять косметический предмет (copy-on-write)."""
         self._refresh_if_changed()
+        if not self._writable():
+            return WriteOutcome(WRITE_NOT_COMMITTED)
         key = self._get_key(guild_id, user_id)
-        if key not in self._inventory:
-            return False
-
-        for cosmetic in self._inventory[key]:
+        src = self._inventory.get(key)
+        if not src:
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        if not any(c.item_id == item_id for c in src):
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        state = self._clone_state()
+        for cosmetic in state[key]:
             if cosmetic.item_id == item_id:
                 cosmetic.equipped = False
-                self.save()
-                return True
-
-        return False
+                break
+        return self._persist(state)
 
     def get_equipped_cosmetics(self, guild_id: int, user_id: int) -> list[PlayerCosmetic]:
         """Получить экипированные косметические предметы."""
         inventory = self.get_player_inventory(guild_id, user_id)
         return [cosmetic for cosmetic in inventory if cosmetic.equipped]
 
-    def remove_cosmetic(self, guild_id: int, user_id: int, item_id: str) -> bool:
-        """Удалить косметический предмет из инвентаря."""
+    def remove_cosmetic(
+        self,
+        guild_id: int,
+        user_id: int,
+        item_id: str,
+        iid: str | None = None,
+    ) -> WriteOutcome:
+        """Удалить косметический предмет из инвентаря (copy-on-write).
+
+        ``iid`` — durable-идентичность экземпляра: при передаче
+        удаляется ТОЛЬКО запись с этим iid, повторно приобретённый
+        предмет с тем же item_id не затрагивается. Без iid —
+        прежняя семантика (все записи с item_id; ограничение
+        «один экземпляр на item_id» делает её однозначной).
+        """
         self._refresh_if_changed()
+        if not self._writable():
+            return WriteOutcome(WRITE_NOT_COMMITTED)
         key = self._get_key(guild_id, user_id)
-        if key not in self._inventory:
-            return False
+        src = self._inventory.get(key)
+        if not src:
+            return WriteOutcome(WRITE_NOT_COMMITTED)
 
-        for i, cosmetic in enumerate(self._inventory[key]):
-            if cosmetic.item_id == item_id:
-                self._inventory[key].pop(i)
-                self.save()
-                return True
+        def _match(c: PlayerCosmetic) -> bool:
+            return c.item_id == item_id and (iid is None or c.iid == iid)
 
-        return False
+        if not any(_match(c) for c in src):
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        state = self._clone_state()
+        state[key] = [c for c in state[key] if not _match(c)]
+        return self._persist(state)
 
-    def remove_item(self, guild_id: int, user_id: int, item_id: str) -> bool:
+    def remove_item(self, guild_id: int, user_id: int, item_id: str) -> WriteOutcome:
         """Удалить предмет из инвентаря (алиас для remove_cosmetic)."""
         return self.remove_cosmetic(guild_id, user_id, item_id)
+
+    def move_cosmetic(
+        self,
+        from_guild: int,
+        from_user: int,
+        to_guild: int,
+        to_user: int,
+        item_id: str,
+        origin_op: str | None = None,
+        iid: str | None = None,
+    ) -> WriteOutcome:
+        """Атомарно (в пределах процесса) перенести предмет.
+
+        Проверяет владение отправителем и отсутствие предмета у
+        получателя ДО мутации; обе стороны изменяются в копии
+        состояния и сохраняются одним durable write — получатель
+        не может оказаться владельцем двух экземпляров, отправитель
+        не теряет предмет без записи у получателя. Экипировка не
+        переносится: запись у получателя всегда equipped=False.
+
+        ``origin_op`` — durable-идентификатор операции переноса
+        (напр. "gift:{op_id}"): provenance-запись у получателя,
+        доказывающая именно ЭТУ мутацию.
+
+        ``iid`` — durable-идентичность переносимого ЭКЗЕМПЛЯРА:
+        запись у получателя наследует тот же iid (та же
+        ownership generation), поэтому recovery может отличить
+        перенесённый экземпляр от повторно приобретённого с тем
+        же item_id. Без iid переносится первый найденный экземпляр.
+
+        Исход — tri-state WriteOutcome: committed — перенос
+        подтверждён на диске; not_committed — доказанно не
+        выполнен; unknown — файл надо перечитать под блокировкой,
+        возврат/повтор только после проверки факта.
+        """
+        self._refresh_if_changed()
+        if not self._writable():
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        from_key = self._get_key(from_guild, from_user)
+        to_key = self._get_key(to_guild, to_user)
+        src = self._inventory.get(from_key)
+        if not src:
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        src_cos = next(
+            (
+                c for c in src
+                if c.item_id == item_id and (iid is None or c.iid == iid)
+            ),
+            None,
+        )
+        if src_cos is None:
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        dst = self._inventory.get(to_key, [])
+        if any(c.item_id == item_id for c in dst):
+            return WriteOutcome(WRITE_NOT_COMMITTED)
+        state = self._clone_state()
+        src_iid = src_cos.iid
+        state[from_key] = [
+            c for c in state[from_key]
+            if not (
+                c.item_id == item_id
+                and (src_iid == "" or c.iid == src_iid)
+            )
+        ]
+        from models.shop_item import PlayerCosmetic
+        state.setdefault(to_key, []).append(PlayerCosmetic(
+            guild_id=to_guild,
+            user_id=to_user,
+            item_id=item_id,
+            equipped=False,
+            origin_op=origin_op,
+            iid=src_iid or self._new_iid(),
+        ))
+        return self._persist(state)
 
     def transfer_cosmetic(self, from_guild: int, from_user: int, to_guild: int, to_user: int, item_id: str) -> dict:
         """Перенести предмет от одного игрока к другому.
@@ -380,15 +684,27 @@ class InventoryStore:
                 from utils.role_manager import apply_role
                 success = await apply_role(guild, user_id, item.role_id)
                 if success:
-                    # Add to inventory as "owned" role
+                    # Add to inventory as "owned" role — успех
+                    # только при подтверждённой durable-записи
+                    # либо уже существующей записи (повторная
+                    # выдача). Неизвестный исход записи → False:
+                    # роль при этом могла назначиться, решение —
+                    # за reconciliation/recovery контура.
                     cosmetic = PlayerCosmetic(
                         guild_id=guild_id,
                         user_id=user_id,
                         item_id=item_id,
                         equipped=True  # Roles are always "equipped"
                     )
-                    self.add_cosmetic(cosmetic)
-                return success
+                    if self.add_cosmetic(cosmetic):
+                        return True
+                    return any(
+                        c.item_id == item_id
+                        for c in self.get_player_inventory(
+                            guild_id, user_id
+                        )
+                    )
+                return False
             return False
         else:
             # Handle cosmetic items
@@ -398,8 +714,12 @@ class InventoryStore:
                 item_id=item_id,
                 equipped=False
             )
-            self.add_cosmetic(cosmetic)
-            return True
+            if self.add_cosmetic(cosmetic):
+                return True
+            return any(
+                c.item_id == item_id
+                for c in self.get_player_inventory(guild_id, user_id)
+            )
 
 
 # Глобальные экземпляры

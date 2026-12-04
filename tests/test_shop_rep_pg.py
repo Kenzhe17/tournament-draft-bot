@@ -441,29 +441,6 @@ async def test_case_dual_payment_and_refund(env):
 
 
 @pytest.mark.asyncio
-async def test_pet_op_dual_charge(env, monkeypatch):
-    """Питомец: dual charge; при сбое create_pet — возврат обеих."""
-    import storage.pet_store as pet_mod
-
-    class _PS:
-        async def has_pet_slot(self, u):
-            return True
-        _catalog = type("C", (), {"get_pet": staticmethod(lambda t: object())})()
-        async def create_pet(self, **kw):
-            raise RuntimeError("pet fail")
-
-    monkeypatch.setattr(pet_mod, "pet_store", _PS())
-    await _set_balance(env["pool"], 5000, rep=10)
-    ok, msg, pet = await svc.purchase_pet(G, U, "fox", 3000)
-    assert not ok
-    assert await _balance(env["pool"]) == 5000
-    assert await _rep(env["pool"]) == 10  # 3000→3 REP возвращены
-
-
-# ------------------------------------------------------- миграция/начисления
-
-
-@pytest.mark.asyncio
 async def test_rep_balance_migration_from_reputation(env):
     """rep_balance инициализируется из player_stats.reputation однократно."""
     await _set_balance(env["pool"], 0, rep=25)

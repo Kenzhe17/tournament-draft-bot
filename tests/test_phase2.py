@@ -1,4 +1,4 @@
-"""Phase 2: P1.2 (timer fingerprint skip), P5 (pets filter), P8 (invite refresh cadence)."""
+"""Phase 2: P1.2 (timer fingerprint skip), P8 (invite refresh cadence)."""
 
 import importlib.util
 import time
@@ -73,8 +73,24 @@ def _make_bot(monkeypatch, counter):
     return bot
 
 
+# P0.1: update_tournament_message делает authoritative re-read через
+# storage.json_store.store — подменяем его фейком, возвращающим
+# тестовый турнир.
+_ACTIVE_T = {"t": None}
+
+
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean(monkeypatch):
+    import storage.json_store as js
+
+    _ACTIVE_T["t"] = None
+    monkeypatch.setattr(
+        js, "store",
+        SimpleNamespace(
+            get=lambda g, c: _ACTIVE_T["t"],
+            set=lambda t: None,
+        ),
+    )
     bot_module._EDIT_CACHE.clear()
     bot_module._EDIT_LOCKS.clear()
     bot_module._TOURNAMENT_FP_CACHE.clear()
@@ -103,6 +119,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild.get_channel = lambda cid: channel
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         for _ in range(3):
             await bot.update_tournament_message(guild, t, from_timer=True)
@@ -125,6 +142,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t, from_timer=True)
         t.state["picks"] = ["player1"]
@@ -145,6 +163,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t, from_timer=True)
         t._betting_open_now = False  # окно ставок закрылось по времени
@@ -165,6 +184,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t)  # не from_timer
         await bot.update_tournament_message(guild, t)
@@ -185,6 +205,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t, from_timer=True)
         await bot.update_tournament_message(guild, t, from_timer=True)
@@ -203,21 +224,6 @@ class TestTimerFingerprint:
         t3 = _FakeTournament()
         t3._betting_open_now = False
         assert bot_module._tournament_display_fingerprint(t3) != fp1
-
-
-class TestPetsFilter:
-    def test_filters_by_owner_membership(self):
-        rows = [
-            {"pet_id": 1, "owner_1_id": 100, "owner_2_id": None},
-            {"pet_id": 2, "owner_1_id": 200, "owner_2_id": 300},
-            {"pet_id": 3, "owner_1_id": 400, "owner_2_id": 500},
-        ]
-        out = list(bot_module._pets_for_members(rows, {100, 300}))
-        assert [r["pet_id"] for r in out] == [1, 2]
-
-    def test_empty_members_no_rows(self):
-        rows = [{"pet_id": 1, "owner_1_id": 1, "owner_2_id": 2}]
-        assert list(bot_module._pets_for_members(rows, set())) == []
 
 
 class TestInviteRefreshCadence:

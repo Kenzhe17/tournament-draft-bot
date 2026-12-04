@@ -360,6 +360,22 @@ async def init_db() -> None:
             )
         """)
 
+        # Whoami 2.0: anti-repeat история (последние 50 ID на юзера).
+        # whoami_cooldowns не трогаем — действующие кулдауны живы.
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS whoami_history (
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                entry_id TEXT NOT NULL,
+                picked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (guild_id, user_id, entry_id, picked_at)
+            )
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_whoami_history_user
+                ON whoami_history(guild_id, user_id, picked_at DESC)
+        """)
+
         # Create user_balance table for betting system
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS user_balance (
@@ -479,6 +495,21 @@ async def init_db() -> None:
                 payouts JSONB NOT NULL DEFAULT '{}'::jsonb,
                 payouts_by_name JSONB NOT NULL DEFAULT '{}'::jsonb,
                 settled_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+
+        # Durable lifecycle рынков ставок: закрытие/отмена видны
+        # place_bet_atomic внутри защищённой транзакции — in-memory
+        # tournament/betting_open не является авторитетным состоянием.
+        # market_key: tournament_id (весь турнир) или settlement_key
+        # "tournament_id:match_id" (отдельный матч).
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS bet_market_state (
+                market_key TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                state TEXT NOT NULL,
+                reason TEXT NOT NULL DEFAULT '',
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
         """)
 

@@ -345,6 +345,30 @@ class UiBindingsStore:
         items = await self.get(guild_id, kind)
         return items[0] if items else None
 
+    async def snapshot(
+        self, guild_id: int, kind: str
+    ) -> tuple[dict[str, Any] | None, int]:
+        """(latest binding, kind_version) из ОДНОГО read.
+
+        ``latest()`` + ``current_version()`` — два отдельных
+        чтения: конкурентный upsert между ними даёт stale binding,
+        спаренный с более новой версией — CAS на такой паре
+        проходит, но baseline ложный (можно отредактировать чужое
+        сообщение или создать дубль). Snapshot устраняет окно.
+        """
+        data = await self._read(guild_id)
+        items = [
+            dict(v)
+            for v in data["items"].values()
+            if v.get("kind") == kind
+        ]
+        items.sort(
+            key=lambda x: (x.get("updated_at", 0), x.get("version", 0)),
+            reverse=True,
+        )
+        version = int(data["kind_versions"].get(kind, 0))
+        return (items[0] if items else None), version
+
     async def get_by_message(
         self, guild_id: int, channel_id: int, message_id: int
     ) -> dict[str, Any] | None:

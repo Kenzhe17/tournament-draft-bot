@@ -57,23 +57,6 @@ _EDIT_CACHE: dict[str, dict] = {}
 _EDIT_CACHE_MAX = 200
 
 
-def _clear_stale_message_id(tournament: "Tournament") -> None:
-    """Снять устаревший message_id после Discord 404 и сохранить.
-
-    Без очистки каждый следующий update снова делает
-    fetch_message → повторные 404 по уже удалённому сообщению.
-    """
-    try:
-        if getattr(tournament, "message_id", 0):
-            tournament.message_id = 0
-            store.set(tournament)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(
-            "Не удалось сохранить message_id=0 для турнира %s: %s",
-            getattr(tournament, "id", "?"), exc,
-        )
-
-
 def _edit_lock(key: str) -> asyncio.Lock:
     lock = _EDIT_LOCKS.get(key)
     if lock is None:
@@ -146,20 +129,6 @@ def _tournament_display_fingerprint(tournament) -> str:
     return hashlib.sha1(payload.encode("utf-8")).hexdigest()
 
 
-def _pets_for_members(rows, member_ids):
-    """Отфильтровать строки pets по членству владельца в гильдии.
-
-    pets не имеют guild_id — принадлежность определяется по
-    owner_1_id/owner_2_id. owner_2_id может быть NULL.
-    """
-    for row in rows:
-        if (
-            row["owner_1_id"] in member_ids
-            or row["owner_2_id"] in member_ids
-        ):
-            yield row
-
-
 class TournamentBot(commands.Bot):
     """Основной класс бота."""
 
@@ -208,16 +177,6 @@ class TournamentBot(commands.Bot):
 
             perf_metrics.start(self)
 
-            def _ranked_active():
-                try:
-                    return sum(
-                        1
-                        for t in store.all()
-                        if getattr(t, "mm_search_channel_id", 0)
-                    )
-                except Exception:
-                    return None
-
             def _pg_pool():
                 try:
                     import storage.db as dbmod
@@ -233,7 +192,6 @@ class TournamentBot(commands.Bot):
                 except Exception:
                     return None
 
-            perf_metrics.register_gauge("ranked_matches", _ranked_active)
             perf_metrics.register_gauge("pg_pool", _pg_pool)
         except Exception as exc:
             logger.warning("perf_metrics init failed: %s", exc)
@@ -242,11 +200,6 @@ class TournamentBot(commands.Bot):
         self.loop.create_task(self.betting_timer_loop())
         # Start draft timer background task (for auto-random picks)
         self.loop.create_task(self.draft_timer_loop())
-        # Start pet hunger check background task
-        try:
-            self.loop.create_task(self.pet_hunger_check_loop())
-        except Exception as e:
-            logger.error(f"Failed to create pet hunger check loop task: {e}", exc_info=True)
         # Start birthday greeting background task (00:00 Astana)
         try:
             self.loop.create_task(self.birthday_loop())
@@ -332,7 +285,7 @@ class TournamentBot(commands.Bot):
                 self.loop.create_task(admin_actions.actions_loop())
 
                 # Периодический снимок состояния для панели
-                # (турниры, очереди MM, каналы/роли Discord).
+                # (турниры, каналы/роли Discord).
                 from services import admin_snapshots
                 self.loop.create_task(admin_snapshots.snapshot_loop(self))
             else:
@@ -355,29 +308,19 @@ class TournamentBot(commands.Bot):
             logger.warning("audit service init failed: %s", exc)
 
         await self.load_extension("cogs.tournament")
-        await self.load_extension("cogs.games.coin_flip")
-        await self.load_extension("cogs.games.dice_roll")
-        await self.load_extension("cogs.games.guess_number")
-        await self.load_extension("cogs.games.high_low")
-        await self.load_extension("cogs.games.roulette")
         await self.load_extension("cogs.games.stats")
         await self.load_extension("cogs.rob")
         await self.load_extension("cogs.bank")
-        await self.load_extension("cogs.math_quiz")
         await self.load_extension("cogs.sell")
         await self.load_extension("cogs.thread")
         await self.load_extension("cogs.coin_drop")
-        await self.load_extension("cogs.pet")
         await self.load_extension("cogs.isolate")
         await self.load_extension("cogs.server_audit")
         await self.load_extension("cogs.br")
-        await self.load_extension("cogs.mm")
         await self.load_extension("cogs.ultimatum")
         await self.load_extension("cogs.elo")
         await self.load_extension("cogs.team")
         await self.load_extension("cogs.bot_settings")
-        await self.load_extension("cogs.moderation")
-        await self.load_extension("cogs.mod")
         await self.load_extension("cogs.freefire")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup")
@@ -385,7 +328,6 @@ class TournamentBot(commands.Bot):
             await self.load_extension("cogs.cashcup_test")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup_public")
-        await self.load_extension("cogs.wardrobe")
         await self.load_extension("cogs.emoji")
         await self.load_extension("cogs.reputation")
         await self.load_extension("cogs.info")
@@ -407,7 +349,7 @@ class TournamentBot(commands.Bot):
             except Exception as e:
                 logger.warning("Не удалось зарегистрировать %s: %s", _group.name, e)
 
-        # BLACKJACK 2.0: динамические кнопки раздач — dispatch по
+        # BLACKJACK 3.0: динамические кнопки раздач — dispatch по
         # custom_id bj2:<action>:<round_id> работает и после рестарта.
         try:
             from views.blackjack_view import BlackjackActionButton
@@ -455,7 +397,6 @@ class TournamentBot(commands.Bot):
                 ("TOURNAMENT_CHANNELS", "TOURNAMENT_CHANNELS", "каналы организаторов", True, "нет"),
                 ("ORG_ROLE_MAP", "ORG_ROLE_MAP", "роли организаторов по каналам (cid:rid,...)", True, "нет"),
                 ("NOTIFICATION_CHANNEL_ID", "NOTIFICATION_CHANNEL_ID", "анонсы турниров", False, "канал матчей/турниров"),
-                ("MM_MATCH_CHANNEL_POOL", "MM_MATCH_CHANNEL_POOL", "пул каналов MM-матчей", False, "create/delete каналов на матч"),
                 ("REP_LOG_CHANNEL_ID", "REP_LOG_CHANNEL_ID", "публичный лог репутации", False, "канал создаётся автоматически"),
                 ("WELCOME_CHANNEL_ID", "WELCOME_CHANNEL_ID", "приветствия новым участникам", False, "welcome отключён"),
             )
@@ -581,15 +522,6 @@ class TournamentBot(commands.Bot):
         except Exception as exc:
             logger.warning("BR views restore failed: %s", exc)
 
-        # MM-матчи: persistent DynamicItem-шаблоны кнопок карточки
-        # матча (K/D, победитель, статистика, отмена, правила).
-        try:
-            from views.mm_match_view import MmMatchTemplateView
-
-            self.add_view(MmMatchTemplateView())
-        except Exception as exc:
-            logger.warning("MM match view registration failed: %s", exc)
-
         # Кнопка «📜 Правила» в карточках анонсов матчей турнира.
         try:
             from services.match_announcer import MatchRulesView
@@ -656,6 +588,30 @@ class TournamentBot(commands.Bot):
             from utils.logging import log_command_error
             command_name = interaction.command.name if interaction.command else "unknown"
             await log_command_error(self, interaction.guild, interaction.user, command_name, str(error))
+
+    # custom_id-префиксы удалённых систем (SESSION 10). Старые
+    # persistent-панели в Discord не должны молча падать с
+    # «interaction failed» — отвечаем понятным ephemeral-сообщением.
+    _REMOVED_COMPONENT_PREFIXES = (
+        "mmatch:", "mm:", "wardrobe:", "pet_", "feed_pet:",
+        "pet_coowner:", "pet_delete:", "pet_top_page:",
+        "catalog_next", "catalog_prev",
+    )
+
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        """Fallback для кнопок удалённых систем."""
+        try:
+            if interaction.type != discord.InteractionType.component:
+                return
+            data = interaction.data or {}
+            cid = str(data.get("custom_id") or "")
+            if not cid.startswith(self._REMOVED_COMPONENT_PREFIXES):
+                return
+            await interaction.response.send_message(
+                "Эта функция больше недоступна.", ephemeral=True
+            )
+        except Exception:
+            pass
 
     def _view_key(self, view: discord.ui.View) -> str:
         """Уникальный ключ View по custom_id его компонентов."""
@@ -763,25 +719,36 @@ class TournamentBot(commands.Bot):
         актуальным контентом даже при совпадающей подписи и
         проверяет существование сообщения через fetch_message.
         """
-        # Защита от гонки: если в канале уже другой турнир
-        # (завершённый заархивирован, создан новый), запоздавшее
-        # обновление СТАРОГО объекта не должно перезаписывать
-        # карточку нового турнира или воскрешать старую фазу.
+        # P0.1: authoritative re-read. Если store подтверждает, что
+        # турнира в канале больше нет — НЕ восстанавливаем удалённый
+        # турнир. Если канал занял другой турнир — пропускаем
+        # запоздавшее обновление старого. Объект заменяем на
+        # authoritative: рендерим актуальное состояние, а не stale
+        # snapshot вызывающего.
         try:
             from storage.json_store import store as _tstore
             _current = _tstore.get(guild.id, tournament.channel_id)
+            _store_ok = True
         except Exception:
+            _tstore = store
             _current = None
-        if (
-            _current is not None
-            and str(_current.id) != str(tournament.id)
-        ):
-            logger.info(
-                "update_tournament_message: пропуск устаревшего "
-                "турнира %s (в канале %s активен %s)",
-                tournament.id, tournament.channel_id, _current.id,
-            )
-            return True
+            _store_ok = False
+        if _store_ok:
+            if _current is None:
+                logger.info(
+                    "update_tournament_message: турнир %s удалён из "
+                    "канала %s — обновление отменено",
+                    tournament.id, tournament.channel_id,
+                )
+                return False
+            if str(_current.id) != str(tournament.id):
+                logger.info(
+                    "update_tournament_message: пропуск устаревшего "
+                    "турнира %s (в канале %s активен %s)",
+                    tournament.id, tournament.channel_id, _current.id,
+                )
+                return True
+            tournament = _current
 
         if not tournament.message_id:
             logger.warning("Нет message_id для сервера %s", guild.id)
@@ -832,7 +799,13 @@ class TournamentBot(commands.Bot):
             # Message инвалидируется (fetch_message заново
             # проверит существование сообщения).
             _EDIT_CACHE.pop(key, None)
-        async with _edit_lock(key):
+        # P0.1: lock уровня ТУРНИРА, не сообщения — repair может
+        # сменить message_id, и два update не должны работать
+        # под разными lock'ами для одного турнира.
+        lock_key = (
+            f"{guild.id}:{tournament.channel_id}:{tournament.id}"
+        )
+        async with _edit_lock(lock_key):
             channel = guild.get_channel(tournament.channel_id)
             if channel is None:
                 try:
@@ -841,6 +814,43 @@ class TournamentBot(commands.Bot):
                     logger.error("Канал не найден: %s", exc)
                     return False
 
+            # P0.1: повторный authoritative re-read внутри lock —
+            # за время ожидания lock состояние могло измениться
+            # (другой турнир занял канал, message_id перепривязан
+            # repair'ом, фаза ушла вперёд).
+            try:
+                from storage.json_store import store as _fresh_store
+                fresh = _fresh_store.get(guild.id, tournament.channel_id)
+                _fresh_ok = True
+            except Exception:
+                fresh = None
+                _fresh_ok = False
+            if _fresh_ok:
+                if fresh is None:
+                    logger.info(
+                        "update_tournament_message: турнир %s удалён "
+                        "во время ожидания lock — выходим",
+                        tournament.id,
+                    )
+                    return False
+                if str(fresh.id) != str(tournament.id):
+                    logger.info(
+                        "update_tournament_message: канал %s занят "
+                        "турниром %s — пропуск %s",
+                        tournament.channel_id, fresh.id, tournament.id,
+                    )
+                    return True
+                if fresh.message_id != tournament.message_id:
+                    _EDIT_CACHE.pop(key, None)
+                    tournament.message_id = fresh.message_id
+                    key = (
+                        f"{guild.id}:{tournament.channel_id}:"
+                        f"{tournament.id}:{tournament.message_id}"
+                    )
+                tournament = fresh
+
+            confirmed_missing = False
+            missing_message_id = 0
             from utils import perf_metrics
 
             async with perf_metrics.async_timing("embed_build_ms"):
@@ -873,6 +883,296 @@ class TournamentBot(commands.Bot):
                 payload = compose(embed, view)
                 sig = _message_signature(embed, payload)
 
+            async def _reconcile_repair() -> str:
+                """Разрешить persisted repair-intent через reconciliation.
+
+                Возвращает "committed" | "released" | "busy" |
+                "ambiguous". Никогда не делает blind retry.
+                """
+                from services import message_repair as mrep
+
+                rep = _tstore.get_card_repair(guild.id, tournament.channel_id)
+                if not rep:
+                    return "released"
+                if mrep.claim_is_fresh(rep):
+                    return "busy"
+                token = rep.get("token")
+                # 1) Известный orphan (send вернул message, но commit
+                # не подтверждён): проверяем, что он ещё существует.
+                known_id = rep.get("known_message_id")
+                if known_id:
+                    try:
+                        await channel.fetch_message(int(known_id))
+                    except discord.NotFound:
+                        # Известный message мёртв — intent можно снять.
+                        try:
+                            _tstore.release_card_repair(
+                                guild.id, tournament.channel_id, token)
+                        except Exception:
+                            pass
+                        return "released"
+                    except discord.HTTPException:
+                        return "ambiguous"
+                    try:
+                        ok = _tstore.commit_card_repair(
+                            guild.id, tournament.channel_id,
+                            token, int(known_id))
+                    except Exception as exc:
+                        logger.warning(
+                            "card_repair adopt(commit) failed: %s", exc)
+                        return "ambiguous"
+                    if ok:
+                        return "committed"
+                    # CAS false — НЕ доказательство успеха: перечитываем
+                    # authoritative binding и различаем исходы.
+                    return await _reconcile_cas_outcome(
+                        guild.id, tournament.channel_id, int(known_id))
+                # 2) History-scan по текстовому дампу payload.
+                status, msg = await mrep.find_replacement_message(
+                    channel,
+                    after_id=int(rep.get("expected_message_id") or 0),
+                    expected_hash=str(rep.get("payload_sig") or ""),
+                    bot_user=self.user,
+                    exclude_ids={int(tournament.message_id or 0)},
+                    guild_id=guild.id,
+                )
+                if status == "found" and msg is not None:
+                    try:
+                        ok = _tstore.commit_card_repair(
+                            guild.id, tournament.channel_id,
+                            token, msg.id)
+                    except Exception as exc:
+                        logger.warning(
+                            "card_repair adopt(scan) failed: %s", exc)
+                        return "ambiguous"
+                    if ok:
+                        return "committed"
+                    return await _reconcile_cas_outcome(
+                        guild.id, tournament.channel_id, msg.id)
+                if status == "absent":
+                    try:
+                        _tstore.release_card_repair(
+                            guild.id, tournament.channel_id, token)
+                    except Exception:
+                        pass
+                    return "released"
+                return "ambiguous"
+
+            async def _reconcile_cas_outcome(
+                gid: int, cid: int, candidate_id: int,
+            ) -> str:
+                """Исход после проигранного CAS commit.
+
+                Различает: наш candidate реально привязан / другой
+                валидный binding / binding указывает на мёртвое
+                сообщение / состояние недоступно. Никогда не
+                считает CAS false доказательством успеха.
+                """
+                try:
+                    fresh = _tstore.get(gid, cid)
+                except Exception:
+                    return "ambiguous"
+                if fresh is None:
+                    # Турнир удалён — repair не актуален.
+                    return "released"
+                bound = int(getattr(fresh, "message_id", 0) or 0)
+                if bound == int(candidate_id):
+                    return "committed"
+                if bound:
+                    # Binding указывает на другое сообщение —
+                    # доказываем, что оно существует и авторитетно.
+                    try:
+                        await channel.fetch_message(bound)
+                        return "committed"
+                    except discord.NotFound:
+                        return "ambiguous"
+                    except discord.HTTPException:
+                        return "ambiguous"
+                return "ambiguous"
+
+            async def _repair_main_card() -> bool:
+                """Заменить подтверждённо удалённую основную карточку.
+
+                P0.2: repair-intent резервируется в authoritative
+                store ДО Discord send; исход send фиксируется явно;
+                неизвестная доставка разрешается reconciliation'ом,
+                а не blind retry. Timeout/5xx/Forbidden не создают
+                новых сообщений.
+                """
+                nonlocal key
+                from services import message_repair as mrep
+
+                # Существующий intent? — reconcile или пропуск.
+                rep = _tstore.get_card_repair(
+                    guild.id, tournament.channel_id)
+                if rep:
+                    if mrep.claim_is_fresh(rep):
+                        logger.info(
+                            "card_repair %s: свежий claim — "
+                            "пропуск", tournament.id)
+                        return False
+                    outcome = await _reconcile_repair()
+                    if outcome == "committed":
+                        fresh2 = _tstore.get(
+                            guild.id, tournament.channel_id)
+                        if fresh2 is not None:
+                            _EDIT_CACHE.pop(key, None)
+                            tournament.message_id = fresh2.message_id
+                            key = (
+                                f"{guild.id}:{tournament.channel_id}:"
+                                f"{tournament.id}:"
+                                f"{tournament.message_id}"
+                            )
+                        return True
+                    if outcome in ("busy", "ambiguous"):
+                        return False
+                    # "released" — intent снят, продолжаем новый claim.
+
+                # 1) Claim ДО send — один authoritative владелец.
+                try:
+                    token = _tstore.begin_card_repair(
+                        guild.id, tournament.channel_id,
+                        expected_message_id=missing_message_id
+                        or int(tournament.message_id or 0),
+                        payload_sig=mrep.dump_hash(
+                            mrep.payload_text_dump(payload)),
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "card_repair claim persist failed %s: %s",
+                        tournament.id, exc)
+                    return False
+                if token is None:
+                    # Binding сменился или intent занят — не send.
+                    return False
+
+                # 2) Discord send.
+                try:
+                    repaired = await channel.send(
+                        view=payload,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except discord.HTTPException as exc:
+                    status = getattr(
+                        getattr(exc, "response", None), "status", None)
+                    if status is not None and 400 <= status < 500:
+                        # Доказанный отказ — send не состоялся.
+                        try:
+                            _tstore.release_card_repair(
+                                guild.id, tournament.channel_id, token)
+                        except Exception:
+                            pass
+                    else:
+                        # 5xx — исход неизвестен: фиксируем, не retry.
+                        _tstore.mark_card_repair_unknown(
+                            guild.id, tournament.channel_id, token)
+                    logger.warning(
+                        "Не удалось восстановить сообщение турнира "
+                        "%s: %s", tournament.id, exc)
+                    return False
+                except (asyncio.TimeoutError, ConnectionError) as exc:
+                    _tstore.mark_card_repair_unknown(
+                        guild.id, tournament.channel_id, token)
+                    logger.warning(
+                        "card_repair send outcome unknown %s: %s",
+                        tournament.id, exc)
+                    return False
+
+                # 3) CAS commit binding. При неоднозначном сбое
+                # durable-записи НЕ удаляем replacement — binding
+                # мог уже закоммититься; помечаем unbound-orphan.
+                try:
+                    ok = _tstore.commit_card_repair(
+                        guild.id, tournament.channel_id,
+                        token, repaired.id)
+                except Exception as exc:
+                    logger.warning(
+                        "card_repair commit failed %s: %s",
+                        tournament.id, exc)
+                    try:
+                        _tstore.mark_card_repair_unknown(
+                            guild.id, tournament.channel_id, token,
+                            known_message_id=repaired.id)
+                    except Exception:
+                        pass
+                    return False
+                if not ok:
+                    # CAS проигран — перечитываем authoritative binding
+                    # ПРЕЖДЕ чем трогать сообщение: наш commit мог
+                    # фактически пройти (ambiguous write), а чужой
+                    # binding может быть ещё не подтверждён.
+                    try:
+                        fresh = _tstore.get(
+                            guild.id, tournament.channel_id)
+                    except Exception:
+                        fresh = None
+                    bound = int(
+                        getattr(fresh, "message_id", 0) or 0) \
+                        if fresh is not None else 0
+                    if fresh is not None and bound == repaired.id:
+                        # Наш commit фактически закоммитился —
+                        # принимаем binding, сообщение НЕ orphan.
+                        tournament.message_id = repaired.id
+                        _EDIT_CACHE.pop(key, None)
+                        key = (
+                            f"{guild.id}:{tournament.channel_id}:"
+                            f"{tournament.id}:"
+                            f"{tournament.message_id}"
+                        )
+                        if len(_EDIT_CACHE) >= _EDIT_CACHE_MAX:
+                            _EDIT_CACHE.pop(next(iter(_EDIT_CACHE)))
+                        _EDIT_CACHE[key] = {
+                            "sig": sig, "message": repaired}
+                        return True
+                    proven_other = False
+                    if fresh is None:
+                        # Турнир удалён — сообщение точно orphan.
+                        proven_other = True
+                    elif bound and bound != repaired.id:
+                        # Чужой binding — доказываем, что сообщение
+                        # реально существует, прежде чем удалять.
+                        try:
+                            await channel.fetch_message(bound)
+                            proven_other = True
+                        except discord.HTTPException:
+                            proven_other = False
+                    if proven_other:
+                        logger.warning(
+                            "card_repair %s: CAS lost — orphan %s",
+                            tournament.id, repaired.id)
+                        try:
+                            await repaired.delete()
+                        except Exception as exc:
+                            logger.warning(
+                                "card_repair orphan delete failed "
+                                "%s: %s", repaired.id, exc)
+                    else:
+                        # Доказать orphan-статус нельзя — сообщение
+                        # может быть authoritative. Сохраняем его и
+                        # фиксируем intent как unknown для review.
+                        logger.warning(
+                            "card_repair %s: CAS lost, ownership "
+                            "не доказан — %s сохранён",
+                            tournament.id, repaired.id)
+                        try:
+                            _tstore.mark_card_repair_unknown(
+                                guild.id, tournament.channel_id,
+                                token, known_message_id=repaired.id)
+                        except Exception:
+                            pass
+                    return False
+
+                tournament.message_id = repaired.id
+                _EDIT_CACHE.pop(key, None)
+                key = (
+                    f"{guild.id}:{tournament.channel_id}:"
+                    f"{tournament.id}:{tournament.message_id}"
+                )
+                if len(_EDIT_CACHE) >= _EDIT_CACHE_MAX:
+                    _EDIT_CACHE.pop(next(iter(_EDIT_CACHE)))
+                _EDIT_CACHE[key] = {"sig": sig, "message": repaired}
+                return True
+
             cached = _EDIT_CACHE.get(key)
             message = cached.get("message") if cached else None
 
@@ -895,14 +1195,18 @@ class TournamentBot(commands.Bot):
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
-                        _clear_stale_message_id(tournament)
+                        confirmed_missing = True
+                        missing_message_id = int(
+                            tournament.message_id or 0)
                         message = None
                     except discord.HTTPException as exc:
                         logger.warning("Не удалось получить сообщение: %s", exc)
                         message = None
 
                 if message is None:
-                    return False
+                    if not confirmed_missing:
+                        return False
+                    return await _repair_main_card()
 
                 if message is not None:
                     try:
@@ -914,17 +1218,18 @@ class TournamentBot(commands.Bot):
                                 allowed_mentions=discord.AllowedMentions.none(),
                             )
                     except discord.NotFound:
-                        # Сообщение удалили между кэшем и правкой —
-                        # инвалидируем кэш, следующий апдейт сделает
-                        # fetch_message заново.
+                        # Подтверждённый 404 на edit — то же удаление
+                        # карточки: восстанавливаем привязку сразу,
+                        # не ожидая следующего fetch.
                         logger.warning(
                             "Сообщение %s удалено во время edit",
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
-                        _clear_stale_message_id(tournament)
-                        message = None
-                        return False
+                        missing_message_id = int(
+                            tournament.message_id or 0)
+                        confirmed_missing = True
+                        return await _repair_main_card()
                     except discord.Forbidden as exc:
                         logger.error(
                             "Нет прав на редактирование сообщения "
@@ -1079,51 +1384,6 @@ class TournamentBot(commands.Bot):
             except Exception as e:
                 logger.error(f"Error in draft timer loop: {e}", exc_info=True)
 
-    async def pet_hunger_check_loop(self) -> None:
-        """Background task to check pet hunger and send notifications."""
-        import asyncio
-
-
-        while not self.is_closed():
-            try:
-    
-                await asyncio.sleep(300)  # Check every 5 minutes
-
-                
-                # Check if bot is still connected
-                if not self.is_ready():
-                    continue
-
-                # P5: pets не имеют guild_id — вместо запроса с
-                # ANY(все member ids) на каждую гильдию (G запросов
-                # с большими массивами) загружаем таблицу pets один
-                # раз и фильтруем по членству в Python. Таблица pets
-                # мала (питомцы — штучный контент), а
-                # check_fullness_and_energy перечитывает pet по id,
-                # поэтому «устаревшая» строка после удаления
-                # безопасно превращается в no-op.
-                from storage.pet_store import pet_store
-                from storage.db import get_pool
-
-                pool = await get_pool()
-                async with pool.acquire() as conn:
-                    all_pet_rows = await conn.fetch("SELECT * FROM pets")
-
-                # Get all guilds
-                for guild in self.guilds:
-                    if not guild_allowed(guild.id):
-                        continue
-                    try:
-                        member_ids = {m.id for m in guild.members}
-                        for row in _pets_for_members(all_pet_rows, member_ids):
-                            pet = pet_store._row_to_pet(row)
-                            # Check hunger for each pet
-                            await pet_store.check_fullness_and_energy(pet.pet_id, guild.id, self)
-                    except Exception as e:
-                        logger.error(f"Error in pet hunger check for guild {guild.id}: {e}", exc_info=True)
-            except Exception as e:
-                logger.error(f"Error in pet hunger check loop: {e}", exc_info=True)
-
     async def shop_refund_sweeper_loop(self) -> None:
         """SHOP 2.0: досчёт refund_pending/rep_pending каждые 5 минут.
 
@@ -1146,6 +1406,17 @@ class TournamentBot(commands.Bot):
                 # проверки Discord-роли — recover_pending
                 # отрабатывает только на старте.
                 await recover_sell_pending(self)
+                # Robbery item_pending (краш/сбой между commit
+                # денег и подтверждением изъятия): без periodic
+                # sweep предмет оставался бы зарезервированным
+                # до рестарта. Идемпотентно и fail-safe:
+                # review-резервы не мутируются автоматически.
+                try:
+                    from services.robbery import (
+                        recover_pending_robberies)
+                    await recover_pending_robberies()
+                except Exception:
+                    logger.exception("robbery item-leg sweep failed")
             except Exception as e:
                 logger.error(f"Error in shop refund sweeper: {e}", exc_info=True)
 
@@ -1182,7 +1453,7 @@ class TournamentBot(commands.Bot):
         from storage.player_stats_store import player_stats_store
         from views.birthdays_view import days_until_birthday
         from services.social.birthday_congrats import (
-            build_congrats_view, congrats_file,
+            build_congrats_view,
         )
 
         for guild in self.guilds:
@@ -1219,7 +1490,9 @@ class TournamentBot(commands.Bot):
                     try:
                         await channel.send(
                             view=build_congrats_view(member),
-                            file=congrats_file(),
+                            allowed_mentions=discord.AllowedMentions(
+                                users=[member], everyone=False, roles=False,
+                            ),
                         )
                         greeted += 1
                     except Exception as e:
@@ -1310,7 +1583,26 @@ class TournamentBot(commands.Bot):
         except Exception as e:
             logger.error(f"shop ops recovery failed: {e}")
 
-        # BLACKJACK 2.0: восстановить активные раздачи после рестарта
+        # SESSION 10: погасить незавершённые сессии скрытых/удалённых
+        # мини-игр (возврат ставок, идемпотентно).
+        # P0 migration gate: запуск ТОЛЬКО при явном разрешении
+        # (migration.operations_enabled / env). Default OFF —
+        # сессии остаются в БД как migration blocker'ы.
+        try:
+            from services.migration_gate import migration_ops_enabled
+            if await migration_ops_enabled():
+                from storage.minigame_store import (
+                    drain_blocked_minigame_sessions,
+                )
+                drained = await drain_blocked_minigame_sessions()
+                if drained:
+                    logger.info("minigame drain: %d сессий погашено", drained)
+            else:
+                logger.info("minigame drain: migration gate OFF — пропуск")
+        except Exception as e:
+            logger.error(f"minigame drain failed: {e}")
+
+        # BLACKJACK 3.0: восстановить активные раздачи после рестарта
         # и запустить sweeper тайм-аута (90с → авто-Stand).
         if DATABASE_URL:
             try:

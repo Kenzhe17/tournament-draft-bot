@@ -161,6 +161,9 @@ class Tournament:
     guild_id: int
     channel_id: int
     message_id: int = 0
+    # Repair-intent основной карточки (services/message_repair.py):
+    # резервируется до Discord send, cleared после commit binding.
+    card_repair: dict | None = None
     id: str = field(init=False)  # Unique tournament ID
     creation_time: str = field(init=False, default_factory=lambda: str(int(__import__('time').time() * 1000)))
     betting_results: dict[str, int] = field(default_factory=dict)  # Store betting payouts {user_name: payout}
@@ -211,7 +214,6 @@ class Tournament:
     organizer_id: int = 0
 
     # MM поиск который создал этот турнир (channel_id)
-    mm_search_channel_id: int = 0
 
     # Канал матча cs-4x4-match-N, созданный на этапе ready-check
     mm_preset_channel_id: int = 0
@@ -279,14 +281,6 @@ class Tournament:
     # защита от двойной выплаты при повторном подтверждении финала
     # после рестарта между начислением и сохранением состояния.
     earnings_awarded: bool = False
-
-    # OCR-сессии результатов матчей (скриншот → ручное сопоставление игроков)
-    # key: "{match_type}_{match_index}"
-    ocr_sessions: dict[str, dict[str, Any]] = field(default_factory=dict)
-
-    # Выделенные каналы матчей (MM-флоу): channel_id -> {"match_type","match_index"}
-    # Скриншот, присланный в такой канал, автоматически привязывается к матчу.
-    match_channels: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     # Карточки матчей обычных турниров: "{match_type}_{match_index}" ->
     # {"public_message_id","public_channel_id","work_message_id",
@@ -1508,32 +1502,6 @@ class Tournament:
         self.winner_team_index = team_index
         self.phase = TournamentPhase.COMPLETE
 
-        # Unlock MM search channel if this tournament was created from MM
-        if self.mm_search_channel_id > 0:
-            try:
-                bot = get_bot_instance()
-                if bot and hasattr(bot, 'mm_cog'):
-                    from cogs.mm import LOCKED_CHANNELS
-                    if self.channel_id in LOCKED_CHANNELS:
-                        del LOCKED_CHANNELS[self.channel_id]
-                        import logging
-                        logging.info(f"Channel {self.channel_id} unlocked after tournament completion")
-            except Exception as e:
-                import logging
-                logging.warning(f"Error unlocking MM channel: {e}")
-
-        # Reset MM search if this tournament was created from MM
-        if self.mm_search_channel_id > 0:
-            try:
-                from storage.mm_search_store import mm_search_store
-                search = mm_search_store.get(self.guild_id, self.mm_search_channel_id)
-                if search:
-                    # Search is already cleared, but we can verify
-                    pass
-            except Exception as e:
-                import logging
-                logging.warning(f"Error resetting MM search: {e}")
-
         # Update organizer setup embed if it exists
         try:
             from config import TOURNAMENT_CHANNELS
@@ -1712,6 +1680,7 @@ class Tournament:
             "guild_id": self.guild_id,
             "channel_id": self.channel_id,
             "message_id": self.message_id,
+            "card_repair": self.card_repair,
             "size": self.size.value,
             "registration": self.registration.value,
             "formation_mode": self.formation_mode.value,
@@ -1763,13 +1732,10 @@ class Tournament:
             "winner_team_index": self.winner_team_index,
             "organizer_id": self.organizer_id,
             "eliminated_teams": list(self.eliminated_teams),
-            "mm_search_channel_id": self.mm_search_channel_id,
             "mm_preset_channel_id": self.mm_preset_channel_id,
             "processed_elo_matches": list(self.processed_elo_matches),
             "earnings_awarded": self.earnings_awarded,
-            "match_channels": self.match_channels,
             "match_cards": self.match_cards,
-            "ocr_sessions": self.ocr_sessions,
         }
 
     @classmethod
@@ -1831,13 +1797,10 @@ class Tournament:
             winner_team_index=data.get("winner_team_index"),
             organizer_id=data.get("organizer_id", 0),
             eliminated_teams=set(data.get("eliminated_teams", [])),
-            mm_search_channel_id=data.get("mm_search_channel_id", 0),
             mm_preset_channel_id=data.get("mm_preset_channel_id", 0),
             processed_elo_matches=set(data.get("processed_elo_matches", [])),
             earnings_awarded=bool(data.get("earnings_awarded", False)),
-            match_channels=data.get("match_channels", {}),
             match_cards=data.get("match_cards", {}),
-            ocr_sessions=data.get("ocr_sessions", {}),
         )
         # Set created_at after initialization since it's init=False
         t.created_at = data.get("created_at", __import__('datetime').datetime.now().isoformat())
@@ -1850,6 +1813,8 @@ class Tournament:
             (str(mt), int(mi)): int(uid)
             for mt, mi, uid in data.get("match_openers", [])
         }
+        repair = data.get("card_repair")
+        t.card_repair = dict(repair) if isinstance(repair, dict) else None
         return t
 
 

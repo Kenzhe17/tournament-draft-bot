@@ -7,7 +7,7 @@ ELO=1000, level=1, xp=0, xp_next=250, balance=100, bank=0.
 
 Сохраняются: user_id/guild_id, имена, birthday, spouse_id,
 description/bio/avatar_url; marriages, welcome_*, birthday_greetings,
-teams, pets, каталоги, bot_settings, mm_search, ready_checks,
+teams, каталоги, bot_settings,
 br_tournaments, tournaments, isolation_state. Репутация и её журналы
 НЕ сбрасываются. Сбрасывается счётчик глобальной нумерации матчей
 (match_counter -> 0, match_numbers очищается) — новая эпоха с #1.
@@ -62,6 +62,7 @@ DELETE_TABLES = [
     "betting_stats",
     "bonus_cooldowns",
     "whoami_cooldowns",
+    "whoami_history",
     "minigame_stats",
     "minigame_sessions",
     "banner_voice_daily",
@@ -90,17 +91,16 @@ DELETE_TABLES = [
 ]
 
 # JSON-файлы пользовательского прогресса (fallback-хранилища).
-# /inventory живёт в player_inventory.json, экипировка — в wardrobes.json.
+# /inventory живёт в player_inventory.json.
 # При сбросе файлы переименовываются в *.bak (восстановимо, идемпотентно).
 # Каталоги и состояние НЕ трогаем: shop_items, cases, questions, teams,
-# organizers, settings, match_numbers, mm_search, ready_checks,
+# organizers, settings, match_numbers,
 # br_tournaments, tournaments, isolation_state.
 PROGRESS_JSON_FILES = [
     "player_stats.json",
     "user_balance.json",
     "decay_tracking.json",
     "player_inventory.json",
-    "wardrobes.json",
     "match_history.json",
     "case_history.json",
     "question_history.json",
@@ -114,7 +114,7 @@ PROGRESS_JSON_FILES = [
 def clear_memory_caches() -> list[str]:
     """Очистить in-memory кэши JSON-only сторов в работающем боте.
 
-    Без этого inventory_store/wardrobe_store продолжали бы отдавать
+    Без этого inventory_store продолжал бы отдавать
     старые данные, а ближайший save() пересоздал бы JSON-файлы.
     PG-сторы перечитывают БД, их кэши не трогаем.
     """
@@ -126,13 +126,6 @@ def clear_memory_caches() -> list[str]:
         cleared.append("inventory_store")
     except Exception:
         log.exception("clear_memory_caches: inventory_store")
-    try:
-        from storage.wardrobe_store import wardrobe_store
-        wardrobe_store._data = {}
-        wardrobe_store._save()
-        cleared.append("wardrobe_store")
-    except Exception:
-        log.exception("clear_memory_caches: wardrobe_store")
     try:
         from storage.player_stats_store import player_stats_store
         player_stats_store._stats = {}
@@ -251,15 +244,6 @@ async def guard_problems(conn, tables: set[str]) -> list[str]:
         if n:
             problems.append(
                 f"активных ult2-турниров: {n}")
-    if "mm_queues" in tables:
-        n = await conn.fetchval("SELECT COUNT(*) FROM mm_queues")
-        if n:
-            problems.append(f"активных очередей Ranked: {n}")
-    if "ready_checks" in tables:
-        n = await conn.fetchval(
-            "SELECT COUNT(*) FROM ready_checks WHERE status = 'READY_CHECK'")
-        if n:
-            problems.append(f"активных ready-check: {n}")
     return problems
 
 

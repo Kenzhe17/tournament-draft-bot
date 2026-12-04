@@ -62,7 +62,6 @@ def _action_perm(action: str) -> str | None:
     perm = {
         "economy": "economy.finance",
         "vac": "vac.manage",
-        "moderation": "moderation.manage",
         "tournament": "tournament.manage",
         "player": "players.manage",
         "design": "design.manage",

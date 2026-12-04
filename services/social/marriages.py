@@ -1,19 +1,18 @@
-"""V2-карточка /браки: список действующих браков с пагинацией.
+"""Social 3.0 — /браки: компактный список действующих союзов.
 
-8 браков на страницу, кнопки «Назад»/«Далее» внутри Container.
-Пагинацией может пользоваться только вызвавший команду.
+Без баннеров: social-family карточка, 5 пар на страницу,
+кнопки «Назад»/«Далее». Пагинацией может пользоваться только
+вызвавший команду.
 """
 
 from __future__ import annotations
 
-from datetime import UTC
+from datetime import UTC, datetime
 
 import discord
 
-from services.social.common import (
-    BANNER_MARRIAGES,
-    banner_file,
-)
+from services.social.cards import em, ui_button
+from utils.design.containers import CardBuilder
 
 PAGE_SIZE = 5
 
@@ -26,7 +25,6 @@ def _days_together(married_at) -> int | None:
     """Дней в браке на текущий момент."""
     if not married_at:
         return None
-    from datetime import datetime
     now = datetime.now(UTC)
     if married_at.tzinfo is None:
         married_at = married_at.replace(tzinfo=UTC)
@@ -39,7 +37,7 @@ def _entries_text(entries: list[dict], offset: int) -> str:
         days = _days_together(e.get("married_at"))
         together = f" · вместе {days} дн." if days is not None else ""
         lines.append(
-            f"**{i:02d} · <@{e['user_a']}> & <@{e['user_b']}>**\n"
+            f"**{i:02d} · <@{e['user_a']}> {em('ring')} <@{e['user_b']}>**\n"
             f"Дата заключения: {_fmt_date(e['married_at'])}{together}"
         )
     return "\n\n".join(lines)
@@ -54,12 +52,11 @@ def _build_view(
 ) -> MarriagesView:
     total_pages = max(1, (len(entries) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
-    view = MarriagesView(
+    return MarriagesView(
         entries=entries, page=page, total_pages=total_pages,
         invoker_id=invoker_id, guild_id=guild_id,
         timeout=None,
     )
-    return view
 
 
 class MarriagesView(discord.ui.LayoutView):
@@ -79,64 +76,39 @@ class MarriagesView(discord.ui.LayoutView):
         self.invoker_id = invoker_id
         self.guild_id = guild_id
 
-        container = discord.ui.Container()
-        container.add_item(
-            discord.ui.MediaGallery(
-                discord.MediaGalleryItem(media=f"attachment://{BANNER_MARRIAGES}")
-            )
-        )
-        from utils.design.containers import separator
-        container.add_item(separator(large=True))
+        card = CardBuilder(title="Браки участников r!z3")
+        card.text("Союзы, заключённые в нашем сообществе.")
+        card.sep()
 
         if not entries:
-            container.add_item(discord.ui.TextDisplay(
-                content="**Браки участников r!z3**\n"
-                        "Союзы, заключённые в нашем сообществе."
-            ))
-            container.add_item(separator())
-            container.add_item(discord.ui.TextDisplay(
-                content="Пока на сервере нет действующих союзов."
-            ))
-            container.add_item(separator())
-            container.add_item(discord.ui.TextDisplay(
-                content="*Возможно, первая история начнётся именно с тебя.*"
-            ))
-            self.add_item(container)
+            card.text("Пока на сервере нет действующих союзов.")
+            card.sep()
+            card.text("*Возможно, первая история начнётся именно с тебя.*")
+            self.add_item(card.build())
             return
 
-        container.add_item(discord.ui.TextDisplay(
-            content="**Браки участников r!z3**\n"
-                    "Союзы, заключённые в нашем сообществе."
-        ))
-        container.add_item(separator())
-        container.add_item(discord.ui.TextDisplay(
-            content=_entries_text(entries, page * PAGE_SIZE)
-        ))
-        container.add_item(separator())
-        container.add_item(discord.ui.TextDisplay(
-            content=f"**Всего действующих браков: {len(entries)}**"
-                    + (f" · стр. {page + 1}/{total_pages}" if total_pages > 1 else "")
-        ))
+        card.text(_entries_text(entries, page * PAGE_SIZE))
+        card.sep()
+        card.text(
+            f"**Всего действующих браков:** {len(entries)}"
+            + (f" · стр. {page + 1}/{total_pages}" if total_pages > 1 else "")
+        )
 
         if total_pages > 1:
-            container.add_item(separator())
-            row = discord.ui.ActionRow()
-            prev_btn = discord.ui.Button(
-                label="Назад", style=discord.ButtonStyle.secondary,
-                custom_id="marriages:prev", disabled=page == 0,
+            card.sep()
+            prev_btn = ui_button(
+                "Назад", emoji_key="info", style="secondary",
+                disabled=page == 0,
             )
-            next_btn = discord.ui.Button(
-                label="Далее", style=discord.ButtonStyle.secondary,
-                custom_id="marriages:next",
+            next_btn = ui_button(
+                "Далее", emoji_key="info", style="secondary",
                 disabled=page >= total_pages - 1,
             )
             prev_btn.callback = self._on_prev
             next_btn.callback = self._on_next
-            row.add_item(prev_btn)
-            row.add_item(next_btn)
-            container.add_item(row)
+            card.row(prev_btn, next_btn)
 
-        self.add_item(container)
+        self.add_item(card.build())
 
     async def _check_invoker(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.invoker_id:
@@ -155,13 +127,7 @@ class MarriagesView(discord.ui.LayoutView):
             invoker_id=self.invoker_id, guild_id=self.guild_id,
         )
         try:
-            # V2-edit не сохраняет attachment:// автоматически —
-            # баннер нужно переслать файлом (как в proposal._refresh).
-            await interaction.response.edit_message(
-                view=new_view,
-                attachments=[marriages_file()],
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
+            await interaction.response.edit_message(view=new_view)
         except Exception:
             import logging
             logging.getLogger(__name__).exception("marriages page edit failed")
@@ -183,7 +149,3 @@ def build_marriages_view(
 ) -> discord.ui.LayoutView:
     """Первая страница списка браков."""
     return _build_view(entries, page=0, invoker_id=invoker_id, guild_id=guild_id)
-
-
-def marriages_file() -> discord.File:
-    return banner_file(BANNER_MARRIAGES)

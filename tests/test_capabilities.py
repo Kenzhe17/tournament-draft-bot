@@ -7,7 +7,6 @@ monkeypatch. Проверяем, что:
 - недоступный settings_service → НИ ОДНА setting-фича не выдаётся
   (fail closed), но env-capabilities продолжают работать;
 - guild вне ALLOWED_GUILD_IDS → пустой набор;
-- env-гейт (MM_ENABLED) отключает matchmaking даже при флаге=on;
 - диагностика различает degraded/unregistered/error/guild_blocked.
 """
 
@@ -59,11 +58,9 @@ async def test_all_flags_off(monkeypatch):
     _allow_guild(monkeypatch)
     _use_service(monkeypatch, _FakeSettingsService({
         "feature.tournaments_enabled": False,
-        "feature.matchmaking_enabled": False,
     }))
     caps = await capabilities.resolve_capabilities(GUILD)
     assert "tournaments" not in caps
-    assert "matchmaking" not in caps
 
 
 @pytest.mark.asyncio
@@ -123,21 +120,6 @@ async def test_guild_blocked(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_matchmaking_env_gate(monkeypatch):
-    """feature.matchmaking_enabled=on, но MM_ENABLED=off → нет cap."""
-    _allow_guild(monkeypatch)
-    monkeypatch.setattr(config, "MM_ENABLED", False)
-    _use_service(monkeypatch, _FakeSettingsService(
-        {"feature.matchmaking_enabled": True}))
-    caps = await capabilities.resolve_capabilities(GUILD)
-    assert "matchmaking" not in caps
-    diag = await capabilities.diagnose_capabilities(GUILD)
-    st = capabilities.capability_status_map(diag)["matchmaking"]
-    assert st.source == "setting+env"
-    assert "MM_ENABLED" in st.detail
-
-
-@pytest.mark.asyncio
 async def test_env_capability(monkeypatch):
     _allow_guild(monkeypatch)
     monkeypatch.setattr(config, "CASHCUP_ENABLED", True)
@@ -159,7 +141,6 @@ async def test_guild_none_resolves_global(monkeypatch):
 def test_registered_capabilities_derived_from_registry():
     names = capabilities.registered_capabilities()
     assert "tournaments" in names
-    assert "matchmaking" in names
     assert "welcome" in names
     # bot_settings и пр. не являются feature.* — не должны попадать
     assert "bot_settings" not in names

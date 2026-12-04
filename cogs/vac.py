@@ -144,44 +144,6 @@ class VacCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    async def _eject_from_mm(self, guild_id: int, user_id: int) -> None:
-        """Вытеснить пользователя из активных MM-очередей и ready-check."""
-        try:
-            from storage.mm_search_store import mm_search_store
-            from storage.ready_check_store import ready_check_store
-            from models.ready_check import ReadyCheckStatus
-
-            for search in mm_search_store.get_by_guild(guild_id):
-                name = next(
-                    (n for n, u in search.player_user_ids.items() if u == user_id),
-                    None,
-                )
-                if name is None:
-                    continue
-                search.remove_player(name)
-                if not search.players:
-                    search.timer_started = False
-                mm_search_store.set(search)
-                logger.info("VAC: %s removed from MM queue %s", user_id, search.channel_id)
-
-            for rc in await ready_check_store.list_active():
-                if rc.guild_id != guild_id or rc.player_by_id(user_id) is None:
-                    continue
-                # Отменить подбор, вернуть готовых в очередь без штрафов
-                mm = self.bot.get_cog("MMCog")
-                keep = {
-                    p.user_id for p in rc.players
-                    if p.is_ready and p.user_id != user_id
-                }
-                rc.status = ReadyCheckStatus.CANCELLED
-                rc.cancel_reason = "игрок получил VAC"
-                await ready_check_store.save(rc)
-                if mm is not None:
-                    await mm._finish_cancelled(rc, keep_user_ids=keep)
-                logger.info("VAC: ready check %s cancelled for user %s", rc.match_id, user_id)
-        except Exception:
-            logger.exception("VAC: eject_from_mm failed")
-
     async def _active_tournament_note(
         self, guild_id: int, user_id: int
     ) -> list[str]:
@@ -304,8 +266,6 @@ class VacCog(commands.Cog):
                 "У игрока уже есть активный VAC.", ephemeral=True
             )
             return
-
-        await self._eject_from_mm(guild_id, player.id)
 
         expires_ts = int(row["expires_at"].timestamp())
         reason_line = f"Причина: {reason}\n" if reason else ""

@@ -54,20 +54,22 @@ RARITY_ORDER = [
 KIND_LABEL = {
     "icon": "ЗНАЧОК",
     "tag": "ТЕГ",
-    "frame": "РАМКА",
-    "color": "ЦВЕТНАЯ РОЛЬ",
     "role": "РОЛЬ",
     "service": "УСЛУГА",
     "bundle": "НАБОР",
+    "case": "КЕЙС",
 }
+
+SHOP_NAME = "little things ♡"
+
+
+def _shop_header() -> str:
+    return f"**{SHOP_NAME} · r!z3**"
 
 # Категории главного меню: key -> (название, описание)
 MAIN_CATEGORIES = [
-    ("personal", "ПЕРСОНАЛИЗАЦИЯ", "Значки, теги, рамки и наборы"),
-    ("color_roles", "ЦВЕТНЫЕ РОЛИ", "Цвет вашего ника в Discord"),
+    ("personal", "ПЕРСОНАЛИЗАЦИЯ", "Значки, теги и наборы"),
     ("roles", "DISCORD РОЛИ", "Роли и доступы за монеты"),
-    ("wardrobe", "ГАРДЕРОБ FREE FIRE", "Образы и предметы FF"),
-    ("pets", "ПИТОМЦЫ", "Компаньоны и яйцо загадки"),
     ("cases", "КЕЙСЫ", "Открытие кейсов с наградами"),
     ("services", "УСЛУГИ", "Смена ника и сервисы"),
 ]
@@ -80,7 +82,6 @@ EXTRA_BUTTONS = [
 _SUBCATS = [
     ("icons", "ЗНАЧКИ", "icons"),
     ("tags", "ТЕГИ", "tags"),
-    ("frames", "РАМКИ", "frames"),
     ("bundles", "НАБОРЫ", "bundles"),
 ]
 
@@ -114,7 +115,7 @@ def _kind_of(item: ShopItem) -> str:
     if item.item_type == "service":
         return "service"
     if item.item_type == "role":
-        return "color" if item.category == "color_roles" else "role"
+        return "role"
     return item.cosmetic_type.value  # icon/tag/frame/color
 
 
@@ -202,8 +203,8 @@ async def _profile_lines(guild_id: int, user_id: int) -> list[str]:
     inv = inventory_store.get_player_inventory(guild_id, user_id)
     equipped = sum(1 for c in inv if c.equipped)
     return [
-        "**ВАШ ПРОФИЛЬ**",
-        f"Баланс: **{_money(balance)}** монет · REP: **{rep_bal}**",
+        f"**{SHOP_NAME} · r!z3**",
+        f"Монеты: **{_money(balance)}** · REP (доступно): **{rep_bal}**",
         f"Предметов: {len(inv)} · Экипировано: {equipped}",
     ]
 
@@ -223,7 +224,7 @@ def _status_of(guild_id: int, user_id: int, item: ShopItem) -> str:
         return f"Набор: {have}/{len(item.bundle)} компонентов"
     if cos.equipped:
         return "Экипирован"
-    if item.item_type == "role" and item.category != "color_roles":
+    if item.item_type == "role":
         return "Роль выдана"
     return "В коллекции"
 
@@ -231,16 +232,38 @@ def _status_of(guild_id: int, user_id: int, item: ShopItem) -> str:
 # ---------------------------------------------------------------- main menu
 
 
+def _menu_categories() -> list[tuple[str, str, str]]:
+    """Разделы главного меню из реального каталога + collection_policy.
+
+    Категории формируются только из действительно доступных
+    товаров — никаких разделов «для заполнения интерфейса».
+    Кейсы — из case_store, если есть активные.
+    """
+    from services.collection_ui import catalog_sections
+
+    cats = catalog_sections()
+    try:
+        from storage.case_store import case_store
+        if any(c.is_active for c in case_store.get_all_cases()):
+            cats.append(("cases", "КЕЙСЫ", "открытие кейсов с наградами"))
+    except Exception:  # noqa: BLE001
+        pass
+    return cats
+
+
 class _CatSelect(discord.ui.Select):
     def __init__(self, guild_id: int, user_id: int):
+        cats = _menu_categories() or [
+            ("personal", "ПЕРСОНАЛИЗАЦИЯ", "Значки, теги и наборы"),
+        ]
         options = [
             discord.SelectOption(
                 label=label[:100], value=key, description=desc[:100]
             )
-            for key, label, desc in MAIN_CATEGORIES
+            for key, label, desc in cats[:25]
         ]
         super().__init__(
-            placeholder="Выберите категорию магазина",
+            placeholder="Выберите раздел little things",
             min_values=1, max_values=1, options=options,
         )
         self.guild_id = guild_id
@@ -248,9 +271,6 @@ class _CatSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         cat = self.values[0]
-        if cat == "wardrobe":
-            await _open_wardrobe(interaction)
-            return
         if cat == "personal":
             await edit_card(interaction, await build_subcat_view(
                 self.guild_id, self.user_id
@@ -312,7 +332,7 @@ class _AdminButton(discord.ui.Button):
 
 
 async def build_main_view(guild_id: int, user_id: int) -> DesignView:
-    lines = ["**r!z3 · МАГАЗИН**"] + await _profile_lines(guild_id, user_id)
+    lines = ["**little things ♡ · персонализация**"] + await _profile_lines(guild_id, user_id)
     view = DesignView(title=None, accent=colors.CASE)
     view.text("\n".join(lines))
     view.sep()
@@ -343,15 +363,16 @@ async def open_shop(interaction: discord.Interaction) -> None:
 
 def _item_source(category: str, sub: str | None) -> list[ShopItem]:
     """Товары категории с учётом подкатегории."""
+    from services.collection_policy import filter_allowed
     if category == "personal":
         cats = [sub] if sub else [s[2] for s in _SUBCATS]
         items = []
         for c in cats:
             items.extend(shop_store.get_items_by_category(c))
-        return items
+        return filter_allowed(items)
     if category == "services":
-        return shop_store.get_items_by_category("services")
-    return shop_store.get_items_by_category(category)
+        return filter_allowed(shop_store.get_items_by_category("services"))
+    return filter_allowed(shop_store.get_items_by_category(category))
 
 
 def _apply_filters(
@@ -405,8 +426,10 @@ class _ItemSelect(discord.ui.Select):
             kind = KIND_LABEL.get(_kind_of(it), it.category.upper())
             owned_mark = " ✓" if it.id in owned_ids else ""
             label = f"{it.name}{owned_mark}"[:100]
-            desc = (f"{kind} · {_money(it.price)} монет + "
-                f"{rep_price_for_item(it)} REP")[:100]
+            desc = (
+                f"{kind} · {RARITY_LABEL.get(it.rarity, it.rarity.value)} · "
+                f"{_money(it.price)} + {rep_price_for_item(it)} REP"
+            )[:100]
             options.append(discord.SelectOption(
                 label=label, value=it.id, description=desc
             ))
@@ -516,7 +539,7 @@ class _SearchModal(discord.ui.Modal, title="Поиск по магазину"):
 async def build_subcat_view(guild_id: int, user_id: int) -> DesignView:
     view = DesignView(title="ПЕРСОНАЛИЗАЦИЯ", accent=colors.CASE)
     view.text(
-        "**r!z3 · МАГАЗИН — ПЕРСОНАЛИЗАЦИЯ**\n"
+        "**little things ♡ — ПЕРСОНАЛИЗАЦИЯ**\n"
         "Выберите раздел:"
     )
     view.sep()
@@ -560,9 +583,8 @@ async def build_browse_view(
     page = min(st.get("page", 0), total_pages - 1)
     page_items = items[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
 
-    cat_label = dict((k, l) for k, l, _ in MAIN_CATEGORIES).get(
-        category, category.upper()
-    )
+    from services.collection_ui import category_label
+    cat_label, _ = category_label(category)
     if category == "personal" and sub:
         sub_label = dict((k, l) for k, l, _ in _SUBCATS).get(sub, sub)
         title = f"ПЕРСОНАЛИЗАЦИЯ — {sub_label}"
@@ -656,8 +678,14 @@ def _preview_text(item: ShopItem) -> str:
 
 
 async def _card_body(
-    guild_id: int, user_id: int, item: ShopItem, confirm: bool
+    guild_id: int, user_id: int, item: ShopItem, confirm: bool,
+    sell_confirm: bool = False,
 ) -> str:
+    from services.collection_ui import (
+        item_kind, purpose_of, rarity_badge,
+    )
+    from services.collection_service import sell_price_for
+
     kind = KIND_LABEL.get(_kind_of(item), item.category.upper())
     rarity = RARITY_LABEL.get(item.rarity, item.rarity.value)
     status = _status_of(guild_id, user_id, item)
@@ -668,10 +696,16 @@ async def _card_body(
         rep_bal = await rep_balance_store.get_balance(guild_id, user_id)
     except Exception:
         rep_bal = 0
+    owned = status not in ("Не приобретён",) and not status.startswith(
+        "Набор:"
+    )
     lines = [
         f"**{kind} · {_esc(item.name.upper() if item.name.isascii() else item.name)}**",
-        f"Редкость: {rarity} · Стоимость: **{_money(item.price)}** монет + **{rep_price}** REP",
+        f"{rarity_badge(item)} · Назначение: {purpose_of(item)}",
+        f"Стоимость: **{_money(item.price)}** монет + **{rep_price}** REP",
     ]
+    if item.required_level > 0:
+        lines.append(f"Требуется уровень: **{item.required_level}**")
     if item.bundle:
         lines.append("**СОСТАВ НАБОРА**")
         for cid in item.bundle or []:
@@ -690,13 +724,27 @@ async def _card_body(
         "",
         "**СТАТУС**",
         status,
+    ]
+    if owned and item_kind(item) not in ("service", "bundle"):
+        lines += [
+            "",
+            f"**ПРОДАЖА:** {sell_price_for(item):,} монет (50%)",
+        ]
+    lines += [
         "",
         "**ВАШ БАЛАНС**",
-        f"{_money(balance)} монет · REP: {rep_bal}",
+        f"{_money(balance)} монет · REP (доступно): {rep_bal}",
     ]
     if item.description:
         lines += ["", _esc(item.description)]
-    if confirm:
+    if sell_confirm:
+        lines += [
+            "",
+            "**Подтвердите продажу.**",
+            "Предмет будет удалён из коллекции безвозвратно.",
+            f"Выручка: **{sell_price_for(item):,}** монет",
+        ]
+    elif confirm:
         lines += [
             "",
             "**Подтвердите покупку.**",
@@ -710,14 +758,36 @@ async def _card_body(
 class _CardButton(discord.ui.Button):
     def __init__(self, action: str, label: str, style,
                  gid: int, uid: int, item_id: str,
-                 back=None, confirm_item=None):
+                 back=None, confirm_item=None, expected_price=None):
         super().__init__(label=label, style=style)
         self.action, self.gid, self.uid = action, gid, uid
         self.item_id = item_id
         self.back = back
         self.confirm_item = confirm_item
+        # Цена, показанная пользователю при подтверждении —
+        # service сверяет её с актуальной внутри lock (P1.2).
+        self.expected_price = expected_price
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        # Re-auth на каждом действии: карточка эфемерна, но
+        # custom_id/state могли быть пересланы — доверяем только
+        # текущему invoker и guild.
+        if (
+            interaction.user.id != self.uid
+            or interaction.guild_id != self.gid
+        ):
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="shop_forbidden",
+                        text="Это действие доступно только владельцу карточки.",
+                        severity="warning",
+                    ),
+                    ephemeral=True,
+                ),
+            )
+            return
         item = shop_store.get_item(self.item_id)
         gid, uid = self.gid, self.uid
         if self.action == "back":
@@ -765,13 +835,37 @@ class _CardButton(discord.ui.Button):
             ))
             return
         if self.action == "buy":
-            await _do_purchase(interaction, gid, uid, item, self.back)
+            await _do_purchase(
+                interaction, gid, uid, item, self.back,
+                expected_price=self.expected_price,
+            )
             return
         if self.action == "equip":
             await _do_equip(interaction, gid, uid, item, self.back)
             return
-        if self.action == "activate":
-            await _do_activate(interaction, gid, uid, item, self.back)
+        if self.action == "sell_ask":
+            await edit_card(interaction, await build_item_card_view(
+                gid, uid, item, back=self.back, sell_confirm=True
+            ))
+            return
+        if self.action == "sell_cancel":
+            await edit_card(interaction, await build_item_card_view(
+                gid, uid, item, back=self.back
+            ))
+            return
+        if self.action == "sell":
+            await _do_sell(
+                interaction, gid, uid, item, self.back,
+                expected_price=self.expected_price,
+            )
+            return
+        if self.action == "gift":
+            await interaction.response.send_modal(
+                _GiftModal(
+                    gid, uid, item.id, self.back,
+                    expected_price=self.expected_price,
+                )
+            )
             return
         if self.action == "service":
             from views.nickname_view import show_nickname_service_card
@@ -782,8 +876,12 @@ class _CardButton(discord.ui.Button):
 async def _do_purchase(
     interaction: discord.Interaction,
     gid: int, uid: int, item: ShopItem, back,
+    expected_price: int | None = None,
 ) -> None:
-    result = await purchase_svc.purchase(gid, uid, item.id, interaction.guild)
+    result = await purchase_svc.purchase(
+        gid, uid, item.id, interaction.guild,
+        expected_price=expected_price,
+    )
     if result.ok and not result.refunded:
         view = DesignView(title="ПОКУПКА УСПЕШНА", accent=colors.SUCCESS)
         granted = ", ".join(result.granted) or item.id
@@ -861,12 +959,50 @@ async def _do_equip(
         (c for c in inventory_store.get_player_inventory(gid, uid)
          if c.item_id == item.id), None,
     )
-    if cos is not None and cos.equipped:
-        inventory_store.unequip_cosmetic(gid, uid, item.id)
-        msg = "Снято с экипировки."
-    else:
-        inventory_store.equip_cosmetic(gid, uid, item.id)
-        msg = "Экипировано."
+    from services.collection_policy import item_allowed
+    if cos is None or not cos.equipped:
+        if not item_allowed(item):
+            await respond(
+                interaction,
+                render_result(
+                    title="Экипировка",
+                    body=["Этот предмет выведен из оборота и недоступен."],
+                    kind="warning",
+                    ephemeral=True,
+                ),
+            )
+            return
+    # Резервация предмета + общий lock: pending sell/gift/
+    # purchase/case/review блокирует смену экипировки, а проверка
+    # выполняется ПОД per-user lock — иначе recovery могло бы
+    # завершить операцию между проверкой и мутацией.
+    from services.collection_service import item_op_pending
+    from services.shop_purchase_service import _user_lock
+    async with await _user_lock(gid, uid):
+        if await item_op_pending(gid, uid, item.id):
+            await respond(
+                interaction,
+                render_result(
+                    title="Экипировка",
+                    body=[
+                        "По этому предмету уже выполняется операция — "
+                        "дождитесь её завершения."
+                    ],
+                    kind="warning",
+                    ephemeral=True,
+                ),
+            )
+            return
+        if cos is not None and cos.equipped:
+            ok = inventory_store.unequip_cosmetic(gid, uid, item.id)
+            msg = "Снято с экипировки." if ok else (
+                "Не удалось сохранить снятие — повторите позже."
+            )
+        else:
+            ok = inventory_store.equip_cosmetic(gid, uid, item.id)
+            msg = "Экипировано." if ok else (
+                "Не удалось сохранить экипировку — повторите позже."
+            )
     await edit_card(interaction, await build_item_card_view(
         gid, uid, item, back=back
     ))
@@ -875,48 +1011,167 @@ async def _do_equip(
         render_result(
             title="Экипировка",
             body=[msg],
-            kind="success" if msg in ("Экипировано.", "Снято с экипировки.") else "warning",
-            ephemeral=True,
-        ),
-    )
-
-
-async def _do_activate(
-    interaction: discord.Interaction,
-    gid: int, uid: int, item: ShopItem, back,
-) -> None:
-    guild = interaction.guild
-    cos = next(
-        (c for c in inventory_store.get_player_inventory(gid, uid)
-         if c.item_id == item.id), None,
-    )
-    if cos is not None and cos.equipped:
-        ok, warn = await purchase_svc.deactivate_color_role(
-            guild, uid, item.id
-        )
-        msg = "Цвет снят." if ok else warn
-    else:
-        ok, warn = await purchase_svc.activate_color_role(
-            guild, uid, item.id
-        )
-        msg = (
-            f"Цвет «{item.name}» активирован."
-            if ok else warn
-        )
-        if ok and warn:
-            msg += " " + warn
-    await edit_card(interaction, await build_item_card_view(
-        gid, uid, item, back=back
-    ))
-    await respond(
-        interaction,
-        render_result(
-            title="Цветовая роль",
-            body=[msg],
             kind="success" if ok else "warning",
             ephemeral=True,
         ),
     )
+
+
+async def _do_sell(
+    interaction: discord.Interaction,
+    gid: int, uid: int, item: ShopItem, back,
+    expected_price: int | None = None,
+) -> None:
+    """Продажа из карточки — тот же service, что и /economy sell."""
+    from services.collection_service import sell_item
+
+    result = await sell_item(
+        gid, uid, item.id, interaction.guild,
+        expected_price=expected_price,
+    )
+    if result.pending or result.unknown:
+        # Операция не завершена/не подтверждена — показываем
+        # честный статус, а не ложный успех.
+        view = DesignView(
+            title="ПРОДАЖА",
+            accent=colors.WARNING if result.pending else colors.ERROR,
+        )
+        view.text(result.message)
+        row = discord.ui.ActionRow()
+        b = discord.ui.Button(
+            label="К коллекции", style=discord.ButtonStyle.secondary
+        )
+
+        async def _cbp(i):
+            from views.inventory2_view import build_collection_view
+            await edit_card(i, await build_collection_view(gid, uid))
+        b.callback = _cbp
+        row.add_item(b)
+        view.container.add_item(row)
+        await edit_card(interaction, view)
+        return
+    if result.ok:
+        view = DesignView(title="ПРОДАЖА", accent=colors.ECONOMY)
+        view.text(
+            f"**{_esc(item.name)}** — продан.\n"
+            f"Выручка: **{_money(result.sell_price)}** монет."
+        )
+        row = discord.ui.ActionRow()
+        b = discord.ui.Button(
+            label="К коллекции", style=discord.ButtonStyle.secondary
+        )
+
+        async def _cb(i):
+            from views.inventory2_view import build_collection_view
+            await edit_card(i, await build_collection_view(gid, uid))
+        b.callback = _cb
+        row.add_item(b)
+        view.container.add_item(row)
+        await edit_card(interaction, view)
+        return
+
+    view = DesignView(title="ПРОДАЖА", accent=colors.WARNING)
+    view.text(result.message)
+    row = discord.ui.ActionRow()
+    b = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)
+
+    async def _cb2(i):
+        await edit_card(i, await build_item_card_view(
+            gid, uid, item, back=back
+        ))
+    b.callback = _cb2
+    row.add_item(b)
+    view.container.add_item(row)
+    await edit_card(interaction, view)
+
+
+class _GiftModal(discord.ui.Modal, title="Подарить предмет"):
+    recipient = discord.ui.TextInput(
+        label="ID пользователя Discord",
+        placeholder="например, 123456789012345678",
+        max_length=20,
+    )
+
+    def __init__(self, gid, uid, item_id, back, expected_price=None):
+        super().__init__()
+        self.gid, self.uid, self.item_id, self.back = (
+            gid, uid, item_id, back
+        )
+        self.expected_price = expected_price
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        # Re-auth: modal submit — отдельное взаимодействие.
+        if (
+            interaction.user.id != self.uid
+            or interaction.guild_id != self.gid
+        ):
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="shop_forbidden",
+                        text="Это действие доступно только владельцу карточки.",
+                        severity="warning",
+                    ),
+                    ephemeral=True,
+                ),
+            )
+            return
+        raw = self.recipient.value.strip()
+        try:
+            recipient_id = int(raw)
+        except ValueError:
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="gift_bad_user",
+                        text="Укажите числовой ID пользователя Discord.",
+                        severity="warning",
+                    ),
+                    ephemeral=True,
+                ),
+            )
+            return
+        if recipient_id == self.uid:
+            await respond(
+                interaction,
+                error_result(
+                    UiError(
+                        code="gift_self",
+                        text="Нельзя подарить предмет самому себе.",
+                        severity="warning",
+                    ),
+                    ephemeral=True,
+                ),
+            )
+            return
+        await interaction.response.defer(ephemeral=True)
+        from services.collection_service import gift_item
+        result = await gift_item(
+            self.gid, self.uid, recipient_id, self.item_id,
+            expected_price=self.expected_price,
+        )
+        if result.ok:
+            await respond(
+                interaction,
+                render_result(
+                    title="Подарок отправлен",
+                    body=[result.message],
+                    kind="success",
+                    ephemeral=True,
+                ),
+            )
+        else:
+            await respond(
+                interaction,
+                render_result(
+                    title="Подарок",
+                    body=[result.message],
+                    kind="warning",
+                    ephemeral=True,
+                ),
+            )
 
 
 async def build_item_card_view(
@@ -925,9 +1180,12 @@ async def build_item_card_view(
     item: ShopItem,
     back=None,
     confirm: bool = False,
+    sell_confirm: bool = False,
     avatar_url: str | None = None,
 ) -> DesignView:
-    body = await _card_body(guild_id, user_id, item, confirm)
+    body = await _card_body(
+        guild_id, user_id, item, confirm, sell_confirm=sell_confirm
+    )
     view = DesignView(title=None, accent=colors.CASE)
     if avatar_url:
         view.component(discord.ui.Section(
@@ -946,10 +1204,20 @@ async def build_item_card_view(
     fav = shop_ops_store.is_favorite(guild_id, user_id, item.id)
 
     row = discord.ui.ActionRow()
-    if confirm:
+    if sell_confirm:
+        from services.collection_service import sell_price_for
+        row.add_item(_CardButton(
+            "sell", f"Подтвердить продажу — {sell_price_for(item):,}",
+            discord.ButtonStyle.danger, guild_id, user_id, item.id, back,
+            expected_price=item.price))
+        row.add_item(_CardButton(
+            "sell_cancel", "Отмена", discord.ButtonStyle.secondary,
+            guild_id, user_id, item.id, back))
+    elif confirm:
         row.add_item(_CardButton(
             "buy", f"Подтвердить — {_money(item.price)} + {rep_price_for_item(item)} REP",
-            discord.ButtonStyle.success, guild_id, user_id, item.id, back))
+            discord.ButtonStyle.success, guild_id, user_id, item.id, back,
+            expected_price=item.price))
         row.add_item(_CardButton(
             "buy_cancel", "Отмена", discord.ButtonStyle.secondary,
             guild_id, user_id, item.id, back))
@@ -961,26 +1229,31 @@ async def build_item_card_view(
         row.add_item(_CardButton(
             "buy_ask", f"Купить — {_money(item.price)} + {rep_price_for_item(item)} REP",
             discord.ButtonStyle.success, guild_id, user_id, item.id, back))
-    elif kind in ("icon", "tag", "frame"):
-        cos = next(
-            c for c in inventory_store.get_player_inventory(
-                guild_id, user_id
-            ) if c.item_id == item.id
-        )
-        row.add_item(_CardButton(
-            "equip", "Снять" if cos.equipped else "Экипировать",
-            discord.ButtonStyle.primary, guild_id, user_id, item.id, back))
-    elif kind == "color":
-        cos = next(
-            (c for c in inventory_store.get_player_inventory(
-                guild_id, user_id
-            ) if c.item_id == item.id), None,
-        )
-        row.add_item(_CardButton(
-            "activate",
-            "Снять цвет" if cos and cos.equipped else "Активировать",
-            discord.ButtonStyle.primary, guild_id, user_id, item.id, back))
-    # role/bundle-owned: без кнопки покупки (уже есть)
+    else:
+        if kind in ("icon", "tag", "frame"):
+            cos = next(
+                c for c in inventory_store.get_player_inventory(
+                    guild_id, user_id
+                ) if c.item_id == item.id
+            )
+            row.add_item(_CardButton(
+                "equip", "Снять" if cos.equipped else "Экипировать",
+                discord.ButtonStyle.primary, guild_id, user_id, item.id, back))
+        # Продажа — только для реально отчуждаемых предметов.
+        if (
+            item.is_sellable
+            and kind not in ("service", "bundle")
+        ):
+            row.add_item(_CardButton(
+                "sell_ask", "Продать", discord.ButtonStyle.secondary,
+                guild_id, user_id, item.id, back))
+        # Подарок — policy запрещает role/service; bundle не
+        # передаём (компоненты остались бы у отправителя).
+        if kind not in ("role", "service", "bundle"):
+            row.add_item(_CardButton(
+                "gift", "Подарить", discord.ButtonStyle.secondary,
+                guild_id, user_id, item.id, back,
+                expected_price=item.price))
 
     if kind != "service":
         row.add_item(_CardButton(
@@ -991,35 +1264,6 @@ async def build_item_card_view(
         guild_id, user_id, item.id, back))
     view.container.add_item(row)
     return view
-
-
-# ---------------------------------------------------------------- wardrobe
-
-
-async def _open_wardrobe(interaction: discord.Interaction) -> None:
-    """Открыть существующий гардероб FF отдельным ephemeral."""
-    try:
-        from cogs.wardrobe import WardrobeView
-        from utils.design.adapter import compose
-        view = WardrobeView(
-            interaction.guild_id, interaction.user.id, mode="main"
-        )
-        embed = await view.build_embed()
-        await interaction.response.send_message(
-            view=compose(embed, view), ephemeral=True
-        )
-    except Exception:
-        await respond(
-            interaction,
-            error_result(
-                UiError(
-                    code="wardrobe_unavailable",
-                    text="Гардероб временно недоступен. Попробуй позже.",
-                    retryable=True,
-                ),
-                ephemeral=True,
-            ),
-        )
 
 
 # ---------------------------------------------------------------- favorites
@@ -1126,226 +1370,6 @@ async def build_purchases_view(
     return view
 
 
-# ---------------------------------------------------------------- pets
-
-
-_PET_RARITY_ORDER = ["common", "uncommon", "epic", "legendary"]
-
-
-async def build_pets_view(guild_id: int, user_id: int) -> DesignView:
-    from models.pets_catalog import PETS_CATALOG, MYSTERY_EGG_DATA
-    from storage.pet_store import pet_store
-
-    has_pet = not await pet_store.has_pet_slot(user_id)
-    view = DesignView(title="ПИТОМЦЫ", accent=colors.CASE)
-    lines = [
-        "**r!z3 · МАГАЗИН — ПИТОМЦЫ**",
-        "Выберите питомца или яйцо загадки.",
-        "",
-        f"Статус: {'уже есть питомец' if has_pet else 'слот свободен'}",
-    ]
-    view.text("\n".join(lines))
-    view.sep()
-
-    options = [discord.SelectOption(
-        label="Яйцо загадки", value="__egg__",
-        description=(f"{_money(MYSTERY_EGG_DATA['price'])} монет + "
-                f"{rep_price_for_amount(MYSTERY_EGG_DATA['price'])} REP · случайный питомец"),
-    )]
-    for pid, p in PETS_CATALOG.items():
-        owned = has_pet  # один питомец — если есть, всех «нет в наличии слота»
-        options.append(discord.SelectOption(
-            label=p["name"][:100], value=pid,
-            description=(
-                f"{p['rarity']} · {_money(p['price'])} монет + "
-                f"{rep_price_for_amount(p['price'])} REP"
-            )[:100],
-        ))
-    sel = discord.ui.Select(
-        placeholder="Выберите питомца", min_values=1, max_values=1,
-        options=options,
-    )
-
-    async def _sel_cb(interaction):
-        val = sel.values[0]
-        if val == "__egg__":
-            await edit_card(interaction, await _egg_card(
-                guild_id, user_id
-            ))
-        else:
-            await edit_card(interaction, await _pet_card(
-                guild_id, user_id, val
-            ))
-    sel.callback = _sel_cb
-    row = discord.ui.ActionRow()
-    row.add_item(sel)
-    view.container.add_item(row)
-
-    back = discord.ui.ActionRow()
-    b = discord.ui.Button(label="В меню", style=discord.ButtonStyle.secondary)
-
-    async def _back(i):
-        await edit_card(i, await build_main_view(guild_id, user_id))
-    b.callback = _back
-    back.add_item(b)
-    view.container.add_item(back)
-    return view
-
-
-async def _pet_card(guild_id: int, user_id: int, pet_id: str) -> DesignView:
-    from models.pets_catalog import PETS_CATALOG
-    from storage.pet_store import pet_store
-    from storage.user_balance_store import user_balance_store as ubs
-
-    p = PETS_CATALOG.get(pet_id)
-    if p is None:
-        return await build_pets_view(guild_id, user_id)
-    balance = await ubs.get_balance(guild_id, user_id)
-    has_pet = not await pet_store.has_pet_slot(user_id)
-
-    ab = p.get("abilities", {})
-    ab_lines = []
-    for key in sorted(ab):
-        a = ab[key]
-        val = a.get("max_val")
-        unit = a.get("unit", "")
-        desc = a.get("desc_template", "").format(val=val)
-        ab_lines.append(f"**{a.get('name')}** — {desc}")
-
-    rep_price = rep_price_for_amount(p["price"])
-    rep_bal = 0
-    try:
-        rep_bal = await rep_balance_store.get_balance(guild_id, user_id)
-    except Exception:
-        rep_bal = 0
-    body = (
-        f"**ПИТОМЕЦ · {p['name'].upper()}**\n"
-        f"Редкость: {p['rarity']} · Стоимость: **{_money(p['price'])}** монет + **{rep_price}** REP\n\n"
-        f"{p.get('description', '')}\n\n"
-        + ("\n".join(ab_lines) if ab_lines else "")
-        + f"\n\n**ВАШ БАЛАНС**\n{_money(balance)} монет · REP: {rep_bal}\n"
-        f"**СТАТУС**\n{'Слот занят — уже есть питомец' if has_pet else 'Доступен'}"
-    )
-    view = DesignView(title=None, accent=colors.CASE)
-    img = p.get("image_url")
-    if img:
-        view.component(discord.ui.Section(
-            discord.ui.TextDisplay(content=body),
-            accessory=discord.ui.Thumbnail(media=img),
-        ))
-    else:
-        view.text(body)
-    view.sep()
-
-    row = discord.ui.ActionRow()
-    if not has_pet:
-        buy = discord.ui.Button(
-            label=f"Купить — {_money(p['price'])} + {rep_price} REP",
-            style=discord.ButtonStyle.success,
-        )
-
-        async def _buy(i, _pid=pet_id, _price=p["price"]):
-            ok, msg, pet = await purchase_svc.purchase_pet(
-                guild_id, user_id, _pid, _price
-            )
-            res = DesignView(
-                title="ПИТОМЕЦ", accent=colors.SUCCESS if ok else colors.ERROR
-            )
-            res.text(msg + (f"\n\n{pet.pet_name}" if pet else ""))
-            bk = discord.ui.ActionRow()
-            bb = discord.ui.Button(label="К питомцам",
-                                   style=discord.ButtonStyle.secondary)
-
-            async def _bk(j):
-                await edit_card(j, await build_pets_view(guild_id, user_id))
-            bb.callback = _bk
-            bk.add_item(bb)
-            res.container.add_item(bk)
-            await edit_card(i, res)
-        buy.callback = _buy
-        row.add_item(buy)
-    back = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)
-
-    async def _back(i):
-        await edit_card(i, await build_pets_view(guild_id, user_id))
-    back.callback = _back
-    row.add_item(back)
-    view.container.add_item(row)
-    return view
-
-
-async def _egg_card(guild_id: int, user_id: int) -> DesignView:
-    from models.pets_catalog import MYSTERY_EGG_DATA
-    from storage.pet_store import pet_store
-
-    balance = await user_balance_store.get_balance(guild_id, user_id)
-    has_pet = not await pet_store.has_pet_slot(user_id)
-    chances = MYSTERY_EGG_DATA.get("absolute_chances", {})
-    chance_txt = "\n".join(
-        f"{k}: {v * 100:.1f}%" for k, v in chances.items()
-    )
-    egg_price = MYSTERY_EGG_DATA["price"]
-    egg_rep = rep_price_for_amount(egg_price)
-    rep_bal = 0
-    try:
-        rep_bal = await rep_balance_store.get_balance(guild_id, user_id)
-    except Exception:
-        rep_bal = 0
-    body = (
-        "**ПИТОМЕЦ · ЗАГАДОЧНОЕ ЯЙЦО**\n"
-        f"Стоимость: **{_money(egg_price)}** монет + **{egg_rep}** REP\n\n"
-        f"{MYSTERY_EGG_DATA.get('description', '')}\n\n"
-        f"**ШАНСЫ**\n{chance_txt}\n\n"
-        f"**ВАШ БАЛАНС**\n{_money(balance)} монет · REP: {rep_bal}\n"
-        f"**СТАТУС**\n{'Слот занят' if has_pet else 'Доступно'}"
-    )
-    view = DesignView(title=None, accent=colors.CASE)
-    img = MYSTERY_EGG_DATA.get("image_url")
-    if img:
-        view.component(discord.ui.Section(
-            discord.ui.TextDisplay(content=body),
-            accessory=discord.ui.Thumbnail(media=img),
-        ))
-    else:
-        view.text(body)
-    view.sep()
-    row = discord.ui.ActionRow()
-    if not has_pet:
-        buy = discord.ui.Button(
-            label=f"Открыть — {_money(egg_price)} + {egg_rep} REP",
-            style=discord.ButtonStyle.success,
-        )
-
-        async def _buy(i):
-            ok, msg, pet = await purchase_svc.open_egg_safe(
-                guild_id, user_id, MYSTERY_EGG_DATA["price"]
-            )
-            res = DesignView(
-                title="ЯЙЦО", accent=colors.SUCCESS if ok else colors.ERROR
-            )
-            res.text(msg + (f"\n\n{pet.pet_name}" if pet else ""))
-            bk = discord.ui.ActionRow()
-            bb = discord.ui.Button(label="К питомцам",
-                                   style=discord.ButtonStyle.secondary)
-
-            async def _bk(j):
-                await edit_card(j, await build_pets_view(guild_id, user_id))
-            bb.callback = _bk
-            bk.add_item(bb)
-            res.container.add_item(bk)
-            await edit_card(i, res)
-        buy.callback = _buy
-        row.add_item(buy)
-    back = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)
-
-    async def _back(i):
-        await edit_card(i, await build_pets_view(guild_id, user_id))
-    back.callback = _back
-    row.add_item(back)
-    view.container.add_item(row)
-    return view
-
-
 # ---------------------------------------------------------------- cases
 
 
@@ -1363,18 +1387,63 @@ def _case_odds(case) -> dict[str, float]:
     }
 
 
+def _case_item_pool(rarity_str: str) -> list[ShopItem]:
+    """Реально доступные награды кейса по редкости.
+
+    Только policy-allowed предметы, существующие в каталоге и
+    доступные сейчас — удалённые категории в пул не попадают.
+    """
+    from services.collection_policy import filter_allowed
+    from services.shop_purchase_service import item_available_now
+
+    rarity_map = {
+        "basic": CosmeticRarity.BASIC,
+        "premium": CosmeticRarity.PREMIUM,
+        "elite": CosmeticRarity.ELITE,
+        "special": CosmeticRarity.SPECIAL,
+    }
+    rarity = rarity_map.get(rarity_str)
+    if rarity is None:
+        return []
+    return [
+        i for i in filter_allowed(
+            shop_store.get_items_by_rarity(rarity)
+        )
+        if item_available_now(i)
+    ]
+
+
 def _case_rewards_preview(case) -> list[str]:
+    """Вероятности + реально доступные награды (не «чёрный ящик»)."""
     lines = []
     for key in sorted(case.drop_rates or {}):
         rate = case.drop_rates[key]
+        pct = rate * 100
         if key.startswith("coins_"):
             amount = key.split("_", 1)[1]
-            lines.append(f"Монеты ×{amount} — {rate * 100:.0f}%")
+            lines.append(f"Монеты ×{amount} — {pct:.0f}%")
         elif key.startswith("item_"):
-            rarity = key.split("_", 1)[1].upper()
-            lines.append(f"Предмет ({rarity}) — {rate * 100:.0f}%")
+            rarity_str = key.split("_", 1)[1]
+            pool = _case_item_pool(rarity_str)
+            rarity_label = RARITY_LABEL.get(
+                getattr(pool[0], "rarity", None)
+                if pool else None,
+                rarity_str.upper(),
+            )
+            if not pool:
+                lines.append(
+                    f"Предмет ({rarity_label}) — {pct:.0f}% "
+                    "· в каталоге нет доступных"
+                )
+            else:
+                names = ", ".join(_esc(i.name) for i in pool[:3])
+                more = f" и ещё {len(pool) - 3}" if len(pool) > 3 else ""
+                lines.append(
+                    f"Предмет ({rarity_label}) — {pct:.0f}% · "
+                    f"{len(pool)} в каталоге: {names}{more}"
+                )
         elif key == "nothing":
-            lines.append(f"Ничего — {rate * 100:.0f}%")
+            lines.append(f"Ничего — {pct:.0f}%")
     return lines
 
 
@@ -1384,7 +1453,7 @@ async def build_cases_view(guild_id: int, user_id: int) -> DesignView:
     cases = [c for c in case_store.get_all_cases() if c.is_active]
     view = DesignView(title="КЕЙСЫ", accent=colors.CASE)
     view.text(
-        "**r!z3 · МАГАЗИН — КЕЙСЫ**\nВыберите кейс для просмотра шансов."
+        "**little things ♡ — КЕЙСЫ**\nВыберите кейс для просмотра шансов."
     )
     view.sep()
     if not cases:
@@ -1443,13 +1512,14 @@ async def _case_card(
         rep_bal = 0
     body = (
         f"**КЕЙС · {case.name.upper()}**\n"
-        f"Стоимость: **{_money(case.price)}** монет + **{case_rep}** REP\n\n"
+        + (f"{_esc(case.description)}\n" if case.description else "")
+        + f"Стоимость: **{_money(case.price)}** монет + **{case_rep}** REP\n\n"
         f"**ШАНСЫ**\n"
         f"Монеты: {odds['coins']:.0f}% · "
         f"Предмет: {odds['item']:.0f}% · "
         f"Ничего: {odds['nothing']:.0f}%\n\n"
-        f"**ВОЗМОЖНЫЕ НАГРАДЫ**\n" + "\n".join(rewards[:10])
-        + f"\n\n**ВАШ БАЛАНС**\n{_money(balance)} монет · REP: {rep_bal}"
+        f"**НАГРАДЫ**\n" + "\n".join(rewards[:12])
+        + f"\n\n**ВАШ БАЛАНС**\n{_money(balance)} монет · REP (доступно): {rep_bal}"
     )
     if confirm:
         body += "\n\n**Подтвердите открытие кейса.**"
@@ -1562,9 +1632,10 @@ def _case_result_view(guild_id, user_id, case, result: dict) -> DesignView:
 
 
 async def build_services_view(guild_id: int, user_id: int) -> DesignView:
-    items = shop_store.get_items_by_category("services")
+    from services.collection_policy import filter_allowed
+    items = filter_allowed(shop_store.get_items_by_category("services"))
     view = DesignView(title="УСЛУГИ", accent=colors.CASE)
-    view.text("**r!z3 · МАГАЗИН — УСЛУГИ**\nВыберите услугу:")
+    view.text("**little things ♡ — УСЛУГИ**\nВыберите услугу:")
     view.sep()
     row = discord.ui.ActionRow()
     sel = _ItemSelect(items, guild_id, user_id, "services", None, {})
@@ -1579,14 +1650,6 @@ async def build_services_view(guild_id: int, user_id: int) -> DesignView:
     back.add_item(b)
     view.container.add_item(back)
     return view
-
-
-# ---------------------------------------------------------------- color roles
-
-
-async def build_color_roles_view(guild_id: int, user_id: int) -> DesignView:
-    """Цветные роли — это обычный browse по категории color_roles."""
-    return await build_browse_view(guild_id, user_id, "color_roles", {})
 
 
 # ---------------------------------------------------------------- admin
@@ -1929,8 +1992,6 @@ async def _admin_item_view(
 
 
 _CATEGORY_BUILDERS = {
-    "color_roles": build_color_roles_view,
-    "pets": build_pets_view,
     "cases": build_cases_view,
     "services": build_services_view,
 }
@@ -1941,9 +2002,6 @@ async def open_category(
 ) -> None:
     """Прямой вход в категорию (совместимость со старыми вызовами)."""
     gid, uid = interaction.guild_id, interaction.user.id
-    if category == "wardrobe":
-        await _open_wardrobe(interaction)
-        return
     if category == "personal":
         await edit_card(interaction, await build_subcat_view(gid, uid))
         return

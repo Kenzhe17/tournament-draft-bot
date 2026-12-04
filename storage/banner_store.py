@@ -55,6 +55,15 @@ CREATE TABLE IF NOT EXISTS banner_settings (
 );
 """
 
+# Session 18: стиль баннера (community|classic) и fingerprint
+# последнего опубликованного контента — для no-op без изменений.
+_DDL_ALTER = """
+ALTER TABLE banner_settings
+    ADD COLUMN IF NOT EXISTS style TEXT NOT NULL DEFAULT 'community';
+ALTER TABLE banner_settings
+    ADD COLUMN IF NOT EXISTS content_hash TEXT;
+"""
+
 
 class BannerStore:
     _tables_ready = False
@@ -76,6 +85,7 @@ class BannerStore:
                     "SELECT pg_advisory_xact_lock($1)",
                     _BANNER_DDL_LOCK_KEY)
                 await conn.execute(_DDL)
+                await conn.execute(_DDL_ALTER)
             self._tables_ready = True
 
     # ---------------- voice ----------------
@@ -280,6 +290,67 @@ class BannerStore:
                     auto_enabled=EXCLUDED.auto_enabled, updated_at=now()
                 """,
                 guild_id, enabled,
+            )
+
+    # ---------------- style / content hash (Session 18) ----------------
+
+    async def get_style(self, guild_id: int) -> str:
+        """'community' (default) | 'classic'."""
+        await self._ensure()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT style FROM banner_settings WHERE guild_id=$1",
+                guild_id,
+            )
+        if row is None:
+            return "community"
+        style = str(row["style"] or "community")
+        return style if style in ("community", "classic") else "community"
+
+    async def set_style(self, guild_id: int, style: str) -> None:
+        await self._ensure()
+        if style not in ("community", "classic"):
+            raise ValueError(f"unknown banner style: {style}")
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO banner_settings
+                    (guild_id, auto_enabled, style, updated_at)
+                VALUES ($1, TRUE, $2, now())
+                ON CONFLICT (guild_id) DO UPDATE SET
+                    style=EXCLUDED.style, updated_at=now()
+                """,
+                guild_id, style,
+            )
+
+    async def get_content_hash(self, guild_id: int) -> str | None:
+        await self._ensure()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT content_hash FROM banner_settings "
+                "WHERE guild_id=$1",
+                guild_id,
+            )
+        return row["content_hash"] if row else None
+
+    async def set_content_hash(
+        self, guild_id: int, content_hash: str
+    ) -> None:
+        await self._ensure()
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO banner_settings
+                    (guild_id, auto_enabled, content_hash, updated_at)
+                VALUES ($1, TRUE, $2, now())
+                ON CONFLICT (guild_id) DO UPDATE SET
+                    content_hash=EXCLUDED.content_hash, updated_at=now()
+                """,
+                guild_id, content_hash,
             )
 
 
