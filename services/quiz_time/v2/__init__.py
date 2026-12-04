@@ -1,7 +1,9 @@
-"""Quiz Time 2.0 — versioned IR, contracts, typed failures.
+"""Quiz Time 2.0 — versioned IR, contracts, typed failures, renderer.
 
 Public surface for Agents 01–07. See docs/QUIZ_TIME_V2_CONTRACT.md.
-Nothing in this package talks to Discord or PostgreSQL directly.
+IR/contracts/store не говорят с Discord/PG напрямую; ``render.py``
+получает только публичный ``RenderPlan`` и публикует через
+``discord.abc.Messageable`` (channel abstraction).
 """
 
 from services.quiz_time.v2.contracts import (
@@ -40,6 +42,24 @@ from services.quiz_time.v2.contracts import (
     phase_steps,
     question_ir_from_dict,
 )
+from services.quiz_time.v2.render import (
+    Compilation,
+    DictMediaResolver,
+    InMemoryPublishJournal,
+    ItemAssetResolver,
+    MediaSlot,
+    MessageDraft,
+    PartialPublishError,
+    PreparedMedia,
+    PublicationHandle,
+    PublishJournal,
+    QuizTimeRenderer,
+    RenderContext,
+    ResolveOnlyAdapter,
+    StepAssetResolver,
+    StepPublication,
+    StorePublishJournal,
+)
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -51,22 +71,38 @@ __all__ = [
     "CompatIssue",
     "CompatReport",
     "CompatStatus",
+    "Compilation",
     "ContentItem",
+    "DictMediaResolver",
+    "InMemoryPublishJournal",
+    "ItemAssetResolver",
     "ItemKind",
+    "MediaSlot",
+    "MessageDraft",
     "NumericRule",
     "PackageIR",
+    "PartialPublishError",
     "Phase",
     "PhaseKind",
     "Placement",
     "PlaybackCancelled",
+    "PreparedMedia",
+    "PublicationHandle",
     "PublishFailed",
+    "PublishJournal",
     "PublishMessage",
     "PublishReceipt",
     "QuestionIR",
+    "QuizTimeRenderer",
+    "RenderContext",
     "RenderPlan",
+    "ResolveOnlyAdapter",
     "RevisionConflict",
     "RoundIR",
     "SourceRef",
+    "StepAssetResolver",
+    "StepPublication",
+    "StorePublishJournal",
     "ThemeIR",
     "UnsupportedScenario",
     "V2Error",
