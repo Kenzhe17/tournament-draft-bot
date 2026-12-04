@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, type SettingDef, type SettingValue } from "../api";
+import {
+  Badge, ConfirmDialog, Drawer, EmptyState, ErrorState, IdText,
+  LoadingState, PageHeader, SearchInput, SectionCard, Select, Toast,
+} from "../components/ui";
+import { t } from "../i18n/ru";
 
 const MODULE_LABELS: Record<string, string> = {
   feature: "Feature Flags",
@@ -9,7 +14,8 @@ const MODULE_LABELS: Record<string, string> = {
   economy: "Economy",
   reputation: "Reputation (REP)",
   tournament: "Tournament",
-  vac: "VAC / Moderation",
+  vac: "VAC / Модерация",
+  discord: "Discord",
 };
 
 function ValueEditor({ def, value, onSave, saving }:
@@ -20,7 +26,8 @@ function ValueEditor({ def, value, onSave, saving }:
   const input = (() => {
     if (def.type === "bool") {
       return (
-        <select value={String(local)} onChange={e => setLocal(e.target.value === "true")}
+        <select className="cc-input" value={String(local)}
+          onChange={e => setLocal(e.target.value === "true")}
           disabled={!def.runtime_editable}>
           <option value="true">true</option>
           <option value="false">false</option>
@@ -29,14 +36,15 @@ function ValueEditor({ def, value, onSave, saving }:
     }
     if (def.type === "json") {
       return (
-        <textarea rows={3} style={{ width: "100%", fontFamily: "Consolas, monospace" }}
+        <textarea className="cc-input" rows={3} style={{ width: "100%", fontFamily: "var(--font-mono)", fontSize: 12 }}
           value={typeof local === "string" ? local : JSON.stringify(local)}
           disabled={!def.runtime_editable}
           onChange={e => setLocal(e.target.value)} />
       );
     }
     return (
-      <input type={def.type === "float" ? "number" : "text"}
+      <input className="cc-input"
+        type={def.type === "float" ? "number" : "text"}
         step={def.type === "float" ? "any" : undefined}
         value={local === null || local === undefined ? "" : String(local)}
         disabled={!def.runtime_editable}
@@ -50,7 +58,7 @@ function ValueEditor({ def, value, onSave, saving }:
   })();
 
   return (
-    <div className="row" style={{ justifyContent: "space-between" }}>
+    <div className="cc-row" style={{ justifyContent: "space-between", width: "100%" }}>
       <div style={{ flex: 1, minWidth: 200 }}>{input}</div>
       <button className="btn" disabled={!def.runtime_editable || saving}
         onClick={() => {
@@ -59,7 +67,7 @@ function ValueEditor({ def, value, onSave, saving }:
             try { v = JSON.parse(v); } catch { return; }
           }
           onSave(v);
-        }}>Сохранить</button>
+        }}>{saving ? "…" : t("common.save")}</button>
     </div>
   );
 }
@@ -69,14 +77,17 @@ export default function Settings({ module }: { module: string | null }) {
   const [values, setValues] = useState<Record<string, SettingValue>>({});
   const [modules, setModules] = useState<string[]>([]);
   const [activeModule, setActiveModule] = useState<string | null>(module);
+  const [q, setQ] = useState("");
   const [err, setErr] = useState("");
-  const [msg, setMsg] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
   const [saving, setSaving] = useState("");
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [history, setHistory] = useState<Record<string, unknown>[]>([]);
+  const [rollbackTarget, setRollbackTarget] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = async (mod: string | null) => {
-    setErr("");
+    setErr(""); setLoading(true);
     try {
       const [s, v] = await Promise.all([
         api.listSettings(mod ?? undefined),
@@ -86,25 +97,33 @@ export default function Settings({ module }: { module: string | null }) {
       setModules(s.modules);
       setValues(Object.fromEntries(v.values.map(x => [x.key, x])));
     } catch (e) { setErr(String(e)); }
+    finally { setLoading(false); }
   };
 
   useEffect(() => { load(activeModule); }, [activeModule]);
   useEffect(() => { if (module) setActiveModule(module); }, [module]);
 
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return defs;
+    return defs.filter(d => d.key.toLowerCase().includes(s)
+      || d.description.toLowerCase().includes(s));
+  }, [defs, q]);
+
   const grouped = useMemo(() => {
     const m = new Map<string, SettingDef[]>();
-    for (const d of defs) {
+    for (const d of filtered) {
       const arr = m.get(d.module) || [];
       arr.push(d); m.set(d.module, arr);
     }
     return m;
-  }, [defs]);
+  }, [filtered]);
 
   const save = async (key: string, value: unknown, version?: number) => {
-    setSaving(key); setErr(""); setMsg("");
+    setSaving(key); setErr("");
     try {
       await api.setSetting(key, value, version);
-      setMsg(`Сохранено: ${key}`);
+      setToast(`Сохранено: ${key}`);
       await load(activeModule);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
@@ -121,51 +140,61 @@ export default function Settings({ module }: { module: string | null }) {
     } catch (e) { setErr(String(e)); }
   };
 
-  const rollback = async (key: string, v: number) => {
-    if (!confirm(`Откатить ${key} к версии ${v}?`)) return;
+  const doRollback = async (v: number) => {
+    if (!historyFor) return;
     try {
-      await api.rollbackSetting(key, v);
-      setMsg(`Откачено: ${key} → v${v}`);
+      await api.rollbackSetting(historyFor, v);
+      setToast(`Откачено: ${historyFor} → v${v}`);
+      setHistoryFor(null);
       await load(activeModule);
     } catch (e) { setErr(String(e)); }
   };
 
   return (
     <>
-      <h2>Настройки</h2>
-      <div className="row" style={{ marginBottom: 14 }}>
-        <select value={activeModule ?? ""} onChange={e => setActiveModule(e.target.value || null)}>
-          <option value="">Все модули</option>
-          {modules.map(m => <option key={m} value={m}>{MODULE_LABELS[m] || m}</option>)}
-        </select>
-        <button className="btn secondary" onClick={() => load(activeModule)}>Обновить</button>
-      </div>
+      <PageHeader title={module ? (MODULE_LABELS[module] || module) : t("nav.settings")}
+        subtitle="Runtime-настройки модулей бота" />
+      <SectionCard>
+        <div className="cc-row">
+          <Select value={activeModule ?? ""} onChange={v => setActiveModule(v || null)}
+            placeholder="Все модули"
+            options={modules.map(m => ({ value: m, label: MODULE_LABELS[m] || m }))} />
+          <SearchInput value={q} onChange={setQ} placeholder="Ключ или описание…" />
+          <button className="btn secondary" onClick={() => load(activeModule)}>{t("common.refresh")}</button>
+        </div>
+      </SectionCard>
       {err && <div className="error-box">{err}</div>}
-      {msg && <div className="notice">{msg}</div>}
-      {[...grouped.entries()].map(([mod, list]) => (
-        <div className="card" key={mod}>
-          <h3 style={{ marginTop: 0 }}>{MODULE_LABELS[mod] || mod}</h3>
-          <table>
+      {loading ? <LoadingState /> : grouped.size === 0 ? (
+        <EmptyState title="Нет настроек" />
+      ) : [...grouped.entries()].map(([mod, list]) => (
+        <SectionCard key={mod} title={MODULE_LABELS[mod] || mod}
+          subtitle={`${list.length} параметров`} padded={false}>
+          <table className="cc-table">
             <thead><tr><th>Ключ</th><th>Значение</th><th>Тип</th><th></th></tr></thead>
             <tbody>
               {list.map(d => {
                 const val = values[d.key];
+                const changed = val && !val.is_default;
                 return (
                   <tr key={d.key}>
-                    <td style={{ maxWidth: 280 }}>
-                      <div className="mono" style={{ fontSize: 12 }}>{d.key}</div>
-                      <div className="muted" style={{ fontSize: 11 }}>{d.description}</div>
-                      {d.consumers_pending && <span className="badge warn">consumer pending</span>}
-                      {!d.runtime_editable && <span className="badge muted">code-managed</span>}
+                    <td style={{ maxWidth: 300 }}>
+                      <div className="mono cc-small">{d.key}</div>
+                      <div className="cc-muted cc-small">{d.description}</div>
+                      <span className="cc-row" style={{ marginTop: 4 }}>
+                        {changed && <Badge tone="accent">изменено</Badge>}
+                        {val?.is_default && <Badge tone="muted">по умолчанию</Badge>}
+                        {d.consumers_pending && <Badge tone="warn">consumer pending</Badge>}
+                        {!d.runtime_editable && <Badge tone="muted">code-managed</Badge>}
+                      </span>
                     </td>
-                    <td style={{ minWidth: 220 }}>
+                    <td style={{ minWidth: 240 }}>
                       <ValueEditor def={d} value={val?.value ?? d.default}
                         saving={saving === d.key}
                         onSave={v => save(d.key, v, val?.version)} />
                     </td>
-                    <td className="muted">{d.type}</td>
+                    <td className="cc-muted cc-small">{d.type}</td>
                     <td>
-                      <button className="btn secondary" style={{ fontSize: 11, padding: "4px 8px" }}
+                      <button className="btn secondary" style={{ padding: "4px 9px", fontSize: 12 }}
                         onClick={() => showHistory(d.key)}>История</button>
                     </td>
                   </tr>
@@ -173,29 +202,33 @@ export default function Settings({ module }: { module: string | null }) {
               })}
             </tbody>
           </table>
-        </div>
+        </SectionCard>
       ))}
-      {historyFor && (
-        <div className="card">
-          <h3>История: {historyFor}</h3>
-          <button className="btn secondary" onClick={() => setHistoryFor(null)}>Закрыть</button>
-          <table style={{ marginTop: 10 }}>
-            <thead><tr><th>Версия</th><th>Значение</th><th>Когда</th><th>Кем</th><th></th></tr></thead>
-            <tbody>
-              {history.map((h, i) => (
-                <tr key={i}>
-                  <td className="mono">v{String(h.version ?? "?")}</td>
-                  <td className="mono" style={{ fontSize: 11 }}>{JSON.stringify(h.value ?? h.new_value ?? "")}</td>
-                  <td className="muted">{String(h.created_at ?? "").slice(0, 19)}</td>
-                  <td className="muted">{String(h.actor_id ?? "")}</td>
-                  <td><button className="btn secondary" style={{ fontSize: 11, padding: "3px 8px" }}
-                    onClick={() => rollback(historyFor, Number(h.version))}>Откат</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <Drawer open={!!historyFor} onClose={() => setHistoryFor(null)}
+        title={`История: ${historyFor ?? ""}`}>
+        <table className="cc-table">
+          <thead><tr><th>Версия</th><th>Значение</th><th>Когда</th><th>Кем</th><th></th></tr></thead>
+          <tbody>
+            {history.map((h, i) => (
+              <tr key={i}>
+                <td className="mono">v{String(h.version ?? "?")}</td>
+                <td className="mono cc-small" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {JSON.stringify(h.value ?? h.new_value ?? "")}</td>
+                <td className="cc-muted cc-small">{String(h.created_at ?? "").slice(0, 19).replace("T", " ")}</td>
+                <td><IdText value={String(h.actor_id ?? "")} /></td>
+                <td><button className="btn secondary" style={{ padding: "3px 8px", fontSize: 11 }}
+                  onClick={() => setRollbackTarget(Number(h.version))}>Откат</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Drawer>
+      <ConfirmDialog open={rollbackTarget != null} onClose={() => setRollbackTarget(null)} danger
+        title={`Откатить ${historyFor ?? ""}?`}
+        message={`Вернуться к версии v${rollbackTarget}. Действие записывается в аудит.`}
+        confirmLabel="Откатить"
+        onConfirm={() => rollbackTarget != null && doRollback(rollbackTarget)} />
+      <Toast message={toast} onDone={() => setToast(null)} />
     </>
   );
 }
