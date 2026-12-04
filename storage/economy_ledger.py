@@ -31,6 +31,10 @@ import uuid
 from typing import Optional
 
 ACCOUNTS = ("wallet", "bank")
+
+# Synthetic/test guilds excluded from economy reports — smoke-test
+# rows must never surface in production reconciliation/coverage.
+_REPORT_EXCLUDED_GUILDS = (999999999,)
 CURRENCY = "coins"
 
 # Operation taxonomy (closed set — extend deliberately):
@@ -655,6 +659,7 @@ async def _reconcile_account(
                balance_after, op_type, operation_id
         FROM economy_ledger
         WHERE account=$1 {egw}
+          AND guild_id NOT IN (999999999)
         ORDER BY guild_id, user_id, entry_id
         """,
         *eargs,
@@ -666,7 +671,7 @@ async def _reconcile_account(
 
     cur_rows = await conn.fetch(
         f"SELECT guild_id, user_id, {bal_col} AS balance"
-        f" FROM {table} WHERE 1=1"
+        f" FROM {table} WHERE guild_id NOT IN (999999999)"
         + (" AND guild_id=$1" if guild_id is not None else ""),
         *bargs,
     )
@@ -777,6 +782,7 @@ async def coverage(conn) -> dict:
         SELECT op_type, account, COUNT(*) AS entries,
                SUM(amount) AS net_amount
         FROM economy_ledger
+        WHERE guild_id NOT IN (999999999)
         GROUP BY op_type, account
         ORDER BY op_type, account
         """

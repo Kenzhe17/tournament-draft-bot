@@ -78,3 +78,48 @@ with whichever PR merges second; rebase required).
   holds the burned coins — by definition).
 - Historical (pre-cutover) transactions remain unknown — never
   fabricated.
+
+## Final cutover & rollback plan (post-coverage)
+
+Cutover is a per-guild, one-time, owner-approved operation — NEVER
+automatic and NEVER before the coverage gate above is green.
+
+1. **Pre-conditions**
+   - All matrix rows ✅ (only row 12 remains a documented gap:
+     legacy in-memory minigames write no balances — restart already
+     burns bets; `storage/minigame_store.py` create/join/payout is
+     unreachable dead code).
+   - Integration SHA `b891b858+` deployed to a staging-equivalent
+     environment; full suite + real-PG suite green on that SHA.
+   - `reconciliation()` on production read replica shows only
+     expected pre-instrumentation `coverage_gaps`.
+2. **Cutover procedure (per guild or global)**
+   - Deploy instrumentation build (journal writes ON, snapshot NOT
+     yet run).
+   - Run `snapshot_opening_balances(conn, guild_id=<gid>)` —
+     REPEATABLE READ, bounded retry, baseline epoch + openings in
+     one tx. Supplemental openings are written ONLY for accounts
+     whose journaled chain provably reconstructs the current
+     balance; unreconciled accounts land in `deferred` — resolve
+     them BEFORE proceeding (they indicate uninstrumented writers).
+   - Re-run `reconciliation()` — require zero `discrepancies`,
+     zero `sequence_breaks`, empty `coverage_gaps` for touched
+     accounts.
+   - Repeat per guild; the partial unique index guarantees exactly
+     one `is_baseline` epoch per scope.
+3. **Rollback**
+   - Instrumentation is additive: `economy_ledger`, `economy_ops`,
+     `economy_cutover_epochs`, `balance_ops`, `bank_ops` are new
+     tables; triggers only restrict writes to those tables.
+   - Rollback = redeploy previous SHA. Ledger tables may remain
+     (append-only, no impact on balance paths). Do NOT drop them —
+     they are the audit trail.
+   - If a journaled write path itself is buggy, disable the caller
+     (feature flag / command permission) rather than rolling back
+     balances — the ledger makes divergence detectable, not
+     correctable retroactively.
+4. **Ongoing invariants**
+   - `economy_ledger`, `economy_cutover_epochs`: UPDATE/DELETE/
+     TRUNCATE forbidden by trigger.
+   - `economy_ops`: identity immutable; `result` NULL→value once.
+   - Synthetic guild `999999999` excluded from all reports.
