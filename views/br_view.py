@@ -15,7 +15,7 @@ import re
 from typing import TYPE_CHECKING
 
 import discord
-from utils.design import compose, smart_view
+from utils.design import colors as design_colors, compose, rz_em, smart_view
 
 from discord.ui import Modal, TextInput, View, Button, Select
 
@@ -400,28 +400,29 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
         lines = registration_list_lines(tournament)
         body = "\n".join(lines) if lines else " *"
         return discord.Embed(
-            title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | {title_fmt} | Регистрация",
+            title=f"BATTLE ROYALE CUP — {title_fmt} · Регистрация",
             description=(
-                f" **Статус:** Регистрация открыта\n"
-                f" Карт: {tournament.map_count} ・ {count}\n\n"
-                f"{body}"
+                f"**Статус:** Регистрация открыта\n"
+                f"**Карт:** {tournament.map_count}\n"
+                f"**Участие:** {count}\n\n"
+                f"**Составы**\n{body}"
             ),
-            color=discord.Color.from_rgb(69, 69, 69),
+            color=discord.Color(design_colors.SIGNATURE),
         )
 
     if phase == BRTournamentPhase.DRAFT:
         body = "\n".join(slots_public_lines(tournament)) or " *"
         return discord.Embed(
-            title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | {title_fmt} | Составы",
+            title=f"BATTLE ROYALE CUP — {title_fmt} · Составы",
             description=(
-                f" **Организатор:** <@{tournament.organizer_id}>\n\n"
-                f" **Фаза:** Составы определены\n"
-                f" Карт: {tournament.map_count}\n\n"
-                f" **Расписание:**\n{schedule_block(tournament)}\n\n"
-                f" **Составы:**\n{body}\n\n"
+                f"**Организатор:** <@{tournament.organizer_id}>\n"
+                f"**Статус:** Составы определены\n"
+                f"**Карт:** {tournament.map_count}\n\n"
+                f"**Расписание**\n{schedule_block(tournament)}\n\n"
+                f"**Участники**\n{body}\n\n"
                 f"Капитан может один раз назвать свой состав."
             ),
-            color=discord.Color.from_rgb(69, 69, 69),
+            color=discord.Color(design_colors.SIGNATURE),
         )
 
     if phase in (BRTournamentPhase.PLAYING, BRTournamentPhase.COLLECT):
@@ -433,14 +434,14 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
         sched = "\n".join(schedule_status_lines(tournament))
         roster = "\n".join(slots_public_lines(tournament)) or " *"
         return discord.Embed(
-            title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | {title_fmt}",
+            title=f"BATTLE ROYALE CUP — {title_fmt} · Турнир идёт",
             description=(
-                f" **Статус:** Турнир идёт\n"
-                f" Карт с результатами: {filled_maps}/{tournament.map_count}\n\n"
-                f" **Расписание:**\n{sched}\n\n"
-                f" **Составы:**\n{roster}"
+                f"**Статус:** Турнир идёт\n"
+                f"**Карт с результатами:** {filled_maps}/{tournament.map_count}\n\n"
+                f"**Расписание**\n{sched}\n\n"
+                f"**Участники**\n{roster}"
             ),
-            color=discord.Color.from_rgb(69, 69, 69),
+            color=discord.Color(design_colors.MIST),
         )
 
     if phase in (BRTournamentPhase.RESULTS, BRTournamentPhase.COMPLETE):
@@ -449,15 +450,15 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
     if phase == BRTournamentPhase.CANCELLED:
         reason = f"\nПричина: {tournament.cancel_reason}" if tournament.cancel_reason else ""
         return discord.Embed(
-            title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | Отменён",
+            title=f"BATTLE ROYALE CUP — {title_fmt} · Отменён",
             description=f"Турнир отменён.{reason}",
-            color=discord.Color.from_rgb(120, 60, 60),
+            color=discord.Color(design_colors.ROSE),
         )
 
     return discord.Embed(
-        title=" BATTLE ROYALE CUP",
+        title="BATTLE ROYALE CUP — Завершён",
         description="Турнир завершён.",
-        color=discord.Color.from_rgb(69, 69, 69),
+        color=discord.Color(design_colors.MIST),
     )
 
 
@@ -465,7 +466,11 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
     """Опубликованный итог: победитель, топ-3, таблица, «По картам»."""
     results = tournament.calculate_final_results()
     if not results:
-        return discord.Embed(title="BR Cup — результаты", description="Нет данных.")
+        return discord.Embed(
+            title="BATTLE ROYALE CUP — Итоги",
+            description="Нет данных.",
+            color=discord.Color(design_colors.MIST),
+        )
 
     winner = results[0]
     wslot = tournament.teams[winner["slot_index"]]
@@ -473,7 +478,7 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
         _player_name(tournament, i) for i in winner["member_ids"]
     ) or slot_member_names(tournament, wslot)
     lines = [
-        f" **Победитель:** {winner['name']}",
+        f"**Победитель:** {winner['name']} {rz_em('crown')}",
         f" {wnames}",
         "",
     ]
@@ -492,9 +497,9 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
         if len(desc) > 3900:
             desc = desc[:3900] + "\n…"
         return discord.Embed(
-            title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | Итоги",
+            title="BATTLE ROYALE CUP — Итоги",
             description=desc + "\n\nНажмите ▶, чтобы посмотреть результаты по картам.",
-            color=discord.Color.gold(),
+            color=discord.Color(design_colors.CHAMPAGNE),
         )
 
     # страница по картам: page = индекс карты (номер записи, не фаза)
@@ -521,11 +526,11 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
     if len(body) > 3800:
         body = body[:3800] + "\n…"
     return discord.Embed(
-        title=f" {replace_emojis('winner')} BATTLE ROYALE CUP | По картам",
+        title="BATTLE ROYALE CUP — По картам",
         description=(
-            f" **Карта {map_idx + 1} из {tournament.map_count} · {map_ru}**\n\n{body}"
+            f"**Карта {map_idx + 1} из {tournament.map_count} · {map_ru}**\n\n{body}"
         ),
-        color=discord.Color.from_rgb(69, 69, 69),
+        color=discord.Color(design_colors.MIST),
     )
 
 

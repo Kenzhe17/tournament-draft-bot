@@ -57,23 +57,6 @@ _EDIT_CACHE: dict[str, dict] = {}
 _EDIT_CACHE_MAX = 200
 
 
-def _clear_stale_message_id(tournament: "Tournament") -> None:
-    """Снять устаревший message_id после Discord 404 и сохранить.
-
-    Без очистки каждый следующий update снова делает
-    fetch_message → повторные 404 по уже удалённому сообщению.
-    """
-    try:
-        if getattr(tournament, "message_id", 0):
-            tournament.message_id = 0
-            store.set(tournament)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(
-            "Не удалось сохранить message_id=0 для турнира %s: %s",
-            getattr(tournament, "id", "?"), exc,
-        )
-
-
 def _edit_lock(key: str) -> asyncio.Lock:
     lock = _EDIT_LOCKS.get(key)
     if lock is None:
@@ -814,6 +797,29 @@ class TournamentBot(commands.Bot):
                     logger.error("Канал не найден: %s", exc)
                     return False
 
+            # Если параллельный repair уже заменил message_id, локальный
+            # объект турнира устарел — продолжаем с актуальной привязкой,
+            # иначе второй NotFound-repair создаст дубликат карточки.
+            try:
+                from storage.json_store import store as _fresh_store
+                fresh = _fresh_store.get(guild.id, tournament.channel_id)
+            except Exception:
+                fresh = None
+            if (
+                fresh is not None
+                and str(fresh.id) == str(tournament.id)
+            ):
+                if not fresh.message_id:
+                    return False
+                if fresh.message_id != tournament.message_id:
+                    _EDIT_CACHE.pop(key, None)
+                    tournament.message_id = fresh.message_id
+                    key = (
+                        f"{guild.id}:{tournament.channel_id}:"
+                        f"{tournament.id}:{tournament.message_id}"
+                    )
+
+            confirmed_missing = False
             from utils import perf_metrics
 
             async with perf_metrics.async_timing("embed_build_ms"):
@@ -846,6 +852,48 @@ class TournamentBot(commands.Bot):
                 payload = compose(embed, view)
                 sig = _message_signature(embed, payload)
 
+            async def _repair_main_card() -> bool:
+                """Заменить подтверждённо удалённую основную карточку.
+
+                Вызывается только после Discord 404 (fetch_message/edit).
+                Timeout/5xx/Forbidden сюда не попадают: delivery в этих
+                случаях неоднозначен, и новый message не создаётся.
+                """
+                nonlocal key
+                try:
+                    repaired = await channel.send(
+                        view=payload,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                except discord.HTTPException as exc:
+                    logger.warning(
+                        "Не удалось восстановить сообщение турнира %s: %s",
+                        tournament.id, exc,
+                    )
+                    return False
+                tournament.message_id = repaired.id
+                try:
+                    store.set(tournament)
+                except Exception as exc:
+                    logger.warning(
+                        "Не удалось сохранить восстановленный message_id "
+                        "турнира %s: %s", tournament.id, exc,
+                    )
+                    try:
+                        await repaired.delete()
+                    except Exception:
+                        pass
+                    return False
+                _EDIT_CACHE.pop(key, None)
+                key = (
+                    f"{guild.id}:{tournament.channel_id}:"
+                    f"{tournament.id}:{tournament.message_id}"
+                )
+                if len(_EDIT_CACHE) >= _EDIT_CACHE_MAX:
+                    _EDIT_CACHE.pop(next(iter(_EDIT_CACHE)))
+                _EDIT_CACHE[key] = {"sig": sig, "message": repaired}
+                return True
+
             cached = _EDIT_CACHE.get(key)
             message = cached.get("message") if cached else None
 
@@ -868,14 +916,16 @@ class TournamentBot(commands.Bot):
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
-                        _clear_stale_message_id(tournament)
+                        confirmed_missing = True
                         message = None
                     except discord.HTTPException as exc:
                         logger.warning("Не удалось получить сообщение: %s", exc)
                         message = None
 
                 if message is None:
-                    return False
+                    if not confirmed_missing:
+                        return False
+                    return await _repair_main_card()
 
                 if message is not None:
                     try:
@@ -887,17 +937,15 @@ class TournamentBot(commands.Bot):
                                 allowed_mentions=discord.AllowedMentions.none(),
                             )
                     except discord.NotFound:
-                        # Сообщение удалили между кэшем и правкой —
-                        # инвалидируем кэш, следующий апдейт сделает
-                        # fetch_message заново.
+                        # Подтверждённый 404 на edit — то же удаление
+                        # карточки: восстанавливаем привязку сразу,
+                        # не ожидая следующего fetch.
                         logger.warning(
                             "Сообщение %s удалено во время edit",
                             tournament.message_id,
                         )
                         _EDIT_CACHE.pop(key, None)
-                        _clear_stale_message_id(tournament)
-                        message = None
-                        return False
+                        return await _repair_main_card()
                     except discord.Forbidden as exc:
                         logger.error(
                             "Нет прав на редактирование сообщения "

@@ -35,8 +35,9 @@ def _tournament():
 
 
 class _FakeMessage:
-    def __init__(self, channel):
+    def __init__(self, channel, mid=42):
         self.channel = channel
+        self.id = mid
         self.edits = []
         self._n = 0
 
@@ -50,17 +51,28 @@ class _FakeChannel:
     def __init__(self, mid=42):
         self.id = 2
         self.fetches = 0
-        self.message = _FakeMessage(self)
+        self.sends = []
+        self.message = _FakeMessage(self, mid)
         self._mid = mid
+        self._next_send_id = 1000
         self.fail_next_edit = False
 
     async def fetch_message(self, mid):
         self.fetches += 1
-        if mid != self._mid:
-            raise bot_module.discord.NotFound(
-                SimpleNamespace(status=404, reason="Not Found"), "msg"
-            )
-        return self.message
+        if mid == self.message.id:
+            return self.message
+        for sent in self.sends:
+            if sent.id == mid:
+                return sent
+        raise bot_module.discord.NotFound(
+            SimpleNamespace(status=404, reason="Not Found"), "msg"
+        )
+
+    async def send(self, **kwargs):
+        self._next_send_id += 1
+        msg = _FakeMessage(self, self._next_send_id)
+        self.sends.append(msg)
+        return msg
 
 
 def _make_bot(monkeypatch, embed_desc="v1"):
@@ -180,6 +192,11 @@ class TestUpdateDedup:
             return None
 
         monkeypatch.setattr(ma, "announce_phase_matches", _announce)
+        saved = []
+        monkeypatch.setattr(
+            bot_module, "store",
+            SimpleNamespace(set=lambda t: saved.append(t)),
+        )
         bot = _make_bot(monkeypatch)
 
         guild = _guild()
@@ -190,22 +207,95 @@ class TestUpdateDedup:
         await bot.update_tournament_message(guild, t)
         assert len(channel.message.edits) == 1
 
-        # Сообщение «удалено» — edit бросает NotFound.
+        # Сообщение «удалено» — edit бросает NotFound → подтверждённый
+        # 404: карточка пересоздаётся и message_id перепривязывается.
         async def _nf(**kw):
             raise bot_module.discord.NotFound(
                 SimpleNamespace(status=404, reason="Not Found"), "msg"
             )
 
         channel.message.edit = _nf
-        # sig изменился → попытка edit → NotFound → кэш очищен.
-        # следующий вызов: fetch_message → NotFound → message=None.
-        bot2_embed = "v2"
-        # форсируем изменение sig через новый embed
         async def _embed2(t, guild):
             return SimpleNamespace(
-                to_dict=lambda: {"description": bot2_embed}
+                to_dict=lambda: {"description": "v2"}
             )
 
         monkeypatch.setattr(bot_module, "build_embed_for_phase", _embed2)
-        await bot.update_tournament_message(guild, t)
-        assert "1:2" not in bot_module._EDIT_CACHE
+        ok = await bot.update_tournament_message(guild, t)
+
+        assert ok is True
+        assert len(channel.sends) == 1
+        assert t.message_id == channel.sends[0].id
+        assert saved == [t]
+        new_key = f"1:2:{t.id}:{t.message_id}"
+        assert new_key in bot_module._EDIT_CACHE
+        assert f"1:2:{t.id}:42" not in bot_module._EDIT_CACHE
+
+    @pytest.mark.asyncio
+    async def test_fetch_notfound_repairs_binding(self, monkeypatch):
+        """fetch_message → NotFound: замена + persist, без edit."""
+        import services.match_announcer as ma
+
+        async def _announce(t, g, b):
+            return None
+
+        monkeypatch.setattr(ma, "announce_phase_matches", _announce)
+        saved = []
+        monkeypatch.setattr(
+            bot_module, "store",
+            SimpleNamespace(set=lambda t: saved.append(t)),
+        )
+        bot = _make_bot(monkeypatch)
+
+        guild = _guild()
+        channel = _FakeChannel(mid=999)  # fetch всегда 404
+        guild.get_channel = lambda cid: channel
+        t = _tournament()
+
+        ok = await bot.update_tournament_message(guild, t)
+
+        assert ok is True
+        assert channel.fetches == 1
+        assert len(channel.sends) == 1
+        assert t.message_id == channel.sends[0].id
+        assert saved == [t]
+        # Старая карточка не редактировалась — её не существовало.
+        assert channel.message.edits == []
+
+    @pytest.mark.asyncio
+    async def test_ambiguous_fetch_failure_creates_no_duplicate(
+        self, monkeypatch
+    ):
+        """Timeout/5xx/Forbidden → False, новых сообщений нет."""
+        import services.match_announcer as ma
+
+        async def _announce(t, g, b):
+            return None
+
+        monkeypatch.setattr(ma, "announce_phase_matches", _announce)
+        saved = []
+        monkeypatch.setattr(
+            bot_module, "store",
+            SimpleNamespace(set=lambda t: saved.append(t)),
+        )
+        bot = _make_bot(monkeypatch)
+
+        guild = _guild()
+        channel = _FakeChannel(mid=999)
+
+        async def _http_error(mid):
+            channel.fetches += 1
+            raise bot_module.discord.HTTPException(
+                SimpleNamespace(status=500, reason="boom"), "msg"
+            )
+
+        channel.fetch_message = _http_error
+        guild.get_channel = lambda cid: channel
+        t = _tournament()
+
+        ok = await bot.update_tournament_message(guild, t)
+
+        assert ok is False
+        assert channel.sends == []
+        assert t.message_id == 42
+        assert saved == []

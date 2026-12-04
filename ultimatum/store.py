@@ -330,6 +330,23 @@ class UltimatumStore:
             )
         return row is not None
 
+    async def claim_main_message(
+        self, tid: str, new_message_id: int, expected_old: int,
+    ) -> bool:
+        """CAS-claim основной message_id после подтверждённого NotFound."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE ult2_tournaments
+                SET message_id=$2
+                WHERE id=$1 AND message_id=$3
+                RETURNING id
+                """,
+                tid, new_message_id, expected_old,
+            )
+        return row is not None
+
     async def set_is_test(self, tid: str, is_test: bool) -> None:
         pool = await get_pool()
         async with pool.acquire() as conn:

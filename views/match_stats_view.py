@@ -8,7 +8,7 @@ from config import replace_emojis, get_emoji
 from typing import TYPE_CHECKING
 
 import discord
-from utils.design import compose
+from utils.design import colors as design_colors, compose
 from discord.ui import Modal, TextInput, View, Button, button
 
 from models.tournament import TournamentPhase, TournamentStateError
@@ -739,7 +739,7 @@ class AdminConfirmView(View):
 
         embed = discord.Embed(
             title=f"Статистика {match_name} #{self.match_index + 1}",
-            color=discord.Color.from_rgb(69, 69, 69)
+            color=discord.Color(design_colors.SIGNATURE)
         )
 
         # Group stats by actual team
@@ -848,7 +848,7 @@ class AdminConfirmView(View):
         embed = discord.Embed(
             title="Выберите победителя",
             description=f"{team_a_name} vs {team_b_name}",
-            color=discord.Color.gold()
+            color=discord.Color(design_colors.SIGNATURE)
         )
 
         await interaction.response.edit_message( view=compose(embed, view))

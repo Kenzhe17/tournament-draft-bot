@@ -54,6 +54,16 @@ def entrant_label(e: Optional[UltEntrant]) -> str:
     return f"{e.label()} ({rec}){place}"
 
 
+def match_status_label(status: str) -> str:
+    return {
+        "READY": "Ожидает",
+        "IN_PROGRESS": "Идёт",
+        "AWAITING_CONFIRMATION": "Подтверждение",
+        "DISPUTED": "Спор",
+        "COMPLETED": "Завершён",
+    }.get(status, status)
+
+
 async def load_context(tid: str):
     """Загрузить турнир + entrants + matches + invites."""
     t = await ultimatum_store.get_tournament(tid)
@@ -73,15 +83,23 @@ def build_registration_view(
     tournament: UltTournament,
     entrants: list[UltEntrant],
     invites: list[DuoInvite],
+    matches: Optional[list[UltMatch]] = None,
+    ent_map: Optional[dict[int, UltEntrant]] = None,
 ) -> DesignView:
-    """Карточка регистрации 'УЛЬТИМАТУМ — СОЛО/ДУО'."""
+    """Основная карточка турнира на весь жизненный цикл."""
     fmt = tournament.format
     need = entrant_count(fmt)
     is_duo = fmt is Format.DUO
+    finished = tournament.status == "COMPLETED"
+    cancelled = tournament.status == "CANCELLED"
 
     view = DesignView(
-        title=f"УЛЬТИМАТУМ — {'СОЛО' if not is_duo else 'ДУО'}",
-        accent=colors.TOURNAMENT,
+        title=tournament.name or f"УЛЬТИМАТУМ — {'СОЛО' if not is_duo else 'ДУО'}",
+        accent=(
+            colors.CHAMPAGNE if finished
+            else colors.ROSE if cancelled
+            else colors.TOURNAMENT
+        ),
         timeout=None,
     )
     status_txt = {
@@ -92,20 +110,51 @@ def build_registration_view(
     }.get(tournament.status, tournament.status)
 
     lines = [
-        f"**Формат:** {'1×1 — каждый за себя' if not is_duo else '2×2 — команды по два игрока'}",
+        f"**Формат:** {'Соло · 1×1' if not is_duo else 'Дуо · 2×2'}",
         f"**Участников:** {len(entrants)}/{need}",
         f"**Статус:** {status_txt}",
-        "**Правило:** два поражения — выбывание. Чемпион определяется в гранд-финале (при необходимости — два матча).",
     ]
-    if not tournament.is_open:
-        lines.append(
-            f"Закрытый турнир — нужен тег {get_emoji('guild_tag')}r!z3"
+    if tournament.status == "REGISTRATION":
+        lines.append("**Правило:** два поражения — выбывание; финал — гранд-финал.")
+    if finished:
+        champ = next(
+            (e for e in entrants if e.id == tournament.champion_entrant_id),
+            None,
         )
+        lines.append(f"**Чемпион:** {champ.label() if champ else '—'}")
+    if not tournament.is_open and tournament.status == "REGISTRATION":
+        lines.append(f"Закрытый турнир — нужен тег {get_emoji('guild_tag')}r!z3")
     view.text("\n".join(lines))
+
+    if matches:
+        done = sum(1 for m in matches if m.status == "COMPLETED")
+        view.text(f"**Матчи:** {done}/{len(matches)} завершено")
+        if ent_map is None:
+            ent_map = {e.id: e for e in entrants}
+        active = [
+            m for m in sorted(matches, key=match_sort_key)
+            if m.status in ("READY", "IN_PROGRESS", "AWAITING_CONFIRMATION", "DISPUTED")
+        ][:5]
+        if active:
+            view.text("**Активные матчи**\n" + "\n".join(
+                _match_line(m, ent_map.get(m.entrant_a or -1), ent_map.get(m.entrant_b or -1))
+                for m in active
+            ))
     view.sep()
 
     # Список участников
     if entrants:
+        ordered_entrants = (
+            sorted(
+                entrants,
+                key=lambda e: (
+                    e.final_place or 99,
+                    e.place_group or "",
+                    -(e.wins or 0),
+                ),
+            )
+            if finished else sorted(entrants, key=lambda x: (x.seed or 999))
+        )
         if is_duo:
             from datetime import datetime, timezone
             now = datetime.now(timezone.utc)
@@ -119,20 +168,21 @@ def build_registration_view(
                 return exp > now
 
             pending = [i for i in invites if _alive(i)]
-            roster = []
-            for e in sorted(entrants, key=lambda x: (x.seed or 999)):
-                roster.append(f"• #{e.seed or '—'} {e.label()} — {e.wins}:{e.losses}")
+            roster = [
+                f"• #{e.seed or '—'} {entrant_label(e)}"
+                for e in ordered_entrants
+            ]
             for inv in pending:
                 roster.append(
                     f"• ⏳ ожидание: <@{inv.captain_id}> + <@{inv.partner_id}>"
                 )
-            view.text("**Команды:**\n" + "\n".join(roster))
+            view.text("**Команды**\n" + "\n".join(roster))
         else:
             roster = [
-                f"• #{e.seed or '—'} {e.label()}" for e in entrants
+                f"• #{e.seed or '—'} {entrant_label(e)}" for e in ordered_entrants
             ]
             view.text(
-                "**Игроки:**\n" + ("\n".join(roster) if roster else "*")
+                "**Игроки**\n" + ("\n".join(roster) if roster else "*")
             )
     else:
         view.text(muted("Пока нет участников."))
@@ -175,12 +225,38 @@ async def refresh_registration(bot, tournament: UltTournament) -> None:
             channel = await guild.fetch_channel(tournament.channel_id) if guild else None
         if channel is None:
             return
-        msg = await channel.fetch_message(tournament.message_id)
         ctx = await load_context(tournament.id)
         if ctx is None:
             return
-        _, _, _, entrants, invites = ctx
-        await msg.edit(view=build_registration_view(tournament, entrants, invites))
+        _, ent_map, matches, entrants, invites = ctx
+        view = build_registration_view(
+            tournament, entrants, invites, matches=matches, ent_map=ent_map,
+        )
+        try:
+            msg = await channel.fetch_message(tournament.message_id)
+        except discord.NotFound:
+            msg = None
+        if msg is not None:
+            await msg.edit(view=view)
+            return
+        # Основная карточка удалена: восстанавливаем только после
+        # подтверждённого NotFound и под CAS, чтобы параллельный
+        # refresh не оставил дубликат.
+        old_id = tournament.message_id
+        new_msg = await channel.send(view=view)
+        claimed = await ultimatum_store.claim_main_message(
+            tournament.id, new_msg.id, old_id,
+        )
+        if not claimed:
+            try:
+                await new_msg.delete()
+            except Exception:
+                pass
+            fresh = await ultimatum_store.get_tournament(tournament.id)
+            if fresh:
+                tournament.message_id = fresh.message_id
+            return
+        tournament.message_id = new_msg.id
     except Exception as e:
         logger.warning("refresh_registration %s: %s", tournament.id, e)
 
@@ -200,7 +276,7 @@ def _match_line(m: UltMatch, ent_a: Optional[UltEntrant], ent_b: Optional[UltEnt
     rec_b = f"{ent_b.wins}:{ent_b.losses}" if ent_b else ""
     return (
         f"**{m.key}** {a_txt} `{rec_a}` — {b_txt} `{rec_b}`"
-        f" · {m.status}"
+        f" · {match_status_label(m.status)}"
     )
 
 
@@ -399,7 +475,7 @@ def build_match_detail(
         accent=colors.MATCH,
         timeout=180,
     )
-    view.text(f"**Статус:** {m.status}")
+    view.text(f"**Статус:** {match_status_label(m.status)}")
     view.sep()
 
     def side(e: Optional[UltEntrant], tag: str) -> str:

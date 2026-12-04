@@ -9,7 +9,7 @@ import logging
 from typing import TYPE_CHECKING
 
 import discord
-from utils.design import compose, text_card, smart_view
+from utils.design import colors as design_colors, compose, text_card, smart_view
 from utils.design.formatters import money, plural
 
 from services.response_renderer import (
@@ -3016,7 +3016,7 @@ class NotifyButton(discord.ui.Button):
                 embed = discord.Embed(
                     title="Турнир",
                     description=description,
-                    color=discord.Color.gold()
+                    color=discord.Color(design_colors.SIGNATURE)
                 )
 
                 try:
