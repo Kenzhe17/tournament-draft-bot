@@ -296,20 +296,23 @@ async def test_settle_never_reduces_balance_at_or_above_cap(bridge_env):
     cap = bridge._max_balance()
     for over_by in (0, 5_000):
         await _reset(pool, f"pg-cap-{over_by}")
-        await _fund(pool, cap + over_by, users=USERS[:1])
+        # escrow списывает stake 100 — фондируем с запасом, чтобы
+        # баланс ПОСЛЕ escrow был ровно cap + over_by (>= cap).
+        await _fund(pool, cap + over_by + 100, users=USERS[:1])
         op = f"pg-cap-{over_by}"
         await bridge.escrow(
-            Req({"op_id": op, "stakes": _stakes(users=USERS[:1])},
-                _q()))
+            Req({"op_id": op,
+                 "stakes": _stakes(op_users=USERS[:1])}, _q()))
         r = await bridge.settle(
             Req({"op_id": op,
                  "payouts": [{"user_id": str(USERS[0]),
-                              "amount": 1_000}]}, _q()))
+                              "amount": 100}]}, _q()))
         assert r.status == 200, r.text
-        # Баланс НЕ уменьшился: credited=0, весь payout в overflow.
+        # Баланс НЕ уменьшился settlement'ом: credited=0,
+        # весь payout уходит в overflow (pending_credit).
         assert await _balance(pool, USERS[0]) == cap + over_by
         pending = await _fetchval(
             pool,
             "SELECT COALESCE(SUM(amount),0) FROM arcade_pending_credit"
             " WHERE op_id=$1", op)
-        assert int(pending) == 1_000
+        assert int(pending) == 100
