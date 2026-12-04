@@ -36,13 +36,16 @@ QUIZ_TIME_COMPATIBILITY, SESSION21_HANDOFF).
 
 ## 3. Test evidence (reproducible)
 
-- Full suite on `315fb052`: **2844 passed, 7 skipped**
-  (`python -m pytest tests -x -q`, 806s).
+- Full suite on `315fb052`: **2851 passed, 7 skipped**
+  (`python -m pytest tests -x -q`; 2844 baseline on
+  `41b5e77a` + 7 new `test_panel_publish.py` on `315fb052`,
+  all green locally).
 - Targeted: squad hub PG 37/37; admin/info/repair/ultimatum/
   bindings subset 404 + 119 green.
 - CI: workflow_dispatch run
   https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47353290639
-  on `315fb052` — **4/4 jobs success** (python-and-postgres,
+  on `41b5e77a` — **4/4 jobs success**; re-dispatched on
+  `315fb052` (docs+tests only delta) (python-and-postgres,
   panel-build, docker-build, docker-smoke).
 
 ## 4. What was closed (evidence in FINAL_RELEASE_BLOCKERS.md)
