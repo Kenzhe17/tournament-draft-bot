@@ -8,7 +8,8 @@ documented — closure requires code + reproducible test evidence.
 
 Candidate branch: `integration/social5-final-candidate`
 Input SHA: `df011834` (SESSION 19) on foundation `1fef4022`
-(Wave III freeze). Output HEAD: `315fb052`.
+(Wave III freeze). Code HEAD after targeted closure:
+`bfb26a6b` (commits `e01b254e` + `bfb26a6b` on top of `315fb052`).
 
 Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 
@@ -79,33 +80,49 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   non-sensitive. Mark PARTIAL→CLOSED-by-design; owner may prefer
   filtered menus.
 
-### R3 — Active publisher fencing / stale takeover — CLOSED (code)
-- Classic (`bot.py::_reconcile_repair`) and Ultimatum
-  (`views/ultimatum_view.py::_reconcile_main_repair`): proven
-  absence now records recovery claim (`sent_unknown` +
-  `recovery=True`, `updated_at=now`) instead of immediate release.
-  Release requires a SECOND full `REPAIR_CLAIM_TTL` (600s) window.
-  Store hooks: `json_store.mark_card_repair_unknown(recovery=)`,
-  `ultimatum_store.mark_main_repair_unknown(recovery=)`.
-- Token CAS fencing on commit/release unchanged — a late original
-  send cannot steal the binding; orphan cleanup deletes proven
-  duplicates.
-- Evidence: commit `315fb052`; 119 repair/ultimatum tests pass.
-- Delayed-send-beyond-both-TTL scenario: covered by design
-  (recovery gate + token fencing); dedicated regression test
-  still OPEN (see REGRESSION_MATRIX).
+### R3 — Active publisher fencing / stale takeover — CLOSED (code, strengthened)
+- TTL-release REMOVED entirely (targeted closure): a second
+  timeout window is not proof the earlier Discord request
+  terminated. PanelPublisher.reconcile_intent, Classic
+  `bot.py::_reconcile_repair`, Ultimatum
+  `views/ultimatum_view.py::_reconcile_main_repair` and
+  `ultimatum_store.begin_main_repair` (SQL stale-claim takeover
+  clause dropped) now retain unknown/recovery state until
+  POSITIVE evidence (found message → commit) or authorized
+  operator reconciliation (`operator_clear_intent` /
+  `release_card_repair` / `release_main_repair`).
+- `PanelPublisher.confirm_publish`: new binding requires exact
+  intent ownership (missing/foreign intent → failed/orphan, no
+  adoption); `known_message_id` persisted as CAS receipt under
+  the matching intent BEFORE binding; reconcile checks the
+  receipt directly (crash after receipt → commit without resend);
+  `mark_intent_unknown` never recreates an intent after
+  ownership moved to a published binding.
+- `reconcile_intent`: FULL bounded scan (no early exit),
+  multiple nonce matches → `ambiguous`, scan exhaustion /
+  parse failure / Forbidden / timeout → `unknown`, exact nonce
+  marker (word-boundary, not substring), bot+guild+channel+kind
+  proof, immutable intent ts preserved.
+- `message_repair.find_replacement_message`: scan-limit
+  exhaustion now checked BEFORE accepting `found` (ordering
+  fix); match at boundary → `ambiguous`.
+- Evidence: commits `e01b254e`; `tests/test_panel_publish.py`
+  (16), `tests/test_message_repair.py` (6), squad PG suite
+  (37, real PG via pgserver) all green.
 
-### R2 — Complete reconciliation — VERIFIED (inspection)
-- `services/message_repair.py::find_replacement_message` already
-  fail-closed: continues scan after first match, `scanned >=
-  scan_limit` → "ambiguous" (incomplete ≠ absent), >1 match →
-  ambiguous, HTTP/parse failure → ambiguous. `after_id` snowflake
-  bound + `exclude_ids` + bot-author + guild checks.
-- PanelPublisher.reconcile_intent: snowflake `after` from
+### R2 — Complete reconciliation — CLOSED (code+tests)
+- `services/message_repair.py::find_replacement_message`:
+  fail-closed ordering FIXED — `scanned >= scan_limit` →
+  "ambiguous" is evaluated before accepting a match, so a
+  boundary match is never reported "found" on an incomplete
+  scan; >1 match → ambiguous; HTTP/parse failure → ambiguous.
+- `PanelPublisher.reconcile_intent`: snowflake `after` from
   immutable `created_at/ts`, SCAN_LIMIT=500, timeout=30s,
-  nonce+author+guild+channel proof, recovery gate.
-- Status: CLOSED for panel surfaces; tournament-card path uses
-  payload-hash identity (see R1 OPEN residual).
+  complete-scan semantics (multi-match → ambiguous,
+  exhaustion/parse-fail → unknown), exact nonce marker,
+  bot+guild+channel proof, durable receipt shortcut.
+- Status: CLOSED for panel + tournament repair surfaces;
+  tournament-card ATTEMPT IDENTITY remains R1 OPEN.
 
 ---
 
@@ -124,23 +141,39 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 - Severity: HIGH (publication integrity). Owner: SESSION 20
   follow-up / SESSION 21 prep.
 
-### R4 — Authoritative state (Classic update path) — PARTIAL/OPEN
-- `bot.py::update_tournament_message` stale-input and
-  `_reconcile_cas_outcome` re-read were hardened in Wave III;
-  full audit of deleted-tournament/channel-reuse/old-callback/
-  concurrent-phase paths NOT re-verified this session.
-- Acceptance: fail-closed on store-read exceptions everywhere;
-  one authoritative main card per tournament proven by test.
+### R4 — Authoritative state (Classic update path) — CLOSED (code)
+- `bot.py::update_tournament_message`: BOTH authoritative reads
+  now fail closed — initial `_tstore.get` exception → return
+  False (was: continue with caller's stale object); inner
+  re-read inside the edit lock exception → return False (was:
+  `_fresh_ok=False` fallthrough). Channel-occupancy, tournament
+  identity and message_id revalidation unchanged.
+- Residual: BR/Ultimatum update paths audited in earlier waves;
+  full channel-reuse/delayed-callback sweep remains a staging
+  checklist item (B9).
 
-### R5 — Durable JSON outcomes — PARTIAL
-- `_repair_persist_resync` distinguishes claim/commit/release/
-  unknown via durable re-read (single-file + sharded). Residual:
-  "unavailable durable reread ≠ failed write" handled; full
-  pending-intent rollback-compat matrix not re-tested.
+### R5 — Durable JSON outcomes — CLOSED (code)
+- `_repair_persist_resync` is now TRI-STATE:
+  `committed` / `not_committed` / `unknown`. Reread failure →
+  `unknown`, which is NEVER treated as a failed write: callers
+  (`begin_card_repair`, `commit_card_repair`,
+  `release_card_repair`) keep the mutated in-memory state on
+  unknown so a later ordinary `save()` cannot overwrite a
+  potentially committed durable record. Applies to both
+  single-file and sharded `_persist_repair_target` paths.
 
-### R6 — Actual credited amount — OPEN
-- Robbery escrow / capped rewards must display committed amount,
-  not theoretical. Depends on PR #97 port (below).
+### R6 — Actual credited amount — PARTIAL
+- Production `43de99bc` cap-conservation defect found in
+  candidate and PORTED: `bet_store` settlement, `economy_bridge`
+  arcade settle, `user_balance_store` JSON path now use
+  headroom-clamp — over-cap balances never reduced, overflow
+  stays claimable (`arcade_pending_credit`). Regression:
+  `test_settle_never_reduces_balance_at_or_above_cap` (CI PG).
+- Economy 3.0 ops already return actual credited amounts
+  (`receiver_credit = receiver_new - receiver_balance` in
+  `economy_ops.execute_transfer_op`).
+- Open residual: display audit for robbery escrow UI strings —
+  verify committed-vs-theoretical wording in staging.
 
 ### R7 / B6 — Schema & rollback compatibility — OPEN
 - item_reservations PK changes, economy op schemas, durable
@@ -156,10 +189,19 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 - Stale recovery workers vs newer terminal decisions — audit
   incomplete.
 
-### B3 — Legacy mini-games reachability — PARTIAL
-- Hidden games must stay unreachable via slash/legacy buttons/
-  admin togggles/CC/old sessions/recovery/direct calls.
-  Spot-verified earlier waves; full reachability sweep OPEN.
+### B3 — Legacy mini-games reachability — CLOSED (structural proof)
+- `tests/test_hidden_games_unreachable.py` (5 tests): hidden
+  cogs (`cogs.games.guess_number/high_low/roulette`,
+  `cogs.math_quiz`) absent from `load_extension`; only
+  `cogs.games.stats` loads from the games package; all four
+  `games_config` entries `status != "ready"`; no live command
+  decorators for hidden names in `tournament.py`/`bot.py`; no
+  live imports of hidden modules from loaded code.
+- Outstanding financial obligations preserved (no financial
+  code touched); games NOT reactivated.
+- Earlier note: hidden games must stay unreachable via
+  slash/legacy buttons/admin toggles/CC/old sessions/recovery/
+  direct calls — sweep evidence now structural, not spot-check.
 
 ### B4 — Betting market closure — OPEN
 - Tournament-scope/per-match close contracts unverified this
@@ -179,24 +221,28 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 
 ---
 
-## Production reconciliation (NEW findings, SESSION 20)
+## Production reconciliation (CORRECTED, targeted closure)
 
-- `origin/main` @ `658f2c22` (2026-11-13) IS an ancestor of the
-  integration foundation — all main commits contained; no
-  missing main-line fixes.
-- **PR #97** `01aa32c6` (bank-rob atomicity, 2026-12-03) and
-  **PR #100** `884c174f` (HighLow view-clear fix, 2026-12-03)
-  are NOT in integration and NOT in main. They live on
-  `audit/ledger-stage`, `econ/control-center`,
-  `econ/phase2-integration`, `feat/combined-deploy`,
-  `fix/payout-cap-conservation`. Porting = OPEN release blocker
-  (see PRODUCTION_RECONCILIATION_MATRIX.md).
-- `econ/control-center` @ `b164211e`, `econ/phase2-integration`
-  @ `b5256f5e` — competing financial store changes; NOT merged;
-  plan in ECONOMY_CENTER_RECONCILIATION_PLAN.md.
-- Quiz Time: `feat/quiz-time-1.0` @ `16d92fa6`,
-  `integration/quiz-time-v2` @ `75c7718f` — compatibility
-  matrix in QUIZ_TIME_COMPATIBILITY.md; NOT imported.
+- Production development branch is **`feat/classic-riz3-cv2` @
+  `67493e4d`** (merge PR #105), NOT `origin/main`. Diverged:
+  51 production-only / ~100 candidate-only commits, common
+  ancestor `abe1509c`. `origin/main` @ `658f2c22` remains a
+  strict ancestor of the candidate.
+- Full per-group audit in PRODUCTION_RECONCILIATION_MATRIX.md:
+  - Whoami 2.0 — SUPERSEDED (SESSION-17 port `afe08abb`).
+  - PR #86/#89/#100 game integrity — UNREACHABLE in candidate
+    (hidden games; structural proof added). Not reactivated.
+  - PR #97 bank/rob atomicity — EQUIVALENT via Economy 3.0
+    (82 economy PG tests green); blind merge impossible and
+    unnecessary.
+  - Ledger 1.0/Phase-2 + econ Control Center — DIVERGENT/
+    owner decision; candidate ledger authoritative; Control
+    Center NOT merged (plan doc preserved).
+  - `43de99bc` cap conservation — REAL candidate bug, PORTED +
+    regression test.
+  - Combined deploy supervisor — ops port pending (owner/
+    deploy decision; no deploy performed).
+- Quiz Time branches unchanged — NOT imported (owner decision).
 
 ---
 
@@ -204,8 +250,8 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 
 | Gate | Status |
 |---|---|
-| Development GO | YES for candidate scope (2844+7 suite green) |
-| Integration GO | NO — PR #97/#100 port, R1/R4/R5/R6/R7, B1–B10 open |
+| Development GO | YES for candidate scope (suite green — exact count in FINAL_INTEGRATION_REPORT) |
+| Integration GO | NO — R1 nonce identity, R6 residual, R7/B6, B1/B2/B4/B7/B8/B10 open; staging E2E pending |
 | Server Makeover readiness | PARTIAL — panel contracts ready; see SESSION21_HANDOFF |
 | Staging GO | NO — pending Discord E2E (B9) |
 | Migration GO | NO — gate OFF, R7/B6 open |

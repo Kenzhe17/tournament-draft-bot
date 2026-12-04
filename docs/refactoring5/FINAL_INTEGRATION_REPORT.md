@@ -12,7 +12,7 @@ draft PR #87 untouched.
 | Integration foundation (input) | `1fef4022af0486acd5b8426fbfc3f818c61888db` |
 | SESSION 19 (input) | `df011834d248b0fa1977ba4b65019cb728c500d3` |
 | Candidate branch | `integration/social5-final-candidate` |
-| Candidate HEAD (verified) | `315fb052 (see git log; docs+tests on top of 315fb052)` |
+| Candidate HEAD (verified) | `bfb26a6b` (targeted-closure phase 2; see git log) |
 
 ## 2. Commits on candidate (on top of df011834)
 
@@ -20,7 +20,9 @@ draft PR #87 untouched.
 |---|---|
 | `9f793254` | Shared `services/panel_publish.py` (PanelPublisher); squad_service delegates; Admin Hub P0-A1/A2/A3 + P1-A4/A5; guild-filtered store params |
 | `77e0629d` | Info Hub `sync_info_panel` migrated to PanelPublisher; nonce footer; `remove_item` added |
-| `315fb052` | R3 recovery gate — proven absence → recovery claim, release after second TTL (Classic + Ultimatum) |
+| `315fb052` | R3 recovery gate — proven absence → recovery claim (Classic + Ultimatum) — SUPERSEDED by `e01b254e` (TTL release removed entirely) |
+| `e01b254e` | P0 closure: full-scan reconcile (multi-match→ambiguous, exhaustion/parse-fail→unknown, exact nonce marker), confirm_publish intent-ownership fencing + durable `known_message_id` receipt, `operator_clear_intent`, TTL-release removed from PanelPublisher/Classic/Ultimatum/begin_main_repair, message_repair scan-ordering fix, R4 fail-closed authoritative reads, R5 tri-state `_repair_persist_resync` |
+| `bfb26a6b` | Production ports: `43de99bc` cap-conservation headroom-clamp (bet_store, economy_bridge, user_balance_store) + PG regression; Admin Hub relocation idempotency (retire/restore fencing); repair/diagnostics truthfulness (recovery/receipt/timestamps, state-grouped bindings, truncation flags); `test_hidden_games_unreachable.py` (B3 proof) |
 
 Changed files: `services/panel_publish.py` (new),
 `services/squad_service.py`, `services/admin_hub.py`,
@@ -56,25 +58,38 @@ QUIZ_TIME_COMPATIBILITY, SESSION21_HANDOFF).
   orphan/stale denial, ephemeral menu separation, guild allowlist.
 - P0-A3 guild isolation — SQL-level guild filters, reserved vs
   review, truncation flags, labelled global info.
-- R3 stale-takeover — recovery gate on Classic + Ultimatum.
-- R2 verified already fail-closed; Info Hub brought onto the
-  same protocol (was stranded-'unknown' prone).
+- R3 stale-takeover — strengthened: NO timeout auto-release
+  anywhere; recovery requires positive evidence or operator
+  reconciliation.
+- R2 verified fail-closed + ordering fix; Info Hub brought onto
+  the same protocol (was stranded-'unknown' prone).
+- P0.1–P0.4 PanelPublisher closure — full-scan reconcile,
+  ownership/receipt fencing, relocation integrity.
+- R4 fail-closed authoritative reads; R5 tri-state durable
+  outcomes; B3 hidden-game unreachability proven.
+- Production `43de99bc` cap-conservation ported with PG
+  regression; Admin Hub diagnostics truthfulness completed.
 
 ## 5. What remains OPEN (release-blocking)
 
-PR #97/#100 production ports; R1 tournament-card nonce identity;
-R4/R5 residual audits; R6 credited amounts; R7/B6 schema-rollback;
-B1–B10 register items; live Discord E2E (B9); test-order
-independence (B8). Full register: FINAL_RELEASE_BLOCKERS.md.
+R1 tournament-card nonce identity; R6 display residual; R7/B6
+schema-rollback; B1/B2/B4/B7/B8/B10 register items; live
+Discord E2E (B9); staging E2E; owner decisions (econ ledger
+direction, Control Center, Quiz Time, combined deploy, B10
+adopt). Full register: FINAL_RELEASE_BLOCKERS.md.
 
-## 6. Production reconciliation headline
+## 6. Production reconciliation headline (CORRECTED)
 
-`origin/main` fully contained in integration. PR #97
-(`01aa32c6`, bank/rob atomicity) and PR #100 (`884c174f`,
-HighLow fix) are post-fork, not in integration or main —
-documented with port strategy in
-PRODUCTION_RECONCILIATION_MATRIX.md. econ/control-center and
-Quiz Time inspected; plans/matrices delivered; nothing merged.
+Production branch is `feat/classic-riz3-cv2` @ `67493e4d`
+(51 production-only commits vs common ancestor `abe1509c`) —
+NOT `origin/main` (which remains fully contained). Per-group
+audit in PRODUCTION_RECONCILIATION_MATRIX.md: Whoami 2.0
+superseded by SESSION-17 port; game-integrity PRs unreachable
+(hidden games, structural proof); PR #97 equivalent via
+Economy 3.0; `43de99bc` cap bug found in candidate and ported;
+ledger/Control-Center divergent (owner decision); combined
+deploy = ops port pending. econ/control-center and Quiz Time
+inspected; plans/matrices delivered; nothing merged.
 
 ## 7. Acceptance gates
 
@@ -89,8 +104,9 @@ Quiz Time inspected; plans/matrices delivered; nothing merged.
 ## 8. Limitations
 
 - No live Discord E2E performed (hard restriction).
-- PR #97/#100 port NOT executed — requires dedicated session;
-  blind merge would conflict with Economy 3.0 divergence.
+- PR #97-equivalent behavior verified via Economy 3.0 suites;
+  residual per-rev semantic diff vs production revs is a
+  staging checklist item, not a blind merge.
 - New Admin Hub publish/callback paths unit-verified via store
   protocol tests; dedicated Admin Hub publish-scenario tests
   still OPEN (REGRESSION_MATRIX).

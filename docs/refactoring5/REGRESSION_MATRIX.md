@@ -31,18 +31,30 @@
 
 ---
 
-## SESSION 20 additions (candidate `41b5e77a`)
+## SESSION 20 additions — targeted closure (candidate `bfb26a6b`)
 
 | Scenario | Coverage | Status |
 |---|---|---|
-| Admin Hub publish intent-first / CAS / nonce reconcile | protocol via `test_squad_hub_bindings_pg.py` (37) + PanelPublisher reuse; dedicated admin publish tests OPEN | PARTIAL |
-| Admin Hub stale/orphan callback denial | `_is_authoritative_card` + `is_bound_message`; unit-level only | PARTIAL |
-| Admin guild isolation (economy/voice/events) | `test_admin_hub.py` guild-isolation tests + SQL filters | ✅ |
-| Recovery gate: absent→claim→TTL→release | code path both stores; delayed-send-beyond-TTL dedicated test OPEN | PARTIAL |
-| Info Hub publish/reconcile | migrated to PanelPublisher; `test_info_center.py` 21 + response_renderer green | PARTIAL |
-| Full suite | 2844 passed / 7 skipped on `41b5e77a` | ✅ |
-| CI 4 jobs | run 47353290639 all success | ✅ |
-| Fresh+upgraded PG schema | covered by existing `*_pg.py` suite | ✅ |
-| PR #97/#100 port regression | NOT ported — `test_bank_rob_atomic_pg.py`, `test_game_sessions.py` additions required | OPEN |
-| Live Discord E2E | not run (B9) | OPEN |
-| Test-order independence | B8 open | OPEN |
+| Full-scan reconcile: first match + second match | `test_panel_publish.py::test_reconcile_two_nonce_matches_is_ambiguous` | ✅ |
+| Scan exhaustion after first match | `test_panel_publish.py::test_reconcile_scan_exhaustion_is_unknown` + `test_message_repair.py::test_match_at_scan_limit_boundary_is_ambiguous` | ✅ |
+| Identity parse failure | `test_panel_publish.py::test_reconcile_parse_failure_is_unknown` | ✅ |
+| Late send beyond TTL windows | NO auto-release anywhere; `test_reconcile_absent_recovery_gate` + squad PG operator-path tests | ✅ |
+| Missing/foreign intent during confirm | `test_confirm_missing_intent_fails_no_adoption`, `test_confirm_foreign_intent_is_orphan` | ✅ |
+| Crash after send before receipt / after receipt before binding | `test_confirm_persists_receipt_before_binding`, `test_reconcile_uses_known_message_id_receipt` | ✅ |
+| Exact nonce marker (no substring) | `test_reconcile_nonce_requires_exact_marker` | ✅ |
+| Operator reconciliation path | `test_operator_clear_intent_releases_review_slot` + squad PG | ✅ |
+| Relocation idempotency/rollback fencing | `_retire_published`/`_restore_published` state checks (code); dedicated concurrent-relocation test OPEN | PARTIAL |
+| Stale/orphan callback rejection | `is_bound_message` + admin hub binding tests | ✅ |
+| Classic authoritative-read fail-closed | code change in `update_tournament_message`; dedicated test OPEN | PARTIAL |
+| JSON replace→exception→reread-fail | `_repair_persist_resync` tri-state; dedicated reread-fail test OPEN | PARTIAL |
+| PR #97-equivalent atomicity | Economy 3.0 suites: `test_economy3_pg`, `test_economy_atomic`, `test_economy_hardening_pg`, `test_economy_pg_integration`, `test_shop_purchase_ops_pg` — 82 green | ✅ |
+| Hidden games unreachable (B3) | `test_hidden_games_unreachable.py` — 5 structural tests | ✅ |
+| Payout cap conservation (`43de99bc` port) | `test_settle_never_reduces_balance_at_or_above_cap` (CI PG) | ✅ |
+| Betting close vs concurrent stake | existing bet/settlement PG suites | ✅ (existing) |
+| Actual credited amount under caps | `receiver_credit` actuals in economy_ops + cap tests | PARTIAL (display audit open) |
+| Fresh + upgraded schema | existing `*_pg.py` suite via pgserver | ✅ |
+| Pending-op rollback safety | `test_shop_purchase_ops_pg`, item_reservations PG suites | ✅ (existing) |
+| Concurrent recovery (B2) | audit incomplete — OPEN | OPEN |
+| Inventory writer enforcement (B1) | OPEN — deployment contract needed | OPEN |
+| Test-order independence (B8) | OPEN | OPEN |
+| Live Discord E2E (B9) | OPEN — staging only | OPEN |

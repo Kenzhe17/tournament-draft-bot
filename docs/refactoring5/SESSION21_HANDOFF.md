@@ -40,7 +40,12 @@ no double rewards; AutoMod/slowmode isolation + restoration.
 public card (kind=`admin_hub`). Read-only; tier-gated
 (owner/admin/organizer); binding-verified callbacks; guild
 allowlist; audited. Panel relocation supported with truthful
-feedback. Publish target channel for SESSION 21 = owner choice.
+feedback (idempotent retire/restore — crash-safe). Repair
+intents that reconcile cannot resolve stay in unknown/review
+until operator reconciliation (`operator_clear_intent` on the
+PanelPublisher, or `release_card_repair`/`release_main_repair`
+for tournament cards) — there is NO timeout auto-release.
+Publish target channel for SESSION 21 = owner choice.
 
 ## 5. Open owner decisions (explicit, unresolved)
 
