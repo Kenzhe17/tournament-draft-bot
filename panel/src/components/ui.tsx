@@ -47,7 +47,7 @@ export function SectionCard({ title, subtitle, actions, children,
 
 export function StatCard({ label, value, hint, tone, onClick }: {
   label: string; value: React.ReactNode; hint?: string;
-  tone?: "ok" | "warn" | "err" | "info"; onClick?: () => void;
+  tone?: "ok" | "warn" | "err" | "info" | "muted"; onClick?: () => void;
 }) {
   return (
     <button type="button" className={`cc-stat ${onClick ? "cc-stat-click" : ""}`}

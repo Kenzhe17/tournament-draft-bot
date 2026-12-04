@@ -248,3 +248,15 @@ button.btn:disabled { opacity: .5; cursor: default; }
   .cc-topbar { padding: 0 12px; }
   .cc-user-name { display: none; }
 }
+.cc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px; margin-bottom: 16px; }
+.cc-details { border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 8px 12px; margin-bottom: 8px; background: var(--surface-2); }
+.cc-details summary { cursor: pointer; font-size: 13px; }
+.cc-pre { font-size: 11px; white-space: pre-wrap; margin: 8px 0 0;
+  color: var(--text-2); }
+.cc-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .cc-grid-2 { grid-template-columns: 1fr; } }
+.cc-kv { display: flex; justify-content: space-between; gap: 12px;
+  padding: 6px 0; border-bottom: 1px solid var(--border); }
+.cc-kv:last-child { border-bottom: 0; }
