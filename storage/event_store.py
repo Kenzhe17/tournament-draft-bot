@@ -185,16 +185,29 @@ class EventStore:
             )
             return dict(row) if row else None
 
-    async def list_active(self) -> list[dict[str, Any]]:
+    async def list_active(
+            self, guild_id: int | None = None
+    ) -> list[dict[str, Any]]:
         """Все незавершённые события (active+settling) —
-        восстановление после рестарта."""
+        восстановление после рестарта.
+
+        ``guild_id=None`` — глобальная выборка (recovery
+        semantics, не менять); с guild_id — фильтр в SQL."""
         pool = await self._pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            rows = await conn.fetch(
-                "SELECT * FROM spontaneous_events "
-                "WHERE state IN ('active', 'settling')"
-            )
+            if guild_id is None:
+                rows = await conn.fetch(
+                    "SELECT * FROM spontaneous_events "
+                    "WHERE state IN ('active', 'settling')"
+                )
+            else:
+                rows = await conn.fetch(
+                    "SELECT * FROM spontaneous_events "
+                    "WHERE guild_id = $1 "
+                    "AND state IN ('active', 'settling')",
+                    int(guild_id),
+                )
             return [dict(r) for r in rows]
 
     async def list_settling(self) -> list[dict[str, Any]]:
@@ -209,22 +222,37 @@ class EventStore:
             )
             return [dict(r) for r in rows]
 
-    async def overdue(self, now: datetime | None = None
+    async def overdue(self, now: datetime | None = None,
+                      guild_id: int | None = None
                       ) -> list[dict[str, Any]]:
-        """Активные события с истёкшим дедлайном — закрыть."""
+        """Активные события с истёкшим дедлайном — закрыть.
+
+        ``guild_id=None`` — глобальная выборка (recovery
+        semantics, не менять); с guild_id — фильтр в SQL."""
         now = now or datetime.now(timezone.utc)
         pool = await self._pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            rows = await conn.fetch(
-                """
-                SELECT * FROM spontaneous_events
-                WHERE state = 'active'
-                  AND LEAST(deadline_at,
-                            COALESCE(close_at, deadline_at)) <= $1
-                """,
-                now,
-            )
+            if guild_id is None:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM spontaneous_events
+                    WHERE state = 'active'
+                      AND LEAST(deadline_at,
+                                COALESCE(close_at, deadline_at)) <= $1
+                    """,
+                    now,
+                )
+            else:
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM spontaneous_events
+                    WHERE guild_id = $2 AND state = 'active'
+                      AND LEAST(deadline_at,
+                                COALESCE(close_at, deadline_at)) <= $1
+                    """,
+                    now, int(guild_id),
+                )
             return [dict(r) for r in rows]
 
     async def set_message_id(self, event_id: str,

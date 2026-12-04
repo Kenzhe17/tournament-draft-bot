@@ -275,8 +275,11 @@ async def test_collect_economy_guild_isolation(monkeypatch):
     ]
 
     class _Store:
-        async def pending(self, include_review=False):
-            return ops
+        async def pending(self, include_review=False, guild_id=None):
+            # Эмулирует SQL-фильтр guild_id authoritative store.
+            return [o for o in ops
+                    if guild_id is None
+                    or int(o.get("guild_id") or 0) == int(guild_id)]
 
     import storage.shop_purchase_ops_store as ops_mod
     monkeypatch.setattr(
@@ -284,7 +287,7 @@ async def test_collect_economy_guild_isolation(monkeypatch):
 
     # Остальные источники economy уроняем — _safe их изолирует.
     import storage.item_reservations as ir
-    async def _rev_fail(limit=200):
+    async def _rev_fail(limit=200, guild_id=None):
         raise RuntimeError("no db")
     monkeypatch.setattr(ir, "pending_reviews", _rev_fail)
 

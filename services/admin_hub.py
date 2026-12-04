@@ -24,6 +24,7 @@ settings-авторитет и не обходит бизнес-сервисы.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
@@ -266,32 +267,49 @@ async def collect_economy(bot: Any, guild: Any) -> list[str]:
 
     async def _ops() -> Any:
         from storage.shop_purchase_ops_store import purchase_ops_store
-        ops = await purchase_ops_store.pending(include_review=True)
-        # guild_id NOT NULL в shop_operations — чужие guild
-        # никогда не попадают в выборку.
-        guild_ops = [o for o in ops
-                     if int(o.get("guild_id") or 0) == gid]
+        # guild_id NOT NULL в shop_operations; фильтр в SQL —
+        # чужие guild не попадают в выборку вообще.
+        ops = await purchase_ops_store.pending(
+            include_review=True, guild_id=gid)
         by_status: dict[str, int] = {}
-        for o in guild_ops:
+        for o in ops:
             st = str(o.get("status") or "?")
             by_status[st] = by_status.get(st, 0) + 1
         return by_status
 
     await _safe(lines, _ops(), lambda by_status: [
-        "- Shop-операции (pending+review): "
+        "- Shop-операции (pending+review, этот guild): "
         + (", ".join(f"`{k}`={v}" for k, v in sorted(by_status.items()))
            or "нет"),
         "  _pending/review ≠ завершено — решается recovery._",
     ])
 
-    # item_reservations.pending_reviews — свой пул, без conn.
+    # item_reservations: reserved и review — раздельные счётчики,
+    # guild-фильтр в SQL до LIMIT (чужие строки не «съедают»
+    # лимит этого guild).
+    _RESERVATION_LIMIT = 200
+
     async def _reservations() -> Any:
         from storage import item_reservations as ir
-        return await ir.pending_reviews(limit=200)
+        return await ir.pending_reviews(
+            limit=_RESERVATION_LIMIT, guild_id=gid)
 
-    await _safe(lines, _reservations(), lambda rows: [
-        f"- Резервы предметов на review: **{len(rows)}**",
-    ])
+    def _reservation_lines(rows: list[dict]) -> list[str]:
+        reserved = sum(1 for r in rows
+                       if str(r.get("status")) == "reserved")
+        review = sum(1 for r in rows
+                     if str(r.get("status")) == "review")
+        out = [
+            f"- Резервы предметов (этот guild): "
+            f"reserved=**{reserved}**, review=**{review}**",
+        ]
+        if len(rows) >= _RESERVATION_LIMIT:
+            out.append(
+                f"  _показаны первые {_RESERVATION_LIMIT} — "
+                "выборка усечена_")
+        return out
+
+    await _safe(lines, _reservations(), _reservation_lines)
 
     # Недавние финансовые audit-записи (только счётчик и типы).
     async def _audit() -> Any:
@@ -338,13 +356,10 @@ async def collect_entertainment(bot: Any, guild: Any) -> list[str]:
 
     async def _events() -> Any:
         from storage.event_store import event_store
-        active = await event_store.list_active()
-        overdue = await event_store.overdue()
-        mine = [e for e in active
-                if int(e.get("guild_id") or 0) == gid]
-        late = [e for e in overdue
-                if int(e.get("guild_id") or 0) == gid]
-        return mine, late
+        # guild-фильтр в SQL — чужие события не загружаются.
+        active = await event_store.list_active(guild_id=gid)
+        overdue = await event_store.overdue(guild_id=gid)
+        return active, overdue
 
     await _safe(lines, _events(), lambda data: [
         f"- Активных событий (этот guild): **{len(data[0])}**",
@@ -397,10 +412,12 @@ async def collect_voice(bot: Any, guild: Any) -> list[str]:
 
     async def _pending() -> Any:
         from storage.voice_control_store import voice_control_store
-        return await voice_control_store.pending_states()
+        # guild-фильтр в SQL — emergency-сводка остаётся
+        # глобальной (guild_id=None), диагностика — per-guild.
+        return await voice_control_store.pending_states(guild_id=gid)
 
     await _safe(lines, _pending(), lambda states: [
-        "- Pending delivery: "
+        "- Pending delivery (этот guild): "
         + (", ".join(f"`{k}`={v}" for k, v in sorted(states.items()))
            or "нет"),
     ])
@@ -569,7 +586,8 @@ async def collect_system(bot: Any, guild: Any) -> list[str]:
         return await store.list_service_status()
 
     await _safe(lines, _status(), lambda rows: [
-        f"- Сервисов со статусом: **{len(rows)}**",
+        f"- Сервисов со статусом (глобально, все guild): "
+        f"**{len(rows)}**",
         *[f"  · `{r.get('service')}` last_seen={_ts(r.get('last_seen'))}"
           for r in rows[:8]],
     ])
@@ -613,9 +631,17 @@ _COLLECTORS: dict[str, Callable[[Any, Any], Awaitable[list[str]]]] = {
 }
 
 
+# Bounded-таймаут одного коллектора: зависший источник не должен
+# держать Discord-interaction до истечения 3s/15m окна.
+COLLECTOR_TIMEOUT = 15.0
+
+
 async def collect_section(bot: Any, guild: Any,
                           section_key: str) -> list[str]:
-    """Собрать строки раздела. Неизвестный key → []."""
+    """Собрать строки раздела. Неизвестный key → [].
+
+    Коллектор ограничен COLLECTOR_TIMEOUT — таймаут/ошибка
+    источника → явный статус «недоступно», не пустые данные."""
     section = SECTION_BY_KEY.get(section_key)
     if section is None:
         return []
@@ -623,7 +649,12 @@ async def collect_section(bot: Any, guild: Any,
     if fn is None:
         return ["- ⛔ коллектор не реализован"]
     try:
-        return await fn(bot, guild)
+        return await asyncio.wait_for(
+            fn(bot, guild), timeout=COLLECTOR_TIMEOUT)
+    except asyncio.TimeoutError:
+        logger.warning("admin_hub section %s timed out", section_key)
+        return [f"- ⛔ раздел недоступен: `timeout "
+                f"{int(COLLECTOR_TIMEOUT)}s`"]
     except Exception as exc:  # noqa: BLE001 — fail closed
         logger.warning("admin_hub section %s failed: %s",
                        section_key, exc)

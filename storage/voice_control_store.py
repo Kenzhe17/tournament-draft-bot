@@ -638,16 +638,34 @@ class VoiceControlStore:
                     restriction_id, token,
                 )
 
-    async def pending_states(self) -> dict[str, int]:
-        """Счётчики незавершённых операций — для emergency dry-run."""
+    async def pending_states(
+            self, guild_id: int | None = None) -> dict[str, int]:
+        """Счётчики незавершённых операций — для emergency dry-run.
+
+        ``guild_id=None`` — глобальная сводка (emergency
+        semantics, не менять). С ``guild_id`` — только операции
+        этого guild: фильтр в SQL, до агрегации."""
         await self.ensure()
         pool = await get_pool()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT state, count(*) AS n FROM voice_control_restrictions "
-                "WHERE state IN ('pending_apply','pending_release','active','conflict') "
-                "GROUP BY state",
-            )
+            if guild_id is None:
+                rows = await conn.fetch(
+                    "SELECT state, count(*) AS n "
+                    "FROM voice_control_restrictions "
+                    "WHERE state IN ('pending_apply','pending_release',"
+                    "'active','conflict') "
+                    "GROUP BY state",
+                )
+            else:
+                rows = await conn.fetch(
+                    "SELECT state, count(*) AS n "
+                    "FROM voice_control_restrictions "
+                    "WHERE guild_id=$1 AND state IN "
+                    "('pending_apply','pending_release','active',"
+                    "'conflict') "
+                    "GROUP BY state",
+                    int(guild_id),
+                )
         return {r["state"]: int(r["n"]) for r in rows}
 
     async def release_restriction(self, guild_id: int, restriction_id: int, *,

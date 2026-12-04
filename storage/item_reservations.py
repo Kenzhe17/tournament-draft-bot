@@ -204,21 +204,40 @@ async def active_for(
     return [_row_to_dict(r) for r in rows]
 
 
-async def pending_reviews(limit: int = 200) -> list[dict[str, Any]]:
-    """Резервы в статусе review/reserved для recovery-скана."""
+async def pending_reviews(limit: int = 200,
+                          guild_id: int | None = None
+                          ) -> list[dict[str, Any]]:
+    """Резервы в статусе review/reserved для recovery-скана.
+
+    ``guild_id=None`` — глобальная выборка (recovery/emergency
+    semantics, не менять). Фильтр применяется в SQL ДО LIMIT —
+    диагностика одного guild не видит и не «съедает» чужие
+    строки лимитом."""
     from storage.db import get_pool
     from storage.economy_ledger import ensure_schema
 
     pool = await get_pool()
     async with pool.acquire() as conn:
         await ensure_schema(conn)
-        rows = await conn.fetch(
-            """
-            SELECT * FROM item_reservations
-            WHERE status IN ('reserved', 'review')
-            ORDER BY created_at
-            LIMIT $1
-            """,
-            int(limit),
-        )
+        if guild_id is None:
+            rows = await conn.fetch(
+                """
+                SELECT * FROM item_reservations
+                WHERE status IN ('reserved', 'review')
+                ORDER BY created_at
+                LIMIT $1
+                """,
+                int(limit),
+            )
+        else:
+            rows = await conn.fetch(
+                """
+                SELECT * FROM item_reservations
+                WHERE guild_id = $2
+                  AND status IN ('reserved', 'review')
+                ORDER BY created_at
+                LIMIT $1
+                """,
+                int(limit), int(guild_id),
+            )
     return [_row_to_dict(r) for r in rows]

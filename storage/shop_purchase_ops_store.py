@@ -790,7 +790,8 @@ class ShopPurchaseOpsStore:
     # -------------------------------------------------------------- queries
 
     async def pending(
-        self, include_review: bool = False
+        self, include_review: bool = False,
+        guild_id: int | None = None,
     ) -> list[dict[str, Any]]:
         """Незавершённые операции.
 
@@ -799,25 +800,39 @@ class ShopPurchaseOpsStore:
         действия над затронутыми предметами (владение не
         доказано). Recovery-вызовы используют default False —
         review-операции терминальны для авто-recovery.
-        """
+
+        ``guild_id=None`` — глобальная выборка (recovery
+        semantics, не менять); с guild_id фильтр применяется
+        в SQL до возврата/агрегации."""
         statuses = list(PENDING_STATUSES) + (
             ["review"] if include_review else []
         )
         json_pending = [
             dict(op) for op in self._json_ops.values()
             if op.get("status") in statuses
+            and (guild_id is None
+                 or int(op.get("guild_id") or 0) == int(guild_id))
         ]
         if self._use_db:
             try:
                 pool = await self._pool()
                 async with pool.acquire() as conn:
                     await self._ensure_ddl(conn)
-                    rows = await conn.fetch(
-                        "SELECT * FROM shop_operations "
-                        "WHERE status = ANY($1::text[]) "
-                        "ORDER BY created_at",
-                        statuses,
-                    )
+                    if guild_id is None:
+                        rows = await conn.fetch(
+                            "SELECT * FROM shop_operations "
+                            "WHERE status = ANY($1::text[]) "
+                            "ORDER BY created_at",
+                            statuses,
+                        )
+                    else:
+                        rows = await conn.fetch(
+                            "SELECT * FROM shop_operations "
+                            "WHERE guild_id=$2 "
+                            "AND status = ANY($1::text[]) "
+                            "ORDER BY created_at",
+                            statuses, int(guild_id),
+                        )
                     ops = [self._row_to_op(r) for r in rows]
             except Exception:
                 # PG — источник истины для финансовых операций.

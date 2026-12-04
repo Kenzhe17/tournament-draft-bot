@@ -37,8 +37,44 @@ logger = logging.getLogger(__name__)
 register_prefix("ahub")
 
 PICK_CUSTOM_ID = build_custom_id("ahub", "pick")
+MENU_CUSTOM_ID = build_custom_id("ahub", "menu")
 
 MAX_OPTIONS = 25  # лимит Discord Select
+
+
+def _publisher():
+    """Shared publication protocol для kind="admin_hub"."""
+    from services.panel_publish import PanelPublisher
+    return PanelPublisher(admin_hub.PANEL_KIND)
+
+
+async def _is_authoritative_card(interaction: discord.Interaction
+                                 ) -> bool:
+    """True — сообщение является текущей published-привязкой
+    admin_hub в ЭТОМ guild/канале. Orphan/stale/unbound карточки
+    не открывают разделы: custom_id сам по себе — не
+    авторизация."""
+    msg = getattr(interaction, "message", None)
+    if msg is None or interaction.guild_id is None:
+        return False
+    channel = getattr(msg, "channel", None)
+    if channel is None:
+        return False
+    try:
+        return await _publisher().is_bound_message(
+            int(interaction.guild_id), int(channel.id), int(msg.id))
+    except Exception:  # noqa: BLE001 — fail closed
+        logger.debug("admin_hub binding check failed",
+                     exc_info=True)
+        return False
+
+
+def _guild_allowed(interaction: discord.Interaction) -> bool:
+    try:
+        from config import guild_allowed
+        return guild_allowed(interaction.guild_id)
+    except Exception:  # noqa: BLE001 — fail closed
+        return False
 
 
 def section_options() -> list[discord.SelectOption]:
@@ -106,8 +142,13 @@ async def _deny(interaction: discord.Interaction, *,
 # Карточки
 # ----------------------------------------------------------------------
 
-def build_hub_card() -> discord.ui.LayoutView:
-    """Публичная карточка-хаб. Не содержит sensitive-данных."""
+def build_hub_card(nonce: str = "") -> discord.ui.LayoutView:
+    """Публичная карточка-хаб. Не содержит sensitive-данных.
+
+    ``nonce`` — delivery-маркер попытки публикации (muted-футер):
+    reconcile доказывает владение сообщением по автору/guild/
+    каналу/nonce. Хранится и в published-binding payload."""
+    from utils.design.formatters import muted
     view = DesignView(title="Администрирование", timeout=None)
     view.text(
         "Панель администратора сервера.\n"
@@ -119,6 +160,8 @@ def build_hub_card() -> discord.ui.LayoutView:
         "Разделы: Участники · Турниры · Экономика · Развлечения · "
         "Голосовые · Карточки · Настройки · Система"
     )
+    if nonce:
+        view.text(muted(f"admin hub · {nonce}"))
     view.row(_HubSelect())
     return view
 
@@ -154,6 +197,11 @@ async def build_section_card(interaction: discord.Interaction,
 # ----------------------------------------------------------------------
 
 class _HubSelect(discord.ui.Select):
+    """Select публичной persistent-карточки.
+
+    Требует authoritative binding: stale/orphan/unbound копии
+    карточки отвечают ephemeral-отказом."""
+
     def __init__(self) -> None:
         super().__init__(
             custom_id=PICK_CUSTOM_ID,
@@ -169,6 +217,16 @@ class _HubSelect(discord.ui.Select):
         if section is None:
             await _deny(interaction)
             return
+        if not _guild_allowed(interaction):
+            await _deny(
+                interaction,
+                audit_action="admin_hub.guild_denied")
+            return
+        if not await _is_authoritative_card(interaction):
+            await _deny(
+                interaction,
+                audit_action="admin_hub.binding_denied")
+            return
         tier = await authorize(interaction)
         if tier is None:
             await _deny(
@@ -180,25 +238,99 @@ class _HubSelect(discord.ui.Select):
                 interaction,
                 audit_action="admin_hub.section_denied")
             return
+        # ACK до длинных collector-запросов (до 15s на раздел).
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except Exception:
+            logger.debug("admin_hub defer failed", exc_info=True)
+            await _deny(interaction)
+            return
         card = await build_section_card(interaction, section.key)
         if card is None:
-            await _deny(interaction)
+            try:
+                await interaction.followup.send(
+                    "У вас нет доступа к этому разделу "
+                    "администрирования.", ephemeral=True)
+            except Exception:
+                logger.debug("admin_hub deny followup failed",
+                             exc_info=True)
             return
         await _audit(
             interaction, "admin_hub.view",
             result="ok", object_id=section.key)
         try:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 view=card, ephemeral=True)
         except Exception:
             logger.debug("admin_hub section send failed",
                          exc_info=True)
+
+
+class _MenuSelect(discord.ui.Select):
+    """Select ephemeral-меню ``/admin hub``.
+
+    Отдельный custom_id: ephemeral-сообщение не является
+    published-привязкой, поэтому binding-проверка не применяется.
+    Меню видимо только инициировавшему пользователю — authorize()
+    всё равно перепроверяет tier на каждый выбор."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            custom_id=MENU_CUSTOM_ID,
+            placeholder="Раздел администрирования…",
+            min_values=1,
+            max_values=1,
+            options=section_options(),
+        )
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        key = self.values[0] if self.values else ""
+        section = admin_hub.SECTION_BY_KEY.get(key)
+        if section is None:
+            await _deny(interaction)
+            return
+        if not _guild_allowed(interaction):
+            await _deny(
+                interaction,
+                audit_action="admin_hub.guild_denied")
+            return
+        tier = await authorize(interaction)
+        if tier is None:
+            await _deny(
+                interaction,
+                audit_action="admin_hub.access_denied")
+            return
+        if not admin_hub.tier_at_least(tier, section.min_tier):
+            await _deny(
+                interaction,
+                audit_action="admin_hub.section_denied")
+            return
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except Exception:
+            logger.debug("admin_hub menu defer failed",
+                         exc_info=True)
+            await _deny(interaction)
+            return
+        card = await build_section_card(interaction, section.key)
+        if card is None:
             try:
                 await interaction.followup.send(
-                    view=card, ephemeral=True)
+                    "У вас нет доступа к этому разделу "
+                    "администрирования.", ephemeral=True)
             except Exception:
-                logger.debug("admin_hub followup failed",
+                logger.debug("admin_hub menu deny failed",
                              exc_info=True)
+            return
+        await _audit(
+            interaction, "admin_hub.view",
+            result="ok", object_id=section.key)
+        try:
+            await interaction.followup.send(
+                view=card, ephemeral=True)
+        except Exception:
+            logger.debug("admin_hub menu send failed",
+                         exc_info=True)
 
 
 # ----------------------------------------------------------------------
@@ -226,5 +358,5 @@ def build_ephemeral_menu() -> discord.ui.LayoutView:
         "существующие команды и Control Center."
     )
     view.container.add_item(separator())
-    view.row(_HubSelect())
+    view.row(_MenuSelect())
     return view
