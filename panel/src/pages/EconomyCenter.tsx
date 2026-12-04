@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, econApi, type EconAlert, type EconCase, type EconEntry } from "../api";
+import {
+  Badge, EmptyState, ErrorState, LoadingState, SectionCard, StatCard,
+} from "../components/ui";
 
 const TABS = ["Overview", "Explorer", "Player", "Analytics", "Integrity", "Alerts", "Cases"] as const;
 type Tab = typeof TABS[number];
 
 const fmt = (n: unknown) => (typeof n === "number" ? n.toLocaleString("en-US") : String(n ?? "—"));
-const sev = (s: string) => s === "critical" ? "🔴" : s === "warning" ? "🟡" : "⚪";
+const sevTone = (s: string) =>
+  s === "critical" ? "err" : s === "warning" ? "warn" : "muted";
 
 function KV({ k, v }: { k: string; v: React.ReactNode }) {
   return <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", fontSize: 13 }}>
@@ -16,34 +20,56 @@ function Overview() {
   const [d, setD] = useState<Record<string, any> | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => { econApi.overview().then(setD).catch(e => setErr(String(e))); }, []);
-  if (err) return <div className="card"><p className="muted">{err}</p></div>;
-  if (!d) return <div className="card muted">Loading…</div>;
+  if (err) return <SectionCard><ErrorState message={err} /></SectionCard>;
+  if (!d) return <LoadingState />;
   const b = d.balances || {};
   const w = d.net_change?.["7d"] || {};
   const bucket = (name: string) => w[name]?.net ?? 0;
   return (
-    <div className="card">
-      <h3>Economy Overview</h3>
-      <KV k="Circulating coins (wallet+bank)" v={<strong>{fmt(b.circulating)}</strong>} />
-      <KV k="Wallet" v={`${fmt(b.wallet?.accounts)} accts · ${fmt(b.wallet?.total)} coins`} />
-      <KV k="Bank" v={`${fmt(b.bank?.accounts)} accts · ${fmt(b.bank?.total)} coins`} />
-      <hr />
-      <div className="muted" style={{ fontSize: 12 }}>Net change — last 7 days (openings & internal moves excluded)</div>
-      <KV k="Emission (mint+grant)" v={fmt(bucket("emission"))} />
-      <KV k="Destruction (burn+decay+fee)" v={fmt(bucket("destruction"))} />
-      <KV k="Wagers / payouts / refunds" v={`${fmt(bucket("wager"))} / ${fmt(bucket("payout"))} / ${fmt(bucket("refund"))}`} />
-      <KV k="Adjust (ambiguous)" v={fmt(bucket("adjust"))} />
-      <KV k="Internal (transfer/deposit/withdraw)" v={fmt(bucket("internal"))} />
-      <hr />
-      <KV k="Pending credit obligations" v={d.obligations?.unknown ? "unknown" : fmt(d.obligations?.pending_credit)} />
-      <KV k="Escrow reserved" v={d.obligations?.unknown ? "unknown" : fmt(d.obligations?.escrow_reserved)} />
-      <KV k="Baseline supply (openings)" v={d.baseline ? fmt(d.baseline.supply) : "no baseline"} />
-      <KV k="Metrics scope" v={d.metrics_scope === "post_cutover" ? "post-cutover only" : "all journaled (no baseline)"} />
-      <KV k="Baseline epoch" v={d.epoch?.baseline_epoch?.epoch_id || "none"} />
-      <KV k="Baseline at" v={d.epoch?.baseline_epoch?.created_at || "—"} />
-      <KV k="Latest ledger entry" v={d.epoch?.latest_entry_at || "—"} />
-      <p className="muted" style={{ fontSize: 11 }}>Generated {d.generated_at}. Opening entries never count as emission; adjust/reset reported separately.</p>
-    </div>
+    <>
+      <div className="cc-stats">
+        <StatCard label="Оборотная масса (wallet+bank)"
+          value={fmt(b.circulating)} />
+        <StatCard label="Кошельки" value={fmt(b.wallet?.accounts)}
+          hint={`${fmt(b.wallet?.total)} монет`} />
+        <StatCard label="Банки" value={fmt(b.bank?.accounts)}
+          hint={`${fmt(b.bank?.total)} монет`} />
+        <StatCard label="Базовая эмиссия"
+          value={d.baseline ? fmt(d.baseline.supply) : "—"}
+          hint={d.baseline ? "по эпохе cutover" : "нет baseline"} />
+      </div>
+      <SectionCard title="Движение средств — последние 7 дней"
+        subtitle="Открытия и внутренние перемещения исключены">
+        <div className="cc-grid-2">
+          <div>
+            <KV k="Эмиссия (mint+grant)" v={fmt(bucket("emission"))} />
+            <KV k="Выплаты (payout)" v={fmt(bucket("payout"))} />
+            <KV k="Возвраты (refund)" v={fmt(bucket("refund"))} />
+          </div>
+          <div>
+            <KV k="Ставки (wager)" v={fmt(bucket("wager"))} />
+            <KV k="Уничтожение (burn+decay+fee)" v={fmt(bucket("destruction"))} />
+            <KV k="Корректировки (adjust)" v={fmt(bucket("adjust"))} />
+            <KV k="Внутренние (transfer/deposit/withdraw)" v={fmt(bucket("internal"))} />
+          </div>
+        </div>
+      </SectionCard>
+      <SectionCard title="Обязательства и целостность">
+        <KV k="Внешние кредитные обязательства"
+          v={d.obligations?.unknown ? "неизвестно" : fmt(d.obligations?.pending_credit)} />
+        <KV k="Эскроу зарезервировано"
+          v={d.obligations?.unknown ? "неизвестно" : fmt(d.obligations?.escrow_reserved)} />
+        <KV k="Область метрик"
+          v={d.metrics_scope === "post_cutover" ? "только post-cutover" : "весь журнал (нет baseline)"} />
+        <KV k="Эпоха baseline" v={d.epoch?.baseline_epoch?.epoch_id || "нет"} />
+        <KV k="Baseline зафиксирован" v={d.epoch?.baseline_epoch?.created_at || "—"} />
+        <KV k="Последняя запись журнала" v={d.epoch?.latest_entry_at || "—"} />
+        <p className="cc-muted cc-small" style={{ marginBottom: 0 }}>
+          Сформировано {d.generated_at}. Opening-записи не считаются эмиссией;
+          adjust/reset показываются отдельно.
+        </p>
+      </SectionCard>
+    </>
   );
 }
 
@@ -255,30 +281,34 @@ function Alerts() {
   const load = useCallback(() => econApi.alerts().then(r => setItems(r.items)).catch(e => setErr(String(e))), []);
   useEffect(() => { load(); }, [load]);
   const setStatus = async (fp: string, s: string) => { await econApi.alertStatus(fp, s); load(); };
-  if (err) return <div className="card"><p className="muted">{err}</p></div>;
+  if (err) return <SectionCard><ErrorState message={err} onRetry={load} /></SectionCard>;
   return (
-    <div className="card">
-      <h3>Anti-Abuse Alerts <span className="muted" style={{ fontSize: 12 }}>— anomalies, not confirmed abuse</span></h3>
-      {!items.length && <p className="muted">No alerts.</p>}
+    <SectionCard title="Anti-Abuse Alerts"
+      subtitle="Аномалии — не подтверждённое злоупотребление">
+      {!items.length && <EmptyState title="Нет оповещений" />}
       {items.map(a => (
-        <div key={a.fingerprint} style={{ border: "1px solid #2a2a3e", borderRadius: 6, padding: 8, marginBottom: 8 }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span>{sev(a.severity)}</span>
+        <div key={a.fingerprint} className="cc-alert">
+          <div className="cc-row">
+            <Badge tone={sevTone(a.severity) as any}>{a.severity}</Badge>
             <strong>{a.rule_id}</strong>
             <span className="badge muted">{a.subject_type}:{a.subject_id}</span>
-            <span className="muted">×{a.occurrences} · {a.status}</span>
-            <span style={{ marginLeft: "auto" }}>
-              {a.status === "open" && <button className="btn" onClick={() => setStatus(a.fingerprint, "acknowledged")}>Ack</button>}
-              <button className="btn" onClick={() => setStatus(a.fingerprint, "dismissed")}>Dismiss</button>
+            <span className="muted cc-small">×{a.occurrences} · {a.status}</span>
+            <span style={{ marginLeft: "auto" }} className="cc-row">
+              {a.status === "open" && <button className="btn" onClick={() => setStatus(a.fingerprint, "acknowledged")}>Подтвердить</button>}
+              <button className="btn secondary" onClick={() => setStatus(a.fingerprint, "dismissed")}>Отклонить</button>
             </span>
           </div>
-          <div className="muted" style={{ fontSize: 12 }}>{a.explanation}</div>
-          <div className="muted" style={{ fontSize: 11 }}>
-            window {a.observation_start?.slice(0, 16)} → {a.observation_end?.slice(0, 16)} · {JSON.stringify(a.evidence)}
+          <div className="muted cc-small">{a.explanation}</div>
+          <div className="muted cc-small">
+            окно {a.observation_start?.slice(0, 16)} → {a.observation_end?.slice(0, 16)}
           </div>
+          <details className="cc-details" style={{ marginTop: 6 }}>
+            <summary className="cc-muted cc-small">Доказательства</summary>
+            <pre className="mono cc-pre">{JSON.stringify(a.evidence, null, 1)}</pre>
+          </details>
         </div>
       ))}
-    </div>
+    </SectionCard>
   );
 }
 
@@ -287,6 +317,7 @@ function Cases({ initialId }: { initialId?: number }) {
   const [sel, setSel] = useState<number | null>(initialId ?? null);
   const [detail, setDetail] = useState<{ case: EconCase; events: any[] } | null>(null);
   const [title, setTitle] = useState("");
+  const [sevNew, setSevNew] = useState("warning");
   const [err, setErr] = useState("");
   const load = useCallback(() => econApi.cases().then(r => setItems(r.items)).catch(e => setErr(String(e))), []);
   useEffect(() => { load(); }, [load]);
@@ -301,7 +332,7 @@ function Cases({ initialId }: { initialId?: number }) {
   };
   const create = async () => {
     if (!title.trim()) return;
-    await econApi.caseCreate(title, "warning"); setTitle(""); load();
+    await econApi.caseCreate(title, sevNew); setTitle(""); load();
   };
   const setStatus = async (id: number, s: string) => {
     const res = s === "resolved" || s === "dismissed" ? prompt("Resolution note:") || "" : "";
@@ -318,12 +349,16 @@ function Cases({ initialId }: { initialId?: number }) {
     open(id);
   };
   return (
-    <div className="card">
-      <h3>Investigation Cases</h3>
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        <input placeholder="New case title" value={title} onChange={e => setTitle(e.target.value)}
-          style={{ flex: 1, padding: 6, background: "#1a1a2e", color: "#eee", border: "1px solid #333", borderRadius: 4 }} />
-        <button className="btn" onClick={create}>Create</button>
+    <SectionCard title="Investigation Cases"
+      subtitle="Расследования и доказательства — без автоматических санкций">
+      <div className="cc-row" style={{ marginBottom: 12 }}>
+        <input className="cc-input" style={{ flex: 1 }} placeholder="Название дела"
+          value={title} onChange={e => setTitle(e.target.value)} />
+        <select className="cc-input" value={sevNew} onChange={e => setSevNew(e.target.value)}>
+          <option value="info">info</option><option value="warning">warning</option>
+          <option value="critical">critical</option>
+        </select>
+        <button className="btn" onClick={create}>Создать</button>
       </div>
       {err && <p className="muted">{err}</p>}
       <div style={{ display: "flex", gap: 16 }}>
@@ -362,7 +397,7 @@ function Cases({ initialId }: { initialId?: number }) {
           </div>
         )}
       </div>
-    </div>
+    </SectionCard>
   );
 }
 
