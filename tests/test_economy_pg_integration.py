@@ -108,6 +108,14 @@ async def clean_tables(pg_pool):
         for table in ("bets", "bet_settlements", "match_odds",
                       "user_balance", "betting_stats"):
             await conn.execute(f"DELETE FROM {table}")
+        # Ledger tables are append-only (DELETE/TRUNCATE forbidden by
+        # trigger) and persist across tests in this module-scoped PG
+        # instance. Deterministic operation_ids (e.g. betsettle:...) are
+        # reused across tests, so stale rows cause divergent-collision
+        # failures. Drop them — record() self-heals on next write.
+        for table in ("economy_ledger", "economy_ops",
+                      "economy_cutover_epochs"):
+            await conn.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
     yield
 
 
