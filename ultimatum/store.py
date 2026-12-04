@@ -425,8 +425,13 @@ class UltimatumStore:
         token: str,
         *,
         known_message_id: Optional[int] = None,
+        recovery: bool = False,
     ) -> bool:
-        """Зафиксировать неизвестный исход send/commit (best effort)."""
+        """Зафиксировать неизвестный исход send/commit (best effort).
+
+        ``recovery=True`` — recovery-claim после доказанного
+        absence: повторная отправка разрешена только по
+        прошествии REPAIR_CLAIM_TTL от updated_at."""
         import json as _json
         pool = await get_pool()
         patch = {
@@ -435,6 +440,8 @@ class UltimatumStore:
         }
         if known_message_id:
             patch["known_message_id"] = int(known_message_id)
+        if recovery:
+            patch["recovery"] = True
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
                 """

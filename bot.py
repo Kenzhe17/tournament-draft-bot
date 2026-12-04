@@ -951,12 +951,32 @@ class TournamentBot(commands.Bot):
                     return await _reconcile_cas_outcome(
                         guild.id, tournament.channel_id, msg.id)
                 if status == "absent":
+                    # Recovery-gate: доказанное отсутствие НЕ
+                    # авторизует немедленный resend — исходный
+                    # Discord-запрос мог быть в полёте дольше
+                    # scan. Фиксируем recovery-claim; release —
+                    # только после REPAIR_CLAIM_TTL.
+                    now = time.time()
+                    updated = float(
+                        rep.get("updated_at")
+                        or rep.get("claimed_at") or 0)
+                    if rep.get("recovery"):
+                        if now - updated >= mrep.REPAIR_CLAIM_TTL:
+                            try:
+                                _tstore.release_card_repair(
+                                    guild.id,
+                                    tournament.channel_id, token)
+                            except Exception:
+                                pass
+                            return "released"
+                        return "busy"
                     try:
-                        _tstore.release_card_repair(
-                            guild.id, tournament.channel_id, token)
+                        _tstore.mark_card_repair_unknown(
+                            guild.id, tournament.channel_id,
+                            token, recovery=True)
                     except Exception:
                         pass
-                    return "released"
+                    return "busy"
                 return "ambiguous"
 
             async def _reconcile_cas_outcome(

@@ -1081,8 +1081,14 @@ class JsonStore:
         token: str,
         *,
         known_message_id: int | None = None,
+        recovery: bool = False,
     ) -> bool:
-        """Зафиксировать неизвестный исход send/commit (best effort)."""
+        """Зафиксировать неизвестный исход send/commit (best effort).
+
+        ``recovery=True`` — recovery-claim после доказанного
+        absence: повторная отправка разрешена только по прошествии
+        REPAIR_CLAIM_TTL от updated_at (TTL сам по себе не
+        доказывает завершение исходного Discord-запроса)."""
         with self._save_lock:
             stored = self._tournaments.get((guild_id, channel_id))
             rep = getattr(stored, "card_repair", None) if stored else None
@@ -1093,6 +1099,8 @@ class JsonStore:
             rep["updated_at"] = __import__("time").time()
             if known_message_id:
                 rep["known_message_id"] = int(known_message_id)
+            if recovery:
+                rep["recovery"] = True
             stored.card_repair = rep
         try:
             self._persist_repair_target(stored)
