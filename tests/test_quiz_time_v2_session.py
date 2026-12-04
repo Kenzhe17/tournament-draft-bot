@@ -446,7 +446,10 @@ async def run_engine(env, questions, **kw):
 # ---------------------------------------------------------------- pure tests
 
 
-def test_plan_stages_sequential_and_parallel():
+def test_plan_stages_single_message():
+    """Single-message модель: вся QUESTION-фаза — ОДИН этап.
+    Длительность = max обязательных элементов (все media в одном
+    сообщении играют одновременно; __seq группы — сумма member)."""
     items = (
         c.ContentItem(kind=c.ItemKind.TEXT, value="t1"),
         c.ContentItem(kind=c.ItemKind.IMAGE, value="i1",
@@ -460,15 +463,27 @@ def test_plan_stages_sequential_and_parallel():
     )
     q = make_question(items=items)
     stages = sm.plan_stages(q)
-    assert len(stages) == 4
-    assert stages[0].items[0].value == "t1"
-    assert stages[0].duration_ms == 0
-    assert stages[1].parallel_group == "g1"
-    assert len(stages[1].items) == 2
-    assert stages[1].duration_ms == 4000  # max внутри группы
-    assert stages[2].duration_ms == 0     # wait_for_finish=False
-    assert stages[3].duration_ms == 6000
-    assert sm.playback_ms_for(q) == 10000
+    assert len(stages) == 1
+    assert stages[0].items == items
+    # max(4000 g1, 6000 v1); t2 wait_for_finish=False не считается
+    assert stages[0].duration_ms == 6000
+    assert sm.playback_ms_for(q) == 6000
+
+
+def test_plan_stages_seq_group_sums_members():
+    """__seq группы: последовательные media компонуются в один
+    файл — длительность группы = СУММА member-длительностей."""
+    items = (
+        c.ContentItem(kind=c.ItemKind.IMAGE, value="i1",
+                      parallel_group="__seq1", duration_ms=2000),
+        c.ContentItem(kind=c.ItemKind.IMAGE, value="i2",
+                      parallel_group="__seq1", duration_ms=3000),
+        c.ContentItem(kind=c.ItemKind.TEXT, value="tail"),
+    )
+    q = make_question(items=items)
+    stages = sm.plan_stages(q)
+    assert len(stages) == 1
+    assert stages[0].duration_ms == 5000
 
 
 def test_compute_window_ms_formula_and_cap():
@@ -676,36 +691,33 @@ async def test_delayed_upload_timer_from_receipt(env):
 
 @pytest.mark.asyncio
 async def test_media_window_scoring_and_early_answer_scores(env):
-    """§12.4 + P0.2: окно открывается на последнем обязательном шаге;
-    ответ во время playback принимается и скорится с elapsed=0
-    (максимум — скорость важнее)."""
+    """Single-message (§12.4): окно открывается сразу после
+    подтверждения единственной публикации; playback идёт ВНУТРИ
+    window (window = max(question_ms, playback+buffer)). Ответ с
+    received-временем <= open скорится elapsed=0 -> max."""
     items = (c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
                            duration_ms=2000),
              c.ContentItem(kind=c.ItemKind.TEXT, value="stage2"))
     q = make_question(items=items)
     cfg = make_config(question_ms=1000, media_buffer_ms=500)
     eng, task = await run_engine(env, [q], config=cfg)
-    # step0 (video) подтверждён -> published, но окно ещё НЕ открыто
-    # (open — на step1, последнем обязательном).
-    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    # Единый publish -> окно открывается сразу (db_open).
+    assert await wait_for(
+        lambda: eng.current and eng.current[0].db_open, timeout=5)
     rq = eng.current[0]
-    assert not rq.db_open
+    assert rq.published
     assert rq.plan.playback_ms == 2000
     assert rq.plan.window_ms == 2500
     assert rq.plan.answer_span_ms == 2500
     pub_mono, pub_wall = rq.publish_mono, rq.publish_wall
-    # Ответ во время обязательного видео — ПРИНИМАЕТСЯ (accept=t0),
-    # буферизуется до открытия окна и скорится elapsed=0 -> max.
+    open_mono, open_wall = rq.open_mono, rq.open_wall
+    # deadline = open + window (2.5s).
+    assert abs(rq.deadline_wall - (open_wall + 2.5)) < 0.05
+    # Ответ «во время playback» (received <= open) — max score;
+    # обычный ответ после open — скоринг от open.
     eng.submit_answer(7, "paris", source="automod",
                       received_wall=pub_wall + 1.0,
-                      received_mono=pub_mono + 1.0)
-    # Проигрываем 2s видео -> step1 -> окно открывается.
-    env["clock"].advance(2.0)
-    assert await wait_for(lambda: rq.db_open, timeout=5)
-    open_mono, open_wall = rq.open_mono, rq.open_wall
-    # deadline = open + window (2.5s), а не publish + window.
-    assert abs(rq.deadline_wall - (open_wall + 2.5)) < 0.01
-    # Ответ сразу после open — обычный скоринг от open.
+                      received_mono=pub_mono)
     eng.submit_answer(8, "paris", source="automod",
                       received_wall=open_wall + 0.05,
                       received_mono=open_mono + 0.05)
@@ -721,8 +733,9 @@ async def test_media_window_scoring_and_early_answer_scores(env):
 
 @pytest.mark.asyncio
 async def test_full_playback_gate_rejects_early(env):
-    """§12.4 strict-режим: require_full_playback принимает ответы
-    только после подтверждения последнего обязательного шага."""
+    """require_full_playback: приём ответов открывается только
+    после подтверждения publish (= open при single-message);
+    ответы до accept-окна отклоняются."""
     items = (c.ContentItem(kind=c.ItemKind.VIDEO, value="v",
                            duration_ms=2000),
              c.ContentItem(kind=c.ItemKind.TEXT, value="stage2"))
@@ -730,17 +743,16 @@ async def test_full_playback_gate_rejects_early(env):
                       extra={"require_full_playback": True})
     cfg = make_config(question_ms=1000, media_buffer_ms=500)
     eng, task = await run_engine(env, [q], config=cfg)
-    assert await wait_for(lambda: eng.current and eng.current[0].published)
+    assert await wait_for(
+        lambda: eng.current and eng.current[0].db_open, timeout=5)
     rq = eng.current[0]
     assert rq.plan.require_full_playback
-    pub_mono, pub_wall = rq.publish_mono, rq.publish_wall
-    # до open (последний обязательный шаг) — отклоняется
+    # accept = open (после publish): ответ, «пришедший» до open,
+    # отклоняется по received_mono < accept_mono.
     eng.submit_answer(7, "paris", source="automod",
-                      received_wall=pub_wall + 1.0,
-                      received_mono=pub_mono + 1.0)
-    env["clock"].advance(2.0)
-    assert await wait_for(lambda: rq.db_open, timeout=5)
-    # после open — принимается
+                      received_wall=rq.open_wall - 1.0,
+                      received_mono=rq.open_mono - 1.0)
+    # ответ после open — принимается
     eng.submit_answer(8, "paris", source="automod",
                       received_wall=rq.open_wall + 0.05,
                       received_mono=rq.open_mono + 0.05)
@@ -1085,11 +1097,11 @@ async def test_preflight_requires_gate_and_renderer(env):
 
 
 @pytest.mark.asyncio
-async def test_sequential_playback_stage_intervals(env):
-    """P0.1 regression: последовательные этапы с интервалами —
-    каждый следующий шаг публикуется только после истечения
-    длительности предыдущего (фактическое server-side
-    воспроизведение, не publish-подряд)."""
+async def test_single_message_one_publish_per_question(env):
+    """Single-message модель: весь QUESTION-контент вопроса —
+    ОДИН render plan (merged=True), ОДНА публикация. Никаких
+    последовательных шагов/частей в публичном интерфейсе —
+    playback-длительность входит в answer window."""
     items = (
         c.ContentItem(kind=c.ItemKind.TEXT, value="stage1"),
         c.ContentItem(kind=c.ItemKind.VIDEO, value="v1",
@@ -1101,22 +1113,22 @@ async def test_sequential_playback_stage_intervals(env):
     q = make_question(items=items)
     eng, task = await run_engine(env, [q])
     assert await wait_for(lambda: eng.current and eng.current[0].published)
+    rq = eng.current[0]
 
     def q_steps():
-        return sorted(
-            r.plan.step_index for r in env["renderer"].requests
-            if r.kind == "phase"
-            and r.plan.phase == c.PhaseKind.QUESTION)
+        return [r for r in env["renderer"].requests
+                if r.kind == "phase"
+                and r.plan.phase == c.PhaseKind.QUESTION]
 
-    # steps 0 (text,0ms) и 1 (video,2000ms) уже ушли; step 2 ждёт 2с.
-    assert await wait_for(lambda: q_steps() == [0, 1], timeout=5)
-    env["clock"].advance(1.0)   # < 2000ms — step 2 ещё не должен уйти
-    await asyncio.sleep(0.4)
-    assert q_steps() == [0, 1]
-    env["clock"].advance(1.5)   # суммарно 2.5s > 2000ms — step 2+3
-    assert await wait_for(lambda: q_steps() == [0, 1, 2, 3], timeout=5)
-    # порядок строго по step_index — sequential, не parallel
-    assert q_steps() == sorted(q_steps())
+    # Ровно один publish вопроса; plan merged и содержит ВСЕ items.
+    assert len(q_steps()) == 1
+    plan = q_steps()[0].plan
+    assert plan.extra.get("single_message") is True
+    assert plan.step_index == 0
+    assert plan.steps_total == 1
+    assert len(plan.items) == len(items)
+    # Окно открылось сразу; playback (max 2000ms) внутри window.
+    assert rq.db_open
     env["clock"].advance(31.0)
     assert await wait_for(lambda: task.done(), timeout=8)
 
@@ -1146,13 +1158,23 @@ async def test_multi_pack_revision_binding(env):
         v2store=env["v2store"], mono=env["clock"].monotonic,
         wall=env["clock"].time)
     task = asyncio.ensure_future(eng.run())
-    # Группы последовательны: дожидаемся q1, проматываем окно,
-    # затем q2.
+    # Ждём ОТКРЫТИЯ окна q1 (db_open), иначе advance перескочит
+    # дедлайн, который ещё не выставлен.
     assert await wait_for(
-        lambda: len(env["v2store"].playback) >= 1, timeout=8)
-    env["clock"].advance(31.0)
+        lambda: eng.current and eng.current[0].db_open, timeout=8)
+    # Окно q1 (30s) -> close/reveal -> q2 publish (intermission=0
+    # в test config).
+    env["clock"].advance(35.0)
+    # Ждём ОТКРЫТИЯ окна q2 — playback-запись появляется раньше
+    # (на 'publishing'), ориентироваться нужно на db_open.
     assert await wait_for(
-        lambda: len(env["v2store"].playback) >= 2, timeout=8)
+        lambda: eng.current
+        and eng.current[0].plan.question.question_key == "pkB#1"
+        and eng.current[0].db_open,
+        timeout=8)
+    # Окно q2 (30s) -> финал.
+    env["clock"].advance(35.0)
+    assert await wait_for(lambda: task.done(), timeout=8)
     revs = {v["question_key"]: v["revision_id"]
             for v in env["v2store"].playback.values()}
     assert revs.get("pkA#1") == 7
@@ -1160,8 +1182,6 @@ async def test_multi_pack_revision_binding(env):
     # pins записаны per-pack
     assert env["v2store"].pins[(SID, 1)] == 7
     assert env["v2store"].pins[(SID, 2)] == 8
-    env["clock"].advance(31.0)
-    assert await wait_for(lambda: task.done(), timeout=8)
 
 
 @pytest.mark.asyncio
@@ -1286,8 +1306,18 @@ async def test_question_result_and_empty_final_leaderboard(env):
     assert await wait_for(lambda: eng.current and eng.current[0].published)
     env["clock"].advance(31.0)   # без ответов -> финал с 0 correct
     assert await wait_for(lambda: task.done(), timeout=8)
+    # Single-message reveal: отдельных kind="result" карточек нет —
+    # scorer-строки folded в ANSWER-phase publish.
     results = [r for r in env["renderer"].requests if r.kind == "result"]
-    assert results and "Ответов не было" in results[0].text
+    assert not results
+    reveals = [r for r in env["renderer"].requests
+               if r.kind == "phase"
+               and r.plan.phase == c.PhaseKind.ANSWER]
+    assert reveals
+    reveal_text = "\n".join(
+        str(it.value) for it in reveals[-1].plan.items
+        if it.kind == c.ItemKind.TEXT)
+    assert "ответов не было" in reveal_text
     finals = [r for r in env["renderer"].requests
               if r.kind == "leaderboard"]
     assert finals and "Пока никто не ответил" in finals[-1].text

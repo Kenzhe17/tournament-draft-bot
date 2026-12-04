@@ -508,7 +508,10 @@ class TestPublishTextOnly:
         assert "Что изображено" in texts
         assert "Макс. очков `1000`" in texts
         assert "<t:1800000000:R>" in texts
-        assert texts.count("Отвечайте обычным сообщением") == 1
+        # Single-message модель: инструкция «Отвечайте…» не
+        # публикуется в карточке вопроса (окно открывается после
+        # publish; лишний текст не нужен).
+        assert "Отвечайте обычным сообщением" not in texts
         nonce = payload.get("nonce")
         assert nonce and len(str(nonce)) <= 25
         assert payload.get("flags", 0) & 32768 or \

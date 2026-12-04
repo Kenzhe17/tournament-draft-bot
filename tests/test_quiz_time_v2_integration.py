@@ -1,4 +1,3 @@
-# ruff: noqa: BLE001
 """Quiz Time V2 — cross-agent integration tests (Agent 07).
 
 Сквозной pipeline Importer(01) -> contracts -> Assets(02) ->
@@ -15,7 +14,6 @@ import base64
 import io
 import zipfile
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
@@ -191,7 +189,7 @@ def test_session_plan_and_answer_matching(imported):
         list(imported.package.iter_questions()),
         config=session_mod.V2SessionConfig(), assets=assets)
     usable = [q for q in plan.questions if q.usable]
-    assert usable, f"no usable questions: "
+    assert usable, "no usable questions: "
     \
         f"{[(q.question.question_key, q.skipped_reason) for q in plan.questions]}"
     q1 = next(q for q in usable
@@ -226,7 +224,7 @@ def test_automod_coverage_accepted_answers(question):
 async def test_renderer_publish_real_channel(question):
     """RenderPlan -> publish_phase на реальном discord.py Messageable
     (FakeHTTP транспорт из render-тестов Agent 03)."""
-    import test_quiz_time_v2_render as TR  # noqa: PLC0415
+    import test_quiz_time_v2_render as TR
     channel, http = TR.make_channel()
     plan = C.build_render_plan(question, C.PhaseKind.QUESTION,
                                step_index=0)
@@ -279,15 +277,15 @@ def test_preflight_matches_engine_skips(imported):
 
 def _adm_question(**kw):
     """Минимальный QuestionIR для admission-тестов."""
-    base = dict(
-        question_key="t#1", ordinal=1,
-        phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+    base = {
+        "question_key": "t#1", "ordinal": 1,
+        "phases": (C.Phase(kind=C.PhaseKind.QUESTION, items=(
             C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),)),
             C.Phase(kind=C.PhaseKind.ANSWER, items=(
                 C.ContentItem(kind=C.ItemKind.TEXT, value="A"),))),
-        answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES,
-                            aliases=("answer",)),
-    )
+        "answer": C.AnswerSpec(kind=C.AnswerKind.ALIASES,
+                               aliases=("answer",)),
+    }
     base.update(kw)
     return C.QuestionIR(**base)
 
@@ -495,3 +493,128 @@ async def test_handle_automod_action_ignores_foreign():
     assert await host.handle_automod_action(other) is True
     assert eng.submissions == []
     assert gate.recorded == []
+
+
+# ------------------------------------------- single-message redesign
+
+
+def test_merged_render_plan_single_step(question):
+    """merged=True: вся QUESTION-фаза — один шаг, все items,
+    флаг single_message для renderer (classic embed)."""
+    plan = C.build_render_plan(question, C.PhaseKind.QUESTION,
+                               merged=True, step_index=0)
+    qphase = question.phase(C.PhaseKind.QUESTION)
+    assert plan.steps_total == 1
+    assert plan.items == tuple(qphase.items)
+    assert plan.extra.get("single_message") is True
+    # leak guard сохранён
+    assert plan.reveal is None
+    aplan = C.build_render_plan(question, C.PhaseKind.ANSWER,
+                                merged=True, step_index=0)
+    assert aplan.reveal is not None
+
+
+def test_plan_cache_key_structural_isolation(question):
+    """Regression: _PlanMediaResolver._plan_cache keyed by id(plan)
+    возвращал stale items при переиспользовании адресов объектов
+    (live E2E no_media_resolver). Структурный ключ обязан различать
+    планы с РАЗНЫМ содержимым items даже при совпадающих
+    question_key/phase/step."""
+    host_mod = pytest.importorskip("services.quiz_time.v2.host")
+    from types import SimpleNamespace
+
+    qk = question.question_key
+    comp_groups = {(qk, "question", "g1"): "av:comp1"}
+    comp = SimpleNamespace(kind="video", member_keys=("k1", "k2"))
+    resolver = host_mod._PlanMediaResolver(
+        asset_resolver=SimpleNamespace(resolve=lambda k: None),
+        composition_groups=comp_groups,
+        compositions={"av:comp1": comp})
+
+    def mk_plan(items):
+        return C.RenderPlan(
+            question_key=qk, phase=C.PhaseKind.QUESTION,
+            phase_index=0, step_index=0, steps_total=1,
+            items=tuple(items), idempotency_key="t")
+
+    i1 = C.ContentItem(kind=C.ItemKind.IMAGE, asset_key="k1",
+                       parallel_group="g1")
+    i2 = C.ContentItem(kind=C.ItemKind.AUDIO, asset_key="k2",
+                       parallel_group="g1")
+    i3 = C.ContentItem(kind=C.ItemKind.TEXT, value="tail")
+    p_a = mk_plan([i1, i2])
+    p_b = mk_plan([i3])
+    out_a = resolver.items_for_plan(p_a)
+    out_b = resolver.items_for_plan(p_b)
+    # p_a: comp substitution -> один video-item; p_b: text as-is.
+    # Кэш не должен вернуть items p_a для p_b и наоборот.
+    assert [i.asset_key for i in out_a] == ["av:comp1"]
+    assert out_b == (i3,)
+    # Обратный порядок — тоже чисто (нет cross-talk кэша).
+    assert resolver.items_for_plan(p_a) == out_a
+    key_a = resolver._plan_cache_key(p_a)
+    key_b = resolver._plan_cache_key(p_b)
+    assert key_a != key_b
+
+
+def test_seq_group_assignment_on_import():
+    """Importer помечает runs >=2 wait_for_finish media без
+    parallel_group синтетической __seqN группой."""
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<package id="seqp" name="Seq Pack" version="5">
+  <rounds><round name="R"><themes><theme name="T">
+    <questions>
+      <question price="100"><params>
+        <param name="question" type="content">
+          <item type="image" isRef="True">@Images/a.png</item>
+          <item type="image" isRef="True">@Images/b.png</item>
+        </param>
+        <param name="answer" type="content"><item type="text">x</item></param>
+      </params><right><answer>x</answer></right></question>
+    </questions>
+  </theme></themes></round></rounds>
+</package>"""
+    data = _zip_bytes({"content.xml": xml,
+                       "Images/a.png": _png(),
+                       "Images/b.png": _png()})
+    res = importer_mod.import_siq_v2(data, source_name="seq.siq")
+    q = next(res.package.iter_questions())
+    qphase = q.phase(C.PhaseKind.QUESTION)
+    groups = {it.parallel_group for it in qphase.items
+              if it.parallel_group}
+    assert groups == {"__seq1"}
+    assert all(it.extra.get("qt2_seq") for it in qphase.items)
+
+
+def test_ux_playback_eval_classes():
+    """UX-классификация: native/composed playable, длинный текст и
+    переполнение attachments -> unsupported_playback."""
+    pf = pytest.importorskip("services.quiz_time.v2.preflight")
+    # seq images -> composed_playable
+    data = _zip_bytes({
+        "content.xml": """<?xml version="1.0" encoding="UTF-8"?>
+<package id="uxp" name="UX" version="5"><rounds><round name="R">
+<themes><theme name="T"><questions>
+<question price="100"><params>
+<param name="question" type="content">
+<item type="image" isRef="True">@Images/a.png</item>
+<item type="image" isRef="True">@Images/b.png</item>
+</param>
+<param name="answer" type="content"><item type="text">x</item></param>
+</params><right><answer>x</answer></right></question>
+</questions></theme></themes></round></rounds></package>""",
+        "Images/a.png": _png(), "Images/b.png": _png()})
+    res = importer_mod.import_siq_v2(data, source_name="ux.siq")
+    q = next(res.package.iter_questions())
+    ux, viol = pf._ux_playback_eval(q)
+    assert ux == "composed_playable" and viol == ""
+    # длинный текст -> unsupported_playback
+    long_q = replace(
+        q,
+        phases=tuple(
+            replace(ph, items=(C.ContentItem(
+                kind=C.ItemKind.TEXT, value="x" * 5000),))
+            if ph.kind is C.PhaseKind.QUESTION else ph
+            for ph in q.phases))
+    _ux2, viol2 = pf._ux_playback_eval(long_q)
+    assert viol2 == C.R_UNSUPPORTED_PLAYBACK

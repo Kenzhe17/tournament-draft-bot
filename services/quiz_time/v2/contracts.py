@@ -123,6 +123,8 @@ R_MISSING_PHASE = "missing_phase"
 R_EMPTY_PHASE = "empty_phase"
 R_EMPTY_ANSWER = "empty_answer"
 R_ASSET_NOT_READY = "asset_not_ready"
+R_UNSUPPORTED_PLAYBACK = "unsupported_playback"  # не влезает в одно
+# сообщение / sequential media без корректной композиции
 R_WINDOW_EXCEEDED = "window_exceeded"
 R_STEP_OUT_OF_RANGE = "step_out_of_range"
 
@@ -828,6 +830,7 @@ def build_render_plan(
     published_at_ms: int | None = None,
     deadline_ms: int | None = None,
     idempotency_key: str = "",
+    merged: bool = False,
 ) -> RenderPlan:
     """Построить публичный RenderPlan одного шага фазы вопроса.
 
@@ -851,6 +854,21 @@ def build_render_plan(
                 "missing_phase", f"{question.question_key}:{phase.value}")
         steps: tuple[tuple[ContentItem, ...], ...] = ((),)
         reveal_only = True
+    elif merged:
+        # Single-message модель: ВСЕ items фазы — один шаг/одно
+        # сообщение. Порядок документа сохраняется; последовательные
+        # media уже скомпонованы AssetPipeline в synthetic __seq
+        # группы (member-substitution на resolver-стороне).
+        items = tuple(target.items)
+        if not items:
+            if phase is not PhaseKind.ANSWER:
+                raise UnsupportedScenario(
+                    "empty_phase",
+                    f"{question.question_key}:{phase.value}")
+            steps = ((),)
+            reveal_only = True
+        else:
+            steps = (items,)
     else:
         steps = phase_steps(target)
         if not steps:
@@ -879,6 +897,8 @@ def build_render_plan(
         plan_extra["phase_extra"] = dict(target.extra)
     if reveal_only:
         plan_extra["reveal_only"] = True
+    if merged:
+        plan_extra["single_message"] = True
     plan = RenderPlan(
         question_key=question.question_key,
         phase=phase,

@@ -312,6 +312,9 @@ class V2SessionConfig:
     leaderboard_every: int = 5
     reminder_seconds: int = 10
     require_answer_gate: bool = True
+    # AutoMod propagation settle: пауза между активацией gate
+    # (create_rule) и публикацией вопроса — НЕ часть answer window.
+    gate_settle_ms: int = 2000
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -336,6 +339,7 @@ class V2SessionConfig:
             leaderboard_every=int(d.get("leaderboard_every", 5)),
             reminder_seconds=int(d.get("reminder_seconds", 10)),
             require_answer_gate=bool(d.get("require_answer_gate", True)),
+            gate_settle_ms=int(d.get("gate_settle_ms", 2000)),
         )
 
 
@@ -448,6 +452,38 @@ def _asset_duration_ms(item: c.ContentItem,
     return int(item.duration_ms or 0)
 
 
+SEQ_GROUP_PREFIX = "__seq"
+# Кадр sequential-image композиции без явной duration_ms.
+SEQ_FRAME_DEFAULT_MS = 2000
+
+
+def _message_duration_ms(
+        items: tuple[c.ContentItem, ...],
+        by_key: dict[str, AssetRef] | None = None) -> int:
+    """Длительность единого сообщения: max по обычным обязательным
+    элементам и по сумме длительностей каждой __seq группы
+    (sequential media компонуется в один файл — сумма member-
+    длительностей ≈ длительность композиции)."""
+    assets = by_key or {}
+    best = 0
+    seq_groups: dict[str, list[c.ContentItem]] = {}
+    for it in items:
+        if not it.wait_for_finish:
+            continue
+        g = it.parallel_group or ""
+        if g.startswith(SEQ_GROUP_PREFIX):
+            seq_groups.setdefault(g, []).append(it)
+        else:
+            best = max(best, _asset_duration_ms(it, assets))
+    for members in seq_groups.values():
+        total = 0
+        for m in members:
+            d = _asset_duration_ms(m, assets)
+            total += d if d > 0 else SEQ_FRAME_DEFAULT_MS
+        best = max(best, total)
+    return best
+
+
 def _stage_duration(items: tuple[c.ContentItem, ...],
                     by_key: dict[str, AssetRef] | None = None
                     ) -> int:
@@ -497,16 +533,14 @@ def plan_stages(question: c.QuestionIR,
     if len(items) != len(phase.items):
         phase = replace(phase, items=items)
     by_key = dict(assets) if assets else {}
-    # Та же декомпозиция, что и контрактный phase_steps: общий
-    # parallel_group -> один шаг, item без группы -> отдельный шаг.
-    stages: list[StagePlan] = []
-    for i, step in enumerate(c.phase_steps(phase)):
-        stages.append(StagePlan(
-            index=i, items=step,
-            parallel_group=(step[0].parallel_group
-                            if len(step) > 1 else None),
-            duration_ms=_stage_duration(step, by_key)))
-    return tuple(stages)
+    # Single-message модель: вся QUESTION-фаза — один показ в одном
+    # сообщении. Длительность = max(обычные обязательные элементы,
+    # суммарная длительность каждой __seq последовательной группы) —
+    # seq-медиа компонуется в один файл и играется последовательно
+    # внутри сообщения, остальное — одновременно.
+    return (StagePlan(
+        index=0, items=items, parallel_group=None,
+        duration_ms=_message_duration_ms(items, by_key)),)
 
 
 def public_question(question: c.QuestionIR,
@@ -803,6 +837,17 @@ def _plan_question(q: c.QuestionIR, *, seq: int, generation: int,
                 return qp
             refs.append(_ref(entry))
             seen.add(it.asset_key)
+    # Single-message UX gate: контент, не влезающий в одно
+    # Discord-сообщение без потери смысла, исключается ДО publish
+    # (иначе PreflightFailed на renderer'е ушёл бы в breaker).
+    try:
+        from services.quiz_time.v2 import preflight as _pf
+        _, ux_violation = _pf._ux_playback_eval(q)
+    except Exception:  # preflight недоступен: не блокируем план
+        ux_violation = ""
+    if ux_violation:
+        qp.skipped_reason = ux_violation
+        return qp
     ref_map = {r.asset_key: r for r in refs}
     stages = plan_stages(q, ref_map)
     if not stages:
@@ -1401,6 +1446,18 @@ class V2SessionEngine:
             except Exception:
                 logger.exception("v2 slowmode_original persist failed")
 
+        # AutoMod propagation settle (экспериментальное, owner-
+        # approved): gate уже активирован в prepare, но правило
+        # должно успеть распространиться по клиентам до появления
+        # вопроса. Пауза идёт ДО publish → answer window (открывается
+        # на receipt) не сокращается. Не proxy-доказательство
+        # активации — фиксированная задержка по согласованию.
+        settle_ms = int(getattr(self.config, "gate_settle_ms", 0) or 0)
+        if settle_ms > 0 and any(rq.gate is not None for rq in prepared):
+            await asyncio.sleep(min(settle_ms, 10_000) / 1000.0)
+            if self.stop_event.is_set():
+                raise c.PlaybackCancelled("stopped during gate settle")
+
         # ---- publish + sequential playback: renderer ->
         # PublishReceipt ПО ШАГАМ (generation fence + durable
         # quiz_v2_publish_events protocol Agent 06).
@@ -1425,22 +1482,20 @@ class V2SessionEngine:
                     raise c.UnsupportedScenario(
                         c.R_MISSING_PHASE,
                         f"{qp.question.question_key}:question")
-                steps = c.phase_steps(qphase)
-                if not steps:
+                # Single-message: весь QUESTION-контент — один план,
+                # один шаг, одно Discord-сообщение. pub_q уже
+                # очищен от отложенных hints (public_question).
+                qitems = tuple(qphase.items)
+                if not qitems:
                     raise c.UnsupportedScenario(
                         c.R_EMPTY_PHASE,
                         f"{qp.question.question_key}:question")
+                steps = (qitems,)
                 step_map[id(rq)] = steps
                 pub_q_map[id(rq)] = pub_q
-                # §12.4: окно ответов открывается на подтверждении
-                # ПОСЛЕДНЕГО обязательного (wait_for_finish) шага.
-                # Шаги только из необязательных элементов окно не
-                # удерживают; если обязательных нет — открываем на
-                # последнем шаге (playback=0, всё мгновенно).
-                mandatory = [i for i, s in enumerate(steps)
-                             if any(it.wait_for_finish for it in s)]
-                open_idx_map[id(rq)] = (max(mandatory) if mandatory
-                                        else len(steps) - 1)
+                # Окно ответов открывается сразу после подтверждения
+                # единственной публикации вопроса (§12.4).
+                open_idx_map[id(rq)] = 0
             max_steps = max(len(s) for s in step_map.values())
             for step_index in range(max_steps):
                 if self.stop_event.is_set():
@@ -1455,7 +1510,7 @@ class V2SessionEngine:
                     step_items = steps[step_index]
                     plan = c.build_render_plan(
                         pub_q, c.PhaseKind.QUESTION,
-                        step_index=step_index,
+                        step_index=step_index, merged=True,
                         published_at_ms=int(self._wall() * 1000),
                         deadline_ms=(int(rq.deadline_wall * 1000)
                                      if rq.deadline_wall else None),
@@ -2366,12 +2421,10 @@ class V2SessionEngine:
             if not closed_by_us:
                 logger.info("v2 round %s already closed",
                             rq.plan.round_id)
-            # Reveal: ANSWER затем EXPLANATION фазы — только после
-            # закрытия окна; RenderPlan не содержит ответов до этого.
-            await self._reveal(rq)
+            # Reveal: ANSWER+EXPLANATION — одно сообщение (single-
+            # message модель); ответы уже собраны для scorer-строк.
             answers = await self.store.answers_for_round(rq.plan.round_id)
-            # P1: результаты вопроса с очками игроков (public).
-            await self._publish_question_result(rq, answers)
+            await self._reveal(rq, answers)
             await self.store.update_round(
                 rq.plan.round_id, state="result",
                 result_message_id=rq.message_id)
@@ -2413,82 +2466,86 @@ class V2SessionEngine:
                 and self.rounds_done < self.question_total:
             await self._publish_leaderboard("Промежуточный рейтинг")
 
-    async def _publish_question_result(
-            self, rq: RuntimeQuestion, answers: list[dict[str, Any]]
-    ) -> None:
-        """P1: результаты вопроса — очки игроков публично.
-        Best-effort: сбой не блокирует cleanup barrier."""
-        if self.renderer is None:
-            return
-        scored = sorted(
-            (a for a in answers
-             if a.get("user_id") is not None),
-            key=lambda a: int(a.get("score") or 0), reverse=True)
-        if scored:
-            lines = [f"{i + 1}. <@{int(a['user_id'])}> — "
-                     f"{int(a.get('score') or 0)}"
-                     for i, a in enumerate(scored[:10])]
-            text = (f"Результаты: {rq.key}\n" + "\n".join(lines))
-        else:
-            text = f"Результаты: {rq.key}\nОтветов не было."
-        try:
-            await self.renderer.render(RenderRequest(
-                kind="result", text=text,
-                info={"question_key": rq.key,
-                      "answers": len(scored)}))
-        except Exception:
-            logger.exception("v2 question result failed q=%s", rq.key)
-
-    async def _reveal(self, rq: RuntimeQuestion) -> None:
-        """Публикация ANSWER/EXPLANATION фаз после закрытия окна —
-        по шагам ``phase_steps`` каждой фазы через durable publish
-        protocol. ANSWER ОБЯЗАТЕЛЕН post-close: при отсутствии
-        answer-фазы ``build_render_plan`` строит reveal-only шаг
-        (``items=()``, ``reveal`` заполнен) — раскрытие правильного
-        ответа не отменяется отсутствием answer-медиа (P1).
-        Best-effort: сбой reveal не блокирует cleanup barrier, но
-        фиксируется в playback.last_error."""
+    async def _reveal(self, rq: RuntimeQuestion,
+                      answers: list[dict[str, Any]] | None = None
+                      ) -> None:
+        """Единое reveal-сообщение: правильный ответ (ANSWER-фаза,
+        обязательна post-close — при отсутствии answer-фазы
+        ``build_render_plan`` строит reveal-only план) + items
+        EXPLANATION-фазы + scorer-строки + пометка перерыва — всё в
+        ОДНОМ сообщении. ``single_message`` план → classic embed +
+        native attachments (inline playback). Best-effort: сбой
+        reveal не блокирует cleanup barrier, фиксируется в
+        playback.last_error."""
         if self.renderer is None:
             return
         q = rq.plan.question
-        for phase in (c.PhaseKind.ANSWER, c.PhaseKind.EXPLANATION):
-            target = q.phase(phase)
-            if target is None and phase is not c.PhaseKind.ANSWER:
-                continue  # EXPLANATION без фазы — нормально
+        ans = q.phase(c.PhaseKind.ANSWER)
+        expl = q.phase(c.PhaseKind.EXPLANATION)
+        extra_items = tuple((ans.items if ans is not None else ())
+                            + (expl.items if expl is not None else ()))
+        # Scorer-строки и перерыв — часть reveal-карточки, не
+        # отдельные сообщения. Перерыв не анонсируется после
+        # последнего вопроса (нет следующего — не вводим в
+        # заблуждение).
+        tail_items: list[c.ContentItem] = []
+        if answers is not None:
+            scored = sorted(
+                (a for a in answers
+                 if a.get("user_id") is not None),
+                key=lambda a: int(a.get("score") or 0), reverse=True)
+            if scored:
+                lines = [f"{i + 1}. <@{int(a['user_id'])}> — "
+                         f"{int(a.get('score') or 0)}"
+                         for i, a in enumerate(scored[:10])]
+                tail_items.append(c.ContentItem(
+                    kind=c.ItemKind.TEXT,
+                    value="**Результат:**\n" + "\n".join(lines)))
+            else:
+                tail_items.append(c.ContentItem(
+                    kind=c.ItemKind.TEXT, value="**Результат:** "
+                    "ответов не было."))
+            pause_s = int(getattr(self.config, "pause_seconds", 0) or 0)
+            if pause_s > 0 and self.rounds_done < self.question_total:
+                tail_items.append(c.ContentItem(
+                    kind=c.ItemKind.TEXT,
+                    value=f"-# ⏸ Перерыв {pause_s} сек."))
+        items = extra_items + tuple(tail_items)
+        try:
+            plan = c.build_render_plan(
+                q, c.PhaseKind.ANSWER, merged=True,
+                published_at_ms=int(self._wall() * 1000),
+                idempotency_key=idempotency_key(
+                    self.session_id, rq.plan.seq, rq.key,
+                    "answer", rq.plan.generation, 0))
+            if plan.items != items:
+                plan = replace(plan, items=items)
+            await self._publish_step(
+                rq, plan, "answer", 0, plan.items)
+        except c.UnsupportedScenario as e:
+            logger.info("v2 reveal unsupported q=%s: %s", rq.key, e)
             try:
-                steps = c.phase_steps(target) if target is not None \
-                    else ((),)
+                await self.v2store.save_playback(
+                    session_id=self.session_id,
+                    round_id=rq.plan.round_id,
+                    revision_id=self._revision_for(rq.plan),
+                    question_key=rq.key, phase_index=0,
+                    phase_kind="answer", phase_state="failed",
+                    last_error=f"reveal:{type(e).__name__}")
             except Exception:
-                steps = ((),)
-            for step_index in range(len(steps)):
-                try:
-                    plan = c.build_render_plan(
-                        q, phase, step_index=step_index,
-                        published_at_ms=int(self._wall() * 1000),
-                        idempotency_key=idempotency_key(
-                            self.session_id, rq.plan.seq, rq.key,
-                            phase.value, rq.plan.generation,
-                            step_index))
-                    await self._publish_step(
-                        rq, plan, phase.value, step_index, plan.items)
-                except c.UnsupportedScenario:
-                    break  # фаза невыразима — переходим к следующей
-                except Exception as e:
-                    logger.exception("v2 reveal failed q=%s phase=%s "
-                                     "step=%s", rq.key, phase.value,
-                                     step_index)
-                    try:
-                        await self.v2store.save_playback(
-                            session_id=self.session_id,
-                            round_id=rq.plan.round_id,
-                            revision_id=self._revision_for(rq.plan),
-                            question_key=rq.key, phase_index=0,
-                            phase_kind=phase.value, phase_state="failed",
-                            last_error=(f"reveal:{type(e).__name__}"
-                                        f":step{step_index}"))
-                    except Exception:
-                        pass
-                    break
+                pass
+        except Exception as e:
+            logger.exception("v2 reveal failed q=%s", rq.key)
+            try:
+                await self.v2store.save_playback(
+                    session_id=self.session_id,
+                    round_id=rq.plan.round_id,
+                    revision_id=self._revision_for(rq.plan),
+                    question_key=rq.key, phase_index=0,
+                    phase_kind="answer", phase_state="failed",
+                    last_error=f"reveal:{type(e).__name__}")
+            except Exception:
+                pass
 
     # ------------------------------------------------------- cleanup
 
@@ -2611,14 +2668,9 @@ class V2SessionEngine:
         """15с (10–15) свободного общения — только после подтверждённого
         cleanup. Прерывается pause/stop."""
         await self._set_state("intermission")
-        if self.renderer is not None:
-            try:
-                await self.renderer.render(RenderRequest(
-                    kind="notice",
-                    text=f"Чат открыт. Следующий вопрос через "
-                         f"{self.config.pause_seconds} секунд."))
-            except Exception:
-                logger.exception("v2 intermission notice failed")
+        # «Чат открыт» не публикуется отдельным сообщением — перерыв
+        # уже анонсирован в reveal-карточке предыдущего вопроса
+        # (single-message модель: минимум сообщений на вопрос).
         secs = int(self.config.pause_seconds)
         deadline = self._mono() + secs
         while self._mono() < deadline:

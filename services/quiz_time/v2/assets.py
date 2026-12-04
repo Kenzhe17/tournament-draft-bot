@@ -668,6 +668,126 @@ class MediaTools:
                str(dst)],
             timeout_s=self.ffmpeg_timeout_s)
 
+    # -- sequential media composition (single-message модель) ------
+    # concat demuxer НЕ используется (format_whitelist invariant):
+    # последовательности склеиваются filter_complex'ом — каждый
+    # вход остаётся обычным -i под теми же whitelist-ограничениями.
+
+    def compose_slideshow_mp4(
+        self, inputs: Sequence[tuple[Path, int]], dst: Path, *,
+        fs_limit: int | None = None,
+    ) -> None:
+        """Последовательность изображений -> MP4-слайдшоу.
+
+        ``inputs`` = [(path, duration_ms)]; кадр нормализуется в
+        холст 640x360 (aspect preserved, pad) — порядок и тайминг
+        исходных элементов сохраняются. MP4 выбран вместо GIF:
+        единый inline video player, точные длительности кадров,
+        нет palette-артефактов."""
+        if not inputs:
+            raise AssetPrepareError("slideshow_empty", "no inputs")
+        args: list[str] = []
+        fc: list[str] = []
+        for i, (path, dur_ms) in enumerate(inputs):
+            dur_s = max(0.2, (dur_ms or 2000) / 1000.0)
+            args += ["-loop", "1", "-framerate", "10", "-i", str(path)]
+            fc.append(
+                f"[{i}:v]scale=640:360:force_original_aspect_ratio="
+                f"decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2:color=black,"
+                f"setsar=1,trim=duration={dur_s:.2f},"
+                f"setpts=PTS-STARTPTS[v{i}]")
+        n = len(inputs)
+        ins = "".join(f"[v{i}]" for i in range(n))
+        fc.append(f"{ins}concat=n={n}:v=1:a=0[vcat]")
+        fc.append("[vcat]fps=10,format=yuv420p[vout]")
+        self._run(
+            self._ffmpeg_base()
+            + args
+            + ["-filter_complex", ";".join(fc),
+               "-map", "[vout]", "-an",
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               "-c:v", "libx264", "-preset", "veryfast",
+               "-crf", "23", "-pix_fmt", "yuv420p",
+               *self._fs_args(fs_limit),
+               "-movflags", "+faststart",
+               str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
+
+    def compose_audio_concat_mp3(
+        self, inputs: Sequence[Path], dst: Path, *,
+        fs_limit: int | None = None,
+    ) -> None:
+        """Последовательные аудио -> один MP3 (filter_complex concat;
+        разные codec/params входов нормализуются aresample/aformat)."""
+        if not inputs:
+            raise AssetPrepareError("audio_concat_empty", "no inputs")
+        args: list[str] = []
+        fc: list[str] = []
+        for i, path in enumerate(inputs):
+            args += ["-i", str(path)]
+            fc.append(
+                f"[{i}:a]aresample=48000,aformat=sample_fmts=fltp:"
+                f"channel_layouts=stereo[a{i}]")
+        ins = "".join(f"[a{i}]" for i in range(len(inputs)))
+        fc.append(f"{ins}concat=n={len(inputs)}:v=0:a=1[aout]")
+        self._run(
+            self._ffmpeg_base()
+            + args
+            + ["-filter_complex", ";".join(fc),
+               "-map", "[aout]",
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               "-c:a", "libmp3lame", "-q:a", "4",
+               *self._fs_args(fs_limit), str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
+
+    def compose_video_concat_mp4(
+        self, inputs: Sequence[Path], dst: Path, *,
+        with_audio: bool = False,
+        fs_limit: int | None = None,
+    ) -> None:
+        """Последовательные видео -> один MP4 (filter_complex concat;
+        безопасный re-encode: h264/yuv420p/aac, холст 1280x720,
+        fps=30, faststart). ``with_audio`` — только если ВСЕ входы
+        имеют аудиодорожку (вызывающий probe'ит заранее)."""
+        if not inputs:
+            raise AssetPrepareError("video_concat_empty", "no inputs")
+        args: list[str] = []
+        fc: list[str] = []
+        for i, path in enumerate(inputs):
+            args += ["-i", str(path)]
+            fc.append(
+                f"[{i}:v]scale=1280:720:force_original_aspect_ratio="
+                f"decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,"
+                f"setsar=1,fps=30,format=yuv420p[v{i}]")
+            if with_audio:
+                fc.append(
+                    f"[{i}:a]aresample=48000,aformat=sample_fmts=fltp:"
+                    f"channel_layouts=stereo[a{i}]")
+        n = len(inputs)
+        if with_audio:
+            ins = "".join(f"[v{i}][a{i}]" for i in range(n))
+            fc.append(f"{ins}concat=n={n}:v=1:a=1[vout][aout]")
+            maps = ["-map", "[vout]", "-map", "[aout]"]
+            audio_args = ["-c:a", "aac", "-b:a", "128k"]
+        else:
+            ins = "".join(f"[v{i}]" for i in range(n))
+            fc.append(f"{ins}concat=n={n}:v=1:a=0[vout]")
+            maps = ["-map", "[vout]", "-an"]
+            audio_args = []
+        self._run(
+            self._ffmpeg_base()
+            + args
+            + ["-filter_complex", ";".join(fc),
+               *maps,
+               "-map_metadata", "-1", "-map_chapters", "-1",
+               "-c:v", "libx264", "-preset", "veryfast",
+               "-crf", "23", "-pix_fmt", "yuv420p",
+               *audio_args,
+               *self._fs_args(fs_limit),
+               "-movflags", "+faststart",
+               str(dst)],
+            timeout_s=self.ffmpeg_timeout_s)
+
 
 # ------------------------------------------------------------------ store
 
@@ -2323,7 +2443,9 @@ class AssetResolver:
                 continue
             g = item.parallel_group
             ck = (self._comp_for(question_key, phase, g)
-                  if g and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO)
+                  if g and item.kind in (C.ItemKind.IMAGE,
+                                         C.ItemKind.AUDIO,
+                                         C.ItemKind.VIDEO)
                   else None)
             if ck is not None and ck not in blocked_comps:
                 comp = self._compositions.get(ck)
@@ -2850,6 +2972,28 @@ class AssetPipeline:
                         i for i in items
                         if i.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
                                       C.ItemKind.VIDEO)]
+                    if g.startswith("__seq"):
+                        # Последовательные media (single-message):
+                        # компонуем в один файл с сохранением порядка
+                        # и тайминга; только однородный kind —
+                        # смешанные последовательности не конвертируем
+                        # (native fallback, preflight исключает).
+                        ck = composition_key(q.question_key,
+                                             phase.kind, g)
+                        try:
+                            att = self._compose_sequence(
+                                ck, media_items, by_key, cancel=cancel)
+                        except AssetPrepareCancelled:
+                            raise
+                        except AssetPrepareError as e:
+                            logger.info("quiz_v2 seq-compose rejected "
+                                        "%s: %s", ck, e.reason)
+                            continue
+                        if att is not None:
+                            out[ck] = att
+                            groups_map[(q.question_key, phase.kind.value,
+                                        g)] = ck
+                        continue
                     images = [i for i in media_items
                               if i.kind == C.ItemKind.IMAGE]
                     audios = [i for i in media_items
@@ -2941,6 +3085,93 @@ class AssetPipeline:
             duration_ms=dur or duration_ms,
             member_keys=(img_item.asset_key or "", aud_item.asset_key or ""),
         )
+
+    def _compose_sequence(
+        self, comp_key: str,
+        items: Sequence[C.ContentItem],
+        by_key: Mapping[str, C.AssetManifestEntry],
+        *,
+        cancel,
+    ) -> PreparedAttachment | None:
+        """Последовательные media одного kind -> единый файл.
+
+        image -> MP4-слайдшоу (порядок+длительности сохраняются),
+        audio -> MP3 concat, video -> MP4 concat. Смешанные kind или
+        неготовые member'ы -> None (native attachments, без потери
+        контента — preflight помечает вопрос unsupported_playback).
+        """
+        kinds = {i.kind for i in items}
+        if len(kinds) != 1 or len(items) < 2:
+            return None
+        kind = items[0].kind
+        if kind not in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                        C.ItemKind.VIDEO):
+            return None
+        entries: list[C.AssetManifestEntry] = []
+        paths: list[Path] = []
+        for it in items:
+            e = by_key.get(it.asset_key or "")
+            if (e is None or e.status is not C.AssetStatus.STORED):
+                return None
+            p = self.store.prepared_path(
+                e.prepared_path or e.storage_path)
+            if p is None or not p.is_file():
+                return None
+            entries.append(e)
+            paths.append(p)
+        member_keys = tuple(it.asset_key or "" for it in items)
+        est = min(
+            MAX_PREPARED_FILE_BYTES,
+            sum(p.stat().st_size for p in paths) + 32 * 1024 * 1024)
+        self._check_cancel(cancel)
+        with self.store.reservation(est) as res, \
+                tempfile.TemporaryDirectory(
+                    prefix="qt2-seq-", dir=self.store.work_dir) as td:
+            out = Path(td) / "seq.out"
+            fs_limit = self._fs_limit(est)
+            if kind is C.ItemKind.IMAGE:
+                self.tools.compose_slideshow_mp4(
+                    [(p, int(it.duration_ms or 0))
+                     for p, it in zip(paths, items)],
+                    out.with_suffix(".mp4"), fs_limit=fs_limit)
+                final = out.with_suffix(".mp4")
+                out_kind, mime, ext = "video", "video/mp4", "mp4"
+            elif kind is C.ItemKind.AUDIO:
+                infos = [self.tools.probe(p) for p in paths]
+                if any(i is None or not i.has_audio for i in infos):
+                    return None
+                self.tools.compose_audio_concat_mp3(
+                    paths, out.with_suffix(".mp3"), fs_limit=fs_limit)
+                final = out.with_suffix(".mp3")
+                out_kind, mime, ext = "audio", "audio/mpeg", "mp3"
+            else:
+                infos = [self.tools.probe(p) for p in paths]
+                if any(i is None or not i.has_video for i in infos):
+                    return None
+                audio_flags = [bool(i.has_audio) for i in infos]
+                if any(audio_flags) and not all(audio_flags):
+                    # Смешанное наличие аудио — композиция потеряла
+                    # бы дорожку: не конвертируем.
+                    return None
+                self.tools.compose_video_concat_mp4(
+                    paths, out.with_suffix(".mp4"),
+                    with_audio=all(audio_flags), fs_limit=fs_limit)
+                final = out.with_suffix(".mp4")
+                out_kind, mime, ext = "video", "video/mp4", "mp4"
+            self._check_upload_limit(final.stat().st_size, comp_key)
+            stored = self.store.put_prepared(
+                comp_key, final, ext=ext, mime=mime,
+                size_hint=final.stat().st_size, reservation=res)
+        _assert_clean_av(stored["path"], self.tools)
+        dur = _verify_duration(
+            stored["path"], self.tools, None, kind=out_kind)
+        return PreparedAttachment(
+            asset_key=comp_key, path=stored["path"],
+            filename=_safe_filename(comp_key, f"seq.{ext}"),
+            mime=mime, size=stored["size"],
+            sha256=stored["sha256"], kind=out_kind,
+            duration_ms=dur,
+            member_keys=member_keys)
 
     @staticmethod
     def _check_cancel(cancel) -> None:

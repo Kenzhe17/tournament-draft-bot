@@ -58,6 +58,10 @@ def _comp_aware_items(
     """
     if not composition_groups:
         return tuple(plan.items)
+    kind_map = {
+        "image": C.ItemKind.IMAGE, "audio": C.ItemKind.AUDIO,
+        "video": C.ItemKind.VIDEO, "text": C.ItemKind.TEXT,
+    }
     out: list[C.ContentItem] = []
     emitted: set[str] = set()
     for item in plan.items:
@@ -65,7 +69,8 @@ def _comp_aware_items(
         ck = (composition_groups.get(
             (plan.question_key, plan.phase.value, g))
             if g and item.asset_key
-            and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO)
+            and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                              C.ItemKind.VIDEO)
             else None)
         comp = compositions.get(ck) if ck else None
         if (ck is not None and comp is not None
@@ -73,7 +78,10 @@ def _comp_aware_items(
             if ck not in emitted:
                 emitted.add(ck)
                 out.append(C.ContentItem(
-                    kind=C.ItemKind.VIDEO, value="",
+                    kind=kind_map.get(
+                        str(getattr(comp, "kind", "") or ""),
+                        C.ItemKind.VIDEO),
+                    value="",
                     asset_key=ck, parallel_group=item.parallel_group))
             continue
         out.append(item)

@@ -58,7 +58,7 @@ import os
 import re
 import shutil
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any, ClassVar
 from urllib.parse import unquote
@@ -1835,6 +1835,12 @@ def _import_body(imp: _Importer,
         extra=pkg_extra,
     )
 
+    # Single-message модель: последовательные wait_for_finish media
+    # без parallel_group получают синтетическую группу ``__seqN`` —
+    # AssetPipeline компонует их в один файл (порядок/тайминг
+    # сохраняются внутри композиции), resolver эмитит один attach.
+    pack = _assign_seq_groups(pack)
+
     # ---- CompatReport -------------------------------------------
     active = sum(1 for q in questions_flat if q.status == "active")
     total = len(questions_flat)
@@ -1851,6 +1857,81 @@ def _import_body(imp: _Importer,
     return SiqV2ImportResult(
         package=pack, assets=tuple(imp.assets), report=report,
         media_files=imp.media_files, source_name=source_name)
+
+
+_SEQ_MEDIA_KINDS = (C.ItemKind.IMAGE, C.ItemKind.AUDIO, C.ItemKind.VIDEO)
+
+
+def _is_seq_candidate(item: C.ContentItem) -> bool:
+    """Элемент последовательной media-последовательности:
+    media с asset_key, wait_for_finish, без parallel_group."""
+    return (item.kind in _SEQ_MEDIA_KINDS and bool(item.asset_key)
+            and item.parallel_group is None and item.wait_for_finish)
+
+
+def _assign_seq_groups_to_phase(phase: C.Phase) -> C.Phase:
+    """Runs of >=2 подряд идущих seq-кандидатов -> parallel_group
+    ``__seqN`` (уникально внутри фазы). Любой другой элемент
+    (text, grouped media, non-wait_for_finish) разрывает run —
+    семантика порядка не переиначивается."""
+    items = list(phase.items)
+    out: list[C.ContentItem] = []
+    run: list[C.ContentItem] = []
+    run_no = 0
+
+    def flush() -> None:
+        nonlocal run, run_no
+        if len(run) >= 2:
+            run_no += 1
+            g = f"__seq{run_no}"
+            for m in run:
+                out.append(replace(
+                    m, parallel_group=g,
+                    extra={**m.extra, "qt2_seq": True}))
+        else:
+            out.extend(run)
+        run = []
+
+    for it in items:
+        if _is_seq_candidate(it):
+            run.append(it)
+        else:
+            flush()
+            out.append(it)
+    flush()
+    if len(out) == len(items) and all(
+            a is b for a, b in zip(out, items)):
+        return phase
+    return replace(phase, items=tuple(out))
+
+
+def _assign_seq_groups(pack: C.PackageIR) -> C.PackageIR:
+    """Проставить __seq группы последовательным media всех фаз
+    всех вопросов пакета (single-message playback model)."""
+    changed = False
+
+    def fix_question(q: C.QuestionIR) -> C.QuestionIR:
+        nonlocal changed
+        phases = []
+        q_changed = False
+        for ph in q.phases:
+            new_ph = _assign_seq_groups_to_phase(ph)
+            if new_ph is not ph:
+                changed = True
+                q_changed = True
+            phases.append(new_ph)
+        return replace(q, phases=tuple(phases)) if q_changed else q
+
+    new_rounds = []
+    for r in pack.rounds:
+        new_themes = []
+        for t in r.themes:
+            new_qs = tuple(fix_question(q) for q in t.questions)
+            new_themes.append(replace(t, questions=new_qs))
+        new_rounds.append(replace(r, themes=tuple(new_themes)))
+    if not changed:
+        return pack
+    return replace(pack, rounds=tuple(new_rounds))
 
 
 def import_siq_v2(data: bytes, *, source_name: str = ""

@@ -364,6 +364,7 @@ class QuestionAdmission:
     mechanism: str = ""
     playback_ms: int = 0
     window_ms: int = 0
+    ux_class: str = ""                # native_playable|composed_playable|…
     playable: bool = False
     engine_reason: str = ""
 
@@ -385,6 +386,7 @@ class QuestionAdmission:
             "mechanism": self.mechanism,
             "playback_ms": self.playback_ms,
             "window_ms": self.window_ms,
+            "ux_class": self.ux_class,
             "playable": self.playable,
             "engine_reason": self.engine_reason,
         }
@@ -482,6 +484,63 @@ def _hint_offset_ms(item: Any) -> int | None:
         return v if v is not None and v > 0 else None
 
 
+# Single-message лимиты Discord (embed+attachments): QUESTION и
+# ANSWER — РАЗНЫЕ сообщения, лимиты применяются к каждой фазе
+# отдельно. Резерв под header/footer/reveal-tail (scorer-строки,
+# «Ответ:», перерыв) — ~700 символов в reveal-сообщении.
+_SINGLE_MSG_MAX_ATTACH = 10
+_SINGLE_MSG_TEXT_BUDGET = 3400
+_SINGLE_MSG_REVEAL_TAIL = 700
+
+
+def _ux_playback_eval(q: C.QuestionIR) -> tuple[str, str]:
+    """Оценка фактического UX single-message модели.
+
+    Возвращает (ux_class, violation):
+    - ``native_playable`` — весь контент фазы влезает в одно
+      сообщение без композиции (native audio/video/image players);
+    - ``composed_playable`` — есть однородные ``__seq`` группы:
+      AssetPipeline компонует их в один файл (порядок/тайминг
+      сохраняются внутри композиции);
+    - ``unsupported_playback`` — вопрос не выразим одним сообщением
+      без потери смысла (превышение лимитов).
+    Смешанные __seq группы (image+audio и т.п.) НЕ компонуются —
+    все элементы показываются одновременно в одном сообщении
+    (native_playable: одновременный показ не теряет содержимого).
+    """
+    has_composed = False
+    for ph in (C.PhaseKind.QUESTION, C.PhaseKind.ANSWER):
+        phase = q.phase(ph)
+        if phase is None:
+            continue
+        text_len = 0
+        attach_est = 0
+        seq_groups: dict[str, tuple[set[C.ItemKind], int]] = {}
+        for it in phase.items:
+            if it.kind is C.ItemKind.TEXT:
+                text_len += len(str(it.value or ""))
+            elif it.asset_key:
+                attach_est += 1
+                g = it.parallel_group or ""
+                if g.startswith("__seq"):
+                    kinds, n = seq_groups.get(g, (set(), 0))
+                    kinds.add(it.kind)
+                    seq_groups[g] = (kinds, n + 1)
+        for kinds, n in seq_groups.values():
+            if len(kinds) == 1 and n >= 2:
+                has_composed = True
+                attach_est -= (n - 1)  # seq -> один composed attach
+        budget = (_SINGLE_MSG_TEXT_BUDGET
+                  + (_SINGLE_MSG_REVEAL_TAIL
+                     if ph is C.PhaseKind.ANSWER else 0))
+        if attach_est > _SINGLE_MSG_MAX_ATTACH \
+                or text_len > budget:
+            return ("composed_playable" if has_composed
+                    else "native_playable"), C.R_UNSUPPORTED_PLAYBACK
+    return ("composed_playable" if has_composed
+            else "native_playable"), ""
+
+
 def _question_media_kinds(q: C.QuestionIR) -> tuple[str, ...]:
     kinds = {C.ItemKind.TEXT.value}
     for p in q.phases:
@@ -574,6 +633,11 @@ def classify_admission(
         "structural", ok=(structural_reason == ""),
         reason=structural_reason, stage="structural")
 
+    # Single-message UX: класс воспроизведения + проверка лимитов
+    # одного Discord-сообщения (attachments/text). Не зависит от
+    # asset-manifest — чисто структурная оценка IR.
+    ux_class, ux_violation = _ux_playback_eval(q)
+
     # --- уровень 2: prepared technical (media/assets) --------------
     tech_pending = False
     tech_reason = ""
@@ -657,6 +721,10 @@ def classify_admission(
                   else AdmissionStatus.UNSUPPORTED)
         primary_reason = structural.reason
         primary_stage = "structural"
+    elif ux_violation:
+        status = AdmissionStatus.UNSUPPORTED
+        primary_reason = ux_violation
+        primary_stage = "playback"
     elif tech_pending:
         status = AdmissionStatus.PENDING
         primary_reason = tech_reason or C.R_ASSET_NOT_READY
@@ -690,7 +758,7 @@ def classify_admission(
         structural=structural, technical=technical, runtime=runtime,
         answer_kind=answer_kind, media_kinds=media_kinds,
         mechanism=mechanism, playback_ms=int(playback),
-        window_ms=int(window),
+        window_ms=int(window), ux_class=ux_class,
         playable=(status == AdmissionStatus.PLAYABLE),
         engine_reason=engine_reason)
 

@@ -103,7 +103,9 @@ MAX_HISTORY_SCAN = 50
 MAX_RATE_RETRIES = 2
 _RETRY_AFTER_CAP = 5.0
 
-_ACCENT = 0xE91E63
+# Soft Dark Social Gaming (utils/design/colors.py): мягкий
+# приглушённый фиолетовый акцент вместо малинового.
+_ACCENT = 0x8E6FF0
 _PHASE_TITLES = {
     PhaseKind.QUESTION: "Вопрос",
     PhaseKind.ANSWER: "Ответ",
@@ -1113,7 +1115,8 @@ class QuizTimeRenderer:
 
         atoms = self._plan_atoms(plan, by_key, member_of, resolver,
                                  warnings)
-        packed = self._pack_drafts(atoms)
+        single = bool((plan.extra or {}).get("single_message"))
+        packed = self._pack_drafts(atoms, single=single)
         total = len(packed)
         drafts = tuple(
             MessageDraft(
@@ -1180,8 +1183,13 @@ class QuizTimeRenderer:
                 "publish (receipt generation=0 запрещён)")
         channel_id = self._channel_id(channel)
         idem = self._idempotency_key(plan, ctx)
-        use_cv2 = (self.prefer_components if prefer_components is None
-                   else prefer_components)
+        # Single-message планы — всегда classic embed+attachments:
+        # CV2 File components не дают inline playback (download-only),
+        # native attachments рендерят родные audio/video players.
+        single = bool((plan.extra or {}).get("single_message"))
+        use_cv2 = ((self.prefer_components
+                    if prefer_components is None
+                    else prefer_components) and not single)
         lease_cm = self._lease_context(compilation.assets_resolver, plan)
         with lease_cm:
             lock = await self._key_lock(idem)
@@ -1625,6 +1633,7 @@ class QuizTimeRenderer:
         Медиа без prepared-файла — explicit failure (no silent drop,
         внешние URL не публикуются напрямую)."""
         atoms: list[tuple[str, Any]] = []
+        display = ""
         if plan.phase is PhaseKind.ANSWER and plan.reveal is not None:
             display = (plan.reveal.display_text or "").strip()
             if display:
@@ -1634,6 +1643,12 @@ class QuizTimeRenderer:
             kind = it.kind
             if kind is ItemKind.TEXT:
                 text = (it.value or "").strip()
+                # ANSWER-фаза: текстовый item, дублирующий canonical
+                # reveal.display_text, не повторяем — ответ
+                # показывается ровно один раз.
+                if (plan.phase is PhaseKind.ANSWER and display
+                        and text == display):
+                    continue
                 if text:
                     atoms.append(("text", text))
                 continue
@@ -1741,12 +1756,24 @@ class QuizTimeRenderer:
     # -- packing ---------------------------------------------------------
 
     @staticmethod
-    def _pack_drafts(atoms: list[tuple[str, Any]]
+    def _pack_drafts(atoms: list[tuple[str, Any]], *,
+                     single: bool = False
                      ) -> list[tuple[tuple[str, Any], ...]]:
         """Упаковать атомы шага в сообщения с соблюдением лимитов
         Discord (attachments<=10, components<=40, classic text<=budget).
-        Контент не обрезается — только разбивается на сообщения."""
-        drafts: list[list[tuple[str, Any]]] = []
+        ``single=True`` (single-message модель): все атомы — ОДИН
+        draft; переполнение ловится _validate_drafts/preflight, а не
+        молчаливым разделением на сообщения."""
+        if single:
+            drafts: list[list[tuple[str, Any]]] = [list(atoms)]
+            seen: dict[str, int] = {}
+            fixed: list[tuple[str, Any]] = []
+            for kind, payload in drafts[0]:
+                if kind == "media":
+                    payload = _dedupe_slot(payload, seen)
+                fixed.append((kind, payload))
+            return [tuple(fixed)]
+        drafts = []
         cur: list[tuple[str, Any]] = []
         cur_text = 0
         cur_attach = 0
@@ -2611,10 +2638,6 @@ class QuizTimeRenderer:
         children.append(discord.ui.Separator())
         if footer:
             children.append(discord.ui.TextDisplay(content=footer))
-        if (phase is PhaseKind.QUESTION and draft.is_first
-                and ctx.show_instructions and not draft.replic):
-            children.append(discord.ui.TextDisplay(
-                content="-# Отвечайте обычным сообщением в чат."))
         # финальная защита от empty TextDisplay
         children = [c for c in children
                     if not (isinstance(c, discord.ui.TextDisplay)
@@ -2651,9 +2674,9 @@ class QuizTimeRenderer:
         footer = self._footer_text(phase, ctx, duration_ms)
         if footer:
             desc_parts.append(f"*{footer.lstrip('-# ').strip()}*")
-        if (phase is PhaseKind.QUESTION and draft.is_first
-                and ctx.show_instructions and not draft.replic):
-            desc_parts.append("-# Отвечайте обычным сообщением в чат.")
+        # Инструкцию «Отвечайте в чат» НЕ показываем: окно ответов
+        # открывается после publish+AutoMod settle — статичная
+        # подсказка до открытия окна запрещена требованиями.
         desc = "\n\n".join(p for p in desc_parts if p.strip())
         # финальная проверка ИТОГОВОГО payload, не оценки на входе
         if len(desc) > CLASSIC_DESC_LIMIT:
