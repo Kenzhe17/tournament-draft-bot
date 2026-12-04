@@ -313,3 +313,63 @@ async def test_epoch_and_ops_guards(pg_pool):
         await conn.execute(
             "UPDATE economy_ops SET result='{\"ok\":1}'::jsonb"
             " WHERE op_id='ops-guard-test'")
+
+
+@pytest.mark.asyncio
+async def test_bank_legacy_paths_journal_opening(pg_pool):
+    """P1: EVERY bank-account creation path (set/add/subtract) must
+    produce the provable zero-baseline opening entry."""
+    # Fresh user, no bank row.
+    await _seed(pg_pool, 50, 0)
+    await user_bank_store.add_to_bank(G, 50, 40)
+    async with pg_pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT amount, balance_before, balance_after, op_type"
+            " FROM economy_ledger WHERE guild_id=$1 AND user_id=$2"
+            " AND account='bank' AND op_type='opening'", G, 50)
+    assert len(rows) == 1
+    assert rows[0]["amount"] == 0 and rows[0]["balance_before"] == 0
+    # Second op on existing account: no duplicate opening.
+    await user_bank_store.add_to_bank(G, 50, 10)
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger WHERE guild_id=$1"
+            " AND user_id=$2 AND account='bank'"
+            " AND op_type='opening'", G, 50)
+    assert n == 1
+    # set_bank_balance on another fresh user also journals baseline.
+    await _seed(pg_pool, 51, 0)
+    await user_bank_store.set_bank_balance(G, 51, 25)
+    async with pg_pool.acquire() as conn:
+        n2 = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger WHERE guild_id=$1"
+            " AND user_id=$2 AND account='bank'"
+            " AND op_type='opening'", G, 51)
+    assert n2 == 1
+
+
+@pytest.mark.asyncio
+async def test_economy_ops_identity_immutable(pg_pool):
+    """P1: economy_ops permits only reserve->complete. Fingerprint,
+    kind, identity immutable; result cannot be rewritten."""
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO economy_ops (op_id, kind, fingerprint)"
+            " VALUES ('ops-immut', 'transfer',"
+            " '{\"a\":1}'::jsonb)")
+        # Legal: reserve -> complete (result NULL -> value).
+        await conn.execute(
+            "UPDATE economy_ops SET result='{\"ok\":1}'::jsonb"
+            " WHERE op_id='ops-immut'")
+        for sql in (
+            "UPDATE economy_ops SET fingerprint='{\"a\":2}'::jsonb"
+            " WHERE op_id='ops-immut'",
+            "UPDATE economy_ops SET kind='other' WHERE op_id='ops-immut'",
+            "UPDATE economy_ops SET op_id='ops-immut2'"
+            " WHERE op_id='ops-immut'",
+            "UPDATE economy_ops SET result='{\"ok\":2}'::jsonb"
+            " WHERE op_id='ops-immut'",
+            "UPDATE economy_ops SET result=NULL WHERE op_id='ops-immut'",
+        ):
+            with pytest.raises(Exception):
+                await conn.execute(sql)

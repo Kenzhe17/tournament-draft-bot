@@ -283,8 +283,9 @@ async def test_bank_store_atomic_and_journaled(pg_pool):
     await user_bank_store.subtract_from_bank(G, U, 200)
     assert await user_bank_store.get_bank_balance(G, U) == 300
     rows = await _ledger_rows(pg_pool, U, account="bank")
-    assert [int(r["amount"]) for r in rows] == [500, -200]
-    assert rows[0]["balance_after"] - rows[0]["balance_before"] == 500
+    # bankopen opening (0->0) precedes the deltas.
+    assert [int(r["amount"]) for r in rows] == [0, 500, -200]
+    assert rows[1]["balance_after"] - rows[1]["balance_before"] == 500
 
 
 @pytest.mark.asyncio
@@ -693,3 +694,63 @@ async def test_snapshot_concurrent_with_financial_writes(pg_pool):
             "   WHERE l.guild_id=b.guild_id AND l.user_id=b.user_id"
             "   AND l.account='wallet')", G)
     assert bad == []
+
+
+@pytest.mark.asyncio
+async def test_supplemental_opening_blocked_for_unjournaled(pg_pool):
+    """P0: a post-cutover account whose balance is NOT explained by
+    journaled entries must NOT receive a supplemental opening — the
+    opening would launder unjournaled movements into the baseline."""
+    await _seed(pg_pool, U, 100)
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    # Uninstrumented creation AFTER baseline: direct INSERT, no ledger.
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,$2,$3)", G, 8001, 500)
+        counts = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert f"{G}:8001:wallet" in counts["deferred"]
+    assert counts["wallet"] == 0
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE op_type='opening' AND user_id=8001")
+    assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_supplemental_opening_for_fully_journaled(pg_pool):
+    """Post-cutover account created AND moved only via instrumented
+    paths: chain reconciles -> supplemental opening is honest."""
+    await _seed(pg_pool, U, 100)
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    await user_balance_store.get_balance(G, 8002)   # mint 0->100
+    await user_balance_store.add_balance(G, 8002, 50)
+    await user_balance_store.subtract_balance(G, 8002, 30)
+    async with pg_pool.acquire() as conn:
+        counts = await el.snapshot_opening_balances(conn, guild_id=G)
+        meta = await conn.fetchval(
+            "SELECT metadata->>'supplemental' FROM economy_ledger"
+            " WHERE op_type='opening' AND user_id=8002")
+    assert counts["wallet"] == 1
+    assert f"{G}:8002:wallet" not in counts["deferred"]
+    assert meta == "true"
+
+
+@pytest.mark.asyncio
+async def test_supplemental_opening_blocked_on_chain_break(pg_pool):
+    """Journaled account whose balance was later changed WITHOUT a
+    journal entry: chain ends != current -> deferred, not opened."""
+    await _seed(pg_pool, U, 100)
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    await user_balance_store.get_balance(G, 8003)
+    await user_balance_store.add_balance(G, 8003, 50)
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE user_balance SET balance=999"
+            " WHERE guild_id=$1 AND user_id=$2", G, 8003)
+        counts = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert f"{G}:8003:wallet" in counts["deferred"]

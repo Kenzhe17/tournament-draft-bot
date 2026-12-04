@@ -182,6 +182,29 @@ DROP TRIGGER IF EXISTS economy_ops_no_truncate ON economy_ops;
 CREATE TRIGGER economy_ops_no_truncate
     BEFORE TRUNCATE ON economy_ops
     FOR EACH STATEMENT EXECUTE FUNCTION economy_ops_nodelete();
+CREATE OR REPLACE FUNCTION economy_ops_immutable() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    -- Identity fields are immutable; result may transition
+    -- NULL -> value exactly once (reserve -> complete) and never
+    -- change afterwards.
+    IF NEW.op_id IS DISTINCT FROM OLD.op_id
+       OR NEW.kind IS DISTINCT FROM OLD.kind
+       OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION 'economy_ops identity is immutable';
+    END IF;
+    IF OLD.result IS NOT NULL
+       AND NEW.result IS DISTINCT FROM OLD.result THEN
+        RAISE EXCEPTION 'economy_ops result is already committed';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS economy_ops_no_rewrite ON economy_ops;
+CREATE TRIGGER economy_ops_no_rewrite
+    BEFORE UPDATE ON economy_ops
+    FOR EACH ROW EXECUTE FUNCTION economy_ops_immutable();
 """
 
 _schema_ready = False  # informational only — ensure_schema never skips
@@ -469,6 +492,49 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
             *gargs,
         )
     }
+    deferred: list[str] = []
+
+    async def _chain_reconciles(g, u, account, current: int) -> bool:
+        """True iff the account's journaled (non-opening) entries
+        form a continuous balance chain that ends exactly at
+        `current`. A supplemental opening is only honest when every
+        post-cutover movement is journaled — otherwise the opening
+        would launder unjournaled deltas into the baseline."""
+        rows = await conn.fetch(
+            "SELECT balance_before, balance_after FROM economy_ledger"
+            " WHERE guild_id=$1 AND user_id=$2 AND account=$3"
+            " AND op_type <> 'opening' ORDER BY entry_id",
+            g, u, account)
+        if not rows:
+            # No journaled history: only a zero balance is provable.
+            return current == 0
+        run = int(rows[0]["balance_before"])
+        for r in rows:
+            if int(r["balance_before"]) != run:
+                return False
+            run = int(r["balance_after"])
+        return run == current
+
+    async def _maybe_open(g, u, account, bal: int) -> bool:
+        # Verification applies ONLY to supplemental openings (a
+        # baseline already exists). On the baseline run itself there
+        # is no post-cutover history to hide — openings ARE the
+        # watermark.
+        if baseline_id is not None \
+                and not await _chain_reconciles(g, u, account, bal):
+            deferred.append(f"{g}:{u}:{account}")
+            return False
+        await record(
+            conn,
+            operation_id=f"opening:{g}:{u}:{account}",
+            guild_id=g, user_id=u,
+            account=account, amount=0, balance_before=bal,
+            balance_after=bal, op_type="opening",
+            source="economy_ledger.snapshot", reason="cutover",
+            metadata={"epoch": epoch_id,
+                      "supplemental": baseline_id is not None},
+        )
+        return True
     wallet_rows = await conn.fetch(
         f"""
         SELECT guild_id, user_id, balance FROM user_balance
@@ -477,20 +543,11 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
         *gargs,
     )
     for r in wallet_rows:
-        if (int(r["guild_id"]), int(r["user_id"]),
-                "wallet") in existing:
+        g, u = int(r["guild_id"]), int(r["user_id"])
+        if (g, u, "wallet") in existing:
             continue
-        bal = int(r["balance"])
-        await record(
-            conn,
-            operation_id=f"opening:{r['guild_id']}:{r['user_id']}:wallet",
-            guild_id=int(r["guild_id"]), user_id=int(r["user_id"]),
-            account="wallet", amount=0, balance_before=bal,
-            balance_after=bal, op_type="opening",
-            source="economy_ledger.snapshot", reason="cutover",
-            metadata={"epoch": epoch_id},
-        )
-        counts["wallet"] += 1
+        if await _maybe_open(g, u, "wallet", int(r["balance"])):
+            counts["wallet"] += 1
     bank_exists = await conn.fetchval(
         "SELECT to_regclass('user_bank') IS NOT NULL")
     bank_rows = []
@@ -503,20 +560,11 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
             *gargs,
         )
     for r in bank_rows:
-        if (int(r["guild_id"]), int(r["user_id"]),
-                "bank") in existing:
+        g, u = int(r["guild_id"]), int(r["user_id"])
+        if (g, u, "bank") in existing:
             continue
-        bal = int(r["bank_balance"])
-        await record(
-            conn,
-            operation_id=f"opening:{r['guild_id']}:{r['user_id']}:bank",
-            guild_id=int(r["guild_id"]), user_id=int(r["user_id"]),
-            account="bank", amount=0, balance_before=bal,
-            balance_after=bal, op_type="opening",
-            source="economy_ledger.snapshot", reason="cutover",
-            metadata={"epoch": epoch_id},
-        )
-        counts["bank"] += 1
+        if await _maybe_open(g, u, "bank", int(r["bank_balance"])):
+            counts["bank"] += 1
     # Run-audit epoch row — ALWAYS written (baseline run marked
     # is_baseline; the partial unique index guarantees at most one
     # baseline per scope even under concurrent snapshots).
@@ -529,6 +577,7 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
     counts["epoch_id"] = epoch_id
     counts["run_epoch_id"] = run_epoch_id
     counts["is_baseline"] = is_baseline
+    counts["deferred"] = deferred
     return counts
 
 

@@ -18,6 +18,31 @@ from storage.json_atomic import atomic_write_json
 from storage import economy_ledger as el
 
 
+async def _ensure_bank_row(conn, guild_id: int, user_id: int, *,
+                           open_op_id: str | None = None) -> bool:
+    """Create the user_bank row if missing — THE single creation path.
+
+    Returns True iff this call created the row. When `open_op_id` is
+    given, creation is journaled as an 'opening' 0->0 baseline entry
+    in the same transaction — every creation path must pass it so no
+    bank account can appear without provable zero-baseline history.
+    """
+    ins = await conn.fetchrow(
+        "INSERT INTO user_bank (guild_id, user_id, bank_balance)"
+        " VALUES ($1, $2, 0)"
+        " ON CONFLICT (guild_id, user_id) DO NOTHING"
+        " RETURNING guild_id",
+        guild_id, user_id)
+    if ins is not None and open_op_id:
+        await el.record(
+            conn, operation_id=f"{open_op_id}:bankopen",
+            tx_id=f"tx:{open_op_id}", guild_id=guild_id,
+            user_id=user_id, account="bank", amount=0,
+            balance_before=0, balance_after=0, op_type="opening",
+            source="user_bank_store.ensure_account")
+    return ins is not None
+
+
 class UserBankStore:
     """Хранилище баланса банковского сейфа."""
 
@@ -84,14 +109,15 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
+                    spec = dict(ledger or {})
+                    spec.setdefault("operation_id",
+                                    el.new_operation_id())
                     # ensure-row -> FOR UPDATE: конкурентные первые
                     # операции не теряют обновления (upsert сам по себе
                     # не защищает read-modify-write).
-                    await conn.execute(
-                        "INSERT INTO user_bank (guild_id, user_id,"
-                        " bank_balance) VALUES ($1,$2,0)"
-                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, user_id)
+                    await _ensure_bank_row(
+                        conn, guild_id, user_id,
+                        open_op_id=spec["operation_id"])
                     row = await conn.fetchrow(
                         "SELECT bank_balance FROM user_bank"
                         " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
@@ -106,8 +132,6 @@ class UserBankStore:
                         guild_id, user_id, balance
                     )
                     if balance != before:
-                        spec = dict(ledger or {})
-                        spec.setdefault("operation_id", el.new_operation_id())
                         spec.setdefault("op_type", "adjust")
                         spec.setdefault("source", "user_bank_store.set")
                         await el.record(
@@ -130,11 +154,12 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(
-                        "INSERT INTO user_bank (guild_id, user_id,"
-                        " bank_balance) VALUES ($1,$2,0)"
-                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, user_id)
+                    spec = dict(ledger or {})
+                    spec.setdefault("operation_id",
+                                    el.new_operation_id())
+                    await _ensure_bank_row(
+                        conn, guild_id, user_id,
+                        open_op_id=spec["operation_id"])
                     row = await conn.fetchrow(
                         "SELECT bank_balance FROM user_bank"
                         " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
@@ -150,8 +175,6 @@ class UserBankStore:
                         guild_id, user_id, after
                     )
                     if amount:
-                        spec = dict(ledger or {})
-                        spec.setdefault("operation_id", el.new_operation_id())
                         spec.setdefault("op_type", "adjust")
                         spec.setdefault("source", "user_bank_store.add")
                         await el.record(
@@ -175,11 +198,12 @@ class UserBankStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await conn.execute(
-                        "INSERT INTO user_bank (guild_id, user_id,"
-                        " bank_balance) VALUES ($1,$2,0)"
-                        " ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, user_id)
+                    spec = dict(ledger or {})
+                    spec.setdefault("operation_id",
+                                    el.new_operation_id())
+                    await _ensure_bank_row(
+                        conn, guild_id, user_id,
+                        open_op_id=spec["operation_id"])
                     row = await conn.fetchrow(
                         "SELECT bank_balance FROM user_bank"
                         " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
@@ -196,8 +220,6 @@ class UserBankStore:
                     )
                     delta = after - before
                     if delta:
-                        spec = dict(ledger or {})
-                        spec.setdefault("operation_id", el.new_operation_id())
                         spec.setdefault("op_type", "adjust")
                         spec.setdefault("source", "user_bank_store.sub")
                         await el.record(
@@ -300,23 +322,9 @@ class UserBankStore:
     @staticmethod
     async def _lock_bank(conn, guild_id: int, user_id: int, *,
                          open_op_id: str | None = None) -> int:
-        ins = await conn.fetchrow(
-            """
-            INSERT INTO user_bank (guild_id, user_id, bank_balance)
-            VALUES ($1, $2, 0)
-            ON CONFLICT (guild_id, user_id) DO NOTHING
-            RETURNING guild_id
-            """, guild_id, user_id)
-        if ins is not None and open_op_id:
-            # Провable zero-baseline: создание счёта журналируется
-            # opening-строкой 0->0 в той же tx — reconciliation может
-            # отличить «счёт создан с нулём» от «счёт отсутствует».
-            await el.record(
-                conn, operation_id=f"{open_op_id}:bankopen",
-                tx_id=f"tx:{open_op_id}", guild_id=guild_id,
-                user_id=user_id, account="bank", amount=0,
-                balance_before=0, balance_after=0, op_type="opening",
-                source="user_bank_store.ensure_row")
+        # Единый creation path: ensure + zero-baseline journaling.
+        await _ensure_bank_row(conn, guild_id, user_id,
+                               open_op_id=open_op_id)
         row = await conn.fetchrow(
             "SELECT bank_balance FROM user_bank"
             " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
