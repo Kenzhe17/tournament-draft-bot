@@ -24,7 +24,7 @@ COPY requirements.txt ./
 COPY control_center/requirements.txt ./control_center/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt -r control_center/requirements.txt
 
-COPY bot.py config.py ./
+COPY bot.py config.py combined.py ./
 COPY cogs/ cogs/
 COPY games/ games/
 COPY services/ services/
@@ -43,5 +43,8 @@ RUN python -c "from games.blackjack import start_blackjack"
 
 EXPOSE 8080
 
-# SERVICE_ROLE=panel → Control Center; иначе — Discord-бот.
-CMD ["sh", "-c", "if [ \"$SERVICE_ROLE\" = \"panel\" ]; then exec uvicorn control_center.main:app --host 0.0.0.0 --port ${PORT:-8080}; else exec python bot.py; fi"]
+# SERVICE_ROLE=panel    → Control Center (uvicorn :8080)
+# SERVICE_ROLE=combined → supervisor: Discord-бот + Control Center
+#                         как независимые дочерние процессы
+# иначе (bot)           → Discord-бот.
+CMD ["sh", "-c", "if [ \"$SERVICE_ROLE\" = \"panel\" ]; then exec uvicorn control_center.main:app --host 0.0.0.0 --port ${PORT:-8080}; elif [ \"$SERVICE_ROLE\" = \"combined\" ]; then exec python combined.py; else exec python bot.py; fi"]
