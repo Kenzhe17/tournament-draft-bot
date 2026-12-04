@@ -364,9 +364,26 @@ bet odds drift, market lifecycle), `test_marriage_pg.py`
 
 ## 16. CI
 
-Closure code HEAD: **`12b9bbea`** (f5ebc40e + ops-store-mode
-fix). CI verification on final pushed HEAD — см. freeze record
-ниже после push.
+Verified code HEAD: **`f7642dc778a86e16200615ba2d3bfa69f09af15a`**
+— CI **4/4 green** (GitHub check-runs):
+
+- python-and-postgres: success
+- panel-build: success
+- docker-build: success
+- docker-smoke: success
+
+Code changes in this closure: `f5ebc40e` (escrow +
+reservations + FF/info hardening) + `12b9bbea`
+(ops-store-mode fix); subsequent commits are report/docs
+only. Local full suite on this code: **2760 passed,
+7 skipped** (817s, real PostgreSQL via pgserver fixtures).
+
+## 16a. Freeze record
+
+Docs-only freeze commits may follow; the verified code HEAD is
+`f7642dc778a86e16200615ba2d3bfa69f09af15a`. Final frozen SHA
+of `integration/social-experience5` = HEAD after the freeze
+commit (CI re-verified on it before handoff).
 
 ## 16a. Freeze record
 
