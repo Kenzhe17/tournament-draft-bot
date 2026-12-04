@@ -25,8 +25,9 @@ preflight лишь заранее показывает результат admiss
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from services.quiz_time.v2 import contracts as C
 
@@ -147,9 +148,9 @@ def _playback_ms(question: C.QuestionIR) -> int:
     """ playback_ms через engine (Agent 04) когда модуль доступен —
     единая формула §6.5/§6.6; иначе локальная оценка."""
     try:
-        from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
+        from services.quiz_time.v2 import session as _sess
         return int(_sess.playback_ms_for(question))
-    except Exception:  # модуль 04 ещё не влит / любой сбой
+    except Exception:  # модуль 04 ещё не влит / любой сбой  # noqa: BLE001
         return _fallback_playback_ms(question)
 
 
@@ -188,12 +189,9 @@ def _classify_question_fallback(
     elif not (spec.aliases or spec.composite):
         return QuestionGate(key, False, "empty_answer")
     phase = q.phase(C.PhaseKind.QUESTION)
-    required: list[str] = []
-    for k in getattr(q, "media_asset_keys", ()) or ():
-        required.append(k)
-    for it in (phase.items if phase else ()):
-        if it.asset_key:
-            required.append(it.asset_key)
+    required: list[str] = list(getattr(q, "media_asset_keys", ()) or ())
+    required.extend(it.asset_key for it in (phase.items if phase else ())
+                    if it.asset_key)
     for k in dict.fromkeys(required):
         entry = assets.get(k)
         if entry is None or entry.status != C.AssetStatus.STORED:
@@ -226,8 +224,8 @@ def classify_question(
     fallback с теми же кодами причин."""
     amap = dict(assets or {})
     try:
-        from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
-        from services.quiz_time.v2.session import V2SessionConfig  # noqa: PLC0415
+        from services.quiz_time.v2 import session as _sess
+        from services.quiz_time.v2.session import V2SessionConfig
         cfg = V2SessionConfig(question_ms=int(question_ms),
                               media_buffer_ms=int(media_buffer_ms),
                               max_window_ms=int(max_window_ms))
@@ -257,13 +255,13 @@ def preflight_package(
     media_buffer_ms: int = BUFFER_AFTER_MEDIA_MS,
     max_window_ms: int = DEFAULT_MAX_WINDOW_MS,
     config: Any = None,
-    groups: Any = None,
 ) -> PreflightReport:
     """Классифицировать весь пакет/IR ревизии.
 
-    ``ir`` — ``PackageIR`` или store-JSONB dict. ``config``/``groups``
-    опционально пробрасываются в ``build_session_plan`` (Agent 04);
-    без них — per-question классификация с default V2SessionConfig.
+    ``ir`` — ``PackageIR`` или store-JSONB dict. ``config``
+    опционально пробрасывается в ``build_session_plan`` (Agent 04);
+    без него — per-question классификация с default V2SessionConfig.
+    Parallel question groups не поддерживаются (§12.5).
     """
     questions = list(_iter_questions(ir))
     assets = _asset_map(asset_manifest)
@@ -277,9 +275,9 @@ def preflight_package(
         # Полный путь через engine: один SessionPlan на пакет —
         # точно тот же результат, что будет в игре.
         try:
-            from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
+            from services.quiz_time.v2 import session as _sess
             plan = _sess.build_session_plan(
-                questions, config=config, assets=assets, groups=groups)
+                questions, config=config, assets=assets)
             excluded = tuple(
                 QuestionGate(qp.question.question_key, False,
                              qp.skipped_reason or "unknown")
@@ -471,9 +469,9 @@ def _phase_has_required_items(phase: C.Phase | None) -> bool:
 
 def _hint_offset_ms(item: Any) -> int | None:
     try:
-        from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
+        from services.quiz_time.v2 import session as _sess
         return _sess._hint_offset_ms(item)
-    except Exception:
+    except Exception:  # noqa: BLE001
         opts = getattr(item, "options", None) or {}
         ext = getattr(item, "extra", None) or {}
         off = opts.get("publish_after_ms", ext.get("publish_after_ms"))
@@ -588,13 +586,12 @@ def classify_admission(
         technical = LevelResult("technical", None, tech_reason, "media")
     else:
         amap = dict(assets)
-        required: list[str] = []
-        for k in getattr(q, "media_asset_keys", ()) or ():
-            required.append(k)
+        required: list[str] = list(
+            getattr(q, "media_asset_keys", ()) or ())
         qphase = q.phase(C.PhaseKind.QUESTION)
-        for it in (qphase.items if qphase else ()):
-            if it.asset_key:
-                required.append(it.asset_key)
+        required.extend(it.asset_key
+                        for it in (qphase.items if qphase else ())
+                        if it.asset_key)
         for k in dict.fromkeys(required):
             entry = amap.get(k)
             if entry is None:
@@ -625,10 +622,9 @@ def classify_admission(
     # --- уровень 3: runtime readiness -------------------------------
     runtime = LevelResult("runtime", None)
     engine_reason = ""
-    runtime_evaluated = False
     if structural.ok and technical.ok:
         try:
-            from services.quiz_time.v2 import session as _sess  # noqa: PLC0415
+            from services.quiz_time.v2 import session as _sess
             cfg = config or _sess.V2SessionConfig(
                 question_ms=int(question_ms),
                 media_buffer_ms=int(media_buffer_ms),
@@ -636,7 +632,6 @@ def classify_admission(
             plan = _sess.build_session_plan(
                 [q], config=cfg, assets=dict(assets or {}))
             qp = plan.questions[0] if plan.questions else None
-            runtime_evaluated = True
             if qp is not None and qp.usable:
                 runtime = LevelResult("runtime", True, "", "runtime")
             else:
@@ -651,7 +646,7 @@ def classify_admission(
         except ImportError:
             runtime = LevelResult("runtime", None,
                                   "engine_unavailable", "runtime")
-        except Exception as exc:  # engine failure — fail closed
+        except Exception as exc:  # engine failure — fail closed  # noqa: BLE001
             runtime = LevelResult("runtime", False, "engine_error",
                                   "runtime")
             engine_reason = f"engine_error:{exc}"

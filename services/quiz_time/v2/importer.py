@@ -60,7 +60,7 @@ import shutil
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import unquote
 
 import defusedxml.ElementTree as ET  # type: ignore
@@ -234,7 +234,6 @@ class _EntryIndex:
     """
 
     def __init__(self, names: list[str]) -> None:
-        import unicodedata
         self._by_norm: dict[str, list[str]] = {}
         for raw in names:
             norm = self._norm(raw)
@@ -431,9 +430,9 @@ def _duration_ms(value: str | None) -> tuple[int | None, str | None]:
             while len(parts) < 3:
                 parts.insert(0, 0.0)
             h, m, s = parts[-3], parts[-2], parts[-1]
-            ms = int(round((h * 3600 + m * 60 + s) * 1000))
+            ms = round((h * 3600 + m * 60 + s) * 1000)
         else:
-            ms = int(round(float(v) * 1000))
+            ms = round(float(v) * 1000)
     except (TypeError, ValueError):
         return None, v
     if ms < 0 or ms > MAX_DURATION_MS:
@@ -641,7 +640,7 @@ def _v4_atoms(qelem: Any) -> tuple[list[dict[str, Any]],
         duration_ms = None
         wff = True
         if atom_time is not None and atom_time != -1:
-            duration_ms = int(round(atom_time * 1000))
+            duration_ms = round(atom_time * 1000)
             wff = True
         elif atom_time == -1:
             wff = False
@@ -901,7 +900,7 @@ class _Importer:
         self._reserve(info.file_size)
         try:
             blob = self.zf.read(info)
-        except Exception:
+        except Exception:  # noqa: BLE001
             blob = b""
         if not blob or len(blob) > _siq.MAX_FILE_BYTES:
             self._volume_reserved -= int(info.file_size)
@@ -1089,7 +1088,7 @@ class _Importer:
 
     # fail-closed flags -> канонические reason codes (§12.3).
     # detail сохраняет исходную семантику (тип/значение) в CompatIssue.
-    _FLAG_REASONS = {
+    _FLAG_REASONS: ClassVar[dict[str, Any]] = {
         "unknown_atom": (C.R_UNSUPPORTED_MEDIA_KIND, "atom_type"),
         "unknown_item_type": (C.R_UNSUPPORTED_MEDIA_KIND, None),
         "unknown_placement": (C.R_UNSUPPORTED_MECHANIC, None),
@@ -1250,7 +1249,7 @@ def _parse_v5_question(qelem: Any) -> dict[str, Any]:
     if script is not None:
         try:
             out["script_xml"] = ET.tostring(script, encoding="unicode")
-        except Exception:
+        except Exception:  # noqa: BLE001
             out["script_xml"] = ""
     return out
 
@@ -1283,7 +1282,7 @@ def _import_open_zip(zf: zipfile.ZipFile,
         raise
 
 
-def _import_body(imp: "_Importer",
+def _import_body(imp: _Importer,
                  zf: zipfile.ZipFile,
                  safe: dict[str, zipfile.ZipInfo], *,
                  digest: str, source_name: str
@@ -1377,7 +1376,7 @@ def _import_body(imp: "_Importer",
     logo_key = None
     logo_ref = _attr(package, "logo")
     if logo_ref:
-        ref = logo_ref[1:] if logo_ref.startswith("@") else logo_ref
+        ref = logo_ref.removeprefix("@")
         hit = imp.index.resolve(ref)
         if hit.archive_path:
             arc = hit.archive_path.replace("\\", "/")
@@ -1388,7 +1387,7 @@ def _import_body(imp: "_Importer",
                 imp._reserve(info.file_size)
                 try:
                     blob = zf.read(info)
-                except Exception:
+                except Exception:  # noqa: BLE001
                     blob = b""
             if not blob and info is not None:
                 imp._volume_reserved -= int(info.file_size)
@@ -1513,7 +1512,7 @@ def _import_body(imp: "_Importer",
         if right and not a_specs_eff:
             try:
                 reveal = C.answer_display_text(answer_spec)
-            except Exception:
+            except Exception:  # noqa: BLE001
                 reveal = ""
             if not reveal:
                 reveal = right[0]

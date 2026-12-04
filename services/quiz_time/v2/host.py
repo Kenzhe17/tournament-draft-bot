@@ -17,9 +17,10 @@ import asyncio
 import logging
 import time
 import uuid
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 
 import discord
 
@@ -36,7 +37,7 @@ def _item_kind_to_ir(kind: Any) -> C.ItemKind:
         return kind
     try:
         return C.ItemKind(str(kind))
-    except Exception:
+    except Exception:  # noqa: BLE001
         return C.ItemKind.IMAGE
 
 
@@ -113,7 +114,7 @@ class _PlanMediaResolver:
         self, plan: C.RenderPlan
     ) -> dict[str, Any]:
         """asset_key -> PreparedMedia для всех media-items плана."""
-        from services.quiz_time.v2.render import PreparedMedia  # noqa: PLC0415
+        from services.quiz_time.v2.render import PreparedMedia
         mapping: dict[str, Any] = {}
         for item in self.items_for_plan(plan):
             if not item.asset_key or item.asset_key in mapping:
@@ -166,7 +167,7 @@ class DiscordPhaseRenderer:
                                            engine.channel_id)
 
     def _context(self, request: Any) -> Any:
-        from services.quiz_time.v2 import render as R  # noqa: PLC0415
+        from services.quiz_time.v2 import render as R
         info = dict(getattr(request, "info", {}) or {})
         plan = request.plan
         return R.RenderContext(
@@ -292,13 +293,13 @@ class QuizTimeV2Host:
 
     def _store_(self) -> Any:
         if self._store is None:
-            from storage.quiz_time_store import quiz_time_store  # noqa: PLC0415
+            from storage.quiz_time_store import quiz_time_store
             self._store = quiz_time_store
         return self._store
 
     def _v2store_(self) -> Any:
         if self._v2store is None:
-            from storage.quiz_time_v2_store import QuizTimeV2Store  # noqa: PLC0415
+            from storage.quiz_time_v2_store import QuizTimeV2Store
             self._v2store = QuizTimeV2Store()
         return self._v2store
 
@@ -315,7 +316,8 @@ class QuizTimeV2Host:
                 if rt.engine is not None:
                     rt.engine.request_stop("cog_unload")
             except Exception:
-                pass
+                logger.debug("qt2 engine request_stop failed",
+                             exc_info=True)
             if rt.task is not None:
                 rt.task.cancel()
         self.runtimes.clear()
@@ -335,8 +337,8 @@ class QuizTimeV2Host:
         Несколько пакетов — единая последовательная сессия,
         pin на каждый (pack_id -> revision_id) immutable.
         """
-        from services.quiz_time.v2 import preflight as PF  # noqa: PLC0415
-        from services.quiz_time.v2 import session as S  # noqa: PLC0415
+        from services.quiz_time.v2 import preflight as PF
+        from services.quiz_time.v2 import session as S
         v2 = self._v2store_()
 
         all_questions: list[C.QuestionIR] = []
@@ -422,7 +424,7 @@ class QuizTimeV2Host:
         prepare ДО ``create_revision`` (manifest уже prepared);
         этот метод — best-effort для уже созданных ревизий.
         """
-        from services.quiz_time.v2 import assets as A  # noqa: PLC0415
+        from services.quiz_time.v2 import assets as A
         v2 = self._v2store_()
         rev = await v2.get_revision(revision_id)
         if rev is None:
@@ -450,8 +452,9 @@ class QuizTimeV2Host:
                 "compositions": len(prepared.compositions or {})}
 
     def _asset_root(self) -> Any:
-        from pathlib import Path  # noqa: PLC0415
-        import config  # noqa: PLC0415
+        from pathlib import Path
+
+        import config
         base = getattr(config, "DATA_DIR", Path("data"))
         return Path(self._asset_store_root or base / "quiz_time_v2")
 
@@ -471,11 +474,11 @@ class QuizTimeV2Host:
         и до побочных эффектов в Discord. Сессия в quiz_time_store
         создаётся с config.pack_ids — V1 watchdog/recovery применимы.
         """
-        from services.quiz_time.v2 import assets as A  # noqa: PLC0415
-        from services.quiz_time.v2 import gate as G  # noqa: PLC0415
-        from services.quiz_time.v2 import render as R  # noqa: PLC0415
-        from services.quiz_time.v2 import session as S  # noqa: PLC0415
-        from services.quiz_time.v2 import restrictions as _res  # noqa: PLC0415
+        from services.quiz_time.v2 import assets as A
+        from services.quiz_time.v2 import gate as G
+        from services.quiz_time.v2 import render as R
+        from services.quiz_time.v2 import restrictions as _res
+        from services.quiz_time.v2 import session as S
 
         store = self._store_()
         topics = [t for t in (topic_filter or []) if t]
