@@ -879,9 +879,18 @@ class ProfileHubView(discord.ui.LayoutView):
             except Exception:
                 logger.debug("profile_hub: ff refresh edit failed",
                              exc_info=True)
-            await interaction.followup.send(
-                "Данные Free Fire обновлены.", ephemeral=True
-            )
+            # Честный статус: полный сбой API / частичный сбой /
+            # durable-ошибка сохранения не маскируются под
+            # «обновлено».
+            if link.get("refresh_failed"):
+                msg = ("Не удалось обновить данные Free Fire "
+                       "(API недоступен) — показан предыдущий кэш.")
+            elif link.get("refresh_partial") or link.get("last_errors"):
+                msg = ("Данные Free Fire обновлены частично — "
+                       "часть запросов к API не удалась.")
+            else:
+                msg = "Данные Free Fire обновлены."
+            await interaction.followup.send(msg, ephemeral=True)
             return True
         return False
 

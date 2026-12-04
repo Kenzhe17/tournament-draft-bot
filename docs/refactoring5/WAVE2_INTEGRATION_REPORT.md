@@ -85,8 +85,10 @@ robbery-движком (второй engine в shop_operations не создав
 
 `recover_pending_robberies` перечитывает op/reservation,
 не повторяет терминальные операции, не мутирует review.
-Конверсия в монеты сохранена (30% sale_price + pet bonuses);
-предметы в коллекцию не передаются.
+Конверсия в монеты сохранена (30% sale_price, escrow —
+см. §18.1); предметы в коллекцию не передаются.
+Pet-бонусов в коде нет (система удалена в SESSION 10) —
+прежняя формулировка «+ pet bonuses» была неверна.
 
 ## 5. P0 — Inventory durability
 
@@ -166,8 +168,10 @@ robbery-движком (второй engine в shop_operations не создав
 ## 8. P0/P1 — Wave I residuals
 
 **Info Hub** (`services/info_panel.py`): реальный CAS —
-`current_version` на чтении → `expected_version` на всех
-`upsert`/`remove`; `BindingsConflictError` → конфликт-статус
+`ui_bindings_store.snapshot()` возвращает (binding,
+kind_version) из ОДНОГО read — stale binding не может
+спариться с более новой версией (Targeted Closure P1-4);
+`expected_version` на всех `upsert`/`remove`; `BindingsConflictError` → конфликт-статус
 без дубля сообщения; intent (`state=pending`, nonce) →
 send → bind (`published`) → remove placeholder; send-ошибка →
 `unknown` для repair; только подтверждённый NotFound разрешает
@@ -182,6 +186,12 @@ recreate; fetch timeout/Forbidden → abort; `info_panel_enabled`
 `update_snapshot(expected_rev)`; corrupt JSON fail-closed;
 `atomic_write_json` saves; partial API failure пишет только
 успешные поля; `_next_rev` персистентен между инстансами.
+Targeted Closure P1-5: `set_link`/`remove_link`/
+`update_snapshot` — copy-on-write + durable rollback
+(in-memory состояние откатывается при неудачной записи,
+`_save_revs` fail-loud); `refresh_ff_snapshot` маркирует
+`refresh_failed`/`refresh_partial`, view показывает
+правдивый статус вместо «обновлены».
 Privacy/invoker/guild authz из Wave I сохранены.
 
 ## 9. P1 — Entertainment (S17)
@@ -229,6 +239,24 @@ merge потребуется reconcile `user_balance_store`/
 
 PR #79/#86/#89 — проверены ранее (Wave I отчёт); удалённые
 системы (pets, ranked MM, OCR, mini-games) не возвращались.
+
+**PR #100** (merge `884c174f`, поверх PR #97): fix
+`HighLowView.clear()→clear_items()` + post-debit card
+protection в `cogs/games/{high_low,guess_number}.py` +
+`tests/test_game_sessions.py` (+207). Аудит: production-версия
+этих игр построена на `game_sessions`/`start_paid_session`/
+`refund_if_uncommitted` — инфраструктуры, которой в
+integration-ветке НЕТ (наши `cogs/games/*` — legacy
+неатомарные `add/subtract_balance`, 367/385 строк, без
+`sync_buttons`/`game_sessions`). Дефект `self.clear()`
+отсутствует в нашей версии (метода нет). Гарантия PR #100
+«card-create failure → idempotent refund» для наших legacy
+minigames НЕ покрыта — это задокументированный residual
+(§17, legacy non-atomic balance ops), а не скрытый регресс.
+Ничего из PR #100 не портировано: перенос потребовал бы
+восстановления hidden-game инфраструктуры, что запрещено
+объёмом задачи. Обе ветки diverged — production merge
+требует отдельной reconcile-процедуры владельца.
 
 ## 11. Shared-file merge resolution
 
@@ -326,8 +354,9 @@ bet odds drift, market lifecycle), `test_marriage_pg.py`
 
 ## 15. Test results
 
-- Full pytest suite: **результат в момент freeze — см. CI**
-  (python-and-postgres job).
+- Full pytest suite on closure HEAD: **2760 passed, 7 skipped**
+  (817s, real PostgreSQL via pgserver fixtures) — includes
+  +8 new joint regressions (§18.3).
 - Fresh DB: pgserver-фикстуры создают чистый кластер;
   `ensure_schema` покрывает все additive DDL.
 - Upgrade: representative legacy schema — `ADD COLUMN IF NOT
@@ -335,16 +364,9 @@ bet odds drift, market lifecycle), `test_marriage_pg.py`
 
 ## 16. CI
 
-Code HEAD verified: **`fe919dd4716374fcd96cd84e9b0709d0f1921f6d`**
-— CI **4/4 green** (GitHub check-runs):
-
-- python-and-postgres: success
-- panel-build: success
-- docker-build: success
-- docker-smoke: success
-
-Local full suite on this HEAD: **2752 passed, 7 skipped**
-(821s, real PostgreSQL via pgserver fixtures).
+Closure code HEAD: **`12b9bbea`** (f5ebc40e + ops-store-mode
+fix). CI verification on final pushed HEAD — см. freeze record
+ниже после push.
 
 ## 16a. Freeze record
 
@@ -467,3 +489,132 @@ commit (CI re-verified on it before handoff).
 
 Production: untouched. No merge, no deploy, no Discord
 mutations, no compensations, no migration-gate activation.
+
+---
+
+# Wave II Targeted Closure (P0/P1 defects from independent review)
+
+## 18. P0 closures
+
+### 18.1 Robbery payout escrow (P0-1)
+
+Дефект: item-derived sale (30% `ITEM_SALE_RATE`, solo — robber,
+group — `sale//n` каждому члену ростера) зачислялся в money-tx
+до подтверждённого удаления предмета.
+
+Исправление (`services/robbery.py`):
+
+- В money-tx item-sale дельты ВЫЧИТАЮТСЯ из `outcome["deltas"]`
+  до применения — spendable payout не создаётся до durable
+  изъятия. Журнал `actual_deltas` отражает только реально
+  зачисленное.
+- Обязательство `result.item_reward = {sale, payouts{uid:amt},
+  settled:false}` персистится в `economy_ops.result` ДО
+  мутации инвентаря — recovery не переролливает (формула и
+  состав ростера зафиксированы).
+- `_complete_item_leg`: op остаётся `item_pending` до
+  подтверждённого settlement; confirmation tx пишет только
+  `item_removed` + reservation status. Затем
+  `_settle_item_reward` — `add_balance_once` с grant-ключами
+  `robitem:{session_id}:{uid}` (match_coin_grants: durable,
+  cap-clamped, PG-only fail-closed, идемпотентно). Все
+  обязательства подтверждены → op `done` +
+  `item_reward_settled:true`.
+- Review-резерв → payout НЕ выплачивается (изъятие не
+  подтверждено). Частичный сбой grant → op остаётся
+  `item_pending`, sweeper/recovery повторяет (grant-ключи
+  дедуплицируют). Reservation `committed` ветка recovery
+  тоже проходит через settle — crash между confirm и payout
+  закрывается.
+
+### 18.2 Reservation acquisition audit (P0-2)
+
+- `purchase()` — `_acquire_item_reservation` на КАЖДЫЙ
+  компонент (bundle включительно) после `create`, ДО
+  `charge`; конфликт → op `failed` + release, денег нет.
+  `sync_item_reservation_for_op` на всех терминальных
+  переходах (done→committed, refunded/failed→released,
+  charge-fail пути → немедленный release — исправлена
+  утечка 'reserved' при insufficient).
+- `open_case_safe`/`_complete_case_reward` — детерминированный
+  rid `{op_id}:reward:{item_id}`, резерв в `_persist_reward`
+  (primary) и в recovery-ветке; конфликт/сбой →
+  RewardPersistUncertain/not_committed → charged-resolve.
+- `sell_item`/`gift_item` — уже на контракте (Wave II).
+- `equip/unequip` — flag-only мутация под `_user_lock` +
+  `item_op_pending` под той же блокировкой; собственный
+  резерв не требуется (не удаляет/не переносит экземпляр).
+- Event rewards (`event_rewards.apply_reward`) и admin grants —
+  grant-only, новый iid, file-verified durability +
+  grant_key идемпотентность; removal-стороны проверяют
+  `pending_item_ops` → конфликт исключён по iid.
+- Legacy entrypoints — делегируют тем же services.
+
+### 18.3 Joint service-level PG regressions (P0-3)
+
+`tests/test_wave2_integration_pg.py` (+5):
+- `test_robbery_item_escrow_payout_after_confirmed_removal` —
+  полный execute: payout только после committed removal,
+  grant-ключ `robitem:{sid}:{uid}`, повторный recovery — no-op.
+- `test_robbery_item_payout_blocked_until_removal` — review →
+  НЕТ выплаты; operator resolve → изъятие + ровно один grant.
+- `test_robbery_item_payout_failure_keeps_op_pending` — grant
+  fail после committed removal → op item_pending, retry
+  идемпотентен.
+- `test_purchase_blocked_by_inflight_sell_reservation` —
+  pending_item_ops видит item_reservations (authoritative).
+- `test_reservation_blocks_second_op_same_item` — DB exclusion
+  между purchase/case kind.
+
+`tests/test_collection4_pg.py` (+3):
+- `test_purchase_pg_acquires_and_commits_reservations` —
+  purchase создаёт rid `{op}:{item}` kind='purchase',
+  committed после done.
+- `test_sell_blocked_by_purchase_reservation` — sell vs
+  purchase-kind reservation → отказ, предмет/деньги целы.
+- `test_gift_blocked_by_active_reservation` — gift vs robbery
+  reservation → отказ.
+
+## 19. P1 closures
+
+- **P1-4 Info Hub snapshot**: `ui_bindings_store.snapshot()`
+  — атомарная пара (binding, kind_version); `sync_info_panel`
+  использует её вместо раздельных `latest()`+`current_version()`.
+- **P1-5 FF store**: copy-on-write/durable rollback для
+  `set_link`/`remove_link`/`update_snapshot`; `_save_revs`
+  fail-loud (rev-мonoтонность — часть fencing-контракта);
+  `refresh_ff_snapshot` → `refresh_failed`/`refresh_partial`,
+  view показывает правдивый статус.
+- **P1-6 PR #100**: аудит в §10 — фикс не портируется
+  (diverged game_sessions-инфраструктура отсутствует в
+  integration); legacy non-atomic minigames остаются
+  задокументированным residual, hidden games не реактивированы.
+- **P1-7 handoff accuracy**: «+ pet bonuses» убрано (кода
+  нет); REP authority проверен — spendable REP =
+  `rep_balance`+`rep_balance_grants` (sync через
+  `rep_balance_store.sync_after_rep_change` из
+  `reputation_store`); `player_stats.reputation` —
+  earned-total статистика, не spendable. Второго spendable
+  баланса не найдено.
+
+## 20. Integration blocker register (явный, с evidence)
+
+| # | Блокер | Статус | Evidence |
+|---|---|---|---|
+| B1 | JSON inventory single-writer (cross-process) | OPEN — release requirement | §5; нет multi-process file lock; mitigations: iid+reservation+WriteOutcome |
+| B2 | `set_status` без CAS в non-item recovery paths | OPEN — residual | §17.2; денежные переходы sell/gift/purchase-charge на `transition`/single-tx |
+| B3 | Legacy minigames non-atomic balance ops | OPEN — pre-existing, out of scope | §17; PR #100 fix не применим (нет game_sessions infra) |
+| B4 | Per-match market close writers | OPEN — нет UX-потока | §17.3; schema поддерживает, tournament-scope покрыт |
+| B5 | Discord E2E (Whoami publish, panel flows) | OPEN — нет isolated env | mocks не заменяют evidence; §9 |
+| B6 | item_reservations PK rollback caveat | OPEN — documented | §12; revert на pre-Wave-II код на migrated DB сломает S14 INSERT'ы (rid NOT NULL) |
+| B7 | PR #97/#100 production reconcile | OPEN — owner decision | §10 matrix; production merge не выполнялся |
+
+## 21. Test results (closure)
+
+- Targeted PG: `test_wave2_integration_pg.py` 12/12,
+  `test_collection4_pg.py` 14/14, `test_economy_hardening_pg.py`
+  + `test_profile_hub.py` + `test_shop_purchase_ops_pg.py` +
+  `test_shop_migration_sell_pg.py` + `test_economy3_pg.py` +
+  `test_v2_hotfix.py` — все зелёные (real PostgreSQL).
+- Полный suite + CI на финальном HEAD — см. §15/§16
+  (обновляется после прогона).

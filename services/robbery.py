@@ -634,6 +634,38 @@ class RobberyEngine:
                     outcome = self._group_outcome(
                         balances, victim_id, roster, steal_item, rng)
 
+                # Escrow: item-derived payout НЕ зачисляется в
+                # money-tx — spendable монеты появляются только
+                # после подтверждённого durable удаления предмета
+                # (_complete_item_leg → _settle_item_reward,
+                # идемпотентные grant-ключи robitem:{sid}:{uid}).
+                # Обязательство фиксируется в result.item_reward
+                # ДО мутации инвентаря — recovery не переролливает.
+                item_reward = None
+                if steal_pair is not None:
+                    sale = int(outcome.get("stolen") or 0)
+                    if kind == "solo":
+                        payouts = (
+                            {roster[0]: sale} if sale > 0 else {})
+                    else:
+                        share = int(outcome.get("share") or 0)
+                        payouts = (
+                            {m: share for m in roster}
+                            if share > 0 else {})
+                    for uid, amt in payouts.items():
+                        outcome["deltas"][uid] = (
+                            outcome["deltas"].get(uid, 0) - amt)
+                        if outcome["deltas"][uid] == 0:
+                            del outcome["deltas"][uid]
+                    item_reward = {
+                        "sale": sale,
+                        "payouts": {
+                            str(uid): amt
+                            for uid, amt in payouts.items()
+                        },
+                        "settled": False,
+                    }
+
                 # Применить денежные изменения; журнал — по
                 # ФАКТИЧЕСКИМ дельтам после cap-клампа.
                 actual_deltas: dict[str, int] = {}
@@ -706,6 +738,7 @@ class RobberyEngine:
                     "item_id": outcome.get("item_id"),
                     "item_name": outcome.get("item_name"),
                     "item_price": outcome.get("item_price"),
+                    "item_reward": item_reward,
                     "success_chance": outcome["success_chance"],
                     "deltas": actual_deltas,
                 }
@@ -836,9 +869,12 @@ class RobberyEngine:
             if not removed:
                 patch["item_review"] = True
 
-            # Confirmation tx: reservation + op status. UPDATE op
-            # только из item_pending — терминальные статусы не
-            # перезаписываются (no repeat of terminal operation).
+            # Confirmation tx: reservation committed/review +
+            # item_removed patch. Op ОСТАЁТСЯ item_pending —
+            # status='done' только после подтверждённого
+            # item_reward settlement (escrow: payout не может
+            # обогнать изъятие). UPDATE только из item_pending —
+            # терминальные статусы не перезаписываются.
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await itemres.set_status(
@@ -852,12 +888,10 @@ class RobberyEngine:
                     await conn.execute(
                         """
                         UPDATE economy_ops
-                        SET status = CASE WHEN $2::boolean
-                                          THEN 'done' ELSE status END,
-                            result = result || $3::jsonb
+                        SET result = result || $2::jsonb
                         WHERE op_id = $1 AND status = 'item_pending'
                         """,
-                        session.session_id, removed,
+                        session.session_id,
                         json.dumps(patch, ensure_ascii=False))
             result.update(patch)
             if not removed:
@@ -867,10 +901,21 @@ class RobberyEngine:
                     "review required",
                     item_id, guild_id, victim_id,
                     session.session_id, iid, write_state)
+                return
+
+        # Item-leg подтверждён (reservation committed) —
+        # escrowed item_reward теперь можно выплатить.
+        # Идемпотентно: grant-ключи robitem:{sid}:{uid} в
+        # match_coin_grants — повторный прогон не дублирует.
+        if not await self._settle_item_reward(session, result):
+            # Выплата не подтверждена — op остаётся item_pending,
+            # recovery/sweeper повторит (reservation уже committed,
+            # удаление не повторяется).
             return
 
-        # reservation уже committed — закрыть op до done, если ещё
-        # item_pending.
+        # Всё подтверждено — закрыть op до done.
+        close_patch = {"item_removed": True,
+                       "item_reward_settled": True}
         async with pool.acquire() as conn:
             async with conn.transaction():
                 await conn.execute(
@@ -881,8 +926,58 @@ class RobberyEngine:
                     WHERE op_id = $1 AND status = 'item_pending'
                     """,
                     session.session_id,
-                    json.dumps(patch, ensure_ascii=False))
-        result.update(patch)
+                    json.dumps(close_patch, ensure_ascii=False))
+        result.update(close_patch)
+
+    async def _settle_item_reward(
+            self, session: RobberySession,
+            result: dict[str, Any]) -> bool:
+        """Выплатить escrowed item_reward ПОСЛЕ подтверждённого
+        изъятия предмета. Идемпотентно по grant-ключам
+        ``robitem:{session_id}:{uid}`` (match_coin_grants —
+        durable, cap-clamped, PG-only fail-closed).
+
+        Возвращает True — все обязательства подтверждены
+        (включая вырожденный случай пустых payouts). False —
+        хотя бы один грант не подтверждён: op остаётся
+        item_pending, повторный вызов безопасен.
+        """
+        reward = (result or {}).get("item_reward") or {}
+        if reward.get("settled"):
+            return True
+        payouts = reward.get("payouts") or {}
+        if not payouts:
+            return True
+        from storage.user_balance_store import (
+            user_balance_store)
+
+        guild_id = session.guild_id
+        all_ok = True
+        for uid_s, amount in payouts.items():
+            try:
+                uid = int(uid_s)
+                amount = int(amount)
+            except (TypeError, ValueError):
+                logger.error(
+                    "robbery item_reward bad payout op=%s: %r=%r",
+                    session.session_id, uid_s, amount)
+                all_ok = False
+                continue
+            if amount <= 0:
+                continue
+            try:
+                await user_balance_store.add_balance_once(
+                    guild_id, uid, amount,
+                    f"robitem:{session.session_id}:{uid}")
+            except Exception:
+                logger.exception(
+                    "robbery item_reward grant failed op=%s "
+                    "user=%s amount=%s",
+                    session.session_id, uid, amount)
+                all_ok = False
+        if all_ok:
+            result["item_reward"] = {**reward, "settled": True}
+        return all_ok
 
     # ---------------------------------------------------------- outcome math
 

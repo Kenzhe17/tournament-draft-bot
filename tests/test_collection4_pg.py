@@ -571,3 +571,111 @@ async def test_gift_pg_duplicate_refund_paths_single_credit(env):
             U1,
         )
     assert total == 100
+
+
+# ------------------------------------------------------------------
+# Wave II closure — unified item_reservations contract
+# ------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_purchase_pg_acquires_and_commits_reservations(env):
+    """purchase() держит durable item_reservations на каждый
+    компонент ДО charge и переводит их в committed после done —
+    тот же enforced contract, что у sell/gift/case/robbery."""
+    import services.shop_purchase_service as svc
+    from storage import item_reservations as itemres
+
+    await _set_balance(env["pool"], 5000, u=U1)
+    async with env["pool"].acquire() as conn:
+        await conn.execute(
+            "INSERT INTO rep_balance (guild_id, user_id, balance)"
+            " VALUES ($1,$2,100) ON CONFLICT (guild_id, user_id)"
+            " DO UPDATE SET balance=100", G, U1)
+    res = await svc.purchase(G, U1, "icon_pg")
+    assert res.ok, res
+    assert _owns(env, U1)
+
+    ops = await purchase_ops_store.recent(guild_id=G, limit=10)
+    pop = [o for o in ops if o["kind"] == "purchase"]
+    assert pop, "purchase op must be recorded"
+    op_id = pop[0]["op_id"]
+    assert pop[0]["status"] == "done"
+
+    async with env["pool"].acquire() as conn:
+        rows = await itemres.get_all(conn, op_id)
+    assert len(rows) == 1
+    r = rows[0]
+    assert r["kind"] == "purchase"
+    assert r["item_id"] == "icon_pg"
+    assert r["status"] == "committed"
+    assert r["rid"] == f"{op_id}:icon_pg"
+
+
+@pytest.mark.asyncio
+async def test_sell_blocked_by_purchase_reservation(env):
+    """In-flight purchase reservation на item_id блокирует sell
+    того же предмета — единый exclusion между grant- и
+    removal-операциями."""
+    from storage import item_reservations as itemres
+
+    await _set_balance(env["pool"], 5000, u=U1)
+    _grant(env, U1)
+
+    # Симулируем зарезервированную покупку того же item_id.
+    async with env["pool"].acquire() as conn:
+        async with conn.transaction():
+            await itemres.reserve(
+                conn, op_id="pop_inflight", guild_id=G,
+                user_id=U1, item_id="icon_pg", kind="purchase",
+                rid="pop_inflight:icon_pg")
+
+    res = await cs.sell_item(G, U1, "icon_pg")
+    assert not res.ok
+    # Предмет на месте, деньги не двигались.
+    assert _owns(env, U1)
+    assert await _balance(env["pool"], u=U1) == 5000
+    # Чистим seeded-резерв: таблица не очищается фикстурой,
+    # активный резерв заблокировал бы icon_pg в следующих тестах.
+    async with env["pool"].acquire() as conn:
+        async with conn.transaction():
+            await itemres.set_status(
+                conn, "pop_inflight", "released")
+
+
+@pytest.mark.asyncio
+async def test_gift_blocked_by_active_reservation(env):
+    """Gift-операция над предметом с активным резервом другой
+    операции отклоняется — removal-стороны делят один
+    exclusion-контракт."""
+    from storage import item_reservations as itemres
+    from models.shop_item import PlayerCosmetic
+
+    # Отдельный item_id: exclusion-index не даст пересечься
+    # с резервами соседних тестов (таблица не чистится фикстурой).
+    item2 = ShopItem(
+        id="icon_pg_g", name="[PG Icon G]", description="",
+        price=1000, cosmetic_type=CosmeticType.ICON,
+        rarity=CosmeticRarity.PREMIUM, value="pg_icon_g",
+        category="icons", is_sellable=True,
+    )
+    env["shop"].add_item(item2)
+    env["inv"].add_cosmetic(PlayerCosmetic(
+        guild_id=G, user_id=U1, item_id="icon_pg_g",
+        equipped=False))
+
+    await _set_balance(env["pool"], 5000, u=U1)
+
+    async with env["pool"].acquire() as conn:
+        async with conn.transaction():
+            await itemres.reserve(
+                conn, op_id="rob_inflight", guild_id=G,
+                user_id=U1, item_id="icon_pg_g", kind="robbery",
+                rid="rob_inflight:item")
+
+    res = await cs.gift_item(G, U1, U2, "icon_pg_g")
+    assert not res.ok
+    assert any(c.item_id == "icon_pg_g"
+               for c in env["inv"].get_player_inventory(G, U1))
+    assert not any(c.item_id == "icon_pg_g"
+                   for c in env["inv"].get_player_inventory(G, U2))
+    assert await _balance(env["pool"], u=U1) == 5000

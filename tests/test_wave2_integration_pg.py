@@ -119,6 +119,7 @@ async def pg_pool(pg_uri):
                 user_id BIGINT NOT NULL,
                 kind TEXT NOT NULL,
                 item_id TEXT,
+                price INTEGER NOT NULL DEFAULT 0,
                 status TEXT NOT NULL DEFAULT 'reserved',
                 payload JSONB NOT NULL DEFAULT '{}'::jsonb,
                 result JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -375,3 +376,316 @@ def test_iid_targeted_removal_preserves_reacquired(
     assert out2 == "not_committed"
     remaining = inv.get_player_inventory(G, A)
     assert [c.iid for c in remaining] == [new_iid]
+
+
+# ---------------------------------------------------------------------------
+# §14.1/8/9 — robbery item escrow: payout только после durable изъятия
+# ---------------------------------------------------------------------------
+
+class _DeterministicRng:
+    """Успех + первый кандидат + средний loot-pct: детерминированный
+    settlement без monkeypatching random-модуля."""
+
+    def random(self):
+        return 0.0
+
+    def uniform(self, a, b):
+        return (a + b) / 2.0
+
+    def randrange(self, n):
+        return 0
+
+    def choice(self, seq):
+        return seq[0]
+
+
+def _rob_item(item_id: str, *, price: int = 1000):
+    from models.shop_item import (
+        CosmeticRarity, CosmeticType, ShopItem)
+    return ShopItem(
+        id=item_id, name=item_id, description="", price=price,
+        cosmetic_type=CosmeticType.ICON,
+        rarity=CosmeticRarity.ELITE, value="x",
+        category="icons", item_type="cosmetic", is_active=True)
+
+
+async def _seed_cash(pool, uid: int, amount: int) -> None:
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id, user_id, balance)"
+            " VALUES ($1,$2,$3) ON CONFLICT (guild_id, user_id)"
+            " DO UPDATE SET balance=$3", G, uid, amount)
+
+
+async def _cash(pool, uid: int) -> int:
+    async with pool.acquire() as conn:
+        return int(await conn.fetchval(
+            "SELECT balance FROM user_balance"
+            " WHERE guild_id=$1 AND user_id=$2", G, uid) or 0)
+
+
+@pytest.mark.asyncio
+async def test_robbery_item_escrow_payout_after_confirmed_removal(
+        pg_pool, monkeypatch):
+    """Полный execute: item-цена кражи — НЕ spendable в money-tx.
+    Robber получает sale только после committed-удаления и
+    committed-резерва; grant-ключ robitem:{sid}:{uid} идемпотентен."""
+    import storage.shop_store as shop_store_mod
+    from models.shop_item import PlayerCosmetic
+    from services.robbery import (
+        recover_pending_robberies, robbery_engine)
+    from storage.shop_store import inventory_store
+    from storage.user_balance_store import (
+        user_balance_store, decay_tracker)
+
+    monkeypatch.setattr(user_balance_store, "_use_db", True)
+    monkeypatch.setattr(
+        decay_tracker, "should_apply_decay", lambda g, u: False)
+    item = _rob_item("escrow_icon_w2", price=1000)
+    monkeypatch.setattr(
+        shop_store_mod.shop_store, "get_item",
+        lambda iid: item if iid == "escrow_icon_w2" else None)
+    inventory_store.add_cosmetic(PlayerCosmetic(
+        guild_id=G, user_id=B, item_id="escrow_icon_w2"))
+    await _seed_cash(pg_pool, A, 5000)
+    await _seed_cash(pg_pool, B, 5000)
+
+    session = robbery_engine.create_solo(G, A, B, "Victim")
+    result = await robbery_engine.execute(
+        session, actor_id=A, rng=_DeterministicRng())
+    assert result.get("ok") is not False
+    sid = session.session_id
+
+    # Изъятие подтверждено: предмета нет, резерв committed,
+    # op done, escrowed payout зачислен ровно один раз.
+    assert all(
+        c.item_id != "escrow_icon_w2"
+        for c in inventory_store.get_player_inventory(G, B))
+    assert await _cash(pg_pool, A) == 5000 + 300  # 30% от 1000
+    assert await _cash(pg_pool, B) == 5000       # жертва не дебетована
+    async with pg_pool.acquire() as conn:
+        res = await item_reservations.get(conn, f"{sid}:item")
+        assert res["status"] == "committed"
+        op = await conn.fetchrow(
+            "SELECT status, result FROM economy_ops WHERE op_id=$1",
+            sid)
+        assert op["status"] == "done"
+        import json as _json
+        stored = _json.loads(op["result"] or "{}")
+        assert stored.get("item_reward_settled") is True
+        grant = await conn.fetchval(
+            "SELECT amount FROM match_coin_grants"
+            " WHERE match_id=$1 AND user_id=$2",
+            f"robitem:{sid}:{A}", A)
+        assert grant == 300
+
+    # Повторный recovery — no-op: done-операция не повторяется,
+    # grant не дублируется.
+    await recover_pending_robberies()
+    assert await _cash(pg_pool, A) == 5300
+
+
+async def _mk_escrow_op(pool, *, item_id, victim, payouts,
+                        sale=300, guild=G, robber=A):
+    """Состояние «money-tx committed, item-leg не завершён»:
+    op item_pending + item_reward obligation + reservation
+    reserved с cosmetic-payload (iid)."""
+    from storage.shop_store import inventory_store as inv
+    op_id = f"robesc:{item_id}"
+    cosmetic_payload = {}
+    for c in inv.get_player_inventory(guild, victim):
+        if c.item_id == item_id:
+            cosmetic_payload = (
+                c.to_dict() if hasattr(c, "to_dict") else {})
+            break
+    assert cosmetic_payload, "victim must own the item"
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await economy_ledger.begin_op(
+                conn, op_id, guild_id=guild, kind="robbery",
+                actor_id=robber,
+                payload={"rob_kind": "solo", "victim_id": victim,
+                         "leader_id": robber, "members": [robber]})
+            await economy_ledger.finish_op(
+                conn, op_id, status="item_pending",
+                result={"ok": True, "item_id": item_id,
+                        "victim_id": victim,
+                        "item_reward": {
+                            "sale": sale, "payouts": payouts,
+                            "settled": False}})
+            await item_reservations.reserve(
+                conn, op_id=f"{op_id}:item", guild_id=guild,
+                user_id=victim, item_id=item_id, kind="robbery",
+                payload={"session_id": op_id,
+                         "cosmetic": cosmetic_payload})
+    return op_id
+
+
+@pytest.mark.asyncio
+async def test_robbery_item_payout_blocked_until_removal(
+        pg_pool, monkeypatch):
+    """Crash-window: изъятие не подтверждено (review) → escrowed
+    payout НЕ зачисляется; после разрешения review recovery
+    завершает изъятие и платит ровно один раз (идемпотентно)."""
+    from models.shop_item import PlayerCosmetic
+    from services.robbery import recover_pending_robberies
+    from storage.shop_store import inventory_store
+    from storage.user_balance_store import (
+        user_balance_store, decay_tracker)
+
+    monkeypatch.setattr(user_balance_store, "_use_db", True)
+    monkeypatch.setattr(
+        decay_tracker, "should_apply_decay", lambda g, u: False)
+    inventory_store.add_cosmetic(PlayerCosmetic(
+        guild_id=G, user_id=B, item_id="escrow_block_w2"))
+    await _seed_cash(pg_pool, A, 5000)
+    op_id = await _mk_escrow_op(
+        pg_pool, item_id="escrow_block_w2", victim=B,
+        payouts={str(A): 300})
+
+    # JSON-мутация падает → review: ни изъятия, ни выплаты.
+    monkeypatch.setattr(
+        inventory_store, "remove_cosmetic",
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("io")))
+    await recover_pending_robberies()
+    assert await _cash(pg_pool, A) == 5000
+    async with pg_pool.acquire() as conn:
+        res = await item_reservations.get(conn, f"{op_id}:item")
+        assert res["status"] == "review"
+        op = await conn.fetchrow(
+            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+        assert op["status"] == "item_pending"
+
+    # Оператор разрешил review, сбой устранён — recovery
+    # подтверждает изъятие и выплачивает escrow один раз.
+    monkeypatch.undo()
+    async with pg_pool.acquire() as conn:
+        async with conn.transaction():
+            await item_reservations.set_status(
+                conn, f"{op_id}:item", "reserved",
+                payload={"review_resolved": "operator"})
+    await recover_pending_robberies()
+    assert await _cash(pg_pool, A) == 5300
+    async with pg_pool.acquire() as conn:
+        op = await conn.fetchrow(
+            "SELECT status, result FROM economy_ops WHERE op_id=$1",
+            op_id)
+        assert op["status"] == "done"
+        import json as _json
+        assert (_json.loads(op["result"] or "{}")
+                .get("item_reward_settled") is True)
+
+    # Повторный прогон — grant не дублируется.
+    await recover_pending_robberies()
+    assert await _cash(pg_pool, A) == 5300
+
+
+@pytest.mark.asyncio
+async def test_robbery_item_payout_failure_keeps_op_pending(
+        pg_pool, monkeypatch):
+    """Изъятие committed, но grant не подтверждён (PG-флап) →
+    op остаётся item_pending (обязательство сохранено),
+    reservation committed; retry доводит payout до done."""
+    from models.shop_item import PlayerCosmetic
+    from services.robbery import recover_pending_robberies
+    from storage.shop_store import inventory_store
+    from storage.user_balance_store import (
+        user_balance_store, decay_tracker)
+
+    monkeypatch.setattr(user_balance_store, "_use_db", True)
+    monkeypatch.setattr(
+        decay_tracker, "should_apply_decay", lambda g, u: False)
+    inventory_store.add_cosmetic(PlayerCosmetic(
+        guild_id=G, user_id=B, item_id="escrow_retry_w2"))
+    await _seed_cash(pg_pool, A, 5000)
+    op_id = await _mk_escrow_op(
+        pg_pool, item_id="escrow_retry_w2", victim=B,
+        payouts={str(A): 300})
+
+    calls = {"n": 0}
+    real_add = user_balance_store.add_balance_once
+
+    async def _flaky(g, u, amount, key):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("pg flap")
+        return await real_add(g, u, amount, key)
+
+    monkeypatch.setattr(
+        user_balance_store, "add_balance_once", _flaky)
+    await recover_pending_robberies()
+
+    # Изъятие подтверждено, но op НЕ закрыт — payout pending.
+    assert all(
+        c.item_id != "escrow_retry_w2"
+        for c in inventory_store.get_player_inventory(G, B))
+    assert await _cash(pg_pool, A) == 5000
+    async with pg_pool.acquire() as conn:
+        res = await item_reservations.get(conn, f"{op_id}:item")
+        assert res["status"] == "committed"
+        op = await conn.fetchrow(
+            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+        assert op["status"] == "item_pending"
+
+    # Retry: grant-ключ мог быть записан частично —
+    # add_balance_once идемпотентен, повтор безопасен.
+    monkeypatch.setattr(
+        user_balance_store, "add_balance_once", real_add)
+    await recover_pending_robberies()
+    assert await _cash(pg_pool, A) == 5300
+    async with pg_pool.acquire() as conn:
+        op = await conn.fetchrow(
+            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+        assert op["status"] == "done"
+
+
+# ---------------------------------------------------------------------------
+# §14.4 — purchase vs reservation: единый enforced contract
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_purchase_blocked_by_inflight_sell_reservation(pg_pool):
+    """Активный резерв sell-операции на item_id блокирует purchase
+    на том же предмете — pending_item_ops видит item_reservations
+    (authoritative), не только shop_operations."""
+    from services.collection_service import pending_item_ops
+
+    # In-flight sell op + активный резерв (как её acquire).
+    async with pg_pool.acquire() as conn:
+        async with conn.transaction():
+            await _mk_op(conn, "sell_inflight", kind="sell",
+                         user_id=A, item_id="icon_x")
+            await conn.execute(
+                "UPDATE shop_operations SET status='charged'"
+                " WHERE op_id='sell_inflight'")
+            await item_reservations.reserve(
+                conn, op_id="sell_inflight", guild_id=G,
+                user_id=A, item_id="icon_x", kind="sell")
+
+    conflicts = await pending_item_ops(
+        G, {A}, {"icon_x"}, ops_store=None)
+    assert conflicts
+
+
+@pytest.mark.asyncio
+async def test_reservation_blocks_second_op_same_item(pg_pool):
+    """Два конкурентных reserve на один (guild,user,item_id):
+    второй отклоняется DB exclusion — «одна enforced
+    reservation/locking contract» для любых kind."""
+    async with pg_pool.acquire() as conn:
+        async with conn.transaction():
+            await _mk_op(conn, "op_p1", kind="purchase")
+            await item_reservations.reserve(
+                conn, op_id="op_p1", guild_id=G, user_id=B,
+                item_id="icon_dup", kind="purchase",
+                rid="op_p1:icon_dup")
+    with pytest.raises(Exception):  # noqa: BLE001 — UniqueViolation
+        async with pg_pool.acquire() as conn:
+            async with conn.transaction():
+                await _mk_op(conn, "op_p2", kind="case")
+                await item_reservations.reserve(
+                    conn, op_id="op_p2", guild_id=G, user_id=B,
+                    item_id="icon_dup", kind="case",
+                    rid="op_p2:reward:icon_dup")
+
+
