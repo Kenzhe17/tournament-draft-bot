@@ -380,7 +380,11 @@ async def settle(request: web.Request) -> web.Response:
                     before = int(before_row["balance"])
                     # Winnings are clamped at MAX_BALANCE; the clamped remainder
                     # is ledgered as payout_overflow — reported, never destroyed.
-                    after = min(before + payout["amount"], _max_balance())
+                    # Headroom-clamp: a balance already above the cap
+                    # (cap-exempt) must never be reduced by a positive payout.
+                    after = before + min(
+                        payout["amount"],
+                        max(0, _max_balance() - before))
                     await conn.execute(
                         "UPDATE user_balance SET balance = $3 WHERE guild_id = $1 AND user_id = $2",
                         guild_id, payout["user_id"], after,

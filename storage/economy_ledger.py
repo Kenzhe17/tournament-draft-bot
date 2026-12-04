@@ -278,7 +278,9 @@ async def record(
     exists = await conn.fetchval(
         "SELECT to_regclass('economy_ledger') IS NOT NULL")
     if not exists:
-        await conn.execute(_DDL)
+        # Full schema incl. append-only guards — a bare CREATE TABLE
+        # here would leave an unprotected ledger behind.
+        await ensure_schema(conn)
     if account not in ACCOUNTS:
         raise ValueError(f"unknown account {account!r}")
     if op_type not in OP_TYPES:
@@ -353,7 +355,7 @@ async def reserve_op(
     exists = await conn.fetchval(
         "SELECT to_regclass('economy_ops') IS NOT NULL")
     if not exists:
-        await conn.execute(_OPS_DDL)
+        await ensure_schema(conn)
     fp = json.loads(json.dumps(fingerprint, default=list))
     ins = await conn.fetchrow(
         """
@@ -472,7 +474,7 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
     # the snapshot's read tx beyond this one-time guard).
     if not await conn.fetchval(
             "SELECT to_regclass('economy_cutover_epochs') IS NOT NULL"):
-        await conn.execute(_EPOCHS_DDL)
+        await ensure_schema(conn)
     # Immutable baseline epoch for this scope (NULL guild = global).
     base = await conn.fetchrow(
         "SELECT epoch_id FROM economy_cutover_epochs"
@@ -498,34 +500,75 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
     }
     deferred: list[str] = []
 
-    async def _chain_reconciles(g, u, account, current: int) -> bool:
-        """True iff the account's journaled (non-opening) entries
-        form a continuous balance chain that ends exactly at
-        `current`. A supplemental opening is only honest when every
-        post-cutover movement is journaled — otherwise the opening
-        would launder unjournaled deltas into the baseline."""
+    # Scope overlap guard: a baseline watermark covers its own scope
+    # AND every guild scope under the global (NULL) baseline. A
+    # per-guild run must therefore verify accounts whenever a global
+    # baseline exists, and a global run must verify accounts in every
+    # guild that already has its own baseline — otherwise a second
+    # scope could mint unverified openings and launder unjournaled
+    # deltas past the first baseline.
+    baseline_scopes = await conn.fetch(
+        "SELECT guild_id FROM economy_cutover_epochs WHERE is_baseline")
+    global_baseline = any(r["guild_id"] is None for r in baseline_scopes)
+    guild_baselines = {
+        int(r["guild_id"]) for r in baseline_scopes
+        if r["guild_id"] is not None}
+
+    async def _supplemental_allowed(g, u, account, current: int) -> bool:
+        """True iff a supplemental opening for this account is honest.
+
+        Two independent proofs required:
+        1. TRUSTED ORIGIN — the earliest journaled entry must be a
+           provable account creation: wallet ``mint`` (0->100) or bank
+           zero-baseline ``opening`` (0->0). A continuous chain that
+           merely STARTS at an arbitrary balance_before proves nothing
+           about where that balance came from.
+        2. CHAIN RECONCILIATION — the journaled non-opening entries
+           must form a continuous chain ending exactly at `current`,
+           so no post-creation movement is missing.
+        """
         rows = await conn.fetch(
-            "SELECT balance_before, balance_after FROM economy_ledger"
+            "SELECT balance_before, balance_after, op_type"
+            " FROM economy_ledger"
             " WHERE guild_id=$1 AND user_id=$2 AND account=$3"
-            " AND op_type <> 'opening' ORDER BY entry_id",
+            " ORDER BY entry_id",
             g, u, account)
         if not rows:
-            # No journaled history: only a zero balance is provable.
+            # No journaled history at all: only a zero balance is
+            # provable (an opening 0->0 cannot launder anything).
             return current == 0
-        run = int(rows[0]["balance_before"])
-        for r in rows:
+        first = rows[0]
+        fb, fa = int(first["balance_before"]), int(first["balance_after"])
+        if account == "wallet":
+            origin_ok = (
+                first["op_type"] == "mint" and fb == 0)
+        else:  # bank
+            origin_ok = (
+                first["op_type"] == "opening" and fb == 0 and fa == 0)
+        if not origin_ok:
+            return False
+        chain = [r for r in rows if r["op_type"] != "opening"]
+        if not chain:
+            # Only opening markers (e.g. bank zero-baseline): the
+            # account balance must equal the marker's balance_after.
+            return current == fa
+        run = int(chain[0]["balance_before"])
+        for r in chain:
             if int(r["balance_before"]) != run:
                 return False
             run = int(r["balance_after"])
         return run == current
 
+    async def _needs_verification(g) -> bool:
+        return global_baseline or g in guild_baselines
+
     async def _maybe_open(g, u, account, bal: int) -> bool:
-        # Verification applies ONLY to supplemental openings (a
-        # baseline already exists). On the baseline run itself there
-        # is no post-cutover history to hide — openings ARE the
-        # watermark.
-        if baseline_id is not None \
-                and not await _chain_reconciles(g, u, account, bal):
+        # Verification applies whenever a baseline watermark covers
+        # this account's scope — including cross-scope coverage (a
+        # global baseline makes every guild run supplemental; a guild
+        # baseline makes a later global run verify that guild).
+        if await _needs_verification(g) \
+                and not await _supplemental_allowed(g, u, account, bal):
             deferred.append(f"{g}:{u}:{account}")
             return False
         await record(
@@ -646,6 +689,7 @@ async def _reconcile_account(
       (integrity discrepancy, distinct from a coverage gap).
     """
     out = _empty_account_report()
+    _excl = ",".join(str(g) for g in _REPORT_EXCLUDED_GUILDS)
     bargs = [guild_id] if guild_id is not None else []
 
     eargs: list = [account]
@@ -659,7 +703,7 @@ async def _reconcile_account(
                balance_after, op_type, operation_id
         FROM economy_ledger
         WHERE account=$1 {egw}
-          AND guild_id NOT IN (999999999)
+          AND guild_id NOT IN ({_excl})
         ORDER BY guild_id, user_id, entry_id
         """,
         *eargs,
@@ -671,7 +715,7 @@ async def _reconcile_account(
 
     cur_rows = await conn.fetch(
         f"SELECT guild_id, user_id, {bal_col} AS balance"
-        f" FROM {table} WHERE guild_id NOT IN (999999999)"
+        f" FROM {table} WHERE guild_id NOT IN ({_excl})"
         + (" AND guild_id=$1" if guild_id is not None else ""),
         *bargs,
     )
@@ -777,12 +821,13 @@ async def _reconciliation(conn, *, guild_id: Optional[int] = None) -> dict:
 
 async def coverage(conn) -> dict:
     """Aggregate counts/sums per op_type — mint/burn visibility."""
+    _excl = ",".join(str(g) for g in _REPORT_EXCLUDED_GUILDS)
     rows = await conn.fetch(
-        """
+        f"""
         SELECT op_type, account, COUNT(*) AS entries,
                SUM(amount) AS net_amount
         FROM economy_ledger
-        WHERE guild_id NOT IN (999999999)
+        WHERE guild_id NOT IN ({_excl})
         GROUP BY op_type, account
         ORDER BY op_type, account
         """

@@ -691,7 +691,11 @@ class BetStore:
                                 " FOR UPDATE",
                                 bet.guild_id, bet.user_id)
                             before = int(row["balance"])
-                            after = min(before + payout, MAX_BALANCE)
+                            # Cap по headroom: баланс выше MAX_BALANCE
+                            # (cap-exempt) не должен уменьшаться —
+                            # credited = min(payout, max(0, cap-before)).
+                            after = before + min(
+                                payout, max(0, MAX_BALANCE - before))
                             await conn.execute(
                                 "UPDATE user_balance SET balance=$3"
                                 " WHERE guild_id=$1 AND user_id=$2",

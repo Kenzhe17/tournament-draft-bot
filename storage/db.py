@@ -1,5 +1,6 @@
 """Database connection and utilities."""
 
+import asyncio
 import logging
 import os
 
@@ -9,6 +10,7 @@ from config import DATABASE_URL
 logger = logging.getLogger(__name__)
 
 _pool: asyncpg.Pool | None = None
+_pool_init_lock = asyncio.Lock()
 
 
 def _env_int(name: str, default: int) -> int:
@@ -35,13 +37,19 @@ async def get_pool() -> asyncpg.Pool:
       новых соединений.
     """
     global _pool
-    if _pool is None:
+    if _pool is not None:
+        return _pool
+    async with _pool_init_lock:
+        # Re-check under the lock: a concurrent caller may have
+        # completed initialization while we waited.
+        if _pool is not None:
+            return _pool
         if not DATABASE_URL:
             # Без DATABASE_URL asyncpg ушёл бы на localhost с
             # пользователем ОС — отказываем сразу, без сетевых
             # попыток. Вызывающий код ловит Exception как раньше.
             raise RuntimeError("DATABASE_URL is not configured")
-        _pool = await asyncpg.create_pool(
+        pool = await asyncpg.create_pool(
             DATABASE_URL,
             min_size=_env_int("PG_POOL_MIN", 2),
             max_size=_env_int("PG_POOL_MAX", 10),
@@ -51,27 +59,35 @@ async def get_pool() -> asyncpg.Pool:
             ),
             timeout=_env_int("PG_CONNECT_TIMEOUT", 10),
         )
+        try:
+            # Startup migration: economy ledger schema + append-only
+            # guards. Runs BEFORE the pool is published — callers can
+            # never observe a pool whose ledger is unprotected.
+            # Failure closes the half-built pool and fails closed:
+            # the bot must not run with an unjournaled balance layer.
+            async with pool.acquire() as _c:
+                from storage import economy_ledger as _el
+                await _el.ensure_schema(_c)
+        except Exception:
+            await pool.close()
+            raise
+        _pool = pool
         logger.info(
             "PostgreSQL pool: min=%s max=%s command_timeout=%ss",
             _env_int("PG_POOL_MIN", 2),
             _env_int("PG_POOL_MAX", 10),
             _env_int("PG_COMMAND_TIMEOUT", 30),
         )
-        # Startup migration: economy ledger table + append-only
-        # guard. Idempotent; failure here fails pool init — the bot
-        # must not run with an unjournaled balance layer.
-        async with _pool.acquire() as _c:
-            from storage import economy_ledger as _el
-            await _el.ensure_schema(_c)
     return _pool
 
 
 async def close_pool() -> None:
     """Close database connection pool."""
     global _pool
-    if _pool:
-        await _pool.close()
-        _pool = None
+    async with _pool_init_lock:
+        if _pool:
+            await _pool.close()
+            _pool = None
 
 
 async def init_db() -> None:

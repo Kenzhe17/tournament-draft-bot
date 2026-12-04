@@ -754,3 +754,102 @@ async def test_supplemental_opening_blocked_on_chain_break(pg_pool):
             " WHERE guild_id=$1 AND user_id=$2", G, 8003)
         counts = await el.snapshot_opening_balances(conn, guild_id=G)
     assert f"{G}:8003:wallet" in counts["deferred"]
+
+
+@pytest.mark.asyncio
+async def test_supplemental_opening_requires_trusted_origin(pg_pool):
+    """P0: unjournaled account creation (50,000) + journaled +100 must
+    NOT be legitimated by a supplemental opening. A continuous chain
+    starting at an arbitrary balance_before proves no origin."""
+    # Baseline epoch first (empty scope).
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    # Unjournaled creation: direct balance row, no mint entry.
+    await _seed(pg_pool, 8001, 50000)
+    # Journaled credit +100 -> first entry before=50000, after=50100.
+    await user_balance_store.add_balance(G, 8001, 100)
+    async with pg_pool.acquire() as conn:
+        c = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert c["wallet"] == 0
+    assert f"{G}:8001:wallet" in c["deferred"]
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE op_type='opening' AND user_id=8001")
+    assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_supplemental_opening_with_mint_origin(pg_pool):
+    """Control: account created through _ensure_row (mint 0->100) has
+    provable origin — supplemental opening is allowed."""
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    await user_balance_store.get_balance(G, 8002)  # mint 0->100
+    await user_balance_store.add_balance(G, 8002, 50)
+    async with pg_pool.acquire() as conn:
+        c = await el.snapshot_opening_balances(conn, guild_id=G)
+    assert c["wallet"] == 1
+    assert f"{G}:8002:wallet" not in c["deferred"]
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE op_type='opening' AND user_id=8002")
+    assert n == 1
+
+
+@pytest.mark.asyncio
+async def test_scope_overlap_cannot_bypass_baseline(pg_pool):
+    """P0: a guild baseline must not be bypassed by a later GLOBAL
+    snapshot — per-account verification follows baseline coverage,
+    not the run's own scope."""
+    # Guild-scoped baseline for G.
+    await _seed(pg_pool, U, 100)
+    async with pg_pool.acquire() as conn:
+        await el.snapshot_opening_balances(conn, guild_id=G)
+    # Untrusted account in G: unjournaled 50k + journaled +100.
+    await _seed(pg_pool, 8003, 50000)
+    await user_balance_store.add_balance(G, 8003, 100)
+    # Global snapshot (guild_id=None) — G accounts are still covered
+    # by the guild baseline, so verification must apply.
+    async with pg_pool.acquire() as conn:
+        c = await el.snapshot_opening_balances(conn)
+    assert f"{G}:8003:wallet" in c["deferred"]
+    async with pg_pool.acquire() as conn:
+        n = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE op_type='opening' AND user_id=8003")
+    assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_get_pool_serialized_fail_closed(pg_pool, monkeypatch):
+    """P0: get_pool must serialize concurrent init, never publish a
+    pool before ensure_schema succeeds, and close/reset on failure."""
+    import asyncio
+    import storage.db as dbmod
+    from storage import economy_ledger as el
+
+    # Concurrent first calls return the SAME fully-initialized pool.
+    dbmod._pool = None
+    pools = await asyncio.gather(dbmod.get_pool(), dbmod.get_pool(),
+                                 dbmod.get_pool())
+    assert pools[0] is pools[1] is pools[2] is dbmod._pool
+
+    # Schema failure -> exception, no published pool, pool closed.
+    orig = el.ensure_schema
+    async def _boom(conn=None):
+        raise RuntimeError("schema init failed")
+    monkeypatch.setattr(el, "ensure_schema", _boom)
+    dbmod._pool = None
+    try:
+        with pytest.raises(RuntimeError, match="schema init failed"):
+            await dbmod.get_pool()
+        assert dbmod._pool is None
+        # Retry after fixing schema succeeds and publishes a pool.
+        monkeypatch.setattr(el, "ensure_schema", orig)
+        p3 = await dbmod.get_pool()
+        assert p3 is dbmod._pool
+    finally:
+        await dbmod.close_pool()
+        dbmod._pool = pg_pool  # restore fixture pool for other tests

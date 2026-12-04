@@ -25,7 +25,7 @@ with whichever PR merges second; rebase required).
 | 9 | Shop purchase / sell / rep | `/shop`, `/sell`, rep ops | `shop_purchase_ops_store.charge` debit; refunds via `add_balance_once` | shop_operations status machine; econ op `shopcharge:{op_id}`; refunds `matchgrant:`-style stable keys | adjust (purchase) / grant (refunds) | ✅ 2.5 |
 | 10 | Tournament / BR / event rewards | tournament finalize, BR, spontaneous events | `cogs/tournament.py`, `services/event_rewards.py`, `drop_reward_store`, `case_store` | all route through journaled store methods; idempotent grants via `add_balance_once` (`matchgrant:`/event keys) | grant/mint/adjust | ✅ 2.6 |
 | 11 | Daily rewards / decay / admin adjust | `/daily`, decay in store, `/admin` finance | decay `_apply_decay`; `admin_adjust` (`adminadj:{op_id}` + actor/reason); daily via `add_balance` | journaled in store layer; admin ops carry stable op_id + actor | decay/adjust/grant | ✅ 2.7 |
-| 12 | Legacy in-memory minigames (coin_flip, dice_roll, roulette, mathquiz) | `/games` group | `cogs/games/{coin_flip,dice_roll,roulette,math_quiz}.py`; `storage/minigame_store.py` | in-memory only — restart burns bet; `minigame_store` create/join/payout unreachable (negative add_balance rejected; only admin game-list reads it) | n/a — documented gap, retire candidate | ⚠️ 2.8 documented |
+| 12 | Legacy in-memory minigames (coin_flip, dice_roll, roulette, mathquiz) | `/games` group cogs — REACHABLE, gated by `feature.minigames_enabled` | `cogs/games/{coin_flip,dice_roll,roulette,math_quiz}.py` direct `add_balance`/`subtract_balance` | ** journaling ✅ / lifecycle ❌ ** — every balance mutation journals via store layer (op_type `adjust`, fresh uuid op_ids — no business idempotency); game state is in-memory only, restart loses in-flight games and already-debited bets are not refunded (pre-existing behavior). `views/{coin_flip,dice_roll,guess_color}_view.py` + `storage/minigame_store.py` create/join/payout confirmed DEAD CODE (views not imported; `add_balance` rejects negative bets anyway) — only `get_available_games` catalog read is live | adjust (store-level) | ⚠️ 2.8 documented — journaling covered, durable lifecycle is a known gap |
 | 13 | Misc coin paths | coin_drop, mm_pool, cashcup, ultimatum, pet | all callers → journaled store methods (`add_balance`/`subtract_balance`/`add_balance_once`/`transfer_balance`); nickname refunds `nickref:{op}`; pet feed via subtract/add_balance | store-layer journaling covers all | adjust/grant/transfer | ✅ 2.9 |
 
 ## Phase-2 PR sequence (each = separate draft PR)
@@ -85,10 +85,9 @@ Cutover is a per-guild, one-time, owner-approved operation — NEVER
 automatic and NEVER before the coverage gate above is green.
 
 1. **Pre-conditions**
-   - All matrix rows ✅ (only row 12 remains a documented gap:
-     legacy in-memory minigames write no balances — restart already
-     burns bets; `storage/minigame_store.py` create/join/payout is
-     unreachable dead code).
+   - All matrix rows ✅ (row 12 is journaled at store level; its
+     durable game lifecycle remains a documented gap — in-memory
+     sessions, restart burns in-flight bets, pre-existing behavior).
    - Integration SHA `b891b858+` deployed to a staging-equivalent
      environment; full suite + real-PG suite green on that SHA.
    - `reconciliation()` on production read replica shows only
@@ -98,10 +97,14 @@ automatic and NEVER before the coverage gate above is green.
      yet run).
    - Run `snapshot_opening_balances(conn, guild_id=<gid>)` —
      REPEATABLE READ, bounded retry, baseline epoch + openings in
-     one tx. Supplemental openings are written ONLY for accounts
-     whose journaled chain provably reconstructs the current
-     balance; unreconciled accounts land in `deferred` — resolve
-     them BEFORE proceeding (they indicate uninstrumented writers).
+     one tx. Supplemental openings require BOTH a provable account
+     origin (wallet `mint` 0->100 or bank zero-baseline `opening`
+     0->0 as the earliest journaled entry) AND a journaled chain
+     that reconstructs the current balance; verification follows
+     baseline coverage across scopes (a global baseline makes every
+     guild run supplemental). Untrusted accounts land in `deferred`
+     — resolve them BEFORE proceeding (they indicate unjournaled
+     account creation or uninstrumented writers).
    - Re-run `reconciliation()` — require zero `discrepancies`,
      zero `sequence_breaks`, empty `coverage_gaps` for touched
      accounts.

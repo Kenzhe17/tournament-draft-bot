@@ -211,3 +211,42 @@ async def test_overflow_pending_then_claim_journals(bridge_env,
     # hold -100 + settle +150 + claim +50 = +100; bal = cap-50+100
     assert s == bal - (cap - 50)
     assert bal == cap + 50
+
+
+@pytest.mark.asyncio
+async def test_settle_never_reduces_balance_at_or_above_cap(bridge_env):
+    """Credit conservation: a positive payout must never reduce an
+    existing wallet balance. At/above MAX_BALANCE the credited amount
+    is 0 and the full nominal payout becomes pending overflow."""
+    bridge, pool = bridge_env
+    from storage.user_balance_store import _max_balance
+    cap = _max_balance()
+
+    # At cap: after the 100 hold U1 sits exactly at cap -> 0 credited.
+    await _fund(pool, U1, cap + 100)
+    await _fund(pool, U2, 1000)
+    op_at = "arc-op-atcap"
+    await bridge.escrow(Req({"op_id": op_at, "stakes": _stakes()}, _q()))
+    r = await bridge.settle(Req(
+        {"op_id": op_at,
+         "payouts": [{"user_id": str(U1), "amount": 200}]}, _q()))
+    assert r.status == 200
+    assert await _bal(pool, U1) == cap  # unchanged by payout
+    assert await _econ(pool, f"arcade:{op_at}:payout:") == []
+    async with pool.acquire() as conn:
+        pend = await conn.fetchval(
+            "SELECT amount FROM arcade_pending_credit"
+            " WHERE op_id=$1 AND user_id=$2", op_at, U1)
+    assert pend == 200
+
+    # Above cap (cap-exempt): same guarantee.
+    await _fund(pool, U1, cap + 5000)
+    op_over = "arc-op-overcap"
+    await bridge.escrow(Req({"op_id": op_over, "stakes": _stakes()}, _q()))
+    r = await bridge.settle(Req(
+        {"op_id": op_over,
+         "payouts": [{"user_id": str(U1), "amount": 200}]}, _q()))
+    assert r.status == 200
+    # hold -100 then payout +0 -> balance = cap + 4900, never reduced.
+    assert await _bal(pool, U1) == cap + 4900
+    assert await _econ(pool, f"arcade:{op_over}:payout:") == []
