@@ -10,6 +10,7 @@ __pycache__
 logs
 scripts/*
 !scripts/ffmpeg_smoke.py
+!scripts/quiz_time_v2_prepare_migrate.py
 README.md
 DEPLOY.md
 data/tournaments.json
