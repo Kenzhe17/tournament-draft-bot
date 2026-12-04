@@ -38,12 +38,15 @@ QUIZ_TIME_COMPATIBILITY, SESSION21_HANDOFF).
 
 ## 3. Test evidence (reproducible)
 
-- Full suite on `315fb052`: **2851 passed, 7 skipped**
-  (`python -m pytest tests -x -q`; 2844 baseline on
-  `41b5e77a` + 7 new `test_panel_publish.py` on `315fb052`,
-  all green locally).
-- Targeted: squad hub PG 37/37; admin/info/repair/ultimatum/
-  bindings subset 404 + 119 green.
+- Full suite on `bfb26a6b`+docs: **2871 passed, 8 skipped**
+  (`python -m pytest tests/ -x -q`; 813s). Delta vs `315fb052`:
+  +9 `test_panel_publish.py` scenarios, +6 `test_message_repair.py`,
+  +5 `test_hidden_games_unreachable.py`; +1 skip =
+  `test_economy_bridge_pg.py` cap test (requires CI
+  `TEST_DATABASE_URL`, runs in CI postgres job).
+- Targeted: squad hub PG 37/37 (real PG via pgserver); economy
+  PG suites 82/82; admin hub 21/21; panel_publish 16/16;
+  message_repair 6/6.
 - CI: workflow_dispatch run
   https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47353290639
   on `41b5e77a` — **4/4 jobs success**; re-dispatched on
