@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, loginUrl, logoutUrl } from "./api";
 import {
   NAV_GROUPS, UNSUPPORTED, isSectionAllowed, parseHash,
-  visibleGroups, type Me,
+  setPanelMe, visibleGroups, type Me,
 } from "./nav";
 import { t } from "./i18n/ru";
 import {
@@ -51,7 +51,8 @@ export default function App() {
   const { section } = route;
 
   useEffect(() => {
-    api.me().then(setMe).catch(() => setMe(null))
+    api.me().then(m => { setPanelMe(m); setMe(m); })
+      .catch(() => { setPanelMe(null); setMe(null); })
       .finally(() => setAuthChecked(true));
   }, []);
 

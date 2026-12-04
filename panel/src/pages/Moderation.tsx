@@ -19,7 +19,7 @@ export default function Moderation() {
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [revokeTarget, setRevokeTarget] = useState<number | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
 
   const load = useCallback(() => {
     adminApi.vacActive().then(r => setActive(r.items)).catch(e => setErr(String(e)));
@@ -40,19 +40,19 @@ export default function Moderation() {
   };
 
   const issue = () => {
-    const user_id = parseInt(form.user_id, 10);
-    if (!user_id || !form.duration) { setErr("Укажите user_id и срок"); return; }
+    const user_id = form.user_id.trim();
+    if (!/^\d{15,25}$/.test(user_id) || !form.duration) { setErr("Укажите user_id и срок"); return; }
     act("vac.issue", { user_id, duration: form.duration, reason: form.reason },
       `VAC выдан пользователю — бот применит блокировку`);
   };
 
-  const revoke = (user_id: number) => {
+  const revoke = (user_id: string) => {
     act("vac.revoke", { user_id }, `Запрос на снятие VAC отправлен боту`);
   };
 
   const searchHistory = () => {
-    const id = parseInt(uid, 10);
-    adminApi.vacHistory(id || undefined).then(r => setHistory(r.items))
+    const id = uid.trim();
+    adminApi.vacHistory(/^\d{15,25}$/.test(id) ? id : undefined).then(r => setHistory(r.items))
       .catch(e => setErr(String(e)));
   };
 
@@ -95,7 +95,7 @@ export default function Moderation() {
                 { key: "reason", label: "Причина", render: v => <span className="cc-muted cc-small">{String(v.reason ?? "")}</span> },
                 { key: "act", label: "", render: v => (
                   <button className="btn secondary" style={{ padding: "3px 9px", fontSize: 12 }}
-                    disabled={busy} onClick={() => setRevokeTarget(Number(v.user_id))}>Снять</button>) },
+                    disabled={busy} onClick={() => setRevokeTarget(String(v.user_id))}>Снять</button>) },
               ]} />
           </SectionCard>
           <SectionCard title="История VAC"

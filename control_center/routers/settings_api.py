@@ -20,6 +20,7 @@ from control_center.auth import (
     verify_csrf,
 )
 from services import settings_registry as registry
+from control_center.serial import ser_ids
 from storage import admin_config_store as store
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -106,7 +107,7 @@ async def list_values(
             "updated_at": row["updated_at"] if row else None,
             "updated_by": row["updated_by"] if row else None,
         })
-    return {"guild_id": gid, "values": out}
+    return ser_ids({"guild_id": gid, "values": out})
 
 
 @router.get("/{key}")
@@ -176,12 +177,12 @@ async def set_setting(
                 "current_version": exc.current_version,
             },
         ) from exc
-    return {
+    return ser_ids({
         "key": key,
         "guild_id": gid,
         "value": row["value"],
         "version": row["version"],
-    }
+    })
 
 
 @router.get("/{key}/history")
@@ -199,7 +200,7 @@ async def setting_history(
     rows = await store.get_history(
         gid, key, limit=limit, before_version=before_version
     )
-    return {"key": key, "guild_id": gid, "history": rows}
+    return ser_ids({"key": key, "guild_id": gid, "history": rows})
 
 
 @router.post("/{key}/rollback")
@@ -224,10 +225,10 @@ async def rollback_setting(
         )
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
-    return {
+    return ser_ids({
         "key": key,
         "guild_id": gid,
         "value": row["value"],
         "version": row["version"],
         "rolled_back_to": body.target_version,
-    }
+    })

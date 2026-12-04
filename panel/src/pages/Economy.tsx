@@ -16,29 +16,29 @@ export default function Economy() {
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<{ id: number; amount: number } | null>(null);
+  const [pending, setPending] = useState<{ id: string; amount: number } | null>(null);
 
   const lookup = async () => {
-    const id = parseInt(uid, 10);
-    if (!id) { setErr("Введите Discord user ID"); return; }
+    const id = uid.trim();
+    if (!/^\d{15,25}$/.test(id)) { setErr("Введите Discord user ID"); return; }
     setErr(""); setPlayer(null);
     try {
       setPlayer(await adminApi.economyPlayer(id));
       const g = await adminApi.economyGrants();
-      setGrants(g.items.filter(x => x.user_id === id));
+      setGrants(g.items.filter(x => String(x.user_id) === id));
     } catch (e) { setErr(String(e)); }
   };
 
   const submit = () => {
-    const id = parseInt(uid, 10);
+    const id = uid.trim();
     const amount = parseInt(form.amount, 10);
-    if (!id || !amount) { setErr("Укажите user_id и сумму"); return; }
+    if (!/^\d{15,25}$/.test(id) || !amount) { setErr("Укажите user_id и сумму"); return; }
     const big = Math.abs(amount) >= 10000;
     if (big) { setPending({ id, amount }); return; }
     doAdjust(id, amount);
   };
 
-  const doAdjust = async (id: number, amount: number) => {
+  const doAdjust = async (id: string, amount: number) => {
     setBusy(true); setErr("");
     try {
       const r = await api.actions("economy.adjust",

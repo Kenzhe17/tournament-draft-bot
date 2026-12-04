@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, type PlayerRow } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { api, type PlayerDetail as PDetail, type PlayerRow } from "../api";
 import {
   DataTable, Drawer, IdText, LoadingState, PageHeader,
   SearchInput, SectionCard, Tabs, EmptyState,
@@ -20,24 +20,28 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
 export default function Players({ sub }: { sub?: string[] }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<PlayerRow[] | null>(null);
-  const [detail, setDetail] = useState<Record<string, any> | null>(null);
+  const [detail, setDetail] = useState<PDetail | null>(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
+  const seq = useRef(0);
 
   const search = async (query: string) => {
+    const my = ++seq.current;
     setErr(""); setLoading(true);
     try {
       const r = query.trim()
         ? await api.playersSearch(query.trim())
         : await api.playersLeaderboard();
-      setItems(r.items);
-    } catch (e) { setErr(String(e)); setItems([]); }
-    finally { setLoading(false); }
+      if (my === seq.current) setItems(r.items);
+    } catch (e) {
+      if (my === seq.current) { setErr(String(e)); setItems([]); }
+    }
+    finally { if (my === seq.current) setLoading(false); }
   };
 
-  const open = async (uid: number | string) => {
+  const open = async (uid: string | number) => {
     setErr("");
-    try { setDetail(await api.playerDetail(uid as number)); }
+    try { setDetail(await api.playerDetail(String(uid))); }
     catch (e) { setErr(String(e)); }
   };
 
@@ -88,40 +92,72 @@ export default function Players({ sub }: { sub?: string[] }) {
         )}
       </SectionCard>
       <Drawer open={!!detail} onClose={() => setDetail(null)}
-        title={detail ? `Игрок ${detail.name ?? detail.user_id ?? ""}` : ""}>
+        title={detail?.player?.name ? `Игрок ${detail.player.name}` : "Игрок"}>
         {detail && <PlayerDetail d={detail} />}
       </Drawer>
     </>
   );
 }
 
-function PlayerDetail({ d }: { d: Record<string, any> }) {
+const PLAYER_FIELDS: [string, string][] = [
+  ["elo", "ELO"], ["wins", "Победы"], ["finals", "Финалы"],
+  ["games", "Игры"], ["current_streak", "Серия (тек.)"],
+  ["best_win_streak", "Лучшая серия"], ["total_kills", "Убийства"],
+  ["total_deaths", "Смерти"], ["level", "Уровень"], ["xp", "XP"],
+  ["xp_to_next_level", "XP до уровня"], ["total_earnings", "Заработано"],
+  ["reputation", "Репутация"], ["tournament_participations", "Турниров"],
+  ["total_elo_change", "Δ ELO всего"], ["last_elo_change", "Δ ELO посл."],
+];
+
+function PlayerDetail({ d }: { d: PDetail }) {
   const [tab, setTab] = useState("stats");
-  const scalar = (o: Record<string, any> | undefined) =>
-    Object.entries(o ?? {}).filter(([, v]) => typeof v !== "object" || v === null);
-  const sections: Record<string, [string, any][]> = {
-    stats: scalar(d.stats ?? d.profile ?? d),
-    economy: scalar(d.economy ?? d.economy_profile ?? {}),
-    moderation: scalar(d.moderation ?? d.vac ?? {}),
-  };
-  const tabs = Object.keys(sections).filter(k => sections[k].length);
-  const active = tabs.includes(tab) ? tab : tabs[0] ?? "stats";
+  const p = d.player ?? {};
+  const hist = d.elo_history ?? [];
+  const shown = PLAYER_FIELDS.filter(([k]) => p[k] !== undefined && p[k] !== null);
   return (
     <>
       <div className="cc-kv"><span className="cc-muted cc-small">Discord ID</span>
-        <IdText value={String(d.user_id ?? "")} /></div>
-      {tabs.length > 1 && (
-        <Tabs active={active} onChange={setTab}
-          tabs={tabs.map(k => ({ id: k, label: k }))} />
+        <IdText value={String(p.user_id ?? "")} /></div>
+      {p.spouse_id != null && (
+        <div className="cc-kv"><span className="cc-muted cc-small">Пара</span>
+          <IdText value={String(p.spouse_id)} /></div>
       )}
-      {sections[active]?.length ? (
-        <div className="cc-card-body" style={{ padding: 0 }}>
-          {sections[active].map(([k, v]) => (
-            <KV key={k} k={k} v={typeof v === "object" ? JSON.stringify(v) : String(v)} />
+      <Tabs active={tab} onChange={setTab} tabs={[
+        { id: "stats", label: "Статистика" },
+        { id: "elo", label: `ELO-история (${hist.length})` },
+        { id: "bio", label: "Профиль" },
+      ]} />
+      {tab === "stats" && (
+        <div>
+          {shown.map(([k, label]) => (
+            <KV key={k} k={label} v={num(p[k])} />
           ))}
+          {!shown.length && <EmptyState title="Нет статистики" />}
         </div>
-      ) : (
-        <pre className="mono cc-pre">{JSON.stringify(d, null, 1)}</pre>
+      )}
+      {tab === "elo" && (
+        <DataTable rows={hist} keyOf={h => h.match_id}
+          empty={<EmptyState title="Нет записей ELO" />}
+          columns={[
+            { key: "played_at", label: "Дата",
+              render: h => <span className="cc-muted">{String(h.played_at).slice(0, 16).replace("T", " ")}</span> },
+            { key: "match_id", label: "Матч",
+              render: h => <span className="mono cc-small">{h.match_id}</span> },
+            { key: "result", label: "Результат" },
+            { key: "elo_change", label: "Δ ELO", align: "right",
+              render: h => <span className="mono"
+                style={{ color: (h.elo_change ?? 0) >= 0 ? "var(--ok)" : "var(--err)" }}>
+                {h.elo_change != null ? (h.elo_change > 0 ? "+" : "") + h.elo_change : "—"}</span> },
+            { key: "opponent_elo", label: "ELO соперника", align: "right",
+              render: h => num(h.opponent_elo) },
+          ]} />
+      )}
+      {tab === "bio" && (
+        <div>
+          {(["description", "birthday"] as const).map(k =>
+            p[k] != null && <KV key={k} k={k} v={String(p[k])} />)}
+          {!p.description && !p.birthday && <EmptyState title="Нет данных профиля" />}
+        </div>
       )}
     </>
   );

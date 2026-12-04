@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from control_center import rbac
 from control_center.auth import PanelUser, require_perm, verify_csrf
+from control_center.serial import ser_ids
 from storage import admin_config_store as store
 from storage.db import get_pool
 
@@ -53,7 +54,7 @@ async def snapshot(
     guilds = extra.get("guilds") or {}
     out["guilds"] = ({gid: guilds[gid]} if gid and gid in guilds
                      else guilds if user.role == "owner" else {})
-    return out
+    return ser_ids(out)
 
 
 # ---------------- economy reads ----------------
@@ -74,11 +75,11 @@ async def economy_player(
             SELECT match_id, amount, granted_at FROM match_coin_grants
             WHERE guild_id=$1 AND user_id=$2 ORDER BY granted_at DESC LIMIT 50
             """, gid, user_id)
-    return {
+    return ser_ids({
         "user_id": user_id, "guild_id": gid,
         "balance": bal["balance"] if bal else None,
         "recent_grants": [dict(g) for g in grants],
-    }
+    })
 
 
 @router.get("/economy/grants")
@@ -96,7 +97,7 @@ async def economy_grants(
             FROM match_coin_grants WHERE guild_id=$1
             ORDER BY granted_at DESC LIMIT $2
             """, gid, limit)
-    return {"items": [dict(r) for r in rows]}
+    return {"items": ser_ids([dict(r) for r in rows])}
 
 
 # ---------------- moderation reads (VAC) ----------------
@@ -108,7 +109,7 @@ async def vac_active(
     gid = _gid(user, None)
     from storage.vac_store import vac_store
     rows = await vac_store.list_active(gid)
-    return {"items": rows}
+    return {"items": ser_ids(rows)}
 
 
 @router.get("/moderation/vac/history")
@@ -132,7 +133,7 @@ async def vac_history(
                 SELECT * FROM vac_bans WHERE guild_id=$1
                 ORDER BY issued_at DESC LIMIT $2
                 """, gid, limit)
-    return {"items": [dict(r) for r in rows]}
+    return {"items": ser_ids([dict(r) for r in rows])}
 
 
 # ---------------- CV2 templates ----------------
@@ -147,7 +148,7 @@ async def list_templates(
 ) -> dict[str, Any]:
     gid = _gid(user, None)
     rows = await store.list_templates(gid or None)
-    return {"items": rows}
+    return {"items": ser_ids(rows)}
 
 
 @router.get("/templates/{key}")
@@ -161,7 +162,7 @@ async def get_template(
         row = await store.get_template(0, key)  # global fallback
     if not row:
         raise HTTPException(404, "template not found")
-    return row
+    return ser_ids(row)
 
 
 @router.put("/templates/{key}")
@@ -197,7 +198,7 @@ async def moderation_cases(
     await moderation_store.ensure()
     rows = await moderation_store.cases(
         gid, target_id=target_id, limit=limit)
-    return {"items": rows}
+    return {"items": ser_ids(rows)}
 
 
 @router.get("/moderation/reports")
@@ -209,7 +210,7 @@ async def moderation_reports(
     from storage.moderation_store import moderation_store
     await moderation_store.ensure()
     rows = await moderation_store.reports(gid, limit=limit)
-    return {"items": rows}
+    return {"items": ser_ids(rows)}
 
 
 @router.post("/templates/{key}/preview")

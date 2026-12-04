@@ -15,6 +15,7 @@ from control_center.auth import (
     require_perm,
     verify_csrf,
 )
+from control_center.serial import ser_ids
 from storage import admin_config_store as store
 
 router = APIRouter(prefix="/api", tags=["audit-actions"])
@@ -41,7 +42,7 @@ async def list_audit(
         guild_id=gid, actor_id=actor_id, action=action,
         limit=limit, offset=offset,
     )
-    return {"items": rows, "limit": limit, "offset": offset}
+    return {"items": ser_ids(rows), "limit": limit, "offset": offset}
 
 
 # ---------------- action requests ----------------
@@ -148,7 +149,7 @@ async def get_action(
 
 
 def _ser(row: dict[str, Any]) -> dict[str, Any]:
-    return {
+    return ser_ids({
         "id": str(row["id"]),
         "guild_id": row["guild_id"],
         "action": row["action"],
@@ -162,4 +163,4 @@ def _ser(row: dict[str, Any]) -> dict[str, Any]:
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
         "finished_at": row.get("finished_at"),
-    }
+    })

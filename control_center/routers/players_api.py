@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from control_center import rbac
 from control_center.auth import PanelUser, require_perm
+from control_center.serial import ser_ids
 from storage.db import get_pool
 
 router = APIRouter(prefix="/api/players", tags=["players"])
@@ -25,7 +26,7 @@ def _ser(row: Any) -> dict[str, Any]:
     for k, v in d.items():
         if hasattr(v, "isoformat"):
             d[k] = v.isoformat()
-    return d
+    return ser_ids(d)
 
 
 @router.get("/search")

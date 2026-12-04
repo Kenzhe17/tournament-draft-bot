@@ -5,8 +5,9 @@
 export interface NavItem {
   id: string;
   labelKey: string;
-  /** min role required; undefined = any authenticated panel user */
-  minRole?: "viewer" | "admin" | "owner";
+  /** backend permission required (wildcard "<mod>.*" supported);
+      undefined = any authenticated panel user */
+  perm?: string;
   /** economy-center items are owner-only regardless */
   ownerOnly?: boolean;
   /** children rendered under this section (tabs) */
@@ -19,11 +20,22 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const ROLE_RANK: Record<string, number> = { viewer: 0, admin: 1, owner: 2 };
+/** Frontend mirror of control_center.rbac.has_permission (wildcards). */
+export function hasPerm(perms: string[] | undefined, needed?: string): boolean {
+  if (!needed) return true;
+  const p = perms ?? [];
+  if (p.includes("*")) return true;
+  return p.some(g => g === needed
+    || (g.endsWith(".*") && needed.startsWith(g.slice(0, -1))));
+}
 
-export function roleAtLeast(role: string | undefined, min?: string): boolean {
-  if (!min) return true;
-  return (ROLE_RANK[role ?? "viewer"] ?? 0) >= (ROLE_RANK[min] ?? 0);
+let _me: Me | null = null;
+export function setPanelMe(m: Me | null) { _me = m; }
+export function getPanelMe() { return _me; }
+/** Permission check against the currently authenticated panel user. */
+export function meHasPerm(needed: string): boolean {
+  if (_me?.role === "owner") return true;
+  return hasPerm(_me?.permissions, needed);
 }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -31,27 +43,27 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "home", labelKey: "group.home",
     items: [
       { id: "dashboard", labelKey: "nav.dashboard" },
-      { id: "status", labelKey: "nav.status", minRole: "admin" },
+      { id: "status", labelKey: "nav.status", perm: "panel.view" },
     ],
   },
   {
     id: "players", labelKey: "group.players",
     items: [
       { id: "players", labelKey: "nav.players" },
-      { id: "moderation", labelKey: "nav.moderation", minRole: "admin" },
+      { id: "moderation", labelKey: "nav.moderation", perm: "panel.view" },
     ],
   },
   {
     id: "competitive", labelKey: "group.competitive",
     items: [
       { id: "tournaments", labelKey: "nav.tournaments" },
-      { id: "matchmaking", labelKey: "nav.matchmaking", minRole: "admin" },
+      { id: "matchmaking", labelKey: "nav.matchmaking", perm: "settings.view" },
     ],
   },
   {
     id: "economy", labelKey: "group.economy",
     items: [
-      { id: "economy", labelKey: "nav.economy", minRole: "admin" },
+      { id: "economy", labelKey: "nav.economy", perm: "panel.view" },
       {
         id: "economy-center", labelKey: "nav.economyCenter", ownerOnly: true,
         children: [
@@ -70,17 +82,17 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "shop", labelKey: "nav.shop" },
       { id: "event-content", labelKey: "nav.eventContent" },
-      { id: "games", labelKey: "nav.games", minRole: "admin" },
+      { id: "games", labelKey: "nav.games", perm: "settings.view" },
     ],
   },
   {
     id: "admin", labelKey: "group.admin",
     items: [
-      { id: "settings", labelKey: "nav.settings", minRole: "admin" },
-      { id: "feature-flags", labelKey: "nav.featureFlags", minRole: "admin" },
-      { id: "discord", labelKey: "nav.discord", minRole: "admin" },
-      { id: "design", labelKey: "nav.design", minRole: "admin" },
-      { id: "audit", labelKey: "nav.audit", minRole: "admin" },
+      { id: "settings", labelKey: "nav.settings", perm: "settings.view" },
+      { id: "feature-flags", labelKey: "nav.featureFlags", perm: "settings.view" },
+      { id: "discord", labelKey: "nav.discord", perm: "settings.view" },
+      { id: "design", labelKey: "nav.design", perm: "panel.view" },
+      { id: "audit", labelKey: "nav.audit", perm: "audit.view" },
     ],
   },
 ];
@@ -99,7 +111,7 @@ export function visibleGroups(me: Me | null): NavGroup[] {
     ...g,
     items: g.items.filter(it => {
       if (it.ownerOnly && me.role !== "owner") return false;
-      return roleAtLeast(me.role, it.minRole);
+      return hasPerm(me.permissions, it.perm);
     }),
   })).filter(g => g.items.length > 0);
 }
@@ -110,7 +122,7 @@ export function isSectionAllowed(section: string, me: Me | null): boolean {
     for (const it of g.items) {
       if (it.id === section) {
         if (it.ownerOnly && me.role !== "owner") return false;
-        return roleAtLeast(me.role, it.minRole);
+        return hasPerm(me.permissions, it.perm);
       }
     }
   }
