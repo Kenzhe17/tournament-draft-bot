@@ -37,6 +37,7 @@ _DDL_LOCK_KEY = 0x71745F7632  # 'qt_v2'
 # активного раунда запрещён (RevisionConflict).
 _ACTIVE_PLAYBACK_STATES = ("pending", "publishing", "published")
 _ACTIVE_ROUND_STATES = ("question_open", "closing")
+_PREPARE_ACTIVE_STATES = ("pending", "running", "retry_wait")
 
 
 async def _lock_session(conn, session_id) -> None:
@@ -60,7 +61,7 @@ async def _lock_round(conn, round_id) -> None:
 
 _JSONB_KEYS = frozenset({
     "ir", "asset_manifest", "compat_reasons", "compat_verdicts",
-    "issues", "message_ids", "detail",
+    "issues", "message_ids", "detail", "result",
 })
 
 
@@ -163,6 +164,38 @@ ALTER TABLE quiz_v2_assets
     ADD COLUMN IF NOT EXISTS prepared_path TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS quiz_v2_assets_status_idx
     ON quiz_v2_assets (revision_id, status);
+
+-- Durable preparation jobs для auto V2 migration: pending -> running ->
+-- retry_wait -> ready|failed|cancelled. Lease защищает от зависшего
+-- worker'а; expired running перевыпускается claim'ом. Не более одной
+-- активной задачи на пакет (partial unique index).
+CREATE TABLE IF NOT EXISTS quiz_v2_prepare_jobs (
+    id BIGSERIAL PRIMARY KEY,
+    pack_id BIGINT NOT NULL REFERENCES quiz_packs(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    -- pending|running|retry_wait|ready|failed|cancelled
+    attempts INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 3,
+    lease_owner TEXT NOT NULL DEFAULT '',
+    lease_until TIMESTAMPTZ,
+    available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revision_id BIGINT REFERENCES quiz_v2_revisions(id) ON DELETE SET NULL,
+    result JSONB NOT NULL DEFAULT '{}'::jsonb,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_by BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    started_at TIMESTAMPTZ,
+    finished_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS quiz_v2_prepare_jobs_active_idx
+    ON quiz_v2_prepare_jobs (pack_id)
+    WHERE status IN ('pending', 'running', 'retry_wait');
+CREATE INDEX IF NOT EXISTS quiz_v2_prepare_jobs_claim_idx
+    ON quiz_v2_prepare_jobs (status, available_at, id);
+CREATE INDEX IF NOT EXISTS quiz_v2_prepare_jobs_lease_idx
+    ON quiz_v2_prepare_jobs (lease_until)
+    WHERE status = 'running';
 
 CREATE TABLE IF NOT EXISTS quiz_v2_playback (
     session_id UUID NOT NULL REFERENCES quiz_sessions(id) ON DELETE CASCADE,
@@ -454,6 +487,247 @@ class QuizTimeV2Store:
                 """,
                 pack_id)
             return _decode_rows(rows)
+
+    # ------------------------------------------------- prepare jobs
+
+    async def enqueue_prepare_job(
+        self, *, pack_id: int, created_by: int | None = None,
+        max_attempts: int = 3,
+    ) -> dict[str, Any]:
+        """Поставить durable prepare-job для pack.
+
+        Не более одной активной задачи на пакет: повторный enqueue при
+        pending/running/retry_wait возвращает существующую задачу.
+        Терминальная задача не блокирует новую (retry после failed).
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            async with conn.transaction():
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))",
+                    f"quiz_v2_prepare:{int(pack_id)}")
+                existing = await conn.fetchrow(
+                    """
+                    SELECT * FROM quiz_v2_prepare_jobs
+                    WHERE pack_id=$1 AND status = ANY($2::text[])
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    int(pack_id), list(_PREPARE_ACTIVE_STATES))
+                if existing is not None:
+                    return {"job": _decode_row(existing), "created": False}
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO quiz_v2_prepare_jobs
+                        (pack_id, status, max_attempts, created_by)
+                    VALUES ($1, 'pending', $2, $3)
+                    RETURNING *
+                    """,
+                    int(pack_id), int(max_attempts), created_by)
+                return {"job": _decode_row(row), "created": True}
+
+    async def claim_prepare_jobs(
+        self, *, worker_id: str, limit: int = 1,
+        lease_seconds: int = 900,
+    ) -> list[dict[str, Any]]:
+        """Атомарно claim'нуть due prepare-jobs для worker'а.
+
+        Перед выборкой expired ``running`` lease'ы переводятся в
+        ``retry_wait`` (или ``failed`` при исчерпании attempts) —
+        рестарт/зависший worker не оставляет задачу навсегда в
+        running. ``FOR UPDATE SKIP LOCKED`` допускает несколько
+        worker'ов без двойного claim.
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            async with conn.transaction():
+                await conn.execute(
+                    """
+                    UPDATE quiz_v2_prepare_jobs
+                    SET status = CASE
+                            WHEN attempts >= max_attempts THEN 'failed'
+                            ELSE 'retry_wait' END,
+                        available_at = now(),
+                        lease_owner = '',
+                        lease_until = NULL,
+                        last_error = CASE
+                            WHEN attempts >= max_attempts
+                                THEN 'worker_lease_expired'
+                            ELSE last_error END,
+                        finished_at = CASE
+                            WHEN attempts >= max_attempts THEN now()
+                            ELSE finished_at END,
+                        updated_at = now()
+                    WHERE status='running'
+                      AND lease_until IS NOT NULL
+                      AND lease_until < now()
+                    """)
+                rows = await conn.fetch(
+                    """
+                    SELECT * FROM quiz_v2_prepare_jobs
+                    WHERE (status='pending' AND available_at <= now())
+                       OR (status='retry_wait' AND available_at <= now())
+                    ORDER BY available_at, id
+                    LIMIT $1
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    int(limit))
+                out: list[dict[str, Any]] = []
+                for row in rows:
+                    claimed = await conn.fetchrow(
+                        """
+                        UPDATE quiz_v2_prepare_jobs
+                        SET status='running',
+                            attempts=attempts+1,
+                            lease_owner=$2,
+                            lease_until=now() + make_interval(secs => $3),
+                            started_at=COALESCE(started_at, now()),
+                            updated_at=now()
+                        WHERE id=$1
+                        RETURNING *
+                        """,
+                        row["id"], worker_id, int(lease_seconds))
+                    if claimed is not None:
+                        out.append(_decode_row(claimed))
+                return out
+
+    async def heartbeat_prepare_job(
+        self, job_id: int, *, worker_id: str,
+        lease_seconds: int = 900,
+    ) -> bool:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            res = await conn.execute(
+                """
+                UPDATE quiz_v2_prepare_jobs
+                SET lease_until=now() + make_interval(secs => $3),
+                    updated_at=now()
+                WHERE id=$1 AND status='running' AND lease_owner=$2
+                """,
+                int(job_id), worker_id, int(lease_seconds))
+            return res.endswith("1")
+
+    async def complete_prepare_job(
+        self, job_id: int, *, worker_id: str,
+        revision_id: int, result: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_v2_prepare_jobs
+                SET status='ready', revision_id=$3,
+                    result=$4, last_error='',
+                    lease_owner='', lease_until=NULL,
+                    finished_at=now(), updated_at=now()
+                WHERE id=$1 AND status='running' AND lease_owner=$2
+                RETURNING *
+                """,
+                int(job_id), worker_id, int(revision_id),
+                json.dumps(result or {}, ensure_ascii=False))
+            return _decode_row(row) if row else None
+
+    async def fail_prepare_job(
+        self, job_id: int, *, worker_id: str, error: str,
+        retryable: bool = True, retry_after_seconds: int = 30,
+    ) -> dict[str, Any] | None:
+        """Пометить job failed либо вернуть в retry_wait.
+
+        ``attempts`` уже инкрементирован claim'ом: retry разрешён пока
+        ``attempts < max_attempts``. ``retryable=False`` (например,
+        pack_not_found/archive_missing) завершает задачу сразу.
+        """
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                UPDATE quiz_v2_prepare_jobs
+                SET status = CASE
+                        WHEN $4 AND attempts < max_attempts
+                            THEN 'retry_wait' ELSE 'failed' END,
+                    available_at = CASE
+                        WHEN $4 AND attempts < max_attempts
+                            THEN now() + make_interval(secs => $5)
+                        ELSE available_at END,
+                    last_error = $3,
+                    lease_owner = '', lease_until = NULL,
+                    finished_at = CASE
+                        WHEN $4 AND attempts < max_attempts
+                            THEN finished_at ELSE now() END,
+                    updated_at = now()
+                WHERE id=$1 AND status='running' AND lease_owner=$2
+                RETURNING *
+                """,
+                int(job_id), worker_id, str(error)[:1000],
+                bool(retryable), int(retry_after_seconds))
+            return _decode_row(row) if row else None
+
+    async def cancel_prepare_job(self, *, pack_id: int | None = None,
+                                 job_id: int | None = None) -> dict[str, Any] | None:
+        """Отменить активную prepare-задачу (pack_id имеет приоритет)."""
+        if pack_id is None and job_id is None:
+            raise ValueError("pack_id_or_job_id_required")
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if pack_id is not None:
+                row = await conn.fetchrow(
+                    """
+                    UPDATE quiz_v2_prepare_jobs
+                    SET status='cancelled', lease_owner='', lease_until=NULL,
+                        finished_at=now(), updated_at=now()
+                    WHERE pack_id=$1 AND status = ANY($2::text[])
+                    RETURNING *
+                    """,
+                    int(pack_id), list(_PREPARE_ACTIVE_STATES))
+            else:
+                row = await conn.fetchrow(
+                    """
+                    UPDATE quiz_v2_prepare_jobs
+                    SET status='cancelled', lease_owner='', lease_until=NULL,
+                        finished_at=now(), updated_at=now()
+                    WHERE id=$1 AND status = ANY($2::text[])
+                    RETURNING *
+                    """,
+                    int(job_id), list(_PREPARE_ACTIVE_STATES))
+            return _decode_row(row) if row else None
+
+    async def latest_prepare_job(self, pack_id: int
+                                 ) -> dict[str, Any] | None:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                SELECT * FROM quiz_v2_prepare_jobs
+                WHERE pack_id=$1 ORDER BY id DESC LIMIT 1
+                """,
+                int(pack_id))
+            return _decode_row(row) if row else None
+
+    async def prepare_jobs_for_packs(
+        self, pack_ids: list[int] | tuple[int, ...],
+    ) -> dict[int, dict[str, Any]]:
+        """Последняя prepare-job для каждого pack_id."""
+        ids = [int(p) for p in pack_ids]
+        if not ids:
+            return {}
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT DISTINCT ON (pack_id) *
+                FROM quiz_v2_prepare_jobs
+                WHERE pack_id = ANY($1::bigint[])
+                ORDER BY pack_id, id DESC
+                """,
+                ids)
+            return {int(r["pack_id"]): _decode_row(r) for r in rows}
 
     async def list_assets(self, revision_id: int,
                           status: str | None = None

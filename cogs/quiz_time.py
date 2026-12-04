@@ -266,6 +266,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         # Сериализует фоновые V2-миграции импортированных пакетов —
         # ffmpeg prepare тяжёлый, параллельные прогоны не нужны.
         self._v2_migrate_lock = asyncio.Lock()
+        self._v2_prepare_task: asyncio.Task | None = None
+        self._v2_bg_tasks: set[asyncio.Task] = set()
 
     def _v2(self) -> Any | None:
         """QuizTimeV2Host или None (flag off / модули не влиты)."""
@@ -292,12 +294,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     async def cog_load(self) -> None:
         self._watchdog_task = asyncio.create_task(self._watchdog_loop())
         self._reward_task = asyncio.create_task(self._reward_loop())
+        self._v2_prepare_task = asyncio.create_task(
+            self._v2_prepare_worker())
         asyncio.create_task(self._recover_on_start())
 
     async def cog_unload(self) -> None:
-        for t in (self._watchdog_task, self._reward_task):
+        for t in (self._watchdog_task, self._reward_task,
+                  self._v2_prepare_task):
             if t:
                 t.cancel()
+        for t in list(self._v2_bg_tasks):
+            t.cancel()
         for rt in list(self.runtimes.values()):
             rt.stop_event.set()
             rt.pause_event.set()
@@ -543,8 +550,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         if self._v2() is not None:
             v2_note = ("\nV2: ревизия готовится в фоне — "
                        "статус в /quiz packs.")
-            asyncio.create_task(self._v2_auto_migrate(
+            task = asyncio.create_task(self._v2_auto_migrate(
                 pack_id, pack.name, int(interaction.user.id)))
+            self._v2_bg_tasks.add(task)
+            task.add_done_callback(self._v2_bg_tasks.discard)
 
         active = sum(1 for q in pack.questions if q.status == "active")
         excluded = len(pack.questions) - active
@@ -568,26 +577,196 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
     async def _v2_auto_migrate(self, pack_id: int, pack_name: str,
                                created_by: int) -> None:
-        """Фоновая V2-миграция свежего пака: canonical import ->
-        AssetPipeline.prepare (ffmpeg) -> prepared revision.
+        """Поставить durable V2 prepare-job для свежего пака.
 
-        Сериализована ``_v2_migrate_lock``; сбой — только в лог
-        (ручной повтор: ``scripts/quiz_time_v2_prepare_migrate.py
-        --pack-id N``). Никогда не бросает в event loop."""
+        Сама подготовка выполняется ``_v2_prepare_worker`` — задача
+        переживает завершение interaction и рестарт процесса (lease +
+        retry в ``quiz_v2_prepare_jobs``)."""
         try:
-            async with self._v2_migrate_lock:
-                from config import DATA_DIR
-                from scripts.quiz_time_v2_prepare_migrate import migrate_prepared
-                rep = await migrate_prepared(
-                    pack_id,
-                    asset_root=str(Path(DATA_DIR)
-                                   / "quiz_time_v2_media"),
-                    created_by=created_by)
-            logger.info("qt2 auto-migrate pack=%s(%s) rep=%s",
-                        pack_id, pack_name, rep)
+            from storage.quiz_time_v2_store import QuizTimeV2Store
+            res = await QuizTimeV2Store().enqueue_prepare_job(
+                pack_id=pack_id, created_by=created_by)
+            job = res.get("job") or {}
+            logger.info(
+                "qt2 v2 prepare enqueued pack=%s(%s) job=%s created=%s",
+                pack_id, pack_name, job.get("id"), res.get("created"))
         except Exception:
-            logger.exception("qt2 auto-migrate failed pack=%s(%s)",
+            logger.exception("qt2 v2 prepare enqueue failed pack=%s(%s)",
                              pack_id, pack_name)
+
+    async def _v2_prepare_worker(self) -> None:
+        """Durable worker: claim -> prepare -> complete/fail.
+
+        Lease heartbeat каждые 60с при lease 900с; expired running
+        jobs возвращаются claim'ом после рестарта/зависания.
+        """
+        worker_id = f"quiz-cog-{uuid.uuid4().hex[:12]}"
+        while True:
+            try:
+                from config import quiz_time_v2_enabled
+                if not quiz_time_v2_enabled():
+                    await asyncio.sleep(10)
+                    continue
+                job = await self._claim_v2_prepare_job(worker_id)
+                if job is None:
+                    await asyncio.sleep(2)
+                    continue
+                await self._run_v2_prepare_job(job, worker_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("qt2 v2 prepare worker failed")
+                await asyncio.sleep(5)
+
+    async def _claim_v2_prepare_job(self, worker_id: str
+                                    ) -> dict[str, Any] | None:
+        from storage.quiz_time_v2_store import QuizTimeV2Store
+        jobs = await QuizTimeV2Store().claim_prepare_jobs(
+            worker_id=worker_id, limit=1, lease_seconds=900)
+        return jobs[0] if jobs else None
+
+    async def _run_v2_prepare_job(self, job: dict[str, Any],
+                                  worker_id: str) -> None:
+        from services.quiz_time.v2.preparation import migrate_prepared
+        from storage.quiz_time_v2_store import QuizTimeV2Store
+
+        store = QuizTimeV2Store()
+        job_id = int(job.get("id") or 0)
+        pack_id = int(job.get("pack_id") or 0)
+        pack_name = ""
+        try:
+            pack_row = await quiz_time_store.get_pack(pack_id)
+            pack_name = str((pack_row or {}).get("name") or "")
+        except Exception:
+            logger.warning("qt2 prepare pack lookup failed pack=%s",
+                           pack_id, exc_info=True)
+        asset_root = str(Path(DATA_DIR) / "quiz_time_v2_media")
+        lease_lost = False
+        migrate_task = asyncio.create_task(migrate_prepared(
+            pack_id, asset_root=asset_root,
+            created_by=job.get("created_by"),
+            cancel=lambda: lease_lost))
+        try:
+            while not migrate_task.done():
+                await asyncio.wait({migrate_task}, timeout=60)
+                if migrate_task.done():
+                    break
+                try:
+                    ok = await store.heartbeat_prepare_job(
+                        job_id, worker_id=worker_id, lease_seconds=900)
+                except Exception:
+                    logger.warning("qt2 prepare heartbeat failed job=%s",
+                                   job_id, exc_info=True)
+                    continue
+                if not ok:
+                    lease_lost = True
+                    migrate_task.cancel()
+                    break
+            try:
+                rep = await migrate_task
+            except asyncio.CancelledError:
+                if lease_lost:
+                    logger.warning(
+                        "qt2 prepare job=%s lease lost; local run aborted",
+                        job_id)
+                    return
+                raise
+        except asyncio.CancelledError:
+            migrate_task.cancel()
+            raise
+        except BaseException as e:
+            retryable = not isinstance(e, SystemExit)
+            detail = getattr(e, "code", None) or str(e) or type(e).__name__
+            err = f"{type(e).__name__}: {detail}"[:900]
+            try:
+                failed = await store.fail_prepare_job(
+                    job_id, worker_id=worker_id, error=err,
+                    retryable=retryable, retry_after_seconds=30)
+            except Exception:
+                logger.exception("qt2 prepare fail-mark failed job=%s",
+                                 job_id)
+                failed = None
+            logger.warning(
+                "qt2 prepare job=%s pack=%s failed retryable=%s err=%s",
+                job_id, pack_id, retryable, err)
+            if failed is not None and failed.get("status") == "failed":
+                logger.error("qt2 prepare permanently failed pack=%s(%s): %s",
+                             pack_id, pack_name or "?", err)
+            return
+
+        try:
+            done = await store.complete_prepare_job(
+                job_id, worker_id=worker_id,
+                revision_id=int(rep.get("revision_id") or 0),
+                result=rep)
+        except Exception:
+            logger.exception("qt2 prepare complete failed job=%s", job_id)
+            return
+        if done is None:
+            logger.warning("qt2 prepare complete lost lease job=%s", job_id)
+            return
+        logger.info(
+            "qt2 prepare ready pack=%s(%s) job=%s rev=%s/%s playable=%s/%s",
+            pack_id, pack_name or "?", job_id, rep.get("revision_id"),
+            rep.get("revision"),
+            (rep.get("preflight") or {}).get("playable_count"),
+            (rep.get("preflight") or {}).get("questions_total"))
+
+    async def _v2_pack_annotations(self, pack_ids: list[int]
+                                   ) -> tuple[dict[int, Any],
+                                              dict[int, Any]]:
+        """(latest_revision, latest_prepare_job) по pack_id для UX."""
+        from storage.quiz_time_v2_store import QuizTimeV2Store
+        store = QuizTimeV2Store()
+        ids = [int(p) for p in pack_ids]
+        jobs = await store.prepare_jobs_for_packs(ids)
+        revs: dict[int, Any] = {}
+        for pid in ids:
+            revs[pid] = await store.latest_revision(pid)
+        return revs, jobs
+
+    @staticmethod
+    def _v2_pack_note(rev: dict[str, Any] | None,
+                      job: dict[str, Any] | None) -> str:
+        rev_txt = ""
+        if rev is not None:
+            rev_txt = (f"rev{rev.get('revision')} "
+                       f"[{rev.get('compat_status')}]")
+        if job is None:
+            return f"v2 {rev_txt}" if rev_txt else ""
+        st = str(job.get("status") or "")
+        result = job.get("result") or {}
+        pf = result.get("preflight") or {}
+        playable = pf.get("playable_count")
+        total = pf.get("questions_total")
+        count_txt = (f" ({playable}/{total} playable)"
+                     if playable is not None and total is not None else "")
+        if st in ("pending", "running"):
+            label = "preparing"
+        elif st == "retry_wait":
+            label = (f"retry {job.get('attempts')}/"
+                     f"{job.get('max_attempts')}")
+        elif st == "cancelled":
+            label = "cancelled"
+        elif st == "failed":
+            label = ("failed: "
+                     f"{str(job.get('last_error') or 'unknown')[:100]}")
+        elif st == "ready":
+            pstatus = str(pf.get("status") or "")
+            if pstatus == "partial":
+                label = f"partial{count_txt}"
+            elif pstatus == "blocked":
+                label = f"blocked{count_txt}"
+            elif pstatus == "pending":
+                label = f"pending{count_txt}"
+            else:
+                label = f"ready{count_txt}"
+        else:
+            label = st or "unknown"
+        parts = [f"v2 {label}"]
+        if rev_txt:
+            parts.append(rev_txt)
+        return " | ".join(parts)
 
     @app_commands.command(
         name="import", description="Импортировать .siq пакет (файл или URL)")
@@ -694,29 +873,65 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                             ephemeral=True)
             return
         lines = []
-        v2 = self._v2()
         v2_revs: dict[int, dict[str, Any]] = {}
-        if v2 is not None:
+        v2_jobs: dict[int, dict[str, Any]] = {}
+        if self._v2() is not None:
             try:
-                v2store = v2._v2store_()
-                for p in packs[:20]:
-                    rev = await v2store.latest_revision(int(p["id"]))
-                    if rev is not None:
-                        v2_revs[int(p["id"])] = rev
+                v2_revs, v2_jobs = await self._v2_pack_annotations(
+                    [int(p["id"]) for p in packs[:20]])
             except Exception:
                 logger.exception("qt2 v2 packs annotation failed")
-                v2_revs = {}
+                v2_revs, v2_jobs = {}, {}
         for p in packs[:20]:
-            v2note = ""
-            rev = v2_revs.get(int(p["id"]))
-            if rev is not None:
-                v2note = (f" | v2 rev{rev.get('revision')} "
-                          f"[{rev.get('compat_status')}]")
+            pid = int(p["id"])
+            v2note = self._v2_pack_note(
+                v2_revs.get(pid), v2_jobs.get(pid))
             lines.append(
                 f"`{p['id']}` **{p['name']}** v{p['version']} "
                 f"[{p['status']}] вопросов: {p.get('active_questions',0)}/"
-                f"{p.get('total_questions',0)}{v2note}")
+                f"{p.get('total_questions',0)}"
+                + (f" | {v2note}" if v2note else ""))
         await interaction.followup.send("\n".join(lines), ephemeral=True)
+
+    @app_commands.command(
+        name="v2_prepare",
+        description="Поставить/повторить V2-подготовку пакета")
+    @is_bot_owner()
+    @app_commands.describe(pack_id="ID пакета")
+    async def quiz_v2_prepare(self, interaction: discord.Interaction,
+                              pack_id: int) -> None:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        pack = await quiz_time_store.get_pack(pack_id)
+        if pack is None:
+            await interaction.followup.send("Пакет не найден.",
+                                            ephemeral=True)
+            return
+        if self._v2() is None:
+            await interaction.followup.send(
+                "V2 недоступен (feature flag или модули).",
+                ephemeral=True)
+            return
+        try:
+            from storage.quiz_time_v2_store import QuizTimeV2Store
+            res = await QuizTimeV2Store().enqueue_prepare_job(
+                pack_id=pack_id, created_by=int(interaction.user.id))
+        except Exception:
+            logger.exception("qt2 v2_prepare enqueue failed pack=%s",
+                             pack_id)
+            await interaction.followup.send(
+                "Не удалось поставить V2-подготовку — см. логи.",
+                ephemeral=True)
+            return
+        job = res.get("job") or {}
+        if res.get("created"):
+            text = (f"V2-подготовка пакета **{pack['name']}** "
+                    f"(`{pack_id}`) поставлена в очередь "
+                    f"(job `{job.get('id')}`). Статус: /quiz packs.")
+        else:
+            text = (f"V2-подготовка пакета **{pack['name']}** "
+                    f"(`{pack_id}`) уже активна "
+                    f"(job `{job.get('id')}`, status `{job.get('status')}`).")
+        await interaction.followup.send(text, ephemeral=True)
 
     @app_commands.command(name="preview", description="Просмотр пакета/вопросов")
     @is_bot_owner()
@@ -804,12 +1019,12 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                   revision_id=int(rev.get("id") or 0))
         verdicts = {v.question_key: v for v in adm.questions}
         lines = [
-            f"**{pack['name']}** — V2 rev{rev.get('revision')} "
-            f"(id `{rev.get('id')}`) [{rev.get('compat_status')}]",
-            f"Parser: `{rev.get('parser_version')}` | "
-            f"digest `{str(rev.get('source_digest') or '')[:12]}`",
-            f"Preflight: **{rep.status}** — playable "
-            f"{rep.questions_playable}/{rep.questions_total}",
+            (f"**{pack['name']}** — V2 rev{rev.get('revision')} "
+             f"(id `{rev.get('id')}`) [{rev.get('compat_status')}]"),
+            (f"Parser: `{rev.get('parser_version')}` | "
+             f"digest `{str(rev.get('source_digest') or '')[:12]}`"),
+            (f"Preflight: **{rep.status}** — playable "
+             f"{rep.questions_playable}/{rep.questions_total}"),
             f"Admission (§12): **{adm.status}** — " + ", ".join(
                 f"{k}={v}" for k, v in sorted(adm.counts.items())),
         ]
@@ -1020,22 +1235,49 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                         f"AutoMod не может изолировать канал: {e}",
                         ephemeral=True)
                     return
+                preparing: list[int] = []
+                failed: list[str] = []
                 missing: list[int] = []
                 try:
-                    v2store = v2._v2store_()
+                    from storage.quiz_time_v2_store import QuizTimeV2Store
+                    v2store = QuizTimeV2Store()
+                    jobs = await v2store.prepare_jobs_for_packs(pack_ids)
                     for pid in pack_ids:
-                        if await v2store.latest_revision(int(pid)) is None:
-                            missing.append(int(pid))
+                        pid = int(pid)
+                        rev = await v2store.latest_revision(pid)
+                        job = jobs.get(pid) or {}
+                        st = str(job.get("status") or "")
+                        if rev is not None:
+                            continue
+                        if st in ("pending", "running", "retry_wait"):
+                            preparing.append(pid)
+                        elif st in ("failed", "cancelled"):
+                            err = str(job.get("last_error") or st)
+                            failed.append(f"`{pid}` ({err[:120]})")
+                        else:
+                            missing.append(pid)
                 except Exception:
-                    logger.exception("qt2 v2 revision probe failed")
-                    missing = list(pack_ids)
-                if missing:
+                    logger.exception("qt2 v2 readiness probe failed")
+                    missing = [int(p) for p in pack_ids]
+                if preparing or failed or missing:
+                    parts = []
+                    if preparing:
+                        parts.append(
+                            "готовятся: "
+                            + ", ".join(f"`{p}`" for p in preparing))
+                    if failed:
+                        parts.append(
+                            "подготовка не удалась: " + ", ".join(failed))
+                    if missing:
+                        parts.append(
+                            "нет V2-ревизии/prepare-job: "
+                            + ", ".join(f"`{p}`" for p in missing))
                     await interaction.followup.send(
-                        "V2-ревизии есть не у всех пакетов "
-                        f"(нет: {', '.join(f'`{p}`' for p in missing)}). "
-                        "Выполните миграцию "
-                        "scripts/quiz_time_v2_migrate.py или выключите "
-                        "QUIZ_TIME_V2_ENABLED.", ephemeral=True)
+                        "Quiz Time V2 не может стартовать — "
+                        + "; ".join(parts)
+                        + ". Статус: /quiz packs; повторить: "
+                          "/quiz v2_prepare <pack_id>.",
+                        ephemeral=True)
                     return
                 await self._quiz_start_v2(
                     interaction, [int(p) for p in pack_ids],

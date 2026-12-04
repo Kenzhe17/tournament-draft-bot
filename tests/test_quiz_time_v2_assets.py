@@ -179,6 +179,22 @@ def test_missing_and_unsafe_source(tmp_path):
     assert abs_path.status is C.AssetStatus.MISSING
 
 
+def test_storage_path_resolves_disk_imported_media(tmp_path):
+    """Disk-backed importer пишет originals в media_root/<digest>/<rel>:
+    manifest.storage_path обязан проверяться до archive_path."""
+    media = tmp_path / "media_src"
+    digest = "d" * 16
+    (media / digest / "Images").mkdir(parents=True)
+    _png(media / digest / "Images" / "a.png")
+    store = _store(tmp_path)
+    entry = _entry(
+        archive_path="Images/a.png",
+        storage_path=f"{digest}/Images/a.png")
+    out = _pipeline(store).prepare_entry(entry, media)
+    assert out.status is C.AssetStatus.STORED
+    assert out.storage_path == f"{digest}/Images/a.png"
+
+
 def test_upload_filename_has_no_source_leak(tmp_path):
     media = tmp_path / "media_src"
     (media / "Images").mkdir(parents=True)

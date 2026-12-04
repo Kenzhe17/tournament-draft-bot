@@ -45,6 +45,7 @@ COPY assets/ assets/
 COPY assets_ds_server/ assets_ds_server/
 COPY content/ content/
 COPY scripts/ffmpeg_smoke.py scripts/ffmpeg_smoke.py
+COPY scripts/quiz_time_v2_prepare_migrate.py scripts/quiz_time_v2_prepare_migrate.py
 COPY --from=panel-build /panel/dist panel/dist
 
 RUN python -c "from games.blackjack import start_blackjack"

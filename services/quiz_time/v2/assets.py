@@ -1599,7 +1599,7 @@ def _save_image_candidate(img, out_ext: str, out: Path,
             exif = im.getexif()
             if exif:
                 exif.clear()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
     work.save(out, format=target_fmt, **kwargs)
@@ -2462,15 +2462,20 @@ class AssetPipeline:
     @staticmethod
     def _source_path(media_root: Path, entry: C.AssetManifestEntry
                      ) -> Path | None:
-        rel = entry.archive_path or entry.source_ref
-        rel = _safe_relpath(rel)
-        if rel is None:
-            return None
-        p = (media_root / Path(*PurePosixPath(rel).parts)).resolve()
         root = media_root.resolve()
-        if root not in p.parents and p != root:
-            return None
-        return p if p.is_file() else None
+        candidates: list[str] = []
+        for rel in (entry.storage_path, entry.archive_path,
+                    entry.source_ref):
+            safe = _safe_relpath(rel)
+            if safe and safe not in candidates:
+                candidates.append(safe)
+        for rel in candidates:
+            p = (media_root / Path(*PurePosixPath(rel).parts)).resolve()
+            if root not in p.parents and p != root:
+                continue
+            if p.is_file():
+                return p
+        return None
 
     def _check_upload_limit(self, size: int, key: str) -> None:
         if size > self.upload_limit:

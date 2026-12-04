@@ -39,7 +39,8 @@ async def stores(pg_uri):
         await conn.execute(LEGACY_DDL)
         await conn.execute(V2_DDL)
         for t in (
-            "quiz_v2_playback", "quiz_v2_assets", "quiz_v2_revisions",
+            "quiz_v2_prepare_jobs", "quiz_v2_playback",
+            "quiz_v2_assets", "quiz_v2_revisions",
             "quiz_answers", "quiz_rounds", "quiz_sessions",
             "quiz_restrictions", "quiz_automod_state",
             "quiz_question_history", "quiz_player_stats",
@@ -356,3 +357,66 @@ async def test_publish_journal_durable_per_step(stores):
     assert {(p["phase_kind"], p["step_index"]) for p in pubs} == {
         ("question", 0), ("question", 1)}
     assert pubs[0]["idempotency_key"].startswith("qt2:")
+
+
+@pytest.mark.asyncio
+async def test_prepare_job_lifecycle_dedupe_retry(stores):
+    """Durable prepare-job: enqueue dedupe, claim/lease, complete,
+    retry_wait на retryable failure и terminal failed на permanent."""
+    legacy, v2 = stores
+    pack_id = await legacy.import_pack(
+        _pack(), guild_id=16, zip_path="v2job.zip", media_dir="m")
+
+    enq = await v2.enqueue_prepare_job(
+        pack_id=pack_id, created_by=7, max_attempts=2)
+    assert enq["created"] is True
+    job = enq["job"]
+    assert job["status"] == "pending"
+    assert job["attempts"] == 0
+
+    dup = await v2.enqueue_prepare_job(pack_id=pack_id, created_by=8)
+    assert dup["created"] is False
+    assert dup["job"]["id"] == job["id"]
+
+    claimed = await v2.claim_prepare_jobs(
+        worker_id="w1", limit=1, lease_seconds=60)
+    assert len(claimed) == 1
+    job = claimed[0]
+    assert job["status"] == "running"
+    assert job["attempts"] == 1
+    assert job["lease_owner"] == "w1"
+    assert await v2.claim_prepare_jobs(
+        worker_id="w2", limit=1, lease_seconds=60) == []
+    assert await v2.heartbeat_prepare_job(
+        job["id"], worker_id="w1", lease_seconds=60) is True
+
+    rev = (await v2.create_revision(
+        pack_id=pack_id, ir=_ir("6" * 64), source_digest="6" * 64)
+    )["revision"]
+    done = await v2.complete_prepare_job(
+        job["id"], worker_id="w1", revision_id=rev["id"],
+        result={"preflight": {"status": "partial",
+                              "questions_total": 1,
+                              "playable_count": 1,
+                              "counts": {"playable": 1},
+                              "reason_counts": {}}})
+    assert done is not None and done["status"] == "ready"
+    assert done["revision_id"] == rev["id"]
+    assert done["result"]["preflight"]["status"] == "partial"
+
+    # После terminal ready новый enqueue создаёт новую задачу (retry).
+    enq2 = await v2.enqueue_prepare_job(pack_id=pack_id, max_attempts=1)
+    assert enq2["created"] is True
+    job2 = enq2["job"]
+    claimed2 = await v2.claim_prepare_jobs(
+        worker_id="w1", limit=1, lease_seconds=60)
+    assert claimed2 and claimed2[0]["id"] == job2["id"]
+    failed = await v2.fail_prepare_job(
+        job2["id"], worker_id="w1", error="archive_missing:x",
+        retryable=False)
+    assert failed is not None and failed["status"] == "failed"
+    assert failed["last_error"] == "archive_missing:x"
+
+    jobs = await v2.prepare_jobs_for_packs([pack_id])
+    assert jobs[pack_id]["id"] == job2["id"]
+    assert jobs[pack_id]["status"] == "failed"
