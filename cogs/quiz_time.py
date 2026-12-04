@@ -2191,21 +2191,12 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     async def on_automod_action(self, action: discord.AutoModAction) -> None:
         try:
             # V2-маршрут: QuizTimeV2-* правила обслуживает V2Engine.
+            # gate.record_automod_action + submit_answer — весь
+            # dispatch внутри host (порядок record->submit обязателен:
+            # confirm_blocked fail-closed).
             v2 = self._v2()
-            if v2 is not None:
-                vrt = v2.runtime_for_guild(int(action.guild_id))
-                if vrt is not None and \
-                        int(action.channel_id or 0) == vrt.channel_id:
-                    act_type = getattr(
-                        getattr(action, "action", None), "type", None)
-                    if act_type == discord.AutoModRuleActionType.block_message:
-                        v2.submit_answer(
-                            int(action.guild_id), int(action.user_id),
-                            getattr(action, "content", "") or "",
-                            source="automod",
-                            received_wall=time.time(),
-                            received_mono=time.monotonic())
-                    return
+            if v2 is not None and await v2.handle_automod_action(action):
+                return
             rt = self._runtime_for_guild(int(action.guild_id))
             if rt is None:
                 return

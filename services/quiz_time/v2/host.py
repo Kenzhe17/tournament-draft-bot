@@ -593,6 +593,40 @@ class QuizTimeV2Host:
             return None
         return rt, rt.engine
 
+    async def handle_automod_action(self, action: Any) -> bool:
+        """``on_automod_action`` -> gate + engine. True — событие
+        относится к активной V2-сессии (swallowed), False — чужое
+        (caller может отдать событие V1-контуре).
+
+        Block-event ОБЯЗАН быть зарегистрирован в gate
+        (``record_automod_action``) ДО ``submit_answer``: engine
+        ``_settle_answer`` для source="automod" fail-closed требует
+        фактический ``BlockedEvent`` через ``confirm_blocked``.
+        Без этого шага каждый player-ответ молча отбрасывается
+        (P0 live E2E: nn's правильные ответы не дали очков)."""
+        guild_id = int(getattr(action, "guild_id", 0) or 0)
+        rt = self.runtime_for_guild(guild_id)
+        if rt is None or rt.engine is None:
+            return False
+        if int(getattr(action, "channel_id", 0) or 0) != int(rt.channel_id):
+            return False
+        act_type = getattr(getattr(action, "action", None), "type", None)
+        if act_type != discord.AutoModRuleActionType.block_message:
+            return True
+        gate = getattr(rt.engine, "gate", None)
+        if gate is not None:
+            try:
+                await gate.record_automod_action(action)
+            except Exception:
+                logger.exception("qt2 record_automod_action failed")
+        self.submit_answer(
+            guild_id, int(getattr(action, "user_id", 0) or 0),
+            getattr(action, "content", "") or "",
+            source="automod",
+            received_wall=time.time(),
+            received_mono=time.monotonic())
+        return True
+
     def submit_answer(self, guild_id: int, user_id: int, content: str,
                       *, source: str = "message",
                       received_wall: float | None = None,

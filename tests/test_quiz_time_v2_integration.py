@@ -407,3 +407,91 @@ def test_phase_renderer_context_propagates_generation():
     assert ctx.round_name == "R"
     assert ctx.idempotency_key == "k1"
     assert ctx.deadline_ts == 123.0
+
+
+# ------------------------------------------- automod dispatch (P0 live)
+
+
+class _FakeGate:
+    """Минимальный gate-seam: фиксируем record_automod_action и
+    порядок относительно submit_answer."""
+
+    def __init__(self):
+        self.recorded = []
+        self.recorded_before_submit = []
+
+    async def record_automod_action(self, action):
+        self.recorded.append(action)
+        self.recorded_before_submit.append(
+            getattr(action, "_submit_seen", False))
+        return True
+
+
+class _FakeEngine:
+    def __init__(self, gate):
+        self.gate = gate
+        self.submissions = []
+
+    def submit_answer(self, user_id, content, *, source,
+                      received_wall=None, received_mono=None):
+        self.submissions.append(
+            {"user_id": user_id, "content": content,
+             "source": source})
+
+
+def _host_with_runtime(gate=None, engine=None):
+    host = host_mod.QuizTimeV2Host(resolve_channel=lambda g, c: None)
+    eng = engine if engine is not None else _FakeEngine(gate)
+    rt = host_mod.V2Runtime(
+        session_id="s1", guild_id=100, channel_id=200, owner_id=1,
+        engine=eng)
+    host.runtimes["s1"] = rt
+    return host, eng
+
+
+def _action(**over):
+    import discord as _d
+    base = {
+        "guild_id": 100, "channel_id": 200, "user_id": 555,
+        "content": "Париж", "rule_id": 42, "message_id": 7,
+        "action": type("M", (), {
+            "type": _d.AutoModRuleActionType.block_message})(),
+        "matched_keyword": "Париж"}
+    base.update(over)
+    return type("A", (), base)()
+
+
+@pytest.mark.asyncio
+async def test_handle_automod_action_records_gate_before_submit():
+    """Regression (live E2E P0): on_automod_action обязан вызывать
+    gate.record_automod_action ДО submit_answer — иначе
+    confirm_blocked fail-closed отбрасывает ВСЕ player-ответы
+    (nn's верные ответы не принесли очков). Проверяем реальный
+    dispatch-путь host'а, а не только engine internals."""
+    gate = _FakeGate()
+    host, eng = _host_with_runtime(gate=gate)
+    action = _action()
+    assert await host.handle_automod_action(action) is True
+    assert len(gate.recorded) == 1
+    assert eng.submissions == [
+        {"user_id": 555, "content": "Париж", "source": "automod"}]
+
+
+@pytest.mark.asyncio
+async def test_handle_automod_action_ignores_foreign():
+    import discord as _d
+    gate = _FakeGate()
+    host, eng = _host_with_runtime(gate=gate)
+    # Нет runtime для guild.
+    assert await host.handle_automod_action(_action(guild_id=999)) \
+        is False
+    # Чужой канал.
+    assert await host.handle_automod_action(
+        _action(channel_id=201)) is False
+    # Не block_message — событие проглочено (V2 владеет каналом),
+    # но submit не вызывается.
+    other = _action(action=type("X", (), {
+        "type": _d.AutoModRuleActionType.timeout})())
+    assert await host.handle_automod_action(other) is True
+    assert eng.submissions == []
+    assert gate.recorded == []
