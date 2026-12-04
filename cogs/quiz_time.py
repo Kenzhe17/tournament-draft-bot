@@ -896,7 +896,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         topics="Темы через запятую (необязательно)",
         count="Количество вопросов (default 30)",
         duration="Время на вопрос, сек (default 30)",
-        pause="Пауза между вопросами, сек (10-15, default 15)",
+        pause="Пауза между вопросами, сек (V2: 5-120, default 10)",
         prize="Призовой фонд в монетах (0 = без наград)",
         channel="Канал проведения (default — текущий)",
     )
@@ -905,7 +905,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                          topics: str = "",
                          count: int = 30,
                          duration: int = 30,
-                         pause: int = 15,
+                         pause: int = 10,
                          prize: int = 0,
                          channel: discord.TextChannel | None = None) -> None:
         if interaction.guild is None:

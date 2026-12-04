@@ -98,9 +98,11 @@ logger = logging.getLogger(__name__)
 
 BUFFER_AFTER_MEDIA_MS = 10_000      # §6.6: playback_duration + 10с
 DEFAULT_MAX_WINDOW_MS = 180_000     # §6.6: default maximum window 180с
-PAUSE_MIN_S = 10
-PAUSE_MAX_S = 15
-DEFAULT_PAUSE_S = 15
+PAUSE_MIN_S = 5
+PAUSE_MAX_S = 120
+DEFAULT_PAUSE_S = 10
+# Consecutive publish failures до безопасной остановки сессии.
+PUBLISH_FAIL_BREAKER = 2
 
 # Допустимые источники ответа. Как в V1: обычные игроки зачитываются
 # только через AutoMod-block (source="automod"), admin/manage_guild —
@@ -998,6 +1000,12 @@ class V2SessionEngine:
         self._seq_counter = 0
         self._slowmode_original: int | None = None
         self._slowmode_saved = False
+        # Publication circuit breaker: подряд идущие publish-сбои —
+        # системная ошибка (Discord/renderer), а не «плохой вопрос».
+        # После порога сессия безопасно останавливается вместо сжигания
+        # всего списка вопросов (live E2E: generation=0 ломал КАЖДЫЙ
+        # publish, цикл молча прожигал все 10 вопросов).
+        self._publish_fail_streak = 0
 
     # ------------------------------------------------------------ events
 
@@ -1080,7 +1088,8 @@ class V2SessionEngine:
         try:
             await self._preflight()
             await self._announcement()
-            for group in self.plan.groups:
+            groups = list(self.plan.groups)
+            for gi, group in enumerate(groups):
                 if self.stop_event.is_set():
                     break
                 if self.state in {"failed", "cancelled", "finished"}:
@@ -1093,7 +1102,14 @@ class V2SessionEngine:
                     break
                 if self.stop_event.is_set():
                     break
-                await self._intermission()
+                # Intermission — только между вопросами: после
+                # последнего playable-группы «следующий вопрос»
+                # не существует, финал идёт сразу.
+                has_next = any(
+                    any(q.usable for q in g.questions)
+                    for g in groups[gi + 1:])
+                if has_next:
+                    await self._intermission()
             if self.state != "failed":
                 await self._set_state("finished")
             await self._finalize(
@@ -1488,9 +1504,21 @@ class V2SessionEngine:
         except Exception as e:
             # Publish failed для вопроса — вопрос не потребляется;
             # cleanup открытого обязателен (fail closed при его сбое).
+            self._publish_fail_streak += 1
             self._emit("publish_failed", error=str(e)[:300],
+                       streak=self._publish_fail_streak,
                        questions=[r.plan.question.question_key
                                   for r in prepared])
+            # Observability: publish-сбои в Railway logs с
+            # session/question/generation/event-key — без ответов
+            # и медиа-контента.
+            logger.warning(
+                "v2 publish failed session=%s streak=%d "
+                "questions=%s generations=%s error=%s",
+                self.session_id, self._publish_fail_streak,
+                [r.plan.question.question_key for r in prepared],
+                [r.plan.generation for r in prepared],
+                str(e)[:300])
             ok = await self._cleanup_partial(prepared)
             if not ok:
                 await self._set_state("failed")
@@ -1503,8 +1531,33 @@ class V2SessionEngine:
             # чистим (close_round обязан быть идемпотентен, но не
             # нагружаем ledger лишними вызовами).
             await self._abort_unpublished(prepared, cleanup=False)
+            # Circuit breaker: системный publish-сбой — безопасная
+            # остановка сессии (owner уведомлён, cleanup+abort уже
+            # подтверждены выше: gate/slowmode сняты). Blind retry
+            # запрещён протоколом — ambiguous publish не доказывает,
+            # что send не произошёл.
+            if self._publish_fail_streak >= PUBLISH_FAIL_BREAKER:
+                await self._set_state("failed")
+                if not self.stop_reason:
+                    self.stop_reason = "safety_abort"
+                self.error = self.error or \
+                    f"publish_circuit_breaker:{type(e).__name__}"
+                self._emit("publish_circuit_breaker",
+                           streak=self._publish_fail_streak,
+                           error=str(e)[:300])
+                if self.renderer is not None:
+                    try:
+                        await self.renderer.render(RenderRequest(
+                            kind="notice",
+                            text="⚠️ Публикация вопросов repeatedly "
+                                 "failed — игра остановлена. "
+                                 "Организатор может перезапустить."))
+                    except Exception:
+                        logger.exception("v2 breaker notice failed")
             return
 
+        # Успешная публикация группы — streak сброшен.
+        self._publish_fail_streak = 0
         # Окна ответов открыты на последнем обязательном шаге каждого
         # вопроса (_open_answer_window): open/deadline/accept выставлены
         # в publish-цикле по фактическим receipt'ам.
@@ -2352,9 +2405,11 @@ class V2SessionEngine:
             self.error = self.error or "cleanup_barrier_failed"
             return
         await self._set_state("result")
-        # Промежуточный рейтинг по leaderboard_every.
+        # Промежуточный рейтинг по leaderboard_every — но не перед
+        # финальным: последний вопрос закрывается сразу рейтингом.
         every = int(self.config.leaderboard_every or 5)
-        if every > 0 and (self.rounds_done % every) == 0:
+        if every > 0 and (self.rounds_done % every) == 0 \
+                and self.rounds_done < self.question_total:
             await self._publish_leaderboard("Промежуточный рейтинг")
 
     async def _publish_question_result(
@@ -2657,7 +2712,8 @@ class V2SessionEngine:
                     kind="leaderboard",
                     text="🏁 **Quiz Time — финальный рейтинг**\n"
                          + "\n".join(lines)
-                         + f"\nПризовой фонд: `{prize}`",
+                         + (f"\nПризовой фонд: `{prize}`"
+                            if prize > 0 else ""),
                     info={"prize": prize, "rows": len(rows)}))
             except Exception:
                 logger.exception("v2 final leaderboard failed")

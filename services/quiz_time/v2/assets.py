@@ -147,6 +147,13 @@ MAX_CAPTURE_BYTES = 16 * 1024 * 1024       # stdout ffprobe JSON cap
 STDERR_TAIL_BYTES = 8 * 1024
 SUBPROCESS_OUT_HARD_CAP = 4 * 1024 * 1024  # stdout kill threshold
 SUBPROCESS_ERR_HARD_CAP = 1024 * 1024      # stderr kill threshold
+# Virtual address-space cap для ffmpeg/ffprobe (POSIX RLIMIT_AS).
+# x264 на больших исходниках запрашивает >1.2GB VA и на
+# gVisor/ограниченных контейнерах получает SIGKILL вместо
+# graceful-ошибки — лимит превращает kill в обычный nonzero rc
+# (asset -> rejected), не трогая процесс бота. 0/отрицательное —
+# выключено. Windows игнорирует (preexec_fn недоступен).
+FFMPEG_RLIMIT_AS_MB = _env_int("QUIZ_V2_FFMPEG_RLIMIT_AS_MB", 1280)
 MAX_IMAGE_FRAMES = _env_int("QUIZ_V2_MAX_IMAGE_FRAMES", 500)
 MAX_TOTAL_PIXELS = _env_int(
     "QUIZ_V2_MAX_TOTAL_PIXELS", 150_000_000)
@@ -362,6 +369,21 @@ class MediaTools:
             raise AssetPrepareCancelled("cancelled")
 
     # -- subprocess ----------------------------------------------------
+    @staticmethod
+    def _rlimit_preexec() -> None:
+        """RLIMIT_AS для дочернего ffmpeg/ffprobe (POSIX only).
+
+        См. FFMPEG_RLIMIT_AS_MB: cap VA переводит host-level SIGKILL
+        больших x264-энкодов в контролируемый nonzero exit."""
+        if FFMPEG_RLIMIT_AS_MB <= 0:
+            return
+        try:
+            import resource
+            cap = FFMPEG_RLIMIT_AS_MB * 1024 * 1024
+            resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+        except Exception:  # лимит best-effort, не должен ломать run
+            pass
+
     def _popen_run(
         self, argv: Sequence[str], *, timeout_s: float
     ) -> subprocess.CompletedProcess:
@@ -370,6 +392,8 @@ class MediaTools:
         и reap'ится — subprocess не остаётся жить."""
         env = _minimal_env()
         proc: subprocess.Popen | None = None
+        preexec = (self._rlimit_preexec
+                   if os.name == "posix" else None)
         with tempfile.TemporaryFile() as out_f, \
                 tempfile.TemporaryFile() as err_f:
             try:
@@ -379,6 +403,11 @@ class MediaTools:
                     stdout=out_f,
                     stderr=err_f,
                     env=env,
+                    # PLW1509: preexec_fn безопасен здесь — child
+                    # делает только setrlimit до exec, без
+                    # Python-объектов; вызов из event loop'а
+                    # stdlib-совместим (subprocess сам fork+exec).
+                    preexec_fn=preexec,  # noqa: PLW1509
                 )
                 deadline = time.monotonic() + timeout_s
                 while True:

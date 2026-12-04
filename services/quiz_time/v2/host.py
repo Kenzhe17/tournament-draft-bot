@@ -478,7 +478,7 @@ class QuizTimeV2Host:
     async def start(
         self, *, guild_id: int, channel_id: int, owner_id: int,
         pack_ids: list[int], count: int = 30,
-        duration: int = 30, pause: int = 15, prize: int = 0,
+        duration: int = 30, pause: int = 10, prize: int = 0,
         topic_filter: list[str] | None = None,
         revision_ids: dict[int, int] | None = None,
         announcement_seconds: int = 60,
@@ -499,7 +499,8 @@ class QuizTimeV2Host:
         topics = [t for t in (topic_filter or []) if t]
         cfg = S.V2SessionConfig(
             question_ms=int(duration) * 1000,
-            pause_seconds=max(10, min(15, int(pause))),
+            pause_seconds=max(S.PAUSE_MIN_S,
+                              min(S.PAUSE_MAX_S, int(pause))),
             announcement_seconds=int(announcement_seconds),
         )
         plan, pins, assets_map, reports = await self.load_revision_plan(
