@@ -260,6 +260,31 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         # Сериализует все мутации AutoMod-правил (create/delete/edit/sweep),
         # чтобы watchdog не мог удалить правило в момент создания.
         self._automod_lock = asyncio.Lock()
+        # V2 host (Agent 07 seam): создаётся лениво и только при
+        # config.quiz_time_v2_enabled() — иначе None, V1 нетронут.
+        self._v2_host: Any | None = None
+
+    def _v2(self) -> Any | None:
+        """QuizTimeV2Host или None (flag off / модули не влиты)."""
+        if self._v2_host is not None:
+            return self._v2_host
+        try:
+            from config import quiz_time_v2_enabled
+            if not quiz_time_v2_enabled():
+                return None
+            from services.quiz_time.v2.host import QuizTimeV2Host
+        except Exception:
+            logger.exception("qt2 v2 host unavailable")
+            return None
+
+        async def _resolve(gid: int, cid: int) -> Any:
+            ch = await self._channel(gid, cid)
+            if ch is None:
+                raise LookupError(f"channel_unresolved:{gid}:{cid}")
+            return ch
+
+        self._v2_host = QuizTimeV2Host(resolve_channel=_resolve)
+        return self._v2_host
 
     async def cog_load(self) -> None:
         self._watchdog_task = asyncio.create_task(self._watchdog_loop())
@@ -275,6 +300,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             rt.pause_event.set()
             if rt.task:
                 rt.task.cancel()
+        if self._v2_host is not None:
+            try:
+                await self._v2_host.close()
+            except Exception:
+                logger.exception("qt2 v2 host close failed")
 
     # ------------------------------------------------------------ utils
 
@@ -628,11 +658,28 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                             ephemeral=True)
             return
         lines = []
+        v2 = self._v2()
+        v2_revs: dict[int, dict[str, Any]] = {}
+        if v2 is not None:
+            try:
+                v2store = v2._v2store_()
+                for p in packs[:20]:
+                    rev = await v2store.latest_revision(int(p["id"]))
+                    if rev is not None:
+                        v2_revs[int(p["id"])] = rev
+            except Exception:
+                logger.exception("qt2 v2 packs annotation failed")
+                v2_revs = {}
         for p in packs[:20]:
+            v2note = ""
+            rev = v2_revs.get(int(p["id"]))
+            if rev is not None:
+                v2note = (f" | v2 rev{rev.get('revision')} "
+                          f"[{rev.get('compat_status')}]")
             lines.append(
                 f"`{p['id']}` **{p['name']}** v{p['version']} "
                 f"[{p['status']}] вопросов: {p.get('active_questions',0)}/"
-                f"{p.get('total_questions',0)}")
+                f"{p.get('total_questions',0)}{v2note}")
         await interaction.followup.send("\n".join(lines), ephemeral=True)
 
     @app_commands.command(name="preview", description="Просмотр пакета/вопросов")
@@ -645,6 +692,15 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         if not pack:
             await interaction.followup.send("Пакет не найден.", ephemeral=True)
             return
+        v2 = self._v2()
+        if v2 is not None:
+            try:
+                rev = await v2._v2store_().latest_revision(pack_id)
+            except Exception:
+                rev = None
+            if rev is not None:
+                await self._quiz_preview_v2(interaction, pack, rev)
+                return
         questions = await quiz_time_store.list_questions(pack_id)
         lines = [f"**{pack['name']}** [{pack['status']}]"]
         for q in questions[:15]:
@@ -687,6 +743,149 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         await interaction.followup.send(
             f"Вопрос `{question_id}` {'включён' if enabled else 'выключен'}.",
             ephemeral=True)
+
+    # ------------------------------------------------------------ V2 seam
+
+    async def _quiz_preview_v2(self, interaction: discord.Interaction,
+                               pack: dict[str, Any],
+                               rev: dict[str, Any]) -> None:
+        """V2 preview: структура IR-ревизии + preflight-совместимость.
+        Только публичный контент QUESTION-фазы (owner-only ephemeral)."""
+        from services.quiz_time.v2 import contracts as C
+        from services.quiz_time.v2 import preflight as PF
+        try:
+            pkg = C.ir_package_from_dict(rev.get("ir") or {})
+        except Exception as e:
+            await interaction.followup.send(
+                f"V2 rev{rev.get('revision')}: IR не читается ({e}).",
+                ephemeral=True)
+            return
+        manifest = [C.AssetManifestEntry.from_dict(a)
+                    for a in (rev.get("asset_manifest") or [])]
+        rep = PF.preflight_package(pkg, manifest,
+                                   revision_id=int(rev.get("id") or 0))
+        adm = PF.admission_report(pkg, manifest,
+                                  revision_id=int(rev.get("id") or 0))
+        verdicts = {v.question_key: v for v in adm.questions}
+        lines = [
+            f"**{pack['name']}** — V2 rev{rev.get('revision')} "
+            f"(id `{rev.get('id')}`) [{rev.get('compat_status')}]",
+            f"Parser: `{rev.get('parser_version')}` | "
+            f"digest `{str(rev.get('source_digest') or '')[:12]}`",
+            f"Preflight: **{rep.status}** — playable "
+            f"{rep.questions_playable}/{rep.questions_total}",
+            f"Admission (§12): **{adm.status}** — " + ", ".join(
+                f"{k}={v}" for k, v in sorted(adm.counts.items())),
+        ]
+        reasons = rep.excluded_reasons()
+        if reasons:
+            lines.append("Исключено: " + ", ".join(
+                f"{k}×{v}" for k, v in sorted(reasons.items())))
+        adm_reasons = adm.reason_counts()
+        if adm_reasons:
+            lines.append("Admission reasons: " + ", ".join(
+                f"`{k}`×{v}" for k, v in sorted(adm_reasons.items())))
+        shown = 0
+        for rnd in pkg.rounds:
+            for theme in rnd.themes:
+                for q in theme.questions:
+                    if shown >= 12:
+                        break
+                    ph = q.phase(C.PhaseKind.QUESTION)
+                    text = ""
+                    for it in (ph.items if ph else ()):
+                        if it.kind == C.ItemKind.TEXT and it.value:
+                            text = str(it.value)
+                            break
+                    verdict = verdicts.get(q.question_key)
+                    gate = next(
+                        (g for g in rep.excluded
+                         if g.question_key == q.question_key), None)
+                    if verdict is not None and not verdict.playable:
+                        mark = f" ✗{verdict.status}:{verdict.primary_reason}"
+                    elif gate is not None and not gate.playable:
+                        mark = f" ✗{gate.reason}"
+                    else:
+                        mark = ""
+                    lines.append(
+                        f"#{q.ordinal} [{q.status}]{mark} "
+                        f"{q.theme_name or q.round_name} — "
+                        f"{text[:70]}{'…' if len(text) > 70 else ''}")
+                    shown += 1
+        if rep.questions_total > shown:
+            lines.append(f"… ещё {rep.questions_total - shown}")
+        await interaction.followup.send("\n".join(lines[:40]),
+                                        ephemeral=True)
+
+    async def _quiz_start_v2(self, interaction: discord.Interaction,
+                             pack_ids: list[int],
+                             topic_list: list[str],
+                             count: int, duration: int, pause: int,
+                             prize: int,
+                             channel: discord.TextChannel) -> None:
+        """V2-старт: все выбранные пакеты обязаны иметь canonical
+        V2-ревизию — иначе явная ошибка (нет silent V1 fallback при
+        включённом флаге)."""
+        v2 = self._v2()
+        if v2 is None:
+            await interaction.followup.send(
+                "V2 недоступен (feature flag или модули).",
+                ephemeral=True)
+            return
+        existing = v2.runtime_for_guild(interaction.guild_id)
+        if existing is not None:
+            await interaction.followup.send(
+                f"Quiz Time V2 уже идёт (session "
+                f"`{existing.session_id[:8]}`).", ephemeral=True)
+            return
+        db_session = await quiz_time_store.active_session_for_guild(
+            interaction.guild_id)
+        if db_session is not None:
+            await interaction.followup.send(
+                "В БД есть незавершённая сессия — выполните "
+                "/quiz emergency_unlock или /quiz stop.", ephemeral=True)
+            return
+        try:
+            rt, report = await v2.start(
+                guild_id=interaction.guild_id,
+                channel_id=channel.id,
+                owner_id=interaction.user.id,
+                pack_ids=pack_ids, count=count, duration=duration,
+                pause=pause, prize=prize, topic_filter=topic_list)
+        except Exception as e:
+            reason = getattr(e, "reason", "") or str(e)
+            await interaction.followup.send(
+                f"Quiz Time V2 не стартовал: {reason}", ephemeral=True)
+            return
+        # Ждём подтверждения анонса/перехода из created (~20с).
+        announced = False
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            st = v2.state_for_guild(interaction.guild_id) or ""
+            if st and st != "created":
+                announced = True
+                break
+            if rt.task is not None and rt.task.done():
+                break
+            await asyncio.sleep(0.5)
+        pins = ", ".join(f"pack{k}→rev{v}"
+                         for k, v in report["revision_pins"].items())
+        if announced:
+            await interaction.followup.send(
+                f"Quiz Time V2 запущен: **{report['questions']} "
+                f"вопросов** ({report['skipped']} пропущено), "
+                f"{duration}с/вопрос, призовой фонд `{max(0, prize)}`. "
+                f"Пины: {pins}. Канал: <#{channel.id}>.",
+                ephemeral=True)
+        elif rt.task is not None and rt.task.done():
+            await interaction.followup.send(
+                "V2-сессия завершилась до анонса — см. логи.",
+                ephemeral=True)
+        else:
+            await interaction.followup.send(
+                f"Сессия V2 создана ({report['questions']} вопросов), "
+                "но анонс ещё не подтверждён — проверьте канал.",
+                ephemeral=True)
 
     # ------------------------------------------------------------ session
 
@@ -764,6 +963,50 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 return
 
             topic_list = [t.strip() for t in topics.split(",") if t.strip()]
+
+            # V2 routing (Agent 07): флаг включён -> все выбранные
+            # пакеты обязаны иметь canonical V2-ревизию; иначе явная
+            # ошибка, без silent fallback на V1.
+            v2 = self._v2()
+            if v2 is not None:
+                target_channel = channel or interaction.channel
+                if not isinstance(target_channel, discord.TextChannel):
+                    await interaction.followup.send(
+                        "Канал должен быть текстовым (не thread).",
+                        ephemeral=True)
+                    return
+                try:
+                    qm_automod.compute_exempt_channels(
+                        await self._message_channel_ids(target_channel),
+                        target_channel.id)
+                except qm_automod.AutoModPolicyError as e:
+                    await interaction.followup.send(
+                        f"AutoMod не может изолировать канал: {e}",
+                        ephemeral=True)
+                    return
+                missing: list[int] = []
+                try:
+                    v2store = v2._v2store_()
+                    for pid in pack_ids:
+                        if await v2store.latest_revision(int(pid)) is None:
+                            missing.append(int(pid))
+                except Exception:
+                    logger.exception("qt2 v2 revision probe failed")
+                    missing = list(pack_ids)
+                if missing:
+                    await interaction.followup.send(
+                        "V2-ревизии есть не у всех пакетов "
+                        f"(нет: {', '.join(f'`{p}`' for p in missing)}). "
+                        "Выполните миграцию "
+                        "scripts/quiz_time_v2_migrate.py или выключите "
+                        "QUIZ_TIME_V2_ENABLED.", ephemeral=True)
+                    return
+                await self._quiz_start_v2(
+                    interaction, [int(p) for p in pack_ids],
+                    topic_list, min(count, 100), duration, pause,
+                    prize, target_channel)
+                return
+
             shown = await quiz_time_store.recently_shown_question_ids(30)
             candidates = await quiz_time_store.candidate_questions(
                 interaction.guild_id, pack_ids=pack_ids,
@@ -896,9 +1139,19 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 return None
         return ids or None
 
+    def _v2_runtime(self, guild_id: int) -> Any | None:
+        v2 = self._v2()
+        return v2.runtime_for_guild(guild_id) if v2 is not None else None
+
     @app_commands.command(name="pause", description="Пауза Quiz Time")
     @is_bot_owner()
     async def quiz_pause(self, interaction: discord.Interaction) -> None:
+        if self._v2_runtime(interaction.guild_id) is not None:
+            v2 = self._v2()
+            if v2.request_pause(interaction.guild_id):
+                await interaction.response.send_message(
+                    "Quiz Time V2 на паузе.", ephemeral=True)
+                return
         rt = self._runtime_for_guild(interaction.guild_id)
         if rt is None:
             await interaction.response.send_message("Нет активной игры.",
@@ -920,6 +1173,12 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @app_commands.command(name="resume", description="Продолжить Quiz Time")
     @is_bot_owner()
     async def quiz_resume(self, interaction: discord.Interaction) -> None:
+        if self._v2_runtime(interaction.guild_id) is not None:
+            v2 = self._v2()
+            if v2.request_resume(interaction.guild_id):
+                await interaction.response.send_message(
+                    "Quiz Time V2 продолжается.", ephemeral=True)
+                return
         rt = self._runtime_for_guild(interaction.guild_id)
         if rt is None:
             await interaction.response.send_message("Нет активной игры.",
@@ -941,6 +1200,12 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @app_commands.command(name="skip", description="Пропустить текущий вопрос")
     @is_bot_owner()
     async def quiz_skip(self, interaction: discord.Interaction) -> None:
+        if self._v2_runtime(interaction.guild_id) is not None:
+            v2 = self._v2()
+            if v2.request_skip(interaction.guild_id):
+                await interaction.response.send_message(
+                    "Вопрос V2 пропускается.", ephemeral=True)
+                return
         rt = self._runtime_for_guild(interaction.guild_id)
         if rt is None or rt.current is None:
             await interaction.response.send_message("Нет активного вопроса.",
@@ -953,6 +1218,13 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @app_commands.command(name="cancel_round", description="Аннулировать текущий вопрос")
     @is_bot_owner()
     async def quiz_cancel_round(self, interaction: discord.Interaction) -> None:
+        if self._v2_runtime(interaction.guild_id) is not None:
+            v2 = self._v2()
+            if v2.request_skip(interaction.guild_id):
+                await interaction.response.send_message(
+                    "Текущий вопрос V2 аннулируется (skip).",
+                    ephemeral=True)
+                return
         rt = self._runtime_for_guild(interaction.guild_id)
         # opening-раунд (пре-публикация) тоже аннулируем — иначе send
         # завершится и опубликует вопрос после cancel.
@@ -999,6 +1271,12 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @app_commands.command(name="stop", description="Завершить Quiz Time")
     @is_bot_owner()
     async def quiz_stop(self, interaction: discord.Interaction) -> None:
+        if self._v2_runtime(interaction.guild_id) is not None:
+            v2 = self._v2()
+            if v2.request_stop(interaction.guild_id, "owner_finish"):
+                await interaction.response.send_message(
+                    "Quiz Time V2 завершён.", ephemeral=True)
+                return
         rt = self._runtime_for_guild(interaction.guild_id)
         if rt is None:
             await interaction.response.send_message("Нет активной игры.",
@@ -1028,6 +1306,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         # иначе running session может пересоздать rule/overwrite
         # во время emergency cleanup.
         rt = self._runtime_for_guild(interaction.guild_id)
+        # V2-сессия гильдии: cancel engine + guard_recovery sweep —
+        # общий ledger с V1, emergency cleanup ниже покрывает оба.
+        v2rt = self._v2_runtime(interaction.guild_id)
+        if v2rt is not None:
+            v2 = self._v2()
+            v2.request_cancel(interaction.guild_id)
+            if v2rt.task is not None:
+                try:
+                    await asyncio.wait_for(asyncio.shield(v2rt.task), 10)
+                except Exception:
+                    pass
         if rt is not None:
             rt.stop_reason = "safety_abort"
             rt.stop_event.set()
@@ -1057,6 +1346,13 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @is_bot_owner()
     async def quiz_config(self, interaction: discord.Interaction) -> None:
         rt = self._runtime_for_guild(interaction.guild_id)
+        v2rt = self._v2_runtime(interaction.guild_id)
+        if rt is None and v2rt is not None:
+            await interaction.response.send_message(
+                f"Quiz Time V2 session `{v2rt.session_id[:8]}` "
+                f"state=`{self._v2().state_for_guild(interaction.guild_id)}`",
+                ephemeral=True)
+            return
         if rt is None:
             await interaction.response.send_message("Нет активной игры.",
                                                     ephemeral=True)
@@ -1894,6 +2190,22 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @commands.Cog.listener()
     async def on_automod_action(self, action: discord.AutoModAction) -> None:
         try:
+            # V2-маршрут: QuizTimeV2-* правила обслуживает V2Engine.
+            v2 = self._v2()
+            if v2 is not None:
+                vrt = v2.runtime_for_guild(int(action.guild_id))
+                if vrt is not None and \
+                        int(action.channel_id or 0) == vrt.channel_id:
+                    act_type = getattr(
+                        getattr(action, "action", None), "type", None)
+                    if act_type == discord.AutoModRuleActionType.block_message:
+                        v2.submit_answer(
+                            int(action.guild_id), int(action.user_id),
+                            getattr(action, "content", "") or "",
+                            source="automod",
+                            received_wall=time.time(),
+                            received_mono=time.monotonic())
+                    return
             rt = self._runtime_for_guild(int(action.guild_id))
             if rt is None:
                 return
@@ -1925,6 +2237,23 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         try:
             if message.author.bot or message.guild is None:
                 return
+            v2 = self._v2()
+            if v2 is not None:
+                vrt = v2.runtime_for_guild(message.guild.id)
+                if vrt is not None:
+                    if message.channel.id != vrt.channel_id:
+                        return
+                    member = message.author
+                    if not isinstance(member, discord.Member):
+                        return
+                    if not qm_automod.is_admin_or_guild_manager(member):
+                        return
+                    v2.submit_answer(
+                        message.guild.id, member.id, message.content,
+                        source="admin",
+                        received_wall=time.time(),
+                        received_mono=time.monotonic())
+                    return
             rt = self._runtime_for_guild(message.guild.id)
             if rt is None:
                 return
@@ -2015,6 +2344,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @commands.Cog.listener()
     async def on_guild_channel_create(self, channel) -> None:
         try:
+            v2 = self._v2()
+            if v2 is not None:
+                vrt = v2.runtime_for_guild(int(channel.guild.id))
+                if vrt is not None and self._is_messaging_surface(channel):
+                    res = await v2.exempt_surface(
+                        int(channel.guild.id), channel)
+                    if res in {"limit", "error"}:
+                        logger.critical(
+                            "qt2 v2 new surface isolation failed: %s",
+                            res)
+                    return
             rt = self._runtime_for_guild(int(channel.guild.id))
             if rt is not None:
                 await self._exempt_new_surface(rt, channel)
@@ -2024,6 +2364,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
     @commands.Cog.listener()
     async def on_thread_create(self, thread) -> None:
         try:
+            v2 = self._v2()
+            if v2 is not None:
+                vrt = v2.runtime_for_guild(int(thread.guild.id))
+                if vrt is not None:
+                    res = await v2.exempt_surface(
+                        int(thread.guild.id), thread)
+                    if res in {"limit", "error"}:
+                        logger.critical(
+                            "qt2 v2 new thread isolation failed: %s", res)
+                    return
             rt = self._runtime_for_guild(int(thread.guild.id))
             if rt is not None:
                 await self._exempt_new_surface(rt, thread)
