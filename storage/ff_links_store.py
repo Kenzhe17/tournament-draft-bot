@@ -88,11 +88,17 @@ class FFLinksStore:
         return revs
 
     def _save_revs(self) -> None:
+        """Rev-счётчики — часть fencing-контракта: ошибка durable
+        записи обязана прерывать мутацию, иначе после рестарта rev
+        может повториться и stale API-ответ запишется в новую
+        привязку. Не «проглатываем» как раньше."""
         try:
             atomic_write_json(REV_FILE, self._revs, indent=None)
-        except Exception:
+        except Exception as exc:
             logger.exception(
                 "FFLinksStore: failed to save %s", REV_FILE)
+            raise FFLinksStoreError(
+                f"{REV_FILE.name} write failed: {exc}") from exc
 
     def _next_rev(self, key: str) -> int:
         """Монотонный rev для ключа — никогда не повторяется,
@@ -207,8 +213,21 @@ class FFLinksStore:
                 )
             ),
         }
+        # Copy-on-write + durable rollback: in-memory состояние
+        # меняется только после подтверждённой записи — иначе
+        # читатели видели бы «committed-looking» привязку,
+        # которой нет на диске.
+        had_key = key in self._links
+        old_link = self._links.get(key)
         self._links[key] = link
-        self._save()  # raise → привязка не подтверждена
+        try:
+            self._save()
+        except Exception:
+            if had_key:
+                self._links[key] = old_link
+            else:
+                self._links.pop(key, None)
+            raise
         return dict(link)
 
     def update_snapshot(
@@ -245,12 +264,23 @@ class FFLinksStore:
             != str(region or "").lower()
         ):
             return False
+        # Snapshot изменяемых полей для durable rollback:
+        # in-memory link мутируется только после _save().
+        old_info = link.get("info")
+        old_stats = link.get("stats")
+        old_fetched = link.get("fetched_at")
         if info is not None:
             link["info"] = info
         if stats is not None:
             link["stats"] = stats
         link["fetched_at"] = time.time()
-        self._save()
+        try:
+            self._save()
+        except Exception:
+            link["info"] = old_info
+            link["stats"] = old_stats
+            link["fetched_at"] = old_fetched
+            raise
         return True
 
     def remove_link(self, guild_id: int, user_id: int) -> bool:
@@ -261,8 +291,14 @@ class FFLinksStore:
         # Bump rev-монотонность: relink после unlink получит
         # новый rev, старый in-flight ответ не совпадёт.
         self._next_rev(key)
-        del self._links[key]
-        self._save()
+        old_link = self._links.pop(key)
+        try:
+            self._save()
+        except Exception:
+            # Durable-запись не подтверждена — возвращаем
+            # in-memory состояние: unlink не «псевдо-успешен».
+            self._links[key] = old_link
+            raise
         return True
 
     @staticmethod

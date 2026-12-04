@@ -460,26 +460,46 @@ async def refresh_ff_snapshot(
             errors.append("API не настроен (FREEFIRE_API_KEY)")
 
         if info is None and stats is None:
-            # Полный сбой — не затираем старый кэш, возвращаем его
-            # как есть (только если привязка всё ещё та же).
+            # Полный сбой — не затираем старый кэш. Возвращаем его
+            # с явным маркером неудачи: вызывающий НЕ должен
+            # показывать это как успешное обновление.
             current = ff_links_store.get_link(guild_id, user_id)
-            if current and int(current.get("rev") or 0) == fence_rev:
-                return current
+            if current is None:
+                return None
+            current = dict(current)
+            current["refresh_failed"] = True
+            current["last_errors"] = errors
             return current
 
         # Partial failure честно: пишем только успешные поля, но
         # только если привязка не сменилась за время запроса.
-        written = ff_links_store.update_snapshot(
-            guild_id, user_id, info=info, stats=stats,
-            expected_rev=fence_rev, ff_uid=uid, region=region,
-        )
+        try:
+            written = ff_links_store.update_snapshot(
+                guild_id, user_id, info=info, stats=stats,
+                expected_rev=fence_rev, ff_uid=uid, region=region,
+            )
+        except Exception:
+            # Durable-запись снапшота не подтверждена —
+            # in-memory состояние откачено стором; сообщаем
+            # вызывающему правду: обновление не удалось.
+            logger.exception(
+                "profile_hub: ff snapshot persist failed")
+            current = ff_links_store.get_link(guild_id, user_id)
+            if current is None:
+                return None
+            current = dict(current)
+            current["refresh_failed"] = True
+            current["last_errors"] = errors + ["сохранение не удалось"]
+            return current
         if not written:
             # Привязка сменилась/удалена во время запроса —
             # возвращаем актуальное состояние без ложного кэша.
             return ff_links_store.get_link(guild_id, user_id)
         updated = ff_links_store.get_link(guild_id, user_id) or {}
         if errors:
+            updated = dict(updated)
             updated["last_errors"] = errors
+            updated["refresh_partial"] = True
         return updated
 
 

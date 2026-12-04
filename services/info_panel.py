@@ -251,15 +251,15 @@ async def sync_info_panel(
     if channel is None:
         return "panel: канал инфо-центра не найден"
 
-    binding = await ui_bindings_store.latest(guild.id, PANEL_KIND)
-    # CAS-версия kind'а на момент чтения: все последующие
-    # upsert/remove обязаны её предъявить — конкурентный
-    # publisher не сможет перезаписать чужой intent/binding.
+    # Consistent snapshot: binding и CAS-версия — из ОДНОГО read.
+    # Раздельные latest()+current_version() оставляли окно, где
+    # stale binding спаривался с более новой версией — CAS
+    # проходил на ложном baseline (дубль/чужое сообщение).
     try:
-        expected_version = await ui_bindings_store.current_version(
+        binding, expected_version = await ui_bindings_store.snapshot(
             guild.id, PANEL_KIND)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("info_panel version read failed: %s", exc)
+        logger.warning("info_panel snapshot failed: %s", exc)
         return "panel: bindings store недоступен"
     from storage.ui_bindings_store import BindingsConflictError
 

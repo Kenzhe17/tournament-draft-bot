@@ -412,9 +412,76 @@ async def purchase(
             rep_amount=rep_price,
         )
 
+        # Unified reservation contract: durable item_reservations
+        # на КАЖДЫЙ компонент ДО charge/grant — атомарно с авторизацией
+        # op (status='reserved' FOR UPDATE). Конфликт с активным
+        # резервом sell/gift/robbery/case → op failed, денег нет.
+        # SELECT-only pending_item_ops выше — лишь быстрый
+        # pre-check; authoritative exclusion — здесь.
+        from services.collection_service import (
+            _ReservationConflict, _acquire_item_reservation,
+            sync_item_reservation_for_op,
+        )
+        try:
+            for comp in components:
+                await _acquire_item_reservation(
+                    op_id, guild_id, user_id, comp.id, "purchase",
+                    payload={"component_of": item.id},
+                )
+        except _ReservationConflict as exc:
+            logger.info(
+                "purchase reservation conflict op=%s: %s",
+                op_id, exc)
+            try:
+                await purchase_ops_store.transition(
+                    op_id, ("reserved",), "failed",
+                    payload={"reason": "item_reserved"})
+                await sync_item_reservation_for_op(op_id)
+            except Exception:
+                logger.exception(
+                    "purchase: failed-op transition failed %s",
+                    op_id)
+            return PurchaseResult(
+                False,
+                "По этому предмету уже выполняется операция — "
+                "дождитесь её завершения.",
+                item=item,
+            )
+        except Exception:
+            logger.exception(
+                "purchase: reservation acquire failed op=%s",
+                op_id)
+            try:
+                await purchase_ops_store.transition(
+                    op_id, ("reserved",), "failed",
+                    payload={"reason": "reservation_failed"})
+                await sync_item_reservation_for_op(op_id)
+            except Exception:
+                logger.exception(
+                    "purchase: failed-op transition failed %s",
+                    op_id)
+            return PurchaseResult(
+                False,
+                "Не удалось проверить статус операций — "
+                "попробуйте позже.",
+                item=item,
+            )
+
         charge = await purchase_ops_store.charge(
             op_id, guild_id, user_id, price, rep_amount=rep_price
         )
+        if charge != "charged":
+            # charge() при insufficient* уже перевёл op в failed —
+            # sync освобождает item_reservations немедленно,
+            # предмет не остаётся заблокированным до sweeper'а.
+            # Для exists/error/missing sync — безопасный no-op
+            # либо release при failed-статусе.
+            try:
+                await sync_item_reservation_for_op(op_id)
+            except Exception:
+                logger.debug(
+                    "purchase: reservation sync failed %s", op_id,
+                    exc_info=True)
         if charge == "insufficient":
             return PurchaseResult(
                 False,
@@ -483,6 +550,7 @@ async def purchase(
                 )
             else:
                 await _record_refund(op_id, res)
+            await sync_item_reservation_for_op(op_id)
             shop_ops_store.record(
                 guild_id=guild_id, user_id=user_id, kind="purchase",
                 item_id=item.id, price=price, status="refunded",
@@ -498,6 +566,7 @@ async def purchase(
             op_id, "done",
             payload={"granted": granted},
         )
+        await sync_item_reservation_for_op(op_id)
         shop_ops_store.record(
             guild_id=guild_id, user_id=user_id, kind="purchase",
             item_id=item.id, price=price, status="done",
@@ -618,6 +687,21 @@ async def open_case_safe(
             )
             if not ok:
                 raise RewardPersistUncertain(op_id)
+            # Unified reservation contract: durable резерв
+            # предметной награды ДО выдачи (primary path).
+            # Конфликт/сбой → RewardPersistUncertain: op остаётся
+            # charged, recovery доведёт выдачу или refund.
+            if desc.get("kind") == "item" and desc.get("item_id"):
+                try:
+                    reserved = await _ensure_case_item_reservation(
+                        {"op_id": op_id, "guild_id": guild_id,
+                         "user_id": user_id},
+                        str(desc["item_id"]),
+                    )
+                except Exception:
+                    raise RewardPersistUncertain(op_id)
+                if not reserved:
+                    raise RewardPersistUncertain(op_id)
 
         try:
             result = await case_store.open_case(
@@ -648,12 +732,18 @@ async def open_case_safe(
             }
         except Exception as exc:
             res = await _refund_op(op_id, guild_id, user_id, case.price)
+            from services.collection_service import (
+                sync_item_reservation_for_op)
+            await sync_item_reservation_for_op(op_id)
             return {
                 "type": "error",
                 "value": f"Ошибка: {exc}. " + _refund_message(res, ""),
             }
         if isinstance(result, dict) and result.get("type") == "error":
             res = await _refund_op(op_id, guild_id, user_id, case.price)
+            from services.collection_service import (
+                sync_item_reservation_for_op)
+            await sync_item_reservation_for_op(op_id)
             result["value"] = (
                 f"{result.get('value', 'Ошибка')}. "
                 + _refund_message(res, "")
@@ -663,6 +753,9 @@ async def open_case_safe(
             op_id, "done",
             payload={"result": str((result or {}).get("type", ""))},
         )
+        from services.collection_service import (
+            sync_item_reservation_for_op)
+        await sync_item_reservation_for_op(op_id)
         shop_ops_store.record(
             guild_id=guild_id, user_id=user_id, kind="case",
             item_id=case_id, price=case.price, status="done",
@@ -1069,6 +1162,45 @@ def case_grant_key(op_id: str, suffix: str = "") -> str:
     return f"caseop:{op_id}{suffix}"
 
 
+async def _ensure_case_item_reservation(
+    op: dict, item_id: str
+) -> bool:
+    """Зарезервировать item_id кейс-награды в item_reservations.
+
+    rid детерминирован (``{op_id}:reward:{item_id}``) — повторный
+    вызов из primary path и recovery идемпотентен. True — резерв
+    наш/создан; False — активный резерв ДРУГОЙ операции
+    (конфликт → выдача отклоняется, op разрешится refund-веткой).
+    """
+    if not getattr(purchase_ops_store, "_use_db", True):
+        return True
+    from storage import item_reservations as itemres
+    from storage.db import get_pool
+    from storage.economy_ledger import ensure_schema
+
+    op_id = op["op_id"]
+    rid = f"{op_id}:reward:{item_id}"
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await ensure_schema(conn)
+            existing = await itemres.get_by_rid(conn, rid)
+            if existing is not None:
+                return True
+            try:
+                # savepoint: UniqueViolation конфликта не роняет tx
+                async with conn.transaction():
+                    await itemres.reserve(
+                        conn, op_id=op_id,
+                        guild_id=int(op["guild_id"]),
+                        user_id=int(op["user_id"]),
+                        item_id=item_id, kind="case", rid=rid,
+                        payload={"phase": "case_reward"})
+            except Exception:
+                return False
+    return True
+
+
 async def _complete_case_reward(op: dict, desc: dict) -> str:
     """Идемпотентно довести сохранённую награду кейса до конца.
 
@@ -1113,6 +1245,19 @@ async def _complete_case_reward(op: dict, desc: dict) -> str:
             # Награда выведена из каталога — выдача невозможна,
             # операция безопасно вернётся в refund.
             return "not_committed"
+        # Unified reservation contract: durable резерв награды
+        # ДО grant — блокирует параллельные sell/gift/robbery
+        # по этому item_id до подтверждения выдачи.
+        try:
+            if not await _ensure_case_item_reservation(op, item_id):
+                logger.warning(
+                    "case reward reservation conflict op=%s item=%s",
+                    op["op_id"], item_id)
+                return "not_committed"
+        except Exception:
+            logger.exception(
+                "case reward reservation failed op=%s", op["op_id"])
+            return "unknown"
         from models.shop_item import PlayerCosmetic
         return inventory_store.add_cosmetic(PlayerCosmetic(
             guild_id=gid, user_id=uid, item_id=item_id, equipped=False,
@@ -1165,6 +1310,9 @@ async def _recover_case_op_inner(op: dict) -> str:
                 op["op_id"], "done",
                 payload={"result": "recovered_reward"},
             )
+            from services.collection_service import (
+                sync_item_reservation_for_op)
+            await sync_item_reservation_for_op(op["op_id"])
             return "done"
         if outcome == "unknown":
             # Запись могла закоммититься — refund НЕ безопасен:
@@ -1180,6 +1328,9 @@ async def _recover_case_op_inner(op: dict) -> str:
         )
         return "unknown"
     await _record_refund(op["op_id"], res)
+    from services.collection_service import (
+        sync_item_reservation_for_op)
+    await sync_item_reservation_for_op(op["op_id"])
     return "refunded"
 
 
