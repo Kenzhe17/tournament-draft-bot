@@ -395,6 +395,33 @@ class TestBetSettlementRealPG:
         # Но баланс ограничен MAX_BALANCE
         assert await _get_balance(pg_pool, G, U) == MAX_BALANCE
 
+    @pytest.mark.asyncio
+    async def test_payout_never_reduces_balance_at_or_above_cap(
+            self, pg_pool, bet_store, balance_store):
+        """Credit conservation: LEAST(balance+payout, MAX_BALANCE)
+        silently cut cap-exempt balances down to the cap. A positive
+        payout must never reduce an existing balance."""
+        from config import MAX_BALANCE
+        await _set_odds(pg_pool, MID, 2.0, 1.8)
+
+        # At cap: headroom 0 -> credited 0, balance preserved.
+        await _set_balance(pg_pool, G, U, MAX_BALANCE)
+        await _insert_bet(pg_pool, amount=100, team="Team A")
+        payouts, _ = await bet_store.resolve_match_bets(
+            G, TID, MID, "Team A", 0)
+        assert payouts[U] == 200
+        assert await _get_balance(pg_pool, G, U) == MAX_BALANCE
+
+        # Above cap (cap-exempt): balance must be preserved exactly.
+        mid2 = "tourn1_final_1"
+        await _set_odds(pg_pool, mid2, 2.0, 1.8)
+        await _set_balance(pg_pool, G, U, MAX_BALANCE + 5000)
+        await _insert_bet(pg_pool, amount=100, team="Team A", mid=mid2)
+        payouts, _ = await bet_store.resolve_match_bets(
+            G, TID, mid2, "Team A", 0)
+        assert payouts[U] == 200
+        assert await _get_balance(pg_pool, G, U) == MAX_BALANCE + 5000
+
 
 # ---------------------------------------------------------------------------
 # init_db: миграция bet_settlements на реальной PG
