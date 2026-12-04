@@ -2512,30 +2512,70 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
 
     # ------------------------------------------------------------ recovery
 
+    @staticmethod
+    def _session_engine(s: dict) -> str:
+        cfg = s.get("config") or {}
+        if isinstance(cfg, str):
+            try:
+                cfg = json.loads(cfg)
+            except Exception:  # noqa: BLE001
+                cfg = {}
+        return str((cfg or {}).get("engine") or "")
+
     async def _recover_on_start(self) -> None:
         try:
             sessions = await quiz_time_store.list_unfinished_sessions()
+            # Quiz Time V2 делит quiz_sessions (config.engine marker),
+            # но имеет собственный fail-closed reconciliation:
+            # recover_session помечает in-flight playback failed,
+            # отменяет незавершённые rounds и идемпотентно
+            # финализирует finished-сессии. Выполняется и при
+            # выключенном feature flag — чистая DB-бухгалтерия без
+            # публикаций, обязательное условие безопасного rollback.
+            v2_sessions: dict[str, dict] = {}
             for s in sessions:
+                if self._session_engine(s) == "quiz_time_v2":
+                    v2_sessions[str(s["id"])] = s
+            for s in sessions:
+                sid = str(s["id"])
+                if sid in v2_sessions:
+                    continue
                 logger.warning("quiz recovery: unfinished session %s guild=%s",
                                s["id"], s["guild_id"])
                 await self._emergency_cleanup(int(s["guild_id"]),
                                               int(s["channel_id"]))
                 await quiz_time_store.update_session(
-                    str(s["id"]), state="cancelled",
+                    sid, state="cancelled",
                     finished_at=datetime.now(UTC))
             # Незавершённая финализация: finished без finalized_at —
             # доводим идемпотентно (rewards по grant_key, stats атомарно
-            # по stats_applied).
+            # по stats_applied). V2-сессии финализирует recover_session.
             for s in await quiz_time_store.sessions_needing_finalize():
+                sid = str(s["id"])
+                if self._session_engine(s) == "quiz_time_v2":
+                    v2_sessions.setdefault(sid, s)
+                    continue
                 logger.warning(
                     "quiz recovery: unfinished finalization %s",
                     s["id"])
                 rt = Runtime(
-                    session_id=str(s["id"]),
+                    session_id=sid,
                     guild_id=int(s["guild_id"]),
                     channel_id=int(s["channel_id"]),
                     state=str(s.get("state") or "finished"))
                 await self._finalize_session(rt, cancelled=False)
+            if v2_sessions:
+                from services.quiz_time.v2 import session as _v2s
+                for sid, s in v2_sessions.items():
+                    logger.warning("qt2 v2 recovery: session %s", sid)
+                    try:
+                        rep = await _v2s.recover_session(sid)
+                        logger.warning("qt2 v2 recovery report %s -> %s",
+                                       sid, rep)
+                    except Exception:
+                        logger.exception("qt2 v2 recovery failed %s", sid)
+                    await self._emergency_cleanup(
+                        int(s["guild_id"]), int(s["channel_id"]))
         except Exception:
             logger.exception("quiz recovery failed")
 
