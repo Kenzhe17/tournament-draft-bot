@@ -467,16 +467,36 @@ async def collect_cards(bot: Any, guild: Any) -> list[str]:
                     "tournament_id": str(t.id),
                     "channel_id": t.channel_id,
                     "state": rep.get("state"),
+                    "recovery": bool(rep.get("recovery")),
+                    "known_message_id": rep.get("known_message_id"),
+                    "attempts": rep.get("attempts"),
                     "claimed_at": rep.get("claimed_at"),
+                    "updated_at": rep.get("updated_at"),
                 })
         return rows
 
-    await _safe(lines, _repair(), lambda rows: [
-        f"- Repair-интентов (Classic): **{len(rows)}**",
-        *[f"  · `{r['tournament_id']}` канал `{r['channel_id']}` "
-          f"state=`{r['state']}` claim={_ts(r.get('claimed_at'))}"
-          for r in rows[:5]],
-    ])
+    def _repair_lines(rows: list[dict[str, Any]],
+                      title: str) -> list[str]:
+        lines = [f"- Repair-интентов ({title}): **{len(rows)}**"]
+        for r in rows[:5]:
+            flags = []
+            if r.get("recovery"):
+                flags.append("recovery")
+            if r.get("known_message_id"):
+                flags.append(f"receipt#{r['known_message_id']}")
+            fl = f" ({', '.join(flags)})" if flags else ""
+            lines.append(
+                f"  · `{r['tournament_id']}` канал "
+                f"`{r['channel_id']}` state=`{r['state']}`{fl} "
+                f"claim={_ts(r.get('claimed_at'))} "
+                f"upd={_ts(r.get('updated_at'))}")
+        if len(rows) > 5:
+            lines.append(f"  · … ещё {len(rows) - 5} "
+                         "(показаны первые 5)")
+        return lines
+
+    await _safe(lines, _repair(),
+                lambda rows: _repair_lines(rows, "Classic"))
 
     # Ultimatum: repair_state активных турниров этого guild.
     async def _ult_repair() -> Any:
@@ -491,21 +511,30 @@ async def collect_cards(bot: Any, guild: Any) -> list[str]:
                     "tournament_id": t.id,
                     "channel_id": t.channel_id,
                     "state": rep.get("state"),
+                    "recovery": bool(rep.get("recovery")),
+                    "known_message_id": rep.get("known_message_id"),
+                    "attempts": rep.get("attempts"),
                     "claimed_at": rep.get("claimed_at"),
+                    "updated_at": rep.get("updated_at"),
                 })
         return rows
 
-    await _safe(lines, _ult_repair(), lambda rows: [
-        f"- Repair-интентов (Ultimatum): **{len(rows)}**",
-        *[f"  · `{r['tournament_id']}` канал `{r['channel_id']}` "
-          f"state=`{r['state']}` claim={_ts(r.get('claimed_at'))}"
-          for r in rows[:5]],
-    ])
+    await _safe(lines, _ult_repair(),
+                lambda rows: _repair_lines(rows, "Ultimatum"))
 
     lines.append("_Repair-действия — только через проверенные "
                  "card_repair/message_repair контракты; из хаба "
                  "мутаций нет._")
     return lines
+
+
+def _binding_state(item: dict[str, Any]) -> str:
+    mid = int(item.get("message_id") or 0)
+    if mid == 0:
+        return "intent"
+    state = str((item.get("payload") or {}).get("state")
+                or "published")
+    return state
 
 
 def _render_bindings(data: dict[str, list[dict[str, Any]]]) -> list[str]:
@@ -515,13 +544,24 @@ def _render_bindings(data: dict[str, list[dict[str, Any]]]) -> list[str]:
     for kind, items in data.items():
         if not items:
             continue
+        # Группируем по state: published / intent / relocated /
+        # прочее — stale и unknown видны явно.
+        by_state: dict[str, int] = {}
+        for it in items:
+            st = _binding_state(it)
+            by_state[st] = by_state.get(st, 0) + 1
+        summary = ", ".join(
+            f"{st}={n}" for st, n in sorted(by_state.items()))
         latest = items[0]
         lines.append(
-            f"  · `{kind}`: {len(items)} шт., "
+            f"  · `{kind}`: {len(items)} шт. ({summary}), "
             f"последний ch=`{latest.get('channel_id')}` "
             f"msg=`{latest.get('message_id')}` "
             f"v{latest.get('version')} ({_ts(latest.get('updated_at'))})"
         )
+        if len(items) > 3:
+            lines.append(f"    … показана сводка, записей "
+                         f"{len(items)}")
     return lines
 
 

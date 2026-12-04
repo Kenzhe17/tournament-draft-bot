@@ -156,8 +156,14 @@ class AdminHubCog(commands.Cog):
             if cur is None:
                 return False, None
             cur_payload = dict(cur.get("payload") or {})
-            if cur_payload.get("state", "published") != "published":
-                return False, version  # уже не authoritative
+            cur_state = cur_payload.get("state", "published")
+            if cur_state == "relocated":
+                # Crash между retire и publish предыдущей
+                # попытки: запись уже не authoritative —
+                # relocation можно продолжить идемпотентно.
+                return True, version
+            if cur_state != "published":
+                return False, version  # уже изменена другим
             payload = {**cur_payload, "state": "relocated",
                        "relocated_at": _time.time()}
             try:
@@ -197,6 +203,12 @@ class AdminHubCog(commands.Cog):
                  if int(it.get("message_id") or 0) == p_msg
                  and int(it.get("channel_id") or 0) == p_ch), None)
             if cur is None:
+                return False
+            # Восстанавливаем ТОЛЬКО если запись всё ещё в
+            # 'relocated' — никогда не перезаписываем состояние,
+            # изменённое другим издателем.
+            if (cur.get("payload") or {}).get("state") \
+                    != "relocated":
                 return False
             try:
                 await ui_bindings_store.upsert(

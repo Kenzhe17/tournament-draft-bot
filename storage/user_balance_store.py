@@ -287,7 +287,10 @@ class UserBalanceStore:
         else:
             if key not in self._balances:
                 self._balances[key] = 100
-            self._balances[key] = min(self._balances[key] + amount, _max_balance())
+            # Headroom-clamp: баланс выше cap не уменьшается
+            # (эквивалент PG-ветки выше и production 43de99bc).
+            self._balances[key] += min(
+                amount, max(0, _max_balance() - self._balances[key]))
             self.save()
             return self._balances[key]
 
