@@ -503,42 +503,66 @@ class DiscordAnswerGate:
         try:
             coverage = handle.meta.get("coverage")
             events = self._events.get(handle.key)
-            if coverage is None or not events:
+            if coverage is None:
+                logger.info("qt2 confirm_blocked rejected round=%s "
+                            "user=%s reason=no_coverage",
+                            handle.round_id, user_id)
+                return False
+            if not events:
+                logger.info("qt2 confirm_blocked rejected round=%s "
+                            "user=%s reason=no_events_recorded",
+                            handle.round_id, user_id)
                 return False
             meta = handle.meta
             now = time.time()
             opened = float(meta.get("opened_wall") or 0)
             deadline = meta.get("deadline_wall")
             deadline = float(deadline) if deadline else None
+            reasons: set[str] = set()
             for ev in events:
-                if ev.used or ev.user_id != int(user_id):
+                if ev.user_id != int(user_id):
+                    continue
+                if ev.used:
+                    reasons.add("event_already_used")
                     continue
                 if ev.rule_id != int(meta.get("rule_id") or -1):
+                    reasons.add("rule_mismatch")
                     continue
                 if ev.guild_id != int(meta.get("guild_id") or -1) or \
                         ev.channel_id != int(meta.get("channel_id") or -1):
+                    reasons.add("guild_channel_mismatch")
                     continue
                 # Окно: не раньше открытия gate (skew-допуск), не позже
                 # deadline+grace и не в будущем.
                 if opened and ev.received_wall < opened - _EVENT_SKEW_SECONDS:
+                    reasons.add("before_gate_open")
                     continue
                 if deadline and ev.received_wall > \
                         deadline + _EVENT_GRACE_SECONDS:
+                    reasons.add("after_deadline")
                     continue
                 if ev.received_wall > now + _EVENT_SKEW_SECONDS:
+                    reasons.add("future_timestamp")
                     continue
                 # Контент: событие обязано соответствовать ответу.
                 # Точное совпадение строки либо скрытие event-контента
                 # покрытием (на случай нормализации на стороне engine).
                 if ev.content.strip() != str(content).strip() and \
                         match_hidden_answer(ev.content, coverage) is None:
+                    reasons.add("event_content_mismatch")
                     continue
                 # Ответ обязан быть покрыт (engine уже сматчил —
                 # дублирующая проверка на нашей стороне).
                 if match_hidden_answer(str(content), coverage) is None:
-                    return False
+                    reasons.add("answer_not_covered")
+                    continue
                 ev.used = True
                 return True
+            logger.info("qt2 confirm_blocked rejected round=%s user=%s "
+                        "reasons=%s events=%d",
+                        handle.round_id, user_id,
+                        sorted(reasons) or ["no_event_for_user"],
+                        len(events))
             return False
         except Exception:
             logger.exception("qt2 confirm_blocked failed")

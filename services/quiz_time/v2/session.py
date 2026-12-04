@@ -2168,6 +2168,9 @@ class V2SessionEngine:
             logger.exception("v2 confirm_blocked failed q=%s u=%s",
                              rq.key, sub.user_id)
             return False
+        if not ok:
+            self._emit("answer_gate_rejected", user_id=sub.user_id,
+                       question_key=rq.key)
         return bool(ok)
 
     async def _settle_answer(self, rq: RuntimeQuestion,
