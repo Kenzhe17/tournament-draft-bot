@@ -408,14 +408,10 @@ class UltimatumStore:
                 UPDATE ult2_tournaments
                 SET repair_state=$2::jsonb
                 WHERE id=$1 AND message_id=$3
-                  AND (repair_state IS NULL
-                       OR (repair_state->>'state' = 'claimed'
-                           AND (repair_state->>'claimed_at')::float
-                               < $4))
+                  AND repair_state IS NULL
                 RETURNING id
                 """,
                 tid, state, int(expected_message_id),
-                claimed_at - 600.0,
             )
         return row is not None
 

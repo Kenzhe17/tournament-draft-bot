@@ -534,9 +534,9 @@ async def test_unknown_intent_reconciled_by_nonce(pg_pool,
 async def test_unknown_intent_not_found_republishes(pg_pool,
                                                     hub_channel):
     """Полный скан без nonce → доказанное отсутствие →
-    recovery-claim (send НЕ сразу — исходный издатель мог
-    быть активен); после TTL intent снят и карточка
-    публикуется заново."""
+    recovery-claim; TTL НЕ авторизует resend — intent живёт
+    до операторской сверки (operator_clear_intent), после
+    которой карточка публикуется заново."""
     hub_channel()
     guild, ch = _guild_with_channel()
     bot = _bot(guild)
@@ -544,19 +544,20 @@ async def test_unknown_intent_not_found_republishes(pg_pool,
         G, svc.HUB_KIND, CH, 0,
         payload={"state": "unknown", "nonce": "nope",
                  "ts": 0})
-    # Первый проход: отсутствие доказано, но recovery-окно
-    # только открывается — send запрещён.
+    # Первый проход: отсутствие доказано, recovery-claim.
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is None
     assert ch.send_calls == 0
     intent = await _intent(G)
     assert intent is not None
     assert (intent.get("payload") or {}).get("recovery") is True
-    # Recovery свежий — повторный ensure тоже блокирует.
+    # Recovery за TTL — send ВСЁ РАВНО запрещён: таймаут не
+    # доказывает завершение исходного Discord-запроса.
+    await _age_recovery(G)
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
-    # Recovery выдержал TTL → intent снят, публикация.
-    await _age_recovery(G)
+    # Операторская сверка снимает intent → публикация разрешена.
+    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None
     assert ch.send_calls == 1
@@ -654,10 +655,14 @@ async def test_reconcile_copied_nonce_foreign_message(
     evil = FakeMessage(9200, ch, text=f"-# squad hub · {nonce}",
                        author_id=424242)  # чужой пользователь
     ch.messages[evil.id] = evil
-    # Отсутствие доказано → recovery-claim, send отложен на TTL.
+    # Отсутствие доказано → recovery-claim, send отложен.
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
+    # Даже за TTL send не авторизован — операторская сверка.
     await _age_recovery(G)
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None and int(msg.id) != 9200
     assert ch.send_calls == 1
@@ -686,6 +691,9 @@ async def test_reconcile_wrong_guild_message_rejected(
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
     await _age_recovery(G)
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None and int(msg.id) != 9300
     assert ch.send_calls == 1
@@ -1030,13 +1038,19 @@ async def test_recovery_gate_blocks_while_publisher_active(
     assert payload.get("nonce") == "slowpub"
     assert payload.get("ts") == old_ts  # созданный ts сохранён
     # Отложенный retry запланирован — ensure на старте не
-    # перезапустится, карточка опубликуется сама по TTL.
+    # перезапустится; retry продолжает reconcile до
+    # доказательства или операторской сверки.
     assert G in svc._HUB_ENSURE_TASKS
     # Проход 2: recovery свежий — send всё ещё заблокирован.
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
-    # Проход 3: recovery старше TTL → publish разрешён.
+    # Проход 3: recovery старше TTL — send ВСЁ РАВНО
+    # заблокирован (таймаут ≠ завершение исходного запроса).
     await _age_recovery(G)
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    # Операторская сверка → publish разрешён.
+    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None
     assert ch.send_calls == 1

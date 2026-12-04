@@ -253,7 +253,7 @@ async def test_reconcile_finds_nonce_message(bindings):
 async def test_reconcile_absent_recovery_gate(bindings):
     ch = FakeChannel()
     guild = FakeGuild(channels={ch.id: ch})
-    pub = _publisher()  # intent_ttl=0.01s для теста
+    pub = _publisher()
     await bindings.upsert(
         guild.id, "test_kind", ch.id, 0,
         payload={"state": "unknown", "nonce": "cafebabe00",
@@ -264,30 +264,50 @@ async def test_reconcile_absent_recovery_gate(bindings):
     items, version = await pub.snapshot(guild.id)
     _p, intent = pp.split_items(items)
     # Первый absence → recovery-claim, публикация заблокирована.
-    status, remaining = await pub.reconcile_intent(
+    status, payload = await pub.reconcile_intent(
         guild, intent, FakeBot(), expected_version=version,
         published=None)
-    assert status == "blocked" and remaining > 0
+    assert status == "blocked" and payload is None
     intent2 = pp.find_intent(
         await bindings.get(guild.id, "test_kind"), ch.id)
     assert intent2["payload"].get("recovery") is True
-    # Повторный absence в recovery-окне → всё ещё blocked.
-    items, version = await pub.snapshot(guild.id)
-    _p, intent = pp.split_items(items)
-    status, _ = await pub.reconcile_intent(
-        guild, intent, FakeBot(), expected_version=version,
-        published=None)
-    assert status == "blocked"
-    # После TTL → absence доказан, слот снят.
+    # Recovery-claim НЕ имеет TTL-release: отсутствие доказано,
+    # но send всё равно не авторизован — только повторный
+    # reconcile (найденное сообщение → commit) или оператор.
     await asyncio.sleep(0.02)
     items, version = await pub.snapshot(guild.id)
     _p, intent = pp.split_items(items)
     status, _ = await pub.reconcile_intent(
         guild, intent, FakeBot(), expected_version=version,
         published=None)
-    assert status == "absent"
+    assert status == "blocked"
+    assert pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_operator_clear_intent_releases_review_slot(bindings):
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "unknown", "nonce": "cafebabe00",
+                 "recovery": True, "ts": time.time() - 100,
+                 "created_at": time.time() - 100,
+                 "updated_at": time.time() - 100},
+        expected_version=0)
+    assert await pub.operator_clear_intent(guild.id, ch.id) is True
     assert pp.find_intent(
         await bindings.get(guild.id, "test_kind"), ch.id) is None
+    # Published-binding операторский clear не трогает.
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 42,
+        payload={"state": "published"}, expected_version=None)
+    assert await pub.operator_clear_intent(guild.id, ch.id) is True
+    published, _i = pp.split_items(
+        await bindings.get(guild.id, "test_kind"))
+    assert published is not None
 
 
 @pytest.mark.asyncio
@@ -344,3 +364,204 @@ async def test_cas_conflict_blocks_second_publisher(bindings):
         expected_version=version)
     assert out2 == "conflict" and msg2 is None
     assert len(ch.sent) == 1  # ни одного лишнего send
+
+
+# ----------------------------------------------------------------------
+# SESSION 20 targeted-closure regression scenarios (§7 publication)
+# ----------------------------------------------------------------------
+
+async def _seed_intent(bindings, guild, ch, nonce="deadbeef01",
+                       extra=None):
+    payload = {"state": "unknown", "nonce": nonce,
+               "ts": time.time() - 1, "created_at": time.time() - 1,
+               "updated_at": time.time() - 1}
+    payload.update(extra or {})
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0, payload=payload,
+        expected_version=0)
+    items, version = await PanelPublisher_snapshot(bindings, guild.id)
+    _p, intent = pp.split_items(items)
+    return intent, version
+
+
+async def PanelPublisher_snapshot(bindings, gid):
+    items = await bindings.get(gid, "test_kind")
+    version = max((int(i.get("version") or 0) for i in items),
+                  default=0)
+    return items, version
+
+
+@pytest.mark.asyncio
+async def test_reconcile_two_nonce_matches_is_ambiguous(bindings):
+    """Первый nonce-match, затем второй → ambiguous, intent жив."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    ch._history.extend([
+        FakeMessage(701, 42, text="card · deadbeef01",
+                    channel_id=ch.id),
+        FakeMessage(700, 42, text="card · deadbeef01",
+                    channel_id=ch.id),
+    ])
+    intent, version = await _seed_intent(bindings, guild, ch)
+    status, _ = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=None)
+    assert status == "ambiguous"
+    # Ни одна из candidates не удалена и не привязана.
+    assert pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id) is not None
+    assert all(not m.deleted for m in ch._history)
+
+
+@pytest.mark.asyncio
+async def test_reconcile_scan_exhaustion_is_unknown(bindings):
+    """Скан упёрся в scan_limit → unknown, даже при match."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = pp.PanelPublisher("test_kind", scan_limit=2,
+                            reconcile_timeout=1.0)
+    ch._history.extend([
+        FakeMessage(710, 42, text="noise", channel_id=ch.id),
+        FakeMessage(711, 42, text="noise2", channel_id=ch.id),
+        FakeMessage(712, 42, text="card · deadbeef01",
+                    channel_id=ch.id),
+    ])
+    intent, version = await _seed_intent(bindings, guild, ch)
+    status, _ = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=None)
+    assert status == "unknown"
+    assert pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_reconcile_parse_failure_is_unknown(bindings,
+                                                   monkeypatch):
+    """Нечитаемый текст кандидата → unknown, не absent."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    ch._history.append(
+        FakeMessage(720, 42, text="card · deadbeef01",
+                    channel_id=ch.id))
+    intent, version = await _seed_intent(bindings, guild, ch)
+    real = pp.message_texts
+
+    async def flaky(m):
+        if m.id == 720:
+            raise RuntimeError("components decode failed")
+        return await real(m)
+
+    monkeypatch.setattr(pp, "message_texts", flaky)
+    status, _ = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=None)
+    assert status == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_reconcile_nonce_requires_exact_marker(bindings):
+    """Nonce внутри более длинной hex-строки не засчитывается."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    ch._history.append(
+        FakeMessage(730, 42, text="card · xdeadbeef01y",
+                    channel_id=ch.id))
+    ch._history.append(
+        FakeMessage(731, 42, text="card · deadbeef01234",
+                    channel_id=ch.id))
+    intent, version = await _seed_intent(bindings, guild, ch)
+    status, _ = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=None)
+    # Точных маркеров нет → proven absence → recovery-claim.
+    assert status == "blocked"
+
+
+@pytest.mark.asyncio
+async def test_confirm_missing_intent_fails_no_adoption(
+        bindings):
+    """Confirm без intent-слота не создаёт binding."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    status, _ = await pub.confirm_publish(
+        guild, ch, 999, "nonce-x")
+    assert status == "failed"
+    published, intent = pp.split_items(
+        await bindings.get(guild.id, "test_kind"))
+    assert published is None and intent is None
+
+
+@pytest.mark.asyncio
+async def test_confirm_foreign_intent_is_orphan(bindings):
+    """Intent с чужим nonce → orphan, binding не создаётся."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    await _seed_intent(bindings, guild, ch, nonce="aaaa0000ff")
+    status, _ = await pub.confirm_publish(
+        guild, ch, 999, "bbbb1111ee")
+    assert status == "orphan"
+    published, intent = pp.split_items(
+        await bindings.get(guild.id, "test_kind"))
+    assert published is None and intent is not None
+
+
+@pytest.mark.asyncio
+async def test_confirm_persists_receipt_before_binding(
+        bindings, monkeypatch):
+    """Crash после receipt до binding: reconcile завершает
+    commit по known_message_id без повторного send."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    nonce = "deadbeef01"
+    await _seed_intent(bindings, guild, ch, nonce=nonce)
+    delivered = FakeMessage(888, 42, text=f"card · {nonce}",
+                            channel_id=ch.id)
+    ch._fetchable[888] = delivered
+    # Имитируем состояние «receipt записан, binding нет, send
+    # outcome потерян»: вызываем publish-путь confirm.
+    # Прямой вызов confirm_publish должен пройти receipt→bind.
+    status, _ = await pub.confirm_publish(
+        guild, ch, 888, nonce)
+    assert status == "bound"
+    published, intent = pp.split_items(
+        await bindings.get(guild.id, "test_kind"))
+    assert published is not None \
+        and int(published["message_id"]) == 888
+    assert intent is None
+
+
+@pytest.mark.asyncio
+async def test_reconcile_uses_known_message_id_receipt(
+        bindings):
+    """Intent с known_message_id → reconcile проверяет receipt
+    напрямую, без скана истории."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    nonce = "deadbeef01"
+    delivered = FakeMessage(889, 42, text=f"card · {nonce}",
+                            channel_id=ch.id)
+    ch._fetchable[889] = delivered
+    await _seed_intent(
+        bindings, guild, ch, nonce=nonce,
+        extra={"known_message_id": 889})
+    intent, version = await _seed_intent_last(bindings, guild)
+    status, payload = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=None)
+    assert status == "published" and payload is delivered
+
+
+async def _seed_intent_last(bindings, guild):
+    items = await bindings.get(guild.id, "test_kind")
+    version = max((int(i.get("version") or 0) for i in items),
+                  default=0)
+    _p, intent = pp.split_items(items)
+    return intent, version

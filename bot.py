@@ -729,27 +729,29 @@ class TournamentBot(commands.Bot):
         try:
             from storage.json_store import store as _tstore
             _current = _tstore.get(guild.id, tournament.channel_id)
-            _store_ok = True
-        except Exception:
-            _tstore = store
-            _current = None
-            _store_ok = False
-        if _store_ok:
-            if _current is None:
-                logger.info(
-                    "update_tournament_message: турнир %s удалён из "
-                    "канала %s — обновление отменено",
-                    tournament.id, tournament.channel_id,
-                )
-                return False
-            if str(_current.id) != str(tournament.id):
-                logger.info(
-                    "update_tournament_message: пропуск устаревшего "
-                    "турнира %s (в канале %s активен %s)",
-                    tournament.id, tournament.channel_id, _current.id,
-                )
-                return True
-            tournament = _current
+        except Exception as exc:
+            # R4: authoritative read недоступен — НЕ продолжаем
+            # со stale-объектом вызывающего: edit/repair по
+            # устаревшему состоянию может разрушить карточку.
+            logger.warning(
+                "update_tournament_message: authoritative read "
+                "failed для %s: %s — fail closed", tournament.id, exc)
+            return False
+        if _current is None:
+            logger.info(
+                "update_tournament_message: турнир %s удалён из "
+                "канала %s — обновление отменено",
+                tournament.id, tournament.channel_id,
+            )
+            return False
+        if str(_current.id) != str(tournament.id):
+            logger.info(
+                "update_tournament_message: пропуск устаревшего "
+                "турнира %s (в канале %s активен %s)",
+                tournament.id, tournament.channel_id, _current.id,
+            )
+            return True
+        tournament = _current
 
         if not tournament.message_id:
             logger.warning("Нет message_id для сервера %s", guild.id)
@@ -822,33 +824,36 @@ class TournamentBot(commands.Bot):
             try:
                 from storage.json_store import store as _fresh_store
                 fresh = _fresh_store.get(guild.id, tournament.channel_id)
-                _fresh_ok = True
-            except Exception:
-                fresh = None
-                _fresh_ok = False
-            if _fresh_ok:
-                if fresh is None:
-                    logger.info(
-                        "update_tournament_message: турнир %s удалён "
-                        "во время ожидания lock — выходим",
-                        tournament.id,
-                    )
-                    return False
-                if str(fresh.id) != str(tournament.id):
-                    logger.info(
-                        "update_tournament_message: канал %s занят "
-                        "турниром %s — пропуск %s",
-                        tournament.channel_id, fresh.id, tournament.id,
-                    )
-                    return True
-                if fresh.message_id != tournament.message_id:
-                    _EDIT_CACHE.pop(key, None)
-                    tournament.message_id = fresh.message_id
-                    key = (
-                        f"{guild.id}:{tournament.channel_id}:"
-                        f"{tournament.id}:{tournament.message_id}"
-                    )
-                tournament = fresh
+            except Exception as exc:
+                # R4: authoritative re-read внутри lock упал —
+                # НЕ редактируем по stale-объекту.
+                logger.warning(
+                    "update_tournament_message: inner authoritative "
+                    "read failed для %s: %s — fail closed",
+                    tournament.id, exc)
+                return False
+            if fresh is None:
+                logger.info(
+                    "update_tournament_message: турнир %s удалён "
+                    "во время ожидания lock — выходим",
+                    tournament.id,
+                )
+                return False
+            if str(fresh.id) != str(tournament.id):
+                logger.info(
+                    "update_tournament_message: канал %s занят "
+                    "турниром %s — пропуск %s",
+                    tournament.channel_id, fresh.id, tournament.id,
+                )
+                return True
+            if fresh.message_id != tournament.message_id:
+                _EDIT_CACHE.pop(key, None)
+                tournament.message_id = fresh.message_id
+                key = (
+                    f"{guild.id}:{tournament.channel_id}:"
+                    f"{tournament.id}:{tournament.message_id}"
+                )
+            tournament = fresh
 
             confirmed_missing = False
             missing_message_id = 0
@@ -952,23 +957,12 @@ class TournamentBot(commands.Bot):
                         guild.id, tournament.channel_id, msg.id)
                 if status == "absent":
                     # Recovery-gate: доказанное отсутствие НЕ
-                    # авторизует немедленный resend — исходный
-                    # Discord-запрос мог быть в полёте дольше
-                    # scan. Фиксируем recovery-claim; release —
-                    # только после REPAIR_CLAIM_TTL.
-                    now = time.time()
-                    updated = float(
-                        rep.get("updated_at")
-                        or rep.get("claimed_at") or 0)
+                    # авторизует повторный send — TTL не
+                    # доказывает, что исходный Discord-запрос
+                    # завершился. Фиксируем recovery-claim;
+                    # release только через операторскую сверку
+                    # (release_card_repair), не по таймеру.
                     if rep.get("recovery"):
-                        if now - updated >= mrep.REPAIR_CLAIM_TTL:
-                            try:
-                                _tstore.release_card_repair(
-                                    guild.id,
-                                    tournament.channel_id, token)
-                            except Exception:
-                                pass
-                            return "released"
                         return "busy"
                     try:
                         _tstore.mark_card_repair_unknown(

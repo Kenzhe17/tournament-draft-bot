@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import secrets
 import time
 from typing import Any, Callable
@@ -117,6 +118,17 @@ def intent_ts(item: dict | None) -> float:
 
 def intent_state(item: dict | None) -> str:
     return str(((item or {}).get("payload") or {}).get("state") or "")
+
+
+def nonce_in_texts(texts: str, nonce: str) -> bool:
+    """Точный маркер nonce, не substring: nonce — hex-идентификатор
+    попытки; вхождение внутри более длинной hex-строки или чужого
+    текста не засчитывается."""
+    if not nonce:
+        return False
+    return re.search(
+        rf"(?<![0-9A-Za-z]){re.escape(nonce)}(?![0-9A-Za-z])",
+        texts) is not None
 
 
 def new_nonce() -> str:
@@ -361,6 +373,36 @@ class PanelPublisher:
             return "unknown", None
         return "absent", None
 
+    async def operator_clear_intent(self, guild_id: int,
+                                    channel_id: int) -> bool:
+        """Авторизованная операторская сверка: снять intent-слот
+        (message_id == 0) независимо от state — включая
+        recovery/unknown, которые reconcile доказанно не может
+        завершить без потери целостности.
+
+        Вызывается только из административного контура после
+        ручной проверки канала (есть ли реальная карточка).
+        Published-binding НЕ трогает. True — слот снят."""
+        for _ in range(CONFIRM_ATTEMPTS):
+            snap = await self.snapshot(guild_id)
+            if snap is None:
+                return False
+            items, version = snap
+            if find_intent(items, channel_id) is None:
+                return True
+            try:
+                await ui_bindings_store.remove(
+                    guild_id, self.kind, int(channel_id), 0,
+                    expected_version=version)
+                return True
+            except BindingsConflictError:
+                continue
+            except Exception as exc:
+                logger.warning("%s operator intent clear failed: %s",
+                               self.kind, exc)
+                return False
+        return False
+
     async def _upsert_intent_slot(
             self, gid: int, channel_id: int, payload: dict,
             *, expected_version: int) -> int | None:
@@ -397,6 +439,15 @@ class PanelPublisher:
                 payload = {**old, "state": "unknown",
                            "updated_at": time.time()}
             else:
+                # Слот отсутствует. Не воссоздаём intent, если
+                # владение уже перешло: published-binding этого
+                # канала существует — старый intent не должен
+                # воскреснуть и блокировать канал.
+                published, _ = split_items(items)
+                if published is not None and int(
+                        published.get("channel_id") or 0) \
+                        == int(channel_id):
+                    return
                 payload = {"state": "unknown", "nonce": nonce,
                            "created_at": float(
                                created_ts or time.time()),
@@ -425,17 +476,19 @@ class PanelPublisher:
         доказанное отсутствие. Неполный скан → 'unknown': intent
         сохраняется, дублирующая публикация блокируется.
 
-        Recovery-gate: доказанное отсутствие НЕ авторизует send
-        немедленно. Пока исходный издатель может быть активен,
-        сначала intent → state="unknown" + recovery=True
-        (updated_at=now); только по прошествии intent_ttl intent
-        снимается и публикация разрешается. Если published-
-        binding уже существует, recovery не нужен.
+        Recovery-gate: доказанное отсутствие НЕ авторизует send —
+        TTL не доказывает завершение исходного Discord-запроса.
+        При absence intent → state="unknown" + recovery=True и
+        остаётся заблокированным до положительного доказательства
+        (найденное сообщение → commit) или операторской сверки
+        (operator_clear_intent). Если published-binding уже
+        существует, recovery не нужен.
 
         Возвращает (status, payload):
         'published' → (msg, сообщение); 'absent' → слот снят;
-        'conflict' → re-read; 'unknown'/'blocked' → intent жив
-        ('blocked' payload — оставшиеся секунды recovery-окна).
+        'conflict' → re-read; 'unknown'/'blocked'/'ambiguous' →
+        intent жив ('ambiguous' — несколько доказанных
+        кандидатов, идентичность не разрешима автоматически).
         """
         gid = int(guild.id)
         payload = dict(intent.get("payload") or {})
@@ -455,36 +508,69 @@ class PanelPublisher:
 
         bot_id = bot_user_id(bot)
         after = snowflake_after(intent_ts(intent))
-        found: discord.Message | None = None
+        matches: list[discord.Message] = []
         incomplete = False
+        parse_failed = False
+        found: discord.Message | None = None
 
-        async def _scan() -> None:
-            nonlocal found, incomplete
-            seen = 0
-            async for m in ch.history(limit=None, after=after):
-                seen += 1
-                if seen > self.scan_limit:
-                    incomplete = True
-                    return
-                try:
-                    if nonce not in await message_texts(m):
+        # Durable receipt (confirm_publish): msg_id уже
+        # зафиксирован под этим intent — проверяем его
+        # напрямую, до полного скана истории.
+        receipt_id = payload.get("known_message_id")
+        if receipt_id:
+            try:
+                rmsg = await ch.fetch_message(int(receipt_id))
+                if nonce_in_texts(
+                        await message_texts(rmsg), nonce)                         and message_proven(rmsg, bot_id, guild, ch):
+                    found = rmsg
+            except Exception:
+                found = None
+
+        if found is None:
+            async def _scan() -> None:
+                nonlocal incomplete, parse_failed
+                seen = 0
+                async for m in ch.history(limit=None, after=after):
+                    seen += 1
+                    if seen > self.scan_limit:
+                        incomplete = True
+                        return
+                    try:
+                        texts = await message_texts(m)
+                    except Exception:
+                        # Текст не прочитан — идентичность
+                        # сообщения не проверена: это не
+                        # «nonce отсутствует».
+                        parse_failed = True
                         continue
-                except Exception:
-                    continue
-                if message_proven(m, bot_id, guild, ch):
-                    found = m
-                    return
+                    if not nonce_in_texts(texts, nonce):
+                        continue
+                    if message_proven(m, bot_id, guild, ch):
+                        matches.append(m)
 
-        try:
-            await asyncio.wait_for(_scan(), self.reconcile_timeout)
-        except Exception as exc:
-            logger.info("%s intent reconcile scan failed: %s",
-                        self.kind, exc)
-            return "unknown", None
-        if incomplete:
-            logger.info("%s intent reconcile scan incomplete "
-                        ">(%d messages)", self.kind, self.scan_limit)
-            return "unknown", None
+            try:
+                await asyncio.wait_for(_scan(),
+                                       self.reconcile_timeout)
+            except Exception as exc:
+                logger.info("%s intent reconcile scan failed: %s",
+                            self.kind, exc)
+                return "unknown", None
+            if incomplete:
+                logger.info("%s intent reconcile scan incomplete "
+                            ">(>%d messages)", self.kind,
+                            self.scan_limit)
+                return "unknown", None
+            if len(matches) > 1:
+                # Несколько доказанных кандидатов — идентичность
+                # неоднозначна: fail closed, intent сохраняется.
+                logger.warning("%s intent reconcile: %d nonce "
+                               "matches", self.kind, len(matches))
+                return "ambiguous", None
+            if not matches and parse_failed:
+                # Полный скан, но часть сообщений не удалось
+                # идентифицировать — отсутствие НЕ доказано.
+                return "unknown", None
+            found = matches[0] if matches else None
 
         if found is not None:
             if published is not None:
@@ -524,21 +610,19 @@ class PanelPublisher:
             return await self.clear_intent(gid, ch_id, expected_version)
 
         now = time.time()
-        updated = float(payload.get("updated_at")
-                        or payload.get("ts") or 0)
+        # Recovery-gate: доказанное отсутствие НЕ авторизует
+        # повторный send — TTL не доказывает, что исходный
+        # Discord-запрос завершился. Intent остаётся unknown/
+        # review до положительного доказательства (найденное
+        # сообщение → commit) или авторизованной операторской
+        # сверки (operator_clear_intent). Availability не
+        # восстанавливается ценой целостности публикации.
         if payload.get("recovery"):
-            remaining = self.intent_ttl - (now - updated)
-            if remaining > 0:
-                # Recovery-claim ещё свежий — исходный издатель
-                # мог быть активен; ждём и перепроверим позже.
-                return "blocked", remaining
-            # Recovery выдержал TTL — отсутствие доказано,
-            # публикация разрешена.
-            return await self.clear_intent(gid, ch_id, expected_version)
+            return "blocked", None
 
-        # Первый доказанный absence: НЕ снимаем intent и НЕ
-        # публикуем — фиксируем recovery-claim (nonce/ts
-        # сохраняются, updated_at=now), блокируя send на TTL.
+        # Первый доказанный absence: фиксируем recovery-claim
+        # (nonce/ts сохраняются, updated_at=now) — слот живёт
+        # до reconcile-доказательства или операторского решения.
         new_version = await self._upsert_intent_slot(
             gid, ch_id,
             {**payload, "state": "unknown",
@@ -546,7 +630,7 @@ class PanelPublisher:
             expected_version=expected_version)
         if new_version is None:
             return "conflict", None
-        return "blocked", self.intent_ttl
+        return "blocked", None
 
     # ------------------------------------------------------------------
     # Publish
@@ -594,31 +678,55 @@ class PanelPublisher:
                 if fstate == "found":
                     return "duplicate", other
                 return "failed", None
-            if (ours and intent_nonce(our_intent) != nonce):
+            if not ours:
+                # Intent-слота нет — владение отправкой не
+                # доказано. Новый binding НЕ создаём: сообщение
+                # может оказаться авторитетным при reconcile,
+                # поэтому здесь его не удаляем и не усыновляем.
+                return "failed", None
+            if intent_nonce(our_intent) != nonce:
                 # Пока шёл наш send, intent-слот перехвачен —
                 # наше сообщение сирота, привязкой становиться
                 # не должно.
                 return "orphan", None
+            # Receipt: msg_id фиксируется под ТОЧНЫМ matching
+            # intent (CAS) ДО финального binding. Потерянный
+            # ответ после receipt оставляет доказуемый след —
+            # reconcile сможет завершить commit, а не создать
+            # второй intent.
+            try:
+                receipt_version = await ui_bindings_store.upsert(
+                    gid, self.kind, ch_id, 0,
+                    payload={**(our_intent.get("payload") or {}),
+                             "state": "unknown",
+                             "known_message_id": int(msg_id),
+                             "updated_at": time.time()},
+                    expected_version=version)
+            except BindingsConflictError:
+                continue
+            except Exception as exc:
+                logger.warning("%s publish receipt failed: %s",
+                               self.kind, exc)
+                return "failed", None
             try:
                 new_version = await ui_bindings_store.upsert(
                     gid, self.kind, ch_id, int(msg_id),
                     payload={"state": "published", "nonce": nonce},
-                    expected_version=version)
+                    expected_version=receipt_version)
             except BindingsConflictError:
                 continue
             except Exception as exc:
                 logger.warning("%s publish confirm failed: %s",
                                self.kind, exc)
                 return "failed", None
-            if ours:
-                try:
-                    await ui_bindings_store.remove(
-                        gid, self.kind, ch_id, 0,
-                        expected_version=new_version)
-                except BindingsConflictError:
-                    continue
-                except Exception:
-                    pass
+            try:
+                await ui_bindings_store.remove(
+                    gid, self.kind, ch_id, 0,
+                    expected_version=new_version)
+            except BindingsConflictError:
+                continue
+            except Exception:
+                pass
             return "bound", None
         return "failed", None
 

@@ -669,10 +669,13 @@ async def _ensure_hub_card(bot, guild: discord.Guild
                 published=published)
             if status == "conflict":
                 continue
-            if status in ("unknown", "blocked"):
+            if status in ("unknown", "blocked", "ambiguous"):
                 # 'unknown' — проверить не удалось;
-                # 'blocked' — recovery-окно ещё идёт: в обоих
-                # случаях intent сохранён, send заблокирован.
+                # 'blocked' — recovery-claim без положительного
+                # доказательства; 'ambiguous' — несколько
+                # кандидатов: во всех случаях intent сохранён,
+                # send заблокирован до доказательства или
+                # операторской сверки.
                 # Для blocked планируем отложенный retry —
                 # ensure на старте больше не позовут.
                 if status == "blocked":

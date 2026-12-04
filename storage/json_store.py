@@ -951,7 +951,7 @@ class JsonStore:
         expect: str,
         token: str | None = None,
         new_message_id: int | None = None,
-    ) -> bool:
+    ) -> str:
         """Best-effort перечитать durable-состояние после сбоя записи.
 
         Исключение при atomic replace не доказывает, что замена не
@@ -962,36 +962,45 @@ class JsonStore:
         - "commit": durable binding == new_message_id и intent снят;
         - "release"/"unknown": durable intent не принадлежит token'у
           (release) либо уже помечен sent_unknown (unknown).
+
+        Возвращает tri-state: "committed" — durable подтверждает
+        запись; "not_committed" — durable доказанно иное;
+        "unknown" — перечитать не удалось, запись может быть
+        committed. Unknown НИКОГДА не трактуется как отказ записи:
+        caller не откатывает память, чтобы поздний save() не
+        перезаписал потенциально зафиксированное состояние.
         """
         try:
             self.load()
         except Exception:
-            return False
+            return "unknown"
         fresh = self._tournaments.get(key)
         rep = getattr(fresh, "card_repair", None) if fresh else None
         rep_token = rep.get("token") if isinstance(rep, dict) else None
         if expect == "claim":
-            return (
+            ok = (
                 isinstance(rep, dict)
                 and rep.get("state") == "claimed"
                 and (token is None or rep_token == token)
             )
+            return "committed" if ok else "not_committed"
         if expect == "commit":
-            bound = int(getattr(fresh, "message_id", 0) or 0) \
-                if fresh is not None else 0
-            return (
+            bound = int(getattr(fresh, "message_id", 0) or 0)                 if fresh is not None else 0
+            ok = (
                 fresh is not None
                 and bound == int(new_message_id or 0)
                 and rep_token != token
             )
+            return "committed" if ok else "not_committed"
         if expect == "unknown":
-            return (
+            ok = (
                 isinstance(rep, dict)
                 and rep.get("state") == "sent_unknown"
                 and rep_token == token
             )
+            return "committed" if ok else "not_committed"
         # "release": intent отсутствует или перехвачен другим token'ом.
-        return rep_token != token
+        return "not_committed" if rep_token == token else "committed"
 
     def _persist_repair_target(self, tournament: Tournament) -> None:
         if self._mode == "sharded":
@@ -1064,8 +1073,12 @@ class JsonStore:
         except Exception:
             # §3.5: исключение ≠ доказанный отказ записи. Перечитываем
             # durable-состояние: если claim уже на диске — принимаем.
-            if self._repair_persist_resync(
-                    (guild_id, channel_id), expect="claim", token=tok):
+            resync = self._repair_persist_resync(
+                (guild_id, channel_id), expect="claim", token=tok)
+            if resync in ("committed", "unknown"):
+                # unknown — durable мог уже содержать claim;
+                # память НЕ откатываем, иначе поздний save()
+                # перезапишет потенциально зафиксированную запись.
                 return tok
             with self._save_lock:
                 if self._tournaments.get((guild_id, channel_id)) \
@@ -1086,9 +1099,9 @@ class JsonStore:
         """Зафиксировать неизвестный исход send/commit (best effort).
 
         ``recovery=True`` — recovery-claim после доказанного
-        absence: повторная отправка разрешена только по прошествии
-        REPAIR_CLAIM_TTL от updated_at (TTL сам по себе не
-        доказывает завершение исходного Discord-запроса)."""
+        absence: повторная отправка НЕ авторизуется TTL'ом —
+        intent живёт до reconcile-доказательства или
+        операторской сверки."""
         with self._save_lock:
             stored = self._tournaments.get((guild_id, channel_id))
             rep = getattr(stored, "card_repair", None) if stored else None
@@ -1149,9 +1162,10 @@ class JsonStore:
         except Exception:
             # §3.5: перечитываем durable — замена могла уже уйти на
             # диск (lost response). Только потом решаем про rollback.
-            if self._repair_persist_resync(
-                    key, expect="commit", token=token,
-                    new_message_id=int(new_message_id)):
+            resync = self._repair_persist_resync(
+                key, expect="commit", token=token,
+                new_message_id=int(new_message_id))
+            if resync in ("committed", "unknown"):
                 return True
             with self._save_lock:
                 if self._tournaments.get(key) is stored:
@@ -1181,8 +1195,9 @@ class JsonStore:
         except Exception:
             # §3.5: durable re-read до rollback — снятие intent'а
             # могло уже сохраниться.
-            if self._repair_persist_resync(
-                    key, expect="release", token=token):
+            resync = self._repair_persist_resync(
+                key, expect="release", token=token)
+            if resync in ("committed", "unknown"):
                 return True
             with self._save_lock:
                 if self._tournaments.get(key) is stored:

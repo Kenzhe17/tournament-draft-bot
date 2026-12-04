@@ -259,16 +259,10 @@ async def _reconcile_main_repair(bot, channel, t: UltTournament) -> str:
         return await _reconcile_cas_outcome_ult(channel, t.id, msg.id)
     if status == "absent":
         # Recovery-gate: доказанное отсутствие НЕ авторизует
-        # немедленный resend — исходный Discord-запрос мог быть
-        # в полёте. Recovery-claim; release — после TTL.
-        import time as _time
-        now = _time.time()
-        updated = float(
-            rep.get("updated_at") or rep.get("claimed_at") or 0)
+        # повторный send — TTL не доказывает завершение
+        # исходного Discord-запроса. Recovery-claim фиксируется;
+        # release — только операторской сверкой.
         if rep.get("recovery"):
-            if now - updated >= mrep.REPAIR_CLAIM_TTL:
-                await ultimatum_store.release_main_repair(t.id, token)
-                return "released"
             return "busy"
         try:
             await ultimatum_store.mark_main_repair_unknown(

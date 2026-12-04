@@ -152,10 +152,13 @@ async def find_replacement_message(
         return "ambiguous", None
     except Exception:
         return "ambiguous", None
-    if len(matches) == 1:
-        return "found", matches[0]
     if scanned >= scan_limit:
         # Скан упёрся в лимит — за окном могли быть ещё сообщения.
-        # Неполный скан ≠ доказанное отсутствие.
+        # Неполный скан ≠ доказанное отсутствие И не доказанная
+        # уникальность: даже единственный match не принимается.
+        return "ambiguous", None
+    if len(matches) == 1:
+        return "found", matches[0]
+    if len(matches) > 1:
         return "ambiguous", None
     return "absent", None
