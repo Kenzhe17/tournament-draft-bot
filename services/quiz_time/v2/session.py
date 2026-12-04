@@ -1513,9 +1513,10 @@ class V2SessionEngine:
             # session/question/generation/event-key — без ответов
             # и медиа-контента.
             logger.warning(
-                "v2 publish failed session=%s streak=%d "
+                "v2 publish failed session=%s streak=%d exc=%s "
                 "questions=%s generations=%s error=%s",
                 self.session_id, self._publish_fail_streak,
+                type(e).__name__,
                 [r.plan.question.question_key for r in prepared],
                 [r.plan.generation for r in prepared],
                 str(e)[:300])
