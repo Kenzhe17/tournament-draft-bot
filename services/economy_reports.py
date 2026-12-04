@@ -190,40 +190,58 @@ async def _obligations(conn, guild_id: int) -> dict:
 
 
 async def _baseline(conn, guild_id: int) -> dict | None:
-    """Trusted cutover baseline for supply reconstruction.
+    """Trusted cutover baseline anchored to the IMMUTABLE epoch row.
 
-    Baseline openings = op_type='opening' rows that are NOT marked
-    supplemental in metadata. Supplemental openings re-state an
-    account's full balance and must NEVER be summed into initial
-    supply. cutoff_entry_id separates pre-cutover journaled movements
-    (instrumentation deployed before the snapshot) from post-cutover
-    ones: every real movement after the snapshot has a higher
-    entry_id than the baseline openings.
+    The covering baseline epoch is selected exactly like
+    ``economy_ledger._snapshot_body``: the guild baseline is preferred,
+    else the global (NULL) baseline.
+
+    Supply counts ONLY openings tagged with that epoch
+    (``metadata->>'epoch' = epoch_id``) and not marked supplemental —
+    bank zero-baseline openings journaled during normal operation and
+    openings from any later snapshot run can never inflate supply.
+
+    ``cutoff_entry_id`` = MAX(entry_id) over entries created at or
+    before the epoch timestamp. Because it is derived from the epoch
+    (not from opening rows), post-cutover openings — e.g. a new bank
+    account's 0->0 baseline — can NEVER move the pre/post-cutover
+    boundary.
     """
-    row = await conn.fetchrow(
-        f"""
-        SELECT COALESCE(SUM(balance_after),0) AS supply,
-               MAX(entry_id) AS cutoff, COUNT(*) AS n
-        FROM economy_ledger
-        WHERE guild_id=$1 AND op_type='opening'
-          AND COALESCE(metadata->>'supplemental','false') <> 'true'
-          AND guild_id NOT IN ({_excl_sql()})
-        """,
-        guild_id)
-    if not row or int(row["n"]) == 0:
-        return None
     epoch = await conn.fetchrow(
         """
         SELECT epoch_id, created_at FROM economy_cutover_epochs
         WHERE is_baseline AND (guild_id=$1 OR guild_id IS NULL)
-        ORDER BY (guild_id IS NULL), created_at DESC LIMIT 1
+        ORDER BY (guild_id IS NULL), created_at, epoch_id
+        LIMIT 1
         """,
         guild_id)
+    if not epoch:
+        return None
+    epoch_id = str(epoch["epoch_id"])
+    epoch_ts = epoch["created_at"]
+    row = await conn.fetchrow(
+        f"""
+        SELECT COALESCE(SUM(balance_after),0) AS supply,
+               COUNT(*) AS n
+        FROM economy_ledger
+        WHERE guild_id=$1 AND op_type='opening'
+          AND metadata->>'epoch' = $2
+          AND COALESCE(metadata->>'supplemental','false') <> 'true'
+          AND guild_id NOT IN ({_excl_sql()})
+        """,
+        guild_id, epoch_id)
+    cutoff = await conn.fetchval(
+        """
+        SELECT MAX(entry_id) FROM economy_ledger
+        WHERE guild_id=$1 AND created_at <= $2
+        """,
+        guild_id, epoch_ts)
     return {
-        "supply": int(row["supply"]),
-        "cutoff_entry_id": int(row["cutoff"]),
-        "opening_entries": int(row["n"]),
-        "epoch": (_row(epoch) if epoch else None),
+        "supply": int(row["supply"]) if row else 0,
+        "cutoff_entry_id": int(cutoff or 0),
+        "opening_entries": int(row["n"]) if row else 0,
+        "epoch": _row(epoch),
+        "epoch_created_at": _iso(epoch_ts),
     }
 
 
@@ -676,7 +694,14 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
         baseline = await _baseline(tx, guild_id)
         cutoff = baseline["cutoff_entry_id"] if baseline else None
         post = "AND entry_id > $3" if cutoff is not None else ""
-        qargs = [guild_id, since] + ([cutoff] if cutoff is not None else [])
+        # Daily deltas run from the CUTOFF (epoch), not the report
+        # window — cumulative supply at any day must include every
+        # post-cutover delta since the baseline, including days before
+        # `since`. Only the emitted series is window-bounded.
+        daily_since = (datetime.fromisoformat(
+            baseline["epoch_created_at"]) if baseline else since)
+        dargs = [guild_id, daily_since] + (
+            [cutoff] if cutoff is not None else [])
 
         daily = await tx.fetch(
             f"""
@@ -688,7 +713,7 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
               AND guild_id NOT IN ({_excl_sql()})
             GROUP BY 1 ORDER BY 1
             """,
-            *qargs)
+            *dargs)
 
         bal = await _balances(tx, guild_id)
 
@@ -699,12 +724,18 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
         supply_series = []
         if baseline is not None:
             cum = baseline["supply"]
+            since_day = since.date().isoformat()
             for r in daily:
                 cum += int(r["net"])
-                supply_series.append({
-                    "date": _iso(r["day"])[:10],
-                    "net_supply_change": int(r["net"]),
-                    "cumulative_supply": cum})
+                day = _iso(r["day"])[:10]
+                # Emit only in-window days; earlier post-cutover days
+                # still advance the cumulative baseline so supply at
+                # the window start is correct.
+                if day >= since_day:
+                    supply_series.append({
+                        "date": day,
+                        "net_supply_change": int(r["net"]),
+                        "cumulative_supply": cum})
 
         # Wealth concentration — wallet+bank AGGREGATED per unique
         # player, not per account.
@@ -732,6 +763,8 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
                 sum(r["total"] for r in ranked[:n]) / total, 4)
 
         # Top sources by |net| over the window (post-cutover only).
+        qargs = [guild_id, since] + (
+            [cutoff] if cutoff is not None else [])
         src = await tx.fetch(
             f"""
             SELECT source, op_type, SUM(amount) AS net, COUNT(*) AS n
@@ -1251,11 +1284,14 @@ async def detect_abuse(conn, *, guild_id: int,
                                     for a, rep in recon.items()}},
             "window": "current",
         })
-    # Post-cutover coverage gaps: after a guild baseline every account
-    # should be journaled — a gap now means an uninstrumented write.
+    # Post-cutover coverage gaps: only meaningful once a real baseline
+    # epoch exists — before cutover every account legitimately lacks a
+    # journal anchor, so gaps are expected and must NOT alert. The
+    # baseline is anchored to the immutable epoch row.
+    baseline = await _baseline(conn, guild_id)
     gaps = sum(len(rep["coverage_gaps"]) for rep in recon.values())
     t_gap = rules["coverage_gap_post_cutover"]
-    if gaps >= int(t_gap["min_gaps"]):
+    if baseline is not None and gaps >= int(t_gap["min_gaps"]):
         alerts.append({
             "rule_id": "coverage_gap_post_cutover",
             "kind": "reconciliation",

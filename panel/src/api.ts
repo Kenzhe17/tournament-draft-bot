@@ -271,9 +271,10 @@ const econPut = <T>(p: string, body: unknown) =>
 
 export interface EconEntry {
   entry_id: number; operation_id: string; tx_id: string | null;
-  user_id: number; account: string; amount: number;
+  // Discord snowflakes — strings end-to-end, never parseInt/Number.
+  user_id: string; account: string; amount: number;
   balance_before: number; balance_after: number; op_type: string;
-  source: string; entity_id: string | null; actor_id: number;
+  source: string; entity_id: string | null; actor_id: string | null;
   reason: string; created_at: string;
 }
 export interface EconAlert {
@@ -285,14 +286,15 @@ export interface EconAlert {
   status: string;
 }
 export interface EconCase {
-  id: number; guild_id: number; title: string; status: string;
-  severity: string; created_by: number; created_at: string;
-  updated_at: string; resolved_by: number | null;
+  id: number; guild_id: string; title: string; status: string;
+  severity: string; created_by: string; created_at: string;
+  updated_at: string; resolved_by: string | null;
   resolved_at: string | null; resolution: string;
 }
 export interface EconCaseEvent {
-  id: number; case_id: number; event_type: string; actor_id: number;
-  payload: Record<string, unknown> | null; created_at: string;
+  id: number; case_id: number; event_type: string;
+  actor_id: string | null; payload: Record<string, unknown> | null;
+  created_at: string;
 }
 
 export const econApi = {
@@ -305,7 +307,7 @@ export const econApi = {
     return econGet<{ items: EconEntry[]; next_cursor: number | null }>(
       `/explorer?${q}`);
   },
-  player: (uid: string | number) =>
+  player: (uid: string) =>
     econGet<Record<string, any>>(`/player/${uid}`),
   analytics: (days = 90) =>
     econGet<Record<string, any>>(`/analytics?days=${days}`),

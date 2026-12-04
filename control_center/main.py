@@ -92,17 +92,19 @@ async def _lifespan(app: FastAPI):
     interval = int(os.environ.get(
         "ECONOMY_MONITOR_INTERVAL_SECONDS", "300"))
     task = None
+    # Monitoring requires BOTH a successful schema migration AND an
+    # explicit CONTROL_CENTER_GUILD_ID — no fallback to arbitrary
+    # guild lists. Otherwise the loop never starts (manual
+    # POST /monitor/run remains available once configured).
     guild_id = config.PANEL_GUILD_ID
-    if not guild_id:
-        try:
-            from config import ALLOWED_GUILD_IDS
-            guild_id = next(iter(ALLOWED_GUILD_IDS), 0)
-        except Exception:  # noqa: BLE001
-            guild_id = 0
-    if interval > 0 and guild_id:
+    if interval > 0 and schema_ok and guild_id:
         task = asyncio.create_task(_monitor_loop(guild_id, interval))
         logger.info("economy monitor: guild=%s interval=%ss",
                     guild_id, interval)
+    elif interval > 0:
+        logger.warning(
+            "economy monitor NOT started: schema_ok=%s "
+            "guild_configured=%s", schema_ok, bool(guild_id))
     try:
         yield
     finally:

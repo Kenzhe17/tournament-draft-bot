@@ -97,7 +97,7 @@ async def _seed(pool, guild=G):
             conn, operation_id="pre:1", guild_id=guild, user_id=100,
             account="wallet", amount=400, balance_before=600,
             balance_after=1000, op_type="mint", source="admin")
-        # Baseline openings (non-supplemental)
+        # Baseline openings (non-supplemental, tagged with the epoch)
         for uid, acct, bal, bb, ba in (
                 (100, "wallet", 1000, 1000, 1000),
                 (200, "wallet", 600, 600, 600),
@@ -108,6 +108,12 @@ async def _seed(pool, guild=G):
                 balance_before=bal, balance_after=ba,
                 op_type="opening", source="economy_ledger.snapshot",
                 metadata={"epoch": "epoch:test", "supplemental": False})
+        # The immutable cutover epoch — inserted AFTER the pre-cutover
+        # entries so created_at ordering separates pre/post-cutover.
+        await conn.execute(
+            "INSERT INTO economy_cutover_epochs"
+            " (epoch_id, guild_id, is_baseline)"
+            " VALUES ('epoch:test', $1, true)", guild)
         # Post-cutover movements
         await el.record(
             conn, operation_id="mint:1", guild_id=guild, user_id=100,
@@ -396,6 +402,59 @@ async def test_rule_validation(pg_pool):
             "journal_anomaly", {"severity": "fatal"})
 
 
+@pytest.mark.asyncio
+async def test_baseline_epoch_anchoring(pg_pool):
+    """Post-cutover openings (e.g. a new bank account's 0->0 baseline)
+    must NEVER move the cutoff or inflate supply — both are anchored
+    to the immutable epoch row, not to opening rows."""
+    from services import economy_reports as rep
+    from storage import economy_ledger as el
+    await _seed(pg_pool)
+    async with pg_pool.acquire() as conn:
+        d1 = await rep.overview(conn, guild_id=G)
+        cutoff1 = d1["baseline"]["cutoff_entry_id"]
+        supply1 = d1["baseline"]["supply"]
+        # post-cutover movement, THEN an untagged bank opening
+        await el.record(
+            conn, operation_id="late:wager", guild_id=G, user_id=100,
+            account="wallet", amount=-50, balance_before=1550,
+            balance_after=1500, op_type="wager",
+            source="services.game_sessions")
+        await el.record(
+            conn, operation_id="bankopen:9", guild_id=G, user_id=999,
+            account="bank", amount=0, balance_before=0,
+            balance_after=0, op_type="opening",
+            source="user_bank_store")
+        d2 = await rep.overview(conn, guild_id=G)
+    assert d2["baseline"]["cutoff_entry_id"] == cutoff1
+    assert d2["baseline"]["supply"] == supply1
+    # the -50 wager sits BEFORE the new opening in entry_id order —
+    # a cutoff derived from opening rows would have excluded it.
+    assert d2["net_change"]["24h"]["wager"]["net"] == -250
+
+
+@pytest.mark.asyncio
+async def test_analytics_cumulative_supply(pg_pool):
+    """cumulative_supply must equal baseline supply + ALL post-cutover
+    signed deltas — not just the deltas inside the report window."""
+    from services import economy_reports as rep
+    await _seed(pg_pool)
+    async with pg_pool.acquire() as conn:
+        a = await rep.analytics(conn, guild_id=G, days=90)
+        cutoff = a["baseline"]["cutoff_entry_id"]
+        net = await conn.fetchval(
+            "SELECT COALESCE(SUM(amount),0) FROM economy_ledger"
+            " WHERE guild_id=$1 AND op_type<>'opening'"
+            " AND entry_id > $2", G, cutoff)
+    expected = a["baseline"]["supply"] + int(net)
+    assert a["supply_series"], "expected supply series"
+    assert a["supply_series"][-1]["cumulative_supply"] == expected
+    # every emitted point is non-decreasing-consistent with the
+    # running total (exact integer math, no floats)
+    assert all(isinstance(p["cumulative_supply"], int)
+               for p in a["supply_series"])
+
+
 # ---------------- Cases ----------------
 
 @pytest.mark.asyncio
@@ -574,3 +633,39 @@ async def test_api_fail_closed_without_schema(pg_pool):
         r = await c.get("/api/economy-center/overview")
         assert r.status_code == 503
     app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_readiness_healthcheck(api_app, pg_pool, monkeypatch):
+    """GET /api/health/ready -> 200 only when config+DB+schema+guild
+    are all available; 503 otherwise (orchestrator probe)."""
+    import control_center.routers.system_api as sysapi
+
+    async def _fake_status():
+        return []
+
+    monkeypatch.setattr(sysapi.store, "list_service_status",
+                        _fake_status)
+    monkeypatch.setattr(sysapi.config, "missing_required",
+                        list)
+    async with await _api_client(api_app) as c:
+        api_app.state.econ_schema_ok = True
+        r = await c.get("/api/health/ready")
+        assert r.status_code == 200, r.text
+        assert r.json()["ready"] is True
+        # schema migration failed -> 503
+        api_app.state.econ_schema_ok = False
+        r = await c.get("/api/health/ready")
+        assert r.status_code == 503
+        api_app.state.econ_schema_ok = True
+        # explicit guild config missing -> 503
+        monkeypatch.setattr(sysapi.config, "PANEL_GUILD_ID", 0)
+        r = await c.get("/api/health/ready")
+        assert r.status_code == 503
+        # DB down -> 503
+        monkeypatch.setattr(sysapi.config, "PANEL_GUILD_ID", G)
+        async def _boom():
+            raise RuntimeError("db down")
+        monkeypatch.setattr(sysapi.store, "list_service_status", _boom)
+        r = await c.get("/api/health/ready")
+        assert r.status_code == 503

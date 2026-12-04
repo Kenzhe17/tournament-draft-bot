@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import UTC
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from control_center import config, rbac
 from control_center.auth import PanelUser, current_user, require_perm
@@ -30,6 +30,42 @@ async def health() -> dict[str, Any]:
         "database": "up" if db_ok else "down",
         "config": "ok" if not missing else f"missing: {', '.join(missing)}",
     }
+
+
+@router.get("/health/ready")
+async def readiness(request: Request) -> Any:
+    """Real readiness probe for orchestrators (Railway healthcheck).
+
+    HTTP 503 when ANY required dependency is unavailable: missing
+    configuration, database down, economy schema migration failed,
+    or the explicit Economy Center guild is not configured. Never
+    returns 200 in a degraded state."""
+    from fastapi.responses import JSONResponse
+
+    missing = config.missing_required()
+    db_ok = False
+    try:
+        await store.list_service_status()
+        db_ok = True
+    except Exception:  # noqa: BLE001, S110
+        pass
+    schema_ok = getattr(request.app.state, "econ_schema_ok", False)
+    guild_ok = bool(config.PANEL_GUILD_ID)
+    ready = (db_ok and not missing and schema_ok and guild_ok)
+    body = {
+        "service": config.SERVICE_NAME,
+        "ready": ready,
+        "checks": {
+            "config": "ok" if not missing
+                      else f"missing: {', '.join(missing)}",
+            "database": "up" if db_ok else "down",
+            "economy_schema": "ok" if schema_ok else "unavailable",
+            "economy_guild": "ok" if guild_ok
+                             else "CONTROL_CENTER_GUILD_ID missing",
+        },
+    }
+    return JSONResponse(status_code=200 if ready else 503,
+                        content=body)
 
 
 @router.get("/me")
