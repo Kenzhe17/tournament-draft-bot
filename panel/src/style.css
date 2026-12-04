@@ -262,3 +262,9 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .cc-kv:last-child { border-bottom: 0; }
 .cc-alert { border: 1px solid var(--border); border-radius: var(--r-sm);
   padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); }
+.cc-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cc-field { display: flex; flex-direction: column; gap: 4px;
+  font-size: 12px; color: var(--muted); }
+.cc-field .cc-input { width: 100%; }
+.cc-span { grid-column: 1 / -1; }
+@media (max-width: 640px) { .cc-form-grid { grid-template-columns: 1fr; } }
