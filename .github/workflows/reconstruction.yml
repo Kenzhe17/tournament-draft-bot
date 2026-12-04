@@ -5,6 +5,9 @@ on:
     branches:
       - feat/classic-riz3-cv2
       - integration/quiz-time-v2
+  push:
+    branches:
+      - integration/quiz-time-v2
   workflow_dispatch:
 
 permissions:
