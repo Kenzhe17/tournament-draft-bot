@@ -263,6 +263,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         # V2 host (Agent 07 seam): создаётся лениво и только при
         # config.quiz_time_v2_enabled() — иначе None, V1 нетронут.
         self._v2_host: Any | None = None
+        # Сериализует фоновые V2-миграции импортированных пакетов —
+        # ffmpeg prepare тяжёлый, параллельные прогоны не нужны.
+        self._v2_migrate_lock = asyncio.Lock()
 
     def _v2(self) -> Any | None:
         """QuizTimeV2Host или None (flag off / модули не влиты)."""
@@ -533,6 +536,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 f"Ошибка сохранения в БД: {e}", ephemeral=True)
             return
 
+        # V2 auto-migration: при включённом флаге canonical
+        # prepare+reimport запускается в фоне (ffmpeg-тяжёлый,
+        # не должен блокировать interaction). Статус — /quiz packs.
+        v2_note = ""
+        if self._v2() is not None:
+            v2_note = ("\nV2: ревизия готовится в фоне — "
+                       "статус в /quiz packs.")
+            asyncio.create_task(self._v2_auto_migrate(
+                pack_id, pack.name, int(interaction.user.id)))
+
         active = sum(1 for q in pack.questions if q.status == "active")
         excluded = len(pack.questions) - active
         media_count = len({
@@ -544,7 +557,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             f"(активных {active}, исключено {excluded})\n"
             f"Медиа файлов: {media_count}\n"
             f"Статус: `imported` — одобрите через /quiz approve\n"
-            f"Архив: `{zip_path}`")
+            f"Архив: `{zip_path}`{v2_note}")
         if status_msg is not None:
             try:
                 await status_msg.edit(content=_clip(text))
@@ -552,6 +565,29 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             except Exception:
                 pass
         await interaction.followup.send(_clip(text), ephemeral=True)
+
+    async def _v2_auto_migrate(self, pack_id: int, pack_name: str,
+                               created_by: int) -> None:
+        """Фоновая V2-миграция свежего пака: canonical import ->
+        AssetPipeline.prepare (ffmpeg) -> prepared revision.
+
+        Сериализована ``_v2_migrate_lock``; сбой — только в лог
+        (ручной повтор: ``scripts/quiz_time_v2_prepare_migrate.py
+        --pack-id N``). Никогда не бросает в event loop."""
+        try:
+            async with self._v2_migrate_lock:
+                from config import DATA_DIR
+                from scripts.quiz_time_v2_prepare_migrate import migrate_prepared
+                rep = await migrate_prepared(
+                    pack_id,
+                    asset_root=str(Path(DATA_DIR)
+                                   / "quiz_time_v2_media"),
+                    created_by=created_by)
+            logger.info("qt2 auto-migrate pack=%s(%s) rep=%s",
+                        pack_id, pack_name, rep)
+        except Exception:
+            logger.exception("qt2 auto-migrate failed pack=%s(%s)",
+                             pack_id, pack_name)
 
     @app_commands.command(
         name="import", description="Импортировать .siq пакет (файл или URL)")
@@ -2509,7 +2545,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         if isinstance(cfg, str):
             try:
                 cfg = json.loads(cfg)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 cfg = {}
         return str((cfg or {}).get("engine") or "")
 
