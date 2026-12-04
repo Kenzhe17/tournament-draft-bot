@@ -10,6 +10,7 @@ import StatusPage from "./pages/Status";
 import Tournaments from "./pages/Tournaments";
 import Moderation from "./pages/Moderation";
 import Economy from "./pages/Economy";
+import EconomyCenter from "./pages/EconomyCenter";
 import DiscordSettings from "./pages/DiscordSettings";
 import Design from "./pages/Design";
 import EventContent from "./pages/EventContent";
@@ -23,6 +24,7 @@ const NAV: { id: string; label: string }[] = [
   { id: "event-content", label: "Event Content" },
   { id: "games", label: "Games" },
   { id: "economy", label: "Economy" },
+  { id: "economy-center", label: "Economy Center" },
   { id: "audit", label: "Audit Log" },
   { id: "tournaments", label: "Tournaments" },
   { id: "matchmaking", label: "Matchmaking" },
@@ -91,6 +93,7 @@ export default function App() {
         {section === "matchmaking" && <Settings module="matchmaking" />}
         {section === "moderation" && <Moderation />}
         {section === "economy" && <Economy />}
+        {section === "economy-center" && <EconomyCenter />}
         {section === "discord" && <DiscordSettings />}
         {section === "design" && <Design />}
         {SUPPORTED[section] && <StatusPage title={NAV.find(n => n.id === section)!.label}
