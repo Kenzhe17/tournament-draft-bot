@@ -161,6 +161,9 @@ class Tournament:
     guild_id: int
     channel_id: int
     message_id: int = 0
+    # Repair-intent основной карточки (services/message_repair.py):
+    # резервируется до Discord send, cleared после commit binding.
+    card_repair: dict | None = None
     id: str = field(init=False)  # Unique tournament ID
     creation_time: str = field(init=False, default_factory=lambda: str(int(__import__('time').time() * 1000)))
     betting_results: dict[str, int] = field(default_factory=dict)  # Store betting payouts {user_name: payout}
@@ -1677,6 +1680,7 @@ class Tournament:
             "guild_id": self.guild_id,
             "channel_id": self.channel_id,
             "message_id": self.message_id,
+            "card_repair": self.card_repair,
             "size": self.size.value,
             "registration": self.registration.value,
             "formation_mode": self.formation_mode.value,
@@ -1809,6 +1813,8 @@ class Tournament:
             (str(mt), int(mi)): int(uid)
             for mt, mi, uid in data.get("match_openers", [])
         }
+        repair = data.get("card_repair")
+        t.card_repair = dict(repair) if isinstance(repair, dict) else None
         return t
 
 

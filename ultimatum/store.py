@@ -46,6 +46,8 @@ class UltTournament:
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     champion_entrant_id: Optional[int] = None
+    # Repair-intent основной карточки (services/message_repair.py).
+    repair_state: Optional[dict] = None
 
 
 @dataclass
@@ -125,7 +127,18 @@ def _tournament_from_row(r) -> UltTournament:
         completed_at=r["completed_at"],
         champion_entrant_id=r["champion_entrant_id"],
         is_test=bool(r.get("is_test", False)),
+        repair_state=_decode_repair_state(r.get("repair_state")),
     )
+
+
+def _decode_repair_state(value) -> Optional[dict]:
+    """repair_state JSONB — asyncpg отдаёт str/dict/None."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except Exception:
+            return None
+    return dict(value) if isinstance(value, dict) else None
 
 
 def _decode_names(value) -> list[str]:
@@ -327,6 +340,138 @@ class UltimatumStore:
                 RETURNING id
                 """,
                 tid, new_message_id, expected_old,
+            )
+        return row is not None
+
+    async def claim_main_message(
+        self, tid: str, new_message_id: int, expected_old: int,
+    ) -> bool:
+        """CAS-claim основной message_id после подтверждённого NotFound."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE ult2_tournaments
+                SET message_id=$2
+                WHERE id=$1 AND message_id=$3
+                RETURNING id
+                """,
+                tid, new_message_id, expected_old,
+            )
+        return row is not None
+
+    # ------------------------------------------------------------------
+    # Repair-intent основной карточки (services/message_repair.py).
+    # claim ДО Discord send; commit — CAS по token+expected id.
+    # ------------------------------------------------------------------
+
+    async def get_main_repair(self, tid: str) -> Optional[dict]:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            raw = await conn.fetchval(
+                "SELECT repair_state FROM ult2_tournaments WHERE id=$1",
+                tid,
+            )
+        return _decode_repair_state(raw)
+
+    async def begin_main_repair(
+        self,
+        tid: str,
+        *,
+        expected_message_id: int,
+        payload_sig: str,
+        token: str,
+        claimed_at: float,
+        attempts: int = 1,
+    ) -> bool:
+        """Зарезервировать repair до send. False — intent занят или
+        binding сменился (CAS)."""
+        import json as _json
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            state = _json.dumps({
+                "state": "claimed",
+                "token": token,
+                "expected_message_id": int(expected_message_id),
+                "claimed_at": claimed_at,
+                "payload_sig": payload_sig,
+                "attempts": attempts,
+            })
+            row = await conn.fetchrow(
+                """
+                UPDATE ult2_tournaments
+                SET repair_state=$2::jsonb
+                WHERE id=$1 AND message_id=$3
+                  AND (repair_state IS NULL
+                       OR (repair_state->>'state' = 'claimed'
+                           AND (repair_state->>'claimed_at')::float
+                               < $4))
+                RETURNING id
+                """,
+                tid, state, int(expected_message_id),
+                claimed_at - 600.0,
+            )
+        return row is not None
+
+    async def mark_main_repair_unknown(
+        self,
+        tid: str,
+        token: str,
+        *,
+        known_message_id: Optional[int] = None,
+    ) -> bool:
+        """Зафиксировать неизвестный исход send/commit (best effort)."""
+        import json as _json
+        pool = await get_pool()
+        patch = {"state": "sent_unknown"}
+        if known_message_id:
+            patch["known_message_id"] = int(known_message_id)
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE ult2_tournaments
+                SET repair_state = repair_state || $3::jsonb
+                WHERE id=$1 AND repair_state->>'token'=$2
+                RETURNING id
+                """,
+                tid, token, _json.dumps(patch),
+            )
+        return row is not None
+
+    async def commit_main_repair(
+        self,
+        tid: str,
+        token: str,
+        new_message_id: int,
+    ) -> bool:
+        """CAS: token совпадает и message_id ещё expected → bind."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE ult2_tournaments
+                SET message_id=$3, repair_state=NULL
+                WHERE id=$1
+                  AND repair_state->>'token'=$2
+                  AND message_id =
+                      (repair_state->>'expected_message_id')::bigint
+                RETURNING id
+                """,
+                tid, token, int(new_message_id),
+            )
+        return row is not None
+
+    async def release_main_repair(self, tid: str, token: str) -> bool:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE ult2_tournaments
+                SET repair_state=NULL
+                WHERE id=$1 AND repair_state->>'token'=$2
+                RETURNING id
+                """,
+                tid, token,
             )
         return row is not None
 

@@ -73,8 +73,24 @@ def _make_bot(monkeypatch, counter):
     return bot
 
 
+# P0.1: update_tournament_message делает authoritative re-read через
+# storage.json_store.store — подменяем его фейком, возвращающим
+# тестовый турнир.
+_ACTIVE_T = {"t": None}
+
+
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean(monkeypatch):
+    import storage.json_store as js
+
+    _ACTIVE_T["t"] = None
+    monkeypatch.setattr(
+        js, "store",
+        SimpleNamespace(
+            get=lambda g, c: _ACTIVE_T["t"],
+            set=lambda t: None,
+        ),
+    )
     bot_module._EDIT_CACHE.clear()
     bot_module._EDIT_LOCKS.clear()
     bot_module._TOURNAMENT_FP_CACHE.clear()
@@ -103,6 +119,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild.get_channel = lambda cid: channel
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         for _ in range(3):
             await bot.update_tournament_message(guild, t, from_timer=True)
@@ -125,6 +142,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t, from_timer=True)
         t.state["picks"] = ["player1"]
@@ -145,6 +163,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t, from_timer=True)
         t._betting_open_now = False  # окно ставок закрылось по времени
@@ -165,6 +184,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t)  # не from_timer
         await bot.update_tournament_message(guild, t)
@@ -185,6 +205,7 @@ class TestTimerFingerprint:
         channel = _FakeChannel()
         guild = SimpleNamespace(id=1, get_channel=lambda cid: channel)
         t = _FakeTournament()
+        _ACTIVE_T["t"] = t
 
         await bot.update_tournament_message(guild, t, from_timer=True)
         await bot.update_tournament_message(guild, t, from_timer=True)

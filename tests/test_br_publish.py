@@ -1274,7 +1274,7 @@ def test_all_formats_all_map_counts_results_render(kind, maps):
         embed = br_view.final_embed(t, page)
         assert embed is not None and embed.title
         if page < 0:
-            assert "Итоги" in embed.title
+            assert "итоги" in embed.title
         else:
             assert f"Карта {page + 1} из {maps}" in embed.description
             # нумерация мест — inline-code, без Markdown-списка

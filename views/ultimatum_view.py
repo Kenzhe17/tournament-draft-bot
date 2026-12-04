@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from typing import Optional
@@ -54,6 +55,16 @@ def entrant_label(e: Optional[UltEntrant]) -> str:
     return f"{e.label()} ({rec}){place}"
 
 
+def match_status_label(status: str) -> str:
+    return {
+        "READY": "Ожидает",
+        "IN_PROGRESS": "Идёт",
+        "AWAITING_CONFIRMATION": "Подтверждение",
+        "DISPUTED": "Спор",
+        "COMPLETED": "Завершён",
+    }.get(status, status)
+
+
 async def load_context(tid: str):
     """Загрузить турнир + entrants + matches + invites."""
     t = await ultimatum_store.get_tournament(tid)
@@ -73,15 +84,23 @@ def build_registration_view(
     tournament: UltTournament,
     entrants: list[UltEntrant],
     invites: list[DuoInvite],
+    matches: Optional[list[UltMatch]] = None,
+    ent_map: Optional[dict[int, UltEntrant]] = None,
 ) -> DesignView:
-    """Карточка регистрации 'УЛЬТИМАТУМ — СОЛО/ДУО'."""
+    """Основная карточка турнира на весь жизненный цикл."""
     fmt = tournament.format
     need = entrant_count(fmt)
     is_duo = fmt is Format.DUO
+    finished = tournament.status == "COMPLETED"
+    cancelled = tournament.status == "CANCELLED"
 
     view = DesignView(
-        title=f"УЛЬТИМАТУМ — {'СОЛО' if not is_duo else 'ДУО'}",
-        accent=colors.TOURNAMENT,
+        title=tournament.name or f"УЛЬТИМАТУМ — {'СОЛО' if not is_duo else 'ДУО'}",
+        accent=(
+            colors.CHAMPAGNE if finished
+            else colors.ROSE if cancelled
+            else colors.TOURNAMENT
+        ),
         timeout=None,
     )
     status_txt = {
@@ -92,20 +111,51 @@ def build_registration_view(
     }.get(tournament.status, tournament.status)
 
     lines = [
-        f"**Формат:** {'1×1 — каждый за себя' if not is_duo else '2×2 — команды по два игрока'}",
+        f"**Формат:** {'Соло · 1×1' if not is_duo else 'Дуо · 2×2'}",
         f"**Участников:** {len(entrants)}/{need}",
         f"**Статус:** {status_txt}",
-        "**Правило:** два поражения — выбывание. Чемпион определяется в гранд-финале (при необходимости — два матча).",
     ]
-    if not tournament.is_open:
-        lines.append(
-            f"Закрытый турнир — нужен тег {get_emoji('guild_tag')}r!z3"
+    if tournament.status == "REGISTRATION":
+        lines.append("**Правило:** два поражения — выбывание; финал — гранд-финал.")
+    if finished:
+        champ = next(
+            (e for e in entrants if e.id == tournament.champion_entrant_id),
+            None,
         )
+        lines.append(f"**Чемпион:** {champ.label() if champ else '—'}")
+    if not tournament.is_open and tournament.status == "REGISTRATION":
+        lines.append(f"Закрытый турнир — нужен тег {get_emoji('guild_tag')}r!z3")
     view.text("\n".join(lines))
+
+    if matches:
+        done = sum(1 for m in matches if m.status == "COMPLETED")
+        view.text(f"**Матчи:** {done}/{len(matches)} завершено")
+        if ent_map is None:
+            ent_map = {e.id: e for e in entrants}
+        active = [
+            m for m in sorted(matches, key=match_sort_key)
+            if m.status in ("READY", "IN_PROGRESS", "AWAITING_CONFIRMATION", "DISPUTED")
+        ][:5]
+        if active:
+            view.text("**Активные матчи**\n" + "\n".join(
+                _match_line(m, ent_map.get(m.entrant_a or -1), ent_map.get(m.entrant_b or -1))
+                for m in active
+            ))
     view.sep()
 
     # Список участников
     if entrants:
+        ordered_entrants = (
+            sorted(
+                entrants,
+                key=lambda e: (
+                    e.final_place or 99,
+                    e.place_group or "",
+                    -(e.wins or 0),
+                ),
+            )
+            if finished else sorted(entrants, key=lambda x: (x.seed or 999))
+        )
         if is_duo:
             from datetime import datetime, timezone
             now = datetime.now(timezone.utc)
@@ -119,20 +169,21 @@ def build_registration_view(
                 return exp > now
 
             pending = [i for i in invites if _alive(i)]
-            roster = []
-            for e in sorted(entrants, key=lambda x: (x.seed or 999)):
-                roster.append(f"• #{e.seed or '—'} {e.label()} — {e.wins}:{e.losses}")
+            roster = [
+                f"• #{e.seed or '—'} {entrant_label(e)}"
+                for e in ordered_entrants
+            ]
             for inv in pending:
                 roster.append(
                     f"• ⏳ ожидание: <@{inv.captain_id}> + <@{inv.partner_id}>"
                 )
-            view.text("**Команды:**\n" + "\n".join(roster))
+            view.text("**Команды**\n" + "\n".join(roster))
         else:
             roster = [
-                f"• #{e.seed or '—'} {e.label()}" for e in entrants
+                f"• #{e.seed or '—'} {entrant_label(e)}" for e in ordered_entrants
             ]
             view.text(
-                "**Игроки:**\n" + ("\n".join(roster) if roster else "*")
+                "**Игроки**\n" + ("\n".join(roster) if roster else "*")
             )
     else:
         view.text(muted("Пока нет участников."))
@@ -164,8 +215,136 @@ def build_registration_view(
     return view
 
 
+async def _reconcile_main_repair(bot, channel, t: UltTournament) -> str:
+    """Разрешить persisted repair_state через reconciliation.
+
+    "committed" | "released" | "busy" | "ambiguous".
+    """
+    from services import message_repair as mrep
+
+    rep = await ultimatum_store.get_main_repair(t.id)
+    if not rep:
+        return "released"
+    if mrep.claim_is_fresh(rep):
+        return "busy"
+    token = rep.get("token")
+    known_id = rep.get("known_message_id")
+    if known_id:
+        try:
+            await channel.fetch_message(int(known_id))
+        except discord.NotFound:
+            await ultimatum_store.release_main_repair(t.id, token)
+            return "released"
+        except discord.HTTPException:
+            return "ambiguous"
+        ok = await ultimatum_store.commit_main_repair(
+            t.id, token, int(known_id))
+        return "committed"  # ok=False — binding уже ушёл дальше
+    status, msg = await mrep.find_replacement_message(
+        channel,
+        after_id=int(rep.get("expected_message_id") or 0),
+        expected_hash=str(rep.get("payload_sig") or ""),
+        bot_user=bot.user,
+        exclude_ids={int(t.message_id or 0)},
+    )
+    if status == "found" and msg is not None:
+        await ultimatum_store.commit_main_repair(t.id, token, msg.id)
+        return "committed"
+    if status == "absent":
+        await ultimatum_store.release_main_repair(t.id, token)
+        return "released"
+    return "ambiguous"
+
+
+async def _repair_main_card_ult(
+    bot, channel, t: UltTournament, view: DesignView,
+) -> bool:
+    """Замена основной карточки Ultimatum по repair-протоколу.
+
+    Intent резервируется в PG ДО send; исход send фиксируется;
+    неизвестная доставка — только reconciliation. Финальный
+    результат остаётся в исходном main message.
+    """
+    import time
+    import uuid
+    from services import message_repair as mrep
+
+    # Существующий intent?
+    rep = await ultimatum_store.get_main_repair(t.id)
+    if rep:
+        if mrep.claim_is_fresh(rep):
+            return False
+        outcome = await _reconcile_main_repair(bot, channel, t)
+        if outcome == "committed":
+            fresh = await ultimatum_store.get_tournament(t.id)
+            if fresh:
+                t.message_id = fresh.message_id
+                t.repair_state = fresh.repair_state
+            return True
+        if outcome in ("busy", "ambiguous"):
+            return False
+        # "released" — продолжаем новый claim.
+
+    expected = int(t.message_id or 0)
+    token = uuid.uuid4().hex
+    attempts = int((rep or {}).get("attempts", 0)) + 1 if rep else 1
+    try:
+        claimed = await ultimatum_store.begin_main_repair(
+            t.id,
+            expected_message_id=expected,
+            payload_sig=mrep.dump_hash(mrep.payload_text_dump(view)),
+            token=token,
+            claimed_at=time.time(),
+            attempts=attempts,
+        )
+    except Exception as exc:
+        logger.warning("ult repair claim failed %s: %s", t.id, exc)
+        return False
+    if not claimed:
+        return False
+
+    try:
+        new_msg = await channel.send(view=view)
+    except discord.HTTPException as exc:
+        status = getattr(getattr(exc, "response", None), "status", None)
+        if status is not None and 400 <= status < 500:
+            await ultimatum_store.release_main_repair(t.id, token)
+        else:
+            await ultimatum_store.mark_main_repair_unknown(t.id, token)
+        logger.warning("ult repair send failed %s: %s", t.id, exc)
+        return False
+    except (asyncio.TimeoutError, ConnectionError) as exc:
+        await ultimatum_store.mark_main_repair_unknown(t.id, token)
+        logger.warning("ult repair send unknown %s: %s", t.id, exc)
+        return False
+
+    try:
+        ok = await ultimatum_store.commit_main_repair(
+            t.id, token, new_msg.id)
+    except Exception as exc:
+        logger.warning("ult repair commit failed %s: %s", t.id, exc)
+        try:
+            await ultimatum_store.mark_main_repair_unknown(
+                t.id, token, known_message_id=new_msg.id)
+        except Exception:
+            pass
+        return False
+    if not ok:
+        # CAS проигран — настоящий orphan, удаляем best-effort.
+        try:
+            await new_msg.delete()
+        except Exception as exc:
+            logger.warning(
+                "ult repair orphan delete failed %s: %s",
+                new_msg.id, exc)
+        return False
+    t.message_id = new_msg.id
+    t.repair_state = None
+    return True
+
+
 async def refresh_registration(bot, tournament: UltTournament) -> None:
-    """Обновить карточку регистрации в канале."""
+    """Обновить основную карточку турнира (весь жизненный цикл)."""
     if not tournament.message_id or not tournament.channel_id:
         return
     try:
@@ -175,12 +354,34 @@ async def refresh_registration(bot, tournament: UltTournament) -> None:
             channel = await guild.fetch_channel(tournament.channel_id) if guild else None
         if channel is None:
             return
-        msg = await channel.fetch_message(tournament.message_id)
         ctx = await load_context(tournament.id)
         if ctx is None:
             return
-        _, _, _, entrants, invites = ctx
-        await msg.edit(view=build_registration_view(tournament, entrants, invites))
+        # P0.1/P0.3: authoritative state из PG — не stale snapshot.
+        t, ent_map, matches, entrants, invites = ctx
+        view = build_registration_view(
+            t, entrants, invites, matches=matches, ent_map=ent_map,
+        )
+        confirmed_missing = False
+        try:
+            msg = await channel.fetch_message(t.message_id)
+        except discord.NotFound:
+            msg = None
+            confirmed_missing = True
+        if msg is not None:
+            try:
+                await msg.edit(view=view)
+            except discord.NotFound:
+                confirmed_missing = True
+            else:
+                return
+        if not confirmed_missing:
+            return
+        # Подтверждённый NotFound. Отменённый турнир не воскрешаем;
+        # завершённый — финальная карточка остаётся исторической.
+        if t.status == "CANCELLED":
+            return
+        await _repair_main_card_ult(bot, channel, t, view)
     except Exception as e:
         logger.warning("refresh_registration %s: %s", tournament.id, e)
 
@@ -200,7 +401,7 @@ def _match_line(m: UltMatch, ent_a: Optional[UltEntrant], ent_b: Optional[UltEnt
     rec_b = f"{ent_b.wins}:{ent_b.losses}" if ent_b else ""
     return (
         f"**{m.key}** {a_txt} `{rec_a}` — {b_txt} `{rec_b}`"
-        f" · {m.status}"
+        f" · {match_status_label(m.status)}"
     )
 
 
@@ -399,7 +600,7 @@ def build_match_detail(
         accent=colors.MATCH,
         timeout=180,
     )
-    view.text(f"**Статус:** {m.status}")
+    view.text(f"**Статус:** {match_status_label(m.status)}")
     view.sep()
 
     def side(e: Optional[UltEntrant], tag: str) -> str:

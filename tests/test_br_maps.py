@@ -190,7 +190,7 @@ def test_registration_embed_is_compact_with_rules_button(patched_store):
     assert "Статус:** Регистрация открыта" in desc
     assert "Балл" not in desc and "Тай-брейк" not in desc
     assert "по кнопке «Правила»" not in desc
-    assert " ・ " in desc  # «Карт: N ・ Счётчик: X/Y»
+    assert "**Карт:** 3" in desc and "**Участие:**" in desc
     view = BRCardView(t.guild_id, t.channel_id, t)
     labels = [b.label for b in _buttons(view)]
     assert "Правила" in labels
@@ -203,7 +203,7 @@ def test_playing_card_has_map_buttons_and_statuses(patched_store):
     embed = public_embed(t)
     desc = embed.description or ""
     assert "Турнир идёт" in desc
-    assert "Карт с результатами: 1/3" in desc
+    assert "**Карт с результатами:** 1/3" in desc
     assert "Бермуды** — Результаты внесены" in desc
     assert "Чистилище** — Ожидает результатов" in desc
     # промежуточные места/очки публично не видны
@@ -838,7 +838,8 @@ def test_registration_card_squad_team_vertical_blocks():
     t = _squad_team_tournament()
     desc = (public_embed(t).description or "")
     assert "Статус:** Регистрация открыта" in desc
-    assert "Карт: 4 ・ Команд: 3/12" in desc
+    assert "**Карт:** 4" in desc
+    assert "**Участие:** Команд: 3/12" in desc
     assert "01. **Team 1**" in desc
     assert "02. **Team 2**" in desc
     # все 4 игрока команды на отдельной строке через ・
@@ -852,20 +853,22 @@ def test_registration_card_squad_team_vertical_blocks():
 def test_registration_card_duo_team_pairs_counter():
     t = _duo_team_tournament()
     desc = (public_embed(t).description or "")
-    assert "Карт: 4 ・ Пар: 3/24" in desc
+    assert "**Карт:** 4" in desc
+    assert "**Участие:** Пар: 3/24" in desc
     assert "01. **Пара 1**" in desc or "01. **" in desc
     assert "┗ Cap0 ・ Inv0" in desc
     # незаполненная пара помечена и не считается в счётчике
     t2 = _duo_team_tournament(n_pairs=2, pending_last=True)
     desc2 = (public_embed(t2).description or "")
-    assert "Пар: 1/24" in desc2
+    assert "**Участие:** Пар: 1/24" in desc2
     assert "⏳" in desc2
 
 
 def test_registration_card_solo_numbered_players():
     t = _solo_tournament(n=12)
     desc = (public_embed(t).description or "")
-    assert "Карт: 4 ・ Участников: 12/48" in desc
+    assert "**Карт:** 4" in desc
+    assert "**Участие:** Участников: 12/48" in desc
     assert "01. Solo0" in desc
     assert "12. Solo11" in desc
     assert "<@" not in desc and "6000" not in desc
@@ -880,7 +883,8 @@ def test_registration_card_random_pool_numbered():
         ok, err = t.register_player(f"Pool{i}", 7000 + i)
         assert ok, err
     desc = (public_embed(t).description or "")
-    assert "Карт: 4 ・ Игроков в пуле: 20/48" in desc
+    assert "**Карт:** 4" in desc
+    assert "**Участие:** Игроков в пуле: 20/48" in desc
     assert "01. Pool0" in desc and "20. Pool19" in desc
     # до жеребьёвки нет блоков команд
     assert "**" not in desc.split("\n", 3)[-1] or "┗" not in desc
@@ -935,13 +939,14 @@ def test_playing_card_shows_full_roster():
     assert t.phase == BRTournamentPhase.PLAYING
     desc = (public_embed(t).description or "")
     assert "Турнир идёт" in desc
-    assert "Карт с результатами: 0/2" in desc
-    assert "**Расписание:**" in desc
-    assert "**Составы:**" in desc
+    assert "**Карт с результатами:** 0/2" in desc
+    assert "**Расписание**" in desc
+    assert "**Участники**" in desc
     # вертикальные блоки команд с игроками
     assert "01. **" in desc and "┗ " in desc
     # порядок: статус раньше расписания, расписание раньше составов
-    assert desc.index("Турнир идёт") < desc.index("Расписание") < desc.index("Составы")
+    assert (desc.index("Турнир идёт") < desc.index("Расписание")
+            < desc.index("Участники"))
     assert "Данные комнаты и результаты" not in desc
     assert "место" not in desc and "очк" not in desc and "килл" not in desc
 
@@ -953,7 +958,7 @@ def test_draft_card_roster_not_clipped():
     desc = (public_embed(t).description or "")
     for i in range(5):
         assert f"{i + 1:02d}. **" in desc
-    assert "…" not in desc.split("Составы:")[-1]
+    assert "…" not in desc.split("Участники")[-1]
 
 
 @pytest.mark.asyncio
