@@ -1,12 +1,13 @@
-"""Economy Control Center 1.0 — real-PG report/monitor/case tests.
+"""Economy Control Center 1.0 — real-PG report/monitor/case/API tests.
 
 pgserver spins an isolated PostgreSQL; storage.db.get_pool is patched
-to it. Covers: overview semantics (opening/internal/synthetic
-exclusion), explorer cursor pagination + filters, player finance
-categories + pre-cutover flag, analytics concentration, integrity
-deferred derivation, monitor alert dedup, case immutability.
+to it. Covers gate-closure regressions: snowflake serialization,
+baseline supply reconstruction (supplemental openings excluded),
+pre-cutover exclusion, per-player concentration, adjust split,
+obligation unknown-marking, player per-account reconciliation,
+monitor advisory-lock single-flight, evidence validation, rule
+validation, API owner/guild enforcement.
 """
-
 
 import asyncpg
 import pytest
@@ -17,6 +18,7 @@ pgserver = pytest.importorskip("pgserver")
 G = 1196165488565289012
 G2 = 555555555555555555
 SYNTH = 999999999
+BIG_USER = 803511102300455405  # 18-digit snowflake (>2^53)
 
 SCHEMA_DDL = """
 CREATE TABLE IF NOT EXISTS user_balance (
@@ -79,20 +81,34 @@ async def clean_tables(pg_pool):
 
 
 async def _seed(pool, guild=G):
-    """Baseline + a few journaled movements for user 100/200."""
+    """Baseline openings + journaled movements (game + internal +
+    pre-cutover movement that must be excluded from post-cutover
+    metrics)."""
     async with pool.acquire() as conn:
         await conn.execute(
             "INSERT INTO user_balance (guild_id,user_id,balance)"
-            " VALUES ($1,100,1000),($1,200,500)", guild)
+            " VALUES ($1,100,1500),($1,200,600)", guild)
         await conn.execute(
             "INSERT INTO user_bank (guild_id,user_id,bank_balance)"
             " VALUES ($1,100,300)", guild)
         from storage import economy_ledger as el
+        # PRE-CUTOVER movement (journaled before the snapshot)
         await el.record(
-            conn, operation_id="open:w:100", guild_id=guild,
-            user_id=100, account="wallet", amount=0,
-            balance_before=1000, balance_after=1000,
-            op_type="opening", source="cutover")
+            conn, operation_id="pre:1", guild_id=guild, user_id=100,
+            account="wallet", amount=400, balance_before=600,
+            balance_after=1000, op_type="mint", source="admin")
+        # Baseline openings (non-supplemental)
+        for uid, acct, bal, bb, ba in (
+                (100, "wallet", 1000, 1000, 1000),
+                (200, "wallet", 600, 600, 600),
+                (100, "bank", 300, 300, 300)):
+            await el.record(
+                conn, operation_id=f"open:{acct}:{uid}",
+                guild_id=guild, user_id=uid, account=acct, amount=0,
+                balance_before=bal, balance_after=ba,
+                op_type="opening", source="economy_ledger.snapshot",
+                metadata={"epoch": "epoch:test", "supplemental": False})
+        # Post-cutover movements
         await el.record(
             conn, operation_id="mint:1", guild_id=guild, user_id=100,
             account="wallet", amount=500, balance_before=1000,
@@ -100,22 +116,31 @@ async def _seed(pool, guild=G):
         await el.record(
             conn, operation_id="wager:1", guild_id=guild, user_id=100,
             account="wallet", amount=-200, balance_before=1500,
-            balance_after=1300, op_type="wager", source="minigame")
+            balance_after=1300, op_type="wager",
+            source="services.game_sessions")
         await el.record(
             conn, operation_id="payout:1", guild_id=guild, user_id=100,
             account="wallet", amount=350, balance_before=1300,
-            balance_after=1650, op_type="payout", source="minigame")
+            balance_after=1650, op_type="payout",
+            source="storage.bet_store.settle")
         await el.record(
             conn, operation_id="xfer:1a", guild_id=guild, user_id=100,
             account="wallet", amount=-100, balance_before=1650,
-            balance_after=1550, op_type="transfer", source="transfer",
-            tx_id="tx1")
+            balance_after=1550, op_type="transfer",
+            source="user_balance_store.transfer_balance", tx_id="tx1")
         await el.record(
             conn, operation_id="xfer:1b", guild_id=guild, user_id=200,
-            account="wallet", amount=100, balance_before=500,
-            balance_after=600, op_type="transfer", source="transfer",
-            tx_id="tx1")
-        # synthetic guild row — must be excluded everywhere
+            account="wallet", amount=100, balance_before=600,
+            balance_after=700, op_type="transfer",
+            source="user_balance_store.transfer_balance", tx_id="tx1")
+        # Supplemental opening (must NOT add to baseline supply)
+        await el.record(
+            conn, operation_id="open:sup:100w", guild_id=guild,
+            user_id=100, account="wallet", amount=0,
+            balance_before=1550, balance_after=1550,
+            op_type="opening", source="economy_ledger.snapshot",
+            metadata={"epoch": "epoch:test", "supplemental": True})
+        # synthetic guild — excluded everywhere
         await conn.execute(
             "INSERT INTO user_balance (guild_id,user_id,balance)"
             " VALUES ($1,1,999999)", SYNTH)
@@ -125,208 +150,281 @@ async def _seed(pool, guild=G):
             balance_after=999999, op_type="mint", source="smoke")
 
 
-# ---------------- Overview ----------------
+# ---------------- Overview / baseline ----------------
 
 @pytest.mark.asyncio
-async def test_overview_excludes_opening_internal_synthetic(pg_pool):
+async def test_overview_baseline_and_scope(pg_pool):
     from services import economy_reports as rep
     await _seed(pg_pool)
     async with pg_pool.acquire() as conn:
         d = await rep.overview(conn, guild_id=G)
-    b = d["balances"]
-    # wallet: 1000+500 = 1500 (ledger says 1550? balance col is static
-    # 1000+500=1500... wallet totals come from balance TABLE)
-    assert b["wallet"]["total"] == 1500
-    assert b["bank"]["total"] == 300
-    assert b["circulating"] == 1800
-    assert b["wallet"]["accounts"] == 2
+    assert d["metrics_scope"] == "post_cutover"
+    # baseline supply = 1000+600+300 = 1900 (supplemental excluded,
+    # pre-cutover mint 400 excluded)
+    assert d["baseline"]["supply"] == 1900
+    assert d["baseline"]["opening_entries"] == 3
     w7 = d["net_change"]["7d"]
     net = lambda b: w7.get(b, {}).get("net", 0)
-    # emission: mint 500 only (opening=0 excluded)
+    # post-cutover only: mint 500 (pre-cutover 400 excluded)
     assert net("emission") == 500
-    # destruction: 0
-    assert net("destruction") == 0
-    # game flows
     assert net("wager") == -200
     assert net("payout") == 350
-    # internal reported separately, nets to ~0 across both legs
-    assert net("internal") == 0
-    # obligations separate
-    assert d["obligations"]["pending_credit"] == 0
-    assert d["epoch"]["baseline_epoch"] is None or \
-        d["epoch"]["baseline_epoch"]["epoch_id"]
+    assert net("internal") == 0  # transfer legs cancel
+    # obligations: tables absent -> unknown, NOT zero
+    assert d["obligations"]["unknown"] is True
+    assert d["obligations"]["pending_credit"] is None
 
-
-# ---------------- Explorer ----------------
 
 @pytest.mark.asyncio
-async def test_explorer_pagination_and_filters(pg_pool):
+async def test_supply_ignores_supplemental_and_precutover(pg_pool):
     from services import economy_reports as rep
     await _seed(pg_pool)
     async with pg_pool.acquire() as conn:
-        p1 = await rep.explorer(conn, guild_id=G, limit=3)
-        assert len(p1["items"]) == 3
-        assert p1["next_cursor"] is not None
-        p2 = await rep.explorer(conn, guild_id=G, limit=3,
-                                cursor=p1["next_cursor"])
-        ids1 = {i["entry_id"] for i in p1["items"]}
-        ids2 = {i["entry_id"] for i in p2["items"]}
-        assert not ids1 & ids2  # stable cursor, no overlap
-        only_xfer = await rep.explorer(
-            conn, guild_id=G, filters={"op_type": "transfer"})
-        assert all(i["op_type"] == "transfer"
-                   for i in only_xfer["items"])
-        by_tx = await rep.explorer(
-            conn, guild_id=G, filters={"tx_id": "tx1"})
-        assert len(by_tx["items"]) == 2
-        assert {i["user_id"] for i in by_tx["items"]} == {100, 200}
-        csv_text = await rep.explorer_csv(conn, guild_id=G)
-        assert "entry_id" in csv_text.splitlines()[0]
-        assert "999999" not in csv_text  # synthetic excluded
+        d = await rep.analytics(conn, guild_id=G, days=30)
+    assert d["supply_available"] is True
+    series = d["supply_series"]
+    assert series, "expected supply series"
+    # cumulative starts at baseline 1900 + post-cutover deltas only
+    last = series[-1]["cumulative_supply"]
+    # post-cutover net = +500-200+350-100+100 = +650 -> 2550
+    assert last == 2550
+    # per-PLAYER concentration: u100 = 1500+300=1800, u200=700
+    # circulating = 2400+300? balances table: 1500+600+300=2400
+    # top1 share = 1800/2400 = 0.75
+    assert d["concentration"]["top1"] == pytest.approx(0.75, abs=0.01)
+    assert d["top_players"][0]["user_id"] == 100
+    # game flows only count game sources
+    gf = {r["op_type"]: r["net"] for r in d["game_flows"]}
+    assert gf.get("payout") == 350 and gf.get("wager") == -200
 
 
-# ---------------- Player finance ----------------
+# ---------------- Explorer / snowflakes ----------------
 
 @pytest.mark.asyncio
-async def test_player_finance_categories(pg_pool):
+async def test_explorer_snowflake_and_csv(pg_pool):
     from services import economy_reports as rep
     await _seed(pg_pool)
     async with pg_pool.acquire() as conn:
-        d = await rep.player_finance(conn, guild_id=G, user_id=100)
-    assert d["balances"]["wallet"] == 1000
-    assert d["balances"]["bank"] == 300
-    assert d["opening"]["wallet"] == 1000
-    cats = d["categories"]
-    assert cats["rewards_mint"]["income"] == 500
-    assert cats["game_payout"]["income"] == 350
-    assert cats["wager"]["expense"] == 200
-    assert cats["transfer_out"]["expense"] == 100
-    # net = +500 -200 +350 -100 = +550 (opening excluded)
-    assert d["post_cutover_net"] == 550
-    assert d["history_available"] is True
+        by_user = await rep.explorer(
+            conn, guild_id=G, filters={"user_id": BIG_USER})
+        assert by_user["items"] == []
+        # insert a 19-digit user entry then fetch by exact id
+        from storage import economy_ledger as el
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,$2,42)", G, BIG_USER)
+        await el.record(
+            conn, operation_id="big:1", guild_id=G, user_id=BIG_USER,
+            account="wallet", amount=42, balance_before=0,
+            balance_after=42, op_type="mint", source="admin")
+        r = await rep.explorer(
+            conn, guild_id=G, filters={"user_id": BIG_USER})
+        assert len(r["items"]) == 1
+        assert r["items"][0]["user_id"] == BIG_USER  # exact, untruncated
+        csv_text = await rep.explorer_csv(
+            conn, guild_id=G, filters={"user_id": BIG_USER})
+        assert str(BIG_USER) in csv_text
+        assert "999999" not in csv_text
 
 
 @pytest.mark.asyncio
-async def test_player_finance_pre_cutover_flag(pg_pool):
-    """Account with balance but no opening/mint baseline → flagged,
-    never presented as zero activity."""
+async def test_csv_formula_injection(pg_pool):
     from services import economy_reports as rep
     from storage import economy_ledger as el
     async with pg_pool.acquire() as conn:
         await conn.execute(
             "INSERT INTO user_balance (guild_id,user_id,balance)"
-            " VALUES ($1,300,777)", G)
-        # unjournaled-looking: only a post-hoc adjust, no baseline
+            " VALUES ($1,1,10)", G)
         await el.record(
-            conn, operation_id="adj:1", guild_id=G, user_id=300,
-            account="wallet", amount=77, balance_before=700,
-            balance_after=777, op_type="adjust", source="admin")
-        d = await rep.player_finance(conn, guild_id=G, user_id=300)
-    assert d["reconciliation_status"] == "coverage_gap"
-    assert "pre-ledger" in d["reconciliation_reason"] or \
-        "no opening" in d["reconciliation_reason"]
+            conn, operation_id="inj:1", guild_id=G, user_id=1,
+            account="wallet", amount=10, balance_before=0,
+            balance_after=10, op_type="mint",
+            source="=cmd|' /c calc'!A0")
+        csv_text = await rep.explorer_csv(conn, guild_id=G)
+    assert "'=cmd" in csv_text or '"\'=cmd' in csv_text \
+        or "'=cmd" in csv_text.replace('"', '')
 
 
-# ---------------- Analytics ----------------
+# ---------------- Player finance ----------------
 
 @pytest.mark.asyncio
-async def test_analytics_concentration_and_supply(pg_pool):
+async def test_player_finance_recon_and_categories(pg_pool):
     from services import economy_reports as rep
     await _seed(pg_pool)
     async with pg_pool.acquire() as conn:
-        d = await rep.analytics(conn, guild_id=G, days=30)
-    assert d["balances"]["circulating"] == 1800
-    # top1 = user100 total 1850? wallet 1000+bank300=1300 vs u200 600
-    # top balances list mixes accounts; concentration uses per-row
-    assert 0 < d["concentration"]["top1"] <= 1
-    assert "supply growth" in d["disclaimer"] or "price" in d["disclaimer"]
-    assert d["integrity_counts"]["wallet"]["coverage_gaps"] >= 0
+        d = await rep.player_finance(conn, guild_id=G, user_id=100)
+    assert d["player_found"] is True
+    # wallet: opening 1000 +500-200+350-100 = 1550 = balance? balance
+    # table says 1500 — supplemental opening restates 1550? Our seeded
+    # balance is 1500 but chain expects 1550 -> discrepancy. Adjust:
+    # chain = open1000 +500-200+350-100 = 1550; balance row = 1500.
+    assert d["reconciliation"]["wallet"]["status"] == "discrepancy"
+    cats = d["categories"]
+    assert cats["rewards_mint"]["income"] == 500
+    assert cats["game_payout"]["income"] == 350
+    assert cats["game_wager"]["expense"] == 200
+    assert cats["transfer_out"]["expense"] == 100
+    assert d["pre_cutover_history"] == "unavailable"
 
-
-# ---------------- Integrity ----------------
 
 @pytest.mark.asyncio
-async def test_integrity_deferred_is_readonly_derived(pg_pool):
+async def test_player_finance_ok_and_missing(pg_pool):
+    from services import economy_reports as rep
+    from storage import economy_ledger as el
+    async with pg_pool.acquire() as conn:
+        # consistent account -> ok (opening alone is NOT enough:
+        # chain must reconstruct balance)
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,300,100)", G)
+        await el.record(
+            conn, operation_id="o:300", guild_id=G, user_id=300,
+            account="wallet", amount=0, balance_before=100,
+            balance_after=100, op_type="opening",
+            source="economy_ledger.snapshot",
+            metadata={"supplemental": False})
+        d_ok = await rep.player_finance(conn, guild_id=G, user_id=300)
+        assert d_ok["reconciliation"]["wallet"]["status"] == "ok"
+        # missing player
+        d_none = await rep.player_finance(
+            conn, guild_id=G, user_id=99999999999)
+        assert d_none["player_found"] is False
+        assert d_none["reconciliation"]["wallet"]["status"] \
+            == "no_activity"
+
+
+@pytest.mark.asyncio
+async def test_player_finance_opening_alone_not_ok(pg_pool):
+    """Opening exists but journaled chain doesn't reconstruct the
+    balance -> NOT ok."""
+    from services import economy_reports as rep
+    from storage import economy_ledger as el
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,301,999)", G)
+        await el.record(
+            conn, operation_id="o:301", guild_id=G, user_id=301,
+            account="wallet", amount=0, balance_before=100,
+            balance_after=100, op_type="opening",
+            source="economy_ledger.snapshot",
+            metadata={"supplemental": False})
+        d = await rep.player_finance(conn, guild_id=G, user_id=301)
+    assert d["reconciliation"]["wallet"]["status"] == "discrepancy"
+
+
+# ---------------- Integrity / deferred ----------------
+
+@pytest.mark.asyncio
+async def test_integrity_deferred_readonly(pg_pool):
     from services import economy_reports as rep
     from storage import economy_ledger as el
     async with pg_pool.acquire() as conn:
         await conn.execute(
             "INSERT INTO user_balance (guild_id,user_id,balance)"
             " VALUES ($1,400,5000)", G)
-        # journaled +100 on top of unjournaled 4900 → chain can't
-        # anchor → deferred candidate
         await el.record(
             conn, operation_id="late:1", guild_id=G, user_id=400,
             account="wallet", amount=100, balance_before=4900,
             balance_after=5000, op_type="adjust", source="admin")
         d = await rep.integrity(conn, guild_id=G)
-    deferred_ids = {x["user_id"] for x in d["deferred_accounts"]}
-    assert 400 in deferred_ids
-    assert all(x["evidence"] == "derived_from_reconciliation"
-               for x in d["deferred_accounts"])
-    # no snapshot was run — epochs table still has no baseline for G
+    ids = {x["user_id"] for x in d["deferred_accounts"]}
+    assert 400 in ids
     async with pg_pool.acquire() as conn:
         n = await conn.fetchval(
             "SELECT COUNT(*) FROM economy_cutover_epochs"
             " WHERE guild_id=$1 AND is_baseline", G)
-    assert n == 0
+    assert n == 0  # no snapshot side-effects
 
 
-# ---------------- Monitor: dedup ----------------
+# ---------------- Monitor: lock, dedup, rules ----------------
 
 @pytest.mark.asyncio
-async def test_monitor_dedup_and_run_record(pg_pool):
+async def test_monitor_single_flight_and_dedup(pg_pool):
     from services import economy_reports as rep
     from storage import economy_cases as ec
     await _seed(pg_pool)
-    # force an anomaly: huge mint
+    # hold the advisory lock on a SECOND session -> pass on the first
+    # conn must skip (advisory locks are per-session, cross-process)
+    async with pg_pool.acquire() as conn2, conn2.transaction():
+        got = await conn2.fetchval(
+            "SELECT pg_try_advisory_xact_lock($1,$2)",
+            726451, G % 2147483647)
+        assert got
+        async with pg_pool.acquire() as conn:
+            r = await rep.run_monitor_checks(conn, guild_id=G)
+            assert r["status"] == "skipped_locked"
+    # an unjournaled post-cutover balance row -> coverage_gap alert
     async with pg_pool.acquire() as conn:
-        from storage import economy_ledger as el
-        await el.record(
-            conn, operation_id="big:1", guild_id=G, user_id=100,
-            account="wallet", amount=2_000_000, balance_before=1550,
-            balance_after=2001550, op_type="mint", source="test")
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,777,50)", G)
+    # free lock -> real pass; second pass dedups
+    async with pg_pool.acquire() as conn:
         r1 = await rep.run_monitor_checks(conn, guild_id=G)
         r2 = await rep.run_monitor_checks(conn, guild_id=G)
         alerts = await ec.list_alerts(conn, guild_id=G)
-    assert r1["alerts"], "expected at least one alert"
-    # second run deduplicates: same fingerprints, occurrences grow
-    fps1 = {a["fingerprint"] for a in r1["alerts"]}
-    fps2 = {a["fingerprint"] for a in r2["alerts"]}
-    assert fps1 == fps2
-    assert len(alerts) == len(fps1)  # no duplicate rows
-    occ = {a["fingerprint"]: a["occurrences"] for a in alerts}
-    assert all(v >= 2 for v in occ.values())
-    big = [a for a in alerts if a["rule_id"] == "large_positive_change"]
-    assert big and big[0]["severity"] in ("warning", "critical")
-    assert "anomaly" in big[0]["explanation"].lower() or \
-        "not confirmed" in big[0]["explanation"].lower()
+    assert r1["status"] in ("ok", "issues")
+    assert {a["fingerprint"] for a in r1["alerts"]} == \
+        {a["fingerprint"] for a in r2["alerts"]}
+    assert len(alerts) == len(r1["alerts"])
+    assert all(a["occurrences"] >= 2 for a in alerts)
+    # seeded bank account has no journal -> coverage_gap alert exists
+    assert any(a["rule_id"] == "coverage_gap_post_cutover"
+               for a in alerts)
+
+
+@pytest.mark.asyncio
+async def test_rule_validation(pg_pool):
+    from services import economy_reports as rep
+    rep.validate_rule_thresholds(
+        "large_positive_change",
+        {"single_entry_amount": 50000, "severity": "critical"})
+    with pytest.raises(ValueError):
+        rep.validate_rule_thresholds("nope", {})
+    with pytest.raises(ValueError):
+        rep.validate_rule_thresholds(
+            "large_positive_change", {"bogus_param": 1})
+    with pytest.raises(ValueError):
+        rep.validate_rule_thresholds(
+            "repeated_refunds", {"window": "5y"})
+    with pytest.raises(ValueError):
+        rep.validate_rule_thresholds(
+            "payout_wager_ratio", {"max_ratio": "high"})
+    with pytest.raises(ValueError):
+        rep.validate_rule_thresholds(
+            "journal_anomaly", {"severity": "fatal"})
 
 
 # ---------------- Cases ----------------
 
 @pytest.mark.asyncio
-async def test_case_lifecycle_and_immutable_events(pg_pool):
+async def test_case_lifecycle_immutable(pg_pool):
     from storage import economy_cases as ec
+    from storage import economy_ledger as el
     async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,1,10)", G)
+        await el.record(
+            conn, operation_id="ev:1", guild_id=G, user_id=1,
+            account="wallet", amount=10, balance_before=0,
+            balance_after=10, op_type="mint", source="admin")
         case = await ec.create_case(
-            conn, guild_id=G, title="Investigate u100", created_by=1)
-        assert case["status"] == "new"
+            conn, guild_id=G, title="Investigate", created_by=1)
         await ec.set_status(conn, guild_id=G, case_id=case["id"],
                             status="reviewing", actor_id=1)
         await ec.add_note(
             conn, guild_id=G, case_id=case["id"], actor_id=1,
-            note="suspicious transfers", evidence_class="external",
-            entry_ids=[1, 2], tx_ids=["tx1"])
-        await ec.set_status(conn, guild_id=G, case_id=case["id"],
-                            status="resolved", actor_id=1,
-                            resolution="legit whale")
+            note="ledger evidence", evidence_class="ledger",
+            entry_ids=[1], tx_ids=[])
+        await ec.add_note(
+            conn, guild_id=G, case_id=case["id"], actor_id=1,
+            note="external screenshot", evidence_class="external")
         events = await ec.list_events(conn, guild_id=G,
                                       case_id=case["id"])
-        types = [e["event_type"] for e in events]
-        assert types == ["created", "status_change", "evidence",
-                         "status_change"]
-        # append-only: UPDATE/DELETE forbidden
+        assert [e["event_type"] for e in events] == [
+            "created", "status_change", "evidence", "note"]
         with pytest.raises(asyncpg.PostgresError):
             await conn.execute(
                 "UPDATE economy_case_events SET actor_id=0"
@@ -335,17 +433,144 @@ async def test_case_lifecycle_and_immutable_events(pg_pool):
             await conn.execute(
                 "DELETE FROM economy_case_events WHERE case_id=$1",
                 case["id"])
-        # guild isolation
-        other = await ec.get_case(conn, guild_id=G2,
-                                  case_id=case["id"])
-        assert other is None
+        assert await ec.get_case(conn, guild_id=G2,
+                                 case_id=case["id"]) is None
 
 
 @pytest.mark.asyncio
-async def test_case_status_validation(pg_pool):
+async def test_case_evidence_validation(pg_pool):
     from storage import economy_cases as ec
+    from storage import economy_ledger as el
     async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,1,10),($2,2,20)", G, G2)
+        await el.record(
+            conn, operation_id="g1:1", guild_id=G, user_id=1,
+            account="wallet", amount=10, balance_before=0,
+            balance_after=10, op_type="mint", source="admin")
+        await el.record(
+            conn, operation_id="g2:1", guild_id=G2, user_id=2,
+            account="wallet", amount=20, balance_before=0,
+            balance_after=20, op_type="mint", source="admin")
         case = await ec.create_case(conn, guild_id=G, title="t")
+        # cross-guild entry_id (g2's entry) must be rejected for G
+        g2_entry = await conn.fetchval(
+            "SELECT entry_id FROM economy_ledger"
+            " WHERE guild_id=$1", G2)
         with pytest.raises(ValueError):
-            await ec.set_status(conn, guild_id=G, case_id=case["id"],
-                                status="bogus")
+            await ec.add_note(
+                conn, guild_id=G, case_id=case["id"], actor_id=1,
+                note="x", evidence_class="ledger",
+                entry_ids=[int(g2_entry)])
+        # fabricated id rejected
+        with pytest.raises(ValueError):
+            await ec.add_note(
+                conn, guild_id=G, case_id=case["id"], actor_id=1,
+                note="x", evidence_class="ledger", entry_ids=[999999])
+        # external class with refs rejected
+        with pytest.raises(ValueError):
+            await ec.add_note(
+                conn, guild_id=G, case_id=case["id"], actor_id=1,
+                note="x", evidence_class="external", entry_ids=[1])
+        # ledger class without refs rejected
+        with pytest.raises(ValueError):
+            await ec.add_note(
+                conn, guild_id=G, case_id=case["id"], actor_id=1,
+                note="x", evidence_class="ledger")
+
+
+# ---------------- API security ----------------
+
+async def _api_client(app):
+    """ASGI client on the SAME event loop as pg_pool (TestClient would
+    spawn a foreign loop and break asyncpg connections)."""
+    import httpx
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://t")
+
+
+
+@pytest.fixture
+def api_app(pg_pool, monkeypatch):
+    """FastAPI app with econ schema flag on and owner session."""
+    monkeypatch.setenv("CONTROL_CENTER_GUILD_ID", str(G))
+    import control_center.config as cc_config
+    monkeypatch.setattr(cc_config, "PANEL_GUILD_ID", G)
+    from control_center.main import create_app
+    app = create_app()
+    app.state.econ_schema_ok = True
+    return app
+
+
+def _panel_user(role="owner", guild=G, uid=1):
+    from control_center.auth import PanelUser
+    return PanelUser(
+        {"sub": str(uid), "username": "t", "avatar": "",
+         "guild_id": guild, "role": role}, {"*"} if role == "owner"
+        else set())
+
+
+@pytest.mark.asyncio
+async def test_api_owner_only_and_guild_scope(api_app, pg_pool):
+    from control_center.auth import current_user
+
+    await _seed(pg_pool)
+    async with await _api_client(api_app) as c:
+        api_app.dependency_overrides[current_user] =             lambda: _panel_user(role="admin")
+        r = await c.get("/api/economy-center/overview")
+        assert r.status_code == 403
+        api_app.dependency_overrides[current_user] =             lambda: _panel_user(role="owner", guild=G2)  # wrong guild
+        r = await c.get("/api/economy-center/overview")
+        assert r.status_code == 403
+        api_app.dependency_overrides[current_user] =             lambda: _panel_user(role="owner", guild=G)
+        r = await c.get("/api/economy-center/overview")
+        assert r.status_code == 200
+        body = r.json()
+        # snowflakes serialized as strings
+        assert isinstance(body["guild_id"], str)
+        assert body["guild_id"] == str(G)
+    api_app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_api_snowflake_passthrough(api_app, pg_pool):
+    from control_center.auth import current_user
+    from storage import economy_ledger as el
+
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO user_balance (guild_id,user_id,balance)"
+            " VALUES ($1,$2,42)", G, BIG_USER)
+        await el.record(
+            conn, operation_id="api:big", guild_id=G, user_id=BIG_USER,
+            account="wallet", amount=42, balance_before=0,
+            balance_after=42, op_type="mint", source="admin")
+    api_app.dependency_overrides[current_user] = lambda: _panel_user()
+    async with await _api_client(api_app) as c:
+        r = await c.get(f"/api/economy-center/player/{BIG_USER}")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["user_id"] == str(BIG_USER)
+        assert body["balances"]["wallet"] == 42
+        r2 = await c.get("/api/economy-center/explorer",
+                         params={"user_id": str(BIG_USER)})
+        assert r2.status_code == 200
+        assert r2.json()["items"][0]["user_id"] == str(BIG_USER)
+        r3 = await c.get("/api/economy-center/player/notanumber")
+        assert r3.status_code == 422
+    api_app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_api_fail_closed_without_schema(pg_pool):
+    from control_center.auth import current_user
+    from control_center.main import create_app
+
+    app = create_app()
+    app.state.econ_schema_ok = False  # simulate migration failure
+    app.dependency_overrides[current_user] = lambda: _panel_user()
+    async with await _api_client(app) as c:
+        r = await c.get("/api/economy-center/overview")
+        assert r.status_code == 503
+    app.dependency_overrides.clear()

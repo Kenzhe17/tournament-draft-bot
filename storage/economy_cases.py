@@ -206,9 +206,14 @@ async def set_status(
 ) -> dict | None:
     if status not in _CASE_STATUSES:
         raise ValueError(f"unknown status {status!r}")
-    case = await get_case(conn, guild_id=guild_id, case_id=case_id)
-    if case is None:
+    # Row lock: concurrent status changes serialize; the "from" state
+    # recorded in the event is the state actually transitioned from.
+    row0 = await conn.fetchrow(
+        "SELECT * FROM economy_cases WHERE id=$1 AND guild_id=$2"
+        " FOR UPDATE", case_id, guild_id)
+    if row0 is None:
         return None
+    case = dict(row0)
     resolved = status in ("resolved", "dismissed")
     row = await conn.fetchrow(
         """
@@ -238,24 +243,69 @@ async def add_note(
     operation_ids: list[str] | None = None,
     external_ref: str = "",
 ) -> dict | None:
-    """Attach evidence/note. Ledger references are stored as
-    entry_id/tx_id/operation_id pointers; external evidence (screenshots,
-    logs) is marked evidence_class='external' — never mixed silently."""
+    """Attach evidence/note.
+
+    Ledger references (entry_id/tx_id/operation_id) are validated
+    to exist in economy_ledger FOR THIS GUILD — missing or
+    cross-guild references are rejected. evidence_class is strict:
+    'ledger' requires at least one validated ledger reference,
+    'external' forbids them (historical exploit evidence stays
+    separate from post-cutover ledger evidence)."""
+    if evidence_class not in ("ledger", "external"):
+        raise ValueError("evidence_class must be 'ledger' or 'external'")
+    entry_ids = [int(i) for i in (entry_ids or [])][:200]
+    tx_ids = [str(t)[:100] for t in (tx_ids or [])][:200]
+    operation_ids = [str(o)[:100] for o in (operation_ids or [])][:200]
+    has_refs = bool(entry_ids or tx_ids or operation_ids)
+    if has_refs and evidence_class != "ledger":
+        raise ValueError(
+            "ledger references require evidence_class='ledger'")
+    if not has_refs and evidence_class == "ledger":
+        raise ValueError(
+            "evidence_class='ledger' requires ledger references")
+    if has_refs:
+        # Same-guild validation: every referenced object must exist
+        # in this guild's journal — cross-guild or fabricated refs
+        # are rejected outright.
+        if entry_ids:
+            n = await conn.fetchval(
+                "SELECT COUNT(*) FROM economy_ledger"
+                " WHERE guild_id=$1 AND entry_id = ANY($2::bigint[])",
+                guild_id, entry_ids)
+            if int(n) != len(set(entry_ids)):
+                raise ValueError(
+                    "one or more entry_ids missing for this guild")
+        if tx_ids:
+            n = await conn.fetchval(
+                "SELECT COUNT(DISTINCT tx_id) FROM economy_ledger"
+                " WHERE guild_id=$1 AND tx_id = ANY($2::text[])",
+                guild_id, tx_ids)
+            if int(n) != len(set(tx_ids)):
+                raise ValueError(
+                    "one or more tx_ids missing for this guild")
+        if operation_ids:
+            n = await conn.fetchval(
+                "SELECT COUNT(DISTINCT operation_id)"
+                " FROM economy_ledger"
+                " WHERE guild_id=$1 AND operation_id = ANY($2::text[])",
+                guild_id, operation_ids)
+            if int(n) != len(set(operation_ids)):
+                raise ValueError(
+                    "one or more operation_ids missing for this guild")
     case = await get_case(conn, guild_id=guild_id, case_id=case_id)
     if case is None:
         return None
     payload = {
         "note": note[:4000],
         "evidence_class": evidence_class,
-        "entry_ids": [int(i) for i in (entry_ids or [])][:200],
-        "tx_ids": [str(t)[:100] for t in (tx_ids or [])][:200],
-        "operation_ids": [str(o)[:100] for o in (operation_ids or [])][:200],
+        "entry_ids": entry_ids,
+        "tx_ids": tx_ids,
+        "operation_ids": operation_ids,
         "external_ref": external_ref[:500],
     }
     return await add_event(
         conn, case_id=case_id, guild_id=guild_id,
-        event_type="evidence" if (entry_ids or tx_ids or operation_ids)
-        else "note",
+        event_type="evidence" if has_refs else "note",
         actor_id=actor_id, payload=payload)
 
 

@@ -305,7 +305,7 @@ export const econApi = {
     return econGet<{ items: EconEntry[]; next_cursor: number | null }>(
       `/explorer?${q}`);
   },
-  player: (uid: number) =>
+  player: (uid: string | number) =>
     econGet<Record<string, any>>(`/player/${uid}`),
   analytics: (days = 90) =>
     econGet<Record<string, any>>(`/analytics?days=${days}`),

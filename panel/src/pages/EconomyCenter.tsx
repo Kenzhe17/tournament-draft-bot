@@ -35,8 +35,10 @@ function Overview() {
       <KV k="Adjust (ambiguous)" v={fmt(bucket("adjust"))} />
       <KV k="Internal (transfer/deposit/withdraw)" v={fmt(bucket("internal"))} />
       <hr />
-      <KV k="Pending credit obligations" v={fmt(d.obligations?.pending_credit)} />
-      <KV k="Escrow reserved" v={fmt(d.obligations?.escrow_reserved)} />
+      <KV k="Pending credit obligations" v={d.obligations?.unknown ? "unknown" : fmt(d.obligations?.pending_credit)} />
+      <KV k="Escrow reserved" v={d.obligations?.unknown ? "unknown" : fmt(d.obligations?.escrow_reserved)} />
+      <KV k="Baseline supply (openings)" v={d.baseline ? fmt(d.baseline.supply) : "no baseline"} />
+      <KV k="Metrics scope" v={d.metrics_scope === "post_cutover" ? "post-cutover only" : "all journaled (no baseline)"} />
       <KV k="Baseline epoch" v={d.epoch?.baseline_epoch?.epoch_id || "none"} />
       <KV k="Baseline at" v={d.epoch?.baseline_epoch?.created_at || "—"} />
       <KV k="Latest ledger entry" v={d.epoch?.latest_entry_at || "—"} />
@@ -46,7 +48,7 @@ function Overview() {
 }
 
 function Explorer() {
-  const [filters, setFilters] = useState({ user_id: "", op_type: "", tx_id: "", source: "", account: "" });
+  const [filters, setFilters] = useState({ user_id: "", op_type: "", tx_id: "", source: "", account: "", operation_id: "", entity_id: "", date_from: "", date_to: "", amount_min: "", amount_max: "" });
   const [items, setItems] = useState<EconEntry[]>([]);
   const [cursor, setCursor] = useState<number | null>(null);
   const [err, setErr] = useState("");
@@ -77,10 +79,10 @@ function Explorer() {
     <div className="card">
       <h3>Transaction Explorer</h3>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        {(["user_id", "op_type", "tx_id", "source", "account"] as const).map(k => (
+        {(["user_id", "op_type", "tx_id", "source", "account", "operation_id", "entity_id", "date_from", "date_to", "amount_min", "amount_max"] as const).map(k => (
           <input key={k} placeholder={k} value={filters[k]}
             onChange={e => setFilters(f => ({ ...f, [k]: e.target.value }))}
-            style={{ width: 110, padding: 6, background: "#1a1a2e", color: "#eee", border: "1px solid #333", borderRadius: 4 }} />
+            style={{ width: 105, padding: 6, background: "#1a1a2e", color: "#eee", border: "1px solid #333", borderRadius: 4 }} />
         ))}
         <button className="btn" onClick={() => load(null)}>Search</button>
         <button className="btn" onClick={exportCsv}>Export CSV</button>
@@ -103,6 +105,7 @@ function Explorer() {
         </div>
       ))}
       {!items.length && !err && <p className="muted">No entries.</p>}
+      <p className="muted" style={{ fontSize: 11 }}>Legs grouped by tx_id across all loaded pages; a group may be incomplete until all pages load — filter by tx_id for a complete group.</p>
       {cursor && <button className="btn" onClick={() => load(cursor)}>Load more</button>}
     </div>
   );
@@ -113,8 +116,8 @@ function Player() {
   const [d, setD] = useState<Record<string, any> | null>(null);
   const [err, setErr] = useState("");
   const lookup = async () => {
-    const id = parseInt(uid, 10);
-    if (!id) { setErr("Enter user ID"); return; }
+    const id = uid.trim();
+    if (!/^\d+$/.test(id)) { setErr("Enter numeric Discord user ID"); return; }
     setErr(""); setD(null);
     try { setD(await econApi.player(id)); }
     catch (e) { setErr(e instanceof ApiError ? String(e.detail) : String(e)); }
@@ -130,11 +133,20 @@ function Player() {
       {err && <p className="muted">{err}</p>}
       {d && (
         <>
+          {!d.player_found && <p className="muted">Player not found (no balance rows or journal entries).</p>}
           <KV k="Wallet / Bank" v={`${fmt(d.balances?.wallet)} / ${fmt(d.balances?.bank)}`} />
           <KV k="Opening balances" v={Object.entries(d.opening || {}).map(([k, v]) => `${k}=${v}`).join(", ") || "none"} />
           <KV k="Post-cutover net" v={fmt(d.post_cutover_net)} />
-          <KV k="Reconciliation" v={`${d.reconciliation_status}${d.reconciliation_reason ? ` — ${d.reconciliation_reason}` : ""}`} />
-          {!d.history_available && <p className="muted" style={{ fontSize: 12 }}>Pre-cutover history unavailable — shown as unknown, not zero.</p>}
+          <KV k="Reconciliation" v={d.reconciliation_status}
+            />
+          <KV k="Pre-cutover history" v={d.pre_cutover_history || "unavailable"} />
+          <KV k="Post-cutover history complete" v={d.post_cutover_history_complete ? "yes" : "no"} />
+          {d.reconciliation && (
+            <div className="muted" style={{ fontSize: 12 }}>
+              wallet: {d.reconciliation.wallet?.status}{d.reconciliation.wallet?.reason ? ` — ${d.reconciliation.wallet.reason}` : ""}
+              {" · "}bank: {d.reconciliation.bank?.status}{d.reconciliation.bank?.reason ? ` — ${d.reconciliation.bank.reason}` : ""}
+            </div>
+          )}
           <h4>Categories</h4>
           {Object.entries(d.categories || {}).map(([k, v]: [string, any]) => (
             <KV key={k} k={k} v={`+${fmt(v.income)} / -${fmt(v.expense)} (${v.entries})`} />
@@ -222,6 +234,9 @@ function Integrity() {
           {e.epoch_id} {e.is_baseline ? "· baseline" : ""} · g{e.guild_id ?? "global"} · {e.created_at?.slice(0, 19)}
         </div>
       ))}
+      <h4>Monitor</h4>
+      {d.monitor_stale && <p className="muted" style={{ color: "#d29922" }}>⚠ Last check is stale (older than 2× interval) or missing.</p>}
+      {d.last_success && <div className="muted" style={{ fontSize: 12 }}>Last ok run: {d.last_success.ran_at?.slice(0, 19)}</div>}
       <h4>Last runs</h4>
       {(d.last_runs || []).map((r: any) => (
         <div key={r.id} style={{ fontSize: 12 }}>{r.kind} · {r.status} · {r.ran_at?.slice(0, 19)}</div>

@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 from storage import economy_cases as ec
@@ -31,6 +33,38 @@ from storage import economy_ledger as el
 logger = logging.getLogger(__name__)
 
 _EXCLUDED = el._REPORT_EXCLUDED_GUILDS
+
+# Ledger `source` values that represent game wagering/payout flows.
+# Payouts/wagers/refunds from any other source are NOT game flows.
+# Exact-match set — kept identical between Python classification and
+# the SQL `source = ANY(...)` filter used by analytics.
+_GAME_SOURCES = frozenset({
+    "storage.bet_store.settle", "blackjack_store.debit",
+    "blackjack_store.credit", "services.game_sessions",
+    "services.game_sessions.settle", "services.game_sessions.bet",
+    "services.economy_bridge.escrow", "services.economy_bridge.settle",
+    "services.economy_bridge.refund",
+    "services.economy_bridge.claim_pending",
+})
+_ADMIN_SOURCES = frozenset({
+    "admin", "control_center", "system",
+})
+
+
+def _is_game_source(source: str | None) -> bool:
+    return bool(source) and source in _GAME_SOURCES
+
+
+@asynccontextmanager
+async def _rr(conn):
+    """REPEATABLE READ snapshot for multi-query reports — same
+    contract as economy_ledger.reconciliation: inside a caller tx the
+    caller's isolation applies, otherwise a fresh RR tx is opened."""
+    if conn.is_in_transaction():
+        yield conn
+        return
+    async with conn.transaction(isolation="repeatable_read"):
+        yield conn
 
 # op_type -> reporting bucket
 _BUCKETS = {
@@ -90,47 +124,148 @@ async def _balances(conn, guild_id: int) -> dict:
     }
 
 
+# Obligation sources: (table, key, amount column candidates,
+# status column candidates, "active" values).
+_OBLIGATION_TABLES = (
+    ("arcade_pending_credit", "pending_credit",
+     ("amount", "coins", "balance"), ("status", "state"),
+     ("pending", "open", "unclaimed", "active")),
+    ("arcade_escrow", "escrow_reserved",
+     ("amount", "coins", "stake", "balance"), ("status", "state"),
+     ("reserved", "active", "open", "escrowed")),
+)
+
+
 async def _obligations(conn, guild_id: int) -> dict:
-    """Pending credit obligations kept SEPARATE from circulating coins."""
-    out = {"pending_credit": 0, "escrow_reserved": 0,
-           "tables_present": {}}
-    for table, col in (("arcade_pending_credit", "amount"),
-                       ("arcade_escrow", "amount")):
+    """Outstanding obligations kept SEPARATE from circulating coins.
+
+    Status per source: 'ok' (summed live rows), 'empty' (table exists,
+    zero obligations), 'unavailable' (table/columns missing or
+    unreadable — reported as UNKNOWN, never silently zero)."""
+    out = {"pending_credit": None, "escrow_reserved": None,
+           "sources": {}}
+    for table, key, amt_cols, st_cols, active_vals in _OBLIGATION_TABLES:
+        info = {"status": "unavailable", "total": None,
+                "rows": None, "reason": ""}
         exists = await conn.fetchval(
             "SELECT to_regclass($1) IS NOT NULL", table)
-        out["tables_present"][table] = bool(exists)
-        if exists:
-            try:
-                val = await conn.fetchval(
-                    f"SELECT COALESCE(SUM({col}),0) FROM {table}"
-                    " WHERE guild_id=$1", guild_id)
-                key = "pending_credit" if "pending" in table else "escrow_reserved"
-                out[key] = int(val or 0)
-            except Exception as exc:  # noqa: BLE001 — schema may differ
-                logger.debug("obligation table %s unreadable: %s",
-                             table, exc)
+        if not exists:
+            info["reason"] = "table does not exist"
+            out["sources"][key] = info
+            continue
+        cols = {r["column_name"] for r in await conn.fetch(
+            "SELECT column_name FROM information_schema.columns"
+            " WHERE table_name=$1", table)}
+        amt_col = next((c for c in amt_cols if c in cols), None)
+        if amt_col is None:
+            info["reason"] = "no amount column found"
+            out["sources"][key] = info
+            continue
+        st_col = next((c for c in st_cols if c in cols), None)
+        guild_col = "guild_id" if "guild_id" in cols else None
+        where = ""
+        args: list = []
+        if guild_col:
+            args.append(guild_id)
+            where = f"WHERE {guild_col}=${len(args)}"
+        if st_col:
+            args.append(list(active_vals))
+            where += (" AND " if where else "WHERE ") + \
+                f"{st_col} = ANY(${len(args)}::text[])"
+        try:
+            total = await conn.fetchval(
+                f"SELECT COALESCE(SUM({amt_col}),0) FROM {table} {where}",
+                *args)
+            n = await conn.fetchval(
+                f"SELECT COUNT(*) FROM {table} {where}", *args)
+            info.update(status="ok", total=int(total or 0),
+                        rows=int(n or 0))
+            out[key] = int(total or 0)
+        except Exception as exc:  # noqa: BLE001
+            info["reason"] = f"query failed: {exc}"
+        out["sources"][key] = info
+    out["unknown"] = any(
+        s["status"] == "unavailable" for s in out["sources"].values())
     return out
 
 
-async def _flow_windows(conn, guild_id: int) -> dict:
-    """Net sums per bucket over 1d/7d/30d windows, openings excluded
-    from all monetary metrics, internals reported separately."""
+async def _baseline(conn, guild_id: int) -> dict | None:
+    """Trusted cutover baseline for supply reconstruction.
+
+    Baseline openings = op_type='opening' rows that are NOT marked
+    supplemental in metadata. Supplemental openings re-state an
+    account's full balance and must NEVER be summed into initial
+    supply. cutoff_entry_id separates pre-cutover journaled movements
+    (instrumentation deployed before the snapshot) from post-cutover
+    ones: every real movement after the snapshot has a higher
+    entry_id than the baseline openings.
+    """
+    row = await conn.fetchrow(
+        f"""
+        SELECT COALESCE(SUM(balance_after),0) AS supply,
+               MAX(entry_id) AS cutoff, COUNT(*) AS n
+        FROM economy_ledger
+        WHERE guild_id=$1 AND op_type='opening'
+          AND COALESCE(metadata->>'supplemental','false') <> 'true'
+          AND guild_id NOT IN ({_excl_sql()})
+        """,
+        guild_id)
+    if not row or int(row["n"]) == 0:
+        return None
+    epoch = await conn.fetchrow(
+        """
+        SELECT epoch_id, created_at FROM economy_cutover_epochs
+        WHERE is_baseline AND (guild_id=$1 OR guild_id IS NULL)
+        ORDER BY (guild_id IS NULL), created_at DESC LIMIT 1
+        """,
+        guild_id)
+    return {
+        "supply": int(row["supply"]),
+        "cutoff_entry_id": int(row["cutoff"]),
+        "opening_entries": int(row["n"]),
+        "epoch": (_row(epoch) if epoch else None),
+    }
+
+
+async def _flow_windows(conn, guild_id: int,
+                        cutoff: int | None = None) -> dict:
+    """Net sums per bucket over 1d/7d/30d windows.
+
+    openings are never monetary flow; internal movements are bucketed
+    separately (they cancel across legs — fees/cap/rounding losses
+    remain visible as their own destruction/adjust entries). When a
+    trusted baseline exists, only post-cutover entries
+    (entry_id > cutoff) are counted — pre-cutover movements between
+    instrumentation deploy and the snapshot are excluded."""
     windows = {"24h": timedelta(hours=24),
                "7d": timedelta(days=7),
                "30d": timedelta(days=30)}
+    cutoff_clause = "AND entry_id > $3" if cutoff is not None else ""
     out = {}
     for label, delta in windows.items():
         since = datetime.now(UTC) - delta
-        rows = await conn.fetch(
-            f"""
-            SELECT op_type, SUM(amount) AS net, COUNT(*) AS n
-            FROM economy_ledger
-            WHERE guild_id=$1 AND created_at >= $2
-              AND op_type <> 'opening'
-              AND guild_id NOT IN ({_excl_sql()})
-            GROUP BY op_type
-            """,
-            guild_id, since)
+        if cutoff is not None:
+            rows = await conn.fetch(
+                f"""
+                SELECT op_type, SUM(amount) AS net, COUNT(*) AS n
+                FROM economy_ledger
+                WHERE guild_id=$1 AND created_at >= $2
+                  AND op_type <> 'opening' {cutoff_clause}
+                  AND guild_id NOT IN ({_excl_sql()})
+                GROUP BY op_type
+                """,
+                guild_id, since, cutoff)
+        else:
+            rows = await conn.fetch(
+                f"""
+                SELECT op_type, SUM(amount) AS net, COUNT(*) AS n
+                FROM economy_ledger
+                WHERE guild_id=$1 AND created_at >= $2
+                  AND op_type <> 'opening'
+                  AND guild_id NOT IN ({_excl_sql()})
+                GROUP BY op_type
+                """,
+                guild_id, since)
         buckets: dict[str, dict] = {}
         for r in rows:
             b = _BUCKETS.get(r["op_type"], "other")
@@ -160,14 +295,21 @@ async def _epoch_info(conn, guild_id: int) -> dict:
 
 
 async def overview(conn, *, guild_id: int) -> dict:
-    bal = await _balances(conn, guild_id)
-    flows = await _flow_windows(conn, guild_id)
-    oblig = await _obligations(conn, guild_id)
-    epoch = await _epoch_info(conn, guild_id)
+    async with _rr(conn) as tx:
+        bal = await _balances(tx, guild_id)
+        baseline = await _baseline(tx, guild_id)
+        cutoff = (baseline["cutoff_entry_id"]
+                  if baseline else None)
+        flows = await _flow_windows(tx, guild_id, cutoff=cutoff)
+        oblig = await _obligations(tx, guild_id)
+        epoch = await _epoch_info(tx, guild_id)
     return {
         "guild_id": guild_id,
         "generated_at": datetime.now(UTC).isoformat(),
         "balances": bal,
+        "baseline": baseline,
+        "metrics_scope": ("post_cutover" if baseline
+                          else "all_journaled_no_baseline"),
         "net_change": flows,
         "obligations": oblig,
         "epoch": epoch,
@@ -175,6 +317,7 @@ async def overview(conn, *, guild_id: int) -> dict:
             "opening_excluded": True,
             "internal_excluded_from_supply": True,
             "adjust_ambiguous": True,
+            "supplemental_openings_excluded": True,
         },
     }
 
@@ -275,100 +418,233 @@ async def explorer_csv(conn, *, guild_id: int,
                 "op_type", "source", "entity_id", "actor_id", "reason",
                 "created_at"])
     for r in rows:
-        w.writerow([r["entry_id"], r["operation_id"], r["tx_id"],
-                    r["user_id"], r["account"], r["amount"],
-                    r["balance_before"], r["balance_after"],
-                    r["op_type"], r["source"], r["entity_id"],
-                    r["actor_id"], r["reason"], _iso(r["created_at"])])
+        w.writerow([_csv_safe(r["entry_id"]),
+                    _csv_safe(r["operation_id"]), _csv_safe(r["tx_id"]),
+                    _csv_safe(r["user_id"]), _csv_safe(r["account"]),
+                    _csv_safe(r["amount"]),
+                    _csv_safe(r["balance_before"]),
+                    _csv_safe(r["balance_after"]),
+                    _csv_safe(r["op_type"]), _csv_safe(r["source"]),
+                    _csv_safe(r["entity_id"]), _csv_safe(r["actor_id"]),
+                    _csv_safe(r["reason"]), _iso(r["created_at"])])
     return buf.getvalue()
+
+
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(v) -> str:
+    """Spreadsheet formula-injection guard for CSV exports."""
+    s = "" if v is None else str(v)
+    if s.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + s
+    return s
 
 
 # ---------------------------------------------------------------------------
 # Player finance profile
 # ---------------------------------------------------------------------------
 
-def _player_category(op_type: str, amount: int, actor_id: int) -> str:
-    """Deterministic income/expense attribution."""
+def _is_admin_source(source: str) -> bool:
+    s = (source or "").lower()
+    return s in _ADMIN_SOURCES or "admin" in s or "control" in s
+
+
+def _player_category(op_type: str, amount: int, actor_id: int,
+                     source: str) -> str:
+    """Deterministic income/expense attribution.
+
+    - game flows only when the ledger source is game-related;
+    - admin_adjust requires an actor or admin/system source;
+      actor-less 'adjust' legs are LEGACY adjust (ambiguous);
+    - internal wallet<->bank movements are never income/expense."""
+    game = _is_game_source(source)
     if op_type in ("mint", "grant"):
         return "rewards_mint"
     if op_type == "payout":
+        if not game:
+            return "other_payout"
         return "game_payout" if amount > 0 else "game_loss"
     if op_type == "refund":
-        return "refund"
+        return "game_refund" if game else "other_refund"
     if op_type == "wager":
-        return "wager"
+        return "game_wager" if game else "other_wager"
     if op_type == "transfer":
         return "transfer_in" if amount > 0 else "transfer_out"
     if op_type == "deposit":
         return "bank_deposit"
     if op_type == "withdraw":
         return "bank_withdraw"
-    if op_type == "adjust" or actor_id:
-        return "admin_adjust"
+    if op_type == "adjust":
+        if actor_id or _is_admin_source(source):
+            return "admin_adjust"
+        return "legacy_adjust"
     if op_type in ("burn", "decay", "fee"):
         return "destruction"
+    if actor_id:
+        return "admin_adjust"
     return "other"
 
 
-async def player_finance(conn, *, guild_id: int, user_id: int) -> dict:
-    wallet = await conn.fetchrow(
-        "SELECT balance FROM user_balance WHERE guild_id=$1 AND user_id=$2",
-        guild_id, user_id)
-    bank = await conn.fetchrow(
-        "SELECT bank_balance FROM user_bank WHERE guild_id=$1 AND user_id=$2",
-        guild_id, user_id)
+async def _account_recon(conn, *, guild_id: int, user_id: int,
+                         account: str, table: str,
+                         bal_col: str) -> dict:
+    """Real per-account reconciliation for ONE account.
 
-    entries = await conn.fetch(
+    Mirrors economy_ledger._reconcile_account for a single
+    (guild,user,account): expected = opening.balance_after + SUM of
+    post-opening non-opening amounts (or mint-baseline SUM), compared
+    against the live balance row. An opening alone NEVER yields 'ok'
+    — the chain must reconstruct the current balance.
+    """
+    ents = await conn.fetch(
         f"""
-        SELECT entry_id, operation_id, tx_id, account, amount,
-               balance_before, balance_after, op_type, source,
-               entity_id, actor_id, reason, created_at
+        SELECT entry_id, amount, balance_before, balance_after,
+               op_type, operation_id
         FROM economy_ledger
-        WHERE guild_id=$1 AND user_id=$2
+        WHERE guild_id=$1 AND user_id=$2 AND account=$3
           AND guild_id NOT IN ({_excl_sql()})
         ORDER BY entry_id
-        """, guild_id, user_id)
-
-    openings = {e["account"]: int(e["balance_after"]) for e in entries
-                if e["op_type"] == "opening"}
-    cats: dict[str, dict] = {}
-    post_cutover_net = 0
-    for e in entries:
-        if e["op_type"] == "opening":
-            continue
-        cat = _player_category(e["op_type"], int(e["amount"]),
-                               int(e["actor_id"] or 0))
-        c = cats.setdefault(cat, {"income": 0, "expense": 0, "entries": 0})
-        amt = int(e["amount"])
-        if amt > 0:
-            c["income"] += amt
-        else:
-            c["expense"] += -amt
-        c["entries"] += 1
-        post_cutover_net += amt
-
-    # Reconciliation status for THIS user only (derived read-only).
-    status = "ok"
-    reason = ""
-    has_opening = bool(openings)
-    has_entries = any(e["op_type"] != "opening" for e in entries)
-    if entries and not has_opening and has_entries:
-        first = entries[0]
+        """,
+        guild_id, user_id, account)
+    cur = await conn.fetchval(
+        f"SELECT {bal_col} FROM {table}"
+        " WHERE guild_id=$1 AND user_id=$2",
+        guild_id, user_id)
+    base = {"account": account, "entries": len(ents)}
+    if not ents:
+        if cur is None:
+            return {**base, "status": "no_activity"}
+        return {**base, "status": "coverage_gap",
+                "current": int(cur),
+                "reason": "balance row has no ledger entries"}
+    opening = next((e for e in ents if e["op_type"] == "opening"), None)
+    if opening is not None:
+        oid = int(opening["entry_id"])
+        expected = int(opening["balance_after"]) + sum(
+            int(e["amount"]) for e in ents
+            if int(e["entry_id"]) > oid
+            and e["op_type"] != "opening")
+    else:
+        first = ents[0]
         if not (first["op_type"] == "mint"
                 and int(first["balance_before"]) == 0):
-            status = "coverage_gap"
-            reason = ("no opening entry and no mint baseline — "
-                      "pre-ledger account; history unavailable")
-    if not entries and ((wallet and int(wallet["balance"]))
-                        or (bank and int(bank["bank_balance"]))):
-        status = "coverage_gap"
-        reason = "balance exists with zero journal coverage"
+            return {**base, "status": "coverage_gap",
+                    "current": int(cur) if cur is not None else None,
+                    "reason": "no opening and no mint baseline — "
+                              "pre-ledger account"}
+        expected = sum(int(e["amount"]) for e in ents)
+    prev_after = None
+    for e in ents:
+        if prev_after is not None and \
+                int(e["balance_before"]) != prev_after:
+            return {**base, "status": "sequence_break",
+                    "expected": expected,
+                    "current": int(cur) if cur is not None else None,
+                    "reason": "before/after chain broken at entry "
+                              f"{e['entry_id']}"}
+        prev_after = int(e["balance_after"])
+    if cur is None:
+        if expected != 0:
+            return {**base, "status": "ledger_only",
+                    "expected": expected,
+                    "reason": "ledger entries but no balance row"}
+        return {**base, "status": "ok", "expected": 0, "current": 0}
+    if int(cur) != expected:
+        return {**base, "status": "discrepancy", "expected": expected,
+                "current": int(cur), "diff": int(cur) - expected}
+    return {**base, "status": "ok", "expected": expected,
+            "current": int(cur)}
 
-    recent = await el.op_history(
-        conn, guild_id=guild_id, user_id=user_id, limit=50)
+
+async def player_finance(conn, *, guild_id: int, user_id: int) -> dict:
+    async with _rr(conn) as tx:
+        wallet = await tx.fetchrow(
+            "SELECT balance FROM user_balance"
+            " WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
+        bank_exists = await tx.fetchval(
+            "SELECT to_regclass('user_bank') IS NOT NULL")
+        bank = (await tx.fetchrow(
+            "SELECT bank_balance FROM user_bank"
+            " WHERE guild_id=$1 AND user_id=$2", guild_id, user_id)
+            if bank_exists else None)
+
+        entries = await tx.fetch(
+            f"""
+            SELECT entry_id, operation_id, tx_id, account, amount,
+                   balance_before, balance_after, op_type, source,
+                   entity_id, actor_id, reason, metadata, created_at
+            FROM economy_ledger
+            WHERE guild_id=$1 AND user_id=$2
+              AND guild_id NOT IN ({_excl_sql()})
+            ORDER BY entry_id
+            """,
+            guild_id, user_id)
+
+        recon_wallet = await _account_recon(
+            tx, guild_id=guild_id, user_id=user_id,
+            account="wallet", table="user_balance", bal_col="balance")
+        recon_bank = (await _account_recon(
+            tx, guild_id=guild_id, user_id=user_id,
+            account="bank", table="user_bank",
+            bal_col="bank_balance") if bank_exists else
+            {"account": "bank", "status": "unavailable",
+             "reason": "user_bank table missing"})
+
+        baseline = await _baseline(tx, guild_id)
+        cutoff = (baseline["cutoff_entry_id"]
+                  if baseline else None)
+
+        def _meta(e):
+            m = e["metadata"]
+            if isinstance(m, str):
+                try:
+                    m = json.loads(m)
+                except Exception:  # noqa: BLE001
+                    m = None
+            return m if isinstance(m, dict) else {}
+
+        openings = {e["account"]: int(e["balance_after"])
+                    for e in entries
+                    if e["op_type"] == "opening"
+                    and _meta(e).get("supplemental") is not True}
+        cats: dict[str, dict] = {}
+        post_cutover_net = 0
+        for e in entries:
+            if e["op_type"] == "opening":
+                continue
+            # Pre-cutover movements (journaled between instrumentation
+            # deploy and the baseline snapshot) are NOT post-cutover
+            # metrics.
+            if cutoff is not None and int(e["entry_id"]) <= cutoff:
+                continue
+            cat = _player_category(e["op_type"], int(e["amount"]),
+                                   int(e["actor_id"] or 0),
+                                   e["source"] or "")
+            c = cats.setdefault(cat, {"income": 0, "expense": 0,
+                                      "entries": 0})
+            amt = int(e["amount"])
+            if amt > 0:
+                c["income"] += amt
+            else:
+                c["expense"] += -amt
+            c["entries"] += 1
+            post_cutover_net += amt
+
+        recent = await el.op_history(
+            tx, guild_id=guild_id, user_id=user_id, limit=50)
+
+    player_found = bool(wallet or bank or entries)
+    worst = "ok"
+    for r in (recon_wallet, recon_bank):
+        if r["status"] in ("discrepancy", "sequence_break",
+                           "ledger_only", "coverage_gap"):
+            worst = r["status"]
+            break
     return {
         "guild_id": guild_id,
         "user_id": user_id,
+        "player_found": player_found,
         "balances": {
             "wallet": int(wallet["balance"]) if wallet else 0,
             "bank": int(bank["bank_balance"]) if bank else 0,
@@ -376,9 +652,13 @@ async def player_finance(conn, *, guild_id: int, user_id: int) -> dict:
         "opening": openings,
         "post_cutover_net": post_cutover_net,
         "categories": cats,
-        "history_available": status == "ok" or has_opening,
-        "reconciliation_status": status,
-        "reconciliation_reason": reason,
+        # Post-cutover journal completeness — pre-cutover history is
+        # ALWAYS unavailable (openings are a watermark, not history).
+        "post_cutover_history_complete": bool(openings) or not entries,
+        "pre_cutover_history": "unavailable",
+        "reconciliation": {"wallet": recon_wallet,
+                           "bank": recon_bank},
+        "reconciliation_status": worst,
         "entry_count": len(entries),
         "recent": [_row(r) for r in recent],
     }
@@ -392,99 +672,113 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
     days = max(1, min(int(days), 365))
     since = datetime.now(UTC) - timedelta(days=days)
 
-    daily = await conn.fetch(
-        f"""
-        SELECT date_trunc('day', created_at) AS day, op_type,
-               SUM(amount) AS net, COUNT(*) AS n
-        FROM economy_ledger
-        WHERE guild_id=$1 AND created_at >= $2
-          AND op_type <> 'opening'
-          AND guild_id NOT IN ({_excl_sql()})
-        GROUP BY 1, 2 ORDER BY 1
-        """,
-        guild_id, since)
+    async with _rr(conn) as tx:
+        baseline = await _baseline(tx, guild_id)
+        cutoff = baseline["cutoff_entry_id"] if baseline else None
+        post = "AND entry_id > $3" if cutoff is not None else ""
+        qargs = [guild_id, since] + ([cutoff] if cutoff is not None else [])
 
-    bal = await _balances(conn, guild_id)
+        daily = await tx.fetch(
+            f"""
+            SELECT date_trunc('day', created_at) AS day,
+                   SUM(amount) AS net, COUNT(*) AS n
+            FROM economy_ledger
+            WHERE guild_id=$1 AND created_at >= $2
+              AND op_type <> 'opening' {post}
+              AND guild_id NOT IN ({_excl_sql()})
+            GROUP BY 1 ORDER BY 1
+            """,
+            *qargs)
 
-    # Supply reconstruction: baseline circulating + cumulative net of
-    # supply-relevant ops (excludes internal movements and openings).
-    baseline = await conn.fetchrow(
-        f"""
-        SELECT COALESCE(SUM(balance_after),0) AS opening_total
-        FROM economy_ledger
-        WHERE guild_id=$1 AND op_type='opening'
-          AND guild_id NOT IN ({_excl_sql()})
-        """, guild_id)
-    supply_series = []
-    cum = int(baseline["opening_total"] or 0)
-    per_day: dict[str, dict] = {}
-    for r in daily:
-        d = _iso(r["day"])[:10]
-        per_day.setdefault(d, {})[r["op_type"]] = int(r["net"])
-    for d in sorted(per_day):
-        net_supply = sum(
-            v for op, v in
-            ((op, per_day[d].get(op, 0)) for op in per_day[d])
-            if op not in _SUPPLY_NET_EXCLUDE)
-        cum += net_supply
-        supply_series.append({"date": d, "net_supply_change": net_supply,
-                              "cumulative_supply": cum})
+        bal = await _balances(tx, guild_id)
 
-    # Wealth concentration (current snapshot).
-    top = await conn.fetch(
-        f"""
-        SELECT user_id, balance AS amount, 'wallet' AS account
-        FROM user_balance WHERE guild_id=$1
-          AND guild_id NOT IN ({_excl_sql()})
-        UNION ALL
-        SELECT user_id, bank_balance, 'bank'
-        FROM user_bank WHERE guild_id=$1
-          AND guild_id NOT IN ({_excl_sql()})
-        ORDER BY amount DESC LIMIT 50
-        """, guild_id)
-    total = bal["circulating"] or 1
-    ranked = [dict(r) for r in top]
-    concentration = {}
-    for n in (1, 5, 10, 20):
-        concentration[f"top{n}"] = round(
-            sum(int(r["amount"]) for r in ranked[:n]) / total, 4)
+        # Supply = trusted baseline supply + cumulative ACTUAL signed
+        # deltas of every post-cutover non-opening entry. Internal
+        # movements cancel by their own legs; fees, cap losses and
+        # rounding losses remain because they are real deltas.
+        supply_series = []
+        if baseline is not None:
+            cum = baseline["supply"]
+            for r in daily:
+                cum += int(r["net"])
+                supply_series.append({
+                    "date": _iso(r["day"])[:10],
+                    "net_supply_change": int(r["net"]),
+                    "cumulative_supply": cum})
 
-    # Top sources by |net| over the window.
-    src = await conn.fetch(
-        f"""
-        SELECT source, op_type, SUM(amount) AS net, COUNT(*) AS n
-        FROM economy_ledger
-        WHERE guild_id=$1 AND created_at >= $2
-          AND guild_id NOT IN ({_excl_sql()})
-        GROUP BY source, op_type ORDER BY ABS(SUM(amount)) DESC LIMIT 30
-        """,
-        guild_id, since)
+        # Wealth concentration — wallet+bank AGGREGATED per unique
+        # player, not per account.
+        players = await tx.fetch(
+            f"""
+            SELECT COALESCE(w.user_id, b.user_id) AS user_id,
+                   COALESCE(SUM(w.balance),0)
+                 + COALESCE(SUM(b.bank_balance),0) AS total
+            FROM user_balance w
+            FULL OUTER JOIN user_bank b
+              ON b.guild_id = w.guild_id AND b.user_id = w.user_id
+            WHERE COALESCE(w.guild_id, b.guild_id) = $1
+              AND COALESCE(w.guild_id, b.guild_id)
+                  NOT IN ({_excl_sql()})
+            GROUP BY COALESCE(w.user_id, b.user_id)
+            ORDER BY total DESC LIMIT 50
+            """,
+            guild_id)
+        total = bal["circulating"] or 1
+        ranked = [{"user_id": int(r["user_id"]),
+                   "total": int(r["total"])} for r in players]
+        concentration = {}
+        for n in (1, 5, 10, 20):
+            concentration[f"top{n}"] = round(
+                sum(r["total"] for r in ranked[:n]) / total, 4)
 
-    # Game-related flows.
-    game = await conn.fetch(
-        f"""
-        SELECT op_type, SUM(amount) AS net, COUNT(*) AS n
-        FROM economy_ledger
-        WHERE guild_id=$1 AND created_at >= $2
-          AND op_type IN ('wager','payout','refund')
-          AND guild_id NOT IN ({_excl_sql()})
-        GROUP BY op_type
-        """,
-        guild_id, since)
+        # Top sources by |net| over the window (post-cutover only).
+        src = await tx.fetch(
+            f"""
+            SELECT source, op_type, SUM(amount) AS net, COUNT(*) AS n
+            FROM economy_ledger
+            WHERE guild_id=$1 AND created_at >= $2
+              AND op_type <> 'opening' {post}
+              AND guild_id NOT IN ({_excl_sql()})
+            GROUP BY source, op_type
+            ORDER BY ABS(SUM(amount)) DESC LIMIT 30
+            """,
+            *qargs)
 
-    recon = await el.reconciliation(conn, guild_id=guild_id)
-    recon_counts = {
-        acct: {k: len(v) for k, v in rep.items()}
-        for acct, rep in recon.items()}
+        # Game-related flows only — payouts/wagers/refunds from
+        # non-game sources are reported separately, not as game flow.
+        # Params: $1 guild, $2 since, $3 game-source list, $4 cutoff.
+        cutoff_clause_g = "AND entry_id > $4" if cutoff is not None else ""
+        game_args = [guild_id, since, sorted(_GAME_SOURCES)]
+        if cutoff is not None:
+            game_args.append(cutoff)
+        game = await tx.fetch(
+            f"""
+            SELECT op_type, SUM(amount) AS net, COUNT(*) AS n
+            FROM economy_ledger
+            WHERE guild_id=$1 AND created_at >= $2
+              AND op_type IN ('wager','payout','refund')
+              AND source = ANY($3::text[])
+              {cutoff_clause_g}
+              AND guild_id NOT IN ({_excl_sql()})
+            GROUP BY op_type
+            """,
+            *game_args)
+
+        recon = await el.reconciliation(tx, guild_id=guild_id)
+        recon_counts = {
+            acct: {k: len(v) for k, v in rep.items()}
+            for acct, rep in recon.items()}
 
     return {
         "guild_id": guild_id,
         "generated_at": datetime.now(UTC).isoformat(),
         "window_days": days,
+        "baseline": baseline,
+        "supply_available": baseline is not None,
         "balances": bal,
         "supply_series": supply_series,
         "concentration": concentration,
-        "top_balances": ranked[:20],
+        "top_players": ranked[:20],
         "top_sources": [_row(r) for r in src],
         "game_flows": [_row(r) for r in game],
         "integrity_counts": recon_counts,
@@ -498,32 +792,34 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
 # ---------------------------------------------------------------------------
 
 async def integrity(conn, *, guild_id: int) -> dict:
-    recon = await el.reconciliation(conn, guild_id=guild_id)
-    counts = {acct: {k: len(v) for k, v in rep.items()}
-              for acct, rep in recon.items()}
-    # Derived read-only "deferred" candidates: accounts whose journal
-    # cannot be anchored to a trusted baseline. NEVER triggers a
-    # snapshot — this is evidence for an operator decision only.
-    deferred = []
-    for acct, rep in recon.items():
-        for gap in rep["coverage_gaps"]:
-            deferred.append({
-                "account": acct, "guild_id": gap["guild_id"],
-                "user_id": gap["user_id"],
-                "current": gap.get("current"),
-                "reason": gap["reason"],
-                "evidence": "derived_from_reconciliation",
-            })
-    epochs = await conn.fetch(
-        """
-        SELECT epoch_id, guild_id, is_baseline, created_at
-        FROM economy_cutover_epochs
-        WHERE guild_id=$1 OR guild_id IS NULL
-        ORDER BY created_at DESC LIMIT 50
-        """,
-        guild_id)
-    runs = await ec.latest_runs(conn, guild_id=guild_id, kind="integrity",
-                                limit=5)
+    async with _rr(conn) as tx:
+        recon = await el.reconciliation(tx, guild_id=guild_id)
+        counts = {acct: {k: len(v) for k, v in rep.items()}
+                  for acct, rep in recon.items()}
+        # Derived read-only "deferred" candidates: accounts whose
+        # journal cannot be anchored to a trusted baseline. NEVER
+        # triggers a snapshot — operator-decision evidence only.
+        deferred = []
+        for acct, rep in recon.items():
+            for gap in rep["coverage_gaps"]:
+                deferred.append({
+                    "account": acct, "guild_id": gap["guild_id"],
+                    "user_id": gap["user_id"],
+                    "current": gap.get("current"),
+                    "reason": gap["reason"],
+                    "evidence": "derived_from_reconciliation",
+                })
+        epochs = await tx.fetch(
+            """
+            SELECT epoch_id, guild_id, is_baseline, created_at
+            FROM economy_cutover_epochs
+            WHERE guild_id=$1 OR guild_id IS NULL
+            ORDER BY created_at DESC LIMIT 50
+            """,
+            guild_id)
+        runs = await ec.latest_runs(tx, guild_id=guild_id,
+                                    kind="integrity", limit=5)
+    last = runs[0] if runs else None
     return {
         "guild_id": guild_id,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -535,6 +831,12 @@ async def integrity(conn, *, guild_id: int) -> dict:
                           "a dashboard GET"),
         "epochs": [_row(r) for r in epochs],
         "last_runs": [_row(r) for r in runs],
+        "last_success": next(
+            (r for r in runs if r["status"] == "ok"), None),
+        "monitor_stale": bool(
+            last and (
+                datetime.now(UTC) - last["ran_at"]).total_seconds()
+            > 2 * _MONITOR_INTERVAL_DEFAULT),
     }
 
 
@@ -590,9 +892,98 @@ DEFAULT_RULES: dict[str, dict] = {
         "explanation": ("Ledger reconciliation found discrepancies, "
                         "sequence breaks or ledger-only accounts."),
     },
+    "coverage_gap_post_cutover": {
+        "min_gaps": 1, "severity": "warning",
+        "explanation": ("Balance accounts without usable journal "
+                        "coverage AFTER cutover — possible "
+                        "uninstrumented write path. Anomaly, not "
+                        "confirmed abuse."),
+    },
 }
 
 _WINDOW_HOURS = {"24h": 24, "7d": 168, "30d": 720}
+_MONITOR_INTERVAL_DEFAULT = 300  # seconds; mirrors CC env default
+_SEVERITIES = ("info", "warning", "critical")
+
+# Allowed override params per rule: name -> (kind, lo, hi).
+# kind: 'int' (inclusive bounds), 'num' (float, lo exclusive ok),
+# 'window' (must be a key of _WINDOW_HOURS), 'severity'.
+_RULE_PARAMS: dict[str, dict[str, tuple]] = {
+    "large_positive_change": {
+        "single_entry_amount": ("int", 1, 10**12),
+        "daily_net_amount": ("int", 1, 10**12),
+        "severity": ("severity",),
+    },
+    "repeated_refunds": {
+        "min_count": ("int", 1, 100000),
+        "window": ("window",), "severity": ("severity",),
+    },
+    "payout_wager_ratio": {
+        "min_wagers": ("int", 1, 1000000),
+        "max_ratio": ("num", 0.0, 1000.0),
+        "window": ("window",), "severity": ("severity",),
+    },
+    "admin_grant_volume": {
+        "per_actor_amount": ("int", 1, 10**12),
+        "window": ("window",), "severity": ("severity",),
+    },
+    "concentrated_transfers": {
+        "pair_volume": ("int", 1, 10**12),
+        "window": ("window",), "severity": ("severity",),
+    },
+    "transaction_frequency": {
+        "max_entries_per_hour": ("int", 1, 1000000),
+        "window": ("window",), "severity": ("severity",),
+    },
+    "account_creation_reset": {
+        "max_new_accounts_per_day": ("int", 1, 1000000),
+        "window": ("window",), "severity": ("severity",),
+    },
+    "journal_anomaly": {"severity": ("severity",)},
+    "coverage_gap_post_cutover": {
+        "min_gaps": ("int", 1, 1000000), "severity": ("severity",),
+    },
+}
+
+
+def validate_rule_thresholds(rule_id: str, thresholds: dict) -> dict:
+    """Validate a rule-override payload. Returns cleaned dict.
+
+    Rejects unknown rule ids (caller checks), unknown params, wrong
+    types and out-of-range values — overrides can only TIGHTEN or
+    LOOSEN within sane bounds, never inject arbitrary keys."""
+    if rule_id not in _RULE_PARAMS:
+        raise ValueError(f"unknown rule {rule_id!r}")
+    if not isinstance(thresholds, dict):
+        raise TypeError("thresholds must be an object")
+    spec = _RULE_PARAMS[rule_id]
+    out: dict = {}
+    for key, val in thresholds.items():
+        if key not in spec:
+            raise ValueError(f"unknown param {key!r} for {rule_id}")
+        kind = spec[key][0]
+        if kind == "severity":
+            if val not in _SEVERITIES:
+                raise ValueError(f"{key} must be one of {_SEVERITIES}")
+        elif kind == "window":
+            if val not in _WINDOW_HOURS:
+                raise ValueError(f"{key} must be one of "
+                                 f"{sorted(_WINDOW_HOURS)}")
+        elif kind == "int":
+            if not isinstance(val, int) or isinstance(val, bool):
+                raise ValueError(f"{key} must be an integer")
+            _, lo, hi = spec[key]
+            if not (lo <= val <= hi):
+                raise ValueError(f"{key} out of range [{lo},{hi}]")
+        elif kind == "num":
+            if not isinstance(val, (int, float)) \
+                    or isinstance(val, bool):
+                raise ValueError(f"{key} must be a number")
+            _, lo, hi = spec[key]
+            if not (lo < float(val) <= hi):
+                raise ValueError(f"{key} out of range ({lo},{hi}]")
+        out[key] = val
+    return out
 
 
 def _merge_rules(overrides: dict) -> dict:
@@ -683,10 +1074,11 @@ async def _rule_payout_ratio(conn, guild_id, rules, since_map):
         FROM economy_ledger
         WHERE guild_id=$1 AND created_at >= $2
           AND op_type IN ('wager','payout')
+          AND source = ANY($3::text[])
           AND guild_id NOT IN ({_excl_sql()})
         GROUP BY user_id
         """,
-        guild_id, since_map["7d"])
+        guild_id, since_map["7d"], sorted(_GAME_SOURCES))
     out = []
     for r in rows:
         wagered = int(r["wagered"] or 0)
@@ -730,11 +1122,14 @@ async def _rule_admin_grants(conn, guild_id, rules, since_map):
 
 async def _rule_concentrated_transfers(conn, guild_id, rules, since_map):
     t = rules["concentrated_transfers"]
+    # Volume = actual coins SENT per transaction (negative legs only).
+    # Summing ABS over all legs double-counts every transfer (sender
+    # -X and receiver +X); fee legs stay included as real outflow.
     rows = await conn.fetch(
         f"""
         SELECT tx_id,
                array_agg(DISTINCT user_id) AS users,
-               SUM(ABS(amount)) AS volume
+               -SUM(amount) FILTER (WHERE amount < 0) AS sent
         FROM economy_ledger
         WHERE guild_id=$1 AND created_at >= $2 AND op_type='transfer'
           AND tx_id IS NOT NULL
@@ -748,7 +1143,7 @@ async def _rule_concentrated_transfers(conn, guild_id, rules, since_map):
         users = sorted(int(u) for u in r["users"])
         key = f"{users[0]}:{users[1]}"
         p = pairs.setdefault(key, {"volume": 0, "tx_count": 0})
-        p["volume"] += int(r["volume"])
+        p["volume"] += int(r["sent"] or 0)
         p["tx_count"] += 1
     return [{
         "rule_id": "concentrated_transfers", "kind": "pair_volume",
@@ -815,6 +1210,19 @@ _RULE_FUNCS = {
     "account_creation_reset": _rule_account_creation,
 }
 
+# Advisory-lock namespace for monitor single-flight (arbitrary
+# constant, distinct from any other advisory-lock user on this DB).
+_MONITOR_LOCK_NS = 726451
+
+
+async def _monitor_lock_held(conn, guild_id: int) -> bool:
+    """Cross-process single-flight: transaction-scoped advisory lock.
+    Auto-releases on commit/rollback; fails fast if another monitor
+    pass (scheduled or manual, any process) holds it."""
+    return bool(await conn.fetchval(
+        "SELECT pg_try_advisory_xact_lock($1, $2)",
+        _MONITOR_LOCK_NS, guild_id % 2147483647))
+
 
 async def detect_abuse(conn, *, guild_id: int,
                        overrides: dict | None = None) -> list[dict]:
@@ -843,11 +1251,31 @@ async def detect_abuse(conn, *, guild_id: int,
                                     for a, rep in recon.items()}},
             "window": "current",
         })
-    # Attach stable fingerprints + observation window.
+    # Post-cutover coverage gaps: after a guild baseline every account
+    # should be journaled — a gap now means an uninstrumented write.
+    gaps = sum(len(rep["coverage_gaps"]) for rep in recon.values())
+    t_gap = rules["coverage_gap_post_cutover"]
+    if gaps >= int(t_gap["min_gaps"]):
+        alerts.append({
+            "rule_id": "coverage_gap_post_cutover",
+            "kind": "reconciliation",
+            "subject_type": "guild", "subject_id": str(guild_id),
+            "severity": t_gap["severity"],
+            "explanation": t_gap["explanation"],
+            "evidence": {"coverage_gaps": gaps,
+                         "counts": {a: {k: len(v) for k, v in rep.items()}
+                                    for a, rep in recon.items()}},
+            "window": "current",
+        })
+    # Attach stable fingerprints + observation window. The incident
+    # `kind` is part of the subject identity so different anomaly
+    # types on the same account never collapse into one alert, while
+    # repeat detections of the SAME incident still deduplicate.
     for a in alerts:
         day = now.strftime("%Y-%m-%d")
         a["fingerprint"] = _fp(
-            a["rule_id"], guild_id, a["subject_id"], day)
+            a["rule_id"], guild_id,
+            f"{a.get('kind', 'anomaly')}:{a['subject_id']}", day)
         a["observation_start"] = since_map.get(
             a.get("window", "24h"), since_map["24h"])
         a["observation_end"] = now
@@ -856,10 +1284,24 @@ async def detect_abuse(conn, *, guild_id: int,
 
 
 async def run_monitor_checks(conn, *, guild_id: int) -> dict:
-    """One bounded read-only monitoring pass: schema ensure, integrity
-    run record, abuse detection with dedup upserts. Sequential — no
-    unbounded concurrency. Returns a summary dict."""
-    await ec.ensure_schema(conn)
+    """One bounded read-only monitoring pass.
+
+    Single-flight via transaction-scoped advisory lock — scheduled
+    and manual runs (any process) can never overlap for a guild.
+    Schema is owned by startup migration, NOT per-run DDL.
+    Returns {"status": "skipped_locked"} when another pass holds
+    the lock. Raises on failure — callers persist a 'failed' run.
+    """
+    if conn.is_in_transaction():
+        return await _monitor_pass(conn, guild_id=guild_id)
+    async with conn.transaction():
+        return await _monitor_pass(conn, guild_id=guild_id)
+
+
+async def _monitor_pass(conn, *, guild_id: int) -> dict:
+    if not await _monitor_lock_held(conn, guild_id):
+        return {"status": "skipped_locked", "guild_id": guild_id,
+                "alerts": [], "reconciliation": {}}
     overrides = await ec.get_rule_overrides(conn, guild_id=guild_id)
     alerts = await detect_abuse(conn, guild_id=guild_id,
                                 overrides=overrides)

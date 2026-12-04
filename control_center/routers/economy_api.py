@@ -2,14 +2,19 @@
 """Economy Control Center 1.0 API — owner-only, read-only finance.
 
 Every endpoint:
-  - requires role == "owner" (server-side, per-request);
-  - is scoped to the session guild_id — no cross-guild reads;
-  - writes an admin_audit_log row for access, denials, exports and
-    investigation actions.
+  - requires role == "owner" AND session guild == the explicitly
+    configured CONTROL_CENTER_GUILD_ID (no arbitrary-guild fallback);
+  - is scoped to that guild — no cross-guild reads;
+  - is audit-logged by the app-level economy_cc middleware
+    (access, denials, failures, exports) plus a fail-closed explicit
+    audit write before CSV export.
 
 There are intentionally NO endpoints that mutate balances, the
 ledger, epochs, or perform snapshots. Investigation cases are the
-only writes, and they live in economy_cases/economy_case_events.
+only writes, in economy_cases/economy_case_events.
+
+Discord snowflakes (user_id/guild_id/actor_id) are serialized as
+STRINGS at this boundary — 19-digit IDs exceed JS safe integers.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
+from control_center import config
 from control_center.auth import PanelUser, current_user, verify_csrf
 from services import economy_reports as reports
 from storage import admin_config_store as audit_store
@@ -31,51 +37,82 @@ from storage.db import get_pool
 router = APIRouter(prefix="/api/economy-center", tags=["economy-center"])
 logger = logging.getLogger(__name__)
 
+# Keys whose integer values are Discord snowflakes — serialized as
+# strings at the API boundary.
+_ID_KEYS = {"user_id", "guild_id", "actor_id", "created_by",
+            "resolved_by"}
+
+
+def _sid(obj: Any) -> Any:
+    """Recursively stringify Discord-ID fields. Exact IDs preserved —
+    no int64 truncation anywhere in the payload."""
+    if isinstance(obj, dict):
+        return {k: (str(v) if k in _ID_KEYS and isinstance(v, int)
+                    else _sid(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sid(v) for v in obj]
+    return obj
+
 
 def _gid(user: PanelUser) -> int:
-    if not user.guild_id:
-        raise HTTPException(403, "no guild scope in session")
+    """Strict guild scope: Economy Center requires an EXPLICIT
+    CONTROL_CENTER_GUILD_ID and a session bound to exactly that
+    guild — never an arbitrary/fallback guild."""
+    if not config.PANEL_GUILD_ID:
+        raise HTTPException(
+            403, "economy center requires CONTROL_CENTER_GUILD_ID")
+    if not user.guild_id or int(user.guild_id) != config.PANEL_GUILD_ID:
+        raise HTTPException(403, "guild scope violation")
     return int(user.guild_id)
+
+
+async def econ_schema(request: Request) -> None:
+    """Fail-closed schema gate: set by the app lifespan after the
+    complete economy_cases migration succeeds. If initialization
+    failed, every Economy Center endpoint returns 503 — never an
+    unprotected or partially-migrated surface."""
+    if not getattr(request.app.state, "econ_schema_ok", False):
+        raise HTTPException(503, "economy schema unavailable")
 
 
 async def econ_owner(
     request: Request,
     user: PanelUser = Depends(current_user),
+    _schema: None = Depends(econ_schema),
 ) -> PanelUser:
-    """Owner-only gate. Denied access is audit-logged."""
+    """Owner-only gate (denials are logged by the audit middleware)."""
     if user.role != "owner":
-        await _audit(user, "economy_cc.denied", request.url.path,
-                     result="denied")
         raise HTTPException(403, "owner only")
     return user
 
 
-async def _audit(user: PanelUser, action: str, obj: str,
-                 result: str = "success",
-                 new_value: Any = None) -> None:
-    try:
-        await audit_store.insert_audit(
-            guild_id=int(user.guild_id or 0), actor_id=user.id,
-            action=action, object_type="economy_center",
-            object_id=obj[:200], result=result, new_value=new_value)
-    except Exception as exc:  # noqa: BLE001 — audit must not break reads
-        logger.warning("economy_cc audit write failed: %s", exc)
+def _snowflake(v: str | None, name: str = "id") -> int | None:
+    """Validate a Discord-snowflake string param -> int for SQL."""
+    if v in (None, ""):
+        return None
+    if not str(v).isdigit():
+        raise HTTPException(422, f"{name} must be a numeric snowflake")
+    return int(v)
 
 
-async def _pool_conn():
-    pool = await get_pool()
-    return pool
+async def _audit_required(user: PanelUser, action: str, obj: str,
+                          new_value: Any = None) -> None:
+    """Fail-closed audit: if the audit row cannot be persisted the
+    sensitive operation must NOT proceed."""
+    await audit_store.insert_audit(
+        guild_id=int(user.guild_id or 0), actor_id=user.id,
+        action=action, object_type="economy_center",
+        object_id=obj[:200], result="success", new_value=new_value)
 
 
 # ---------------- Session 02: Overview ----------------
 
 @router.get("/overview")
 async def overview(user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         data = await reports.overview(conn, guild_id=_gid(user))
-    await _audit(user, "economy_cc.overview", "overview")
-    return data
+    return _sid(data)
 
 
 # ---------------- Session 03: Transaction explorer ----------------
@@ -96,57 +133,71 @@ def _filters(
     }.items() if v is not None}
 
 
+async def _explorer_common(user, params) -> dict:
+    uid = _snowflake(params.get("user_id"), "user_id")
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        return await reports.explorer(
+            conn, guild_id=_gid(user),
+            filters=_filters(
+                uid, params.get("account"), params.get("op_type"),
+                params.get("source"), params.get("operation_id"),
+                params.get("tx_id"), params.get("entity_id"),
+                params.get("date_from"), params.get("date_to"),
+                params.get("amount_min"), params.get("amount_max")),
+            cursor=params.get("cursor"),
+            limit=params.get("limit") or 50)
+
+
 @router.get("/explorer")
 async def explorer(
     user: PanelUser = Depends(econ_owner),
     cursor: int | None = None, limit: int = Query(50, le=200),
-    user_id: int | None = None, account: str | None = None,
+    user_id: str | None = None, account: str | None = None,
     op_type: str | None = None, source: str | None = None,
     operation_id: str | None = None, tx_id: str | None = None,
     entity_id: str | None = None,
     date_from: str | None = None, date_to: str | None = None,
     amount_min: int | None = None, amount_max: int | None = None,
 ) -> dict:
-    pool = await _pool_conn()
-    async with pool.acquire() as conn:
-        data = await reports.explorer(
-            conn, guild_id=_gid(user),
-            filters=_filters(user_id, account, op_type, source,
-                             operation_id, tx_id, entity_id,
-                             date_from, date_to, amount_min, amount_max),
-            cursor=cursor, limit=limit)
-    await _audit(user, "economy_cc.explorer", "explorer",
-                 new_value={"filters": _filters(
-                     user_id, account, op_type, source, operation_id,
-                     tx_id, entity_id, date_from, date_to,
-                     amount_min, amount_max)})
-    return data
+    params = {"user_id": user_id, "account": account,
+              "op_type": op_type, "source": source,
+              "operation_id": operation_id, "tx_id": tx_id,
+              "entity_id": entity_id, "date_from": date_from,
+              "date_to": date_to, "amount_min": amount_min,
+              "amount_max": amount_max, "cursor": cursor, "limit": limit}
+    data = await _explorer_common(user, params)
+    return _sid(data)
 
 
 @router.get("/explorer.csv", response_class=PlainTextResponse)
 async def explorer_csv(
+    request: Request,
     user: PanelUser = Depends(econ_owner),
-    user_id: int | None = None, account: str | None = None,
+    user_id: str | None = None, account: str | None = None,
     op_type: str | None = None, source: str | None = None,
     operation_id: str | None = None, tx_id: str | None = None,
     entity_id: str | None = None,
     date_from: str | None = None, date_to: str | None = None,
     amount_min: int | None = None, amount_max: int | None = None,
 ) -> PlainTextResponse:
-    pool = await _pool_conn()
+    uid = _snowflake(user_id, "user_id")
+    filters = _filters(uid, account, op_type, source, operation_id,
+                       tx_id, entity_id, date_from, date_to,
+                       amount_min, amount_max)
+    pool = await get_pool()
     async with pool.acquire() as conn:
-        csv_text = await reports.explorer_csv(
-            conn, guild_id=_gid(user),
-            filters=_filters(user_id, account, op_type, source,
-                             operation_id, tx_id, entity_id,
-                             date_from, date_to, amount_min, amount_max))
-    await _audit(user, "economy_cc.export", "explorer.csv",
-                 new_value={"filters": _filters(
-                     user_id, account, op_type, source, operation_id,
-                     tx_id, entity_id, date_from, date_to,
-                     amount_min, amount_max)})
+        data = await reports.explorer_csv(
+            conn, guild_id=_gid(user), filters=filters)
+    # Fail-closed: the export must not leave the building if its
+    # audit record cannot be persisted. Cells are formula-injection
+    # sanitized inside reports.explorer_csv.
+    await _audit_required(
+        user, "economy_cc.export", "explorer.csv",
+        new_value={"filters": filters,
+                   "query": request.url.query[:500]})
     return PlainTextResponse(
-        csv_text, media_type="text/csv",
+        data, media_type="text/csv",
         headers={"Content-Disposition":
                  "attachment; filename=economy-ledger.csv"})
 
@@ -154,14 +205,14 @@ async def explorer_csv(
 # ---------------- Session 04: Player finance ----------------
 
 @router.get("/player/{user_id}")
-async def player_finance(user_id: int,
+async def player_finance(user_id: str,
                          user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    uid = _snowflake(user_id, "user_id")
+    pool = await get_pool()
     async with pool.acquire() as conn:
         data = await reports.player_finance(
-            conn, guild_id=_gid(user), user_id=user_id)
-    await _audit(user, "economy_cc.player", f"user:{user_id}")
-    return data
+            conn, guild_id=_gid(user), user_id=uid)
+    return _sid(data)
 
 
 # ---------------- Session 05: Analytics ----------------
@@ -169,31 +220,29 @@ async def player_finance(user_id: int,
 @router.get("/analytics")
 async def analytics(days: int = Query(90, le=365),
                     user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         data = await reports.analytics(conn, guild_id=_gid(user),
                                        days=days)
-    await _audit(user, "economy_cc.analytics", f"days:{days}")
-    return data
+    return _sid(data)
 
 
 # ---------------- Session 06: Ledger integrity ----------------
 
 @router.get("/integrity")
 async def integrity(user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         data = await reports.integrity(conn, guild_id=_gid(user))
-    await _audit(user, "economy_cc.integrity", "integrity")
-    return data
+    return _sid(data)
 
 
 @router.get("/monitor/runs")
 async def monitor_runs(user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         runs = await ec.latest_runs(conn, guild_id=_gid(user), limit=20)
-    return {"items": runs}
+    return {"items": _sid(runs)}
 
 
 @router.post("/monitor/run")
@@ -201,16 +250,25 @@ async def monitor_run(
     user: PanelUser = Depends(econ_owner),
     _csrf: None = Depends(verify_csrf),
 ) -> dict:
-    """Manual read-only monitoring pass. Safe to call repeatedly —
-    alerts deduplicate on fingerprint."""
-    pool = await _pool_conn()
-    async with pool.acquire() as conn, conn.transaction():
-        data = await reports.run_monitor_checks(
-            conn, guild_id=_gid(user))
-    await _audit(user, "economy_cc.monitor_run", "monitor",
-                 new_value={"status": data["status"],
-                            "alerts": len(data["alerts"])})
-    return data
+    """Manual read-only monitoring pass. Single-flight via advisory
+    lock; failures are persisted as 'failed' runs."""
+    pool = await get_pool()
+    try:
+        async with pool.acquire() as conn:
+            data = await reports.run_monitor_checks(
+                conn, guild_id=_gid(user))
+    except Exception:
+        try:
+            async with pool.acquire() as conn:
+                await ec.record_run(
+                    conn, guild_id=_gid(user), kind="integrity",
+                    status="failed",
+                    summary={"error": "monitor pass raised"})
+        except Exception:
+            logger.warning("failed to persist monitor failure",
+                           exc_info=True)
+        raise
+    return _sid(data)
 
 
 # ---------------- Session 07: Anti-abuse alerts ----------------
@@ -220,12 +278,11 @@ async def alerts(
     user: PanelUser = Depends(econ_owner),
     status: str | None = None, rule_id: str | None = None,
 ) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         items = await ec.list_alerts(
             conn, guild_id=_gid(user), status=status, rule_id=rule_id)
-    await _audit(user, "economy_cc.alerts", "alerts")
-    return {"items": items}
+    return {"items": _sid(items)}
 
 
 class AlertStatus(BaseModel):
@@ -238,16 +295,14 @@ async def alert_status(
     user: PanelUser = Depends(econ_owner),
     _csrf: None = Depends(verify_csrf),
 ) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         row = await ec.set_alert_status(
             conn, guild_id=_gid(user), fingerprint=fingerprint,
             status=body.status)
     if row is None:
         raise HTTPException(404, "alert not found")
-    await _audit(user, "economy_cc.alert_status", fingerprint,
-                 new_value={"status": body.status})
-    return row
+    return _sid(row)
 
 
 class RulePatch(BaseModel):
@@ -256,7 +311,7 @@ class RulePatch(BaseModel):
 
 @router.get("/rules")
 async def rules(user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         overrides = await ec.get_rule_overrides(conn, guild_id=_gid(user))
     return {"defaults": reports.DEFAULT_RULES, "overrides": overrides}
@@ -268,16 +323,19 @@ async def put_rule(
     user: PanelUser = Depends(econ_owner),
     _csrf: None = Depends(verify_csrf),
 ) -> dict:
-    if rule_id not in reports.DEFAULT_RULES:
-        raise HTTPException(404, "unknown rule")
-    pool = await _pool_conn()
+    try:
+        clean = reports.validate_rule_thresholds(
+            rule_id, body.thresholds)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
         await ec.put_rule_overrides(
             conn, guild_id=_gid(user), rule_id=rule_id,
-            thresholds=body.thresholds, updated_by=user.id)
-    await _audit(user, "economy_cc.rule_update", rule_id,
-                 new_value=body.thresholds)
-    return {"rule_id": rule_id, "thresholds": body.thresholds}
+            thresholds=clean, updated_by=user.id)
+    await _audit_required(user, "economy_cc.rule_update", rule_id,
+                          new_value=clean)
+    return {"rule_id": rule_id, "thresholds": clean}
 
 
 # ---------------- Session 08: Investigation cases ----------------
@@ -292,12 +350,11 @@ async def cases(
     user: PanelUser = Depends(econ_owner),
     status: str | None = None,
 ) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         items = await ec.list_cases(conn, guild_id=_gid(user),
                                     status=status)
-    await _audit(user, "economy_cc.cases", "cases")
-    return {"items": items}
+    return {"items": _sid(items)}
 
 
 @router.post("/cases")
@@ -305,20 +362,21 @@ async def create_case(
     body: CaseCreate, user: PanelUser = Depends(econ_owner),
     _csrf: None = Depends(verify_csrf),
 ) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
         case = await ec.create_case(
             conn, guild_id=_gid(user), title=body.title,
             severity=body.severity, created_by=user.id)
-    await _audit(user, "economy_cc.case_create", f"case:{case['id']}",
-                 new_value={"title": body.title})
-    return case
+    await _audit_required(user, "economy_cc.case_create",
+                          f"case:{case['id']}",
+                          new_value={"title": body.title})
+    return _sid(case)
 
 
 @router.get("/cases/{case_id}")
 async def get_case(case_id: int,
                    user: PanelUser = Depends(econ_owner)) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn:
         case = await ec.get_case(conn, guild_id=_gid(user),
                                  case_id=case_id)
@@ -326,8 +384,7 @@ async def get_case(case_id: int,
             raise HTTPException(404, "case not found")
         events = await ec.list_events(conn, guild_id=_gid(user),
                                       case_id=case_id)
-    await _audit(user, "economy_cc.case_view", f"case:{case_id}")
-    return {"case": case, "events": events}
+    return _sid({"case": case, "events": events})
 
 
 class CaseStatus(BaseModel):
@@ -341,7 +398,7 @@ async def case_status(
     user: PanelUser = Depends(econ_owner),
     _csrf: None = Depends(verify_csrf),
 ) -> dict:
-    pool = await _pool_conn()
+    pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
         case = await ec.set_status(
             conn, guild_id=_gid(user), case_id=case_id,
@@ -349,9 +406,10 @@ async def case_status(
             resolution=body.resolution)
     if case is None:
         raise HTTPException(404, "case not found")
-    await _audit(user, "economy_cc.case_status", f"case:{case_id}",
-                 new_value={"status": body.status})
-    return case
+    await _audit_required(user, "economy_cc.case_status",
+                          f"case:{case_id}",
+                          new_value={"status": body.status})
+    return _sid(case)
 
 
 class CaseNote(BaseModel):
@@ -369,28 +427,31 @@ async def case_note(
     user: PanelUser = Depends(econ_owner),
     _csrf: None = Depends(verify_csrf),
 ) -> dict:
-    pool = await _pool_conn()
-    async with pool.acquire() as conn, conn.transaction():
-        ev = await ec.add_note(
-            conn, guild_id=_gid(user), case_id=case_id,
-            actor_id=user.id, note=body.note,
-            evidence_class=body.evidence_class,
-            entry_ids=body.entry_ids, tx_ids=body.tx_ids,
-            operation_ids=body.operation_ids,
-            external_ref=body.external_ref)
+    pool = await get_pool()
+    try:
+        async with pool.acquire() as conn, conn.transaction():
+            ev = await ec.add_note(
+                conn, guild_id=_gid(user), case_id=case_id,
+                actor_id=user.id, note=body.note,
+                evidence_class=body.evidence_class,
+                entry_ids=body.entry_ids, tx_ids=body.tx_ids,
+                operation_ids=body.operation_ids,
+                external_ref=body.external_ref)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
     if ev is None:
         raise HTTPException(404, "case not found")
-    await _audit(user, "economy_cc.case_note", f"case:{case_id}")
-    return ev
+    await _audit_required(user, "economy_cc.case_note",
+                          f"case:{case_id}")
+    return _sid(ev)
 
 
 @router.get("/cases/{case_id}/export")
 async def case_export(case_id: int,
                       user: PanelUser = Depends(econ_owner)) -> dict:
-    """Case report: case + immutable event trail + referenced ledger
-    entries (read-only fetch by id). External evidence stays marked
-    external — no fabricated history."""
-    pool = await _pool_conn()
+    """Case report: case + immutable event trail + COMPLETE referenced
+    transaction groups (all legs of referenced tx_ids) — read-only."""
+    pool = await get_pool()
     async with pool.acquire() as conn:
         case = await ec.get_case(conn, guild_id=_gid(user),
                                  case_id=case_id)
@@ -409,17 +470,24 @@ async def case_export(case_id: int,
             tx_ids.update(p.get("tx_ids") or [])
             op_ids.update(p.get("operation_ids") or [])
         refs = []
-        if entry_ids:
+        if entry_ids or tx_ids or op_ids:
             rows = await conn.fetch(
                 """
                 SELECT * FROM economy_ledger
-                WHERE guild_id=$1 AND entry_id = ANY($2::bigint[])
+                WHERE guild_id=$1 AND (
+                    entry_id = ANY($2::bigint[])
+                    OR tx_id = ANY($3::text[])
+                    OR operation_id = ANY($4::text[]))
                 ORDER BY entry_id
                 """,
-                _gid(user), sorted(entry_ids))
-            refs = [dict(r) for r in rows]
-        await _audit(user, "economy_cc.case_export", f"case:{case_id}")
-    return {"case": case, "events": events,
+                _gid(user),
+                sorted(entry_ids) if entry_ids else [],
+                sorted(tx_ids) if tx_ids else [],
+                sorted(op_ids) if op_ids else [])
+            refs = [_sid(dict(r)) for r in rows]
+        await _audit_required(user, "economy_cc.case_export",
+                              f"case:{case_id}")
+    return {"case": _sid(case), "events": _sid(events),
             "ledger_references": refs,
             "referenced_tx_ids": sorted(tx_ids),
             "referenced_operation_ids": sorted(op_ids)}

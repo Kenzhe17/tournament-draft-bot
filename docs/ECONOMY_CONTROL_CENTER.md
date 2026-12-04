@@ -83,3 +83,40 @@ semantics exclusion, cursor pagination, filters, CSV, player
 categories + pre-cutover flag, concentration, deferred derivation
 (no snapshot side-effects), alert dedup, case lifecycle +
 append-only enforcement, guild isolation, status validation.
+
+## Railway deployment plan (NOT deployed — awaiting owner approval)
+
+Railway currently runs: `core` (bot+ledger), `Postgres`, `Redis`.
+The Control Center is a **separate service** (`SERVICE_ROLE=panel`):
+
+1. New Railway service from the same repo/image.
+   - `SERVICE_ROLE=panel`
+   - `DATABASE_URL` → `${{Postgres.DATABASE_URL}}` reference (same DB —
+     read-only report queries + `economy_cases`/alerts/monitor tables).
+   - `REDIS_URL` → `${{Redis.REDIS_URL}}` if sessions/rate-limit need it.
+2. Discord OAuth (Control Center login):
+   - `CONTROL_CENTER_DISCORD_CLIENT_ID` / `_CLIENT_SECRET` — dedicated
+     Discord app or reuse bot credentials per existing `control_center/`
+     auth module requirements.
+   - `CONTROL_CENTER_GUILD_ID=1196165488565289012` (explicit guild scope;
+     `_gid` fails closed without it).
+   - Owner allowlist: session `role=="owner"` enforced per request by
+     `econ_owner`; additionally restrict via Discord guild owner role.
+3. `CONTROL_CENTER_SESSION_SECRET` — new random ≥32-char secret
+   (stateless HMAC sessions; `exp` claim enforced; no revocation list —
+   rotate secret to force global logout).
+4. `ECONOMY_MONITOR_INTERVAL_SECONDS=300` — **exactly one** panel service
+   instance runs the scheduler; the advisory lock
+   (`pg_try_advisory_xact_lock(726451, guild)`) makes extra replicas
+   safe anyway (they skip with `skipped_locked`).
+   `ECONOMY_MONITOR_INTERVAL_SECONDS=0` disables the loop.
+5. Healthcheck: `GET /api/health` (existing) — add Railway healthcheck
+   path; panel serves on the port from `PORT` env.
+6. Public HTTPS URL: Railway-generated `*.up.railway.app` domain;
+   set Discord OAuth redirect URI to `https://<domain>/api/auth/callback`.
+7. `ECONOMY_BRIDGE_WRITES_ENABLED` stays `false`; no ledger writes are
+   issued by this service (report layer is SELECT-only; case/alert/
+   monitor tables are the only writes).
+8. Startup is fail-closed: lifespan runs full `economy_cases.ensure_schema`
+   before serving; on failure `app.state.econ_schema_ok=False` → all
+   `/api/economy-center/*` return 503.

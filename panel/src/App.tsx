@@ -67,7 +67,7 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <h1>r!z3 Control</h1>
-        {NAV.map(n => (
+        {NAV.filter(n => n.id !== "economy-center" || me.role === "owner").map(n => (
           <button key={n.id}
             className={`nav-item ${section === n.id ? "active" : ""}`}
             onClick={() => setSection(n.id)}>{n.label}</button>
