@@ -33,6 +33,42 @@ async def _require_guild(interaction: discord.Interaction) -> bool:
     return True
 
 
+async def _require_bound_card(interaction: discord.Interaction
+                              ) -> bool:
+    """Действия публичной карточки — только с актуальной
+    привязанной (published) карточки.
+
+    Orphan/устаревшая/неподтверждённая карточка (send без
+    binding, intent перехвачен, привязка снята) не даёт
+    рабочих действий — ephemeral-отказ. Эфемерное меню
+    (hub_menu_view) — личное управление, проверка не нужна."""
+    if not await _require_guild(interaction):
+        return False
+    msg = interaction.message
+    if msg is not None and getattr(
+            getattr(msg, "flags", None), "ephemeral", False):
+        return True
+    guild = interaction.guild
+    ch_id = getattr(interaction, "channel_id", None)
+    if ch_id is None and msg is not None:
+        ch_id = getattr(getattr(msg, "channel", None), "id", None)
+    mid = getattr(msg, "id", None) if msg is not None else None
+    if guild is None or ch_id is None or mid is None:
+        ok = False
+    else:
+        try:
+            ok = await svc.hub_message_is_bound(
+                int(guild.id), int(ch_id), int(mid))
+        except Exception:
+            ok = False
+    if not ok:
+        await interaction.response.send_message(
+            "Эта карточка устарела — используйте актуальную "
+            "карточку Squad Hub.",
+            ephemeral=True)
+    return ok
+
+
 # ----------------------------------------------------------------------
 # Кнопки публичной карточки
 # ----------------------------------------------------------------------
@@ -46,7 +82,7 @@ class _HubFindBtn(discord.ui.Button):
                          custom_id="squad:find")
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not await _require_guild(interaction):
+        if not await _require_bound_card(interaction):
             return
         from views.squad_panels import open_catalog
         await open_catalog(interaction)
@@ -60,7 +96,7 @@ class _HubCreateBtn(discord.ui.Button):
                          custom_id="squad:create")
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not await _require_guild(interaction):
+        if not await _require_bound_card(interaction):
             return
         from views.team_create_view import open_create_flow
         await open_create_flow(interaction)
@@ -74,7 +110,7 @@ class _HubLfgBtn(discord.ui.Button):
                          custom_id="squad:lfg")
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not await _require_guild(interaction):
+        if not await _require_bound_card(interaction):
             return
         from views.squad_panels import open_lfg
         await open_lfg(interaction)
@@ -88,7 +124,7 @@ class _HubMineBtn(discord.ui.Button):
                          custom_id="squad:mine")
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not await _require_guild(interaction):
+        if not await _require_bound_card(interaction):
             return
         from views.squad_panels import open_my_team
         await open_my_team(interaction)
@@ -102,7 +138,7 @@ class _HubInvitesBtn(discord.ui.Button):
                          custom_id="squad:invites")
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if not await _require_guild(interaction):
+        if not await _require_bound_card(interaction):
             return
         from views.squad_panels import open_invites_panel
         await open_invites_panel(interaction)

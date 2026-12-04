@@ -251,12 +251,20 @@ async def pg_pool(pg_uri):
     team_store._teams.clear()
     svc._HUB_LOCKS.clear()
     svc._HUB_VIEW_BOUND.clear()
+    for _t in svc._HUB_ENSURE_TASKS.values():
+        _t.cancel()
+    svc._HUB_ENSURE_TASKS.clear()
+    svc._HUB_ENSURE_CTX.clear()
     try:
         yield pool
     finally:
         team_store._teams.clear()
         svc._HUB_LOCKS.clear()
         svc._HUB_VIEW_BOUND.clear()
+        for _t in svc._HUB_ENSURE_TASKS.values():
+            _t.cancel()
+        svc._HUB_ENSURE_TASKS.clear()
+        svc._HUB_ENSURE_CTX.clear()
         dbmod._pool = None
         dbmod.DATABASE_URL = prev_url
         await pool.close()
@@ -293,6 +301,23 @@ async def _intent(gid: int) -> dict | None:
     items = await ui_bindings_store.get(gid, svc.HUB_KIND)
     _pub, intent = svc._binding_items(items)
     return intent
+
+
+async def _age_recovery(gid: int) -> dict:
+    """Состарить recovery-claim intent'а за TTL (test setup).
+
+    Возвращает payload intent'а. Имитирует истечение
+    recovery-окна без реального sleep."""
+    items = await ui_bindings_store.get(gid, svc.HUB_KIND)
+    _pub, intent = svc._binding_items(items)
+    assert intent is not None
+    payload = dict(intent.get("payload") or {})
+    assert payload.get("recovery") is True
+    payload["updated_at"] = time.time() - svc._HUB_INTENT_TTL - 1
+    await ui_bindings_store.upsert(
+        gid, svc.HUB_KIND, int(intent["channel_id"]), 0,
+        payload=payload)
+    return payload
 
 
 # ----------------------------------------------------------------------
@@ -509,7 +534,9 @@ async def test_unknown_intent_reconciled_by_nonce(pg_pool,
 async def test_unknown_intent_not_found_republishes(pg_pool,
                                                     hub_channel):
     """Полный скан без nonce → доказанное отсутствие →
-    intent снят и карточка публикуется заново."""
+    recovery-claim (send НЕ сразу — исходный издатель мог
+    быть активен); после TTL intent снят и карточка
+    публикуется заново."""
     hub_channel()
     guild, ch = _guild_with_channel()
     bot = _bot(guild)
@@ -517,6 +544,19 @@ async def test_unknown_intent_not_found_republishes(pg_pool,
         G, svc.HUB_KIND, CH, 0,
         payload={"state": "unknown", "nonce": "nope",
                  "ts": 0})
+    # Первый проход: отсутствие доказано, но recovery-окно
+    # только открывается — send запрещён.
+    msg = await svc.ensure_hub_card(bot, guild)
+    assert msg is None
+    assert ch.send_calls == 0
+    intent = await _intent(G)
+    assert intent is not None
+    assert (intent.get("payload") or {}).get("recovery") is True
+    # Recovery свежий — повторный ensure тоже блокирует.
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    # Recovery выдержал TTL → intent снят, публикация.
+    await _age_recovery(G)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None
     assert ch.send_calls == 1
@@ -614,6 +654,10 @@ async def test_reconcile_copied_nonce_foreign_message(
     evil = FakeMessage(9200, ch, text=f"-# squad hub · {nonce}",
                        author_id=424242)  # чужой пользователь
     ch.messages[evil.id] = evil
+    # Отсутствие доказано → recovery-claim, send отложен на TTL.
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    await _age_recovery(G)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None and int(msg.id) != 9200
     assert ch.send_calls == 1
@@ -639,6 +683,9 @@ async def test_reconcile_wrong_guild_message_rejected(
     # «просочилось» в историю нашего канала с чужим guild
     foreign.guild = other_guild
     ch.messages[foreign.id] = foreign
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    await _age_recovery(G)
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None and int(msg.id) != 9300
     assert ch.send_calls == 1
@@ -849,6 +896,247 @@ async def test_hub_card_visual_contract(pg_pool, hub_channel):
     assert all(getattr(b, "emoji", None) is not None for b in buttons)
     # nonce — muted-футер, не баннер
     assert "-# squad hub · x1" in _view_text(view)
+
+
+# ----------------------------------------------------------------------
+# Integration residuals: ts/updated_at, nonce-фехтинг, recovery-gate,
+# orphan-callbacks
+# ----------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_intent_ts_preserved_on_unknown_transition(pg_pool):
+    """pending → unknown сохраняет исходный ts создания;
+    updated_at фиксирует время перехода отдельно."""
+    created = time.time() - 100
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, 0,
+        payload={"state": "pending", "nonce": "keepnonce",
+                 "ts": created, "updated_at": created})
+    await svc._mark_intent_unknown(G, CH, "keepnonce",
+                                   created_ts=created)
+    intent = await _intent(G)
+    assert intent is not None
+    payload = intent.get("payload") or {}
+    assert payload.get("state") == "unknown"
+    assert payload.get("nonce") == "keepnonce"
+    assert payload.get("ts") == created  # НЕ сброшен на now
+    assert payload.get("updated_at") > created
+
+
+@pytest.mark.asyncio
+async def test_send_failure_marks_unknown_with_ts(pg_pool,
+                                                   hub_channel):
+    """E2E: send упал → intent unknown; ts — время claim'а,
+    updated_at — время перехода, nonce сохранён."""
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    bot = _bot(guild)
+    ch.fail_send = RuntimeError("discord down")
+    before = time.time()
+    msg = await svc.ensure_hub_card(bot, guild)
+    assert msg is None
+    intent = await _intent(G)
+    assert intent is not None
+    payload = intent.get("payload") or {}
+    assert payload.get("state") == "unknown"
+    assert payload.get("ts") >= before
+    assert payload.get("updated_at") >= payload.get("ts")
+    assert payload.get("nonce")
+
+
+@pytest.mark.asyncio
+async def test_mark_intent_unknown_fenced_by_nonce(pg_pool):
+    """Чужой nonce не должен перезаписывать intent другого
+    издателя: _mark_intent_unknown — no-op при mismatch."""
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, 0,
+        payload={"state": "pending", "nonce": "ownerA",
+                 "ts": time.time()})
+    await svc._mark_intent_unknown(G, CH, "intruderB")
+    intent = await _intent(G)
+    payload = intent.get("payload") or {}
+    assert payload.get("nonce") == "ownerA"
+    assert payload.get("state") == "pending"
+
+
+@pytest.mark.asyncio
+async def test_confirm_orphan_on_superseded_intent(pg_pool,
+                                                   hub_channel):
+    """Intent перехвачен другим nonce → confirm возвращает
+    'orphan': наше сообщение НЕ становится привязкой."""
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, 0,
+        payload={"state": "pending", "nonce": "newowner",
+                 "ts": time.time()})
+    ours = FakeMessage(5001, ch, text="squad hub")
+    ch.messages[ours.id] = ours
+    outcome, _ = await svc._confirm_hub_publish(
+        guild, ch, ours.id, "oldnonce")
+    assert outcome == "orphan"
+    assert await _published(G) is None
+    # чужой intent не тронут
+    intent = await _intent(G)
+    assert (intent.get("payload") or {}).get("nonce") == "newowner"
+
+
+@pytest.mark.asyncio
+async def test_confirm_bound_keeps_foreign_intent(pg_pool,
+                                                  hub_channel):
+    """Retry-confirm: published уже наш, intent — чужой →
+    'bound', чужой intent НЕ снимается."""
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    msg = FakeMessage(5002, ch, text="squad hub")
+    ch.messages[msg.id] = msg
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, int(msg.id),
+        payload={"state": "published", "nonce": "ours"})
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, 0,
+        payload={"state": "pending", "nonce": "foreign",
+                 "ts": time.time()})
+    outcome, _ = await svc._confirm_hub_publish(
+        guild, ch, int(msg.id), "ours")
+    assert outcome == "bound"
+    intent = await _intent(G)
+    assert intent is not None
+    assert (intent.get("payload") or {}).get("nonce") == "foreign"
+
+
+@pytest.mark.asyncio
+async def test_recovery_gate_blocks_while_publisher_active(
+        pg_pool, hub_channel):
+    """Stale pending + доказанное отсутствие → recovery-claim:
+    send НЕ авторизован, пока исходный издатель может быть
+    активен. Только после TTL — снятие intent и publish."""
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    bot = _bot(guild)
+    old_ts = time.time() - svc._HUB_INTENT_TTL - 30
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, 0,
+        payload={"state": "pending", "nonce": "slowpub",
+                 "ts": old_ts, "updated_at": old_ts})
+    # Проход 1: скан доказал отсутствие → recovery-claim.
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    intent = await _intent(G)
+    payload = intent.get("payload") or {}
+    assert payload.get("state") == "unknown"
+    assert payload.get("recovery") is True
+    assert payload.get("nonce") == "slowpub"
+    assert payload.get("ts") == old_ts  # созданный ts сохранён
+    # Отложенный retry запланирован — ensure на старте не
+    # перезапустится, карточка опубликуется сама по TTL.
+    assert G in svc._HUB_ENSURE_TASKS
+    # Проход 2: recovery свежий — send всё ещё заблокирован.
+    assert await svc.ensure_hub_card(bot, guild) is None
+    assert ch.send_calls == 0
+    # Проход 3: recovery старше TTL → publish разрешён.
+    await _age_recovery(G)
+    msg = await svc.ensure_hub_card(bot, guild)
+    assert msg is not None
+    assert ch.send_calls == 1
+
+
+@pytest.mark.asyncio
+async def test_reconcile_recovery_with_published_skips_gate(
+        pg_pool, hub_channel):
+    """При живом published-binding доказанное отсутствие
+    intent'а снимает его сразу — recovery-окно не нужно,
+    publish-путь недостижим."""
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    bot = _bot(guild)
+    live = FakeMessage(6001, ch, text="card")
+    ch.messages[live.id] = live
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, int(live.id),
+        payload={"state": "published", "nonce": "live"})
+    await ui_bindings_store.upsert(
+        G, svc.HUB_KIND, CH, 0,
+        payload={"state": "unknown", "nonce": "ghost",
+                 "ts": 0})
+    msg = await svc.ensure_hub_card(bot, guild)
+    assert msg is not None and int(msg.id) == 6001
+    assert ch.send_calls == 0
+    assert await _intent(G) is None  # снят без recovery-окна
+
+
+# ----------------------------------------------------------------------
+# Orphan-card callback authority (P0.4 residual)
+# ----------------------------------------------------------------------
+
+
+class _IxResponse:
+    def __init__(self):
+        self.messages: list[str] = []
+
+    async def send_message(self, content, **_kw):
+        self.messages.append(str(content))
+
+
+class _IxFlags:
+    def __init__(self, ephemeral: bool = False):
+        self.ephemeral = ephemeral
+
+
+class _IxMessage:
+    def __init__(self, mid: int, channel, ephemeral: bool = False):
+        self.id = mid
+        self.channel = channel
+        self.flags = _IxFlags(ephemeral)
+
+
+class _Ix:
+    def __init__(self, guild, message, channel_id: int):
+        self.guild = guild
+        self.message = message
+        self.channel_id = channel_id
+        self.response = _IxResponse()
+
+
+@pytest.mark.asyncio
+async def test_hub_message_is_bound(pg_pool, hub_channel):
+    """Binding-авторитет: только published-привязка → True."""
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    bot = _bot(guild)
+    msg = await svc.ensure_hub_card(bot, guild)
+    assert await svc.hub_message_is_bound(G, CH, int(msg.id))
+    assert not await svc.hub_message_is_bound(G, CH, 999999)
+    assert not await svc.hub_message_is_bound(G, CH + 1,
+                                              int(msg.id))
+
+
+@pytest.mark.asyncio
+async def test_orphan_card_callback_denied(pg_pool, hub_channel):
+    """Кнопки на orphan/непривязанной карточке → ephemeral-отказ;
+    на привязанной — проходят; ephemeral-меню — без проверки."""
+    from views import squad_hub_view as hub_view
+    hub_channel()
+    guild, ch = _guild_with_channel()
+    bot = _bot(guild)
+    msg = await svc.ensure_hub_card(bot, guild)
+
+    # Актуальная привязанная карточка → ок.
+    ix = _Ix(guild, _IxMessage(int(msg.id), ch), CH)
+    assert await hub_view._require_bound_card(ix) is True
+    assert ix.response.messages == []
+
+    # Orphan-сообщение (тот же вид кнопок, нет binding) → отказ.
+    orphan = FakeMessage(7001, ch, text="squad hub")
+    ch.messages[orphan.id] = orphan
+    ix2 = _Ix(guild, _IxMessage(int(orphan.id), ch), CH)
+    assert await hub_view._require_bound_card(ix2) is False
+    assert ix2.response.messages
+
+    # Эфемерное личное меню — проверка не применяется.
+    ix3 = _Ix(guild, _IxMessage(7002, ch, ephemeral=True), CH)
+    assert await hub_view._require_bound_card(ix3) is True
 
 
 # ----------------------------------------------------------------------
