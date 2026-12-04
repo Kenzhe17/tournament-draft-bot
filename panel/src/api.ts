@@ -258,3 +258,77 @@ export const adminApi2 = {
   modReports: () =>
     get<{ items: Record<string, unknown>[] }>("/api/admin/moderation/reports"),
 };
+
+// ---------- economy control center (owner only) ----------
+const econGet = <T>(p: string) => get<T>(`/api/economy-center${p}`);
+const econPost = <T>(p: string, body?: unknown) =>
+  req<T>(`/api/economy-center${p}`, {
+    method: "POST",
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+const econPut = <T>(p: string, body: unknown) =>
+  req<T>(`/api/economy-center${p}`, { method: "PUT", body: JSON.stringify(body) });
+
+export interface EconEntry {
+  entry_id: number; operation_id: string; tx_id: string | null;
+  // Discord snowflakes — strings end-to-end, never parseInt/Number.
+  user_id: string; account: string; amount: number;
+  balance_before: number; balance_after: number; op_type: string;
+  source: string; entity_id: string | null; actor_id: string | null;
+  reason: string; created_at: string;
+}
+export interface EconAlert {
+  fingerprint: string; rule_id: string; kind: string;
+  subject_type: string; subject_id: string; severity: string;
+  explanation: string; evidence: Record<string, unknown>;
+  observation_start: string; observation_end: string;
+  first_seen: string; last_seen: string; occurrences: number;
+  status: string;
+}
+export interface EconCase {
+  id: number; guild_id: string; title: string; status: string;
+  severity: string; created_by: string; created_at: string;
+  updated_at: string; resolved_by: string | null;
+  resolved_at: string | null; resolution: string;
+}
+export interface EconCaseEvent {
+  id: number; case_id: number; event_type: string;
+  actor_id: string | null; payload: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export const econApi = {
+  overview: () => econGet<Record<string, any>>("/overview"),
+  explorer: (params: Record<string, string | number | undefined>) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== "") q.set(k, String(v));
+    });
+    return econGet<{ items: EconEntry[]; next_cursor: number | null }>(
+      `/explorer?${q}`);
+  },
+  player: (uid: string) =>
+    econGet<Record<string, any>>(`/player/${uid}`),
+  analytics: (days = 90) =>
+    econGet<Record<string, any>>(`/analytics?days=${days}`),
+  integrity: () => econGet<Record<string, any>>("/integrity"),
+  monitorRuns: () =>
+    econGet<{ items: Record<string, any>[] }>("/monitor/runs"),
+  monitorRun: () => econPost<Record<string, any>>("/monitor/run"),
+  alerts: (status?: string) =>
+    econGet<{ items: EconAlert[] }>(`/alerts${status ? `?status=${status}` : ""}`),
+  alertStatus: (fp: string, status: string) =>
+    econPost<EconAlert>(`/alerts/${encodeURIComponent(fp)}/status`, { status }),
+  rules: () => econGet<{ defaults: Record<string, any>; overrides: Record<string, any> }>("/rules"),
+  cases: (status?: string) =>
+    econGet<{ items: EconCase[] }>(`/cases${status ? `?status=${status}` : ""}`),
+  caseDetail: (id: number) =>
+    econGet<{ case: EconCase; events: EconCaseEvent[] }>(`/cases/${id}`),
+  caseCreate: (title: string, severity: string) =>
+    econPost<EconCase>("/cases", { title, severity }),
+  caseStatus: (id: number, status: string, resolution = "") =>
+    econPost<EconCase>(`/cases/${id}/status`, { status, resolution }),
+  caseNote: (id: number, body: Record<string, unknown>) =>
+    econPost<EconCaseEvent>(`/cases/${id}/notes`, body),
+  caseExport: (id: number) => econGet<Record<string, any>>(`/cases/${id}/export`),
+};
