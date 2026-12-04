@@ -589,7 +589,11 @@ class TestMedia:
         assert len(items_in_gallery) == 4
 
     @pytest.mark.asyncio
-    async def test_audio_video_file_components(self):
+    async def test_audio_forces_classic_attachments(self):
+        """Hybrid Renderer: audio не имеет native CV2 player —
+        payload уходит в classic embed+attachments (native inline
+        players), CV2 File components (download-only) не
+        используются."""
         channel, http = make_channel()
         media = {
             "ka": _media("ka", kind=C.ItemKind.AUDIO, filename="clip.mp3",
@@ -608,17 +612,22 @@ class TestMedia:
         pub = await r.publish_phase(channel, plan, context=_ctx())
         payloads = [s["payload"] for s in http.sends]
         assert len(payloads) == 1
-        blob = json.dumps(payloads, ensure_ascii=False)
         file_names = [f.filename for f in http.sends[0]["params"].files]
         assert len(file_names) == 2
         assert all(re.fullmatch(r"media-[0-9a-f]{10}\.[a-z0-9]+",
                                 n) for n in file_names)
-        for n in file_names:
-            assert f"attachment://{n}" in blob
+        # classic: embed + native attachments (inline players)
+        assert payloads[0].get("embeds")
+        assert payloads[0].get("attachments")
+        # Никаких CV2 File components (type=13) — download-only
+        # запрещён для playback media.
         file_comps = [c for c in _walk_components(payloads[0])
                       if c.get("type") == 13]
-        assert len(file_comps) == 2
+        assert not file_comps
         assert len(pub.receipt.messages) == 1
+        # payload_kind зафиксирован в compilation/publication plan
+        comp = await r.compile(plan, context=_ctx(), assets=media)
+        assert comp.payload_kind == "classic"
 
     @pytest.mark.asyncio
     async def test_sequential_steps_are_separate_messages(self):
@@ -1323,10 +1332,12 @@ class TestFilenames:
         blob = json.dumps(payload)
         fname = http.sends[0]["params"].files[0].filename
         assert fname.endswith(".mp4")
-        # File-компонент (type 13), не MediaGallery (type 12)
-        assert any(c.get("type") == 13
+        # Hybrid Renderer: composed video -> MediaGallery (type 12)
+        # native player (probe P4/P6: inline PASS); File components
+        # (type 13, download-only) для video не используются.
+        assert any(c.get("type") == 12
                    for c in _walk_components(payload))
-        assert not any(c.get("type") == 12
+        assert not any(c.get("type") == 13
                        for c in _walk_components(payload))
         assert f"attachment://{fname}" in blob
 
@@ -1435,8 +1446,10 @@ class TestRenderAdapter:
             publish_after_ms=None, idempotency_key="")
         msg = await r.render(request)
         assert msg is not None
-        assert http.sends[0]["payload"].get("content") == \
-            "Игра начинается!"
+        # Soft Dark: announcement — embed-карточка продукта
+        payload = http.sends[0]["payload"]
+        embed = (payload.get("embeds") or [{}])[0]
+        assert embed.get("description") == "Игра начинается!"
 
     @pytest.mark.asyncio
     async def test_publish_returns_step_publication(self):

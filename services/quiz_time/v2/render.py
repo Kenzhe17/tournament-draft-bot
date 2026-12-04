@@ -111,11 +111,21 @@ _PHASE_TITLES = {
     PhaseKind.ANSWER: "Ответ",
     PhaseKind.EXPLANATION: "Пояснение",
 }
-_PHASE_ICONS = {
-    PhaseKind.QUESTION: "⚡",
-    PhaseKind.ANSWER: "✅",
-    PhaseKind.EXPLANATION: "💡",
+# Soft Dark Social Gaming: компактные иконки из emoji registry
+# (utils/design/emojis.py) с Unicode fallback. ``em()`` возвращает
+# "" для декоративных ключей без настроенного custom emoji —
+# поэтому fallback берётся из FALLBACKS напрямую.
+_PHASE_ICON_KEYS = {
+    PhaseKind.QUESTION: "question",
+    PhaseKind.ANSWER: "check",
+    PhaseKind.EXPLANATION: "sparkle",
 }
+
+
+def _soft_icon(phase: PhaseKind) -> str:
+    from utils.design import emojis as _emojis  # lazy: config bridge
+    key = _PHASE_ICON_KEYS.get(phase, "question")
+    return _emojis.em(key) or _emojis.FALLBACKS.get(key, "")
 _KIND_EXT = {
     "image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg",
     "image/gif": ".gif", "image/webp": ".webp", "image/bmp": ".bmp",
@@ -949,6 +959,12 @@ class Compilation:
     assets_resolver: Any = field(default=None, repr=False,
                                  compare=False)
     warnings: tuple[str, ...] = ()
+    # Hybrid Renderer: тип Discord payload, выбранный ДО публикации
+    # и зафиксированный в publication plan ("cv2" | "classic").
+    # CV2 File components — download-only, поэтому audio и любые
+    # media без native CV2 player переводят payload в classic
+    # embed+attachments (native inline players).
+    payload_kind: str = "classic"
 
 
 # ------------------------------------------------------- publications
@@ -1133,12 +1149,14 @@ class QuizTimeRenderer:
                     if a[0] == "media"))
             for i, part in enumerate(packed))
         self._validate_drafts(drafts)
+        payload_kind = self._decide_payload(drafts)
         return Compilation(plan_key=plan.question_key, phase=plan.phase,
                            step_index=plan.step_index,
                            steps_total=plan.steps_total,
                            drafts=drafts, context=ctx,
                            assets_resolver=resolver,
-                           warnings=tuple(warnings))
+                           warnings=tuple(warnings),
+                           payload_kind=payload_kind)
 
     async def publish_phase(self, channel: Any, plan: RenderPlan, *,
                             context: RenderContext | None = None,
@@ -1183,13 +1201,15 @@ class QuizTimeRenderer:
                 "publish (receipt generation=0 запрещён)")
         channel_id = self._channel_id(channel)
         idem = self._idempotency_key(plan, ctx)
-        # Single-message планы — всегда classic embed+attachments:
-        # CV2 File components не дают inline playback (download-only),
-        # native attachments рендерят родные audio/video players.
-        single = bool((plan.extra or {}).get("single_message"))
+        # Hybrid Renderer: тип payload определён при compile и
+        # сохранён в publication plan (Compilation.payload_kind ->
+        # journal payload identity). CV2 — только когда весь media
+        # контент имеет native CV2 player (image/video gallery);
+        # audio и прочее без player'а -> classic embed+attachments.
         use_cv2 = ((self.prefer_components
                     if prefer_components is None
-                    else prefer_components) and not single)
+                    else prefer_components)
+                   and compilation.payload_kind == "cv2")
         lease_cm = self._lease_context(compilation.assets_resolver, plan)
         with lease_cm:
             lock = await self._key_lock(idem)
@@ -1275,6 +1295,18 @@ class QuizTimeRenderer:
         text = text.strip()
         if not text:
             return None
+        # Soft Dark: announcement/leaderboard — единые embed-карточки
+        # продукта; notice остаётся компактным plain-текстом.
+        kind = str(getattr(request, "kind", "") or "")
+        if kind in ("announcement", "leaderboard"):
+            embed = discord.Embed(
+                description=text[:CLASSIC_DESC_LIMIT],
+                color=_ACCENT)
+            try:
+                return await channel.send(embed=embed)
+            except Exception:
+                logger.exception("v2 styled send failed kind=%s",
+                                 kind)
         sent: list[Any] = []
         # текстовые уведомления engine — user-mentions разрешены
         # (leaderboard), everyone/roles — нет.
@@ -1829,6 +1861,26 @@ class QuizTimeRenderer:
                 fixed.append((kind, payload))
             out.append(tuple(fixed))
         return out
+
+    def _decide_payload(self, drafts: Sequence[MessageDraft]
+                        ) -> str:
+        """Hybrid Renderer: выбрать Discord payload для compilation.
+
+        CV2 LayoutView поддерживает native players только для
+        image/video (MediaGallery); audio и любые media без
+        CV2-представления обязаны идти classic embed+attachments —
+        CV2 File component даёт download-only (probe P3 FAIL).
+        """
+        if not self.prefer_components:
+            return "classic"
+        for d in drafts:
+            for kind, slot in d.atoms:
+                if kind != "media":
+                    continue
+                k = slot.kind
+                if k not in ("image", "video"):
+                    return "classic"
+        return "cv2"
 
     # -- draft validation -----------------------------------------------
 
@@ -2509,6 +2561,7 @@ class QuizTimeRenderer:
         подмены payload между intent и confirm (контракт §5.1.6)."""
         return {
             "plan": plan.to_public_dict(),
+            "payload_kind": compilation.payload_kind,
             "drafts": [
                 {
                     "ordinal": d.index,
@@ -2535,9 +2588,11 @@ class QuizTimeRenderer:
     def _header_lines(phase: PhaseKind, ctx: RenderContext,
                       step_index: int, steps_total: int,
                       draft: MessageDraft) -> tuple[str, str]:
-        """(main_header, sub_header)."""
+        """(main_header, sub_header). Soft Dark: одна компактная
+        строка «Quiz Time · фаза N/M · тема», без баннеров и
+        технических меток шагов/частей."""
         title = _PHASE_TITLES.get(phase, phase.value)
-        icon = _PHASE_ICONS.get(phase, "⚡")
+        icon = _soft_icon(phase)
         qnum = ""
         if ctx.question_number:
             qnum = f" {ctx.question_number}"
@@ -2552,9 +2607,10 @@ class QuizTimeRenderer:
             part_seg = (f" · часть {draft.index + 1}/"
                         f"{draft.part_count}")
         if draft.index == 0:
-            head = f"## {icon} {title}{qnum}{step_seg}"
+            segs = ["**Quiz Time**", f"{icon} {title}{qnum}".strip()]
             if theme:
-                head += f" · {theme[:80]}"
+                segs.append(theme[:80])
+            head = " · ".join(segs) + step_seg
             sub = part_seg.lstrip(" ·") if part_seg else ""
             sub = f"-# {sub}" if sub else ""
         else:
@@ -2622,13 +2678,17 @@ class QuizTimeRenderer:
                 i += 1
                 continue
             flush_text()
-            if payload.is_image:
-                images: list[MediaSlot] = []
+            if payload.kind in ("image", "video"):
+                # MediaGallery: image+video native players (probe
+                # P4: gallery MP4 — inline PASS). Аудио в gallery
+                # невозможно — такие планы уходят в classic
+                # (_decide_payload).
+                gallery: list[MediaSlot] = []
                 while (i < len(atoms) and atoms[i][0] == "media"
-                       and atoms[i][1].is_image):
-                    images.append(atoms[i][1])
+                       and atoms[i][1].kind in ("image", "video")):
+                    gallery.append(atoms[i][1])
                     i += 1
-                for chunk in _chunks(images, MAX_GALLERY_ITEMS):
+                for chunk in _chunks(gallery, MAX_GALLERY_ITEMS):
                     children.append(discord.ui.MediaGallery(
                         *[_gallery_item(s) for s in chunk]))
                 continue
@@ -2661,11 +2721,9 @@ class QuizTimeRenderer:
         Возвращает None для media-only replic без текста."""
         head, sub = self._header_lines(phase, ctx, step_index,
                                        steps_total, draft)
-        title = ""
-        if head.startswith("#"):
-            title = head.lstrip("#").strip()
-        elif head.strip():
-            title = head.strip()
+        # Embed title не рендерит markdown — снимаем ** и ##
+        title = (head.replace("**", "").lstrip("#").strip()
+                 if head.strip() else "")
         texts = [a[1] for a in draft.atoms if a[0] == "text"]
         desc_parts: list[str] = []
         if sub.strip():
