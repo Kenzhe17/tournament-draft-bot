@@ -336,6 +336,7 @@ class TournamentBot(commands.Bot):
         await self.load_extension("cogs.banner_admin")
         await self.load_extension("cogs.access")
         await self.load_extension("cogs.card_repair")
+        await self.load_extension("cogs.admin_hub")
         # Voice Control грузим всегда: при VOICE_CONTROL_ENABLED=0
         # админ-операции запрещены, но безопасная очистка ограничений
         # и фоновая сверка продолжают работать.
