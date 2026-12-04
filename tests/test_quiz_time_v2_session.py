@@ -1326,3 +1326,24 @@ async def test_already_played_question_not_consumed(env):
     assert eng.state == "finished"
     assert not env["store"].rounds          # раунд не создавался
     assert any(s["reason"] == "already_played" for s in eng.skipped)
+
+
+@pytest.mark.asyncio
+async def test_publish_circuit_breaker_stops_session(env):
+    """Regression (live E2E P0): системный publish-сбой (renderer
+    падает на каждом phase-шаге) не должен прожигать весь список —
+    после PUBLISH_FAIL_BREAKER подряд сессия безопасно останавливается,
+    cleanup подтверждён, остальные вопросы не потребляются."""
+    qs = [make_question(key=f"pkg#{i}", ordinal=i, text=f"Q{i}?")
+          for i in range(1, 5)]
+    env["renderer"].fail_pred = lambda r: r.kind == "phase"
+    eng, task = await run_engine(env, qs)
+    assert await wait_for(lambda: task.done(), timeout=10)
+    assert eng.state == "failed"
+    assert eng.stop_reason == "safety_abort"
+    assert eng._publish_fail_streak == sm.PUBLISH_FAIL_BREAKER
+    # Gate открывался ровно для 2 вопросов — Q3/Q4 не потреблены.
+    assert len(env["gate"].opened) == sm.PUBLISH_FAIL_BREAKER
+    assert len(env["store"].rounds) == sm.PUBLISH_FAIL_BREAKER
+    # Channel control восстановлен (slowmode не остался на 0).
+    assert env["cc"].restore_calls >= 1
