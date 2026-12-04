@@ -4,8 +4,34 @@ Public surface for Agents 01–07. See docs/QUIZ_TIME_V2_CONTRACT.md.
 IR/contracts/store не говорят с Discord/PG напрямую; ``render.py``
 получает только публичный ``RenderPlan`` и публикует через
 ``discord.abc.Messageable`` (channel abstraction).
+``automod``/``restrictions``/``guard_recovery`` — адаптеры Agent 05:
+Discord AutoMod + channel overwrites + slowmode + watchdog поверх
+общего ledger ``quiz_time_store`` (``recovery.py`` — Agent 06).
+``gate`` — AnswerGate/ChannelControl seam для session engine.
 """
 
+from services.quiz_time.v2.automod import (
+    RULE_PREFIX,
+    AnswerCoverageV2,
+    AutoModGuard,
+    AutoModIsolationError,
+    RejectedAnswer,
+    accepted_answer_keys,
+    build_answer_coverage,
+    classify_answer_source,
+    compute_exempt,
+    find_state_for_rule,
+    match_hidden_answer,
+    messaging_channel_ids,
+    numeric_canonical_key,
+    numeric_rule_values,
+    preflight_guild,
+    require_coverage,
+    root_channel_ids,
+    rule_name,
+    snowflakes,
+    state_matches,
+)
 from services.quiz_time.v2.contracts import (
     SCHEMA_VERSION,
     AnswerKind,
@@ -42,6 +68,19 @@ from services.quiz_time.v2.contracts import (
     phase_steps,
     question_ir_from_dict,
 )
+from services.quiz_time.v2.gate import (
+    BlockedEvent,
+    DiscordAnswerGate,
+    GateCloseReport,
+    GateHandle,
+)
+from services.quiz_time.v2.guard_recovery import (
+    emergency_unlock,
+    reconcile_automod_states,
+    release_overdue_restrictions,
+    restore_pending_slowmodes,
+    watchdog_pass,
+)
 from services.quiz_time.v2.render import (
     Compilation,
     DictMediaResolver,
@@ -60,20 +99,39 @@ from services.quiz_time.v2.render import (
     StepPublication,
     StorePublishJournal,
 )
+from services.quiz_time.v2.restrictions import (
+    QuizChannelControl,
+    RestrictionManager,
+    apply_answer_restriction,
+    channel_lock,
+    cleanup_round_state,
+    fresh_channel,
+    open_question_channel,
+    resolve_game_channel,
+    restore_session_slowmode,
+)
 
 __all__ = [
+    "RULE_PREFIX",
     "SCHEMA_VERSION",
+    "AnswerCoverageV2",
     "AnswerKind",
     "AnswerReveal",
     "AnswerSpec",
     "AssetManifestEntry",
     "AssetStatus",
+    "AutoModGuard",
+    "AutoModIsolationError",
+    "BlockedEvent",
     "CompatIssue",
     "CompatReport",
     "CompatStatus",
     "Compilation",
     "ContentItem",
     "DictMediaResolver",
+    "DiscordAnswerGate",
+    "GateCloseReport",
+    "GateHandle",
     "InMemoryPublishJournal",
     "ItemAssetResolver",
     "ItemKind",
@@ -93,10 +151,13 @@ __all__ = [
     "PublishMessage",
     "PublishReceipt",
     "QuestionIR",
+    "QuizChannelControl",
     "QuizTimeRenderer",
+    "RejectedAnswer",
     "RenderContext",
     "RenderPlan",
     "ResolveOnlyAdapter",
+    "RestrictionManager",
     "RevisionConflict",
     "RoundIR",
     "SourceRef",
@@ -106,10 +167,37 @@ __all__ = [
     "ThemeIR",
     "UnsupportedScenario",
     "V2Error",
+    "accepted_answer_keys",
     "answer_display_text",
+    "apply_answer_restriction",
+    "build_answer_coverage",
     "build_render_plan",
+    "channel_lock",
+    "classify_answer_source",
+    "cleanup_round_state",
+    "compute_exempt",
+    "emergency_unlock",
+    "find_state_for_rule",
+    "fresh_channel",
     "ir_package_from_dict",
     "ir_package_to_dict",
+    "match_hidden_answer",
+    "messaging_channel_ids",
+    "numeric_canonical_key",
+    "numeric_rule_values",
+    "open_question_channel",
     "phase_steps",
+    "preflight_guild",
     "question_ir_from_dict",
+    "reconcile_automod_states",
+    "release_overdue_restrictions",
+    "require_coverage",
+    "resolve_game_channel",
+    "restore_pending_slowmodes",
+    "restore_session_slowmode",
+    "root_channel_ids",
+    "rule_name",
+    "snowflakes",
+    "state_matches",
+    "watchdog_pass",
 ]
