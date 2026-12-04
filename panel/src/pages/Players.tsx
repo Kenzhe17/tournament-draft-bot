@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type PlayerRow } from "../api";
 
-export default function Players() {
+export default function Players({ sub }: { sub?: string[] }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<PlayerRow[]>([]);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
@@ -17,11 +17,18 @@ export default function Players() {
     } catch (e) { setErr(String(e)); }
   };
 
-  const open = async (uid: number) => {
+  const open = async (uid: number | string) => {
     setErr("");
-    try { setDetail(await api.playerDetail(uid)); }
+    try { setDetail(await api.playerDetail(uid as number)); }
     catch (e) { setErr(String(e)); }
   };
+
+  // deep link: #/players/<discord_id>
+  useEffect(() => {
+    const id = sub?.[0];
+    if (id && /^\d{15,25}$/.test(id)) open(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sub?.[0]]);
 
   return (
     <>

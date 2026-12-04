@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, econApi, type EconAlert, type EconCase, type EconEntry } from "../api";
 
 const TABS = ["Overview", "Explorer", "Player", "Analytics", "Integrity", "Alerts", "Cases"] as const;
@@ -111,24 +111,28 @@ function Explorer() {
   );
 }
 
-function Player() {
-  const [uid, setUid] = useState("");
+function Player({ initialUid }: { initialUid?: string }) {
+  const [uid, setUid] = useState(initialUid ?? "");
   const [d, setD] = useState<Record<string, any> | null>(null);
   const [err, setErr] = useState("");
-  const lookup = async () => {
-    const id = uid.trim();
-    if (!/^\d+$/.test(id)) { setErr("Enter numeric Discord user ID"); return; }
+  const lookup = async (id?: string) => {
+    const uid2 = (id ?? uid).trim();
+    if (!/^\d+$/.test(uid2)) { setErr("Enter numeric Discord user ID"); return; }
     setErr(""); setD(null);
-    try { setD(await econApi.player(id)); }
+    try { setD(await econApi.player(uid2)); }
     catch (e) { setErr(e instanceof ApiError ? String(e.detail) : String(e)); }
   };
+  useEffect(() => {
+    if (initialUid && /^\d+$/.test(initialUid)) lookup(initialUid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialUid]);
   return (
     <div className="card">
       <h3>Player Finance</h3>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <input placeholder="user_id" value={uid} onChange={e => setUid(e.target.value)}
           style={{ width: 160, padding: 6, background: "#1a1a2e", color: "#eee", border: "1px solid #333", borderRadius: 4 }} />
-        <button className="btn" onClick={lookup}>Lookup</button>
+        <button className="btn" onClick={() => lookup()}>Lookup</button>
       </div>
       {err && <p className="muted">{err}</p>}
       {d && (
@@ -278,14 +282,19 @@ function Alerts() {
   );
 }
 
-function Cases() {
+function Cases({ initialId }: { initialId?: number }) {
   const [items, setItems] = useState<EconCase[]>([]);
-  const [sel, setSel] = useState<number | null>(null);
+  const [sel, setSel] = useState<number | null>(initialId ?? null);
   const [detail, setDetail] = useState<{ case: EconCase; events: any[] } | null>(null);
   const [title, setTitle] = useState("");
   const [err, setErr] = useState("");
   const load = useCallback(() => econApi.cases().then(r => setItems(r.items)).catch(e => setErr(String(e))), []);
   useEffect(() => { load(); }, [load]);
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (initialId && !openedRef.current) { openedRef.current = true; open(initialId); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const open = async (id: number) => {
     setSel(id);
     setDetail(await econApi.caseDetail(id));
@@ -357,24 +366,39 @@ function Cases() {
   );
 }
 
-export default function EconomyCenter() {
-  const [tab, setTab] = useState<Tab>("Overview");
+const ROUTE_TAB: Record<string, Tab> = {
+  overview: "Overview", explorer: "Explorer", player: "Player",
+  analytics: "Analytics", integrity: "Integrity", alerts: "Alerts",
+  cases: "Cases",
+};
+
+export default function EconomyCenter({ route = [] }: { route?: string[] }) {
+  const [tab, setTab] = useState<Tab>(
+    ROUTE_TAB[(route[0] ?? "").toLowerCase()] ?? "Overview");
+  const [playerUid, setPlayerUid] = useState<string | undefined>(undefined);
+  const [caseId, setCaseId] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const key = (route[0] ?? "").toLowerCase();
+    if (ROUTE_TAB[key]) setTab(ROUTE_TAB[key]);
+    if (key === "player" && route[1]) setPlayerUid(route[1]);
+    if (key === "cases" && route[1]) setCaseId(parseInt(route[1], 10) || undefined);
+  }, [route.join("/")]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
-      <div style={{ display: "flex", gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
+      <div className="cc-tabs">
         {TABS.map(t => (
-          <button key={t} className={`btn ${tab === t ? "" : "muted"}`}
-            style={{ opacity: tab === t ? 1 : 0.6 }}
+          <button key={t}
+            className={`cc-tab ${tab === t ? "cc-tab-active" : ""}`}
             onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
       {tab === "Overview" && <Overview />}
       {tab === "Explorer" && <Explorer />}
-      {tab === "Player" && <Player />}
+      {tab === "Player" && <Player key={playerUid ?? "_"} initialUid={playerUid} />}
       {tab === "Analytics" && <Analytics />}
       {tab === "Integrity" && <Integrity />}
       {tab === "Alerts" && <Alerts />}
-      {tab === "Cases" && <Cases />}
+      {tab === "Cases" && <Cases key={caseId ?? "_"} initialId={caseId} />}
     </div>
   );
 }

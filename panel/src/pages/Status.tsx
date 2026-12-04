@@ -1,7 +1,11 @@
-export default function StatusPage({ title, description }: { title: string; description: string }) {
+export default function StatusPage({ title, description, health }: {
+  title: string; description: string; health?: string;
+}) {
   return (
     <>
-      <h2>{title}</h2>
+      <div className="cc-page-header"><h1 className="cc-h1">{title}</h1>
+        {health && <span className={`badge ${health === "ok" ? "ok" : "warn"}`}>{health}</span>}
+      </div>
       <div className="notice">
         <strong>Статус: частично / code-managed</strong>
         <p style={{ margin: "8px 0 0" }}>{description}</p>
