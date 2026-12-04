@@ -66,7 +66,7 @@ async def test_classic_setup_card_is_compact_and_uses_real_registration():
 
     embed = await embeds_mod.build_setup_embed(t, _guild())
 
-    assert embed.title == "CLASSIC CLASH SQUAD — 8 · Открыто"
+    assert embed.title == "битва отрядов · регистрация · открыто"
     assert "Формат: Classic Clash Squad" in embed.description
     assert "Регистрация: 2/8" in embed.description
     assert "Alpha" in embed.description and "Beta" in embed.description
@@ -96,9 +96,9 @@ async def test_classic_qualifier_card_shows_only_real_kd():
 
     embed = await embeds_mod.build_qualifiers_embed(t, _guild())
 
-    assert embed.title == "CLASSIC CLASH SQUAD — Отбор"
+    assert embed.title == "битва отрядов · отбор"
     assert "**Alpha** vs **Beta**" in embed.description
-    assert "K/D" in embed.description
+    assert "Alpha:" in embed.description and "Beta:" in embed.description
     assert "7/4" in embed.description and "1/8" in embed.description
     for forbidden in ("DMG", "Damage", "Assists", "ADR", "7:5"):
         assert forbidden not in embed.description
@@ -127,7 +127,7 @@ async def test_classic_final_card_is_historical_and_compact():
 
     embed = await embeds_mod.build_winner_embed(t, _guild())
 
-    assert embed.title == "CLASSIC CLASH SQUAD — Победитель"
+    assert embed.title == "битва отрядов · победитель"
     assert "**Alpha**" in embed.description
     assert "**Капитан:** CapA" in embed.description
     assert "Best K/D" in embed.description
@@ -149,7 +149,7 @@ def test_br_public_card_uses_competitive_tokens_and_real_counter():
 
     embed = br_view.public_embed(t)
 
-    assert "BATTLE ROYALE CUP — Solo · Индивидуально · Регистрация" in embed.title
+    assert "battle royale · Solo · Индивидуально · регистрация" in embed.title
     assert "Участие:" in embed.description
     assert embed.color.value == 0xB9A2DB
 
@@ -182,3 +182,62 @@ def test_ultimatum_main_card_covers_lifecycle_and_completed_table():
     assert "**Чемпион:** Champion" in joined
     assert "7:0" in joined and "5:2" in joined
     assert "1 место" in joined and "2 место" in joined
+
+
+@pytest.mark.asyncio
+async def test_classic_semifinal_mixed_confirmed_and_pending():
+    """Подтверждённый полуфинал не «теряется» из-за pending-соседа;
+    pending-победитель помечен отдельно от подтверждённого."""
+    t = _classic()
+    t.phase = TournamentPhase.SEMIFINALS
+    t.size = TournamentSize.SIXTEEN
+    t.formation_mode = FormationMode.DRAFT
+    t.teams = [
+        {"captain": f"C{i}", "circle1": f"C{i}", "circle2": f"{i}a",
+         "circle3": f"{i}b", "circle4": f"{i}c"}
+        for i in range(4)
+    ]
+    t.team_names = {0: "A", 1: "B", 2: "C", 3: "D"}
+    t.semifinal_matches = [(0, 1), (2, 3)]
+    t.semifinal_winners = [0, None]
+    t.semifinal_pending_winners = [None, 3]
+
+    embed = await embeds_mod.build_semifinals_embed(t, _guild())
+    desc = embed.description
+
+    assert embed.title == "битва отрядов · полуфинал"
+    # Матч 1 подтверждён — победитель показан.
+    assert "Завершён" in desc
+    # Матч 2 — pending подтверждения, а не «Ожидается».
+    assert "Подтверждение" in desc
+    assert "ожидает подтверждения" in desc
+
+
+@pytest.mark.asyncio
+async def test_classic_32_player_card_fits_discord_limits():
+    """Максимальный размер: embed не превышает лимиты Discord."""
+    t = _classic()
+    t.phase = TournamentPhase.QUALIFIERS
+    t.size = TournamentSize.THIRTY_TWO
+    t.formation_mode = FormationMode.DRAFT
+    t.teams = [
+        {"captain": f"C{i}", "circle1": f"C{i}", "circle2": f"{i}a",
+         "circle3": f"{i}b", "circle4": f"{i}c"}
+        for i in range(8)
+    ]
+    t.team_names = {i: f"Team{i}" for i in range(8)}
+    t.qualifier_matches = [(0, 1), (2, 3), (4, 5), (6, 7)]
+    t.qualifier_winners = [0, None, 2, None]
+    t.temp_match_stats = {
+        f"{t.id}_qualifier_{i}": {
+            f"C{a}": {"kills": i + 1, "deaths": 2},
+            f"{a}a": {"kills": 1, "deaths": i + 3},
+            f"C{b}": {"kills": 4, "deaths": 4},
+            f"{b}a": {"kills": 2, "deaths": 5},
+        }
+        for i, (a, b) in enumerate(t.qualifier_matches)
+    }
+
+    embed = await embeds_mod.build_qualifiers_embed(t, _guild())
+    assert len(embed.description or "") <= 4096
+    assert embed.title == "битва отрядов · отбор"

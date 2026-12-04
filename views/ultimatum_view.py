@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from typing import Optional
@@ -214,8 +215,136 @@ def build_registration_view(
     return view
 
 
+async def _reconcile_main_repair(bot, channel, t: UltTournament) -> str:
+    """Разрешить persisted repair_state через reconciliation.
+
+    "committed" | "released" | "busy" | "ambiguous".
+    """
+    from services import message_repair as mrep
+
+    rep = await ultimatum_store.get_main_repair(t.id)
+    if not rep:
+        return "released"
+    if mrep.claim_is_fresh(rep):
+        return "busy"
+    token = rep.get("token")
+    known_id = rep.get("known_message_id")
+    if known_id:
+        try:
+            await channel.fetch_message(int(known_id))
+        except discord.NotFound:
+            await ultimatum_store.release_main_repair(t.id, token)
+            return "released"
+        except discord.HTTPException:
+            return "ambiguous"
+        ok = await ultimatum_store.commit_main_repair(
+            t.id, token, int(known_id))
+        return "committed"  # ok=False — binding уже ушёл дальше
+    status, msg = await mrep.find_replacement_message(
+        channel,
+        after_id=int(rep.get("expected_message_id") or 0),
+        expected_hash=str(rep.get("payload_sig") or ""),
+        bot_user=bot.user,
+        exclude_ids={int(t.message_id or 0)},
+    )
+    if status == "found" and msg is not None:
+        await ultimatum_store.commit_main_repair(t.id, token, msg.id)
+        return "committed"
+    if status == "absent":
+        await ultimatum_store.release_main_repair(t.id, token)
+        return "released"
+    return "ambiguous"
+
+
+async def _repair_main_card_ult(
+    bot, channel, t: UltTournament, view: DesignView,
+) -> bool:
+    """Замена основной карточки Ultimatum по repair-протоколу.
+
+    Intent резервируется в PG ДО send; исход send фиксируется;
+    неизвестная доставка — только reconciliation. Финальный
+    результат остаётся в исходном main message.
+    """
+    import time
+    import uuid
+    from services import message_repair as mrep
+
+    # Существующий intent?
+    rep = await ultimatum_store.get_main_repair(t.id)
+    if rep:
+        if mrep.claim_is_fresh(rep):
+            return False
+        outcome = await _reconcile_main_repair(bot, channel, t)
+        if outcome == "committed":
+            fresh = await ultimatum_store.get_tournament(t.id)
+            if fresh:
+                t.message_id = fresh.message_id
+                t.repair_state = fresh.repair_state
+            return True
+        if outcome in ("busy", "ambiguous"):
+            return False
+        # "released" — продолжаем новый claim.
+
+    expected = int(t.message_id or 0)
+    token = uuid.uuid4().hex
+    attempts = int((rep or {}).get("attempts", 0)) + 1 if rep else 1
+    try:
+        claimed = await ultimatum_store.begin_main_repair(
+            t.id,
+            expected_message_id=expected,
+            payload_sig=mrep.dump_hash(mrep.payload_text_dump(view)),
+            token=token,
+            claimed_at=time.time(),
+            attempts=attempts,
+        )
+    except Exception as exc:
+        logger.warning("ult repair claim failed %s: %s", t.id, exc)
+        return False
+    if not claimed:
+        return False
+
+    try:
+        new_msg = await channel.send(view=view)
+    except discord.HTTPException as exc:
+        status = getattr(getattr(exc, "response", None), "status", None)
+        if status is not None and 400 <= status < 500:
+            await ultimatum_store.release_main_repair(t.id, token)
+        else:
+            await ultimatum_store.mark_main_repair_unknown(t.id, token)
+        logger.warning("ult repair send failed %s: %s", t.id, exc)
+        return False
+    except (asyncio.TimeoutError, ConnectionError) as exc:
+        await ultimatum_store.mark_main_repair_unknown(t.id, token)
+        logger.warning("ult repair send unknown %s: %s", t.id, exc)
+        return False
+
+    try:
+        ok = await ultimatum_store.commit_main_repair(
+            t.id, token, new_msg.id)
+    except Exception as exc:
+        logger.warning("ult repair commit failed %s: %s", t.id, exc)
+        try:
+            await ultimatum_store.mark_main_repair_unknown(
+                t.id, token, known_message_id=new_msg.id)
+        except Exception:
+            pass
+        return False
+    if not ok:
+        # CAS проигран — настоящий orphan, удаляем best-effort.
+        try:
+            await new_msg.delete()
+        except Exception as exc:
+            logger.warning(
+                "ult repair orphan delete failed %s: %s",
+                new_msg.id, exc)
+        return False
+    t.message_id = new_msg.id
+    t.repair_state = None
+    return True
+
+
 async def refresh_registration(bot, tournament: UltTournament) -> None:
-    """Обновить карточку регистрации в канале."""
+    """Обновить основную карточку турнира (весь жизненный цикл)."""
     if not tournament.message_id or not tournament.channel_id:
         return
     try:
@@ -228,35 +357,31 @@ async def refresh_registration(bot, tournament: UltTournament) -> None:
         ctx = await load_context(tournament.id)
         if ctx is None:
             return
-        _, ent_map, matches, entrants, invites = ctx
+        # P0.1/P0.3: authoritative state из PG — не stale snapshot.
+        t, ent_map, matches, entrants, invites = ctx
         view = build_registration_view(
-            tournament, entrants, invites, matches=matches, ent_map=ent_map,
+            t, entrants, invites, matches=matches, ent_map=ent_map,
         )
+        confirmed_missing = False
         try:
-            msg = await channel.fetch_message(tournament.message_id)
+            msg = await channel.fetch_message(t.message_id)
         except discord.NotFound:
             msg = None
+            confirmed_missing = True
         if msg is not None:
-            await msg.edit(view=view)
-            return
-        # Основная карточка удалена: восстанавливаем только после
-        # подтверждённого NotFound и под CAS, чтобы параллельный
-        # refresh не оставил дубликат.
-        old_id = tournament.message_id
-        new_msg = await channel.send(view=view)
-        claimed = await ultimatum_store.claim_main_message(
-            tournament.id, new_msg.id, old_id,
-        )
-        if not claimed:
             try:
-                await new_msg.delete()
-            except Exception:
-                pass
-            fresh = await ultimatum_store.get_tournament(tournament.id)
-            if fresh:
-                tournament.message_id = fresh.message_id
+                await msg.edit(view=view)
+            except discord.NotFound:
+                confirmed_missing = True
+            else:
+                return
+        if not confirmed_missing:
             return
-        tournament.message_id = new_msg.id
+        # Подтверждённый NotFound. Отменённый турнир не воскрешаем;
+        # завершённый — финальная карточка остаётся исторической.
+        if t.status == "CANCELLED":
+            return
+        await _repair_main_card_ult(bot, channel, t, view)
     except Exception as e:
         logger.warning("refresh_registration %s: %s", tournament.id, e)
 

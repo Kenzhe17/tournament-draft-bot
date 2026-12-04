@@ -93,6 +93,60 @@ def _match_kd_line(tournament: Tournament, match_id: str) -> str:
     return " · K/D " + ", ".join(parts) if parts else ""
 
 
+def _team_roster_members(team: dict) -> list[str]:
+    return [
+        team.get(f"circle{c}") for c in range(1, 5)
+        if team.get(f"circle{c}")
+    ]
+
+
+def _match_kd_block(
+    tournament: Tournament,
+    match_id: str,
+    team_a: dict,
+    team_b: dict,
+    name_a: str,
+    name_b: str,
+) -> str:
+    """K/D матча, сгруппированный по командам (компактно для 4×4/32).
+
+    Только реальные kills/deaths из temp_match_stats. Детальная
+    статистика остаётся в существующей приватной навигации.
+    """
+    stats = tournament.temp_match_stats.get(match_id) or {}
+    if not stats:
+        return ""
+    members_a = set(_team_roster_members(team_a))
+    members_b = set(_team_roster_members(team_b))
+
+    def _line(label: str, members: set[str]) -> str:
+        parts = []
+        for name in sorted(members):
+            stat = stats.get(name)
+            if isinstance(stat, dict):
+                parts.append(
+                    f"{name} {_kd_text(stat.get('kills', 0), stat.get('deaths', 0))}"
+                )
+        return f"{label}: " + " · ".join(parts) if parts else ""
+
+    line_a = _line(name_a, members_a)
+    line_b = _line(name_b, members_b)
+    # Статистика вне ростеров команд — отдельной строкой, не теряем.
+    rest = sorted(set(stats) - members_a - members_b)
+    rest_parts = []
+    for name in rest:
+        stat = stats.get(name) or {}
+        rest_parts.append(
+            f"{name} {_kd_text(stat.get('kills', 0), stat.get('deaths', 0))}"
+        )
+    if rest_parts:
+        rest_line = "Прочие: " + " · ".join(rest_parts)
+    else:
+        rest_line = ""
+    lines = [x for x in (line_a, line_b, rest_line) if x]
+    return "\n  " + "\n  ".join(lines) if lines else ""
+
+
 def _winner_mark(name: str) -> str:
     return f" {rz_em('check')} **{name}**"
 
@@ -810,7 +864,7 @@ async def build_setup_embed(
         )
 
     embed = discord.Embed(
-        title=f"CLASSIC CLASH SQUAD — {tournament.size.value} · {status_text}",
+        title=f"битва отрядов · регистрация · {status_text.lower()}",
         description=description,
         color=get_phase_color(getattr(tournament, "phase", None))
     )
@@ -897,7 +951,7 @@ async def build_draft_embed(
     )
 
     embed = discord.Embed(
-        title="CLASSIC CLASH SQUAD — Драфт",
+        title="битва отрядов · драфт",
         description=description,
         color=get_phase_color(tournament.phase)
     )
@@ -952,26 +1006,23 @@ async def build_qualifiers_embed(
         # Get room info
         # Not added to description anymore - will be added as embed fields later
 
-        # Check if winner is set (only show confirmed winners, not pending)
+        # Подтверждённый победитель этого конкретного матча —
+        # независимо от того, завершена ли вся фаза.
         winner_info = ""
+        match_state = "Ожидается"
         if i < len(tournament.qualifier_winners) and tournament.qualifier_winners[i] is not None:
-            # Only show if confirmed (not pending for next phase)
-            # Check if this match is already completed (moved to next phase)
-            is_completed = False
-            if tournament.phase.value in ["semifinals", "final", "complete"]:
-                # If we're past qualifiers, show confirmed winners
-                is_completed = True
+            winner_idx = tournament.qualifier_winners[i]
+            winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
+            winner_info = f"\n  {_winner_mark(winner_name)}"
+            match_state = "Завершён"
 
-            if is_completed:
-                winner_idx = tournament.qualifier_winners[i]
-                # Use team_names to get the custom team name
-                winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
-                winner_info = f"\n  {_winner_mark(winner_name)}"
-
-        kd_line = _match_kd_line(tournament, f"{tournament.id}_qualifier_{i}")
+        kd_block = _match_kd_block(
+            tournament, f"{tournament.id}_qualifier_{i}",
+            team_a_data, team_b_data, name_a, name_b,
+        )
         matches_section.append(
             f" **Отбор #{i + 1}:** **{name_a}** vs **{name_b}** "
-            f"`{'Завершён' if winner_info else 'Ожидается'}`{winner_info}{kd_line}"
+            f"`{match_state}`{winner_info}{kd_block}"
             f"{_room_status_suffix(tournament, 'qualifier', i)}"
         )
 
@@ -989,7 +1040,7 @@ async def build_qualifiers_embed(
     )
 
     embed = discord.Embed(
-        title="CLASSIC CLASH SQUAD — Отбор",
+        title="битва отрядов · отбор",
         description=description,
         color=get_phase_color(tournament.phase)
     )
@@ -1057,24 +1108,30 @@ async def build_semifinals_embed(
         # Get room info
         # Not added to description anymore - will be added as embed fields later
 
-        # Check if winner is set (only show confirmed winners, not pending)
+        # Статус конкретного матча: подтверждённый победитель,
+        # pending-подтверждение или ожидание — независимо от
+        # состояния соседних матчей фазы.
         winner_info = ""
+        match_state = "Ожидается"
+        pend = getattr(tournament, "semifinal_pending_winners", [])
         if i < len(tournament.semifinal_winners) and tournament.semifinal_winners[i] is not None:
-            # Only show if confirmed (moved to final or complete)
-            is_completed = False
-            if tournament.phase.value in ["final", "complete"]:
-                is_completed = True
+            winner_idx = tournament.semifinal_winners[i]
+            winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
+            winner_info = f"\n  {_winner_mark(winner_name)}"
+            match_state = "Завершён"
+        elif i < len(pend) and pend[i] is not None:
+            pend_idx = pend[i]
+            pend_name = tournament.team_names.get(pend_idx, f"Team {pend_idx + 1}")
+            winner_info = f"\n  ⏳ {pend_name} — ожидает подтверждения"
+            match_state = "Подтверждение"
 
-            if is_completed:
-                winner_idx = tournament.semifinal_winners[i]
-                # Use team_names to get the custom team name
-                winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
-                winner_info = f"\n  {_winner_mark(winner_name)}"
-
-        kd_line = _match_kd_line(tournament, f"{tournament.id}_semifinal_{i}")
+        kd_block = _match_kd_block(
+            tournament, f"{tournament.id}_semifinal_{i}",
+            team_a_data, team_b_data, name_a, name_b,
+        )
         matches_section.append(
             f" **Полуфинал #{i + 1}:** **{name_a}** vs **{name_b}** "
-            f"`{'Завершён' if winner_info else 'Ожидается'}`{winner_info}{kd_line}"
+            f"`{match_state}`{winner_info}{kd_block}"
             f"{_room_status_suffix(tournament, 'semifinal', i)}"
         )
 
@@ -1092,7 +1149,7 @@ async def build_semifinals_embed(
     )
 
     embed = discord.Embed(
-        title="CLASSIC CLASH SQUAD — Полуфинал",
+        title="битва отрядов · полуфинал",
         description=description,
         color=get_phase_color(tournament.phase)
     )
@@ -1163,13 +1220,16 @@ async def build_final_embed(
 
     # Check if winner is set (only show confirmed winner when tournament is complete)
     winner_info = ""
+    match_state = "Ожидается"
     if tournament.winner_team_index is not None and tournament.phase.value == "complete":
         winner_idx = tournament.winner_team_index
         # Use team_names to get the custom team name
         winner_name = tournament.team_names.get(winner_idx, f"Team {winner_idx + 1}")
         winner_info = f"\n  {_winner_mark(winner_name)}"
+        match_state = "Завершён"
     elif getattr(tournament, "final_pending_winner", None) is not None:
         winner_info = "\n  ⏳ Победитель ожидает подтверждения"
+        match_state = "Подтверждение"
 
     # Build footer
     footer = ""
@@ -1178,17 +1238,20 @@ async def build_final_embed(
     elif tournament.betting_phase == "final":
         footer = "СТАВКИ ЗАКРЫТЫ"
 
-    kd_line = _match_kd_line(tournament, f"{tournament.id}_final_0")
+    kd_block = _match_kd_block(
+        tournament, f"{tournament.id}_final_0",
+        team_a_data, team_b_data, name_a, name_b,
+    )
     description = (
         f" **Организатор:** {organizer_mention}\n\n"
         f" **Финал:** **{name_a}** vs **{name_b}** "
-        f"`{'Завершён' if winner_info else 'Ожидается'}`{winner_info}{kd_line}"
+        f"`{match_state}`{winner_info}{kd_block}"
         f"{_room_status_suffix(tournament, 'final', 0)}\n\n"
         f" **Участники команд:**\n"
     )
 
     embed = discord.Embed(
-        title="CLASSIC CLASH SQUAD — Финал",
+        title="битва отрядов · финал",
         description=description,
         color=get_phase_color(tournament.phase)
     )
@@ -1235,7 +1298,7 @@ async def build_winner_embed(
     idx = tournament.winner_team_index
     if idx is None:
         return discord.Embed(
-            title="CLASSIC CLASH SQUAD — Победитель",
+            title="битва отрядов · победитель",
             description="Победитель не определён",
             color=discord.Color(design_colors.CHAMPAGNE)
         )
@@ -1406,7 +1469,7 @@ async def build_winner_embed(
     )
 
     embed = discord.Embed(
-        title="CLASSIC CLASH SQUAD — Победитель",
+        title="битва отрядов · победитель",
         description=description,
         color=discord.Color(design_colors.CHAMPAGNE)
     )

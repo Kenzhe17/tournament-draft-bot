@@ -400,7 +400,7 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
         lines = registration_list_lines(tournament)
         body = "\n".join(lines) if lines else " *"
         return discord.Embed(
-            title=f"BATTLE ROYALE CUP — {title_fmt} · Регистрация",
+            title=f"battle royale · {title_fmt} · регистрация",
             description=(
                 f"**Статус:** Регистрация открыта\n"
                 f"**Карт:** {tournament.map_count}\n"
@@ -413,7 +413,7 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
     if phase == BRTournamentPhase.DRAFT:
         body = "\n".join(slots_public_lines(tournament)) or " *"
         return discord.Embed(
-            title=f"BATTLE ROYALE CUP — {title_fmt} · Составы",
+            title=f"battle royale · {title_fmt} · составы",
             description=(
                 f"**Организатор:** <@{tournament.organizer_id}>\n"
                 f"**Статус:** Составы определены\n"
@@ -434,7 +434,7 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
         sched = "\n".join(schedule_status_lines(tournament))
         roster = "\n".join(slots_public_lines(tournament)) or " *"
         return discord.Embed(
-            title=f"BATTLE ROYALE CUP — {title_fmt} · Турнир идёт",
+            title=f"battle royale · {title_fmt} · турнир идёт",
             description=(
                 f"**Статус:** Турнир идёт\n"
                 f"**Карт с результатами:** {filled_maps}/{tournament.map_count}\n\n"
@@ -450,13 +450,13 @@ def public_embed(tournament: "BRTournament") -> discord.Embed:
     if phase == BRTournamentPhase.CANCELLED:
         reason = f"\nПричина: {tournament.cancel_reason}" if tournament.cancel_reason else ""
         return discord.Embed(
-            title=f"BATTLE ROYALE CUP — {title_fmt} · Отменён",
+            title=f"battle royale · {title_fmt} · отменён",
             description=f"Турнир отменён.{reason}",
             color=discord.Color(design_colors.ROSE),
         )
 
     return discord.Embed(
-        title="BATTLE ROYALE CUP — Завершён",
+        title="battle royale · завершён",
         description="Турнир завершён.",
         color=discord.Color(design_colors.MIST),
     )
@@ -467,7 +467,7 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
     results = tournament.calculate_final_results()
     if not results:
         return discord.Embed(
-            title="BATTLE ROYALE CUP — Итоги",
+            title="battle royale · итоги",
             description="Нет данных.",
             color=discord.Color(design_colors.MIST),
         )
@@ -497,7 +497,7 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
         if len(desc) > 3900:
             desc = desc[:3900] + "\n…"
         return discord.Embed(
-            title="BATTLE ROYALE CUP — Итоги",
+            title="battle royale · итоги",
             description=desc + "\n\nНажмите ▶, чтобы посмотреть результаты по картам.",
             color=discord.Color(design_colors.CHAMPAGNE),
         )
@@ -526,7 +526,7 @@ def final_embed(tournament: "BRTournament", page: int | None = None) -> discord.
     if len(body) > 3800:
         body = body[:3800] + "\n…"
     return discord.Embed(
-        title="BATTLE ROYALE CUP — По картам",
+        title="battle royale · по картам",
         description=(
             f"**Карта {map_idx + 1} из {tournament.map_count} · {map_ru}**\n\n{body}"
         ),

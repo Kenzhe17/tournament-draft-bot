@@ -60,7 +60,8 @@
 
 ### Classic (`utils/embeds.py`)
 
-- Заголовки единообразны: `CLASSIC CLASH SQUAD — <этап>`.
+- Заголовки единообразны и компактны: `битва отрядов · <фаза>`
+  (регистрация/драфт/отбор/полуфинал/финал/победитель).
 - Цвета фаз — токены дизайн-системы (`design_colors.MIST/SIGNATURE/
   CHAMPAGNE`) вместо `dark_purple/gold` и т.п.
 - Setup: добавлены «Формат: Classic Clash Squad» и фактический
@@ -80,7 +81,7 @@
 ### Battle Royale (`views/br_view.py`)
 
 - `public_embed()` — та же единая карточка на весь жизненный цикл;
-  заголовки `BATTLE ROYALE CUP — <формат> · <фаза>`, цвета —
+  заголовки `battle royale · <формат> · <фаза>`, цвета —
   SIGNATURE/MIST/ROSE/CHAMPAGNE.
 - Шапка registration/play/playing: `**Статус:**`, `**Карт:**`,
   `**Участие:**` (фактический `registration_counter()`), секции
@@ -146,27 +147,18 @@ fallback — существующие исключения, не расширя�
 подтверждения результатов (`processed_elo_matches`,
 `earnings_awarded`, bet settlements) — не трогались.
 
-### Confirmed-NotFound repair (`bot.py`)
+### Confirmed-NotFound repair (`bot.py`) — см. §11.2
 
-- `fetch_message` → `discord.NotFound` ИЛИ `message.edit` →
-  `discord.NotFound` = подтверждённое удаление → `_repair_main_card()`:
-  `channel.send(view=payload)` → `store.set` с новым `message_id` →
-  инвалидация/перезапись `_EDIT_CACHE` по новому ключу.
-- Перед edit делается fresh-store re-check: если параллельный repair
-  уже переписал `message_id`, локальный объект подтягивает актуальную
-  привязку — второй дубликат не создаётся.
-- `Timeout`/`HTTPException`(5xx)/`Forbidden` → `return False`,
-  **без** `channel.send` — неоднозначная доставка не порождает
-  дубликатов.
-- Если `store.set` после send падает — отправленное сообщение
-  удаляется, привязка не меняется.
-- Ultimatum: тот же контракт через `claim_main_message` CAS — при
-  гонке двух repair проигравший удаляет свой send.
+Актуальный протокол: repair-intent claim в store ДО Discord send,
+CAS binding confirmation, reconciliation для unknown delivery.
+Timeout/5xx/Forbidden → `False` без новых сообщений; подтверждённый
+404 (fetch или edit) → `_repair_main_card()`.
 
 Доказательство в тестах: `tests/test_update_dedup.py` —
-`test_fetch_notfound_repairs_binding` (404→send+persist),
-`test_ambiguous_fetch_failure_creates_no_duplicate` (500→no send),
-`test_notfound_invalidates_cache` (edit-404→repair+rebinding).
+`test_fetch_notfound_repairs_binding`,
+`test_ambiguous_fetch_failure_creates_no_duplicate`,
+`test_notfound_invalidates_cache`, `TestRepairProtocol`
+(timeout→unknown, CAS-loss→orphan delete, fresh-claim→no send).
 
 ---
 
@@ -194,9 +186,10 @@ Classic, финал (фрагмент):
 
 ```
 Было:   🏆 ТУРНИРНАЯ СЕТКА — ФИНАЛ   |   «Победитель: Team 1»
-Стало:  CLASSIC CLASH SQUAD — Финал
+Стало:  битва отрядов · финал
         Финал: Alpha vs Beta `Завершён` ✓ Alpha
-        K/D CapA 9/3, A2 4/5, …
+        Alpha: CapA 9/3 · A2 4/5
+        Beta: CapB 2/7 · B2 6/4
 ```
 
 BR, регистрация:
@@ -204,7 +197,7 @@ BR, регистрация:
 ```
 Было:   🏆 BATTLE ROYALE CUP | Solo · Индивидуально | Регистрация
         🏆 Статус: Регистрация открыта ・ Карт: 3 ・ Счётчик: 20/48
-Стало:  BATTLE ROYALE CUP — Solo · Индивидуально · Регистрация
+Стало:  battle royale · Solo · Индивидуально · регистрация
         Статус: Регистрация открыта
         Карт: 3
         Участие: Участников: 20/48
@@ -245,10 +238,19 @@ Ultimatum редактирует основную карточку вместо 
 
 ## 7. Shared-file patches (для SESSION 08)
 
-- `bot.py` — repair-путь в `update_tournament_message` (fresh-store
-  re-check + `_repair_main_card`); удалён неиспользуемый
-  `_clear_stale_message_id`. Пересечений с SESSION 08 (finance P0)
-  нет — файл общий, правки локальны в update-функции.
+- `bot.py` — authoritative re-read + tournament-level lock +
+  intent-first `_repair_main_card`/`_reconcile_repair` в
+  `update_tournament_message`. Пересечений с SESSION 08 (finance
+  P0) нет — правки локальны в update-функции.
+- `services/message_repair.py` (новый) — общий repair-intent
+  протокол (claim freshness, payload dump/hash, history-scan).
+  Скоординировано с контрактами Wave II binding; второй
+  publication framework не создавался.
+- `storage/json_store.py`, `models/tournament.py` — persisted
+  `card_repair` state + CAS-методы (`begin/commit/release/
+  mark_unknown`), сериализация в `to_dict`/`from_dict`.
+- `ultimatum/__init__.py`, `ultimatum/store.py` — колонка
+  `repair_state` (IF NOT EXISTS, gate OFF) + CAS-методы.
 - `utils/embeds.py` — presentation-only + 2 defensive getattr для
   тестовых double.
 - `views/br_view.py` — presentation-only (`public_embed`,
@@ -300,9 +302,9 @@ emoji fallback/migration gate — существующие тесты, не тр
   `message_id` сохраняется старым и repair повторяется на каждом
   апдейте — rate ограничен частотой апдейтов; осознанно: не
   обнуляем привязку, чтобы recovery оставался возможным.
-- `_match_kd_line` в bracket-эмбедах показывает K/D всех игроков
-  матча (до 8 имён) — может быть длинным на 4×4; оставлено как
-  «где уместно», легко ограничить при необходимости.
+- `_match_kd_block` группирует K/D по командам (строка на команду);
+  длинные имена игроков всё ещё могут сделать строку широкой —
+  детальная статистика остаётся в приватной навигации.
 - Dead-code вычисления `best_avg/best_kills/max_payout` в
   `build_winner_embed` оставлены (не выводятся) — удаление возможно
   отдельным cleanup.
@@ -314,3 +316,94 @@ emoji fallback/migration gate — существующие тесты, не тр
 - Ветка запушена, Draft PR — против `integration/social-experience5`.
 - Merge/deploy/PG writes/live Discord — НЕ выполнялись.
 - Migration gate остаётся OFF.
+
+---
+
+## 11. Hardening addendum (post-91c3a52d)
+
+### P0.1 — Authoritative tournament state (`bot.py`)
+
+- `update_tournament_message` делает authoritative re-read
+  `storage.json_store.store.get(guild, channel)` ДО рендера и
+  повторно внутри tournament-level lock (`guild:channel:tournament_id`,
+  не зависит от `message_id`).
+- `store.get → None` (турнир удалён/отменён) → `return False`,
+  восстановление не выполняется. Другой `id` в канале → пропуск
+  (`return True`), запоздалый edit не откатывает новый турнир.
+- Объект заменяется на authoritative (`tournament = fresh`) —
+  рендерится актуальная фаза, а не stale snapshot; при смене
+  `message_id` repair'ом `_EDIT_CACHE` инвалидируется.
+
+### P0.2 — Repair intent/claim protocol (`services/message_repair.py`,
+`storage/json_store.py`, `models/tournament.py`)
+
+- `Tournament.card_repair` — persisted repair-state (to_dict/
+  from_dict), методы store: `get_card_repair`, `begin_card_repair`
+  (CAS-claim до send), `commit_card_repair` (CAS binding
+  `expected_message_id → new`), `release_card_repair`,
+  `mark_card_repair_unknown`.
+- Порядок: confirmed NotFound → существующий intent?
+  (`claim_is_fresh` → busy → False) → `_reconcile_repair`
+  (known orphan fetch / history-scan по payload hash) →
+  `begin_card_repair` ДО `channel.send` → send →
+  `commit_card_repair` CAS.
+- Send timeout/5xx → `mark_card_repair_unknown`, без retry;
+  4xx → `release_card_repair`. Commit-исключение → unknown с
+  `known_message_id` (replacement НЕ удаляется — binding мог
+  закоммититься). CAS проигран → настоящий orphan удаляется
+  best-effort, binding не перезаписывается.
+- Reconciliation никогда не делает blind retry; unknown delivery
+  разрешается через `find_replacement_message` (text dump + hash).
+
+### P0.3 — Ultimatum repair (`views/ultimatum_view.py`,
+`ultimatum/store.py`, `ultimatum/__init__.py`)
+
+- `refresh_registration` переписан на тот же протокол: repair
+  ownership резервируется в `ult2_tournaments.repair_state`
+  (новая колонка, CREATE TABLE IF NOT EXISTS — gate OFF, без
+  ALTER) ДО `channel.send`; `claim_main_message`/commit CAS,
+  stale-object re-read, duplicate delete только при доказанном
+  проигрыше claim. Финал остаётся в исходной карточке —
+  дополнительных публичных сообщений нет.
+
+### P1 — Match status + compact UI
+
+- Per-match состояние: подтверждённый победитель матча показывается
+  независимо от соседних матчей фазы (убран `is_completed`-гейт по
+  фазе). `Завершён` / `Подтверждение` (⏳ pending) / `Ожидается` —
+  различимы в qualifiers/semifinals/final.
+- K/D теперь team-grouped (`_match_kd_block`): `Alpha: CapA 9/3 ·
+  A2 4/5` построчно по командам вместо одной строки из 8 имён;
+  статистика вне ростеров не теряется («Прочие:»).
+- Заголовки — компактные lowercase: `битва отрядов · регистрация ·
+  открыто`, `· драфт`, `· отбор`, `· полуфинал`, `· финал`,
+  `· победитель`; BR: `battle royale · <формат> · <фаза>`.
+- 32-player: qualifier-embed проверен на ≤4096 (тест).
+
+### Draft Logic Freeze — gate
+
+`tests/test_draft_freeze.py`: полный детерминированный драфт для
+8/16/32 — последовательность (circle, captain_pos) сверяется с
+PICK_ORDERS-эталоном, составы captain+3 пика без потерь. Драфт-код
+не изменялся — тест является regression-страховкой.
+
+### Новые/обновлённые тесты
+
+- `test_update_dedup.py`: fake `storage.json_store.store` (get/
+  repair-протокол), +3 теста — send-timeout→unknown без retry,
+  CAS-loss→orphan delete, fresh-claim→no send.
+- `test_phase2.py`: stub `js.store` для authoritative re-read.
+- `test_competitive_ui.py`: +2 теста (mixed semifinal states,
+  32-player limit), обновлены title-assertions.
+- `test_draft_freeze.py` (новый): 8/16/32 parity.
+
+Полный прогон — см. статус CI/локальный результат в §12.
+
+## 12. Финальный статус hardening
+
+- Локальный полный прогон `pytest tests -q`: **2775 passed,
+  7 skipped, 0 failed** (~13.7 мин, включая embedded-PG).
+- Новые тесты: `test_draft_freeze.py` (3 параметра 8/16/32),
+  `TestRepairProtocol` (3), semifinal-mixed + 32-player render.
+- Обновлены assertions: `test_phase2.py`, `test_update_dedup.py`,
+  `test_competitive_ui.py`, `test_br_publish.py` (lowercase titles).
