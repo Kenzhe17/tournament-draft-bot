@@ -127,7 +127,9 @@ def _all(elem: Any, name: str) -> list[Any]:
 
 
 def _text(elem: Any) -> str:
-    return _siq._text_of(elem)
+    # ``_first`` может вернуть None (элемент без <name>) — missing
+    # name это "", а не crash всего импорта (corpus: 8 паков).
+    return _siq._text_of(elem) if elem is not None else ""
 
 
 def _attr(elem: Any, name: str, default: str = "") -> str:
@@ -876,7 +878,12 @@ class _Importer:
             return key, C.R_ASSET_NOT_READY
         arc = hit.archive_path.replace("\\", "/")
         ext = Path(arc).suffix.lower()
-        if ext not in _siq._ALLOWED_MEDIA_EXT:
+        # Пустое расширение допустимо: SIQ4-пакеты хранят media без
+        # суффикса (Images/Карт_1). Тип всё равно верифицируется по
+        # содержимому дальше — _is_valid_image для image, ffprobe
+        # для audio/video (fail-closed). Непустой запрещённый ext
+        # по-прежнему отклоняется.
+        if ext and ext not in _siq._ALLOWED_MEDIA_EXT:
             self.assets.append(C.AssetManifestEntry(
                 key=key, kind=req.item_kind, source_ref=req.ref,
                 archive_path=arc, status=C.AssetStatus.REJECTED,
@@ -1481,6 +1488,14 @@ def _import_body(imp: _Importer,
         qtype = qtype_raw.lower()
 
         right, wrong = _parse_answers(qelem)
+        if not right and version_is5:
+            # SIQ5-вариант: <right><answer/></right> пуст, но param
+            # name="answer" type=content несёт канонический текст
+            # ответа (тот же, что показывается на reveal). Его
+            # текстовые items становятся aliases; медиа-ответы
+            # не типизируемы и остаются empty_answer.
+            right = [s.value.strip() for s in a_specs
+                     if s.kind == C.ItemKind.TEXT and s.value.strip()]
         auth_l, src_l, comments, showman = _info_entries(
             qelem, ancestors(qelem), g_authors, g_sources)
 

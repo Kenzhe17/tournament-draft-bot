@@ -990,3 +990,58 @@ def test_missing_answer_canonical_code():
     q = list(res.package.iter_questions())[0]
     assert q.status == "excluded"
     assert q.exclude_reason == "empty_answer"
+
+
+def test_missing_name_element_no_crash():
+    """Regression: <round>/<theme> без name-атрибута и без <name>-
+    ребёнка не должны падать с AttributeError (corpus fp_* packs)."""
+    xml = """<?xml version="1.0"?>
+<package version="5" name="P"><rounds><round type="standart">
+<themes><theme><questions>
+<question price="100"><params>
+<param name="question" type="content"><item type="text">Q?</item></param>
+<param name="answer" type="content"><item type="text">A</item></param>
+</params><right><answer>A</answer></right></question>
+</questions></theme></themes></round></rounds></package>"""
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    assert len(list(res.package.iter_questions())) == 1
+
+
+def test_v5_empty_right_answer_param_becomes_alias():
+    """SIQ5-вариант: пустой <right>, но param answer content несёт
+    канонический текст — он становится alias (corpus sib_* packs)."""
+    xml = _v5_answer_xml(
+        '<param name="question" type="content">'
+        '<item type="text">Что это?</item></param>'
+        '<param name="answer" type="content">'
+        '<item type="text">Standoff 2</item></param>',
+        right="<answer />")
+    res = import_siq_v2(_zip_bytes({"content.xml": xml}))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    assert "Standoff 2" in q.answer.aliases
+
+
+def test_extensionless_and_jpe_media_accepted():
+    """Regression: media без расширения и .jpe/.jfif принимаются —
+    тип верифицируется по содержимому (corpus fp_10508/fp_12846)."""
+    xml = """<?xml version="1.0"?>
+<package version="5" name="P"><rounds><round name="R" type="standart">
+<themes><theme name="T"><questions>
+<question price="100"><params>
+<param name="question" type="content">
+<item type="image" isRef="True">@Images/noext</item>
+<item type="image" isRef="True">@Images/pic.jpe</item>
+</param>
+<param name="answer" type="content"><item type="text">x</item></param>
+</params><right><answer>x</answer></right></question>
+</questions></theme></themes></round></rounds></package>"""
+    res = import_siq_v2(_zip_bytes({
+        "content.xml": xml,
+        "Images/noext": _png(),
+        "Images/pic.jpe": _png(),
+    }))
+    q = list(res.package.iter_questions())[0]
+    assert q.status == "active"
+    keys = [i.asset_key for i in q.phase(C.PhaseKind.QUESTION).items]
+    assert all(keys)

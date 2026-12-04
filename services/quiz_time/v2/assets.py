@@ -1428,12 +1428,14 @@ def _ext_of(path_or_name: str) -> str:
 
 
 def _kind_of_ext(ext: str) -> str:
-    if ext in IMAGE_NATIVE_EXT or ext in {".bmp", ".tif", ".tiff"}:
+    if ext in IMAGE_NATIVE_EXT or ext in {
+            ".bmp", ".tif", ".tiff", ".jpe", ".jfif"}:
         return "image"
     if ext in AUDIO_NATIVE_EXT or ext in {
-            ".wav", ".m4a", ".aac", ".wma", ".aif", ".aiff"}:
+            ".wav", ".m4a", ".aac", ".wma", ".aif", ".aiff", ".mpeg"}:
         return "audio"
-    if ext in VIDEO_NATIVE_EXT or ext in {".webm", ".mov", ".mkv", ".avi"}:
+    if ext in VIDEO_NATIVE_EXT or ext in {
+            ".webm", ".mov", ".mkv", ".avi", ".wmv", ".m4v", ".3gp"}:
         return "video"
     if ext in {".html", ".htm"}:
         return "html"
