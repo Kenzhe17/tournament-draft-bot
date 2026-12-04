@@ -944,6 +944,55 @@ class JsonStore:
     # записи память откатывается, исключение пробрасывается.
     # ------------------------------------------------------------------
 
+    def _repair_persist_resync(
+        self,
+        key: tuple[int, int],
+        *,
+        expect: str,
+        token: str | None = None,
+        new_message_id: int | None = None,
+    ) -> bool:
+        """Best-effort перечитать durable-состояние после сбоя записи.
+
+        Исключение при atomic replace не доказывает, что замена не
+        сохранилась (lost response). Перечитываем файлы и сверяем
+        наблюдаемое состояние с ожиданием:
+
+        - "claim": durable card_repair — наш свежий claim;
+        - "commit": durable binding == new_message_id и intent снят;
+        - "release"/"unknown": durable intent не принадлежит token'у
+          (release) либо уже помечен sent_unknown (unknown).
+        """
+        try:
+            self.load()
+        except Exception:
+            return False
+        fresh = self._tournaments.get(key)
+        rep = getattr(fresh, "card_repair", None) if fresh else None
+        rep_token = rep.get("token") if isinstance(rep, dict) else None
+        if expect == "claim":
+            return (
+                isinstance(rep, dict)
+                and rep.get("state") == "claimed"
+                and (token is None or rep_token == token)
+            )
+        if expect == "commit":
+            bound = int(getattr(fresh, "message_id", 0) or 0) \
+                if fresh is not None else 0
+            return (
+                fresh is not None
+                and bound == int(new_message_id or 0)
+                and rep_token != token
+            )
+        if expect == "unknown":
+            return (
+                isinstance(rep, dict)
+                and rep.get("state") == "sent_unknown"
+                and rep_token == token
+            )
+        # "release": intent отсутствует или перехвачен другим token'ом.
+        return rep_token != token
+
     def _persist_repair_target(self, tournament: Tournament) -> None:
         if self._mode == "sharded":
             self._write_shard(tournament)
@@ -992,11 +1041,20 @@ class JsonStore:
                 return None
             tok = token or uuid.uuid4().hex
             prev = stored.card_repair
+            # created_at — иммутабельное время создания intent'а
+            # (первый claim); updated_at — время последнего перехода.
+            # Recovery-метаданные не затирают исходный timestamp.
+            created_at = (
+                float(rep.get("created_at") or rep.get("claimed_at") or now)
+                if isinstance(rep, dict) else now
+            )
             stored.card_repair = {
                 "state": "claimed",
                 "token": tok,
                 "expected_message_id": int(expected_message_id),
+                "created_at": created_at,
                 "claimed_at": now,
+                "updated_at": now,
                 "payload_sig": payload_sig,
                 "attempts": int((rep or {}).get("attempts", 0)) + 1
                 if isinstance(rep, dict) else 1,
@@ -1004,8 +1062,15 @@ class JsonStore:
         try:
             self._persist_repair_target(stored)
         except Exception:
+            # §3.5: исключение ≠ доказанный отказ записи. Перечитываем
+            # durable-состояние: если claim уже на диске — принимаем.
+            if self._repair_persist_resync(
+                    (guild_id, channel_id), expect="claim", token=tok):
+                return tok
             with self._save_lock:
-                stored.card_repair = prev
+                if self._tournaments.get((guild_id, channel_id)) \
+                        is stored:
+                    stored.card_repair = prev
             raise
         return tok
 
@@ -1025,6 +1090,7 @@ class JsonStore:
                 return False
             rep = dict(rep)
             rep["state"] = "sent_unknown"
+            rep["updated_at"] = __import__("time").time()
             if known_message_id:
                 rep["known_message_id"] = int(known_message_id)
             stored.card_repair = rep
@@ -1035,6 +1101,8 @@ class JsonStore:
                 "card_repair unknown-mark persist failed %s:%s: %s",
                 guild_id, channel_id, exc,
             )
+            self._repair_persist_resync(
+                (guild_id, channel_id), expect="unknown", token=token)
         return True
 
     def commit_card_repair(
@@ -1071,9 +1139,16 @@ class JsonStore:
         try:
             self._persist_repair_target(stored)
         except Exception:
+            # §3.5: перечитываем durable — замена могла уже уйти на
+            # диск (lost response). Только потом решаем про rollback.
+            if self._repair_persist_resync(
+                    key, expect="commit", token=token,
+                    new_message_id=int(new_message_id)):
+                return True
             with self._save_lock:
-                stored.message_id = prev_mid
-                stored.card_repair = prev_rep
+                if self._tournaments.get(key) is stored:
+                    stored.message_id = prev_mid
+                    stored.card_repair = prev_rep
             raise
         return True
 
@@ -1096,8 +1171,14 @@ class JsonStore:
         try:
             self._persist_repair_target(stored)
         except Exception:
+            # §3.5: durable re-read до rollback — снятие intent'а
+            # могло уже сохраниться.
+            if self._repair_persist_resync(
+                    key, expect="release", token=token):
+                return True
             with self._save_lock:
-                stored.card_repair = prev
+                if self._tournaments.get(key) is stored:
+                    stored.card_repair = prev
             raise
         return True
 

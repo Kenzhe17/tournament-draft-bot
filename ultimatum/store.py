@@ -383,6 +383,7 @@ class UltimatumStore:
         token: str,
         claimed_at: float,
         attempts: int = 1,
+        created_at: Optional[float] = None,
     ) -> bool:
         """Зарезервировать repair до send. False — intent занят или
         binding сменился (CAS)."""
@@ -393,7 +394,12 @@ class UltimatumStore:
                 "state": "claimed",
                 "token": token,
                 "expected_message_id": int(expected_message_id),
+                # created_at иммутабелен с первого claim; updated_at —
+                # время последнего перехода состояния intent'а.
+                "created_at": float(
+                    created_at if created_at is not None else claimed_at),
                 "claimed_at": claimed_at,
+                "updated_at": claimed_at,
                 "payload_sig": payload_sig,
                 "attempts": attempts,
             })
@@ -423,7 +429,10 @@ class UltimatumStore:
         """Зафиксировать неизвестный исход send/commit (best effort)."""
         import json as _json
         pool = await get_pool()
-        patch = {"state": "sent_unknown"}
+        patch = {
+            "state": "sent_unknown",
+            "updated_at": __import__("time").time(),
+        }
         if known_message_id:
             patch["known_message_id"] = int(known_message_id)
         async with pool.acquire() as conn:

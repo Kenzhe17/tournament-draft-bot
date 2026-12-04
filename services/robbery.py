@@ -951,6 +951,16 @@ class RobberyEngine:
         from storage.user_balance_store import (
             user_balance_store)
 
+        # §6: recovery обязан использовать durable PG grant path.
+        # add_balance_once имеет не-durable JSON fallback — для
+        # финансового recovery это недопустимо: fail-closed, op
+        # остаётся item_pending до восстановления PG.
+        if not getattr(user_balance_store, "_use_db", False):
+            logger.error(
+                "robbery item_reward requires durable PG grant "
+                "path — op %s stays pending", session.session_id)
+            return False
+
         guild_id = session.guild_id
         all_ok = True
         for uid_s, amount in payouts.items():

@@ -921,9 +921,12 @@ class TournamentBot(commands.Bot):
                         logger.warning(
                             "card_repair adopt(commit) failed: %s", exc)
                         return "ambiguous"
-                    # ok=False — CAS проигран: binding уже ушёл к
-                    # другому message_id, repair завершён извне.
-                    return "committed"
+                    if ok:
+                        return "committed"
+                    # CAS false — НЕ доказательство успеха: перечитываем
+                    # authoritative binding и различаем исходы.
+                    return await _reconcile_cas_outcome(
+                        guild.id, tournament.channel_id, int(known_id))
                 # 2) History-scan по текстовому дампу payload.
                 status, msg = await mrep.find_replacement_message(
                     channel,
@@ -931,17 +934,21 @@ class TournamentBot(commands.Bot):
                     expected_hash=str(rep.get("payload_sig") or ""),
                     bot_user=self.user,
                     exclude_ids={int(tournament.message_id or 0)},
+                    guild_id=guild.id,
                 )
                 if status == "found" and msg is not None:
                     try:
-                        _tstore.commit_card_repair(
+                        ok = _tstore.commit_card_repair(
                             guild.id, tournament.channel_id,
                             token, msg.id)
                     except Exception as exc:
                         logger.warning(
                             "card_repair adopt(scan) failed: %s", exc)
                         return "ambiguous"
-                    return "committed"
+                    if ok:
+                        return "committed"
+                    return await _reconcile_cas_outcome(
+                        guild.id, tournament.channel_id, msg.id)
                 if status == "absent":
                     try:
                         _tstore.release_card_repair(
@@ -949,6 +956,38 @@ class TournamentBot(commands.Bot):
                     except Exception:
                         pass
                     return "released"
+                return "ambiguous"
+
+            async def _reconcile_cas_outcome(
+                gid: int, cid: int, candidate_id: int,
+            ) -> str:
+                """Исход после проигранного CAS commit.
+
+                Различает: наш candidate реально привязан / другой
+                валидный binding / binding указывает на мёртвое
+                сообщение / состояние недоступно. Никогда не
+                считает CAS false доказательством успеха.
+                """
+                try:
+                    fresh = _tstore.get(gid, cid)
+                except Exception:
+                    return "ambiguous"
+                if fresh is None:
+                    # Турнир удалён — repair не актуален.
+                    return "released"
+                bound = int(getattr(fresh, "message_id", 0) or 0)
+                if bound == int(candidate_id):
+                    return "committed"
+                if bound:
+                    # Binding указывает на другое сообщение —
+                    # доказываем, что оно существует и авторитетно.
+                    try:
+                        await channel.fetch_message(bound)
+                        return "committed"
+                    except discord.NotFound:
+                        return "ambiguous"
+                    except discord.HTTPException:
+                        return "ambiguous"
                 return "ambiguous"
 
             async def _repair_main_card() -> bool:
@@ -1058,17 +1097,69 @@ class TournamentBot(commands.Bot):
                         pass
                     return False
                 if not ok:
-                    # CAS проигран: кто-то уже привязал карточку —
-                    # наш message настоящий orphan, удаляем best-effort.
-                    logger.warning(
-                        "card_repair %s: CAS lost — orphan %s",
-                        tournament.id, repaired.id)
+                    # CAS проигран — перечитываем authoritative binding
+                    # ПРЕЖДЕ чем трогать сообщение: наш commit мог
+                    # фактически пройти (ambiguous write), а чужой
+                    # binding может быть ещё не подтверждён.
                     try:
-                        await repaired.delete()
-                    except Exception as exc:
+                        fresh = _tstore.get(
+                            guild.id, tournament.channel_id)
+                    except Exception:
+                        fresh = None
+                    bound = int(
+                        getattr(fresh, "message_id", 0) or 0) \
+                        if fresh is not None else 0
+                    if fresh is not None and bound == repaired.id:
+                        # Наш commit фактически закоммитился —
+                        # принимаем binding, сообщение НЕ orphan.
+                        tournament.message_id = repaired.id
+                        _EDIT_CACHE.pop(key, None)
+                        key = (
+                            f"{guild.id}:{tournament.channel_id}:"
+                            f"{tournament.id}:"
+                            f"{tournament.message_id}"
+                        )
+                        if len(_EDIT_CACHE) >= _EDIT_CACHE_MAX:
+                            _EDIT_CACHE.pop(next(iter(_EDIT_CACHE)))
+                        _EDIT_CACHE[key] = {
+                            "sig": sig, "message": repaired}
+                        return True
+                    proven_other = False
+                    if fresh is None:
+                        # Турнир удалён — сообщение точно orphan.
+                        proven_other = True
+                    elif bound and bound != repaired.id:
+                        # Чужой binding — доказываем, что сообщение
+                        # реально существует, прежде чем удалять.
+                        try:
+                            await channel.fetch_message(bound)
+                            proven_other = True
+                        except discord.HTTPException:
+                            proven_other = False
+                    if proven_other:
                         logger.warning(
-                            "card_repair orphan delete failed %s: %s",
-                            repaired.id, exc)
+                            "card_repair %s: CAS lost — orphan %s",
+                            tournament.id, repaired.id)
+                        try:
+                            await repaired.delete()
+                        except Exception as exc:
+                            logger.warning(
+                                "card_repair orphan delete failed "
+                                "%s: %s", repaired.id, exc)
+                    else:
+                        # Доказать orphan-статус нельзя — сообщение
+                        # может быть authoritative. Сохраняем его и
+                        # фиксируем intent как unknown для review.
+                        logger.warning(
+                            "card_repair %s: CAS lost, ownership "
+                            "не доказан — %s сохранён",
+                            tournament.id, repaired.id)
+                        try:
+                            _tstore.mark_card_repair_unknown(
+                                guild.id, tournament.channel_id,
+                                token, known_message_id=repaired.id)
+                        except Exception:
+                            pass
                     return False
 
                 tournament.message_id = repaired.id

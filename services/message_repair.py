@@ -108,35 +108,54 @@ async def find_replacement_message(
     expected_hash: str,
     bot_user,
     exclude_ids: Optional[set[int]] = None,
+    guild_id: Optional[int] = None,
+    scan_limit: int = RECONCILE_SCAN_LIMIT,
 ) -> tuple[str, Optional[discord.Message]]:
     """Найти отправленную нами замену карточки в истории канала.
 
     Возвращает ("found", msg) | ("absent", None) | ("ambiguous", None).
 
-    - found: сообщение бота после after_id, чей текстовый дамп
-      совпадает с ожидаемым payload;
-    - absent: новых сообщений бота после after_id нет вообще —
-      send точно не состоялся, blind retry безопасен;
-    - ambiguous: новые сообщения есть, но совпадения нет —
-      доставка не доказана, retry запрещён.
+    - found: РОВНО ОДНО сообщение бота в канале/guild после after_id,
+      чей текстовый дамп совпадает с ожидаемым payload. Несколько
+      совпадений — ambiguous (неоднозначная идентичность).
+    - absent: скан ЗАВЕРШЁН (выборка не уперлась в лимит) и
+      совпадений нет — send точно не состоялся, retry безопасен.
+    - ambiguous: скан неполный (упёрся в лимит), совпадений
+      несколько, или история недоступна — fail closed.
+
+    Bounded scan никогда не трактуется как доказанное отсутствие.
     """
     exclude = set(exclude_ids or set())
     exclude.add(after_id)
-    saw_candidate = False
+    bot_id = getattr(bot_user, "id", bot_user)
+    matches: list[discord.Message] = []
+    scanned = 0
     try:
         async for msg in channel.history(
-            limit=RECONCILE_SCAN_LIMIT,
+            limit=scan_limit,
             after=discord.Object(after_id),
         ):
-            if not bot_user or msg.author != bot_user:
+            scanned += 1
+            if guild_id is not None:
+                msg_guild = getattr(msg, "guild", None)
+                if msg_guild is not None and msg_guild.id != guild_id:
+                    continue
+            if not bot_id or getattr(msg.author, "id", None) != bot_id:
                 continue
             if msg.id in exclude:
                 continue
-            saw_candidate = True
             if dump_hash(message_text_dump(msg)) == expected_hash:
-                return "found", msg
+                matches.append(msg)
+                if len(matches) > 1:
+                    return "ambiguous", None
     except discord.HTTPException:
         return "ambiguous", None
     except Exception:
         return "ambiguous", None
-    return ("ambiguous", None) if saw_candidate else ("absent", None)
+    if len(matches) == 1:
+        return "found", matches[0]
+    if scanned >= scan_limit:
+        # Скан упёрся в лимит — за окном могли быть ещё сообщения.
+        # Неполный скан ≠ доказанное отсутствие.
+        return "ambiguous", None
+    return "absent", None

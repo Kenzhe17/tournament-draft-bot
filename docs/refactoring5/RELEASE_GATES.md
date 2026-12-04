@@ -64,3 +64,15 @@ DB, persistent volume. НЕ production PG.
 - Отдельное решение владельца. Текущая ветка — НЕ production.
 - Требуется: staging GO + migration GO + owner sign-off +
   production backup/rollback plan.
+
+---
+
+## Wave III gate snapshot (SESSION 08)
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Development | GO | S11 `b015e5d8` + S13 `a7eddfd2` merged clean onto `64176973`; §3.1–3.6 defects fixed; new `test_wave3_publication_integrity.py` 9/9; full suite on final SHA — see WAVE3_INTEGRATION_REPORT §10/§12 |
+| Integration | GO | Merges `a840e70e`/`3503509f` zero-conflict; Wave I/II contracts preserved (finance untouched by S11/S13); squad↔tournament boundary tested (37 PG tests) |
+| Staging | Conditional | Isolated Discord env still required; live repair/reconcile E2E not run (blocker B9) |
+| Migration | NO-GO | Gate OFF; `repair_state` JSONB + `card_repair` are additive/non-financial; rollback = ignore intents |
+| Production | NO-GO | Untouched; PR #97/#100 matrix in WAVE2 report §10 remains valid |

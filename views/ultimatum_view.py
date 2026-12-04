@@ -239,20 +239,54 @@ async def _reconcile_main_repair(bot, channel, t: UltTournament) -> str:
             return "ambiguous"
         ok = await ultimatum_store.commit_main_repair(
             t.id, token, int(known_id))
-        return "committed"  # ok=False — binding уже ушёл дальше
+        if ok:
+            return "committed"
+        return await _reconcile_cas_outcome_ult(
+            channel, t.id, int(known_id))
     status, msg = await mrep.find_replacement_message(
         channel,
         after_id=int(rep.get("expected_message_id") or 0),
         expected_hash=str(rep.get("payload_sig") or ""),
         bot_user=bot.user,
         exclude_ids={int(t.message_id or 0)},
+        guild_id=t.guild_id,
     )
     if status == "found" and msg is not None:
-        await ultimatum_store.commit_main_repair(t.id, token, msg.id)
-        return "committed"
+        ok = await ultimatum_store.commit_main_repair(
+            t.id, token, msg.id)
+        if ok:
+            return "committed"
+        return await _reconcile_cas_outcome_ult(channel, t.id, msg.id)
     if status == "absent":
         await ultimatum_store.release_main_repair(t.id, token)
         return "released"
+    return "ambiguous"
+
+
+async def _reconcile_cas_outcome_ult(
+    channel, tid: str, candidate_id: int,
+) -> str:
+    """Исход после проигранного CAS commit (Ultimatum).
+
+    Перечитывает authoritative binding: наш candidate привязан /
+    другой валидный binding / мёртвый binding / недоступно.
+    CAS false сам по себе — не доказательство.
+    """
+    try:
+        fresh = await ultimatum_store.get_tournament(tid)
+    except Exception:
+        return "ambiguous"
+    if fresh is None:
+        return "released"
+    bound = int(getattr(fresh, "message_id", 0) or 0)
+    if bound == int(candidate_id):
+        return "committed"
+    if bound:
+        try:
+            await channel.fetch_message(bound)
+            return "committed"
+        except discord.HTTPException:
+            return "ambiguous"
     return "ambiguous"
 
 
@@ -296,6 +330,10 @@ async def _repair_main_card_ult(
             token=token,
             claimed_at=time.time(),
             attempts=attempts,
+            created_at=(
+                rep.get("created_at")
+                if isinstance(rep, dict) else None
+            ),
         )
     except Exception as exc:
         logger.warning("ult repair claim failed %s: %s", t.id, exc)
@@ -330,21 +368,77 @@ async def _repair_main_card_ult(
             pass
         return False
     if not ok:
-        # CAS проигран — настоящий orphan, удаляем best-effort.
+        # CAS проигран — перечитываем authoritative binding прежде
+        # чем удалять: наш commit мог пройти (ambiguous write), а
+        # чужой binding может быть ещё не подтверждён.
         try:
-            await new_msg.delete()
-        except Exception as exc:
+            fresh = await ultimatum_store.get_tournament(t.id)
+        except Exception:
+            fresh = None
+        bound = int(getattr(fresh, "message_id", 0) or 0) \
+            if fresh is not None else 0
+        if fresh is not None and bound == new_msg.id:
+            t.message_id = new_msg.id
+            t.repair_state = None
+            return True
+        proven_other = False
+        if fresh is None:
+            proven_other = True  # турнир удалён — точно orphan
+        elif bound and bound != new_msg.id:
+            try:
+                await channel.fetch_message(bound)
+                proven_other = True
+            except discord.HTTPException:
+                proven_other = False
+        if proven_other:
+            try:
+                await new_msg.delete()
+            except Exception as exc:
+                logger.warning(
+                    "ult repair orphan delete failed %s: %s",
+                    new_msg.id, exc)
+        else:
+            # Orphan-статус не доказан — сообщение может быть
+            # authoritative; сохраняем и фиксируем unknown.
             logger.warning(
-                "ult repair orphan delete failed %s: %s",
-                new_msg.id, exc)
+                "ult repair %s: CAS lost, ownership не доказан — "
+                "%s сохранён", t.id, new_msg.id)
+            try:
+                await ultimatum_store.mark_main_repair_unknown(
+                    t.id, token, known_message_id=new_msg.id)
+            except Exception:
+                pass
         return False
     t.message_id = new_msg.id
     t.repair_state = None
     return True
 
 
+# Сериализация обновлений основной карточки по стабильной
+# идентичности турнира (t.id), а не по message_id: message_id
+# меняется repair'ом, а фазы не должны откатываться запоздалым
+# render/edit. Authoritative state перечитывается из PG внутри
+# блокировки.
+_REFRESH_LOCKS: dict = {}
+
+
+def _refresh_lock(tid: str):
+    lock = _REFRESH_LOCKS.get(tid)
+    if lock is None:
+        lock = asyncio.Lock()
+        _REFRESH_LOCKS[tid] = lock
+    return lock
+
+
 async def refresh_registration(bot, tournament: UltTournament) -> None:
     """Обновить основную карточку турнира (весь жизненный цикл)."""
+    async with _refresh_lock(tournament.id):
+        await _refresh_registration_locked(bot, tournament)
+
+
+async def _refresh_registration_locked(
+    bot, tournament: UltTournament,
+) -> None:
     if not tournament.message_id or not tournament.channel_id:
         return
     try:
