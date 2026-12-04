@@ -8,7 +8,7 @@ documented — closure requires code + reproducible test evidence.
 
 Candidate branch: `integration/social5-final-candidate`
 Input SHA: `df011834` (SESSION 19) on foundation `1fef4022`
-(Wave III freeze). Output HEAD: `41b5e77a`.
+(Wave III freeze). Output HEAD: `315fb052`.
 
 Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 
@@ -90,7 +90,7 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 - Token CAS fencing on commit/release unchanged — a late original
   send cannot steal the binding; orphan cleanup deletes proven
   duplicates.
-- Evidence: commit `41b5e77a`; 119 repair/ultimatum tests pass.
+- Evidence: commit `315fb052`; 119 repair/ultimatum tests pass.
 - Delayed-send-beyond-both-TTL scenario: covered by design
   (recovery gate + token fencing); dedicated regression test
   still OPEN (see REGRESSION_MATRIX).

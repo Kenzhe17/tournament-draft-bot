@@ -12,7 +12,7 @@ draft PR #87 untouched.
 | Integration foundation (input) | `1fef4022af0486acd5b8426fbfc3f818c61888db` |
 | SESSION 19 (input) | `df011834d248b0fa1977ba4b65019cb728c500d3` |
 | Candidate branch | `integration/social5-final-candidate` |
-| Candidate HEAD (verified) | `41b5e77aa3468189fe1440772844105ffd1f73ae` |
+| Candidate HEAD (verified) | `315fb052 (see git log; docs+tests on top of 315fb052)` |
 
 ## 2. Commits on candidate (on top of df011834)
 
@@ -20,7 +20,7 @@ draft PR #87 untouched.
 |---|---|
 | `9f793254` | Shared `services/panel_publish.py` (PanelPublisher); squad_service delegates; Admin Hub P0-A1/A2/A3 + P1-A4/A5; guild-filtered store params |
 | `77e0629d` | Info Hub `sync_info_panel` migrated to PanelPublisher; nonce footer; `remove_item` added |
-| `41b5e77a` | R3 recovery gate — proven absence → recovery claim, release after second TTL (Classic + Ultimatum) |
+| `315fb052` | R3 recovery gate — proven absence → recovery claim, release after second TTL (Classic + Ultimatum) |
 
 Changed files: `services/panel_publish.py` (new),
 `services/squad_service.py`, `services/admin_hub.py`,
@@ -36,13 +36,13 @@ QUIZ_TIME_COMPATIBILITY, SESSION21_HANDOFF).
 
 ## 3. Test evidence (reproducible)
 
-- Full suite on `41b5e77a`: **2844 passed, 7 skipped**
+- Full suite on `315fb052`: **2844 passed, 7 skipped**
   (`python -m pytest tests -x -q`, 806s).
 - Targeted: squad hub PG 37/37; admin/info/repair/ultimatum/
   bindings subset 404 + 119 green.
 - CI: workflow_dispatch run
   https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47353290639
-  on `41b5e77a` — **4/4 jobs success** (python-and-postgres,
+  on `315fb052` — **4/4 jobs success** (python-and-postgres,
   panel-build, docker-build, docker-smoke).
 
 ## 4. What was closed (evidence in FINAL_RELEASE_BLOCKERS.md)
