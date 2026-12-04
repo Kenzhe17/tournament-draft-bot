@@ -475,12 +475,26 @@ async def _snapshot_body(conn, *, guild_id: Optional[int]) -> dict:
     if not await conn.fetchval(
             "SELECT to_regclass('economy_cutover_epochs') IS NOT NULL"):
         await ensure_schema(conn)
-    # Immutable baseline epoch for this scope (NULL guild = global).
-    base = await conn.fetchrow(
-        "SELECT epoch_id FROM economy_cutover_epochs"
-        " WHERE is_baseline AND guild_id IS NOT DISTINCT FROM $1"
-        " ORDER BY created_at, epoch_id LIMIT 1",
-        guild_id)
+    # Effective baseline for this scope: a guild run is covered by
+    # its own guild baseline OR the global (NULL) baseline — a
+    # global cutover already watermark every guild, so a later
+    # per-guild run must be supplemental, not mint a second baseline.
+    # A global run is covered only by the global baseline (guild
+    # baselines do not span the whole scope). Guild baseline is
+    # preferred when both exist (more specific watermark).
+    if guild_id is not None:
+        base = await conn.fetchrow(
+            "SELECT epoch_id FROM economy_cutover_epochs"
+            " WHERE is_baseline"
+            " AND (guild_id = $1 OR guild_id IS NULL)"
+            " ORDER BY (guild_id IS NULL), created_at, epoch_id"
+            " LIMIT 1",
+            guild_id)
+    else:
+        base = await conn.fetchrow(
+            "SELECT epoch_id FROM economy_cutover_epochs"
+            " WHERE is_baseline AND guild_id IS NULL"
+            " ORDER BY created_at, epoch_id LIMIT 1")
     baseline_id = str(base["epoch_id"]) if base else None
     is_baseline = baseline_id is None
     run_epoch_id = f"epoch:{uuid.uuid4().hex}"
