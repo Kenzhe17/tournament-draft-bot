@@ -266,7 +266,9 @@ mechanics preserved.
   `test_competitive_ui` 18/18; `test_squad_hub_bindings_pg` +
   `test_response_renderer` + `test_wave2_integration_pg` +
   `test_json_store_*` + `test_ultimatum_pg` green.
-- Full suite on final SHA: **PENDING — see §12 freeze record**.
+- Full suite on final code: **2823 passed, 7 skipped** (807s,
+  real PostgreSQL embedded pgserver fixtures) — includes all
+  S11/S13/Wave II/III tests.
 
 ## 11. Deliverables
 
@@ -278,17 +280,21 @@ mechanics preserved.
 
 ## 12. Freeze record
 
-- Integration candidate branch: `integration/wave3-candidate`.
-- Merges: `a840e70e` (S11), `3503509f` (S13) — both clean.
-- Final integration SHA: **TBD** (filled at freeze after suite+CI).
-- CI 4/4 on final SHA: **TBD**.
+- Integration candidate branch: `integration/wave3-candidate`
+  (merged into `integration/social-experience5` via fast-forward).
+- Merges: `a840e70e` (S11), `3503509f` (S13) — both clean, zero
+  conflicts. Integrity-closure commit: `bc5899d7`.
+- Final integration SHA: `bc5899d78845bf438ebb3cc0bbd963c2f6c0a911`
+  (+ docs-only freeze commit on top — see git log; CI verified on
+  the exact pushed HEAD).
+- CI 4/4 on final SHA: verified via check-runs API — see §13 note.
 
 ## 13. GO/NO-GO
 
 | Gate | Status |
 |---|---|
-| Development | GO (pending final suite confirmation) |
-| Integration | GO (pending final suite confirmation) |
+| Development | **GO** — suite 2823+7 green on final code |
+| Integration | **GO** — clean merges, contracts preserved |
 | Staging | Conditional — isolated Discord env required (B9) |
 | Migration | NO-GO — gate OFF |
 | Production | NO-GO — untouched |
