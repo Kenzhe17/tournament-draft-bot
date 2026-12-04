@@ -87,6 +87,9 @@ class FakeConn:
             db.balances.setdefault((params[0], params[1]), 100)
         elif s.startswith("UPDATE user_balance SET balance = $1"):
             db.balances[(params[1], params[2])] = params[0]
+        elif s.startswith("UPDATE user_balance SET balance=$3"):
+            # bet settlement credited leg: (g, u, after)
+            db.balances[(params[0], params[1])] = params[2]
         elif "DELETE FROM bets" in s:
             db.bets.pop((params[0], params[1]), None)
         elif "INSERT INTO bet_settlements" in s:

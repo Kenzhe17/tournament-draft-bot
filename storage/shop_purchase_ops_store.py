@@ -382,6 +382,19 @@ class ShopPurchaseOpsStore:
                             "WHERE guild_id=$2 AND user_id=$3",
                             balance - amount, guild_id, user_id,
                         )
+                        from storage import economy_ledger as el
+                        await el.record(
+                            conn,
+                            operation_id=f"shopcharge:{op_id}",
+                            tx_id=f"tx:shopcharge:{op_id}",
+                            guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=-amount,
+                            balance_before=balance,
+                            balance_after=balance - amount,
+                            op_type="adjust",
+                            source="shop_purchase_ops_store.charge",
+                            entity_id=op_id,
+                            metadata={"rep_amount": rep_amount})
                         if rep_amount:
                             await rep_balance_store.spend_in_tx(
                                 conn, guild_id, user_id, rep_amount

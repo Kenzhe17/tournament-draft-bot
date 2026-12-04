@@ -1,10 +1,10 @@
 # Economy Ledger — Phase 2 coverage matrix & plan
 
-Status: PLAN (no cutover, no instrumentation yet). Foundation = PR #95
-must be reviewed/stabilized first. Every Phase-2 PR is separate,
-draft-only, and extends `economy_ledger` coverage — the bot is NOT
-fully ledger-covered until ALL rows below are instrumented AND the
-opening snapshot has been re-run per the rollout doc.
+Status: IMPLEMENTED on `econ/phase2-integration` (draft-only, no
+production merge). Batches 1-9 instrumented; foundation corrections
+(supplemental-opening concealment block, centralized bank ensure +
+zero-baseline, economy_ops immutability guard) landed. Cutover still
+gated — see below.
 
 Legend: ✅ journaled in Ledger 1.0 · ⬜ direct SQL / store path —
 Phase 2 · 🔧 atomicity hotfix (Track A, PR #97 — journal legs land
@@ -16,17 +16,17 @@ with whichever PR merges second; rebase required).
 |---|------|--------------|---------------------------|------------|-------------------|-------|
 | 1 | Wallet store (add/sub/deduct/set/reset/transfer/decay/admin/mint) | all callers | `storage/user_balance_store.py` | single tx + FOR UPDATE | mint/burn/adjust/transfer/fee/decay/reset/adjust | ✅ 1.0 |
 | 2 | Bank store (set/add/subtract) | `cogs/bank.py` | `storage/user_bank_store.py` | single tx + FOR UPDATE | adjust (needs deposit/withdraw semantics) | ✅ 1.0 (op_type refine in 2.x) |
-| 3 | Bank deposit/withdraw legs | `/bank deposit`, `/bank withdraw` | `cogs/bank.py:204-205,259-260` | TWO txs today → single-tx helpers in PR #97 | deposit/withdraw | 🔧 A → 2.1 |
-| 4 | Robbery steal/penalty/group | `/rob`, `/robgroup` | `cogs/rob.py:318-319,480-481,531-532,1156-1203` | pair of store calls → atomic move/distribute/collect in PR #97 | transfer (+penalty=transfer) | 🔧 A → 2.1 |
+| 3 | Bank deposit/withdraw legs | `/bank deposit`, `/bank withdraw` | `storage/user_bank_store.py` deposit_to_bank/withdraw_from_bank | single tx, wallet→bank lock order, bank_ops idempotency | deposit/withdraw/fee + bankopen opening | ✅ 2.1 |
+| 4 | Robbery steal/penalty/group | `/rob`, `/robgroup` | `cogs/rob.py` → `move_balance`/`distribute_balance`/`collect_balance`/`collect_penalty`/`credit_fanout` | single tx, deterministic lock order, balance_ops idempotency, stable `rob:*`/`robgroup:*` op_ids | transfer/payout/burn markers | ✅ 2.1 |
 | 5 | Minigame wager/payout/refund (guess_number, high_low) | game flows | `services/game_sessions.py:274,465` + `_credit_once` | session row → balance row | wager/payout/refund | ✅ 1.0 |
-| 6 | Blackjack debit/credit/settlement | `/games blackjack` | `storage/blackjack_store.py:332,355,363,405` | direct `UPDATE user_balance` inside round tx | wager/payout/refund | 2.2 |
-| 7 | Bet settlements (sportsbook-style bets) | bet flows | `storage/bet_store.py:682,768` | direct SQL in settlement tx | wager/payout/refund | 2.3 |
-| 8 | Economy Bridge / arcade escrow | arcade events | `services/economy_bridge.py:361,373,435,462,531,545` | escrow + pending-credit tables, own `arcade_ledger` | escrow/payout (map to transfer/payout) | 2.4 |
-| 9 | Shop purchase / sell / rep | `/shop`, `/sell`, rep ops | `services/shop_purchase_service.py:112,156-157,982,987,1127`; `storage/shop_purchase_ops_store.py:381,425,472,476,506,557,582`; `cogs/sell.py:29,106-112` | purchase-ops dedup tables + direct balance SQL | purchase(burn)/sale(mint) | 2.5 |
-| 10 | Tournament / BR / event rewards | tournament finalize, BR, spontaneous events | `cogs/tournament.py:2204-2975` (multiple), `services/event_rewards.py:263,335`, `storage/drop_reward_store.py`, `storage/case_store.py:205-394` | reward grant paths, some via `add_balance_once` (✅ grant) — audit each site | grant/mint | 2.6 |
-| 11 | Daily rewards / decay / admin adjust | `/daily`, decay in store, `/admin` finance | decay ✅ (`decay:` op_id); daily + admin via `admin_adjust`/`add_balance` callers | mixed | mint/adjust/decay | 2.7 (verify each caller passes stable op_id) |
-| 12 | Legacy in-memory minigames (coin_flip, dice_roll, roulette, mathquiz) | `/games` group | `cogs/games/{coin_flip,dice_roll,roulette,math_quiz}.py` | in-memory only — restart burns bet (audit F3) | n/a until durable or removed | 2.8 (decision: instrument or retire) |
-| 13 | Misc coin paths | coin_drop, mm_pool, cashcup, ultimatum, pet | `cogs/coin_drop.py:81,3012`, `cogs/math_quiz.py`, `storage/minigame_store.py:97,156,249`, `storage/economy.py:41-70`, `storage/nickname_ops_store.py`, `services/nickname_service.py` | per-path audit needed | TBD per path | 2.9 |
+| 6 | Blackjack debit/credit/settlement | `/games blackjack` | `storage/blackjack_store.py` `_debit_in_tx`/`_credit_in_tx`/`_settle_in_tx`/refund | inside round tx; blackjack_ledger gates once-only; econ legs `bj:{round}:stake|payout|refund` | wager/payout/refund | ✅ 2.2 |
+| 7 | Bet settlements (sportsbook-style bets) | bet flows | `storage/bet_store.py` settlement loop | settlement tx + bet_settlements dedup; econ op `betsettle:{key}:{user}:{i}` | payout (cap-clamped actual, nominal in metadata) | ✅ 2.3 |
+| 8 | Economy Bridge / arcade escrow | arcade events | `services/economy_bridge.py` escrow/settle/refund/claim_pending | advisory-lock tx + arcade_escrow state machine; econ ops `arcade:{op}:hold|payout|refund`, `arcade:claim:{op}:{row}:{amt}` | wager/payout/refund; overflow nominal until claim | ✅ 2.4 |
+| 9 | Shop purchase / sell / rep | `/shop`, `/sell`, rep ops | `shop_purchase_ops_store.charge` debit; refunds via `add_balance_once` | shop_operations status machine; econ op `shopcharge:{op_id}`; refunds `matchgrant:`-style stable keys | adjust (purchase) / grant (refunds) | ✅ 2.5 |
+| 10 | Tournament / BR / event rewards | tournament finalize, BR, spontaneous events | `cogs/tournament.py`, `services/event_rewards.py`, `drop_reward_store`, `case_store` | all route through journaled store methods; idempotent grants via `add_balance_once` (`matchgrant:`/event keys) | grant/mint/adjust | ✅ 2.6 |
+| 11 | Daily rewards / decay / admin adjust | `/daily`, decay in store, `/admin` finance | decay `_apply_decay`; `admin_adjust` (`adminadj:{op_id}` + actor/reason); daily via `add_balance` | journaled in store layer; admin ops carry stable op_id + actor | decay/adjust/grant | ✅ 2.7 |
+| 12 | Legacy in-memory minigames (coin_flip, dice_roll, roulette, mathquiz) | `/games` group | `cogs/games/{coin_flip,dice_roll,roulette,math_quiz}.py`; `storage/minigame_store.py` | in-memory only — restart burns bet; `minigame_store` create/join/payout unreachable (negative add_balance rejected; only admin game-list reads it) | n/a — documented gap, retire candidate | ⚠️ 2.8 documented |
+| 13 | Misc coin paths | coin_drop, mm_pool, cashcup, ultimatum, pet | all callers → journaled store methods (`add_balance`/`subtract_balance`/`add_balance_once`/`transfer_balance`); nickname refunds `nickref:{op}`; pet feed via subtract/add_balance | store-layer journaling covers all | adjust/grant/transfer | ✅ 2.9 |
 
 ## Phase-2 PR sequence (each = separate draft PR)
 

@@ -373,3 +373,48 @@ async def test_economy_ops_identity_immutable(pg_pool):
         ):
             with pytest.raises(Exception):
                 await conn.execute(sql)
+
+
+@pytest.mark.asyncio
+async def test_shop_charge_journals_and_replays(pg_pool):
+    """Batch 5: shop purchase debit -> economy_ledger 'adjust' leg;
+    insufficient -> failed, no ledger; replay charge -> exists."""
+    from storage.shop_purchase_ops_store import (
+        purchase_ops_store)
+    await _seed(pg_pool, 60, 500)
+    ops = purchase_ops_store
+    prev = getattr(ops, "_use_db", None)
+    ops._use_db = True
+    try:
+        async with pg_pool.acquire() as conn:
+            await ops._ensure_ddl(conn)
+        op = await ops.create("shop-op-1", G, 60, "item", "sword",
+                              200)
+        assert op["status"] == "reserved"
+        st = await ops.charge("shop-op-1", G, 60, 200)
+        assert st == "charged"
+        async with pg_pool.acquire() as conn:
+            legs = await conn.fetch(
+                "SELECT amount, op_type FROM economy_ledger"
+                " WHERE operation_id='shopcharge:shop-op-1'")
+        assert len(legs) == 1
+        assert legs[0]["amount"] == -200
+        assert legs[0]["op_type"] == "adjust"
+        assert await _bal(pg_pool, 60) == 300
+        # Replay: status charged -> 'exists', no new ledger rows.
+        n0 = await pg_pool.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger")
+        st2 = await ops.charge("shop-op-1", G, 60, 200)
+        assert st2 == "exists"
+        n1 = await pg_pool.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger")
+        assert n1 == n0
+        # Insufficient: fresh op, balance 300 < 400.
+        op2 = await ops.create("shop-op-2", G, 60, "item", "armor",
+                               400)
+        st3 = await ops.charge("shop-op-2", G, 60, 400)
+        assert st3 == "insufficient"
+        assert await _bal(pg_pool, 60) == 300
+    finally:
+        if prev is not None:
+            ops._use_db = prev
