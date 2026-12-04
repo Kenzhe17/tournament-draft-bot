@@ -1074,6 +1074,17 @@ class TournamentBot(commands.Bot):
                 # проверки Discord-роли — recover_pending
                 # отрабатывает только на старте.
                 await recover_sell_pending(self)
+                # Robbery item_pending (краш/сбой между commit
+                # денег и подтверждением изъятия): без periodic
+                # sweep предмет оставался бы зарезервированным
+                # до рестарта. Идемпотентно и fail-safe:
+                # review-резервы не мутируются автоматически.
+                try:
+                    from services.robbery import (
+                        recover_pending_robberies)
+                    await recover_pending_robberies()
+                except Exception:
+                    logger.exception("robbery item-leg sweep failed")
             except Exception as e:
                 logger.error(f"Error in shop refund sweeper: {e}", exc_info=True)
 

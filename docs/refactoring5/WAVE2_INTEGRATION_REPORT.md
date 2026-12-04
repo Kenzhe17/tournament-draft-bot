@@ -372,6 +372,52 @@ commit (CI re-verified on it before handoff).
    `user_bank_store` atomic helpers vs integration
    grant_stats/debt — reconcile при будущем production merge.
 
+## 17a. Post-merge architectural audit (дополнение)
+
+Независимый аудит сборки после push `fe919dd4`:
+
+**Найдено и исправлено:**
+- `recover_pending_robberies` вызывался только на cog_load —
+  транзиентный сбой item-leg в работающем процессе оставлял
+  предмет зарезервированным до рестарта. Добавлен в
+  `shop_refund_sweeper_loop` (5 мин, идемпотентно,
+  review-резервы не мутируются).
+
+**Проверено чисто:**
+- Reservation participation: sell/gift/purchase/case/robbery/
+  equip — все через `pending_item_ops`+`item_reservations`;
+  purchase проверяет все компоненты бандла; gift — обе стороны
+  под sorted `_user_lock`; case-награды dedup-safe через
+  `add_cosmetic` item_id uniqueness + owned-checks.
+- `cogs/sell.py::remove_user_item` — мёртвый helper без
+  вызывающих (legacy /sell делегирует collection_service).
+- `user_bank_store` write-методы — ноль production callers;
+  все bank-мутации через `economy_ops.bank_move` single-tx.
+- Question packs: `words_ru` 1000, `krokodil_ru` 1000,
+  `history_kz` 234 entries — все проходят валидаторы;
+  word/QA/history типы совместимы с dispatch
+  `bundled_catalog(game)`; `ff_catalog` msgpack — 34 176
+  предметов, схема полей соответствует.
+- Robbery: durable cooldown `FOR UPDATE` в sorted order,
+  balance locks sorted, `begin_op` идемпотентен, item
+  reservation внутри money-tx, `_stealable_items` исключает
+  reserved+policy-denied+non-cosmetic.
+- Bet lifecycle: place/settle делят advisory lock на match_id;
+  `bet_market_state` durable; team-name сверка с PG внутри tx.
+- Slash-команды: economy_group разделён tournament/bank/sell
+  без пересечений; DynamicItems регистрируются один раз;
+  whoami/events — внутри tournament games_group.
+
+**Residuals (задокументированы, не блокеры):**
+- Bet phase-skip: переход `betting_phase` в модели синхронный,
+  durable close не пишется; окно — только уже начатый
+  place_bet_atomic, ограничено deadline+settlement+pre-check.
+- Legacy minigames (guess_number/high_low/roulette/math_quiz)
+  — неатомарные add/subtract_balance, PG-backed, pre-existing
+  контракт, вне scope Wave II.
+- `set_status` без CAS в non-item recovery paths — под
+  `_user_lock` + fresh re-read; sell/gift на `transition`.
+
 ## 18. GO/NO-GO
 
 | Gate | Status |
