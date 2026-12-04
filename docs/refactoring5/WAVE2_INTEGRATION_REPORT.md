@@ -418,6 +418,43 @@ commit (CI re-verified on it before handoff).
 - `set_status` без CAS в non-item recovery paths — под
   `_user_lock` + fresh re-read; sell/gift на `transition`.
 
+## 17b. Migration / activation / rollback
+
+**Activation**: деплой новой версии бота — единственный шаг.
+Вся Wave II-схема additive и создаётся лениво
+(`ensure_schema`/`init_db`/`CREATE TABLE IF NOT EXISTS`);
+миграция данных не требуется. `ff_links_rev.json` создаётся
+при первом `set_link`/`remove_link`. Migration gate
+(`MIGRATION_OPERATIONS_ENABLED`) остаётся OFF — исторические
+операции не компенсируются.
+
+**Rollback**: `git revert` merge/commit'ов Wave II или откат
+образа. Все изменения additive, КРОМЕ одного тонкого места:
+
+- `item_reservations` PK перенесён `op_id → rid`, колонки
+  `rid`/`iid` NOT NULL-безопасны для нового кода, но откат к
+  pre-Wave-II коду (S14-версия `reserve()` без `rid`) на
+  мигрированной БД сломает INSERT резервов. Варианты отката:
+  (a) сначала откатить схему — `ALTER TABLE item_reservations
+  DROP CONSTRAINT …pkey; ALTER COLUMN rid DROP NOT NULL;
+  ADD PRIMARY KEY (op_id)` + drop `iid`/`rid` (обратная
+  миграция тривиальна, данные в `rid=op_id` для legacy);
+  (b) принять degraded-режим: reserve() падает → robbery
+  пропускает предметных кандидатов → кража только монетами
+  (fail-safe, деньги целы). Полный откат кода БЕЗ отката БД
+  допустим только с вариантом (b).
+- `bet_market_state` — новая таблица, старый код её игнорирует;
+  закрытые рынки при откате просто не проверяются (поведение
+  = Wave I baseline).
+- `ff_links_rev.json` — sidecar, старый код игнорирует;
+  `ff_links.json` формат не изменён.
+- `shop_operations`/`economy_ops` — формат не менялся.
+- JSON inventory — формат записей не менялся (iid —
+  опциональное поле с default "").
+
+Опасных миграций нет; `pg_dump` snapshot перед деплоем —
+стандартная практика, отдельный план не требуется.
+
 ## 18. GO/NO-GO
 
 | Gate | Status |
