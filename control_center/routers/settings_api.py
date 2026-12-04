@@ -19,8 +19,8 @@ from control_center.auth import (
     require_perm,
     verify_csrf,
 )
-from services import settings_registry as registry
 from control_center.serial import ser_ids
+from services import settings_registry as registry
 from storage import admin_config_store as store
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])

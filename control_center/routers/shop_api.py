@@ -1,3 +1,4 @@
+# ruff: noqa: B008
 """API каталога магазина: CRUD товаров в PostgreSQL.
 
 Панель — единственный редактор каталога. Записи идут в
@@ -16,7 +17,10 @@ from pydantic import BaseModel, Field
 
 from control_center import rbac
 from control_center.auth import (
-    PanelUser, current_user, require_perm, verify_csrf,
+    PanelUser,
+    current_user,
+    require_perm,
+    verify_csrf,
 )
 from control_center.serial import ser_ids
 from storage import shop_catalog
