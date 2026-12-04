@@ -377,3 +377,33 @@ def test_admission_report_counts():
     rep = preflight_mod.admission_report(pkg)
     assert rep.questions_total == 2
     assert rep.counts.get(preflight_mod.AdmissionStatus.UNSUPPORTED) == 1
+
+
+host_mod = pytest.importorskip("services.quiz_time.v2.host")
+
+
+def test_phase_renderer_context_propagates_generation():
+    """Regression (live E2E P0): DiscordPhaseRenderer._context обязан
+    брать generation/display-поля из request.context — атрибут
+    ``request.generation`` не существует, generation=0 приводил к
+    PreflightFailed('generation_required') на КАЖДОМ publish: вопрос
+    не отправлялся, publish_events -> failed, цикл уходил в
+    intermission. Проверяем, что контекст engine'а доходит до
+    render.RenderContext."""
+    dr = host_mod.DiscordPhaseRenderer(
+        renderer=None, engine_getter=lambda: None,
+        media_resolver=None, resolve_channel=None)
+    sess_ctx = session_mod.RenderContext(
+        question_number=3, total_questions=10, theme_name="T",
+        round_name="R", generation=2, idempotency_key="k1",
+        deadline_ts=123.0)
+    req = session_mod.RenderRequest(
+        kind="phase", context=sess_ctx, idempotency_key="k1")
+    ctx = dr._context(req)
+    assert ctx.generation == 2
+    assert ctx.question_number == 3
+    assert ctx.total_questions == 10
+    assert ctx.theme_name == "T"
+    assert ctx.round_name == "R"
+    assert ctx.idempotency_key == "k1"
+    assert ctx.deadline_ts == 123.0

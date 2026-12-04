@@ -169,18 +169,33 @@ class DiscordPhaseRenderer:
     def _context(self, request: Any) -> Any:
         from services.quiz_time.v2 import render as R
         info = dict(getattr(request, "info", {}) or {})
+        # request.context — session.RenderContext (public boundary):
+        # generation/idempotency_key/deadline уже выставлены engine'ом.
+        # request.generation как атрибут НЕ существует — читать только
+        # отсюда, иначе publish падает generation_required.
+        src = getattr(request, "context", None)
         plan = request.plan
+        idem = (
+            getattr(src, "idempotency_key", "")
+            or (plan.idempotency_key if plan is not None else "")
+            or str(getattr(request, "idempotency_key", "") or ""))
         return R.RenderContext(
-            question_number=int(info.get("question_number", 0) or 0),
-            total_questions=int(info.get("total_questions", 0) or 0),
-            theme_name=str(info.get("theme_name", "") or ""),
-            round_name=str(info.get("round_name", "") or ""),
-            generation=int(getattr(request, "generation", 0) or 0),
-            idempotency_key=(
-                plan.idempotency_key
-                if plan is not None else
-                str(getattr(request, "idempotency_key", "") or "")),
-            deadline_ts=info.get("deadline_ts"),
+            question_number=int(
+                getattr(src, "question_number", 0)
+                or info.get("question_number", 0) or 0),
+            total_questions=int(
+                getattr(src, "total_questions", 0)
+                or info.get("total_questions", 0) or 0),
+            theme_name=str(
+                getattr(src, "theme_name", "")
+                or info.get("theme_name", "") or ""),
+            round_name=str(
+                getattr(src, "round_name", "")
+                or info.get("round_name", "") or ""),
+            generation=int(getattr(src, "generation", 0) or 0),
+            idempotency_key=idem,
+            deadline_ts=(getattr(src, "deadline_ts", None)
+                         or info.get("deadline_ts")),
             extra={k: v for k, v in info.items()
                    if k not in {"question_number", "total_questions",
                                 "theme_name", "round_name",
