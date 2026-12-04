@@ -120,3 +120,78 @@ The Control Center is a **separate service** (`SERVICE_ROLE=panel`):
 8. Startup is fail-closed: lifespan runs full `economy_cases.ensure_schema`
    before serving; on failure `app.state.econ_schema_ok=False` → all
    `/api/economy-center/*` return 503.
+
+## Combined deployment — SERVICE_ROLE=combined (core service)
+
+When a dedicated Railway service cannot be provisioned, the panel runs
+inside `core` via `combined.py` — a lightweight supervisor that spawns
+two independent child processes:
+
+- `bot`: `python bot.py` — exactly one Discord instance.
+- `panel`: `uvicorn control_center.main:app --host 0.0.0.0 --port
+  ${CONTROL_CENTER_PORT:-${PORT:-8080}}`.
+
+### Supervisor guarantees (`combined.py`)
+
+- Independent supervision: panel crash/restart never affects the bot
+  (and vice versa); no duplicate Discord gateway connections.
+- Bounded exponential backoff per child: 2s → 4s → … → 60s cap;
+  counter resets after 60s of stable uptime.
+- SIGTERM/SIGINT forwarded to both children; 20s grace then SIGKILL
+  (clean Railway rolling deploys).
+- Panel is NOT spawned when `control_center.config.missing_required()`
+  is non-empty — missing panel config can never block bot startup.
+- Child logs are prefixed `[bot]` / `[panel]` in Railway logs.
+- Per-child PG pool caps: `COMBINED_PG_POOL_MAX_BOT` (default 7) and
+  `COMBINED_PG_POOL_MAX_PANEL` (default 3) → combined ceiling 10,
+  same as the previous bot-only `PG_POOL_MAX=10`.
+
+### Resource measurements (core container, 2026-12-04)
+
+- cgroup memory limit: ~954 MiB; current ~151 MiB; peak ~173 MiB
+  → ~780 MiB headroom. Panel (uvicorn + static React) ≈ 80–150 MiB.
+- vCPU: 2. Panel request load is minimal (owner-only, low traffic).
+- Verdict: combined mode fits; monitor `railway metrics --service core`
+  after enabling and revert to `SERVICE_ROLE` unset if RSS peak
+  approaches the limit.
+
+### Enablement steps (owner-approved only)
+
+1. Merge the combined-mode PR; wait for `core` deploy.
+2. Set `core` variables (no secrets in chat — owner sets secrets):
+   - `SERVICE_ROLE=combined`
+   - `CONTROL_CENTER_DISCORD_CLIENT_ID`,
+     `CONTROL_CENTER_DISCORD_CLIENT_SECRET` (OAuth app)
+   - `CONTROL_CENTER_SESSION_SECRET` (≥32 chars, new random)
+   - `CONTROL_CENTER_GUILD_ID=1196165488565289012`
+   - `CONTROL_CENTER_OWNER_IDS=<discord user id(s)>`
+   - `CONTROL_CENTER_PUBLIC_URL=https://<domain>`
+   - `CONTROL_CENTER_COOKIE_SECURE=true` (HTTPS domain)
+   - `ECONOMY_MONITOR_INTERVAL_SECONDS=300`
+   - `ECONOMY_BRIDGE_WRITES_ENABLED=false` (unchanged)
+   - optional pool caps: `COMBINED_PG_POOL_MAX_BOT/PANEL`
+3. Ensure the existing service domain targets ONLY the panel port:
+   `railway domain` on `core` → target port = `CONTROL_CENTER_PORT`
+   (default 8080). The economy bridge (`ECONOMY_BRIDGE_PORT=8765`)
+   must remain unreachable publicly — it binds inside the container
+   only; Railway exposes just the domain port.
+4. Discord OAuth redirect: `https://<domain>/auth/callback`.
+5. Verify: `GET https://<domain>/api/health/ready` → 200; owner OAuth
+   login; all seven Economy Center tabs; `[bot]`/`[panel]` log prefixes.
+
+### Rollback
+
+- Immediate: set `SERVICE_ROLE` back to empty/`bot` on `core` and
+  redeploy — supervisor exits, bot runs standalone exactly as before.
+- Code rollback: revert the combined-mode commit; `bot.py`/`panel`
+  modes are untouched by it.
+- No data migration involved; economy_cases tables are additive and
+  harmless to the bot.
+
+### Limitations
+
+- One container = shared fate for host-level failures (OOM kill takes
+  both children; supervisor restarts them).
+- Panel deploys ride the bot release cadence (same image/SHA).
+- Railway healthcheck, if configured, sees only the panel port —
+  bot health is via Discord gateway logs, not HTTP.
