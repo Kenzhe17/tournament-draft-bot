@@ -195,6 +195,7 @@ def cancel_transfer_request(guild_id: int, team_id: str) -> None:
 HUB_KIND = "squad_hub"
 _HUB_INTENT_TTL = 120.0  # свежий pending-intent = публикация идёт
 _HUB_LOCKS: dict[int, asyncio.Lock] = {}
+_HUB_VIEW_BOUND: set[int] = set()  # message_id с add_view
 
 
 def _hub_lock(guild_id: int) -> asyncio.Lock:
@@ -227,37 +228,40 @@ async def _hub_stats(guild_id: int) -> dict[str, int]:
 
 def render_hub_card(stats: dict[str, int],
                     nonce: str = "") -> discord.ui.LayoutView:
-    """Публичная карточка Squad Hub (Components V2).
+    """Публичная карточка Squad Hub — Social-Aesthetic compact card.
 
-    ``nonce`` — маркер доставки: попадает в скрытый футер и
-    позволяет repair-процедуре доказать владение сообщением,
-    отправленным до разрыва соединения (state="unknown")."""
+    ``nonce`` — delivery-маркер: единственный технический элемент,
+    muted-футер ``-# squad hub · <nonce>``. Reconcile доказывает
+    владение сообщением по автору/guild/каналу/nonce — одного
+    текста недостаточно (скопированный nonce не создаёт привязку).
+    Кнопки — те же ``hub_buttons()``, что и у persistent
+    SquadHubView: отправленное сообщение регистрируется
+    discord.py автоматически, callbacks рабочие и в сессии."""
     from utils.design import colors
-    lines = [
-        "## r!z3 | SQUAD HUB",
-        "",
-        "Найди команду. Собери состав. Играй вместе.",
-        "",
-        f"**Всего команд:** {stats.get('teams', 0)}  ",
-        f"**Ведут набор:** {stats.get('recruiting', 0)}  ",
-        f"**Ищут команду:** {stats.get('lfg', 0)}",
-    ]
-    if nonce:
-        lines += ["", f"-# squad-hub:{nonce}"]
+    from utils.design.emojis import rz_em
+    from utils.design.formatters import muted
+    from views.squad_hub_view import hub_buttons
+
     view = discord.ui.LayoutView(timeout=None)
-    container = discord.ui.Container(accent_colour=discord.Colour(
-        colors.BRAND))
-    container.add_item(discord.ui.TextDisplay(content="\n".join(lines)))
+    container = discord.ui.Container(
+        accent_colour=discord.Colour(colors.SIGNATURE))
+    container.add_item(discord.ui.TextDisplay(content=(
+        f"{rz_em('heart')} find your people\n"
+        "## squad hub\n"
+        "Найди своих. Играй вместе.")))
+    container.add_item(discord.ui.Separator())
+    container.add_item(discord.ui.TextDisplay(content=(
+        f"{rz_em('group')} **Команды:** {stats.get('teams', 0)}\n"
+        f"{rz_em('bell')} **Ведут набор:** "
+        f"{stats.get('recruiting', 0)}\n"
+        f"{rz_em('search')} **Ищут команду:** "
+        f"{stats.get('lfg', 0)}")))
+    if nonce:
+        container.add_item(discord.ui.TextDisplay(
+            content=muted(f"squad hub · {nonce}")))
     row = discord.ui.ActionRow()
-    for label, cid, style in (
-        ("Найти команду", "squad:find", discord.ButtonStyle.primary),
-        ("Создать команду", "squad:create", discord.ButtonStyle.success),
-        ("Ищу команду", "squad:lfg", discord.ButtonStyle.secondary),
-        ("Моя команда", "squad:mine", discord.ButtonStyle.secondary),
-        ("Приглашения", "squad:invites", discord.ButtonStyle.secondary),
-    ):
-        row.add_item(discord.ui.Button(
-            style=style, label=label, custom_id=cid))
+    for b in hub_buttons():
+        row.add_item(b)
     container.add_item(row)
     view.add_item(container)
     return view
@@ -268,11 +272,16 @@ def render_hub_card(stats: dict[str, int],
 # ----------------------------------------------------------------------
 
 
+def _hub_item_key(item: dict) -> str:
+    return (f"{item.get('kind')}:{item.get('channel_id')}:"
+            f"{item.get('message_id')}")
+
+
 def _binding_items(items: list[dict]) -> tuple[dict | None, dict | None]:
     """Разделить bindings вида squad_hub на (published, intent).
 
-    published — свежайшая запись с message_id > 0;
-    intent — запись intent-слота message_id == 0."""
+    published — свежайшая запись с message_id > 0 и
+    state=published; intent — запись intent-слота message_id == 0."""
     published = intent = None
     for it in items:
         mid = int(it.get("message_id") or 0)
@@ -285,15 +294,83 @@ def _binding_items(items: list[dict]) -> tuple[dict | None, dict | None]:
     return published, intent
 
 
-async def _fetch_hub_message(guild: discord.Guild,
-                             binding: dict) -> discord.Message | None:
-    ch = guild.get_channel(int(binding["channel_id"]))
-    if ch is None:
-        return None
+async def _hub_snapshot(guild_id: int
+                        ) -> tuple[list[dict], int] | None:
+    """(items, kind_version) — согласованный снимок bindings.
+
+    Wave II ``snapshot()`` возвращает (latest, version) из одного
+    read; ``get()`` — полный список items. Пара считается
+    согласованной, только если ни один item не новее version и
+    latest присутствует в items — иначе между чтениями была
+    конкурентная запись и мы делаем re-read. Все переходы
+    состояний выполняются с ``expected_version`` из этого
+    снимка: CAS-конфликт → re-read/reconcile, не overwrite.
+    None — store corrupt/unavailable → fail closed."""
+    from storage.ui_bindings_store import ui_bindings_store
+    for _ in range(3):
+        try:
+            latest, version = await ui_bindings_store.snapshot(
+                guild_id, HUB_KIND)
+            items = await ui_bindings_store.get(guild_id, HUB_KIND)
+        except Exception as exc:
+            logger.warning("hub bindings snapshot failed: %s", exc)
+            return None
+        version = int(version)
+        if any(int(it.get("version") or 0) > version for it in items):
+            continue
+        if latest is not None and not any(
+                _hub_item_key(it) == _hub_item_key(latest)
+                for it in items):
+            continue
+        return items, version
+    logger.warning("hub bindings snapshot unstable")
+    return None
+
+
+async def _resolve_hub_channel(guild: discord.Guild, channel_id: int
+                               ) -> tuple[str, Any]:
+    """('ok', channel) | ('gone', None) | ('unknown', None).
+
+    Кэш-промах — НЕ «канала нет»: пробуем авторитетный
+    fetch_channel. NotFound → gone (доказано); Forbidden/
+    HTTPException/отсутствие fetch_channel → unknown."""
+    ch = guild.get_channel(int(channel_id))
+    if ch is not None:
+        return "ok", ch
+    fetch = getattr(guild, "fetch_channel", None)
+    if fetch is None:
+        return "unknown", None
     try:
-        return await ch.fetch_message(int(binding["message_id"]))
-    except (discord.NotFound, discord.Forbidden):
-        return None
+        ch = await fetch(int(channel_id))
+    except discord.NotFound:
+        return "gone", None
+    except Exception as exc:
+        logger.info("hub channel fetch failed: %s", exc)
+        return "unknown", None
+    return ("ok", ch) if ch is not None else ("unknown", None)
+
+
+async def _fetch_hub_message(guild: discord.Guild, binding: dict
+                             ) -> tuple[Any, str]:
+    """(msg, 'found') | (None, 'not_found') | (None, 'unknown').
+
+    Только подтверждённый NotFound (сообщение или канал)
+    разрешает замену привязки. Forbidden/timeout/HTTPException —
+    unknown: привязка сохраняется, републикация запрещена."""
+    ch_state, ch = await _resolve_hub_channel(
+        guild, int(binding["channel_id"]))
+    if ch_state == "gone":
+        return None, "not_found"
+    if ch_state != "ok" or ch is None:
+        return None, "unknown"
+    try:
+        msg = await ch.fetch_message(int(binding["message_id"]))
+    except discord.NotFound:
+        return None, "not_found"
+    except Exception as exc:
+        logger.info("hub message fetch failed: %s", exc)
+        return None, "unknown"
+    return msg, "found"
 
 
 async def _message_texts(msg: discord.Message) -> str:
@@ -314,99 +391,361 @@ async def _message_texts(msg: discord.Message) -> str:
     return "\n".join(parts)
 
 
-async def _reconcile_intent(guild: discord.Guild,
-                            intent: dict) -> discord.Message | None:
-    """Разобрать незавершённый intent (pending-stale / unknown).
+def _bot_user_id(bot) -> int | None:
+    user = getattr(bot, "user", None)
+    uid = getattr(user, "id", None)
+    try:
+        return int(uid) if uid is not None else None
+    except (TypeError, ValueError):
+        return None
 
-    Ищет в последних сообщениях канала карточку с nonce из
-    payload intent'а — доказанное владение → published binding;
-    не найдено → intent помечается failed и слот очищается.
-    Возвращает найденное сообщение или None."""
-    from storage.ui_bindings_store import ui_bindings_store
+
+_DISCORD_EPOCH_MS = 1420070400000
+_HUB_SCAN_LIMIT = 500
+_HUB_RECONCILE_TIMEOUT = 30.0
+
+
+def _snowflake_after(unix_ts: float):
+    """Snowflake-граница ``after`` для channel.history: сканируем
+    только сообщения, отправленные не раньше intent.ts — это
+    делает проверку отсутствия nonce авторитетной, а не
+    «последние N сообщений»."""
+    if unix_ts <= 0:
+        return None
+    try:
+        ms = int(unix_ts * 1000) - _DISCORD_EPOCH_MS
+        if ms < 0:
+            return None
+        return discord.Object(id=ms << 22)
+    except Exception:
+        return None
+
+
+def _hub_message_proven(msg, bot_id: int | None,
+                        guild: discord.Guild,
+                        channel) -> bool:
+    """Доказательство владения сообщением: автор — сам бот,
+    guild и channel совпадают. Скопированный в чужое сообщение
+    nonce привязку НЕ создаёт."""
+    if bot_id is None:
+        return False
+    author = getattr(msg, "author", None)
+    try:
+        if int(getattr(author, "id", -1)) != int(bot_id):
+            return False
+    except (TypeError, ValueError):
+        return False
+    mg = getattr(msg, "guild", None)
+    if mg is not None:
+        try:
+            if int(getattr(mg, "id", -1)) != int(guild.id):
+                return False
+        except (TypeError, ValueError):
+            return False
+    mch = getattr(msg, "channel", None)
+    if mch is not None:
+        try:
+            if int(getattr(mch, "id", -1)) != int(channel.id):
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
+async def _clear_intent(gid: int, ch_id: int,
+                        expected_version: int) -> tuple[str, Any]:
+    """Снять intent-слот с CAS. ('absent', None) — доказанное
+    отсутствие, публикация разрешена; ('unknown'/'conflict')."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
+    try:
+        await ui_bindings_store.remove(
+            gid, HUB_KIND, ch_id, 0, expected_version=expected_version)
+    except BindingsConflictError:
+        return "conflict", None
+    except Exception as exc:
+        logger.warning("hub intent clear failed: %s", exc)
+        return "unknown", None
+    return "absent", None
+
+
+async def _reconcile_intent(guild: discord.Guild, intent: dict,
+                            bot, *, expected_version: int
+                            ) -> tuple[str, Any]:
+    """Разобрать незавершённый intent (stale pending / unknown).
+
+    Сканирует историю канала ОТ intent.ts до конца (не «limit=50»):
+    найдено авторское (bot) сообщение с nonce → published-binding;
+    полный скан без совпадения → доказанное отсутствие → intent
+    снят. Неполный скан (лимит, таймаут, Forbidden, HTTP, кэш-
+    мисс канала) → 'unknown': intent сохраняется, дублирующая
+    публикация блокируется — никакого «не нашли в 50 → failed»."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
     gid = int(guild.id)
     payload = intent.get("payload") or {}
     nonce = str(payload.get("nonce") or "")
-    ch = guild.get_channel(int(intent["channel_id"]))
+    ch_id = int(intent["channel_id"])
+
+    ch_state, ch = await _resolve_hub_channel(guild, ch_id)
+    if ch_state == "gone":
+        # Канал удалён — доставленное сообщение не существует.
+        return await _clear_intent(gid, ch_id, expected_version)
+    if ch_state != "ok" or ch is None:
+        return "unknown", None
+    if not nonce:
+        # Intent без nonce невозможно доказать — не трогаем.
+        return "unknown", None
+
+    bot_id = _bot_user_id(bot)
+    after = _snowflake_after(float(payload.get("ts") or 0))
     found: discord.Message | None = None
-    if ch is not None and nonce:
-        marker = f"squad-hub:{nonce}"
-        try:
-            async for m in ch.history(limit=50):
-                try:
-                    if marker in await _message_texts(m):
-                        found = m
-                        break
-                except Exception:
+    incomplete = False
+
+    async def _scan() -> None:
+        nonlocal found, incomplete
+        seen = 0
+        async for m in ch.history(limit=None, after=after):
+            seen += 1
+            if seen > _HUB_SCAN_LIMIT:
+                incomplete = True
+                return
+            try:
+                if nonce not in await _message_texts(m):
                     continue
-        except (discord.Forbidden, discord.HTTPException) as exc:
-            logger.info("hub intent scan failed: %s", exc)
+            except Exception:
+                continue
+            if _hub_message_proven(m, bot_id, guild, ch):
+                found = m
+                return
+
+    try:
+        await asyncio.wait_for(_scan(), _HUB_RECONCILE_TIMEOUT)
+    except Exception as exc:
+        logger.info("hub intent reconcile scan failed: %s", exc)
+        return "unknown", None
+    if incomplete:
+        logger.info("hub intent reconcile scan incomplete "
+                    "(>%d messages)", _HUB_SCAN_LIMIT)
+        return "unknown", None
+
     if found is not None:
-        await ui_bindings_store.upsert(
-            gid, HUB_KIND, int(intent["channel_id"]),
-            int(found.id),
-            payload={"state": "published", "nonce": nonce,
-                     "reconciled": True})
-        await ui_bindings_store.remove(
-            gid, HUB_KIND, int(intent["channel_id"]), 0)
-        return found
-    # Доказанного сообщения нет — intent не может быть
-    # «unknown»: слот очищаем, публикация будет повторена
-    # обычным путём (это не blind retry — состояние доказано).
-    await ui_bindings_store.remove(gid, HUB_KIND,
-                                   int(intent["channel_id"]), 0)
-    return None
+        try:
+            version = await ui_bindings_store.upsert(
+                gid, HUB_KIND, ch_id, int(found.id),
+                payload={"state": "published", "nonce": nonce,
+                         "reconciled": True},
+                expected_version=expected_version)
+            await ui_bindings_store.remove(
+                gid, HUB_KIND, ch_id, 0, expected_version=version)
+        except BindingsConflictError:
+            return "conflict", None
+        except Exception as exc:
+            logger.warning("hub reconcile bind failed: %s", exc)
+            return "unknown", None
+        return "published", found
+    # Скан завершён полностью — nonce доказанно отсутствует:
+    # это НЕ blind retry, состояние доказано.
+    return await _clear_intent(gid, ch_id, expected_version)
 
 
-async def _adopt_legacy_hub_state(guild: discord.Guild) -> discord.Message | None:
+async def _adopt_legacy_hub_state(guild: discord.Guild, bot,
+                                  *, expected_version: int
+                                  ) -> tuple[str, Any]:
     """Одноразовое усыновление карточки из squad_hub_state
-    (legacy-хранилище до перехода на ui_bindings). Данные legacy-
-    таблицы не удаляются — только читаются."""
+    (legacy-хранилище до перехода на ui_bindings).
+
+    ('adopted', msg) | ('none', None) — legacy нет;
+    ('dead', None) — legacy-сообщение/канал доказанно мертвы;
+    ('unknown', None) — проверить не удалось (Forbidden/
+    timeout/кэш-мисс) → НЕ публикуем дубль;
+    ('conflict', None) — CAS-конфликт → re-read."""
     from storage import squad_store
-    from storage.ui_bindings_store import ui_bindings_store
-    state = await squad_store.get_hub_state(guild.id)
-    if not state:
-        return None
-    ch = guild.get_channel(state["channel_id"])
-    if ch is None:
-        return None
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
+    gid = int(guild.id)
     try:
-        msg = await ch.fetch_message(state["message_id"])
-    except (discord.NotFound, discord.Forbidden):
-        return None
+        state = await squad_store.get_hub_state(gid)
+    except Exception as exc:
+        logger.warning("hub legacy state read failed: %s", exc)
+        return "unknown", None
+    if not state:
+        return "none", None
+    ch_state, ch = await _resolve_hub_channel(
+        guild, int(state["channel_id"]))
+    if ch_state == "gone":
+        return "dead", None
+    if ch_state != "ok" or ch is None:
+        return "unknown", None
+    try:
+        msg = await ch.fetch_message(int(state["message_id"]))
+    except discord.NotFound:
+        return "dead", None
+    except Exception as exc:
+        logger.info("hub legacy message fetch failed: %s", exc)
+        return "unknown", None
+    # Legacy-привязка могла указывать на чужое/удалённое
+    # сообщение — усыновляем только авторское (bot) сообщение.
+    bot_id = _bot_user_id(bot)
+    if bot_id is not None and not _hub_message_proven(
+            msg, bot_id, guild, ch):
+        return "dead", None
     try:
         await ui_bindings_store.upsert(
-            guild.id, HUB_KIND, state["channel_id"],
-            state["message_id"],
-            payload={"state": "published", "adopted": "legacy"})
+            gid, HUB_KIND, int(state["channel_id"]),
+            int(state["message_id"]),
+            payload={"state": "published", "adopted": "legacy"},
+            expected_version=expected_version)
+    except BindingsConflictError:
+        return "conflict", None
     except Exception as exc:
         logger.warning("hub legacy adopt failed: %s", exc)
-        return msg
-    return msg
+        return "unknown", None
+    return "adopted", msg
 
 
-async def _publish_hub_card(guild: discord.Guild,
-                            channel) -> discord.Message | None:
+async def _mark_intent_unknown(gid: int, channel_id: int,
+                               nonce: str) -> None:
+    """Best-effort: intent-слот → state="unknown" (CAS по
+    свежему snapshot). Нужно при сбое send и при
+    неподтверждённом binding — reconcile позже докажет
+    доставку по nonce. Идемпотентно по ключу channel:0."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
+    for _ in range(4):
+        snap = await _hub_snapshot(gid)
+        if snap is None:
+            return
+        _items, version = snap
+        try:
+            await ui_bindings_store.upsert(
+                gid, HUB_KIND, int(channel_id), 0,
+                payload={"state": "unknown", "nonce": nonce,
+                         "ts": time.time()},
+                expected_version=version)
+            return
+        except BindingsConflictError:
+            continue
+        except Exception as exc:
+            logger.warning("hub intent unknown mark failed: %s", exc)
+            return
+
+
+async def _confirm_hub_publish(guild: discord.Guild, channel,
+                               msg_id: int, nonce: str
+                               ) -> tuple[str, Any]:
+    """Подтвердить доставку: published-binding + снять intent.
+
+    Все переходы — CAS по свежему snapshot (ожидаемая версия
+    НЕ берётся из чтения до send — publish мог идти долго).
+    'bound' — наша карточка привязана; 'duplicate' — пока шёл
+    send, другой издатель подтвердил свою карточку (возвращаем
+    ЕЁ сообщение, наш дубль удаляет вызывающий); 'failed' —
+    store нестабилен, intent остаётся для reconcile."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
+    gid = int(guild.id)
+    ch_id = int(channel.id)
+    for _ in range(4):
+        snap = await _hub_snapshot(gid)
+        if snap is None:
+            return "failed", None
+        items, version = snap
+        published, intent = _binding_items(items)
+        if published is not None:
+            if (int(published["channel_id"]) == ch_id
+                    and int(published["message_id"]) == int(msg_id)):
+                # Уже привязано (retry после частичного confirm) —
+                # добиваем снятие intent, если он ещё есть.
+                if intent is not None:
+                    try:
+                        await ui_bindings_store.remove(
+                            gid, HUB_KIND, ch_id, 0,
+                            expected_version=version)
+                    except BindingsConflictError:
+                        continue
+                    except Exception:
+                        pass
+                return "bound", None
+            # Чужая опубликованная карточка — наш msg дубль.
+            other, fstate = await _fetch_hub_message(
+                guild, published)
+            if fstate == "found":
+                return "duplicate", other
+            return "failed", None
+        try:
+            new_version = await ui_bindings_store.upsert(
+                gid, HUB_KIND, ch_id, int(msg_id),
+                payload={"state": "published", "nonce": nonce},
+                expected_version=version)
+        except BindingsConflictError:
+            continue
+        except Exception as exc:
+            logger.warning("hub publish confirm failed: %s", exc)
+            return "failed", None
+        if intent is not None:
+            try:
+                await ui_bindings_store.remove(
+                    gid, HUB_KIND, ch_id, 0,
+                    expected_version=new_version)
+            except BindingsConflictError:
+                continue
+            except Exception:
+                pass
+        return "bound", None
+    return "failed", None
+
+
+def _register_hub_view(bot, msg) -> None:
+    """Persistent dispatch для hub-карточки.
+
+    Отправленные через send(view=) сообщения discord.py
+    регистрирует сам (на сессию); для adopted/reconciled/
+    восстановленных после рестарта сообщений регистрируем
+    SquadHubView явно — один раз на message_id. Глобальная
+    регистрация без message_id (cog setup) покрывает остальные
+    сообщения; дублирующих DynamicItem нет."""
+    if bot is None or msg is None:
+        return
+    mid = int(getattr(msg, "id", 0) or 0)
+    if mid <= 0 or mid in _HUB_VIEW_BOUND:
+        return
+    add_view = getattr(bot, "add_view", None)
+    if not callable(add_view):
+        return
+    try:
+        from views.squad_hub_view import SquadHubView
+        add_view(SquadHubView(), message_id=mid)
+        _HUB_VIEW_BOUND.add(mid)
+    except Exception as exc:
+        logger.info("hub view register failed: %s", exc)
+
+
+async def _publish_hub_card(guild: discord.Guild, channel, bot,
+                            *, expected_version: int
+                            ) -> discord.Message | None:
     """Intent-first публикация карточки (одна попытка send).
 
-    CAS на версии kind'а сериализует конкурентных издателей даже
-    между процессами: второй писатель с устаревшим
-    expected_version получает BindingsConflictError и не
-    отправляет дубликат. Сбой send → intent в state="unknown"
-    до reconcile — blind retry запрещён."""
+    Claim intent-слота — CAS по версии из согласованного
+    snapshot: конкурентный издатель (в т.ч. другой процесс)
+    получает BindingsConflictError и НЕ отправляет дубликат.
+    Send идёт вне CAS; сбой send → intent в state="unknown"
+    (blind retry запрещён — сначала authoritative reconcile).
+    Подтверждение — _confirm_hub_publish со своим CAS-протоколом:
+    publish мог идти долго, версия могла уйти вперёд."""
     from storage.ui_bindings_store import (
         ui_bindings_store, BindingsConflictError)
     gid = int(guild.id)
     stats = await _hub_stats(gid)
     nonce = secrets.token_hex(6)
     try:
-        version = await ui_bindings_store.current_version(gid, HUB_KIND)
         await ui_bindings_store.upsert(
             gid, HUB_KIND, int(channel.id), 0,
             payload={"state": "pending", "nonce": nonce,
                      "ts": time.time()},
-            expected_version=version)
+            expected_version=expected_version)
     except BindingsConflictError:
-        return None  # параллельный издатель уже владеет слотом
+        raise  # CAS-конфликт claim'а — caller перечитает state
     except Exception as exc:
         logger.warning("hub intent upsert failed: %s", exc)
         return None
@@ -416,24 +755,27 @@ async def _publish_hub_card(guild: discord.Guild,
             allowed_mentions=_NO_MENTIONS)
     except Exception as exc:
         logger.warning("hub card send failed: %s", exc)
+        await _mark_intent_unknown(gid, int(channel.id), nonce)
+        return None
+    outcome, other = await _confirm_hub_publish(
+        guild, channel, int(msg.id), nonce)
+    if outcome == "bound":
+        _register_hub_view(bot, msg)
+        return msg
+    if outcome == "duplicate":
+        # Параллельный издатель подтвердил свою карточку —
+        # наше сообщение доказанный дубль, убираем его и
+        # возвращаем авторитетное.
         try:
-            await ui_bindings_store.upsert(
-                gid, HUB_KIND, int(channel.id), 0,
-                payload={"state": "unknown", "nonce": nonce,
-                         "ts": time.time()})
+            await msg.delete()
         except Exception:
             pass
-        return None
-    try:
-        await ui_bindings_store.upsert(
-            gid, HUB_KIND, int(channel.id), int(msg.id),
-            payload={"state": "published", "nonce": nonce})
-        await ui_bindings_store.remove(gid, HUB_KIND,
-                                       int(channel.id), 0)
-    except Exception as exc:
-        # Сообщение отправлено, но binding не подтверждён —
-        # оставляем intent-слот для reconcile (не дублируем).
-        logger.warning("hub binding confirm failed: %s", exc)
+        _register_hub_view(bot, other)
+        return other
+    # "failed": send прошёл, binding не подтверждён — intent
+    # помечается unknown, reconcile найдёт сообщение по nonce.
+    await _mark_intent_unknown(gid, int(channel.id), nonce)
+    _register_hub_view(bot, msg)
     return msg
 
 
@@ -441,67 +783,101 @@ async def ensure_hub_card(bot: discord.Client,
                           guild: discord.Guild) -> discord.Message | None:
     """Гарантировать ровно одну авторитетную карточку Squad Hub.
 
-    Порядок: bindings (published → живая карточка; intent →
-    reconcile; отсутствует → legacy-adopt или intent-first
-    publish). Per-guild asyncio.Lock убирает гонки внутри
-    процесса; CAS на ui_bindings — между процессами. Канал
-    берётся из настроек; канал не создаётся автоматически."""
+    Per-guild asyncio.Lock — только coalescing/оптимизация;
+    корректность при независимых издателях (и процессах)
+    обеспечивает CAS expected_version на каждом переходе
+    ui_bindings. Канал берётся из настроек; канал не создаётся
+    автоматически."""
     async with _hub_lock(int(guild.id)):
-        return await _ensure_hub_card_locked(guild)
+        return await _ensure_hub_card(bot, guild)
 
 
-async def _ensure_hub_card_locked(
-        guild: discord.Guild) -> discord.Message | None:
-    from storage.ui_bindings_store import ui_bindings_store
+async def _ensure_hub_card(bot, guild: discord.Guild
+                           ) -> discord.Message | None:
+    """Core ensure без process-lock'а — все переходы через
+    согласованный snapshot + CAS. 'unknown'/'conflict' →
+    re-read/reconcile; 'unknown' fetch → fail closed."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
     gid = int(guild.id)
-    try:
-        items = await ui_bindings_store.get(gid, HUB_KIND)
-    except Exception as exc:
-        # Corrupt/unavailable bindings — fail closed: не публикуем
-        # карточку вслепую (возможен дубликат).
-        logger.warning("hub bindings read failed: %s", exc)
-        return None
-    published, intent = _binding_items(items)
-
-    if intent is not None:
-        payload = intent.get("payload") or {}
-        state = str(payload.get("state") or "pending")
-        ts = float(payload.get("ts") or 0)
-        if state == "pending" and time.time() - ts < _HUB_INTENT_TTL:
-            return None  # публикация другого издателя в процессе
-        found = await _reconcile_intent(guild, intent)
-        if found is not None:
-            return found
-        # intent очищен — перечитываем состояние
-        items = await ui_bindings_store.get(gid, HUB_KIND)
+    for _ in range(4):
+        snap = await _hub_snapshot(gid)
+        if snap is None:
+            return None
+        items, version = snap
         published, intent = _binding_items(items)
 
-    if published is not None:
-        msg = await _fetch_hub_message(guild, published)
-        if msg is not None:
+        if intent is not None:
+            payload = intent.get("payload") or {}
+            state = str(payload.get("state") or "pending")
+            ts = float(payload.get("ts") or 0)
+            if (state == "pending"
+                    and time.time() - ts < _HUB_INTENT_TTL):
+                # Публикация другого издателя в процессе —
+                # recovery-claim не должен её обгонять.
+                return None
+            status, msg = await _reconcile_intent(
+                guild, intent, bot, expected_version=version)
+            if status == "conflict":
+                continue
+            if status == "unknown":
+                return None
+            if status == "published":
+                _register_hub_view(bot, msg)
+                return msg
+            continue  # absent → re-snapshot
+
+        if published is not None:
+            msg, fstate = await _fetch_hub_message(guild, published)
+            if fstate == "found":
+                _register_hub_view(bot, msg)
+                return msg
+            if fstate == "unknown":
+                # Forbidden/timeout — привязка живая, просто
+                # недоступна сейчас: НЕ снимаем, НЕ републикуем.
+                return None
+            # Подтверждённый NotFound — привязку снимаем CAS'ом.
+            try:
+                await ui_bindings_store.remove(
+                    gid, HUB_KIND, int(published["channel_id"]),
+                    int(published["message_id"]),
+                    expected_version=version)
+            except BindingsConflictError:
+                continue
+            except Exception as exc:
+                logger.warning("hub stale binding remove failed: %s",
+                               exc)
+                return None
+            continue
+
+        # Bindings пусты — legacy adopt (CAS по той же версии:
+        # гонка с первым publish разрешается конфликтом).
+        status, msg = await _adopt_legacy_hub_state(
+            guild, bot, expected_version=version)
+        if status == "conflict":
+            continue
+        if status == "unknown":
+            return None
+        if status == "adopted":
+            _register_hub_view(bot, msg)
             return msg
-        # Привязанное сообщение удалено — привязку снимаем и
-        # публикуем заново (сирота не считается рабочей карточкой).
+        # 'none'/'dead' → intent-first publish в настроенный канал
+        channel_id = hub_channel_id(gid)
+        if not channel_id:
+            return None
+        ch_state, channel = await _resolve_hub_channel(
+            guild, channel_id)
+        if ch_state != "ok" or channel is None:
+            return None
         try:
-            await ui_bindings_store.remove(
-                gid, HUB_KIND, int(published["channel_id"]),
-                int(published["message_id"]))
+            return await _publish_hub_card(
+                guild, channel, bot, expected_version=version)
+        except BindingsConflictError:
+            continue
         except Exception as exc:
-            logger.warning("hub stale binding remove failed: %s", exc)
-
-    if published is None and intent is None:
-        # Ни bindings, ни живого intent — проверить legacy-состояние.
-        adopted = await _adopt_legacy_hub_state(guild)
-        if adopted is not None:
-            return adopted
-
-    channel_id = hub_channel_id(gid)
-    if not channel_id:
-        return None
-    channel = guild.get_channel(channel_id)
-    if channel is None:
-        return None
-    return await _publish_hub_card(guild, channel)
+            logger.warning("hub publish failed: %s", exc)
+            return None
+    return None
 
 
 async def refresh_hub_card(guild: discord.Guild) -> None:
@@ -538,25 +914,28 @@ async def _do_hub_refresh(guild: discord.Guild) -> None:
     """Обновить счётчики привязанной карточки (ui_bindings).
 
     Редактируется только сообщение, реально привязанное к
-    kind=squad_hub — stale/orphan bindings не трогаем."""
-    from storage.ui_bindings_store import ui_bindings_store
+    kind=squad_hub. Tri-state fetch: только подтверждённый
+    NotFound снимает привязку (CAS); Forbidden/timeout —
+    привязка сохраняется, правка пропускается."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
     gid = int(guild.id)
-    try:
-        items = await ui_bindings_store.get(gid, HUB_KIND)
-    except Exception as exc:
-        logger.warning("hub bindings read (refresh) failed: %s", exc)
+    snap = await _hub_snapshot(gid)
+    if snap is None:
         return
+    items, version = snap
     published, _intent = _binding_items(items)
     if published is None:
         return
-    msg = await _fetch_hub_message(guild, published)
-    if msg is None:
-        # Сообщение удалено — снимаем привязку; следующая
-        # ensure_hub_card опубликует новую карточку.
+    msg, fstate = await _fetch_hub_message(guild, published)
+    if fstate == "unknown":
+        return
+    if fstate == "not_found":
         try:
             await ui_bindings_store.remove(
                 gid, HUB_KIND, int(published["channel_id"]),
-                int(published["message_id"]))
+                int(published["message_id"]),
+                expected_version=version)
         except Exception:
             pass
         return
@@ -574,31 +953,23 @@ async def restore_hub_views(bot: discord.Client) -> int:
     """Восстановить persistent views карточек Squad Hub после рестарта.
 
     Авторитетный источник — ui_bindings (kind=squad_hub):
-    регистрируем view только для реально привязанных и живых
-    сообщений. Legacy squad_hub_state читается ensure_hub_card
-    (adopt-path), здесь не используется. Возвращает число
+    view регистрируется только для реально привязанных и
+    подтверждённо живых сообщений (tri-state fetch — unknown
+    не регистрирует и не снимает привязку). Возвращает число
     восстановленных сообщений."""
-    from storage.ui_bindings_store import ui_bindings_store
-    from views.squad_hub_view import SquadHubView
     restored = 0
     for guild in bot.guilds:
         gid = int(guild.id)
-        try:
-            items = await ui_bindings_store.get(gid, HUB_KIND)
-        except Exception as exc:
-            logger.warning("hub bindings read (restore) failed: %s",
-                           exc)
-            items = []
+        snap = await _hub_snapshot(gid)
+        if snap is None:
+            continue
+        items, _version = snap
         published, _intent = _binding_items(items)
         if published is not None:
-            msg = await _fetch_hub_message(guild, published)
-            if msg is not None:
-                try:
-                    bot.add_view(SquadHubView(),
-                                 message_id=int(msg.id))
-                    restored += 1
-                except Exception as exc:
-                    logger.info("hub view restore failed: %s", exc)
+            msg, fstate = await _fetch_hub_message(guild, published)
+            if fstate == "found":
+                _register_hub_view(bot, msg)
+                restored += 1
         # Рекрутинговые карточки: dispatch кнопок squad:rec:* уже
         # зарегистрирован глобально через DynamicItem (setup),
         # привязка к сообщению не требуется — только проверяем,

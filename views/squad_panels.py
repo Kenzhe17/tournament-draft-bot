@@ -25,6 +25,7 @@ from storage import squad_store
 from storage.team_store import team_store, TeamStoreError
 from utils.design import colors
 from utils.design.components import btn, option, select
+from utils.design.emojis import emoji_component, rz_em
 from utils.design.layouts import DesignView
 
 logger = logging.getLogger(__name__)
@@ -61,8 +62,10 @@ async def _my_membership(guild_id: int, user_id: int):
     return await team_store.get_membership(guild_id, user_id)
 
 
-def _btn(label: str, style: str, cid: str, callback) -> discord.ui.Button:
-    b = btn(label, style=style, custom_id=cid)
+def _btn(label: str, style: str, cid: str, callback,
+         emoji: str | None = None) -> discord.ui.Button:
+    b = btn(label, style=style, custom_id=cid,
+            emoji=emoji_component(emoji) if emoji else None)
     b.callback = callback  # type: ignore[assignment]
     return b
 
@@ -142,8 +145,10 @@ def _no_team_view(guild_id: int, user_id: int) -> discord.ui.LayoutView:
         "Найдите команду в каталоге, подайте заявку или создайте "
         "собственную.")
     view.row(
-        _btn("Найти команду", "primary", "squad:nt:find", _find),
-        _btn("Создать команду", "success", "squad:nt:create", _create),
+        _btn("Найти команду", "primary", "squad:nt:find", _find,
+             emoji="search"),
+        _btn("Создать", "success", "squad:nt:create", _create,
+             emoji="sparkle"),
     )
     return view
 
@@ -180,11 +185,14 @@ async def open_invites_panel(interaction: discord.Interaction) -> None:
             async def _show(i, _inv=inv):
                 await show_invite_card(i, _inv.invite_id)
             row.add_item(_btn("Принять", "success",
-                              f"squad:invok:{inv.invite_id}", _accept))
+                              f"squad:invok:{inv.invite_id}", _accept,
+                              emoji="check"))
             row.add_item(_btn("Отклонить", "secondary",
-                              f"squad:invno:{inv.invite_id}", _decline))
+                              f"squad:invno:{inv.invite_id}", _decline,
+                              emoji="cross"))
             row.add_item(_btn("Команда", "secondary",
-                              f"squad:invw:{inv.invite_id}", _show))
+                              f"squad:invw:{inv.invite_id}", _show,
+                              emoji="group"))
             rows.append(row)
         view.text("\n\n".join(lines))
         for r in rows[:5]:  # лимит action rows в карточке
@@ -360,8 +368,8 @@ async def _render_catalog(interaction: discord.Interaction,
         view.text("Подходящих команд не найдено.\n"
                   "-# Ослабьте фильтры или создайте свою команду.")
     else:
-        lines = [f"**Команд:** {len(teams)} · страница {page + 1}/"
-                 f"{total_pages}", ""]
+        lines = [f"{rz_em('friends')} **Команд:** {len(teams)} · "
+                 f"страница {page + 1}/{total_pages}", ""]
         for i, t in enumerate(chunk):
             idx = page * _PAGE_SIZE + i + 1
             members = t["members"]
@@ -551,25 +559,30 @@ async def build_team_card_view(guild: discord.Guild, team,
         async def _open_panel(i):
             from views.team_panel_view import open_team_panel
             await open_team_panel(i, team.team_id)
-        row.add_item(_btn("Открыть панель", "primary", "squad:td:panel", _open_panel))
+        row.add_item(_btn("Открыть панель", "primary", "squad:td:panel",
+                          _open_panel, emoji="group"))
     elif is_member:
         async def _panel(i):
             from views.team_panel_view import open_team_panel
             await open_team_panel(i, team.team_id)
-        row.add_item(_btn("Моя команда", "primary", "squad:td:panel2", _panel))
+        row.add_item(_btn("Моя команда", "primary", "squad:td:panel2",
+                          _panel, emoji="group"))
     else:
         if svc.can_join_open(team):
             async def _join(i, _t=team):
                 await join_team_action(i, _t.team_id, via="open")
-            row.add_item(_btn("Вступить", "success", "squad:td:join", _join))
+            row.add_item(_btn("Вступить", "success", "squad:td:join",
+                              _join, emoji="check"))
         if svc.can_apply(team):
             async def _apply(i, _t=team):
                 await open_apply_modal(i, _t.team_id)
-            row.add_item(_btn("Подать заявку", "primary", "squad:td:apply", _apply))
+            row.add_item(_btn("Подать заявку", "primary",
+                              "squad:td:apply", _apply, emoji="draft"))
         if svc.needs_password(team):
             async def _pw(i, _t=team):
                 await open_password_modal(i, _t.team_id)
-            row.add_item(_btn("Ввести пароль", "secondary", "squad:td:pw", _pw))
+            row.add_item(_btn("Ввести пароль", "secondary",
+                              "squad:td:pw", _pw, emoji="lock"))
         if (team.is_full() or team.join_mode == JOIN_CLOSED
                 or (not team.recruiting
                     and team.join_mode != JOIN_PASSWORD)):
@@ -839,11 +852,13 @@ async def _render_lfg(interaction: discord.Interaction,
             "Поиск команды отключён.", ephemeral=True)
 
     row = discord.ui.ActionRow()
-    row.add_item(_btn("Описание", "secondary", "squad:lfg:desc", _desc))
+    row.add_item(_btn("Описание", "secondary", "squad:lfg:desc",
+                      _desc, emoji="chat"))
     row.add_item(_btn("Включить / Продлить", "success",
-                      "squad:lfg:on", _activate))
+                      "squad:lfg:on", _activate, emoji="check"))
     if profile and profile.is_active:
-        row.add_item(_btn("Отключить", "danger", "squad:lfg:off", _off))
+        row.add_item(_btn("Отключить", "danger", "squad:lfg:off",
+                          _off, emoji="cross"))
     view.row(*row.children)
 
     if edit:
@@ -928,7 +943,7 @@ async def _render_player_search(interaction: discord.Interaction,
                   "-# Игроки появляются здесь, когда включают "
                   "«Ищу команду» в Squad Hub.")
     else:
-        lines = [f"**Игроков:** {len(profiles)}", ""]
+        lines = [f"{rz_em('search')} **Игроков:** {len(profiles)}", ""]
         options = []
         for p in profiles[:25]:
             brief = await svc.player_brief(guild.id, p.user_id, guild)
@@ -1027,7 +1042,8 @@ async def _render_player_card(interaction: discord.Interaction,
     if team is not None:
         async def _inv(i, _t=team, _u=target_id):
             await send_invite(i, _t.team_id, _u)
-        row.add_item(_btn("Пригласить", "success", "squad:ps:inv", _inv))
+        row.add_item(_btn("Пригласить", "success", "squad:ps:inv",
+                          _inv, emoji="invite"))
 
     async def _back(i):
         await _render_player_search(i, edit=True)
@@ -1159,9 +1175,11 @@ async def open_my_applications(interaction: discord.Interaction) -> None:
                     ephemeral=True)
 
             row.add_item(_btn("Команда", "secondary",
-                              f"squad:appv:{app.application_id}", _view))
+                              f"squad:appv:{app.application_id}", _view,
+                              emoji="group"))
             row.add_item(_btn("Отозвать", "danger",
-                              f"squad:appw:{app.application_id}", _withdraw))
+                              f"squad:appw:{app.application_id}",
+                              _withdraw, emoji="cross"))
             rows.append(row)
         view.text("\n".join(lines))
         for r in rows[:5]:
