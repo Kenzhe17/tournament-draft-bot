@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -181,6 +183,25 @@ def cancel_transfer_request(guild_id: int, team_id: str) -> None:
 # ----------------------------------------------------------------------
 # Публичная карточка Squad Hub
 # ----------------------------------------------------------------------
+#
+# Авторитетная привязка карточки — ui_bindings_store (kind
+# ``squad_hub``) по контракту publish/repair из
+# docs/experience4/renderer_handoff.md §2.6: intent-first
+# (message_id=0 + nonce), одна попытка send, CAS-serialized
+# публикация, reconcile «unknown» доставки вместо blind retry.
+# Таблица squad_hub_state — legacy: используется только для
+# одноразового усыновления уже опубликованной карточки.
+
+HUB_KIND = "squad_hub"
+_HUB_INTENT_TTL = 120.0  # свежий pending-intent = публикация идёт
+_HUB_LOCKS: dict[int, asyncio.Lock] = {}
+
+
+def _hub_lock(guild_id: int) -> asyncio.Lock:
+    lock = _HUB_LOCKS.get(guild_id)
+    if lock is None:
+        lock = _HUB_LOCKS[guild_id] = asyncio.Lock()
+    return lock
 
 
 def hub_channel_id(guild_id: int | None) -> int:
@@ -204,8 +225,13 @@ async def _hub_stats(guild_id: int) -> dict[str, int]:
     return await squad_store.squad_hub_stats(guild_id)
 
 
-def render_hub_card(stats: dict[str, int]) -> discord.ui.LayoutView:
-    """Публичная карточка Squad Hub (Components V2)."""
+def render_hub_card(stats: dict[str, int],
+                    nonce: str = "") -> discord.ui.LayoutView:
+    """Публичная карточка Squad Hub (Components V2).
+
+    ``nonce`` — маркер доставки: попадает в скрытый футер и
+    позволяет repair-процедуре доказать владение сообщением,
+    отправленным до разрыва соединения (state="unknown")."""
     from utils.design import colors
     lines = [
         "## r!z3 | SQUAD HUB",
@@ -216,6 +242,8 @@ def render_hub_card(stats: dict[str, int]) -> discord.ui.LayoutView:
         f"**Ведут набор:** {stats.get('recruiting', 0)}  ",
         f"**Ищут команду:** {stats.get('lfg', 0)}",
     ]
+    if nonce:
+        lines += ["", f"-# squad-hub:{nonce}"]
     view = discord.ui.LayoutView(timeout=None)
     container = discord.ui.Container(accent_colour=discord.Colour(
         colors.BRAND))
@@ -235,32 +263,245 @@ def render_hub_card(stats: dict[str, int]) -> discord.ui.LayoutView:
     return view
 
 
+# ----------------------------------------------------------------------
+# Publish / repair протокол (ui_bindings, renderer_handoff §2.6)
+# ----------------------------------------------------------------------
+
+
+def _binding_items(items: list[dict]) -> tuple[dict | None, dict | None]:
+    """Разделить bindings вида squad_hub на (published, intent).
+
+    published — свежайшая запись с message_id > 0;
+    intent — запись intent-слота message_id == 0."""
+    published = intent = None
+    for it in items:
+        mid = int(it.get("message_id") or 0)
+        if mid > 0 and published is None:
+            payload = it.get("payload") or {}
+            if payload.get("state", "published") == "published":
+                published = it
+        elif mid == 0 and intent is None:
+            intent = it
+    return published, intent
+
+
+async def _fetch_hub_message(guild: discord.Guild,
+                             binding: dict) -> discord.Message | None:
+    ch = guild.get_channel(int(binding["channel_id"]))
+    if ch is None:
+        return None
+    try:
+        return await ch.fetch_message(int(binding["message_id"]))
+    except (discord.NotFound, discord.Forbidden):
+        return None
+
+
+async def _message_texts(msg: discord.Message) -> str:
+    """Собрать весь текст сообщения (content + components V2)."""
+    parts = [getattr(msg, "content", "") or ""]
+
+    def _walk(item) -> None:
+        for attr in ("content", "text", "label"):
+            v = getattr(item, attr, None)
+            if isinstance(v, str) and v:
+                parts.append(v)
+        for attr in ("children", "components"):
+            for sub in getattr(item, attr, None) or []:
+                _walk(sub)
+
+    for comp in getattr(msg, "components", None) or []:
+        _walk(comp)
+    return "\n".join(parts)
+
+
+async def _reconcile_intent(guild: discord.Guild,
+                            intent: dict) -> discord.Message | None:
+    """Разобрать незавершённый intent (pending-stale / unknown).
+
+    Ищет в последних сообщениях канала карточку с nonce из
+    payload intent'а — доказанное владение → published binding;
+    не найдено → intent помечается failed и слот очищается.
+    Возвращает найденное сообщение или None."""
+    from storage.ui_bindings_store import ui_bindings_store
+    gid = int(guild.id)
+    payload = intent.get("payload") or {}
+    nonce = str(payload.get("nonce") or "")
+    ch = guild.get_channel(int(intent["channel_id"]))
+    found: discord.Message | None = None
+    if ch is not None and nonce:
+        marker = f"squad-hub:{nonce}"
+        try:
+            async for m in ch.history(limit=50):
+                try:
+                    if marker in await _message_texts(m):
+                        found = m
+                        break
+                except Exception:
+                    continue
+        except (discord.Forbidden, discord.HTTPException) as exc:
+            logger.info("hub intent scan failed: %s", exc)
+    if found is not None:
+        await ui_bindings_store.upsert(
+            gid, HUB_KIND, int(intent["channel_id"]),
+            int(found.id),
+            payload={"state": "published", "nonce": nonce,
+                     "reconciled": True})
+        await ui_bindings_store.remove(
+            gid, HUB_KIND, int(intent["channel_id"]), 0)
+        return found
+    # Доказанного сообщения нет — intent не может быть
+    # «unknown»: слот очищаем, публикация будет повторена
+    # обычным путём (это не blind retry — состояние доказано).
+    await ui_bindings_store.remove(gid, HUB_KIND,
+                                   int(intent["channel_id"]), 0)
+    return None
+
+
+async def _adopt_legacy_hub_state(guild: discord.Guild) -> discord.Message | None:
+    """Одноразовое усыновление карточки из squad_hub_state
+    (legacy-хранилище до перехода на ui_bindings). Данные legacy-
+    таблицы не удаляются — только читаются."""
+    from storage import squad_store
+    from storage.ui_bindings_store import ui_bindings_store
+    state = await squad_store.get_hub_state(guild.id)
+    if not state:
+        return None
+    ch = guild.get_channel(state["channel_id"])
+    if ch is None:
+        return None
+    try:
+        msg = await ch.fetch_message(state["message_id"])
+    except (discord.NotFound, discord.Forbidden):
+        return None
+    try:
+        await ui_bindings_store.upsert(
+            guild.id, HUB_KIND, state["channel_id"],
+            state["message_id"],
+            payload={"state": "published", "adopted": "legacy"})
+    except Exception as exc:
+        logger.warning("hub legacy adopt failed: %s", exc)
+        return msg
+    return msg
+
+
+async def _publish_hub_card(guild: discord.Guild,
+                            channel) -> discord.Message | None:
+    """Intent-first публикация карточки (одна попытка send).
+
+    CAS на версии kind'а сериализует конкурентных издателей даже
+    между процессами: второй писатель с устаревшим
+    expected_version получает BindingsConflictError и не
+    отправляет дубликат. Сбой send → intent в state="unknown"
+    до reconcile — blind retry запрещён."""
+    from storage.ui_bindings_store import (
+        ui_bindings_store, BindingsConflictError)
+    gid = int(guild.id)
+    stats = await _hub_stats(gid)
+    nonce = secrets.token_hex(6)
+    try:
+        version = await ui_bindings_store.current_version(gid, HUB_KIND)
+        await ui_bindings_store.upsert(
+            gid, HUB_KIND, int(channel.id), 0,
+            payload={"state": "pending", "nonce": nonce,
+                     "ts": time.time()},
+            expected_version=version)
+    except BindingsConflictError:
+        return None  # параллельный издатель уже владеет слотом
+    except Exception as exc:
+        logger.warning("hub intent upsert failed: %s", exc)
+        return None
+    try:
+        msg = await channel.send(
+            view=render_hub_card(stats, nonce=nonce),
+            allowed_mentions=_NO_MENTIONS)
+    except Exception as exc:
+        logger.warning("hub card send failed: %s", exc)
+        try:
+            await ui_bindings_store.upsert(
+                gid, HUB_KIND, int(channel.id), 0,
+                payload={"state": "unknown", "nonce": nonce,
+                         "ts": time.time()})
+        except Exception:
+            pass
+        return None
+    try:
+        await ui_bindings_store.upsert(
+            gid, HUB_KIND, int(channel.id), int(msg.id),
+            payload={"state": "published", "nonce": nonce})
+        await ui_bindings_store.remove(gid, HUB_KIND,
+                                       int(channel.id), 0)
+    except Exception as exc:
+        # Сообщение отправлено, но binding не подтверждён —
+        # оставляем intent-слот для reconcile (не дублируем).
+        logger.warning("hub binding confirm failed: %s", exc)
+    return msg
+
+
 async def ensure_hub_card(bot: discord.Client,
                           guild: discord.Guild) -> discord.Message | None:
-    """Создать карточку Squad Hub, если её ещё нет.
+    """Гарантировать ровно одну авторитетную карточку Squad Hub.
 
-    Канал берётся из настроек; канал не создаётся автоматически.
-    """
-    state = await squad_store.get_hub_state(guild.id)
-    if state:
-        ch = guild.get_channel(state["channel_id"])
-        if ch is not None:
-            try:
-                msg = await ch.fetch_message(state["message_id"])
-                return msg
-            except (discord.NotFound, discord.Forbidden):
-                pass
-    channel_id = hub_channel_id(guild.id)
+    Порядок: bindings (published → живая карточка; intent →
+    reconcile; отсутствует → legacy-adopt или intent-first
+    publish). Per-guild asyncio.Lock убирает гонки внутри
+    процесса; CAS на ui_bindings — между процессами. Канал
+    берётся из настроек; канал не создаётся автоматически."""
+    async with _hub_lock(int(guild.id)):
+        return await _ensure_hub_card_locked(guild)
+
+
+async def _ensure_hub_card_locked(
+        guild: discord.Guild) -> discord.Message | None:
+    from storage.ui_bindings_store import ui_bindings_store
+    gid = int(guild.id)
+    try:
+        items = await ui_bindings_store.get(gid, HUB_KIND)
+    except Exception as exc:
+        # Corrupt/unavailable bindings — fail closed: не публикуем
+        # карточку вслепую (возможен дубликат).
+        logger.warning("hub bindings read failed: %s", exc)
+        return None
+    published, intent = _binding_items(items)
+
+    if intent is not None:
+        payload = intent.get("payload") or {}
+        state = str(payload.get("state") or "pending")
+        ts = float(payload.get("ts") or 0)
+        if state == "pending" and time.time() - ts < _HUB_INTENT_TTL:
+            return None  # публикация другого издателя в процессе
+        found = await _reconcile_intent(guild, intent)
+        if found is not None:
+            return found
+        # intent очищен — перечитываем состояние
+        items = await ui_bindings_store.get(gid, HUB_KIND)
+        published, intent = _binding_items(items)
+
+    if published is not None:
+        msg = await _fetch_hub_message(guild, published)
+        if msg is not None:
+            return msg
+        # Привязанное сообщение удалено — привязку снимаем и
+        # публикуем заново (сирота не считается рабочей карточкой).
+        try:
+            await ui_bindings_store.remove(
+                gid, HUB_KIND, int(published["channel_id"]),
+                int(published["message_id"]))
+        except Exception as exc:
+            logger.warning("hub stale binding remove failed: %s", exc)
+
+    if published is None and intent is None:
+        # Ни bindings, ни живого intent — проверить legacy-состояние.
+        adopted = await _adopt_legacy_hub_state(guild)
+        if adopted is not None:
+            return adopted
+
+    channel_id = hub_channel_id(gid)
     if not channel_id:
         return None
     channel = guild.get_channel(channel_id)
     if channel is None:
         return None
-    stats = await _hub_stats(guild.id)
-    msg = await channel.send(
-        view=render_hub_card(stats), allowed_mentions=_NO_MENTIONS)
-    await squad_store.set_hub_state(guild.id, channel.id, msg.id)
-    return msg
+    return await _publish_hub_card(guild, channel)
 
 
 async def refresh_hub_card(guild: discord.Guild) -> None:
@@ -294,21 +535,37 @@ async def _hub_refresh_worker(gid: int) -> None:
 
 
 async def _do_hub_refresh(guild: discord.Guild) -> None:
-    state = await squad_store.get_hub_state(guild.id)
-    if not state:
-        return
-    channel = guild.get_channel(state["channel_id"])
-    if channel is None:
-        return
+    """Обновить счётчики привязанной карточки (ui_bindings).
+
+    Редактируется только сообщение, реально привязанное к
+    kind=squad_hub — stale/orphan bindings не трогаем."""
+    from storage.ui_bindings_store import ui_bindings_store
+    gid = int(guild.id)
     try:
-        message = await channel.fetch_message(state["message_id"])
-    except (discord.NotFound, discord.Forbidden):
-        await squad_store.clear_hub_state(guild.id)
+        items = await ui_bindings_store.get(gid, HUB_KIND)
+    except Exception as exc:
+        logger.warning("hub bindings read (refresh) failed: %s", exc)
         return
-    stats = await _hub_stats(guild.id)
+    published, _intent = _binding_items(items)
+    if published is None:
+        return
+    msg = await _fetch_hub_message(guild, published)
+    if msg is None:
+        # Сообщение удалено — снимаем привязку; следующая
+        # ensure_hub_card опубликует новую карточку.
+        try:
+            await ui_bindings_store.remove(
+                gid, HUB_KIND, int(published["channel_id"]),
+                int(published["message_id"]))
+        except Exception:
+            pass
+        return
+    stats = await _hub_stats(gid)
+    nonce = str((published.get("payload") or {}).get("nonce") or "")
     try:
-        await message.edit(
-            view=render_hub_card(stats), allowed_mentions=_NO_MENTIONS)
+        await msg.edit(
+            view=render_hub_card(stats, nonce=nonce),
+            allowed_mentions=_NO_MENTIONS)
     except (discord.NotFound, discord.Forbidden) as exc:
         logger.info("hub card edit skipped: %s", exc)
 
@@ -316,22 +573,32 @@ async def _do_hub_refresh(guild: discord.Guild) -> None:
 async def restore_hub_views(bot: discord.Client) -> int:
     """Восстановить persistent views карточек Squad Hub после рестарта.
 
-    Возвращает число восстановленных сообщений.
-    """
+    Авторитетный источник — ui_bindings (kind=squad_hub):
+    регистрируем view только для реально привязанных и живых
+    сообщений. Legacy squad_hub_state читается ensure_hub_card
+    (adopt-path), здесь не используется. Возвращает число
+    восстановленных сообщений."""
+    from storage.ui_bindings_store import ui_bindings_store
     from views.squad_hub_view import SquadHubView
     restored = 0
     for guild in bot.guilds:
-        state = await squad_store.get_hub_state(guild.id)
-        if state:
-            ch = guild.get_channel(state["channel_id"])
-            if ch is not None:
+        gid = int(guild.id)
+        try:
+            items = await ui_bindings_store.get(gid, HUB_KIND)
+        except Exception as exc:
+            logger.warning("hub bindings read (restore) failed: %s",
+                           exc)
+            items = []
+        published, _intent = _binding_items(items)
+        if published is not None:
+            msg = await _fetch_hub_message(guild, published)
+            if msg is not None:
                 try:
-                    await ch.fetch_message(state["message_id"])
                     bot.add_view(SquadHubView(),
-                                 message_id=state["message_id"])
+                                 message_id=int(msg.id))
                     restored += 1
-                except (discord.NotFound, discord.Forbidden):
-                    pass
+                except Exception as exc:
+                    logger.info("hub view restore failed: %s", exc)
         # Рекрутинговые карточки: dispatch кнопок squad:rec:* уже
         # зарегистрирован глобально через DynamicItem (setup),
         # привязка к сообщению не требуется — только проверяем,

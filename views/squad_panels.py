@@ -908,10 +908,15 @@ async def _render_player_search(interaction: discord.Interaction,
     ps = st.get("ps") or {}
     st["ps"] = ps
 
-    # Исключаем уже состоящих в командах
-    member_ids = set()
-    for t in team_store.get_by_guild(guild.id):
-        member_ids.update(t.members)
+    # Исключаем уже состоящих в командах — по АВТОРИТЕТНОМУ
+    # чтению PostgreSQL (кэш _teams может быть протухшим и не
+    # должен «открывать» играл в команду как свободного).
+    try:
+        member_ids = await team_store.guild_member_ids(guild.id)
+    except TeamStoreError as exc:
+        await interaction.response.send_message(
+            _membership_err_text(exc), ephemeral=True)
+        return
     profiles = await squad_store.list_lfg(
         guild.id, exclude_user_ids=member_ids,
         device=ps.get("device", ""), play_role=ps.get("role", ""),
