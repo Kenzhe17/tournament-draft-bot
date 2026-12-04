@@ -1555,6 +1555,24 @@ def _save_image_candidate(img, out_ext: str, out: Path,
                                     and len(disposals) == len(frames)
                                     else 2))
 
+    # Fail-closed strip: Pillow save автоматически переносит
+    # info["exif"]/info["icc_profile"]/text-chunks в output —
+    # оставляем только allowlisted технические ключи, иначе
+    # _assert_clean_image отклонит результат (metadata_residue).
+    _safe = {k.lower() for k in SAFE_IMAGE_INFO_KEYS}
+    for im in [work, *(frames or [])]:
+        info = getattr(im, "info", None)
+        if info:
+            for k in list(info):
+                if str(k).lower() not in _safe:
+                    info.pop(k, None)
+        try:
+            exif = im.getexif()
+            if exif:
+                exif.clear()
+        except Exception:  # noqa: BLE001
+            pass
+
     work.save(out, format=target_fmt, **kwargs)
 
 
