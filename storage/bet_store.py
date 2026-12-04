@@ -717,6 +717,7 @@ class BetStore:
                                     source="storage.bet_store.settle",
                                     entity_id=settlement_key,
                                     metadata={"nominal": payout})
+
                     else:
                         payouts[bet.user_id] = 0
                         payouts_by_name[bet.user_name] = 0
