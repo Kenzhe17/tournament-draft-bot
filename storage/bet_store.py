@@ -677,13 +677,18 @@ class BetStore:
                         if payout > 0:
                             # Атомарное начисление с cap MAX_BALANCE —
                             # эквивалент user_balance_store.add_balance.
+                            # Headroom-clamp: баланс выше cap (cap-exempt
+                            # blackjack-выплаты и т.п.) НЕ должен
+                            # уменьшаться — LEAST(balance+payout, cap)
+                            # молча срезал бы его до cap.
                             await conn.execute(
                                 """
                                 INSERT INTO user_balance (guild_id, user_id, balance)
                                 VALUES ($1, $2, LEAST(100 + $3, $4))
                                 ON CONFLICT (guild_id, user_id)
                                 DO UPDATE SET balance =
-                                    LEAST(user_balance.balance + $3, $4)
+                                    user_balance.balance + LEAST(
+                                        $3, GREATEST(0, $4 - user_balance.balance))
                                 """,
                                 bet.guild_id, bet.user_id, payout, MAX_BALANCE
                             )
