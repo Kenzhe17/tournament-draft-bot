@@ -1762,3 +1762,67 @@ async def test_ensure_schema_flag_not_cached_on_tx_rollback(pg_pool):
         await store.list_needing_sync()
     await store.ensure_schema()
     assert await store.list_needing_sync() == []
+
+
+# ---------------- economy_ledger instrumentation (Phase-2 Batch 2) ----
+
+async def _econ_rows(round_id: str):
+    pool = await dbmod.get_pool()
+    async with pool.acquire() as conn:
+        return await conn.fetch(
+            "SELECT operation_id, tx_id, amount, balance_before,"
+            " balance_after, op_type FROM economy_ledger"
+            " WHERE operation_id LIKE $1 ORDER BY entry_id",
+            f"bj:{round_id}:%")
+
+
+@pytest.mark.asyncio
+async def test_economy_ledger_wager_and_payout(pg_pool):
+    await _set_balance(9000)
+    rid, _ = await bj.blackjack_store.create_round(G, U, 55, 500, _game())
+    await bj.blackjack_store.apply_action(rid, "stand")
+    rows = await _econ_rows(rid)
+    ops = {r["operation_id"]: r for r in rows}
+    assert f"bj:{rid}:stake:credit" not in ops
+    stake = ops[f"bj:{rid}:stake"]
+    assert stake["amount"] == -500 and stake["op_type"] == "wager"
+    payout = ops[f"bj:{rid}:payout:credit"]
+    assert payout["amount"] == 1000 and payout["op_type"] == "payout"
+    # Фактические дельты: 9000 -500 stake, +1000 payout -> 9500.
+    assert int(stake["balance_before"]) == 9000
+    assert int(stake["balance_after"]) == 8500
+    assert int(payout["balance_before"]) == 8500
+    assert int(payout["balance_after"]) == 9500
+    assert await _balance() == 9500
+
+
+@pytest.mark.asyncio
+async def test_economy_ledger_refund_leg(pg_pool):
+    await _set_balance(1000)
+    rid, _ = await bj.blackjack_store.create_round(G, U, 55, 500, _game())
+    assert await bj.blackjack_store.refund_undelivered(rid) is True
+    rows = await _econ_rows(rid)
+    ops = {r["operation_id"]: r for r in rows}
+    ref = ops[f"bj:{rid}:refund:credit"]
+    assert ref["amount"] == 500 and ref["op_type"] == "refund"
+    # Повторный refund — новых строк нет.
+    n0 = len(await _econ_rows(rid))
+    assert await bj.blackjack_store.refund_undelivered(rid) is False
+    assert len(await _econ_rows(rid)) == n0
+
+
+@pytest.mark.asyncio
+async def test_economy_ledger_op_id_replay_no_dupes(pg_pool):
+    await _set_balance(2000)
+    op = "bjop-1"
+    rid1, c1 = await bj.blackjack_store.create_round(
+        G, U, 55, 300, _game(), op_id=op)
+    rid2, c2 = await bj.blackjack_store.create_round(
+        G, U, 55, 300, _game(), op_id=op)
+    assert rid1 == rid2
+    # Первая попытка могла создать+списать; повтор — replay без
+    # новых economy_ledger строк для stake.
+    rows = await _econ_rows(rid1)
+    stakes = [r for r in rows
+              if r["operation_id"] == f"bj:{rid1}:stake"]
+    assert len(stakes) == 1

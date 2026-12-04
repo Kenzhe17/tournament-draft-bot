@@ -356,10 +356,22 @@ class BlackjackStore:
             balance - stake, guild_id, user_id,
         )
         await cls._ledger(conn, round_id, "stake", stake)
+        # Economy ledger: wager leg в той же tx (idempotency выше —
+        # повторный create с тем же round/op не доходит сюда).
+        from storage import economy_ledger as el
+        await el.record(
+            conn, operation_id=f"bj:{round_id}:stake",
+            tx_id=f"tx:bj:{round_id}", guild_id=guild_id,
+            user_id=user_id, account="wallet", amount=-stake,
+            balance_before=balance, balance_after=balance - stake,
+            op_type="wager", source="blackjack_store.debit",
+            entity_id=round_id)
 
     @staticmethod
     async def _credit_in_tx(conn, guild_id: int, user_id: int, amount: int,
-                            *, cap_exempt: bool = False) -> int:
+                            *, cap_exempt: bool = False,
+                            econ_op_id: str | None = None,
+                            econ_op_type: str = "payout") -> int:
         """Начисление с decay/cap — семантика user_balance_store.add_balance,
         но внутри уже открытой транзакции caller'а.
 
@@ -405,6 +417,17 @@ class BlackjackStore:
             "UPDATE user_balance SET balance=$1 WHERE guild_id=$2 AND user_id=$3",
             new_balance, guild_id, user_id,
         )
+        if econ_op_id and add:
+            # Фактический credited (add), не nominal amount — cap-exempt
+            # путь даёт add==amount, но журналируем факт.
+            from storage import economy_ledger as el
+            await el.record(
+                conn, operation_id=f"{econ_op_id}:credit",
+                tx_id=f"tx:{econ_op_id}", guild_id=guild_id,
+                user_id=user_id, account="wallet", amount=add,
+                balance_before=balance, balance_after=new_balance,
+                op_type=econ_op_type,
+                source="blackjack_store.credit", entity_id=econ_op_id)
         return new_balance
 
     @staticmethod
@@ -677,7 +700,9 @@ class BlackjackStore:
             # cap_exempt: обещанная выплата исполняется полностью —
             # stake уже списан, ledger и UI показывают gross.
             await self._credit_in_tx(
-                conn, guild_id, user_id, gross, cap_exempt=True
+                conn, guild_id, user_id, gross, cap_exempt=True,
+                econ_op_id=f"bj:{round_id}:payout",
+                econ_op_type="payout",
             )
         return gross
 
@@ -1217,6 +1242,8 @@ class BlackjackStore:
             await self._credit_in_tx(
                 conn, int(row["guild_id"]), int(row["user_id"]), stake,
                 cap_exempt=True,
+                econ_op_id=f"bj:{round_id}:refund",
+                econ_op_type="refund",
             )
             await conn.execute(
                 "UPDATE blackjack_rounds SET status='refunded', settled_at=now(), updated_at=now() WHERE round_id=$1",

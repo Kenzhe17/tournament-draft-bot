@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -126,6 +127,47 @@ class DecayTracker:
 
 decay_tracker = DecayTracker()
 
+
+async def _journal(conn, *, guild_id, user_id, account, amount,
+                   before, after, method, ledger):
+    """Append economy_ledger row inside the caller's transaction.
+
+    `ledger` — optional caller-supplied spec (operation_id, op_type,
+    source, entity_id, actor_id, reason, tx_id, metadata). Defaults:
+    fresh operation_id (non-retryable one-shot) + op_type='adjust'.
+    """
+    from storage import economy_ledger as el
+    spec = dict(ledger or {})
+    spec.setdefault("operation_id", el.new_operation_id())
+    spec.setdefault("op_type", "adjust")
+    spec.setdefault("source", f"user_balance_store.{method}")
+    await el.record(
+        conn, guild_id=guild_id, user_id=user_id, account=account,
+        amount=amount, balance_before=before, balance_after=after,
+        **spec)
+
+
+async def _atomic_leg(conn, *, op_id, leg, guild_id, user_id, account,
+                      amount, before, after, op_type, source,
+                      entity_id=None, metadata=None):
+    """Journal one leg of an atomic balance op inside its transaction.
+
+    operation_id = f"{op_id}:{leg}" — unique per leg, stable for the
+    business op; balance_ops/bank_ops replay returns BEFORE any leg
+    is written, so each leg is journaled exactly once. tx_id groups
+    all legs of the op. amount sign: debits negative, credits positive;
+    burn markers use amount=0 with before==after (cap_burn metadata).
+    """
+    from storage import economy_ledger as el
+    await el.record(
+        conn, operation_id=f"{op_id}:{leg}",
+        tx_id=f"tx:{op_id}", guild_id=guild_id, user_id=user_id,
+        account=account, amount=amount,
+        balance_before=before, balance_after=after,
+        op_type=op_type, source=source,
+        entity_id=entity_id, metadata=metadata)
+
+
 # DB-backed decay marks: INSERT внутри той же транзакции, что и
 # изменение баланса → откат откатывает и отметку (нет «пропущенного»
 # decay из-за rollback), а UNIQUE(guild,user,day) делает decay
@@ -178,15 +220,47 @@ class UserBalanceStore:
 
     @staticmethod
     async def _ensure_row(conn, guild_id: int, user_id: int) -> None:
-        """Гарантировать существование строки баланса (дефолт 100)."""
-        await conn.execute(
+        """Гарантировать существование строки баланса (дефолт 100).
+
+        Первое создание аккаунта журналируется как mint 0->100 в
+        economy_ledger В ТОЙ ЖЕ транзакции. op_id уникален для каждого
+        (пере)создания: reset удаляет строку, повторный _ensure_row
+        пишет новый mint — sequence в reconciliation остаётся
+        непрерывным. Конкурентные первые INSERT сериализуются
+        UNIQUE(guild_id,user_id) — двойной mint невозможен.
+        """
+        row = await conn.fetchrow(
             """
             INSERT INTO user_balance (guild_id, user_id, balance)
             VALUES ($1, $2, 100)
             ON CONFLICT (guild_id, user_id) DO NOTHING
+            RETURNING user_id
             """,
             guild_id, user_id
         )
+        if row is None:
+            return
+        from storage import economy_ledger as el
+        # Редкий путь (создание аккаунта): таблицы может не быть на
+        # экзотическом pool — self-heal один раз, без DDL в hot path.
+        if not await conn.fetchval(
+                "SELECT to_regclass('economy_ledger') IS NOT NULL"):
+            await el.ensure_schema(conn)
+        # Порядковый номер создания — уникален на аккаунт.
+        seq = await conn.fetchval(
+            "SELECT COUNT(*) FROM economy_ledger"
+            " WHERE operation_id LIKE $1",
+            f"mint:{guild_id}:{user_id}:wallet:%",
+        )
+        await _journal(
+            conn, guild_id=guild_id, user_id=user_id, account="wallet",
+            amount=100, before=0, after=100, method="_ensure_row",
+            ledger={
+                "operation_id":
+                    f"mint:{guild_id}:{user_id}:wallet:{seq}",
+                "op_type": "mint",
+                "reason": "initial balance",
+            })
 
     @staticmethod
     async def _apply_decay(conn, guild_id: int, user_id: int, balance: int) -> int:
@@ -217,11 +291,22 @@ class UserBalanceStore:
         if marked is None:
             return balance
         decay_amount = int(balance * DECAY_PERCENT)
+        before = balance
         balance -= decay_amount
         await conn.execute(
             "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
             balance, guild_id, user_id
         )
+        await _journal(
+            conn, guild_id=guild_id, user_id=user_id, account="wallet",
+            amount=-decay_amount, before=before, after=balance,
+            method="_apply_decay",
+            ledger={
+                "operation_id":
+                    f"decay:{guild_id}:{user_id}:{date.today().isoformat()}",
+                "op_type": "decay",
+                "reason": "daily decay",
+            })
         return balance
 
     async def get_balance(self, guild_id: int, user_id: int) -> int:
@@ -235,7 +320,7 @@ class UserBalanceStore:
                 async with conn.transaction():
                     await self._ensure_row(conn, guild_id, user_id)
                     row = await conn.fetchrow(
-                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2",
+                        "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                         guild_id, user_id
                     )
                     return await self._apply_decay(conn, guild_id, user_id, row["balance"])
@@ -254,7 +339,8 @@ class UserBalanceStore:
 
             return balance
 
-    async def add_balance(self, guild_id: int, user_id: int, amount: int) -> int:
+    async def add_balance(self, guild_id: int, user_id: int, amount: int,
+                          *, ledger: dict | None = None) -> int:
         """Add coins to user balance. Returns new balance."""
         if amount < 0:
             raise ValueError("Amount must be positive")
@@ -283,6 +369,12 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         new_balance, guild_id, user_id
                     )
+                    if add:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=add, before=balance,
+                            after=new_balance, method="add_balance",
+                            ledger=ledger)
                     return new_balance
         else:
             if key not in self._balances:
@@ -291,7 +383,8 @@ class UserBalanceStore:
             self.save()
             return self._balances[key]
 
-    async def deduct_balance(self, guild_id: int, user_id: int, amount: int) -> int:
+    async def deduct_balance(self, guild_id: int, user_id: int, amount: int,
+                             *, ledger: dict | None = None) -> int:
         """Списать монеты (админ-операции). Пол не ниже 0.
 
         Возвращает фактически списанную сумму. Транзакция с
@@ -320,6 +413,12 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         balance - taken, guild_id, user_id
                     )
+                    if taken:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=-taken, before=balance,
+                            after=balance - taken, method="deduct_balance",
+                            ledger=ledger)
                     return taken
         else:
             if key not in self._balances:
@@ -401,6 +500,18 @@ class UserBalanceStore:
                         "UPDATE admin_finance_ops SET applied=$2,"
                         " new_balance=$3 WHERE op_id=$1",
                         op_id, applied, new_balance)
+                    if applied:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=applied,
+                            before=balance, after=new_balance,
+                            method="admin_adjust",
+                            ledger={
+                                "operation_id": f"adminadj:{op_id}",
+                                "op_type": "adjust",
+                                "actor_id": actor_id,
+                                "reason": reason,
+                            })
                     return {"status": "applied", "applied": applied,
                             "new_balance": new_balance}
         # non-DB fallback: in-memory + файл ops не поддерживается —
@@ -498,6 +609,17 @@ class UserBalanceStore:
                         "WHERE match_id = $2 AND user_id = $3",
                         add, match_id, user_id,
                     )
+                    if add:
+                        await _journal(
+                            conn, guild_id=guild_id, user_id=user_id,
+                            account="wallet", amount=add, before=balance,
+                            after=balance + add, method="add_balance_once",
+                            ledger={
+                                "operation_id":
+                                    f"matchgrant:{match_id}:{user_id}",
+                                "op_type": "grant",
+                                "entity_id": match_id,
+                            })
                     return add
 
         # JSON-режим: PG нет — фолбэк на обычное начисление
@@ -505,7 +627,8 @@ class UserBalanceStore:
         await self.add_balance(guild_id, user_id, amount)
         return amount
 
-    async def subtract_balance(self, guild_id: int, user_id: int, amount: int) -> int:
+    async def subtract_balance(self, guild_id: int, user_id: int, amount: int,
+                               *, ledger: dict | None = None) -> int:
         """Subtract coins from user balance. Returns new balance.
 
         Проверка достаточности и списание выполняются атомарно
@@ -537,6 +660,11 @@ class UserBalanceStore:
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         new_balance, guild_id, user_id
                     )
+                    await _journal(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        account="wallet", amount=-amount, before=balance,
+                        after=new_balance, method="subtract_balance",
+                        ledger=ledger)
                     return new_balance
         else:
             if key not in self._balances:
@@ -555,7 +683,8 @@ class UserBalanceStore:
             self.save()
             return self._balances[key]
 
-    async def set_balance(self, guild_id: int, user_id: int, balance: int) -> int:
+    async def set_balance(self, guild_id: int, user_id: int, balance: int,
+                          *, ledger: dict | None = None) -> int:
         """Set user balance to specific value."""
         if balance < 0:
             raise ValueError("Balance cannot be negative")
@@ -577,10 +706,11 @@ class UserBalanceStore:
                 # раздача. Row-lock на user_balance сериализует с
                 # blackjack debit/credit: новый bet не может
                 # закоммититься, пока мы держим блокировку.
-                await conn.fetchrow(
+                bal_row = await conn.fetchrow(
                     "SELECT balance FROM user_balance "
                     "WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
                     guild_id, user_id)
+                before = int(bal_row["balance"])
                 obligation = await _payout_obligation(
                     conn, guild_id, user_id)
                 if balance + obligation > HARD_BALANCE_LIMIT:
@@ -595,13 +725,19 @@ class UserBalanceStore:
                     """,
                     guild_id, user_id, balance
                 )
+                if balance != before:
+                    await _journal(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        account="wallet", amount=balance - before,
+                        before=before, after=balance,
+                        method="set_balance", ledger=ledger)
                 return balance
         else:
             self._balances[key] = balance
             self.save()
             return balance
 
-    async def transfer_balance(self, from_guild: int, from_user: int, to_guild: int, to_user: int, amount: int, fee_percent: float = 0.1) -> dict:
+    async def transfer_balance(self, from_guild: int, from_user: int, to_guild: int, to_user: int, amount: int, fee_percent: float = 0.1, *, ledger: dict | None = None) -> dict:
         """Transfer coins from one user to another with fee.
         
         Args:
@@ -632,35 +768,50 @@ class UserBalanceStore:
 
         if self._use_db:
             # Атомарный перевод: одна транзакция, обе строки под
-            # FOR UPDATE в детерминированном порядке (сортировка по
-            # (guild_id, user_id)) — встречные переводы не deadlock'ят.
+            # FOR UPDATE в ДЕТЕРМИНИРОВАННОМ порядке (guild,user) —
+            # встречные переводы не дедлочатся. Списание и начисление
+            # либо обе, либо ни одной.
             from storage.db import get_pool
+            from storage import economy_ledger as el
             pool = await get_pool()
+            spec = dict(ledger or {})
+            business_op = spec.get("operation_id")
+            base_op = business_op or f"transfer:{uuid.uuid4().hex}"
+            tx_id = spec.get("tx_id") or (
+                f"tx:{business_op}" if business_op
+                else f"tx:{uuid.uuid4().hex}")
+            a_key = (from_guild, from_user)
+            b_key = (to_guild, to_user)
+            lock_order = sorted({a_key, b_key})
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    bals = {}
-                    for g, u in sorted({
-                            (from_guild, from_user),
-                            (to_guild, to_user)}):
+                    # Business idempotency: резервируем op_id ДО
+                    # финансовых мутаций. Replay -> сохранённый
+                    # результат без новых движений; divergent -> fail.
+                    if business_op:
+                        replay = await el.reserve_op(
+                            conn, business_op, "transfer",
+                            {"from": [from_guild, from_user],
+                             "to": [to_guild, to_user],
+                             "amount": amount,
+                             "fee_percent": fee_percent})
+                        if replay is not None:
+                            return replay
+                    bals: dict = {}
+                    for g, u in lock_order:
                         await self._ensure_row(conn, g, u)
                         row = await conn.fetchrow(
-                            "SELECT balance FROM user_balance"
-                            " WHERE guild_id = $1 AND user_id = $2"
-                            " FOR UPDATE",
+                            "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                             g, u
                         )
                         bals[(g, u)] = await self._apply_decay(
                             conn, g, u, row["balance"])
-                    sender_balance = bals[(from_guild, from_user)]
-                    receiver_balance = bals[(to_guild, to_user)]
+                    sender_balance = bals[a_key]
                     if sender_balance < total:
                         raise ValueError(
                             f"Insufficient balance. Need {total} but have {sender_balance}"
                         )
-                    await conn.execute(
-                        "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
-                        sender_balance - total, from_guild, from_user
-                    )
+                    receiver_balance = bals[b_key]
                     # Cap применяется только к доходу «сверх потолка».
                     # Баланс, уже превышающий MAX_BALANCE (cap-exempt
                     # выплаты blackjack и т.п.), не должен обрезаться —
@@ -682,18 +833,83 @@ class UserBalanceStore:
                             f"{SAFE_BALANCE_CAP} would be exceeded "
                             f"({receiver_balance} + {amount})"
                         )
+                    sender_new = sender_balance - total
+                    await conn.execute(
+                        "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
+                        sender_new, from_guild, from_user
+                    )
                     await conn.execute(
                         "UPDATE user_balance SET balance = $1 WHERE guild_id = $2 AND user_id = $3",
                         receiver_new, to_guild, to_user
                     )
+                    credited = receiver_new - receiver_balance
+                    cap_burn = amount - credited
+                    # Журнал: у каждой leg — уникальный operation_id,
+                    # общий tx_id. Комиссия — отдельная fee-нога,
+                    # cap-burn зафиксирован в metadata (средства не
+                    # существуют как строка баланса — это сгорание
+                    # «запрошено vs зачислено»).
+                    if fee:
+                        await el.record(
+                            conn, operation_id=f"{base_op}:fee",
+                            tx_id=tx_id, guild_id=from_guild,
+                            user_id=from_user, account="wallet",
+                            amount=-fee, balance_before=sender_balance,
+                            balance_after=sender_balance - fee,
+                            op_type="fee",
+                            source="user_balance_store.transfer_balance",
+                            entity_id=f"{to_guild}:{to_user}",
+                            metadata={"transfer_amount": amount})
+                    await el.record(
+                        conn, operation_id=f"{base_op}:out",
+                        tx_id=tx_id, guild_id=from_guild,
+                        user_id=from_user, account="wallet",
+                        amount=-amount,
+                        balance_before=sender_balance - fee,
+                        balance_after=sender_new,
+                        op_type="transfer",
+                        source="user_balance_store.transfer_balance",
+                        entity_id=f"{to_guild}:{to_user}",
+                        metadata={"fee": fee, "sent": amount})
+                    if credited:
+                        await el.record(
+                            conn, operation_id=f"{base_op}:in",
+                            tx_id=tx_id, guild_id=to_guild,
+                            user_id=to_user, account="wallet",
+                            amount=credited,
+                            balance_before=receiver_balance,
+                            balance_after=receiver_new,
+                            op_type="transfer",
+                            source="user_balance_store.transfer_balance",
+                            entity_id=f"{from_guild}:{from_user}",
+                            metadata={"requested": amount,
+                                      "cap_burn": cap_burn})
+                    elif cap_burn:
+                        # Полное сгорание при cap — фиксируем явной
+                        # burn-строкой на отправителе, чтобы SUM по
+                        # tx_id показывал консервацию.
+                        await el.record(
+                            conn, operation_id=f"{base_op}:burn",
+                            tx_id=tx_id, guild_id=from_guild,
+                            user_id=from_user, account="wallet",
+                            amount=0, balance_before=sender_new,
+                            balance_after=sender_new,
+                            op_type="burn",
+                            source="user_balance_store.transfer_balance",
+                            entity_id=f"{to_guild}:{to_user}",
+                            metadata={"cap_burn": cap_burn,
+                                      "counterpart": "receiver"})
 
-                    return {
+                    result = {
                         'amount': amount,
                         'fee': fee,
                         'total_deducted': total,
-                        'from_balance': sender_balance - total,
+                        'from_balance': sender_new,
                         'to_balance': receiver_new,
                     }
+                    if business_op:
+                        await el.complete_op(conn, business_op, result)
+                    return result
 
         # JSON fallback: однопроцессный asyncio — проверки и записи
         # в async-методах без внутренних await атомарны для event loop.
@@ -897,6 +1113,37 @@ class UserBalanceStore:
                         bals[(from_guild, from_user)])
                     credited, to_new = await self._credit_capped(
                         conn, to_guild, to_user, taken)
+                    to_before = to_new - credited
+                    src = "user_balance_store.move_balance"
+                    ent = f"{to_guild}:{to_user}"
+                    if taken:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="out",
+                            guild_id=from_guild, user_id=from_user,
+                            account="wallet", amount=-taken,
+                            before=bals[(from_guild, from_user)],
+                            after=from_new, op_type="transfer",
+                            source=src, entity_id=ent,
+                            metadata={"requested": amount})
+                    if credited:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="in",
+                            guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=credited,
+                            before=to_before, after=to_new,
+                            op_type="transfer", source=src,
+                            entity_id=f"{from_guild}:{from_user}",
+                            metadata={"requested": taken})
+                    burn = taken - credited
+                    if burn:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="burn",
+                            guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=0,
+                            before=to_new, after=to_new,
+                            op_type="burn", source=src,
+                            entity_id=f"{from_guild}:{from_user}",
+                            metadata={"cap_burn": burn})
                     result = {
                         "status": "applied", "requested": amount,
                         "paid": taken, "credited": credited,
@@ -965,7 +1212,17 @@ class UserBalanceStore:
                         conn, from_guild, from_user, total,
                         bals[(from_guild, from_user)])
                     out_legs = []
-                    for g, u, amt in legs:
+                    src = "user_balance_store.distribute_balance"
+                    if paid:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="out",
+                            guild_id=from_guild, user_id=from_user,
+                            account="wallet", amount=-paid,
+                            before=bals[(from_guild, from_user)],
+                            after=from_new, op_type="payout",
+                            source=src,
+                            metadata={"requested": total})
+                    for i, (g, u, amt) in enumerate(legs):
                         share = amt * paid // total if total else 0
                         if share <= 0:
                             out_legs.append({"to": [g, u],
@@ -974,6 +1231,27 @@ class UserBalanceStore:
                             continue
                         credited, new_bal = await self._credit_capped(
                             conn, g, u, share)
+                        leg_before = new_bal - credited
+                        if credited:
+                            await _atomic_leg(
+                                conn, op_id=op_id, leg=f"leg:{i}",
+                                guild_id=g, user_id=u,
+                                account="wallet", amount=credited,
+                                before=leg_before, after=new_bal,
+                                op_type="payout", source=src,
+                                entity_id=f"{from_guild}:{from_user}",
+                                metadata={"requested": amt,
+                                          "share": share})
+                        burn = share - credited
+                        if burn:
+                            await _atomic_leg(
+                                conn, op_id=op_id, leg=f"burn:{i}",
+                                guild_id=g, user_id=u,
+                                account="wallet", amount=0,
+                                before=new_bal, after=new_bal,
+                                op_type="burn", source=src,
+                                entity_id=f"{from_guild}:{from_user}",
+                                metadata={"cap_burn": burn})
                         out_legs.append({"to": [g, u],
                                          "requested": amt,
                                          "credited": credited,
@@ -1030,21 +1308,50 @@ class UserBalanceStore:
                     remaining = target
                     collected = 0
                     details = []
+                    src = "user_balance_store.collect_balance"
                     for g, u in sorted(set(froms)):
                         if remaining is not None and remaining <= 0:
                             break
                         cap_each = amount_each if remaining is None \
                             else min(amount_each, remaining)
+                        before = bals[(g, u)]
                         taken, new_bal = await self._debit_locked(
-                            conn, g, u, cap_each,
-                            bals[(g, u)])
+                            conn, g, u, cap_each, before)
                         bals[(g, u)] = new_bal
+                        if taken:
+                            await _atomic_leg(
+                                conn, op_id=op_id,
+                                leg=f"from:{g}:{u}",
+                                guild_id=g, user_id=u,
+                                account="wallet", amount=-taken,
+                                before=before, after=new_bal,
+                                op_type="transfer", source=src,
+                                entity_id=f"{to_guild}:{to_user}")
                         collected += taken
                         if remaining is not None:
                             remaining -= taken
                         details.append({"from": [g, u], "paid": taken})
                     credited, to_new = await self._credit_capped(
                         conn, to_guild, to_user, collected)
+                    to_before = to_new - credited
+                    if credited:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="in",
+                            guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=credited,
+                            before=to_before, after=to_new,
+                            op_type="transfer", source=src,
+                            entity_id="collect")
+                    burn = collected - credited
+                    if burn:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="burn",
+                            guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=0,
+                            before=to_new, after=to_new,
+                            op_type="burn", source=src,
+                            entity_id="collect",
+                            metadata={"cap_burn": burn})
                     result = {"status": "applied",
                               "requested_each": amount_each,
                               "collected": collected,
@@ -1108,13 +1415,30 @@ class UserBalanceStore:
                     collected = 0
                     details = []
                     ordered = sorted(set(froms))
+                    src = "user_balance_store.collect_penalty"
+                    ent = f"{to_guild}:{to_user}"
+
+                    async def _pen_debit(g, u, want, ptag):
+                        nonlocal collected
+                        before = bals[(g, u)]
+                        taken, new_bal = await self._debit_locked(
+                            conn, g, u, want, before)
+                        bals[(g, u)] = new_bal
+                        collected += taken
+                        if taken:
+                            await _atomic_leg(
+                                conn, op_id=op_id, leg=f"{ptag}:{g}:{u}",
+                                guild_id=g, user_id=u,
+                                account="wallet", amount=-taken,
+                                before=before, after=new_bal,
+                                op_type="transfer", source=src,
+                                entity_id=ent)
+                        return taken
+
                     # Проход 1: base_each с каждого.
                     if base_each > 0:
                         for g, u in ordered:
-                            taken, new_bal = await self._debit_locked(
-                                conn, g, u, base_each, bals[(g, u)])
-                            bals[(g, u)] = new_bal
-                            collected += taken
+                            taken = await _pen_debit(g, u, base_each, "p1")
                             details.append({"from": [g, u],
                                             "paid": taken})
                     # Проход 2: дефицит до total_target.
@@ -1125,10 +1449,7 @@ class UserBalanceStore:
                             if remaining <= 0:
                                 break
                             cap_each = min(deficit, remaining)
-                            taken, new_bal = await self._debit_locked(
-                                conn, g, u, cap_each, bals[(g, u)])
-                            bals[(g, u)] = new_bal
-                            collected += taken
+                            taken = await _pen_debit(g, u, cap_each, "p2")
                             remaining -= taken
                             if taken:
                                 details.append({"from": [g, u],
@@ -1136,6 +1457,25 @@ class UserBalanceStore:
                                                 "pass": 2})
                     credited, to_new = await self._credit_capped(
                         conn, to_guild, to_user, collected)
+                    to_before = to_new - credited
+                    if credited:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="in",
+                            guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=credited,
+                            before=to_before, after=to_new,
+                            op_type="transfer", source=src,
+                            entity_id="penalty")
+                    burn = collected - credited
+                    if burn:
+                        await _atomic_leg(
+                            conn, op_id=op_id, leg="burn",
+                            guild_id=to_guild, user_id=to_user,
+                            account="wallet", amount=0,
+                            before=to_new, after=to_new,
+                            op_type="burn", source=src,
+                            entity_id="penalty",
+                            metadata={"cap_burn": burn})
                     result = {"status": "applied",
                               "base_each": base_each,
                               "total_target": total_target,
@@ -1205,7 +1545,8 @@ class UserBalanceStore:
                     accounts = [(g, u) for g, u, _ in legs]
                     bals = await self._lock_balances(conn, accounts)
                     out_legs = []
-                    for g, u, amt in legs:
+                    src = "user_balance_store.credit_fanout"
+                    for i, (g, u, amt) in enumerate(legs):
                         if amt <= 0:
                             out_legs.append({"to": [g, u],
                                              "requested": amt,
@@ -1214,6 +1555,24 @@ class UserBalanceStore:
                         credited, new_bal = await self._credit_capped(
                             conn, g, u, amt)
                         bals[(g, u)] = new_bal
+                        leg_before = new_bal - credited
+                        if credited:
+                            await _atomic_leg(
+                                conn, op_id=op_id, leg=f"leg:{i}",
+                                guild_id=g, user_id=u,
+                                account="wallet", amount=credited,
+                                before=leg_before, after=new_bal,
+                                op_type="payout", source=src,
+                                metadata={"requested": amt})
+                        burn = amt - credited
+                        if burn:
+                            await _atomic_leg(
+                                conn, op_id=op_id, leg=f"burn:{i}",
+                                guild_id=g, user_id=u,
+                                account="wallet", amount=0,
+                                before=new_bal, after=new_bal,
+                                op_type="burn", source=src,
+                                metadata={"cap_burn": burn})
                         out_legs.append({"to": [g, u],
                                          "requested": amt,
                                          "credited": credited,
@@ -1230,16 +1589,28 @@ class UserBalanceStore:
                              "credited": amt if amt > 0 else 0})
         return {"status": "applied", "legs": out_legs}
 
-    async def reset_user(self, guild_id: int, user_id: int) -> None:
+    async def reset_user(self, guild_id: int, user_id: int,
+                         *, ledger: dict | None = None) -> None:
         """Reset user balance to default (100 coins)."""
         if self._use_db:
             from storage.db import get_pool
             pool = await get_pool()
             async with pool.acquire() as conn:
-                await conn.execute(
-                    "DELETE FROM user_balance WHERE guild_id = $1 AND user_id = $2",
-                    guild_id, user_id
-                )
+                async with conn.transaction():
+                    row = await conn.fetchrow(
+                        "SELECT balance FROM user_balance"
+                        " WHERE guild_id=$1 AND user_id=$2 FOR UPDATE",
+                        guild_id, user_id)
+                    before = int(row["balance"]) if row else 0
+                    await conn.execute(
+                        "DELETE FROM user_balance WHERE guild_id = $1 AND user_id = $2",
+                        guild_id, user_id
+                    )
+                    await _journal(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        account="wallet", amount=-before, before=before,
+                        after=0, method="reset_user",
+                        ledger={**(ledger or {}), "op_type": "reset"})
         else:
             key = f"{guild_id}:{user_id}"
             if key in self._balances:

@@ -669,29 +669,55 @@ class BetStore:
 
                 payouts: dict[int, int] = {}
                 payouts_by_name: dict[str, int] = {}
-                for bet in bets:
+                for _bi, bet in enumerate(bets):
                     if bet.team_name == winning_team_name:
                         payout = int(bet.amount * winning_odds)
                         payouts[bet.user_id] = payout
                         payouts_by_name[bet.user_name] = payout
                         if payout > 0:
-                            # Атомарное начисление с cap MAX_BALANCE —
-                            # эквивалент user_balance_store.add_balance.
-                            # Headroom-clamp: баланс выше cap (cap-exempt
-                            # blackjack-выплаты и т.п.) НЕ должен
-                            # уменьшаться — LEAST(balance+payout, cap)
-                            # молча срезал бы его до cap.
+                            # Атомарное начисление с cap MAX_BALANCE +
+                            # economy_ledger payout-нога в той же tx.
+                            # _ensure_row журналирует mint 0->100 для
+                            # новых аккаунтов; фактический credited
+                            # (cap-adjusted) — в журнал.
+                            from storage.user_balance_store import (
+                                user_balance_store)
+                            from storage import economy_ledger as el
+                            await user_balance_store._ensure_row(
+                                conn, bet.guild_id, bet.user_id)
+                            row = await conn.fetchrow(
+                                "SELECT balance FROM user_balance"
+                                " WHERE guild_id=$1 AND user_id=$2"
+                                " FOR UPDATE",
+                                bet.guild_id, bet.user_id)
+                            before = int(row["balance"])
+                            # Cap по headroom: баланс выше MAX_BALANCE
+                            # (cap-exempt) не должен уменьшаться —
+                            # credited = min(payout, max(0, cap-before)).
+                            after = before + min(
+                                payout, max(0, MAX_BALANCE - before))
                             await conn.execute(
-                                """
-                                INSERT INTO user_balance (guild_id, user_id, balance)
-                                VALUES ($1, $2, LEAST(100 + $3, $4))
-                                ON CONFLICT (guild_id, user_id)
-                                DO UPDATE SET balance =
-                                    user_balance.balance + LEAST(
-                                        $3, GREATEST(0, $4 - user_balance.balance))
-                                """,
-                                bet.guild_id, bet.user_id, payout, MAX_BALANCE
-                            )
+                                "UPDATE user_balance SET balance=$3"
+                                " WHERE guild_id=$1 AND user_id=$2",
+                                bet.guild_id, bet.user_id, after)
+                            credited = after - before
+                            if credited:
+                                await el.record(
+                                    conn,
+                                    operation_id=(
+                                        f"betsettle:{settlement_key}:"
+                                        f"{bet.user_id}:{_bi}"),
+                                    tx_id=f"tx:betsettle:{settlement_key}",
+                                    guild_id=bet.guild_id,
+                                    user_id=bet.user_id,
+                                    account="wallet", amount=credited,
+                                    balance_before=before,
+                                    balance_after=after,
+                                    op_type="payout",
+                                    source="storage.bet_store.settle",
+                                    entity_id=settlement_key,
+                                    metadata={"nominal": payout})
+
                     else:
                         payouts[bet.user_id] = 0
                         payouts_by_name[bet.user_name] = 0

@@ -127,6 +127,9 @@ class FakeConn:
             return "UPDATE 1"
         return "OK"
 
+    async def fetchval(self, sql, *args):
+        return 1
+
     async def fetchrow(self, sql, *args):
         s = " ".join(sql.split())
         if "INSERT INTO match_coin_grants" in s:
@@ -278,6 +281,21 @@ class FakeConn:
             return self.db.sessions.get(args[0])
         if "FROM admin_config_values" in s:
             return None
+        if "INSERT INTO economy_ledger" in s:
+            op_id = args[0]
+            if op_id in self.db.ledger:
+                return None
+            self.db.ledger[op_id] = {
+                "operation_id": op_id, "tx_id": args[1],
+                "guild_id": args[2], "user_id": args[3],
+                "account": args[4], "amount": args[6],
+                "balance_before": args[7], "balance_after": args[8],
+                "op_type": args[9], "source": args[10],
+            }
+            return {"entry_id": len(self.db.ledger)}
+        if "FROM economy_ledger" in s and "operation_id" in s:
+            e = self.db.ledger.get(args[0])
+            return e
         return None
 
     async def fetch(self, sql, *args):
@@ -315,6 +333,7 @@ class FakeDB:
         self.sessions = {}
         self.grants = {}
         self.actions = {}
+        self.ledger = {}
         self.conn = FakeConn(self)
         self.pool = FakePool(self)
 

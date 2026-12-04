@@ -275,6 +275,13 @@ async def start_paid_session(
                     " WHERE guild_id=$2 AND user_id=$3",
                     balance - bet, guild_id, user_id,
                 )
+                from storage import economy_ledger as el
+                await el.record(
+                    conn, operation_id=debit_op, guild_id=guild_id,
+                    user_id=user_id, account="wallet", amount=-bet,
+                    balance_before=balance, balance_after=balance - bet,
+                    op_type="wager", source="services.game_sessions",
+                    entity_id=session_id)
                 await conn.execute(
                     """
                     INSERT INTO minigame_sessions
@@ -417,7 +424,9 @@ async def expired_active_sessions(limit: int = 50) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 async def _credit_once(
-    conn, *, guild_id: int, user_id: int, amount: int, op_id: str
+    conn, *, guild_id: int, user_id: int, amount: int, op_id: str,
+    ledger_op_type: str = "payout", ledger_reason: str = "",
+    actor_id: int = 0,
 ) -> int:
     """Idempotent credit inside caller's transaction (dedupe on
     match_coin_grants). Returns actually credited amount."""
@@ -461,6 +470,14 @@ async def _credit_once(
         " WHERE match_id=$2 AND user_id=$3",
         add, op_id, user_id,
     )
+    if add:
+        from storage import economy_ledger as el
+        await el.record(
+            conn, operation_id=op_id, guild_id=guild_id, user_id=user_id,
+            account="wallet", amount=add, balance_before=balance,
+            balance_after=balance + add, op_type=ledger_op_type,
+            source="services.game_sessions", entity_id=op_id,
+            actor_id=actor_id, reason=ledger_reason)
     return add
 
 
@@ -492,6 +509,8 @@ async def _settle_in_tx(
     credited = await _credit_once(
         conn, guild_id=guild_id, user_id=user_id,
         amount=credit_amount, op_id=settle_op,
+        ledger_op_type="payout" if result == "won" else "refund",
+        ledger_reason=reason or result,
     )
     winner = user_id if (result == "won" and credited > 0) else None
     upd = await conn.fetchrow(
@@ -594,6 +613,8 @@ async def refund_if_uncommitted(session_id: str) -> Optional[int]:
                 user_id=sess["player1_id"],
                 amount=sess["player1_bet"],
                 op_id=op,
+                ledger_op_type="refund",
+                ledger_reason="cancel_refund",
             )
             upd = await conn.fetchrow(
                 """
@@ -906,6 +927,9 @@ async def technical_refund(
                 user_id=sess["player1_id"],
                 amount=int(sess["player1_bet"] or 0),
                 op_id=f"mgsettle:{session_id}",
+                ledger_op_type="refund",
+                ledger_reason=f"technical_refund:{reason}",
+                actor_id=actor_id,
             )
             upd = await conn.fetchrow(
                 """
@@ -1023,14 +1047,16 @@ async def lifecycle_settle(
 
             if uncommitted and kind in {"cancel", "timeout"}:
                 # Pre-commitment: атомарный полный возврат.
+                reason = ("cancel_refund" if kind == "cancel"
+                          else "timeout_refund")
                 credited = await _credit_once(
                     conn, guild_id=sess["guild_id"],
                     user_id=sess["player1_id"],
                     amount=int(sess["player1_bet"] or 0),
                     op_id=f"mgsettle:{session_id}",
+                    ledger_op_type="refund",
+                    ledger_reason=reason,
                 )
-                reason = ("cancel_refund" if kind == "cancel"
-                          else "timeout_refund")
                 upd = await conn.fetchrow(
                     """
                     UPDATE minigame_sessions
