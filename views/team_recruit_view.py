@@ -19,6 +19,7 @@ from models.team import (
 from services import squad_service as svc
 from storage import squad_store
 from storage.team_store import team_store, TeamStoreError
+from utils.design.emojis import emoji_component
 from utils.design.layouts import DesignView
 
 logger = logging.getLogger(__name__)
@@ -117,14 +118,17 @@ async def render_recruit_card(guild: discord.Guild | None, team,
     row.add_item(discord.ui.Button(
         style=discord.ButtonStyle.success,
         label="Вступить",
+        emoji=emoji_component("check"),
         custom_id=f"squad:rec:join:{tid}"))
     row.add_item(discord.ui.Button(
         style=discord.ButtonStyle.primary,
         label="Управление",
+        emoji=emoji_component("settings"),
         custom_id=f"squad:rec:view:{tid}"))
     row.add_item(discord.ui.Button(
         style=discord.ButtonStyle.danger,
         label="Выйти",
+        emoji=emoji_component("cross"),
         custom_id=f"squad:rec:leave:{tid}"))
     view.row(*row.children)
     return view
@@ -164,6 +168,7 @@ class RecJoinBtn(discord.ui.DynamicItem[discord.ui.Button],
         super().__init__(discord.ui.Button(
             style=discord.ButtonStyle.success,
             label="Вступить",
+            emoji=emoji_component("check"),
             custom_id=custom_id))
 
     @classmethod
@@ -181,6 +186,7 @@ class RecViewBtn(discord.ui.DynamicItem[discord.ui.Button],
         super().__init__(discord.ui.Button(
             style=discord.ButtonStyle.primary,
             label="Управление",
+            emoji=emoji_component("settings"),
             custom_id=custom_id))
 
     @classmethod
@@ -198,6 +204,7 @@ class RecLeaveBtn(discord.ui.DynamicItem[discord.ui.Button],
         super().__init__(discord.ui.Button(
             style=discord.ButtonStyle.danger,
             label="Выйти",
+            emoji=emoji_component("cross"),
             custom_id=custom_id))
 
     @classmethod
@@ -368,18 +375,22 @@ async def build_invite_dm_view(guild: discord.Guild | None, team,
         from views.squad_panels import show_invite_card
         await show_invite_card(i, invite.invite_id)
 
-    def _mkbtn(style, label, cid, cb):
-        b = discord.ui.Button(style=style, label=label, custom_id=cid)
+    def _mkbtn(style, label, cid, cb, emoji=None):
+        b = discord.ui.Button(style=style, label=label,
+                              custom_id=cid, emoji=emoji)
         b.callback = cb  # type: ignore[assignment]
         return b
 
     row.add_item(_mkbtn(discord.ButtonStyle.success, "Принять",
-                        f"squad:invdm:a:{invite.invite_id}", _accept))
+                        f"squad:invdm:a:{invite.invite_id}", _accept,
+                        emoji=emoji_component("check")))
     row.add_item(_mkbtn(discord.ButtonStyle.secondary, "Отклонить",
-                        f"squad:invdm:d:{invite.invite_id}", _decline))
+                        f"squad:invdm:d:{invite.invite_id}", _decline,
+                        emoji=emoji_component("cross")))
     row.add_item(_mkbtn(discord.ButtonStyle.secondary,
                         "Посмотреть команду",
-                        f"squad:invdm:v:{invite.invite_id}", _card))
+                        f"squad:invdm:v:{invite.invite_id}", _card,
+                        emoji=emoji_component("group")))
     view.row(*row.children)
     return view
 

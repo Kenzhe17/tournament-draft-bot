@@ -487,6 +487,34 @@ class TeamStore:
         self._remember(team)
         return team
 
+    async def guild_member_ids(self, guild_id: int) -> set[int]:
+        """Авторитетное множество user_id, состоящих в ЛЮБОЙ команде
+        guild'а (PostgreSQL = источник истины).
+
+        Используется для исключения «уже в команде» игроков из
+        публичных списков (LFG-каталог и т.п.) — in-memory кэш
+        ``_teams`` может быть протухшим и не должен определять,
+        виден ли игрок как свободный.
+        """
+        gid = int(guild_id)
+        if self._pg_mode():
+            try:
+                pool = await self._pg()
+                async with pool.acquire() as conn:
+                    rows = await conn.fetch(
+                        "SELECT DISTINCT unnest(members) AS uid "
+                        "FROM teams WHERE guild_id = $1", gid)
+                return {int(r["uid"]) for r in rows}
+            except Exception as exc:
+                logger.warning(
+                    "guild_member_ids failed guild=%s: %s",
+                    gid, exc)
+                raise TeamStoreError(
+                    "membership_unknown",
+                    "Не удалось проверить составы команд") from exc
+        return {int(m) for t in self._teams.values()
+                if t.guild_id == gid for m in t.members}
+
     async def get_captain_team(self, captain_id: int,
                                guild_id: int | None = None
                                ) -> Team | None:

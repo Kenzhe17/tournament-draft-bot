@@ -497,6 +497,68 @@ async def test_bindings_payload_roundtrip(bindings_store):
 
 
 @pytest.mark.asyncio
+async def test_bindings_snapshot_consistent_items_version(
+        bindings_store):
+    """Shared publish/repair контракт: snapshot() отдаёт
+    latest+version из ОДНОГО read — latest совпадает с
+    freshest item из get(), version — с current_version.
+    Пара (binding, version) пригодна для expected_version CAS."""
+    await bindings_store.upsert(
+        1, "squad_hub", 10, 0,
+        payload={"state": "pending", "nonce": "n1", "ts": 1})
+    await bindings_store.upsert(
+        1, "squad_hub", 10, 55,
+        payload={"state": "published", "nonce": "n1"})
+    latest, version = await bindings_store.snapshot(1, "squad_hub")
+    items = await bindings_store.get(1, "squad_hub")
+    assert latest is not None
+    assert latest["message_id"] == items[0]["message_id"]
+    assert latest["message_id"] == 55
+    assert version == await bindings_store.current_version(
+        1, "squad_hub")
+    # CAS по snapshot-версии проходит; stale-версия — конфликт.
+    v = await bindings_store.upsert(
+        1, "squad_hub", 10, 56,
+        payload={"state": "published"},
+        expected_version=version)
+    assert v == version + 1
+    with pytest.raises(uibs.BindingsConflictError):
+        await bindings_store.upsert(
+            1, "squad_hub", 10, 57,
+            payload={"state": "published"},
+            expected_version=version)
+
+
+@pytest.mark.asyncio
+async def test_bindings_payload_transition_fields(bindings_store):
+    """Intent-переходы pending→unknown→published: payload —
+    per-item свободные поля (created ts, updated_at, recovery),
+    версия kind инкрементируется на каждый переход."""
+    await bindings_store.upsert(
+        1, "squad_hub", 10, 0,
+        payload={"state": "pending", "nonce": "n1",
+                 "ts": 100.0, "updated_at": 100.0})
+    v2 = await bindings_store.upsert(
+        1, "squad_hub", 10, 0,
+        payload={"state": "unknown", "nonce": "n1",
+                 "ts": 100.0, "updated_at": 200.0,
+                 "recovery": True})
+    assert v2 == 2
+    item = await bindings_store.get_by_message(1, 10, 0)
+    assert item["payload"]["ts"] == 100.0
+    assert item["payload"]["updated_at"] == 200.0
+    assert item["payload"]["recovery"] is True
+    # published-confirm — отдельная запись message_id>0.
+    v3 = await bindings_store.upsert(
+        1, "squad_hub", 10, 77,
+        payload={"state": "published", "nonce": "n1"},
+        expected_version=v2)
+    assert v3 == 3
+    pub = await bindings_store.get_by_message(1, 10, 77)
+    assert pub["payload"]["state"] == "published"
+
+
+@pytest.mark.asyncio
 async def test_bindings_corrupt_fallback_fails(bindings_store,
                                                 tmp_path):
     """Битый fallback-файл → BindingsCorruptError, не silent-empty."""
