@@ -76,3 +76,19 @@ DB, persistent volume. НЕ production PG.
 | Staging | Conditional | Isolated Discord env still required; live repair/reconcile E2E not run (blocker B9) |
 | Migration | NO-GO | Gate OFF; `repair_state` JSONB + `card_repair` are additive/non-financial; rollback = ignore intents |
 | Production | NO-GO | Untouched; PR #97/#100 matrix in WAVE2 report §10 remains valid |
+
+---
+
+## SESSION 20 candidate gate snapshot (`integration/social5-final-candidate` @ `41b5e77a`)
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Development | GO (candidate scope) | Full suite 2844 passed / 7 skipped on `41b5e77a`; CI run 47353290639 4/4 success |
+| Integration | **NO-GO** | PR #97 `01aa32c6` / PR #100 `884c174f` not ported; R1/R4/R5/R6/R7, B1–B10 open — FINAL_RELEASE_BLOCKERS.md |
+| Staging | NO-GO | Live Discord E2E (B9) not run; Admin Hub publish/relocate paths lack live verification |
+| Migration | NO-GO | Gate OFF; R7/B6 schema-rollback compat unverified |
+| Production | NO-GO | Owner approval required; candidate NOT merged to integration/social-experience5 or PR #87 |
+
+SESSION 20 closures (code+unit evidence): P0-A1/A2/A3 Admin Hub
+integrity, R3 recovery gate (Classic+Ultimatum), Info Hub on
+shared PanelPublisher protocol. See FINAL_INTEGRATION_REPORT.md.

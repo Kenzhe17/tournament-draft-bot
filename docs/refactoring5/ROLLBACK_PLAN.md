@@ -22,3 +22,30 @@
 ## Точки невозврата
 
 - Нет. Все деструктивные операции отложены и помечены BLOCKED.
+
+---
+
+## SESSION 20 candidate rollback notes
+
+- Candidate branch `integration/social5-final-candidate` is
+  isolated; `integration/social-experience5` and PR #87 are
+  UNTOUCHED — rollback = do not merge / delete branch.
+- `services/panel_publish.py` is additive; squad_service delegates
+  to it with identical semantics (37 PG tests green). Revert
+  commit `9f793254` restores inline squad protocol.
+- Admin Hub changes are confined to `cogs/admin_hub.py`,
+  `services/admin_hub.py`, `views/admin_hub_view.py`,
+  `tests/test_admin_hub.py` — revert `9f793254` restores S19
+  behavior (including the P0-A1 violation; do not redeploy S19
+  publish path to production).
+- Info Hub: revert `77e0629d` restores prior intent/bind
+  sequence; ui_bindings records written by PanelPublisher are
+  schema-compatible (same kind/items format) — published cards
+  remain bound and functional either way.
+- Recovery gate (`41b5e77a`): `card_repair`/`repair_state` gain
+  optional `recovery`/`updated_at` fields — additive JSON keys;
+  older code ignores them. Reverting restores immediate-release
+  semantics (weaker, but compatible).
+- Store signature changes (`guild_id=None` params) are
+  backward-compatible; global recovery callers unchanged.
+- No schema migrations, no data deletions, no Discord mutations.

@@ -1,0 +1,62 @@
+# SESSION 21 HANDOFF — Social-Aesthetic Server Makeover
+
+Source of truth: `SOCIAL_AESTHETIC_MASTER_PLAN.md` (approved).
+Do NOT redesign server structure. Actual layout/routing/
+permissions/asset implementation = SESSION 21 scope. No live
+server mutation performed or authorized by SESSION 20.
+
+## 1. Channel contracts (target layout)
+
+| Channel | Content contract |
+|---|---|
+| `#общение` | Ordinary chat, whoami, weddings, birthdays, Quiz Time, spontaneous events — NO separate entertainment channel |
+| `#моменты` | Screenshots + highlights combined; preserve historical content |
+| `#команды-бота` | Ordinary slash commands, Blackjack + permitted mini-games, transfers/gifts |
+| Purchase/sale responses | Ephemeral only |
+
+## 2. Permanent read-only panels — capability matrix
+
+| Panel | Channel | Implemented entrypoint | Restart-safe | Bound/non-duplicating | SESSION 21 must still assemble |
+|---|---|---|---|---|---|
+| Information Hub | `#начало` | `services/info_panel.py::sync_info_panel` + `InfoHubPersistentView` (`info:section`), feature `info_panel_enabled` | YES — ui_bindings kind=`info_panel`, PanelPublisher protocol | YES — intent/CAS/reconcile; nonce footer | Panel channel binding to `#начало`; enable flag per guild; section banner assets finalization |
+| Role selection | `#роли` | Role-menu views exist in role cogs (verify per-cog) | partial — role menus are message-bound | per-message binding via existing stores | Permanent panel card + binding record; verify no duplicate role panels |
+| Profile/Economy/Social/Entertainment | `#мой-мир` | Ephemeral slash views exist (`/profile` etc.) — NOT a permanent panel | n/a | n/a | Assemble 4-section permanent panel or documented ephemeral contract |
+| Shop/Collection | `#магазин` | Shop views/cogs exist; purchase flows ephemeral | partial | per-card bindings | Permanent panel entrypoint + binding |
+| Squad Hub | `#команды` | `services/squad_service.py` — `ensure_hub_card`, `HUB_KIND="squad_hub"`, PanelPublisher-delegated | YES | YES — proven protocol, 37 PG tests | Channel binding to `#команды`; verify stats renderers final |
+
+Rule: a permanent panel exists ONLY if it has a durable
+ui_bindings record + persistent view + restart recovery —
+an ephemeral slash view does NOT count.
+
+## 3. Event coexistence contract (#общение)
+
+See QUIZ_TIME_COMPATIBILITY.md §"Shared-channel coexistence".
+One incompatible event consumer per channel; answer ownership;
+no double rewards; AutoMod/slowmode isolation + restoration.
+
+## 4. Admin Hub (SESSION 19+20) — ready for diagnostics
+
+`/admin hub` ephemeral menu + `/admin hub publish <channel>`
+public card (kind=`admin_hub`). Read-only; tier-gated
+(owner/admin/organizer); binding-verified callbacks; guild
+allowlist; audited. Panel relocation supported with truthful
+feedback. Publish target channel for SESSION 21 = owner choice.
+
+## 5. Open owner decisions (explicit, unresolved)
+
+- Welcome-message destination.
+- Economy Control Center integration (see
+  ECONOMY_CENTER_RECONCILIATION_PLAN.md).
+- Quiz Time integration scope.
+- Legacy `squad_hub_state` removal (adopt=owner, B10).
+- Dead channel/role bindings cleanup.
+- Exact voice and competitive channel inventory.
+- Whether `#начало`/`#роли`/`#мой-мир`/`#магазин`/`#команды`
+  already exist or must be created (no live mutation done).
+
+## 6. Hard restrictions carried forward
+
+No production merge/deploy/DB writes/live Discord mutations/
+balance corrections/migration activation/asset generation/
+hidden-feature reactivation/gameplay or econ formula changes/
+unapproved econ-center or Quiz Time merges. Migration gate OFF.

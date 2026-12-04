@@ -28,3 +28,21 @@
 3. `.github/workflows/reconstruction.yml` ссылался на legacy `bot/` — workflow устарел; не трогал (CI-конфиг).
 4. Старые persistent-сообщения удалённых систем (MM-панели, mod-панель, pet-карточки) после деплоя будут «мёртвыми» — Discord вернёт unknown interaction; приемлемо, но можно добавить janitor-задачу позже.
 5. `storage/db.py` всё ещё создаёт таблицы `pets`, `pet_invitations`, `ready_checks`, `mm_*` при старте (CREATE IF NOT EXISTS) — безвредно, оставлено для совместимости; удаление DDL — отдельная миграция.
+
+---
+
+## SESSION 20 additions (candidate `41b5e77a`)
+
+| Scenario | Coverage | Status |
+|---|---|---|
+| Admin Hub publish intent-first / CAS / nonce reconcile | protocol via `test_squad_hub_bindings_pg.py` (37) + PanelPublisher reuse; dedicated admin publish tests OPEN | PARTIAL |
+| Admin Hub stale/orphan callback denial | `_is_authoritative_card` + `is_bound_message`; unit-level only | PARTIAL |
+| Admin guild isolation (economy/voice/events) | `test_admin_hub.py` guild-isolation tests + SQL filters | ✅ |
+| Recovery gate: absent→claim→TTL→release | code path both stores; delayed-send-beyond-TTL dedicated test OPEN | PARTIAL |
+| Info Hub publish/reconcile | migrated to PanelPublisher; `test_info_center.py` 21 + response_renderer green | PARTIAL |
+| Full suite | 2844 passed / 7 skipped on `41b5e77a` | ✅ |
+| CI 4 jobs | run 47353290639 all success | ✅ |
+| Fresh+upgraded PG schema | covered by existing `*_pg.py` suite | ✅ |
+| PR #97/#100 port regression | NOT ported — `test_bank_rob_atomic_pg.py`, `test_game_sessions.py` additions required | OPEN |
+| Live Discord E2E | not run (B9) | OPEN |
+| Test-order independence | B8 open | OPEN |
