@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import logging
-import uuid
 
 import discord
 
@@ -25,7 +24,6 @@ from services.info_content import (
     BANNERS_DIR, SECTIONS, InfoSection, section_by_key,
 )
 from services.info_renderer import build_info_view
-from storage.ui_bindings_store import ui_bindings_store
 from utils.design.components import btn
 from utils.design.containers import separator
 from utils.design.custom_ids import PREFIX_INFO, build_custom_id
@@ -192,8 +190,13 @@ class InfoHubPersistentView(discord.ui.View):
         self.add_item(_InfoSectionSelect())
 
 
-def build_hub_view() -> discord.ui.LayoutView:
-    """Публичная карточка-хаб: карта разделов + select."""
+def build_hub_view(nonce: str = "") -> discord.ui.LayoutView:
+    """Публичная карточка-хаб: карта разделов + select.
+
+    ``nonce`` — delivery-маркер попытки публикации (muted-футер):
+    reconcile доказывает владение сообщением по автору/guild/
+    каналу/nonce. Хранится и в published-binding payload."""
+    from utils.design.formatters import muted
     view = DesignView(title="Информационный центр", timeout=None)
     view.text(
         "Всё, что нужно знать о r!z3 — по разделам.\n"
@@ -202,6 +205,8 @@ def build_hub_view() -> discord.ui.LayoutView:
     )
     view.container.add_item(separator())
     view.text("\n".join(f"• {s.title}" for s in SECTIONS))
+    if nonce:
+        view.text(muted(f"info hub · {nonce}"))
     view.row(_InfoSectionSelect())
     return view
 
@@ -236,13 +241,23 @@ async def _resolve_channel(
     return None
 
 
+def _publisher():
+    from services.panel_publish import PanelPublisher
+    return PanelPublisher(PANEL_KIND)
+
+
 async def sync_info_panel(
-    guild: discord.Guild, *, force: bool = False
+    guild: discord.Guild, *, force: bool = False,
+    bot: discord.Client | None = None,
 ) -> str:
     """Опубликовать/обновить хаб информационного центра.
 
-    Возвращает статус-строку. Идемпотентно: существующее сообщение
-    правится на месте; recreate — только при подтверждённом NotFound.
+    Shared publication protocol (services/panel_publish.py):
+    durable intent до send, nonce-fencing, CAS-переходы,
+    reconcile «unknown» доставки без blind retry, recovery-gate.
+    Существующее сообщение правится на месте; recreate — только
+    при подтверждённом NotFound. ``bot`` нужен reconcile для
+    доказательства авторства сообщения (bot user id).
     """
     if not await panel_enabled(guild.id):
         return "panel: feature.info_panel_enabled выключен — пропущено"
@@ -251,134 +266,77 @@ async def sync_info_panel(
     if channel is None:
         return "panel: канал инфо-центра не найден"
 
-    # Consistent snapshot: binding и CAS-версия — из ОДНОГО read.
-    # Раздельные latest()+current_version() оставляли окно, где
-    # stale binding спаривался с более новой версией — CAS
-    # проходил на ложном baseline (дубль/чужое сообщение).
-    try:
-        binding, expected_version = await ui_bindings_store.snapshot(
-            guild.id, PANEL_KIND)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("info_panel snapshot failed: %s", exc)
-        return "panel: bindings store недоступен"
-    from storage.ui_bindings_store import BindingsConflictError
+    from services.panel_publish import split_items
+    pub = _publisher()
+    gid = int(guild.id)
 
-    def _is_conflict(exc: Exception) -> bool:
-        return isinstance(exc, BindingsConflictError)
+    for _attempt in range(3):
+        snap = await pub.snapshot(gid)
+        if snap is None:
+            return "panel: bindings store недоступен"
+        items, version = snap
+        published, intent = split_items(items)
 
-    # 0) Pending/unknown intent без подтверждённой доставки —
-    # НЕ пересоздавать панель вслепую: требуется reconciliation
-    # (repair) перед повторной отправкой. Иначе concurrent/timeout
-    # publish мог бы создать второе сообщение.
-    if binding:
-        state = ((binding.get("payload") or {}).get("state")
-                 if isinstance(binding.get("payload"), dict)
-                 else binding.get("payload"))
-        mid = binding.get("message_id")
-        if state in ("pending", "unknown") or (
-            not mid and state is None
-        ):
-            return ("panel: delivery не подтверждена "
-                    f"(state={state}) — требуется repair, "
-                    "повторная отправка заблокирована")
+        # Незавершённый intent — authoritative reconcile до любого
+        # нового send. Без bot нельзя доказать авторство —
+        # сохраняем fail-closed «требуется repair».
+        if intent is not None:
+            if bot is None:
+                return ("panel: delivery не подтверждена — "
+                        "требуется repair")
+            status, payload = await pub.reconcile_intent(
+                guild, intent, bot,
+                expected_version=version, published=published)
+            if status in ("published", "absent", "conflict"):
+                continue  # re-read свежего snapshot
+            if status == "blocked":
+                return ("panel: предыдущая публикация ещё "
+                        "завершается — повторите позже")
+            return ("panel: состояние предыдущей публикации "
+                    "неизвестно — требуется repair")
 
-    # 1) Существующий binding → проверить сообщение.
-    if binding and binding.get("channel_id") and binding.get("message_id"):
-        b_channel = guild.get_channel(int(binding["channel_id"]))
-        channel_unknown = False
-        if b_channel is None:
-            try:
-                b_channel = await guild.fetch_channel(
-                    int(binding["channel_id"]))
-            except discord.NotFound:
-                # Канал подтверждённо удалён → recreate ниже.
-                b_channel = None
-            except Exception as exc:  # noqa: BLE001
-                # Timeout/Forbidden/HTTPException — исход неизвестен,
-                # НЕ пересоздаём панель.
-                logger.warning("info_panel channel fetch failed: %s", exc)
-                return "panel: канал недоступен (unknown) — повторите позже"
-        msg = None
-        if isinstance(b_channel, discord.TextChannel):
-            try:
-                msg = await b_channel.fetch_message(
-                    int(binding["message_id"]))
-            except discord.NotFound:
-                msg = None
-            except Exception as exc:  # noqa: BLE001 — временная ошибка API
-                logger.warning("info_panel fetch failed: %s", exc)
+        if published is not None:
+            p_ch = int(published["channel_id"])
+            p_msg = int(published["message_id"])
+            nonce = str(
+                (published.get("payload") or {}).get("nonce") or "")
+            msg, fstate = await pub.fetch_bound_message(
+                guild, published)
+            if fstate == "unknown":
                 return "panel: ошибка Discord API — повторите позже"
-        if msg is not None:
-            if not force:
-                return f"panel: актуально (#{msg.id})"
-            try:
-                await msg.edit(view=build_hub_view())
-                return f"panel: обновлено (#{msg.id})"
-            except discord.NotFound:
-                pass  # сообщение удалено между fetch и edit → recreate
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("info_panel edit failed: %s", exc)
-                return "panel: ошибка Discord API — повторите позже"
-        # msg is None → NotFound подтверждён → recreate ниже.
+            if msg is not None:
+                if not force:
+                    return f"panel: актуально (#{msg.id})"
+                try:
+                    await msg.edit(
+                        view=build_hub_view(nonce=nonce),
+                        allowed_mentions=discord
+                        .AllowedMentions.none())
+                    return f"panel: обновлено (#{msg.id})"
+                except discord.NotFound:
+                    pass  # сообщение удалено → recreate ниже
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("info_panel edit failed: %s", exc)
+                    return "panel: ошибка Discord API — повторите позже"
+            # not_found ИЛИ edit→NotFound: доказанное отсутствие —
+            # снимаем stale binding и публикуем заново.
+            await pub.remove_item(gid, p_ch, p_msg)
+            continue
 
-    # 2) Intent-first publish: placeholder binding → send → bind.
-    # expected_version CAS: если другой publisher успел изменить
-    # kind — конфузия, повторная попытка безопасна (send ещё не
-    # выполнен → дублей сообщений нет).
-    nonce = uuid.uuid4().hex[:12]
-    intent_version: int | None = None
-    try:
-        intent_version = await ui_bindings_store.upsert(
-            guild.id, PANEL_KIND, channel.id, 0,
-            payload={"state": "pending", "nonce": nonce},
-            expected_version=expected_version,
-        )
-    except Exception as exc:  # noqa: BLE001
-        if _is_conflict(exc):
-            return "panel: конфликт публикации — повторите позже"
-        logger.warning("info_panel intent upsert failed: %s", exc)
-        return "panel: bindings store недоступен"
+        # Нет authoritative-карточки → intent-first публикация.
+        msg, outcome = await pub.publish(
+            guild, channel, bot,
+            render=lambda n: build_hub_view(nonce=n),
+            expected_version=version,
+            allowed_mentions=discord.AllowedMentions.none())
+        if outcome == "bound":
+            return f"panel: опубликовано (#{msg.id})"
+        if outcome == "duplicate":
+            return ("panel: обнаружена другая авторитетная "
+                    "карточка — обновите её")
+        if outcome == "conflict":
+            continue
+        return ("panel: не удалось подтвердить публикацию — "
+                "повторите позже")
 
-    try:
-        msg = await channel.send(
-            view=build_hub_view(),
-            allowed_mentions=discord.AllowedMentions.none(),
-        )
-    except Exception as exc:  # noqa: BLE001
-        # Не создаём новых сообщений при временной ошибке API —
-        # помечаем unknown для repair, возвращаем статус.
-        # CAS: только если intent всё ещё наш (nonce+version) —
-        # stale intent не затирает чужую запись.
-        try:
-            await ui_bindings_store.upsert(
-                guild.id, PANEL_KIND, channel.id, 0,
-                payload={"state": "unknown", "nonce": nonce,
-                         "error": str(exc)[:200]},
-                expected_version=intent_version,
-            )
-        except Exception:  # noqa: BLE001
-            pass
-        logger.warning("info_panel send failed: %s", exc)
-        return f"panel: ошибка отправки — {exc}"
-
-    try:
-        bind_version = await ui_bindings_store.upsert(
-            guild.id, PANEL_KIND, channel.id, msg.id,
-            payload={"state": "published", "nonce": nonce},
-            expected_version=intent_version,
-        )
-        await ui_bindings_store.remove(
-            guild.id, PANEL_KIND, channel.id, 0,
-            expected_version=bind_version)
-    except Exception as exc:  # noqa: BLE001
-        if _is_conflict(exc):
-            # Чужая запись перекрыла intent — наше сообщение
-            # сирота: помечаем unknown для repair, не удаляем
-            # чужой binding.
-            logger.warning("info_panel bind conflict op=%s", nonce)
-            return (f"panel: опубликовано (#{msg.id}), "
-                    "bind conflict — требуется repair")
-        logger.warning("info_panel bind failed: %s", exc)
-        return f"panel: опубликовано (#{msg.id}), bind warning"
-
-    return f"panel: опубликовано (#{msg.id})"
+    return "panel: конфликт публикации — повторите позже"

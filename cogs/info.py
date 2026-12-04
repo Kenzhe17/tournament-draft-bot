@@ -206,7 +206,8 @@ class InfoCog(commands.Cog):
         results = await self._sync_all(
             interaction.guild, ch, force=True, nav=nav
         )
-        panel_result = await sync_info_panel(interaction.guild)
+        panel_result = await sync_info_panel(
+            interaction.guild, bot=self.bot)
         body = "\n".join(f"- {r}" for r in results)
         embed = discord.Embed(
             title="Информационный центр",
@@ -312,7 +313,8 @@ class InfoCog(commands.Cog):
         force: bool = False,
     ) -> None:
         await interaction.response.defer(ephemeral=True)
-        result = await sync_info_panel(interaction.guild, force=force)
+        result = await sync_info_panel(
+            interaction.guild, force=force, bot=self.bot)
         embed = discord.Embed(
             title="Информационная панель",
             description=result,

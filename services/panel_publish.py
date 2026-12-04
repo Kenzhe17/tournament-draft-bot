@@ -317,6 +317,30 @@ class PanelPublisher:
             return None, "unknown"
         return msg, "found"
 
+    async def remove_item(self, guild_id: int, channel_id: int,
+                          message_id: int) -> bool:
+        """Снять запись binding (kind, channel, message) с CAS-retry.
+
+        Для stale-binding (подтверждённый NotFound) и старых
+        карточек после relocation. True — запись снята."""
+        for _ in range(CONFIRM_ATTEMPTS):
+            snap = await self.snapshot(guild_id)
+            if snap is None:
+                return False
+            _items, version = snap
+            try:
+                await ui_bindings_store.remove(
+                    guild_id, self.kind, int(channel_id),
+                    int(message_id), expected_version=version)
+                return True
+            except BindingsConflictError:
+                continue
+            except Exception as exc:
+                logger.warning("%s binding remove failed: %s",
+                               self.kind, exc)
+                return False
+        return False
+
     # ------------------------------------------------------------------
     # Intent transitions (все CAS + nonce-fenced)
     # ------------------------------------------------------------------
