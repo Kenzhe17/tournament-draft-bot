@@ -131,19 +131,51 @@ class _PlanMediaResolver:
             self._plan_cache[key] = cached
         return cached
 
+    def _effective_asset_key(self, plan: C.RenderPlan,
+                             item: C.ContentItem) -> str:
+        """asset_key элемента плана -> ключ для resolver'а.
+
+        Member-элементы MP4-композиции резолвятся в synthetic
+        comp_key (та же подмена, что ``_comp_aware_items``);
+        ``DictMediaResolver`` итерирует ИСХОДНЫЕ plan.items, поэтому
+        mapping обязан быть ключован member asset_key'ами."""
+        g = item.parallel_group
+        ck = (self._comp_groups.get(
+            (plan.question_key, plan.phase.value, g))
+            if g and item.asset_key
+            and item.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                              C.ItemKind.VIDEO)
+            else None)
+        comp = self._compositions.get(ck) if ck else None
+        if (ck is not None and comp is not None
+                and item.asset_key in getattr(comp, "member_keys", ())):
+            return ck
+        return item.asset_key
+
     async def resolve_for_items(
         self, plan: C.RenderPlan
     ) -> dict[str, Any]:
-        """asset_key -> PreparedMedia для всех media-items плана."""
+        """asset_key -> PreparedMedia для всех media-items плана.
+
+        Ключи — ИСХОДНЫЕ ``plan.items[].asset_key`` (member-ключи
+        композиции указывают на её PreparedMedia с member_keys):
+        ``DictMediaResolver.attachments_for_plan`` ищет именно их.
+        """
         from services.quiz_time.v2.render import PreparedMedia
         mapping: dict[str, Any] = {}
-        for item in self.items_for_plan(plan):
+        resolved: dict[str, Any] = {}
+        for item in plan.items:
             if not item.asset_key or item.asset_key in mapping:
                 continue
-            att = self._resolver.resolve(item.asset_key)
+            eff = self._effective_asset_key(plan, item)
+            if eff not in resolved:
+                resolved[eff] = self._resolver.resolve(eff)
+            att = resolved[eff]
+            if att is None:
+                continue
             kind = _item_kind_to_ir(getattr(att, "kind", item.kind))
             mapping[item.asset_key] = PreparedMedia(
-                asset_key=item.asset_key,
+                asset_key=eff,
                 filename=getattr(att, "filename", "") or "",
                 mime=getattr(att, "mime", "") or "",
                 kind=kind if kind != C.ItemKind.HTML else item.kind,
