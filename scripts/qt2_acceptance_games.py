@@ -91,7 +91,9 @@ async def _run_one(host, client, *, count: int, duration: int,
     owner_id = client.user.id
     rt, report = await host.start(
         guild_id=GUILD_ID, channel_id=channel_id,
-        owner_id=owner_id, pack_ids=list(PACK_IDS), count=count,
+        owner_id=owner_id,
+        pack_ids=[int(x) for x in args.pack_ids.split(",")],
+        count=count,
         duration=duration, pause=pause, prize=0)
     sid = rt.session_id
     print(f"[{tag}] started session={sid} "
@@ -117,6 +119,8 @@ async def main() -> int:
     ap.add_argument("--count", type=int, default=5)
     ap.add_argument("--duration", type=int, default=15)
     ap.add_argument("--pause", type=int, default=5)
+    ap.add_argument("--pack-ids", type=str, default="6",
+                    help="comma-separated pack ids")
     args = ap.parse_args()
 
     if args.mode == "report":
