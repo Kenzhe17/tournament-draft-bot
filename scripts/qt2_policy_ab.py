@@ -27,8 +27,8 @@ sys.path.insert(0, "/app")
 import asyncpg
 
 from services.quiz_time import automod as V1
-from services.quiz_time.v2 import automod as AM
 from services.quiz_time.v2 import answer_contract as AC
+from services.quiz_time.v2 import automod as AM
 from services.quiz_time.v2 import contracts as C
 from services.quiz_time.v2.session import match_answer_spec
 
@@ -106,13 +106,12 @@ def _battery(keys: list[str], spec: C.AnswerSpec) -> set[str]:
 
 def _over_cat(msg: str) -> str:
     m = msg.lower()
-    if m.startswith("не ") or m.startswith("not "):
+    if m.startswith(("не ", "not ")):
         return "negation"
     if " или " in m or " or " in m:
         return "cross_negative"
-    if m.startswith("ответ") or " ответ" in m or m.startswith("это ") \
-            or m.startswith("думаю") or m.startswith("мой ") \
-            or m.startswith("2024") or m.startswith("а)"):
+    if " ответ" in m or m.startswith(
+            ("ответ", "это ", "думаю", "мой ", "2024", "а)")):
         return "surrounding_text"
     if re.match(r"^\S+\s+\S+", m) and " " in m.strip():
         return "interleave"
@@ -240,9 +239,9 @@ async def main() -> int:
                                 {"kind": kind, "cat": cat,
                                  "msg": msg[:70]})
 
-    for p in pol:
-        q = pol[p]["questions"]
-        pol[p]["adm_rate"] = round(pol[p]["admitted"] / q, 4) if q else None
+    for p, pv in pol.items():
+        q = pv["questions"]
+        pv["adm_rate"] = round(pv["admitted"] / q, 4) if q else None
 
     out = {
         "contract_version": AC.CONTRACT_VERSION,
