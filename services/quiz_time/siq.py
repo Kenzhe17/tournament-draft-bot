@@ -33,19 +33,24 @@ MAX_XML_BYTES = int(os.getenv("QUIZ_SIQ_MAX_XML_BYTES", str(20 * 1024 * 1024)))
 MAX_QUESTIONS = int(os.getenv("QUIZ_SIQ_MAX_QUESTIONS", "5000"))
 
 _ALLOWED_MEDIA_EXT = {
-    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg",
-    ".mp3", ".ogg", ".wav", ".m4a", ".flac",
-    ".mp4", ".webm", ".mov", ".mkv",
+    ".png", ".jpg", ".jpeg", ".jpe", ".jfif", ".gif", ".webp", ".bmp",
+    ".svg",
+    ".mp3", ".mpeg", ".ogg", ".opus", ".wav", ".m4a", ".flac",
+    ".mp4", ".webm", ".mov", ".mkv", ".wmv", ".m4v", ".3gp",
     ".html", ".htm",
 }
 _MIME_BY_EXT = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".jpe": "image/jpeg", ".jfif": "image/jpeg",
     ".gif": "image/gif", ".webp": "image/webp", ".bmp": "image/bmp",
     ".svg": "image/svg+xml",
-    ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav",
+    ".mp3": "audio/mpeg", ".mpeg": "audio/mpeg",
+    ".ogg": "audio/ogg", ".opus": "audio/ogg",
+    ".wav": "audio/wav",
     ".m4a": "audio/mp4", ".flac": "audio/flac",
     ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
-    ".mkv": "video/x-matroska",
+    ".mkv": "video/x-matroska", ".wmv": "video/x-ms-wmv",
+    ".m4v": "video/mp4", ".3gp": "video/3gpp",
     ".html": "text/html", ".htm": "text/html",
 }
 # Типы вопросов, которые Quiz Time умеет безопасно показывать в Discord.

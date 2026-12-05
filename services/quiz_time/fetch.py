@@ -11,10 +11,11 @@
 - лимит редиректов, лимит размера, проверка свободного места на диске;
 - Google Drive public links конвертируются в прямой download-URL.
 
-Известное ограничение: проверка IP выполняется на этапе резолва;
-между резолвом и подключением теоретически возможен DNS rebinding
-(TTL=0). Для полной защиты нужен connect-by-IP с SNI — пока не
-реализовано, зафиксировано как documented limitation.
+DNS-rebinding закрыт: ``_PinnedPublicResolver`` — кастомный resolver
+для aiohttp, который на этапе CONNECT заново резолвит имя и отбрасывает
+private/loopback/link-local/reserved адреса; подключение идёт только к
+уже проверенным публичным IP, повторного «непроверенного» резолва нет.
+Результат пинится на время сессии.
 """
 
 from __future__ import annotations
@@ -48,6 +49,46 @@ class FetchError(Exception):
 def _bad_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     return (ip.is_private or ip.is_loopback or ip.is_link_local
             or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
+
+
+class _PinnedPublicResolver(aiohttp.resolver.ThreadedResolver):
+    """DNS-резолвер с фильтром приватных IP на этапе connect.
+
+    ``_check_url`` проверяет адреса на этапе валидации URL, но между
+    проверкой и подключением возможен DNS rebinding (TTL=0). Этот
+    resolver — вторая линия: aiohttp получает от него только
+    публичные адреса, и коннект идёт именно к ним (SNI/Host остаются
+    от исходного URL — TLS не ломается). Результат пинится на время
+    сессии, чтобы последующие redirect-hop'ы не перерезолвивали имя.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._pin: dict[tuple[str, int, int], list] = {}
+
+    async def resolve(self, host: str, port: int = 0,
+                      family: socket.AddressFamily = socket.AF_INET
+                      ) -> list:
+        key = (host, int(port or 0), int(family or 0))
+        if key in self._pin:
+            return list(self._pin[key])
+        results = await super().resolve(host, port, family)
+        good = []
+        for r in results:
+            # ResolveResult — TypedDict (aiohttp>=3.12): доступ по ключу.
+            raw_host = r.get("host") if isinstance(r, dict) else r.host
+            try:
+                ip = ipaddress.ip_address(
+                    str(raw_host).split("%")[0].strip("[]"))
+            except (ValueError, TypeError):
+                continue
+            if not _bad_ip(ip):
+                good.append(r)
+        if not good:
+            # Все адреса приватные/невалидные — refuse как у _check_url.
+            raise FetchError("private_address")
+        self._pin[key] = good
+        return list(good)
 
 
 def _check_url(url: str) -> str:
@@ -156,7 +197,9 @@ async def download_to_file(
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     final_url = normalize_url(url)
-    conn = aiohttp.TCPConnector(limit=4, ttl_dns_cache=300)
+    conn = aiohttp.TCPConnector(
+        limit=4, ttl_dns_cache=300,
+        resolver=_PinnedPublicResolver())
     async with aiohttp.ClientSession(connector=conn,
                                      timeout=_TIMEOUT) as session:
         try:

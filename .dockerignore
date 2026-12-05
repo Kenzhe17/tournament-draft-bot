@@ -8,7 +8,9 @@ __pycache__
 .env.*
 !.env.example
 logs
-scripts
+scripts/*
+!scripts/ffmpeg_smoke.py
+!scripts/quiz_time_v2_prepare_migrate.py
 README.md
 DEPLOY.md
 data/tournaments.json

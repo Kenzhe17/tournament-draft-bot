@@ -225,6 +225,31 @@ def test_fetch_google_drive_normalization():
         "https://example.com/a.siq"
 
 
+@pytest.mark.asyncio
+async def test_pinned_resolver_rejects_private_at_connect():
+    """DNS rebinding: resolver — вторая линия, на connect отбрасывает
+    приватные адреса; публичный хост возвращает только публичные IP."""
+    resolver = qm_fetch._PinnedPublicResolver()
+    try:
+        with pytest.raises(qm_fetch.FetchError, match="private_address"):
+            await resolver.resolve("localhost", 443)
+        # IP-литерал тоже проходит через фильтр.
+        with pytest.raises(qm_fetch.FetchError, match="private_address"):
+            await resolver.resolve("127.0.0.1", 443)
+        # Публичный DNS-имя резолвится в публичные адреса.
+        results = await resolver.resolve("example.com", 443)
+        assert results
+        for r in results:
+            import ipaddress as _ip
+            raw = r.get("host") if isinstance(r, dict) else r.host
+            ip = _ip.ip_address(str(raw).split("%")[0])
+            assert not qm_fetch._bad_ip(ip)
+        # Pinning: повторный resolve возвращает кэш без нового DNS.
+        assert await resolver.resolve("example.com", 443) == results
+    finally:
+        await resolver.close()
+
+
 def test_score_for_elapsed_boundaries():
     assert qm_engine.score_for_elapsed(elapsed_ms=0, duration_ms=30000) == 1000
     assert qm_engine.score_for_elapsed(elapsed_ms=5000, duration_ms=30000) == 850
@@ -384,3 +409,88 @@ async def test_slowmode_zero_and_restore():
     assert ch.slowmode_delay == 0
     ok = await qm_restrictions.restore_slowmode(ch, original)
     assert ok and ch.slowmode_delay == 12
+
+
+@pytest.mark.asyncio
+async def test_v1_contour_never_touches_v2_automod_states(monkeypatch):
+    """P0 regression (session caa66049): V1 watchdog/_emergency_cleanup
+    обязаны пропускать automod_state строки V2-сессий — V2 runtime'ы
+    живут в _v2_host, поэтому без фильтра watchdog удалял живые
+    AutoMod-правила посреди раунда и правильные ответы не скрывались."""
+    import json as _json
+
+    from cogs import quiz_time as qt_mod
+    from cogs.quiz_time import QuizTimeCog
+
+    cog = QuizTimeCog.__new__(QuizTimeCog)
+    sessions = {
+        "v2" + "0" * 29: {"id": "v2" + "0" * 29,
+                          "config": _json.dumps({"engine": "quiz_time_v2"})},
+        "v1" + "0" * 29: {"id": "v1" + "0" * 29, "config": "{}"},
+    }
+
+    async def fake_get_session(sid):
+        return sessions.get(sid)
+
+    monkeypatch.setattr(qt_mod.quiz_time_store, "get_session",
+                        fake_get_session)
+    states = [
+        {"session_id": "v2" + "0" * 29, "rule_id": 1},
+        {"session_id": "v1" + "0" * 29, "rule_id": 2},
+        {"session_id": "gone" + "0" * 27, "rule_id": 3},
+    ]
+    v2s = await cog._v2_session_ids(states)
+    assert v2s == {"v2" + "0" * 29}
+
+
+@pytest.mark.asyncio
+async def test_v1_protects_only_live_v2_resources(monkeypatch):
+    """Coexistence: V1 защищает ресурсы только ЖИВЫХ V2-runtime'ов.
+
+    Строки мёртвых V2-сессий (crash без рестарта, abort) —
+    бесхозные obligations: watchdog/emergency обязаны добить их,
+    иначе QuizTimeV2-* правила и overwrites утекли бы навсегда
+    (guard_recovery не подключён к runtime-циклу)."""
+    import json as _json
+    from types import SimpleNamespace
+
+    from cogs import quiz_time as qt_mod
+    from cogs.quiz_time import QuizTimeCog
+
+    cog = QuizTimeCog.__new__(QuizTimeCog)
+    v2_live = "v2" + "l" * 29
+    v2_dead = "v2" + "d" * 29
+    sessions = {
+        v2_live: {"id": v2_live,
+                  "config": _json.dumps({"engine": "quiz_time_v2"})},
+        v2_dead: {"id": v2_dead,
+                  "config": _json.dumps({"engine": "quiz_time_v2"})},
+    }
+
+    async def fake_get_session(sid):
+        return sessions.get(sid)
+
+    monkeypatch.setattr(qt_mod.quiz_time_store, "get_session",
+                        fake_get_session)
+    # Живой runtime только у v2_live; v2_dead — в runtimes с
+    # stopped=True (abort завершился, записи о правилах остались).
+    cog._v2_host = SimpleNamespace(runtimes={
+        v2_live: SimpleNamespace(stopped=False),
+        v2_dead: SimpleNamespace(stopped=True),
+    })
+
+    states = [{"session_id": v2_live}, {"session_id": v2_dead},
+              {"session_id": "v1" + "0" * 29}]
+    v2s = await cog._v2_session_ids(states)
+    assert v2s == {v2_live, v2_dead}
+    live = v2s & cog._live_v2_runtime_ids()
+    assert live == {v2_live}
+
+    # Slowmode-строки (SELECT * quiz_sessions): живой V2 пропускаем,
+    # мёртвый V2 и V1 — подлежaт восстановлению V1-контуром.
+    sess_rows = [
+        {"id": v2_live, "config": sessions[v2_live]["config"]},
+        {"id": v2_dead, "config": sessions[v2_dead]["config"]},
+        {"id": "v1" + "0" * 29, "config": "{}"},
+    ]
+    assert cog._live_v2_session_ids(sess_rows) == {v2_live}
