@@ -46,6 +46,7 @@ disclosed, neither observed to matter on single-line chat messages.
 
 from __future__ import annotations
 
+import itertools
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -300,7 +301,7 @@ def _variant_pattern(variant: str) -> str | None:
         return _SOFT_SEP
 
     parts = [_body(*atoms[0])]
-    for (lk, _), (rk, ch) in zip(atoms, atoms[1:]):
+    for (lk, _), (rk, ch) in itertools.pairwise(atoms):
         parts.append(_sep(lk, rk))
         parts.append(_body(rk, ch))
     lead = _EDGE_LEAD_DIGIT if atoms[0][0] == "d" \
