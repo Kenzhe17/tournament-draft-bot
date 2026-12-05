@@ -12,7 +12,7 @@ draft PR #87 untouched.
 | Integration foundation (input) | `1fef4022af0486acd5b8426fbfc3f818c61888db` |
 | SESSION 19 (input) | `df011834d248b0fa1977ba4b65019cb728c500d3` |
 | Candidate branch | `integration/social5-final-candidate` |
-| Candidate HEAD (verified) | `2cadf80b` (code/test HEAD; later commits docs-only — see git log) |
+| Candidate HEAD (verified) | `25ec6833` after SESSION 20A; SESSION 20B code HEAD `692786e3` + docs commit — see git log / SESSION20B_FINANCIAL_CLOSURE.md §12 |
 
 ## 2. Commits on candidate (on top of df011834)
 
@@ -77,11 +77,36 @@ QUIZ_TIME_COMPATIBILITY, SESSION21_HANDOFF).
 
 ## 5. What remains OPEN (release-blocking)
 
-R1 tournament-card nonce identity; R6 display residual; R7/B6
-schema-rollback; B1/B2/B4/B7/B8/B10 register items; live
+R7/B6 schema-rollback; B7/B8/B10 register items; live
 Discord E2E (B9); staging E2E; owner decisions (econ ledger
-direction, Control Center, Quiz Time, combined deploy, B10
-adopt). Full register: FINAL_RELEASE_BLOCKERS.md.
+direction — incl. the `economy_ops` name/schema collision found
+in 20B §8, Control Center, Quiz Time, combined deploy, B10
+adopt, historical game-session compensation policy). Full
+register: FINAL_RELEASE_BLOCKERS.md.
+
+## 5a. SESSION 20A addendum (publication integrity)
+
+HEAD `25ec6833` (code `51923cd5`), CI run 47493500794 — 4/4.
+Suite 2896 passed / 8 skipped. Closed: P0.1 durable-claim-
+precedes-send tri-state; P0.2 complete reconciliation evidence;
+P0.3 fenced operator_clear_intent; P0.4 relocation ownership;
+R1 tournament repair identity markers. Details in
+FINAL_RELEASE_BLOCKERS.md + SESSION20A work.
+
+## 5b. SESSION 20B addendum (financial integrity)
+
+Code HEAD `692786e3`. Closed: B1 inventory single-writer
+(executable OS lock + lazy singleton + 6 subprocess tests);
+B2 recovery CAS (terminal guards on shop_operations +
+item_reservations set_status + full state-machine audit);
+B4 betting market closure (concurrent close-vs-stake PG
+regression); R6 actual credited amounts (robbery item_reward
+credits + truthful UI). PR #97 equivalence proven
+guarantee-by-guarantee (production branch moved to `e5ecafcd`,
+financial core unchanged). Hidden-game obligations classified
+read-only (§7); ledger/Control-Center compatibility contract
+documented incl. hard `economy_ops` schema collision (§8).
+Full detail: SESSION20B_FINANCIAL_CLOSURE.md.
 
 ## 6. Production reconciliation headline (CORRECTED)
 

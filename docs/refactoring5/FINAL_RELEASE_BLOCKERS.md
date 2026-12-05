@@ -192,7 +192,7 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 - Evidence: `tests/test_wave3_publication_integrity.py`
   (+5 claim tri-state cases incl. restart-after-ambiguous).
 
-### R6 — Actual credited amount — PARTIAL
+### R6 — Actual credited amount — CLOSED (SESSION 20B)
 - Production `43de99bc` cap-conservation defect found in
   candidate and PORTED: `bet_store` settlement, `economy_bridge`
   arcade settle, `user_balance_store` JSON path now use
@@ -202,8 +202,13 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 - Economy 3.0 ops already return actual credited amounts
   (`receiver_credit = receiver_new - receiver_balance` in
   `economy_ops.execute_transfer_op`).
-- Open residual: display audit for robbery escrow UI strings —
-  verify committed-vs-theoretical wording in staging.
+- SESSION 20B: `robbery._settle_item_reward` consumes
+  `add_balance_once` actual credited into `item_reward.credits`
+  (cap-clamp/zero/partial-fanout truthful); persisted in
+  `economy_ops.result`; result UI shows actual credited, pending
+  payout shown as unconfirmed. Tests:
+  `test_robbery_item_reward_r6.py` (10). Other capped rewards
+  audited — no demonstrated discrepancy.
 
 ### R7 / B6 — Schema & rollback compatibility — OPEN
 - item_reservations PK changes, economy op schemas, durable
@@ -211,13 +216,31 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   intents: forward+rollback compat NOT fully verified; fresh
   init and upgrade-from-pre-refactor tests incomplete.
 
-### B1 — JSON inventory single-writer — OPEN
-- Process-local lock ≠ cross-process proof. Deployment contract
-  or shared persistence mechanism not established.
+### B1 — JSON inventory single-writer — CLOSED (SESSION 20B)
+- Executable contract: `storage/file_writer_lock.py` OS-level
+  lock on `player_inventory.json.lock` acquired at
+  `InventoryStore.__init__`; second writer PROCESS fails closed
+  (`RuntimeError`); kernel-released on exit/crash; process-local
+  registry shares lock across in-process instances.
+- `inventory_store` lazy — web Control Center process never
+  becomes a writer (verified: no CC code path touches it).
+- Evidence: `test_inventory_writer_lock.py` — 6 real-subprocess
+  tests (denied second writer, restart, SIGKILL release, corrupt
+  fail-closed). Full audit in SESSION20B_FINANCIAL_CLOSURE.md §2.
 
-### B2 — Recovery CAS (non-item) — OPEN
-- Stale recovery workers vs newer terminal decisions — audit
-  incomplete.
+### B2 — Recovery CAS (non-item) — CLOSED (SESSION 20B)
+- State machines audited for every reachable financial op
+  (shop ops, item_reservations, robbery legs, transfers, bank,
+  betting, pending credits, blackjack, legacy refunds, nickname).
+- `shop_purchase_ops_store.set_status` + `item_reservations
+  .set_status` terminal-guarded: stale workers cannot overwrite
+  done/refunded/failed/review or committed/released; explicit
+  CAS `transition()` unchanged.
+- Evidence: `test_financial_cas_20b.py` (real PG) + re-run of
+  economy/shop/collection/wave2 PG suites. Residual documented:
+  `economy_ops.finish_op` unconditional UPDATE is safe by
+  construction (single finisher per op_id via begin_op PK).
+  Full audit: SESSION20B_FINANCIAL_CLOSURE.md §3.
 
 ### B3 — Legacy mini-games reachability — CLOSED (structural proof)
 - `tests/test_hidden_games_unreachable.py` (5 tests): hidden
@@ -233,9 +256,16 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   slash/legacy buttons/admin toggles/CC/old sessions/recovery/
   direct calls — sweep evidence now structural, not spot-check.
 
-### B4 — Betting market closure — OPEN
-- Tournament-scope/per-match close contracts unverified this
-  session.
+### B4 — Betting market closure — CLOSED (SESSION 20B)
+- Durable `bet_market_state` verified end-to-end: placement
+  checks closed marker inside advisory-locked tx (tournament +
+  match scope); close serialized vs placement; idempotent
+  repeated close; settlement dedup via `bet_settlements` PK;
+  restart cannot reopen (PG-durable); delete/deleteall write
+  durable close. Evidence: `test_financial_cas_20b.py`
+  concurrent close-vs-stake + settlement dedup + existing
+  wave2/economy_hardening market tests. Per-match close writers
+  remain a documented no-UX residual (schema supports).
 
 ### B7, B9, B10 — OPEN
 - B7 (see MIGRATION_BLOCKERS), B9 live Discord E2E (cannot pass
@@ -254,7 +284,9 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 ## Production reconciliation (CORRECTED, targeted closure)
 
 - Production development branch is **`feat/classic-riz3-cv2` @
-  `67493e4d`** (merge PR #105), NOT `origin/main`. Diverged:
+  `e5ecafcd`** (PR #106 Control Center 2.0 on top of `67493e4d`,
+  financial core unchanged since PR #97 verification), NOT
+  `origin/main`. Diverged:
   51 production-only / ~100 candidate-only commits, common
   ancestor `abe1509c`. `origin/main` @ `658f2c22` remains a
   strict ancestor of the candidate.
@@ -262,12 +294,17 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   - Whoami 2.0 — SUPERSEDED (SESSION-17 port `afe08abb`).
   - PR #86/#89/#100 game integrity — UNREACHABLE in candidate
     (hidden games; structural proof added). Not reactivated.
-  - PR #97 bank/rob atomicity — EQUIVALENT via Economy 3.0
-    (82 economy PG tests green); blind merge impossible and
-    unnecessary.
+  - PR #97 bank/rob atomicity — EQUIVALENT via Economy 3.0,
+    proven guarantee-by-guarantee in SESSION20B §6 (production
+    branch moved to `e5ecafcd` — financial core unchanged).
   - Ledger 1.0/Phase-2 + econ Control Center — DIVERGENT/
-    owner decision; candidate ledger authoritative; Control
-    Center NOT merged (plan doc preserved).
+    owner decision; SESSION20B §8 documents the compatibility
+    contract incl. the HARD `economy_ops` name/schema collision
+    (prod idempotency registry vs candidate state machine) that
+    must be resolved before any combined deployment.
+  - Hidden-game obligations — SESSION20B §7 read-only
+    classification (proven settled / refundable-candidate /
+    ambiguous / unsupported-legacy); no compensation performed.
   - `43de99bc` cap conservation — REAL candidate bug, PORTED +
     regression test.
   - Combined deploy supervisor — ops port pending (owner/
@@ -281,7 +318,7 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 | Gate | Status |
 |---|---|
 | Development GO | YES for candidate scope (suite green — exact count in FINAL_INTEGRATION_REPORT) |
-| Integration GO | NO — R6 residual, R7/B6, B1/B2/B4/B7/B8/B10 open; staging E2E pending |
+| Integration GO | NO — R7/B6, B7/B8/B10 open; staging E2E pending (B1/B2/B4/R6 closed in 20B) |
 | Server Makeover readiness | PARTIAL — panel contracts ready; see SESSION21_HANDOFF |
 | Staging GO | NO — pending Discord E2E (B9) |
 | Migration GO | NO — gate OFF, R7/B6 open |
