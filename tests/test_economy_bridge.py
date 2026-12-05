@@ -88,10 +88,19 @@ class FakeConn:
         if "UPDATE arcade_escrow SET state = 'refunded'" in s:
             self.db.escrows[args[0]]["state"] = "refunded"
             return "UPDATE 1"
+        if "economy_ledger" in s:
+            return "OK"
         raise AssertionError("unexpected execute: " + s[:80])
+
+    async def fetchval(self, sql, *args):
+        return 1
 
     async def fetchrow(self, sql: str, *args):
         s = " ".join(sql.split())
+        if "INSERT INTO user_balance" in s:
+            # _ensure_row (RETURNING): fake treats row as existing.
+            self.db.balances.setdefault((args[0], args[1]), 100)
+            return None
         if "FROM arcade_escrow" in s and "state, entries" in s:
             row = self.db.escrows.get(args[0])
             return {"state": row["state"], "entries": json.dumps(row["entries"])} if row else None
@@ -103,6 +112,8 @@ class FakeConn:
         if "FROM user_balance" in s:
             balance = self.db.balances.get((args[0], args[1]))
             return {"balance": balance} if balance is not None else None
+        if "economy_ledger" in s:
+            return {"entry_id": 1}
         raise AssertionError("unexpected fetchrow: " + s[:80])
 
     async def fetch(self, sql: str, *args):

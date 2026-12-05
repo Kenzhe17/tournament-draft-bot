@@ -284,3 +284,29 @@ async def test_writes_disabled_blocks_mutations_on_real_db(bridge_env, monkeypat
     # Read path still works with writes disabled.
     r = await bridge.balance(Req(query={"guild_id": str(GUILD), "user_id": str(USERS[0])}))
     assert r.status == 200 and json.loads(r.text)["balance"] == 1_000
+
+
+async def test_settle_never_reduces_balance_at_or_above_cap(bridge_env):
+    """Credit conservation: min(before+payout, cap) silently cut
+    cap-exempt balances down to the cap. A positive payout must
+    never reduce an existing balance."""
+    bridge, pool, _admin, _schema = bridge_env
+    cap = bridge._max_balance()
+    await _reset(pool, "pg-capcons")
+    # USERS[0] above cap (cap-exempt); USERS[1] normal.
+    await _fund(pool, cap + 5000, users=[USERS[0]])
+    await _fund(pool, 1_000, users=[USERS[1]])
+    op = "pg-capcons-1"
+    await bridge.escrow(Req({"op_id": op, "stakes": _stakes()}, _q()))
+    # After hold: USERS[0] = cap+4900 > cap -> payout credits 0.
+    body = {"op_id": op, "payouts": [
+        {"user_id": str(USERS[0]), "amount": 200}]}
+    r = await bridge.settle(Req(body, _q()))
+    assert r.status == 200
+    assert await _balance(pool, USERS[0]) == cap + 4900
+    # Overflow stays pending, not destroyed.
+    pend = await _fetchval(
+        pool,
+        "SELECT amount FROM arcade_pending_credit"
+        " WHERE op_id=$1 AND user_id=$2", op, USERS[0])
+    assert pend == 200

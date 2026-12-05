@@ -1,5 +1,6 @@
 """Database connection and utilities."""
 
+import asyncio
 import logging
 import os
 
@@ -9,6 +10,7 @@ from config import DATABASE_URL
 logger = logging.getLogger(__name__)
 
 _pool: asyncpg.Pool | None = None
+_pool_init_lock = asyncio.Lock()
 
 
 def _env_int(name: str, default: int) -> int:
@@ -35,8 +37,19 @@ async def get_pool() -> asyncpg.Pool:
       новых соединений.
     """
     global _pool
-    if _pool is None:
-        _pool = await asyncpg.create_pool(
+    if _pool is not None:
+        return _pool
+    async with _pool_init_lock:
+        # Re-check under the lock: a concurrent caller may have
+        # completed initialization while we waited.
+        if _pool is not None:
+            return _pool
+        if not DATABASE_URL:
+            # Без DATABASE_URL asyncpg ушёл бы на localhost с
+            # пользователем ОС — отказываем сразу, без сетевых
+            # попыток. Вызывающий код ловит Exception как раньше.
+            raise RuntimeError("DATABASE_URL is not configured")
+        pool = await asyncpg.create_pool(
             DATABASE_URL,
             min_size=_env_int("PG_POOL_MIN", 2),
             max_size=_env_int("PG_POOL_MAX", 10),
@@ -46,6 +59,19 @@ async def get_pool() -> asyncpg.Pool:
             ),
             timeout=_env_int("PG_CONNECT_TIMEOUT", 10),
         )
+        try:
+            # Startup migration: economy ledger schema + append-only
+            # guards. Runs BEFORE the pool is published — callers can
+            # never observe a pool whose ledger is unprotected.
+            # Failure closes the half-built pool and fails closed:
+            # the bot must not run with an unjournaled balance layer.
+            async with pool.acquire() as _c:
+                from storage import economy_ledger as _el
+                await _el.ensure_schema(_c)
+        except Exception:
+            await pool.close()
+            raise
+        _pool = pool
         logger.info(
             "PostgreSQL pool: min=%s max=%s command_timeout=%ss",
             _env_int("PG_POOL_MIN", 2),
@@ -58,9 +84,10 @@ async def get_pool() -> asyncpg.Pool:
 async def close_pool() -> None:
     """Close database connection pool."""
     global _pool
-    if _pool:
-        await _pool.close()
-        _pool = None
+    async with _pool_init_lock:
+        if _pool:
+            await _pool.close()
+            _pool = None
 
 
 async def init_db() -> None:
@@ -249,16 +276,10 @@ async def init_db() -> None:
         except asyncpg.DuplicateColumnError:
             pass
 
-        # K/D/A + damage stats for KDA-based Skill Rating
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_assists INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
-
-        try:
-            await conn.execute("ALTER TABLE player_stats ADD COLUMN IF NOT EXISTS total_damage INTEGER DEFAULT 0")
-        except asyncpg.DuplicateColumnError:
-            pass
+        # Удаление легаси-колонок assists/damage (классика r!z3 — только K/D)
+        for _col in ("total_assists", "total_damage"):
+            await conn.execute(
+                f"ALTER TABLE player_stats DROP COLUMN IF EXISTS {_col}")
 
         # Create user_balance table for economy system
         await conn.execute("""
@@ -269,6 +290,17 @@ async def init_db() -> None:
                 PRIMARY KEY (guild_id, user_id)
             )
         """)
+        # Backstop от переполнения INTEGER: любой путь записи баланса
+        # (blackjack, переводы, arcade, админка, будущий код) не может
+        # превысить HARD_BALANCE_LIMIT — tx откатывается целиком.
+        # NOT VALID: без полного скана таблицы, действует на новые
+        # записи сразу. Лимит < INTEGER max с запасом.
+        await conn.execute(
+            "ALTER TABLE user_balance DROP CONSTRAINT IF EXISTS "
+            "user_balance_hard_cap")
+        await conn.execute(
+            "ALTER TABLE user_balance ADD CONSTRAINT user_balance_hard_cap "
+            "CHECK (balance <= 2100000000) NOT VALID")
 
         # Create user_bank table for bank system
         await conn.execute("""
@@ -350,6 +382,22 @@ async def init_db() -> None:
             )
         """)
 
+        # Whoami 2.0: anti-repeat история (последние 50 ID на юзера).
+        # whoami_cooldowns не трогаем — действующие кулдауны живы.
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS whoami_history (
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                entry_id TEXT NOT NULL,
+                picked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (guild_id, user_id, entry_id, picked_at)
+            )
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_whoami_history_user
+                ON whoami_history(guild_id, user_id, picked_at DESC)
+        """)
+
         # Create user_balance table for betting system
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS user_balance (
@@ -359,6 +407,12 @@ async def init_db() -> None:
                 PRIMARY KEY (guild_id, user_id)
             )
         """)
+        await conn.execute(
+            "ALTER TABLE user_balance DROP CONSTRAINT IF EXISTS "
+            "user_balance_hard_cap")
+        await conn.execute(
+            "ALTER TABLE user_balance ADD CONSTRAINT user_balance_hard_cap "
+            "CHECK (balance <= 2100000000) NOT VALID")
 
         # Create bets table for betting system
         await conn.execute("""
@@ -515,6 +569,48 @@ async def init_db() -> None:
             )
         """)
 
+        # Durable-операции покупок магазина (SHOP 2.0)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS shop_operations (
+                op_id TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                kind TEXT NOT NULL,
+                item_id TEXT NOT NULL,
+                price INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL,
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS shop_operations_pending_idx
+            ON shop_operations (status)
+            WHERE status IN ('reserved', 'charged', 'unknown')
+        """)
+
+        # Расходуемый баланс REP (SHOP 2.0 dual-currency)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS rep_balance (
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                balance INTEGER NOT NULL DEFAULT 0,
+                earned_total INTEGER NOT NULL DEFAULT 0,
+                spent_total INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (guild_id, user_id)
+            )
+        """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS rep_balance_grants (
+                grant_key TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                amount INTEGER NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )
+        """)
+
         # Reset betting statistics (migration)
         migration_run = await conn.fetchval(
             "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'db_migrations')"
@@ -613,6 +709,16 @@ async def init_db() -> None:
             from ultimatum import ULTIMATUM_SCHEMA, ELO_SCHEMA
             await conn.execute(ULTIMATUM_SCHEMA)
             await conn.execute(ELO_SCHEMA)
+            # Разовый перенос старого Solo ELO в ult_elo_ratings
+            # (ON CONFLICT DO NOTHING — идемпотентно, история
+            # elo_history остаётся в легаси-таблице).
+            try:
+                from ultimatum.elo import ult_elo_store
+                migrated = await ult_elo_store.migrate_legacy_solo()
+                if migrated:
+                    logger.info("Migrated %d legacy ultimatum ELO rows", migrated)
+            except Exception as e:
+                logger.warning("Legacy ultimatum ELO migration skipped: %s", e)
             logger.info("Ultimatum tables initialized successfully")
         except ImportError as e:
             logger.error(f"Failed to initialize database: {e}")
@@ -670,10 +776,13 @@ async def init_db() -> None:
             )
         """)
 
-        # K/D/A + damage per match (Hall of Fame per-match records)
-        for _col in ("assists", "damage", "duration_seconds"):
+        # duration_seconds per match; легаси-колонки assists/damage удалены
+        for _col in ("duration_seconds",):
             await conn.execute(
                 f"ALTER TABLE match_history ADD COLUMN IF NOT EXISTS {_col} INTEGER DEFAULT 0")
+        for _col in ("assists", "damage"):
+            await conn.execute(
+                f"ALTER TABLE match_history DROP COLUMN IF EXISTS {_col}")
 
         # Режим матча (normal / no_ruin)
         await conn.execute(
@@ -1109,3 +1218,24 @@ async def init_db() -> None:
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
             )
         """)
+
+        # Идемпотентность финансовых операций (bank/rob hotfix):
+        # DDL дедуп-таблиц выполняется один раз при старте —
+        # в транзакциях самих операций DDL не выполняется.
+        try:
+            from storage.user_balance_store import UserBalanceStore
+            from storage.user_bank_store import UserBankStore
+            await conn.execute(UserBalanceStore._BALANCE_OPS_DDL)
+            await conn.execute(UserBankStore._BANK_OPS_DDL)
+        except Exception as e:
+            logger.error(f"Error ensuring ops idempotency schema: {e}",
+                         exc_info=True)
+            raise
+
+        # Squad Hub 2.0: команды, приглашения, заявки, LFG, аудит
+        try:
+            from storage.squad_schema import ensure_squad_schema
+            await ensure_squad_schema(conn)
+        except Exception as e:
+            logger.error(f"Error ensuring squad schema: {e}", exc_info=True)
+            raise

@@ -39,23 +39,41 @@ def parse_duration(text: str) -> timedelta | None:
     hours = int(m.group(2) or 0)
     minutes = int(m.group(3) or 0)
     delta = timedelta(days=days, hours=hours, minutes=minutes)
-    if delta <= timedelta(0) or delta > timedelta(days=MAX_VAC_DAYS):
+    try:
+        from services.settings_service import settings_service
+        max_days = int(settings_service.peek(None, "vac.max_days"))
+    except Exception:
+        max_days = MAX_VAC_DAYS
+    if delta <= timedelta(0) or delta > timedelta(days=max_days):
         return None
     return delta
+
+
+class VacCheckUnavailable(Exception):
+    """VAC-хранилище недоступно — проверку выполнить нельзя.
+
+    Fail-closed: вызывающий код НЕ должен трактовать это как
+    «игрок не заблокирован» — для участия в турнирах/MM/BR это
+    временная ошибка проверки, а не разрешение. Иначе при
+    PG-аутедже активный VAC обходится регистрацией.
+    """
 
 
 async def check_vac(guild_id: int, user_id: int) -> dict | None:
     """Единый API проверки VAC. Возвращает активную запись или None.
 
     Запись содержит expires_at, reason, level (если выдан
-    автоматически), issued_at. При сбое БД — fail-open (None),
-    чтобы PG-аутедж не ломал регистрацию.
+    автоматически), issued_at. При сбое БД бросает
+    VacCheckUnavailable — fail-open только там, где это явно
+    обработано вызывающим кодом.
     """
     try:
         return await vac_store.get_active(guild_id, user_id)
-    except Exception:
+    except Exception as exc:
         logger.exception("vac check_vac failed")
-        return None
+        raise VacCheckUnavailable(
+            f"VAC check failed for {guild_id}:{user_id}"
+        ) from exc
 
 
 async def is_vac_active(guild_id: int, user_id: int) -> bool:
@@ -76,7 +94,10 @@ async def issue_vac(
 
     Возвращает (запись|None, ошибка|None).
     """
-    existing = await check_vac(guild_id, user_id)
+    try:
+        existing = await check_vac(guild_id, user_id)
+    except VacCheckUnavailable:
+        return None, "store_error"
     if existing:
         return None, "already_active"
     expires_at = datetime.now(timezone.utc) + duration
@@ -120,14 +141,16 @@ async def revoke_vac(guild_id: int, user_id: int, revoked_by: int) -> dict | Non
 
 
 async def vac_active_ids(guild_id: int, user_ids) -> set[int]:
-    """Множество user_id с активным VAC из переданного списка."""
+    """Множество user_id с активным VAC из переданного списка.
+
+    При недоступности хранилища бросает VacCheckUnavailable —
+    batch-проверки (старт турнира и т.п.) обязаны быть
+    fail-closed, а не пропускать всех.
+    """
     out: set[int] = set()
     for uid in user_ids:
-        try:
-            if await check_vac(guild_id, int(uid)) is not None:
-                out.add(int(uid))
-        except Exception:
-            logger.exception("vac_active_ids failed for %s", uid)
+        if await check_vac(guild_id, int(uid)) is not None:
+            out.add(int(uid))
     return out
 
 
@@ -154,8 +177,16 @@ def vac_blocked_text(until_ts: int, reason: str | None = None,
 
 
 async def list_active_vacs(guild_id: int) -> list[dict]:
+    """Активные VAC гильдии. При сбое хранилища — VacCheckUnavailable.
+
+    Fail-closed: пустой список при ошибке БД нельзя показывать
+    администратору как «активных VAC нет» — это скрыло бы
+    действующие блокировки.
+    """
     try:
         return await vac_store.list_active(guild_id)
-    except Exception:
+    except Exception as exc:
         logger.exception("vac list_active_vacs failed")
-        return []
+        raise VacCheckUnavailable(
+            f"VAC list failed for {guild_id}"
+        ) from exc
