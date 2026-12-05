@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   quizLibraryApi,
-  type QLAssetPublic, type QLPack, type QLPackDetail,
-  type QLQuestionDetail, type QLQuestionItem,
+  type QLAcceptanceTest, type QLAssetPublic, type QLCompareResult,
+  type QLPack, type QLPackDetail, type QLQuestionDetail,
+  type QLQuestionItem, type QLSmartPreview,
 } from "../api";
 
 // ---------- helpers ----------
@@ -56,6 +57,181 @@ function reasonLabel(code: string): string {
 function mediaKindLabel(k: string): string {
   return { image: "изображение", audio: "аудио", video: "видео",
            html: "html", text: "текст" }[k] || k;
+}
+
+function coverageLabel(s: string): string {
+  return { full: "покрытие полное", partial_budget: "частичное",
+           uncoverable: "непокрываемо", budget_overflow: "бюджет превышен" }[s]
+    || s || "—";
+}
+
+function answerClassLabel(s: string): string {
+  return { free_text: "свободный текст", number: "число",
+           number_word: "число словами", short_id: "идентификатор",
+           version: "версия", date: "дата", multi_element: "составной",
+           choice: "выбор" }[s] || s || "—";
+}
+
+// ---------- Smart Answers (experimental, shadow-only) ----------
+
+function SmartCard({ smart, packId, qkey, revId }: {
+  smart: QLSmartPreview; packId: number; qkey: string;
+  revId?: number;
+}) {
+  const [msg, setMsg] = useState("");
+  const [verdict, setVerdict] = useState<QLAcceptanceTest | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const cov = smart.coverage || {} as any;
+  const covStatus = String(cov.status || "");
+
+  const test = () => {
+    setBusy(true); setErr(""); setVerdict(null);
+    quizLibraryApi.acceptanceTest(packId, qkey, msg, revId,
+      smart.compiler_fingerprint || undefined)
+      .then(setVerdict).catch(e => setErr(String(e)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <div className="card" style={{ borderColor: "var(--warn, #b8860b)" }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>Smart Answers <Badge tone="warn">экспериментально</Badge></h3>
+        <Badge tone="muted">shadow-only · не в игре</Badge>
+      </div>
+      <div className="muted" style={{ fontSize: 12, margin: "6px 0" }}>
+        Скомпилированный acceptance-артефакт (preview/1). Показывает,
+        что shadow-компилятор <em>принял бы</em> — это НЕ текущее
+        поведение скоринга и не гарантирует приём в Discord.
+      </div>
+      <dl className="kv">
+        <dt>Класс ответа</dt>
+        <dd>{answerClassLabel(smart.answer_class)}
+          {smart.negation_sensitive &&
+            <Badge tone="warn"> negation</Badge>}</dd>
+        <dt>Matching</dt><dd className="mono" style={{ fontSize: 12 }}>
+          {smart.matching_mode} · spec {smart.spec_version}</dd>
+        <dt>Fingerprint</dt>
+        <dd className="mono" style={{ fontSize: 11 }}
+          title={smart.compiler_fingerprint}>
+          {smart.compiler_fingerprint?.slice(0, 16)}…</dd>
+        <dt>Покрытие AutoMod</dt>
+        <dd>
+          <Badge tone={covStatus === "full" ? "ok" : "warn"}>
+            {coverageLabel(covStatus)}</Badge>{" "}
+          <span className="muted" style={{ fontSize: 12 }}>
+            regex {cov.regex_count ?? 0}/{cov.regex_budget ?? 10}
+            {cov.pattern_lengths?.length
+              ? ` · длины: ${cov.pattern_lengths.join(", ")}` : ""}
+          </span>
+        </dd>
+      </dl>
+
+      {!!smart.original_aliases?.length && (
+        <div style={{ marginTop: 6 }}>
+          <div className="muted" style={{ fontSize: 12 }}>
+            Исходные алиасы (L0, из SIQ):</div>
+          {smart.original_aliases.map((a, i) => (
+            <div key={i} style={{ fontSize: 12 }}>
+              {a.text}
+              <span className="muted"> · L0/{a.source}
+                {a.rule ? ` · ${a.rule}` : ""}</span>
+            </div>))}
+        </div>)}
+      {!!smart.generated_aliases?.length && (
+        <div style={{ marginTop: 6 }}>
+          <div className="muted" style={{ fontSize: 12 }}>
+            Сгенерированные (L2+, не одобрены):</div>
+          <div style={{ maxHeight: 140, overflow: "auto" }}>
+            {smart.generated_aliases.map((a, i) => (
+              <div key={i} style={{ fontSize: 12 }}>
+                {a.text}
+                <Badge tone="muted"> {a.layer}</Badge>
+                <span className="muted"> {a.source}
+                  {a.rule ? ` · ${a.rule}` : ""}
+                  {a.answer_class ? ` · ${a.answer_class}` : ""}</span>
+              </div>))}
+          </div>
+        </div>)}
+      {!!smart.rejected_candidates?.length && (
+        <div style={{ marginTop: 6 }}>
+          <div className="muted" style={{ fontSize: 12 }}>
+            Отклонённые кандидаты ({smart.rejected_candidates.length}):</div>
+          <div style={{ maxHeight: 120, overflow: "auto" }}>
+            {smart.rejected_candidates.slice(0, 50).map((r, i) => (
+              <div key={i} className="mono" style={{ fontSize: 11 }}>
+                {r.candidate} <span className="muted">— {r.reason}
+                  {r.layer ? ` (${r.layer})` : ""}</span>
+              </div>))}
+          </div>
+        </div>)}
+      {!!cov.uncovered?.length && (
+        <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+          Не покрыты AutoMod-бюджетом: {cov.uncovered.join(" · ")}
+        </div>)}
+      {!!cov.overflow_candidates?.length && (
+        <div className="muted" style={{ fontSize: 12 }}>
+          Переполнение бюджета: {cov.overflow_candidates.join(" · ")}
+        </div>)}
+      {!!cov.patterns?.length && (
+        <details style={{ marginTop: 6 }}>
+          <summary className="muted" style={{ fontSize: 12, cursor: "pointer" }}>
+            Скомпилированные regex ({cov.patterns.length}) — только для
+            организатора, игрокам не показывать</summary>
+          <div style={{ maxHeight: 160, overflow: "auto" }}>
+            {cov.patterns.map((p, i) => (
+              <div key={i} className="mono" style={{ fontSize: 10,
+                wordBreak: "break-all" }}>{p}</div>))}
+          </div>
+        </details>)}
+
+      <div style={{ marginTop: 10, borderTop: "1px solid var(--line, #333)",
+        paddingTop: 8 }}>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>
+          Проверить ответ (shadow-вердикт, не live scoring):</div>
+        <div className="row" style={{ gap: 6 }}>
+          <input value={msg} onChange={e => setMsg(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && test()}
+            placeholder="Введите произвольный ответ…"
+            style={{ flex: 1, minWidth: 180 }} />
+          <button className="btn secondary" style={{ fontSize: 12 }}
+            disabled={busy || !msg.trim()} onClick={test}>
+            {busy ? "…" : "Проверить"}</button>
+        </div>
+        {err && <div className="error-box" style={{ marginTop: 6 }}>{err}</div>}
+        {verdict && (
+          <div style={{ marginTop: 8, fontSize: 12 }}>
+            <div>
+              Smart (эксперимент):{" "}
+              {verdict.smart?.accepted
+                ? <Badge tone="ok">принял бы</Badge>
+                : <Badge tone="muted">не принял бы</Badge>}
+              {verdict.smart?.matched_alias &&
+                <span className="muted"> → «{verdict.smart.matched_alias}»
+                  {verdict.smart.matched_layer
+                    ? ` (${verdict.smart.matched_layer})` : ""}</span>}
+              {verdict.smart?.error &&
+                <span className="muted"> {verdict.smart.error}</span>}
+            </div>
+            <div>
+              Legacy (текущий движок):{" "}
+              {verdict.legacy == null
+                ? <span className="muted">н/д</span>
+                : verdict.legacy.error
+                  ? <span className="muted">{verdict.legacy.error}</span>
+                  : verdict.legacy.matched
+                    ? <Badge tone="ok">совпадение</Badge>
+                    : <Badge tone="muted">нет совпадения</Badge>}
+              {verdict.legacy?.matched_answer &&
+                <span className="muted"> → «{verdict.legacy.matched_answer}»</span>}
+            </div>
+            <div className="muted mono" style={{ fontSize: 10, marginTop: 4 }}>
+              norm.key={verdict.smart?.normalized_key || "—"}
+            </div>
+          </div>)}
+      </div>
+    </div>
+  );
 }
 
 // ---------- media preview ----------
@@ -231,6 +407,11 @@ function PackView({ packId, onQuestions, onBack }: {
   const [d, setD] = useState<QLPackDetail | null>(null);
   const [err, setErr] = useState("");
   const [revId, setRevId] = useState<number | undefined>(undefined);
+  const [cmpA, setCmpA] = useState("");
+  const [cmpB, setCmpB] = useState("");
+  const [cmp, setCmp] = useState<QLCompareResult | null>(null);
+  const [cmpErr, setCmpErr] = useState("");
+  const [cmpBusy, setCmpBusy] = useState(false);
 
   useEffect(() => {
     setD(null); setErr("");
@@ -328,6 +509,67 @@ function PackView({ packId, onQuestions, onBack }: {
           </table>
         )}
       </div>
+
+          {d.revisions.length > 1 && (
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Сравнение ревизий</h3>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap",
+                alignItems: "center" }}>
+                <select value={cmpA} onChange={e => setCmpA(e.target.value)}>
+                  <option value="">ревизия A…</option>
+                  {d.revisions.map(r => (
+                    <option key={r.id} value={r.id}>
+                      rev {r.revision} ({r.compat_status})</option>))}
+                </select>
+                <span className="muted">→</span>
+                <select value={cmpB} onChange={e => setCmpB(e.target.value)}>
+                  <option value="">ревизия B…</option>
+                  {d.revisions.map(r => (
+                    <option key={r.id} value={r.id}>
+                      rev {r.revision} ({r.compat_status})</option>))}
+                </select>
+                <button className="btn secondary" style={{ fontSize: 12 }}
+                  disabled={cmpBusy || !cmpA || !cmpB || cmpA === cmpB}
+                  onClick={() => {
+                    setCmpBusy(true); setCmpErr(""); setCmp(null);
+                    quizLibraryApi.compareRevisions(
+                      packId, Number(cmpA), Number(cmpB))
+                      .then(setCmp).catch(e => setCmpErr(String(e)))
+                      .finally(() => setCmpBusy(false));
+                  }}>Сравнить</button>
+              </div>
+              {cmpErr && <div className="error-box"
+                style={{ marginTop: 6 }}>{cmpErr}</div>}
+              {cmp && (
+                <div style={{ marginTop: 10, fontSize: 12 }}>
+                  <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                    <span>rev {cmp.from.revision} → rev {cmp.to.revision}</span>
+                    <Badge tone="ok">без изменений: {cmp.summary.unchanged}</Badge>
+                    <Badge tone="warn">изменено: {cmp.summary.changed}</Badge>
+                    <Badge tone="muted">только в A: {cmp.summary.only_in_from}</Badge>
+                    <Badge tone="muted">только в B: {cmp.summary.only_in_to}</Badge>
+                  </div>
+                  {!!cmp.changed.length && (
+                    <table style={{ marginTop: 8 }}>
+                      <thead><tr><th>#</th><th>Вопрос</th>
+                        <th>Изменённые поля</th></tr></thead>
+                      <tbody>
+                        {cmp.changed.slice(0, 100).map(c => (
+                          <tr key={c.question_key}>
+                            <td className="mono" style={{ fontSize: 11 }}>
+                              {c.ordinal}</td>
+                            <td style={{ fontSize: 12,
+                              maxWidth: 320 }}>{c.text_preview}</td>
+                            <td className="mono" style={{ fontSize: 11 }}>
+                              {c.fields.join(", ")}</td>
+                          </tr>))}
+                      </tbody>
+                    </table>)}
+                  {cmp.changed_truncated &&
+                    <div className="muted">… показаны первые 500</div>}
+                </div>)}
+            </div>
+          )}
 
       <div className="grid">
         <div className="card">
@@ -443,7 +685,9 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
   detail: QLPackDetail | null;
   onBack: () => void;
   onQuestion: (engine: string, key: string | number,
-              revisionId?: number) => void;
+              revisionId: number | undefined,
+              siblings?: { engine: string; key: string | number;
+                rev?: number }[]) => void;
 }) {
   const [items, setItems] = useState<QLQuestionItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -456,6 +700,10 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
   const [media, setMedia] = useState("");
   const [playability, setPlayability] = useState("");
   const [status, setStatus] = useState("");
+  const [answerClass, setAnswerClass] = useState("");
+  const [smartCov, setSmartCov] = useState("");
+  const [exclReason, setExclReason] = useState("");
+  const [exclApplied, setExclApplied] = useState("");
   const [offset, setOffset] = useState(0);
   const [err, setErr] = useState("");
 
@@ -464,19 +712,26 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
   const rounds = detail?.v2?.rounds_themes.rounds.map(r => r.name) ?? [];
 
   useEffect(() => { setOffset(0); }, [qApplied, theme, round, media,
-    playability, status, revId, engine]);
+    playability, status, answerClass, smartCov, exclApplied, revId,
+    engine]);
 
   useEffect(() => {
     setErr("");
     quizLibraryApi.questions(packId, {
       engine: engine || undefined, revision_id: revId,
       q: qApplied, theme, round: round, media, playability, status,
+      answer_class: answerClass || undefined,
+      smart: smartCov || undefined,
+      exclude_reason: exclApplied || undefined,
       limit: PAGE, offset,
     }).then(r => {
       setItems(r.items); setTotal(r.total); setEngine(r.engine);
     }).catch(e => setErr(String(e)));
   }, [packId, revId, qApplied, theme, round, media, playability,
-      status, offset]);
+      status, answerClass, smartCov, exclApplied, offset]);
+
+  const siblings = items.map(it => ({
+    engine, key: it.question_key ?? it.id ?? 0, rev: revId }));
 
   const selRev = detail?.selected_revision;
   return (
@@ -532,6 +787,37 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
               <option value="runtime_blocked">runtime_blocked</option>
               <option value="excluded">excluded (importer)</option>
             </select>)}
+          <input placeholder="Причина исключения…" value={exclReason}
+            onChange={e => setExclReason(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && setExclApplied(exclReason)}
+            style={{ width: 150 }} />
+          {engine === "v2" && (
+            <>
+              <select value={answerClass}
+                onChange={e => setAnswerClass(e.target.value)}
+                title="Smart Answers: класс ответа">
+                <option value="">класс: все</option>
+                <option value="free_text">free_text</option>
+                <option value="number">number</option>
+                <option value="number_word">number_word</option>
+                <option value="short_id">short_id</option>
+                <option value="version">version</option>
+                <option value="date">date</option>
+                <option value="multi_element">multi_element</option>
+                <option value="choice">choice</option>
+                <option value="none">без smart-артефакта</option>
+              </select>
+              <select value={smartCov}
+                onChange={e => setSmartCov(e.target.value)}
+                title="Smart Answers: покрытие AutoMod">
+                <option value="">smart: все</option>
+                <option value="full">покрытие: full</option>
+                <option value="partial_budget">partial_budget</option>
+                <option value="uncoverable">uncoverable</option>
+                <option value="budget_overflow">budget_overflow</option>
+                <option value="none">нет артефакта</option>
+              </select>
+            </>)}
           <select value={status} onChange={e => setStatus(e.target.value)}>
             <option value="">status: все</option>
             <option value="active">active</option>
@@ -563,7 +849,8 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
               <tr key={it.question_key ?? it.id ?? i}
                 style={{ cursor: "pointer" }}
                 onClick={() => onQuestion(
-                  engine, it.question_key ?? it.id ?? 0, revId)}>
+                  engine, it.question_key ?? it.id ?? 0, revId,
+                  siblings)}>
                 <td className="mono" style={{ fontSize: 11 }}>
                   {it.ordinal}</td>
                 <td style={{ maxWidth: 380 }}>
@@ -586,6 +873,15 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
                   {engine === "v1"
                     ? `${it.answer_count ?? 0} ответов`
                     : it.answer_kind || "—"}
+                  {it.smart && (
+                    <div>
+                      <Badge tone={it.smart.coverage_status === "full"
+                        ? "ok" : "warn"}>
+                        {it.smart.coverage_status || "smart"}</Badge>
+                      <span className="muted" style={{ fontSize: 10 }}>
+                        {" "}{answerClassLabel(it.smart.answer_class)}
+                      </span>
+                    </div>)}
                 </td>
                 <td style={{ fontSize: 11 }}>
                   {it.admission && (
@@ -623,9 +919,11 @@ function QuestionsView({ packId, detail, onBack, onQuestion }: {
 
 // ---------- question detail ----------
 
-function QuestionView({ packId, engine, key_, revisionId, onBack }: {
+function QuestionView({ packId, engine, key_, revisionId, onBack,
+                        onPrev, onNext }: {
   packId: number; engine: string; key_: string | number;
   revisionId?: number; onBack: () => void;
+  onPrev?: () => void; onNext?: () => void;
 }) {
   const [d, setD] = useState<QLQuestionDetail | null>(null);
   const [err, setErr] = useState("");
@@ -671,8 +969,16 @@ function QuestionView({ packId, engine, key_, revisionId, onBack }: {
       <div className="topbar">
         <h2 style={{ margin: 0 }}>Вопрос {engine === "v2"
           ? q.question_key : `#${q.id}`}</h2>
-        <button className="btn secondary" style={{ fontSize: 12 }}
-          onClick={onBack}>← Назад</button>
+        <div className="row">
+          {onPrev && (
+            <button className="btn secondary" style={{ fontSize: 12 }}
+              onClick={onPrev}>← пред.</button>)}
+          {onNext && (
+            <button className="btn secondary" style={{ fontSize: 12 }}
+              onClick={onNext}>след. →</button>)}
+          <button className="btn secondary" style={{ fontSize: 12 }}
+            onClick={onBack}>← К списку</button>
+        </div>
       </div>
 
       {rev && (
@@ -781,6 +1087,22 @@ function QuestionView({ packId, engine, key_, revisionId, onBack }: {
           </dl>
         </div>
       </div>
+
+      {engine === "v2" && q.question_key && (
+        <>
+          {d.smart ? (
+            <SmartCard smart={d.smart} packId={packId}
+              qkey={String(q.question_key)} revId={revisionId} />
+          ) : (
+            <div className="card muted" style={{ fontSize: 12 }}>
+              Smart Answers: артефакт для этого вопроса не найден
+              (shadow compile не производился для этой ревизии или
+              вопрос исключён из компиляции). <Badge tone="muted">
+              экспериментально</Badge>
+            </div>
+          )}
+        </>
+      )}
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Статус и совместимость</h3>
@@ -969,6 +1291,8 @@ export default function QuizLibrary() {
   const [qEngine, setQEngine] = useState(init?.qEngine ?? "v2");
   const [qKey, setQKey] = useState<string | number>(init?.qKey ?? "");
   const [qRev, setQRev] = useState<number | undefined>(init?.qRev);
+  const [siblings, setSiblings] = useState<
+    { engine: string; key: string | number; rev?: number }[]>([]);
   const lastHash = useRef<string | null>(null);
 
   const cur: QLState = { view, packId, qEngine, qKey, qRev };
@@ -1018,9 +1342,22 @@ export default function QuizLibrary() {
     setView("questions");
   };
   const openQuestion = (engine: string, key: string | number,
-                         revisionId?: number) => {
+                         revisionId?: number,
+                         sib?: { engine: string; key: string | number;
+                           rev?: number }[]) => {
     setQEngine(engine === "v1" ? "v1" : "v2");
     setQKey(key); setQRev(revisionId); setView("question");
+    if (sib) setSiblings(sib);
+  };
+
+  // prev/next внутри текущей выборки списка вопросов
+  const sibIndex = siblings.findIndex(s =>
+    s.engine === qEngine && String(s.key) === String(qKey));
+  const goSibling = (dir: -1 | 1) => {
+    const n = siblings[sibIndex + dir];
+    if (!n) return;
+    setQEngine(n.engine === "v1" ? "v1" : "v2");
+    setQKey(n.key); setQRev(n.rev);
   };
 
   if (view === "packs") {
@@ -1049,6 +1386,9 @@ export default function QuizLibrary() {
   return (
     <QuestionView packId={packId} engine={qEngine} key_={qKey}
       revisionId={qRev}
-      onBack={() => setView("questions")} />
+      onBack={() => setView("questions")}
+      onPrev={sibIndex > 0 ? () => goSibling(-1) : undefined}
+      onNext={sibIndex >= 0 && sibIndex < siblings.length - 1
+        ? () => goSibling(1) : undefined} />
   );
 }

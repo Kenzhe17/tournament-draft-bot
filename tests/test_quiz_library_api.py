@@ -767,3 +767,167 @@ async def test_real_session_grant_lifecycle(client, app, db,
     client.cookies.set("cc_session", tok[:-4] + "AAAA")
     r = await client.get("/api/quiz-library/packs")
     assert r.status_code == 401
+
+
+# ------------------------------------------------- smart answers preview
+
+async def _put_smart_artifact(db, rev_id, qkey="pkg#1",
+                              aliases=None):
+    """Реальный shadow-compile одного AnswerSpec -> artifact row."""
+    from services.quiz_time.v2 import contracts as C
+    from services.quiz_time.v2.smart import compiler as SC
+    spec = C.AnswerSpec.from_dict(
+        {"kind": "aliases", "aliases": aliases or ["4"]})
+    art = SC.compile_answer_spec(
+        spec, question_key=qkey, revision_id=int(rev_id))
+    ok = await db["v2"].put_acceptance_artifact(
+        revision_id=int(rev_id), question_key=qkey,
+        compiler_fingerprint=art.compiler_fingerprint,
+        spec_version=art.spec_version,
+        matching_mode=art.matching_mode,
+        artifact=art.to_dict())
+    assert ok
+    return art
+
+
+@pytest.mark.asyncio
+async def test_smart_preview_in_question_detail(client, app, db):
+    """preview/1 payload в detail: shadow_only, L0/generated split,
+    coverage, fingerprint — read-only."""
+    pid, rev = await _mk_v2_pack(db, sha="sha-sm1", digest="d4" * 32)
+    art = await _put_smart_artifact(db, int(rev["id"]))
+    _auth(app, _user())
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions/pkg%231"
+        f"?revision_id={rev['id']}")
+    assert r.status_code == 200
+    sm = r.json()["smart"]
+    assert sm is not None
+    assert sm["schema"] == "preview/1"
+    assert sm["shadow_only"] is True
+    assert sm["compiler_fingerprint"] == art.compiler_fingerprint
+    assert sm["answer_class"] == art.answer_class
+    assert sm["coverage"]["status"] == art.coverage.status
+    assert any(a["layer"] == "L0" for a in sm["original_aliases"])
+    # вопрос без артефакта → smart: null
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions/pkg%232"
+        f"?revision_id={rev['id']}")
+    assert r.json()["smart"] is None
+
+
+@pytest.mark.asyncio
+async def test_acceptance_test_verdicts(client, app, db):
+    """acceptance-test: smart shadow verdict + legacy production
+    match_answer_spec; 404 без артефакта/по чужому fingerprint;
+    cross-guild → 404."""
+    pid, rev = await _mk_v2_pack(db, sha="sha-sm2", digest="e5" * 32)
+    await _put_smart_artifact(db, int(rev["id"]))
+    _auth(app, _user())
+    base = (f"/api/quiz-library/packs/{pid}/questions/pkg%231"
+            f"/acceptance-test?revision_id={rev['id']}")
+
+    r = await client.get(base + "&message=4")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["shadow_only"] is True and j["experimental"] is True
+    assert j["smart"]["accepted"] is True
+    assert j["smart"]["matched_layer"] == "L0"
+    assert j["legacy"]["matched"] is True
+    assert j["legacy"]["matched_answer"] == "4"
+
+    r = await client.get(base + "&message=5")
+    j = r.json()
+    assert j["smart"]["accepted"] is False
+    assert j["legacy"]["matched"] is False
+
+    # whitespace/punct нормализация — тот же accepted key
+    r = await client.get(base + "&message=%204%20")
+    assert r.json()["smart"]["accepted"] is True
+
+    # неверный fingerprint → артефакт не найден → 404
+    r = await client.get(base + "&message=4&fingerprint=deadbeef")
+    assert r.status_code == 404
+
+    # вопрос без артефакта → 404
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions/pkg%232"
+        f"/acceptance-test?revision_id={rev['id']}&message=6")
+    assert r.status_code == 404
+
+    # cross-guild → 404
+    pid2, rev2 = await _mk_v2_pack(db, gid=OTHER_GUILD, sha="sha-sm3",
+                                   digest="f6" * 32)
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid2}/questions/pkg%231"
+        f"/acceptance-test?revision_id={rev2['id']}&message=4")
+    assert r.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_questions_smart_and_reason_filters(client, app, db):
+    """Фильтры answer_class / smart coverage / exclude_reason."""
+    pid, rev = await _mk_v2_pack(db, sha="sha-sm4", digest="a7" * 32)
+    art = await _put_smart_artifact(db, int(rev["id"]))
+    _auth(app, _user())
+    qurl = (f"/api/quiz-library/packs/{pid}/questions"
+            f"?revision_id={rev['id']}")
+
+    r = await client.get(qurl + f"&answer_class={art.answer_class}")
+    j = r.json()
+    assert j["total"] == 1
+    assert j["items"][0]["question_key"] == "pkg#1"
+    assert j["items"][0]["smart"]["coverage_status"] == \
+        art.coverage.status
+
+    r = await client.get(qurl + "&smart=none")
+    assert r.json()["total"] == 1  # только pkg#2 без артефакта
+
+    r = await client.get(qurl + f"&smart={art.coverage.status}")
+    assert r.json()["total"] == 1
+
+    r = await client.get(qurl + "&smart=full&answer_class=free_text")
+    # combo: может быть 0 или 1 — проверяем только консистентность
+    assert r.json()["total"] in (0, 1)
+
+    r = await client.get(qurl + "&exclude_reason=nonexistent_reason")
+    assert r.json()["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_revisions_compare(client, app, db):
+    """compare endpoint: diff двух ревизий одного пакета; IDOR → 404."""
+    pid, rev1 = await _mk_v2_pack(db, sha="sha-c1", digest="b8" * 32)
+    ir2 = _ir(digest="c9" * 32, aliases=["5"])
+    rev2 = (await db["v2"].create_revision(
+        pack_id=pid, ir=ir2, asset_manifest=[],
+        compat_status="supported", compat_reasons=[],
+        compat_verdicts={}, source_digest="c9" * 32))["revision"]
+    # чужой pack для IDOR-проверки
+    pid_x, rev_x = await _mk_v2_pack(db, gid=OTHER_GUILD, sha="sha-cx",
+                                     digest="d0" * 32)
+    _auth(app, _user())
+
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/revisions/compare"
+        f"?a={rev1['id']}&b={rev2['id']}")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["summary"]["from_total"] == 2
+    assert j["summary"]["to_total"] == 2
+    changed_keys = {c["question_key"] for c in j["changed"]}
+    assert "pkg#1" in changed_keys  # answer aliases изменились
+    assert "answer" in next(
+        c["fields"] for c in j["changed"]
+        if c["question_key"] == "pkg#1")
+
+    # ревизия чужого пакета → 404
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/revisions/compare"
+        f"?a={rev1['id']}&b={rev_x['id']}")
+    assert r.status_code == 404
+    # сам чужой pack → 404 ещё раньше
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid_x}/revisions/compare"
+        f"?a={rev_x['id']}&b={rev_x['id']}")
+    assert r.status_code == 404

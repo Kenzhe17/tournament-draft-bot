@@ -403,6 +403,9 @@ async def list_questions(
     playability: str = "",          # admission status / excluded / all
     status: str = "",               # importer status (v1+v2)
     enabled: bool | None = None,
+    answer_class: str = "",         # v2 smart answer_class / 'none'
+    smart: str = "",                # v2 coverage status / 'none' / 'all'
+    exclude_reason: str = "",       # substring по exclude_reason
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Response = Depends(_no_store),
@@ -424,9 +427,19 @@ async def list_questions(
     if use_v2:
         rev = await _revision_for_pack(pack_id, revision_id)
         view = await _revision_view(int(rev["id"]))
+        smart_map: dict[str, dict[str, Any]] = {}
+        if answer_class or (smart and smart != "all"):
+            try:
+                smart_map = await QL.acceptance_summaries(
+                    int(rev["id"]))
+            except Exception:  # фильтр best-effort
+                logger.debug("smart summaries failed rev=%s",
+                             rev.get("id"), exc_info=True)
         filtered = QL.filter_questions(
             view["questions"], q=q, theme=theme, round_name=round_name,
-            media=media, playability=playability, status=status)
+            media=media, playability=playability, status=status,
+            answer_class=answer_class, smart=smart,
+            exclude_reason=exclude_reason, smart_map=smart_map)
         total = len(filtered)
         page = filtered[offset:offset + limit]
         items = [{
@@ -443,6 +456,7 @@ async def list_questions(
             "media_kinds": it["media_kinds"],
             "answer_kind": (it["answer"] or {}).get("kind"),
             "admission": it.get("admission") or {},
+            "smart": smart_map.get(it["question_key"]),
         } for it in page]
         return {
             "engine": "v2",
@@ -568,6 +582,128 @@ async def _v1_questions_page(
 
 # ------------------------------------------------------- question detail
 
+@router.get("/packs/{pack_id}/questions/{question_key:path}/acceptance-test")
+async def acceptance_test(
+    pack_id: int,
+    question_key: str,
+    message: str = "",
+    revision_id: int | None = None,
+    fingerprint: str | None = None,
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Ожидаемый вердикт для произвольного ответа (SHADOW preview).
+
+    Сравнивает ввод с скомпилированным acceptance-артефактом
+    (smart/normalize + accepted keys) и с legacy AnswerSpec через
+    production ``session.match_answer_spec``. Только чтение —
+    scoring/gameplay не затрагивается; результат experimental.
+    """
+    await _visible_pack(user, pack_id)
+    rev = await _revision_for_pack(pack_id, revision_id)
+    view = await _revision_view(int(rev["id"]))
+    q = next((x for x in view["questions"]
+              if x["question_key"] == question_key), None)
+    if q is None:
+        raise HTTPException(404, "question not found")
+    v2 = QuizTimeV2Store()
+    artifact = await v2.acceptance_artifact(
+        int(rev["id"]), question_key,
+        compiler_fingerprint=fingerprint)
+    if artifact is None:
+        raise HTTPException(404, "no acceptance artifact")
+
+    smart = QL.smart_test_verdict(artifact, message)
+
+    # Legacy verdict — реальный production matching path.
+    legacy: dict[str, Any] | None = None
+    try:
+        from services.quiz_time.v2 import session as V2S
+        spec = C.AnswerSpec.from_dict(q.get("answer_spec") or {})
+        matched = V2S.match_answer_spec(spec, message or "")
+        legacy = {
+            "matched": matched is not None,
+            "matched_answer": matched,
+            "playable_kind": spec.kind in C.PLAYABLE_ANSWER_KINDS,
+        }
+    except Exception as exc:  # noqa: BLE001 — verdict best-effort
+        legacy = {"error": type(exc).__name__}
+
+    return {
+        "engine": "v2",
+        "question_key": question_key,
+        "revision_id": int(rev["id"]),
+        "shadow_only": True,
+        "experimental": True,
+        "smart": smart,
+        "legacy": legacy,
+    }
+
+
+@router.get("/packs/{pack_id}/revisions/compare")
+async def revisions_compare(
+    pack_id: int,
+    a: int,                          # revision_id «было»
+    b: int,                          # revision_id «стало»
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Сравнение двух immutable ревизий пакета (read-only).
+
+    Обе ревизии обязаны принадлежать pack_id — cross-pack IDOR → 404.
+    """
+    await _visible_pack(user, pack_id)
+    v2 = QuizTimeV2Store()
+    ra = await v2.get_revision(int(a))
+    rb = await v2.get_revision(int(b))
+    for r in (ra, rb):
+        if r is None or int(r.get("pack_id") or 0) != int(pack_id):
+            raise HTTPException(404, "revision not found")
+    va = await _revision_view(int(ra["id"]))
+    vb = await _revision_view(int(rb["id"]))
+    qa = {q["question_key"]: q for q in va["questions"]}
+    qb = {q["question_key"]: q for q in vb["questions"]}
+    only_a = sorted(set(qa) - set(qb))
+    only_b = sorted(set(qb) - set(qa))
+    changed = []
+    for k in sorted(set(qa) & set(qb)):
+        x, y = qa[k], qb[k]
+        diffs = [f for f in (
+            "text", "status", "exclude_reason", "answer", "fingerprint",
+            "media_asset_keys") if x.get(f) != y.get(f)]
+        if diffs:
+            changed.append({
+                "question_key": k,
+                "ordinal": y.get("ordinal") or x.get("ordinal"),
+                "text_preview": (y.get("text_preview")
+                                 or x.get("text_preview") or "")[:120],
+                "fields": diffs,
+            })
+    return {
+        "pack_id": int(pack_id),
+        "from": _revision_brief(ra),
+        "to": _revision_brief(rb),
+        "summary": {
+            "from_total": len(qa),
+            "to_total": len(qb),
+            "only_in_from": len(only_a),
+            "only_in_to": len(only_b),
+            "changed": len(changed),
+            "unchanged": len(set(qa) & set(qb)) - len(changed),
+        },
+        "only_in_from": [{"question_key": k,
+                          "text_preview": (qa[k].get("text_preview")
+                                           or "")[:120]}
+                         for k in only_a[:200]],
+        "only_in_to": [{"question_key": k,
+                        "text_preview": (qb[k].get("text_preview")
+                                         or "")[:120]}
+                       for k in only_b[:200]],
+        "changed": changed[:500],
+        "changed_truncated": len(changed) > 500,
+    }
+
+
 @router.get("/packs/{pack_id}/questions/{question_key:path}")
 async def question_detail_v2(
     pack_id: int,
@@ -580,6 +716,7 @@ async def question_detail_v2(
     объяснение, источники, exclusion reason, admission, pins."""
     pack = await _visible_pack(user, pack_id)
     rev = await _revision_for_pack(pack_id, revision_id)
+    v2 = QuizTimeV2Store()
     view = await _revision_view(int(rev["id"]))
     q = next((x for x in view["questions"]
               if x["question_key"] == question_key), None)
@@ -608,6 +745,19 @@ async def question_detail_v2(
         media_map[key] = pub
 
     pins = await QL.revision_pin_counts([int(rev["id"])])
+
+    # Smart Answers — read-only preview/1 из последнего acceptance
+    # artifact'а ревизии (shadow-only, experimental; gameplay не
+    # затрагивается). None, если shadow compile ещё не производил
+    # артефакт для этого вопроса.
+    smart_prev = None
+    try:
+        artifact = await v2.acceptance_artifact(
+            int(rev["id"]), question_key)
+        smart_prev = QL.smart_preview(artifact)
+    except Exception:  # preview best-effort
+        logger.debug("smart preview failed rev=%s q=%s",
+                     rev.get("id"), question_key, exc_info=True)
 
     # Синтетические composition-ассеты (seq/au MP4), привязанные
     # именно к этому вопросу через extra.qt2_comp.question_key.
@@ -643,6 +793,7 @@ async def question_detail_v2(
         "question": q,
         "media": media_map,
         "composed": composed,
+        "smart": smart_prev,
     }
 
 

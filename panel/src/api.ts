@@ -299,15 +299,67 @@ export interface QLQuestionItem {
   answer_count?: number; wrong_count?: number;
   has_media: boolean; media_kinds: string[];
   answer_kind?: string | null;
+  smart?: QLSmartSummary | null;
   admission?: { status: string; playable: boolean;
     primary_reason: string; primary_stage?: string;
     answer_kind?: string; media_kinds?: string[]; ux_class?: string;
     technical_reason?: string; runtime_reason?: string };
 }
+export interface QLSmartSummary {
+  coverage_status: string; answer_class: string; answer_kind: string;
+  accepted_count: number; rejected_count: number;
+  regex_count: number; regex_budget: number;
+  compiler_fingerprint: string;
+}
+export interface QLSmartAlias {
+  text: string | null; layer: string | null; source: string | null;
+  rule: string | null; approved_by: string | null;
+  generated: boolean; answer_class: string | null; display: boolean;
+}
+export interface QLSmartPreview {
+  schema: string; shadow_only: boolean;
+  question_key: string; revision_id: number;
+  canonical: string; answer_kind: string; answer_class: string;
+  negation_sensitive: boolean; matching_mode: string;
+  compiler_fingerprint: string; spec_version: string;
+  original_aliases: QLSmartAlias[]; generated_aliases: QLSmartAlias[];
+  rejected_candidates: { candidate: string | null; reason: string | null;
+    layer: string | null }[];
+  display_aliases: string[];
+  coverage: { status: string; accepted_alias_count: number;
+    covered_alias_count: number; regex_count: number;
+    regex_budget: number; pattern_lengths: number[];
+    uncovered: string[]; overflow_candidates: string[];
+    patterns: string[] };
+  extra: Record<string, unknown>;
+}
+export interface QLAcceptanceTest {
+  engine: string; question_key: string; revision_id: number;
+  shadow_only: boolean; experimental: boolean;
+  smart: { accepted: boolean; matched_alias: string | null;
+    matched_layer: string | null; normalized_key: string;
+    normalized_surface: string; matching_mode: string;
+    compiler_fingerprint: string; error?: string };
+  legacy: { matched: boolean; matched_answer: string | null;
+    playable_kind?: boolean; error?: string } | null;
+}
+export interface QLCompareResult {
+  pack_id: number;
+  from: QLRevisionBrief; to: QLRevisionBrief;
+  summary: { from_total: number; to_total: number;
+    only_in_from: number; only_in_to: number;
+    changed: number; unchanged: number };
+  only_in_from: { question_key: string; text_preview: string }[];
+  only_in_to: { question_key: string; text_preview: string }[];
+  changed: { question_key: string; ordinal: number;
+    text_preview: string; fields: string[] }[];
+  changed_truncated: boolean;
+}
 export interface QLQuestionDetail {
   engine: string;
   pack: { id: number; name: string };
   revision?: QLRevisionBrief | null;
+  smart?: QLSmartPreview | null;
   question: Record<string, unknown> & {
     question_key?: string; id?: number; text?: string;
     right_answers?: string[]; wrong_answers?: string[];
@@ -394,4 +446,14 @@ export const quizLibraryApi = {
   questionV1: (packId: number, id: number) =>
     get<QLQuestionDetail>(
       `/api/quiz-library/packs/${packId}/v1/questions/${id}`),
+  acceptanceTest: (packId: number, key: string, message: string,
+                    revisionId?: number, fingerprint?: string) =>
+    get<QLAcceptanceTest>(
+      `/api/quiz-library/packs/${packId}/questions/` +
+      `${encodeURIComponent(key)}/acceptance-test?` +
+      qlParams({ message, revision_id: revisionId,
+                 fingerprint })),
+  compareRevisions: (packId: number, a: number, b: number) =>
+    get<QLCompareResult>(
+      `/api/quiz-library/packs/${packId}/revisions/compare?a=${a}&b=${b}`),
 };

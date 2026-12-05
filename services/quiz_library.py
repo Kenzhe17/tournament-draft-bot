@@ -261,6 +261,11 @@ def flatten_question(q: dict[str, Any],
             for i in e_items],
         "answer_phase_text": phase_text(aphase),
         "answer": answer,
+        # сырой AnswerSpec-dict — нужен для legacy verdict
+        # (session.match_answer_spec) в acceptance-test; в списке
+        # не отдаётся (router выбирает поля явно).
+        "answer_spec": (q.get("answer")
+                        if isinstance(q.get("answer"), dict) else {}),
         "search_text": " ".join(
             [text, str(answer.get("display") or "")]
             + [str(x) for x in (answer.get("aliases") or [])]
@@ -378,6 +383,9 @@ def filter_questions(
     q: str = "", theme: str = "", round_name: str = "",
     media: str = "", playability: str = "", status: str = "",
     enabled: bool | None = None,
+    answer_class: str = "", smart: str = "",
+    exclude_reason: str = "",
+    smart_map: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """In-memory фильтрация плоских вопросов (V2 revision view).
 
@@ -414,7 +422,157 @@ def filter_questions(
             continue
         if enabled is not None and bool(it.get("enabled", True)) != enabled:
             continue
+        if exclude_reason:
+            er = str(it.get("exclude_reason") or "")
+            if exclude_reason.lower() not in er.lower():
+                continue
+        if answer_class or (smart and smart != "all"):
+            sm = (smart_map or {}).get(it["question_key"])
+            if answer_class:
+                want = "" if answer_class == "none" else answer_class
+                if (sm or {}).get("answer_class") != want:
+                    continue
+            if smart and smart != "all":
+                if smart == "none":
+                    if sm is not None:
+                        continue
+                elif (sm or {}).get("coverage_status") != smart:
+                    continue
         out.append(it)
+    return out
+
+
+# ------------------------------------------------ Smart Answers preview
+#
+# Read-only поверх quiz_v2_acceptance_artifacts (shadow compiler P0,
+# integration 43a3cbd3). Артефакты — immutable, keyed by
+# (revision_id, question_key, compiler_fingerprint); библиотека только
+# читает. Никакого влияния на gameplay/scoring — см. PREVIEW_API.md
+# (feat/qt2-smart-answers-p1) и LIBRARY_INTEGRATION.md.
+
+SMART_COVERAGE_STATUSES = (
+    "full", "partial_budget", "uncoverable", "budget_overflow")
+
+
+def _artifact_dict(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            import json as _json
+            d = _json.loads(raw)
+            return d if isinstance(d, dict) else {}
+        except ValueError:
+            return {}
+    return {}
+
+
+def smart_summaries(rows: Iterable[dict[str, Any]]
+                    ) -> dict[str, dict[str, Any]]:
+    """acceptance_artifacts rows -> {question_key: summary}.
+
+    Берём самый свежий артефакт на вопрос (append-only история
+    fingerprints — показываем последний compile).
+    """
+    latest: dict[str, tuple[str, dict[str, Any]]] = {}
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        qk = str(row.get("question_key") or "")
+        if not qk:
+            continue
+        art = _artifact_dict(row.get("artifact"))
+        cov = art.get("coverage") or {}
+        ts = str(row.get("created_at") or "")
+        cur = latest.get(qk)
+        if cur is not None and cur[0] > ts:
+            continue
+        latest[qk] = (ts, {
+            "coverage_status": str(cov.get("status") or ""),
+            "answer_class": str(art.get("answer_class") or ""),
+            "answer_kind": str(art.get("answer_kind") or ""),
+            "accepted_count": int(cov.get("accepted_alias_count")
+                                  or len(art.get("accepted") or [])),
+            "rejected_count": len(art.get("rejected") or []),
+            "regex_count": int(cov.get("regex_count") or 0),
+            "regex_budget": int(cov.get("regex_budget") or 0),
+            "compiler_fingerprint": str(
+                art.get("compiler_fingerprint")
+                or row.get("compiler_fingerprint") or ""),
+        })
+    return {qk: summ for qk, (_ts, summ) in latest.items()}
+
+
+async def acceptance_summaries(revision_id: int
+                               ) -> dict[str, dict[str, Any]]:
+    """Сводки Smart Answers по ревизии — один запрос (anti-N+1)."""
+    from storage.quiz_time_v2_store import QuizTimeV2Store
+    rows = await QuizTimeV2Store().acceptance_artifacts(int(revision_id))
+    return smart_summaries(rows)
+
+
+def smart_preview(artifact: dict[str, Any] | None) -> dict[str, Any] | None:
+    """preview/1 payload из artifact dict (контракт smart-answers)."""
+    if not artifact:
+        return None
+    try:
+        from services.quiz_time.v2.smart import preview as SP
+        return SP.acceptance_preview(artifact)
+    except Exception:  # noqa: BLE001 — preview must not break detail
+        return None
+
+
+def smart_test_verdict(artifact: dict[str, Any] | None,
+                       message: str) -> dict[str, Any]:
+    """Ожидаемый вердикт shadow-движка для произвольного ответа.
+
+    Whole-message семантика acceptance/1: вход нормализуется тем же
+    ``smart.normalize``, что и compiler, и сравнивается по
+    norm.key/compact с accepted-множеством артефакта. Это НЕ live
+    scoring — shadow_only preview (experimental).
+    """
+    art = _artifact_dict(artifact)
+    out: dict[str, Any] = {
+        "shadow_only": True,
+        "experimental": True,
+        "message": message or "",
+        "accepted": False,
+        "matched_alias": None,
+        "matched_layer": None,
+        "normalized_key": "",
+        "normalized_surface": "",
+        "matching_mode": str(art.get("matching_mode") or ""),
+        "compiler_fingerprint": str(
+            art.get("compiler_fingerprint") or ""),
+    }
+    if not art:
+        out["error"] = "no_artifact"
+        return out
+    try:
+        from services.quiz_time.v2.smart import normalize as SN
+        nf = SN.normalize(message or "")
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = f"normalize_failed:{type(exc).__name__}"
+        return out
+    out["normalized_key"] = nf.key
+    out["normalized_surface"] = nf.surface
+    keys: dict[str, tuple[str, str]] = {}
+    for a in (art.get("accepted") or []):
+        if not isinstance(a, dict):
+            continue
+        norm = a.get("norm") or {}
+        prov = a.get("provenance") or {}
+        for k in (norm.get("key"), norm.get("compact")):
+            ks = str(k or "")
+            if ks and ks not in keys:
+                keys[ks] = (str(a.get("text") or ""),
+                            str(prov.get("layer") or ""))
+    for cand in (nf.key, nf.compact):
+        hit = keys.get(str(cand or ""))
+        if hit:
+            out["accepted"] = True
+            out["matched_alias"], out["matched_layer"] = hit
+            break
     return out
 
 
