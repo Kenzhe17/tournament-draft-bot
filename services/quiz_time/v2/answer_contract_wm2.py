@@ -231,12 +231,10 @@ class Wm2Artifact:
 #   punct atom involved : whitespace only  («- 42» ok; punctuation
 #                                          structure of meaningful
 #                                          marks is preserved)
-#   other alnum pairs / soft gaps : ``[\W_]*`` — the legacy engine
-#       strips exactly this set, so behaviour stays consistent
-#       («New York» = «new-york» = «new_york»). ``+#&`` collapsing
-#       *inside* a word («A#B» -> «AB») matches legacy strip semantics
-#       and is disclosed; the mandated collisions are all edge or
-#       numeric and are covered by the edge classes below.
+#   other alnum pairs : soft punct EXCEPT ``+#&`` — space/dash/
+#       underscore/dot variants work («New York» = «new-york» =
+#       «new_york») while identifier punct cannot be absorbed
+#       internally either («ATT» != «AT&T», «AB» != «A#B»)
 #
 # Edges forbid sign/identifier punctuation so it cannot be absorbed:
 #   - always: ``+#&``, ``-``/``+``, dash family, fullwidth ``＋－＃＆``
@@ -244,11 +242,14 @@ class Wm2Artifact:
 #     (trail — trailing ``.`` stays allowed for sentence ends),
 #     plus fullwidth ``．，：／``
 _WS_SEP = r"\s*"
-_SOFT_SEP = r"[\W_]*"
-# digit<->letter gaps additionally exclude ``+#&`` so identifier
-# punct cannot be absorbed next to numbers («50#Cent» != «50-Cent»)
-# while dashes/spaces/underscores stay valid variants.
-_MIXED_SEP = r"(?:[^\w+#&]|_)*"
+# alnum<->alnum gaps (letter-letter AND letter-digit): any soft
+# punctuation EXCEPT the identifier set ``+#&`` — symmetric internal
+# identifier collisions are rejected both directions («ATT» !=
+# «AT&T», «AB» != «A#B», «50Cent» != «50#Cent») while space/dash/
+# underscore/dot variants («new york» = «new-york» = «new_york» =
+# «new.york») keep working. ``_`` is \w so it needs the explicit
+# alternative.
+_ALNUM_SEP = r"(?:[^\w+#&]|_)*"
 
 _EDGE_FORBID_BASE = "+#&-+" + _DASH_FAMILY + "＋－＃＆"
 _EDGE_FORBID_LEAD_DIGIT = _EDGE_FORBID_BASE + ".,:/．，：／"
@@ -320,9 +321,7 @@ def _variant_pattern(variant: str) -> str | None:
             return _WS_SEP
         if lk == "p" or rk == "p":
             return _WS_SEP
-        if (lk == "d") != (rk == "d"):
-            return _MIXED_SEP
-        return _SOFT_SEP
+        return _ALNUM_SEP
 
     parts = [_body(*atoms[0])]
     for (lk, _), (rk, ch) in itertools.pairwise(atoms):
