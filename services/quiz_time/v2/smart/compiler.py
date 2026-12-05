@@ -29,7 +29,7 @@ import hashlib
 import re
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from services.quiz_time.v2 import automod as V2A
@@ -192,47 +192,78 @@ def _class_for_alias(text: str, cls: EQ.AnswerClass,
 _FLEX_WRAPPED_RE = re.compile(r"^\(\?i\)\\b\(\?:(.*)\)\\b$", re.DOTALL)
 _STRICT_LITERAL_RE = re.compile(r"^[+-]?[\d][\d.,]*$")
 
+# Zero-typo-tolerance answer classes -> strict edge policy (prefix
+# excludes ``.``,`,`` ``+`` ``-`` so «.42»/«+42»/«-42» can't alias
+# «42»). Everything else gets sentence edges.
+_STRICT_CLASSES = {"number", "number_word", "short_id", "version",
+                   "date", "numeric"}
+_STRICT_PUNCT = {"numeric", "version", "date"}
+
+
+def _edge_policy(text: str, answer_class: str) -> str:
+    nf = N.normalize(text)
+    if answer_class in _STRICT_CLASSES or \
+            nf.punct_class in _STRICT_PUNCT:
+        return "strict"
+    return "sentence"
+
 
 def _alias_coverage_parts(text: str, *, case_sensitive: bool,
-                           answer_class: str
-                           ) -> tuple[list[str], list[str]]:
-    """(ready_patterns, bodies) for whole-message coverage (P0.2).
+                           answer_class: str, punct_class: str = ""
+                           ) -> tuple[list[str], list[str], str]:
+    """(ready_patterns, bodies, edge) for whole-message coverage.
 
-    - case_sensitive -> ``\\A\\s*lit\\s*\\z`` ready pattern (already WM).
+    - case_sensitive -> ``\\A\\s*lit\\s*\\z`` ready pattern (already
+      whole-message; mirrors engine ``strip()==alias``).
     - strict numeric literal surface («42», «-42», «4.2», «01») ->
-      sign/decimal-guarded anchored pattern: prefix class excludes
-      ``+ - .`` and digits so «-42»/«142»/«4.2» can never match «42».
-    - flex alias patterns ``(?i)\\b(?:BODY)\\b`` -> BODY re-wrapped by
-      the planner's ``\\A[^\\w]*(?:…)…\\z``.
-    - legacy guard shapes (``^``/``$`` numeric) -> kept ready.
+      literal bodies under the STRICT edge policy (sign/decimal
+      guarded by the edge classes, packed by the planner).
+    - flex alias patterns ``(?i)\\b(?:BODY)\\b`` -> BODY re-wrapped
+      by the planner with the alias's edge policy.
+    - ``\\A…\\z`` anchored patterns -> kept ready (verified WM).
+    - anything else (legacy ``^``/``$`` guard shapes) -> NOT
+      whole-message: reported uncoverable, never passed through.
     """
     surface = N.normalize(text).surface
     if not surface:
-        return [], []
+        return [], [], "sentence"
+    edge = _edge_policy(text, answer_class)
+    if punct_class in _STRICT_PUNCT:
+        edge = "strict"
+    # Strict classes (number/version/date/short_id/number_word and
+    # anything punct-strict): char-flex is UNSAFE — it strips
+    # meaningful punctuation («v1.2»->«v12», «C++»->«C»). Emit
+    # literal bodies instead: tokens joined by ``\s+`` (norm/1
+    # collapses whitespace, so the engine accepts any whitespace
+    # run), interior punctuation escaped verbatim.
+    if not case_sensitive and edge == "strict":
+        toks = [re.escape(tok) for tok in surface.split(" ") if tok]
+        if not toks:
+            return [], [], edge
+        body = r"\s+".join(toks)
+        bodies = [body]
+        # dot->comma decimal variant ONLY for unambiguous single-
+        # separator numerics («4.2» hides «4,2»; «1,000» must NOT
+        # grow a «1.000» twin — ambiguous thousands/decimal).
+        if re.fullmatch(r"[+-]?\d+\.\d+", surface):
+            bodies.append(body.replace(r"\.", ","))
+        return [], bodies, "strict"
     pats, reason = V2A._candidate_patterns(
         text, case_sensitive=case_sensitive)
     if reason or not pats:
-        return [], []
-    # strict literal: pure numeric surface in a zero-tolerance class
-    if (not case_sensitive
-            and answer_class in ("number", "short_id", "version",
-                                 "date")
-            and _STRICT_LITERAL_RE.match(surface)):
-        lit = re.escape(surface)
-        pat = (f"(?i)\\A[^\\w.+\\-]*(?:{lit})[^\\w]*\\z")
-        return ([pat] if len(pat) <= V2A.MAX_REGEX_LENGTH else []), []
+        return [], [], edge
     ready: list[str] = []
     bodies: list[str] = []
     for p in pats:
-        if p.startswith("\\A"):
-            ready.append(p)          # already whole-message literal
+        if p.startswith("\\A") and p.rstrip().endswith("\\z"):
+            ready.append(p)          # verified whole-message literal
             continue
         m = _FLEX_WRAPPED_RE.match(p)
         if m:
             bodies.append(m.group(1))
             continue
-        ready.append(p)              # guard-shaped: keep as-is
-    return ready, bodies
+        return [], [], edge         # non-WM shape -> uncoverable
+    return ready, bodies, edge
 
 
 # ------------------------------------------------------------ main compile
@@ -293,18 +324,27 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
                 rejected.append(S.RejectedVariant(
                     t[:120], "alias_too_long_or_empty", prov))
             return
-        nf = N.normalize(t)
-        if not nf.surface:
+        nf0 = N.normalize(t)
+        if not nf0.surface:
             rejected.append(S.RejectedVariant(t[:120],
                                               "normalizes_empty", prov))
             return
+        if spec.case_sensitive:
+            # P0: case-sensitive specs keep the ORIGINAL surface —
+            # normalization must not erase meaningful case. Dedupe
+            # is exact; compact/sep merging is disabled (engine
+            # requires strip()==alias, so "Foo Bar" != "Foo-Bar").
+            nf = replace(nf0, surface=t, key=t, compact="")
+        else:
+            nf = nf0
         # dedupe: exact key always; compact equality ONLY for
         # separator-insensitive classes sharing the same punct_class
         # (amendment F + P0.1). L0 entries were added first, so the
         # kept surface is always the highest-provenance one.
         dup = nf.key in seen_keys
-        sep_c = _SEP_RE.sub("", nf.surface) if nf.punct_class in \
-            _COMPACT_SAFE else ""
+        sep_c = "" if spec.case_sensitive else (
+            _SEP_RE.sub("", nf.surface)
+            if nf.punct_class in _COMPACT_SAFE else "")
         if not dup and sep_c and sep_c in seen_compact:
             dup = True
         if dup:
@@ -313,10 +353,17 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
         # base (L0 entries pass base_norm=None — they ARE the base).
         if base_norm is not None:
             reason = _candidate_allowed(t, cls, base_norm)
+            # wrong-answer collision check uses the NORMALIZED key
+            # (wrong_answers are stored normalized) even for
+            # case-sensitive specs.
+            wkey = nf0.key if spec.case_sensitive else nf.key
+            wcomp = nf0.compact if spec.case_sensitive else nf.compact
+            wcls = nf0.punct_class if spec.case_sensitive \
+                else nf.punct_class
             if reason is None and (
-                    nf.key in wrong_keys or
-                    (nf.compact and nf.punct_class in _COMPACT_SAFE
-                     and nf.compact in wrong_compact)):
+                    wkey in wrong_keys or
+                    (wcomp and wcls in _COMPACT_SAFE
+                     and wcomp in wrong_compact)):
                 reason = "wrong_answer_collision"
             if reason:
                 rejected.append(S.RejectedVariant(t[:120], reason, prov))
@@ -347,7 +394,8 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
             _add(joined, _prov("L0", "siq", "composite_join"),
                  EQ.AnswerClass("multi_element", neg_overlay),
                  display=False)
-    if spec.kind == C.AnswerKind.NUMERIC and spec.numeric is not None:
+    if (spec.kind == C.AnswerKind.NUMERIC and spec.numeric is not None
+            and not spec.case_sensitive):
         # canonical numeric strings already arrive as aliases; add
         # word-form equivalents for enumerated values (L2).
         for v in V2A.numeric_rule_values(spec.numeric):
@@ -364,9 +412,13 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
             canonical or "<empty>", "empty_answer",
             _prov("L0", "siq")))
 
-    # ---- L2: deterministic equivalents per accepted L0 string
+    # ---- L2: deterministic equivalents per accepted L0 string.
+    # Case-sensitive specs get NO generated variants: equivalents
+    # are inherently case-insensitive surfaces and the engine's
+    # exact-match contract would never score them — hiding them
+    # would over-block without scoring benefit.
     l0_snapshot = list(accepted)
-    for base in l0_snapshot:
+    for base in ([] if spec.case_sensitive else l0_snapshot):
         if base.provenance.layer != "L0":
             continue
         # per-alias class: strictest of question class and the alias's
@@ -378,67 +430,49 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
                  display=False, base_norm=base.norm)
 
     # ---- coverage (P0.2/P0.4/P1): smart whole-message semantics.
-    # Each accepted alias -> bodies (flex surfaces) or ready patterns
-    # (case-sensitive literal, strict numeric literals, legacy guard
-    # shapes that cannot be re-wrapped). Bodies are packed by the
-    # deterministic planner into <=10 patterns <=260 chars.
+    # Each accepted alias -> CoverageItem(bodies, ready, edge); the
+    # planner packs surfaces into <=10 patterns <=260 chars under
+    # class-specific edge policies. Surfaces of one alias may split
+    # across patterns; an alias is covered iff ALL surfaces land.
     from services.quiz_time.v2.smart import planner as PL
 
-    bodies_per_alias: dict[str, list[str]] = {}
-    ready_per_alias: dict[str, list[str]] = {}
+    items: list[PL.CoverageItem] = []
     for a in accepted:
-        rdy, bod = _alias_coverage_parts(
+        rdy, bod, edge = _alias_coverage_parts(
             a.text, case_sensitive=spec.case_sensitive,
-            answer_class=a.answer_class)
-        if rdy:
-            ready_per_alias[a.text] = rdy
-        if bod:
-            bodies_per_alias[a.text] = bod
+            answer_class=a.answer_class,
+            punct_class=a.norm.punct_class)
         if not rdy and not bod:
             rejected.append(S.RejectedVariant(
                 a.text[:120], "automod_uncoverable",
                 _prov("L0" if a.provenance.layer == "L0" else "L2",
                       "coverage")))
+            continue
+        items.append(PL.CoverageItem(
+            text=a.text, bodies=bod, ready=rdy, edge=edge))
 
-    plan = PL.plan_bodies(bodies_per_alias,
-                          case_sensitive=spec.case_sensitive)
-    # ready patterns each need their own slot; merge into budget
-    ready_flat = [p for pats in ready_per_alias.values() for p in pats]
-    total_patterns = len(plan.patterns) + len(ready_flat)
-    overflow_aliases = list(plan.uncovered)
-    budget_overflow = total_patterns > V2A.MAX_REGEX_PATTERNS
-    if budget_overflow:
-        # deterministic: aliases covered by planned groups stay;
-        # report ready-pattern aliases as overflow candidates.
-        overflow_aliases = sorted(
-            set(overflow_aliases) |
-            set(ready_per_alias.keys()))
-
-    all_patterns = [pp.pattern for pp in plan.patterns] + ready_flat
+    plan = PL.plan_coverage(items,
+                            case_sensitive=spec.case_sensitive)
+    all_patterns = [pp.pattern for pp in plan.patterns]
     pattern_lengths = tuple(len(p) for p in all_patterns)
-    # alias -> covering patterns (planned group pattern + ready)
-    alias_to_patterns: dict[str, list[str]] = {}
-    for pp in plan.patterns:
-        for k in pp.alias_keys:
-            alias_to_patterns.setdefault(k, []).append(pp.pattern)
-    for k, pats in ready_per_alias.items():
-        alias_to_patterns.setdefault(k, []).extend(pats)
+    # alias -> covering pattern strings via plan.by_alias indices
+    alias_to_patterns = {
+        t: [all_patterns[i] for i in idxs]
+        for t, idxs in plan.by_alias.items()}
 
     accepted_texts = [a.text for a in accepted]
+    plan_uncovered = set(plan.uncovered)
     uncovered = tuple(t for t in accepted_texts
-                      if t not in alias_to_patterns)
+                      if t not in alias_to_patterns
+                      or t in plan_uncovered)
     if cov_rejected := [r for r in rejected
                         if r.reason == "automod_uncoverable"]:
         uncovered = tuple(sorted(set(uncovered) |
                                  {r.candidate for r in cov_rejected}))
-    if budget_overflow:
-        status = "budget_overflow"
-    elif uncovered:
-        status = "partial_budget" if all_patterns else "uncoverable"
-    elif not all_patterns:
-        status = "uncoverable"
-    else:
-        status = "full"
+    status = ("full" if not uncovered and all_patterns
+              else "budget_overflow" if not all_patterns and uncovered
+              else "partial_budget" if all_patterns
+              else "uncoverable")
     verdict = S.CoverageVerdict(
         status=status,
         accepted_alias_count=len(accepted),
@@ -447,7 +481,7 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
         regex_budget=V2A.MAX_REGEX_PATTERNS,
         pattern_lengths=pattern_lengths,
         uncovered=uncovered,
-        overflow_candidates=tuple(overflow_aliases),
+        overflow_candidates=tuple(sorted(plan_uncovered)),
         patterns=tuple(all_patterns),
         by_alias={k: tuple(v) for k, v in alias_to_patterns.items()},
         matching_mode="whole_message")

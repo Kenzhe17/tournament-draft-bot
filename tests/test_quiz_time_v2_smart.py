@@ -434,3 +434,138 @@ async def test_acceptance_artifact_store(tmp_path):
     finally:
         dbmod.DATABASE_URL, dbmod._pool = prev_url, prev_pool
         await pool.close()
+
+
+# ------------------------------------------- P1 hardening regressions
+
+def _pats(art) -> list:
+    import re as _re
+    out = []
+    for p in art.coverage.patterns or ():
+        try:
+            # Discord/Rust ``\z`` == Python ``\Z`` (absolute end).
+            out.append(_re.compile(p.replace(r"\z", r"\Z")))
+        except _re.error:
+            pass
+    return out
+
+
+def _hits(art, msg: str) -> bool:
+    return any(rx.search(msg) for rx in _pats(art))
+
+
+class TestWholeMessagePunctuation:
+    """P0: class-specific edge policies — operator/identifier chars
+    must never pass through whole-message edges."""
+
+    def test_c_not_cxx_csharp(self):
+        art = _compile("C")
+        assert art.coverage.status == "full"
+        assert _hits(art, "C")
+        assert _hits(art, "c")          # (?i) fold ok
+        assert not _hits(art, "C++")
+        assert not _hits(art, "C#")
+        assert not _hits(art, "C++!")   # punct doesn't rescue it
+
+    def test_numeric_sign_percent_guards(self):
+        art = _compile("42")
+        assert art.coverage.status == "full"
+        for yes in ("42", "42!", "(42)", "  42  "):
+            assert _hits(art, yes), yes
+        for no in ("-42", "+42", "42%", "142", "042?", "4.2", "42.5",
+                   "42-42", "x42"):
+            assert not _hits(art, no), no
+
+    def test_version_punct_preserved(self):
+        art = _compile("v1.2")
+        assert _hits(art, "v1.2") and _hits(art, "V1.2!")
+        assert not _hits(art, "v1.2.3")
+        assert not _hits(art, "v12")
+
+    def test_phrase_edges(self):
+        art = _compile("Minecraft")
+        assert _hits(art, "Minecraft!")
+        assert _hits(art, "minecraft?")
+        assert _hits(art, "«Minecraft»")
+        assert not _hits(art, "не Minecraft")
+        assert not _hits(art, "Это не Minecraft")
+        assert not _hits(art, "Minecraft или Terraria")
+        assert not _hits(art, "Minecraft123")
+
+    def test_negation_whole_message(self):
+        art = _compile("не зеленый")
+        assert _hits(art, "не зеленый")
+        assert _hits(art, "Не зеленый!")
+        assert not _hits(art, "зеленый")
+        assert not _hits(art, "не зелёный кот")
+
+
+class TestCaseSensitive:
+    def test_case_distinctions_preserved(self):
+        art = SC.compile_answer_spec(
+            _spec("Foo", "foo", case_sensitive=True),
+            question_key="p#cs", revision_id=1)
+        texts = [a.text for a in art.accepted]
+        assert "Foo" in texts and "foo" in texts
+        # no L2 widening for case-sensitive specs
+        assert all(a.provenance.layer == "L0" for a in art.accepted)
+        # exact patterns: "Foo" hits, "FOO"/"foo " variants per engine
+        assert _hits(art, "Foo")
+        assert _hits(art, "foo")
+        assert not _hits(art, "FOO")
+        assert not _hits(art, "Foo!")   # engine strip()==alias only
+
+    def test_case_sensitive_dedupe_exact(self):
+        art = SC.compile_answer_spec(
+            _spec("Foo Bar", "Foo-Bar", "foo bar",
+                  case_sensitive=True),
+            question_key="p#cs2", revision_id=1)
+        texts = {a.text for a in art.accepted}
+        # exact surfaces all distinct under case-sensitive contract
+        assert "Foo Bar" in texts and "Foo-Bar" in texts
+        assert "foo bar" in texts
+
+
+class TestKZTranslit:
+    def test_kz_letters_disable_translit(self):
+        # «бүгін» contains KZ-only vowels whose LAT targets collide
+        # with Russian letters — candidate must not be generated.
+        cands = EQ._translit_variants("бүгін")
+        assert cands == []
+
+    def test_unambiguous_ru_translit_kept(self):
+        cands = EQ._translit_variants("москва")
+        assert any(c.text == "moskva" for c in cands)
+
+    def test_noninjective_mapping_rejected(self):
+        # «й» and «ы» both map to «y» — co-occurrence is ambiguous.
+        assert EQ._translit_variants("йы") == []
+
+
+class TestPlannerEdges:
+    def test_sentence_edge_blocks_operators(self):
+        from services.quiz_time.v2.smart import planner as PL
+        res = PL.plan_bodies({"c": ["c"]}, edge="sentence")
+        import re as _re
+        rx = _re.compile(res.patterns[0].pattern.replace(r"\z", r"\Z"))
+        assert rx.search("C!") and not rx.search("C++")
+
+    def test_strict_edge_blocks_signs(self):
+        from services.quiz_time.v2.smart import planner as PL
+        res = PL.plan_bodies({"42": ["42"]}, edge="strict")
+        import re as _re
+        rx = _re.compile(res.patterns[0].pattern.replace(r"\z", r"\Z"))
+        for yes in ("42", "42.", "42,"):
+            assert rx.search(yes), yes
+        for no in ("-42", "+42", ".42", ",42", "42%", "142", "42.5"):
+            assert not rx.search(no), no
+
+    def test_surfaces_split_across_patterns(self):
+        from services.quiz_time.v2.smart import planner as PL
+        # two long bodies for ONE alias must be coverable jointly
+        long_body = "a" * 200
+        res = PL.plan_coverage([PL.CoverageItem(
+            text="x", bodies=[long_body, "b" * 200])])
+        assert not res.uncovered
+        assert len(res.patterns) == 2
+        assert res.by_alias["x"] == (0, 1)

@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -78,6 +79,27 @@ def _wm_accept(art, message: str) -> bool:
     return False
 
 
+_PAT_CACHE: dict[str, re.Pattern] = {}
+
+
+def _pattern_match(art, message: str) -> bool:
+    """Does any compiled coverage pattern match the message?
+    Python re approximates Discord's Rust regex for the constructs
+    we emit ((?i), \\A/\\z, char classes, (?:...))."""
+    for p in (art.coverage.patterns or ()):
+        rx = _PAT_CACHE.get(p)
+        if rx is None:
+            try:
+                # Discord/Rust ``\z`` == Python ``\Z``.
+                rx = re.compile(p.replace(r"\z", r"\Z"))
+            except re.error:
+                rx = False
+            _PAT_CACHE[p] = rx
+        if rx is not False and rx.search(message):
+            return True
+    return False
+
+
 def _self_test(art) -> dict:
     """Positive/negative corpus per question (P0.2 verification)."""
     canon = art.canonical or (art.display_aliases[0]
@@ -91,18 +113,34 @@ def _self_test(art) -> dict:
         negatives += [f"не {canon}", f"это не {canon}",
                       f"{canon} или другое", f"другое {canon}"]
     if len(canon) > 3:
-        negatives.append(canon[:-1])          # truncated
-        negatives.append(f"x{canon}")          # glued prefix
-        negatives.append(f"{canon}x")         # glued suffix
-        negatives.append(f"{canon} {canon}")  # doubled
+        # Truncation negative: drop the last ALNUM char so edge
+        # punctuation can't make the "truncated" form norm-equal to
+        # the canonical (the old canon[:-1] leaked whenever canon
+        # ended in !?.,;: — a fixture artifact, not a real leak).
+        base = re.sub(r"[^\w]+$", "", canon)
+        trunc = base[:-1] if base else ""
+        if trunc and N.normalize(trunc).key != N.normalize(canon).key:
+            negatives.append(trunc)
+        for glued in (f"x{canon}", f"{canon}x", f"{canon} {canon}"):
+            if N.normalize(glued).key != N.normalize(canon).key:
+                negatives.append(glued)
     pos_ok = sum(_wm_accept(art, m) for m in positives)
     neg_ok = sum(not _wm_accept(art, m) for m in negatives)
+    # pattern-level outcomes (what Discord would actually block)
+    pat_pos_fail = [m for m in positives if not _pattern_match(art, m)]
+    pat_neg_leak = [m for m in negatives if _pattern_match(art, m)]
     return {"positive": f"{pos_ok}/{len(positives)}",
             "negative": f"{neg_ok}/{len(negatives)}",
             "positive_failures": [m for m in positives
                                   if not _wm_accept(art, m)][:4],
             "negative_leaks": [m for m in negatives
-                               if _wm_accept(art, m)][:4]}
+                               if _wm_accept(art, m)][:4],
+            "pattern_positive_failures": pat_pos_fail[:4],
+            "pattern_negative_leaks": pat_neg_leak[:4],
+            "pattern_positive": f"{len(positives)-len(pat_pos_fail)}"
+                                f"/{len(positives)}",
+            "pattern_negative": f"{len(negatives)-len(pat_neg_leak)}"
+                                f"/{len(negatives)}"}
 
 
 async def _revisions(store: QuizTimeV2Store, args) -> list[dict]:

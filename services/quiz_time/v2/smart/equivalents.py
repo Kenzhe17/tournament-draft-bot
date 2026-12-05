@@ -292,11 +292,44 @@ def _word_to_int(text: str) -> int | None:
     return total + current
 
 
+# Kazakh-specific letters whose _TRANSIT targets COLLIDE with other
+# letters (ұ/ү->u=Russian у, ң->n=н, і->i=и, ә->a=а, ғ->g=г). Any
+# transliteration involving them is ambiguous — «бүлік» and «бulik»
+# would share a surface — so candidates are disabled unless a human
+# verifies the specific question (L3 organizer alias, P2+).
+_KZ_AMBIGUOUS = re.compile(r"[қғұүңіә]")
+
+
+def _translit_unambiguous(text: str) -> bool:
+    """True iff every distinct char in ``text`` maps to a DISTINCT
+    non-empty Latin target under _TRANSIT. Catches many-to-one
+    collapses (й/ы->y, и/і->i, …) and silent deletions mixing."""
+    seen: dict[str, str] = {}
+    for ch in text:
+        tgt = ch.translate(_TRANSIT)
+        if tgt == ch:          # already latin/digit/punct — fine
+            continue
+        if not tgt:            # ъ/ь deletion is standard, allow
+            continue
+        prev = seen.get(tgt)
+        if prev is not None and prev != ch:
+            return False
+        seen[tgt] = ch
+    return True
+
+
 def _translit_variants(text: str) -> list[Candidate]:
     """Verified transliteration via engine._TRANSIT table — produces
     ONE deterministic LAT surface per input (the table is a function,
-    not a generator of alternatives)."""
+    not a generator of alternatives).
+
+    Ambiguity policy (owner P0): KZ-specific letters disable the
+    candidate outright; remaining Cyrillic must map injectively —
+    distinct source chars may not collapse to the same Latin target.
+    """
     if not re.search(r"[а-яёқғұүңіә]", text):
+        return []
+    if _KZ_AMBIGUOUS.search(text) or not _translit_unambiguous(text):
         return []
     out = []
     # _TRANSIT is a str.maketrans table (ord->str); input is already
