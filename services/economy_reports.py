@@ -782,27 +782,32 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
 
         # Wealth concentration — wallet+bank AGGREGATED per unique
         # player, not per account.
+        # Aggregate first, then resolve display names — a correlated
+        # subquery inside the grouped SELECT would reference non-grouped
+        # columns (w.guild_id/b.guild_id) and fail.
         has_names = await tx.fetchval(
             "SELECT to_regclass('player_stats') IS NOT NULL")
-        name_expr = (
-            "(SELECT ps.name FROM player_stats ps"
-            " WHERE ps.guild_id = COALESCE(w.guild_id, b.guild_id)"
-            "   AND ps.user_id = COALESCE(w.user_id, b.user_id)"
-            " LIMIT 1) AS name" if has_names else "NULL AS name")
+        name_join = (" LEFT JOIN player_stats ps"
+                     " ON ps.guild_id = $1 AND ps.user_id = t.user_id"
+                     if has_names else "")
+        name_col = "ps.name" if has_names else "NULL AS name"
         players = await tx.fetch(
             f"""
-            SELECT COALESCE(w.user_id, b.user_id) AS user_id,
-                   COALESCE(SUM(w.balance),0)
-                 + COALESCE(SUM(b.bank_balance),0) AS total,
-                   {name_expr}
-            FROM user_balance w
-            FULL OUTER JOIN user_bank b
-              ON b.guild_id = w.guild_id AND b.user_id = w.user_id
-            WHERE COALESCE(w.guild_id, b.guild_id) = $1
-              AND COALESCE(w.guild_id, b.guild_id)
-                  NOT IN ({_excl_sql()})
-            GROUP BY COALESCE(w.user_id, b.user_id)
-            ORDER BY total DESC LIMIT 50
+            SELECT t.user_id, t.total, {name_col}
+            FROM (
+                SELECT COALESCE(w.user_id, b.user_id) AS user_id,
+                       COALESCE(SUM(w.balance),0)
+                     + COALESCE(SUM(b.bank_balance),0) AS total
+                FROM user_balance w
+                FULL OUTER JOIN user_bank b
+                  ON b.guild_id = w.guild_id AND b.user_id = w.user_id
+                WHERE COALESCE(w.guild_id, b.guild_id) = $1
+                  AND COALESCE(w.guild_id, b.guild_id)
+                      NOT IN ({_excl_sql()})
+                GROUP BY COALESCE(w.user_id, b.user_id)
+                ORDER BY total DESC LIMIT 50
+            ) t{name_join}
+            ORDER BY t.total DESC
             """,
             guild_id)
         total = bal["circulating"] or 1
