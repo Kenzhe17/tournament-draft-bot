@@ -913,9 +913,12 @@ class RobberyEngine:
             # удаление не повторяется).
             return
 
-        # Всё подтверждено — закрыть op до done.
+        # Всё подтверждено — закрыть op до done. item_reward
+        # пишется целиком: credits (фактические начисления) и
+        # settled — durable evidence для UI/recovery (R6).
         close_patch = {"item_removed": True,
-                       "item_reward_settled": True}
+                       "item_reward_settled": True,
+                       "item_reward": result.get("item_reward")}
         async with pool.acquire() as conn:
             async with conn.transaction():
                 await conn.execute(
@@ -963,6 +966,12 @@ class RobberyEngine:
 
         guild_id = session.guild_id
         all_ok = True
+        # R6: add_balance_once возвращает ФАКТИЧЕСКИ зачисленную
+        # сумму (cap-clamp + идемпотентный повтор возвращает ту же
+        # committed-строку гранта). Фиксируем actual per recipient —
+        # теоретические payouts остаются в reward["payouts"],
+        # фактические — в reward["credits"]; UI показывает actual.
+        credits: dict[str, int] = {}
         for uid_s, amount in payouts.items():
             try:
                 uid = int(uid_s)
@@ -974,17 +983,21 @@ class RobberyEngine:
                 all_ok = False
                 continue
             if amount <= 0:
+                credits[uid_s] = 0
                 continue
             try:
-                await user_balance_store.add_balance_once(
+                actual = await user_balance_store.add_balance_once(
                     guild_id, uid, amount,
                     f"robitem:{session.session_id}:{uid}")
+                credits[uid_s] = int(actual or 0)
             except Exception:
                 logger.exception(
                     "robbery item_reward grant failed op=%s "
                     "user=%s amount=%s",
                     session.session_id, uid, amount)
                 all_ok = False
+        if credits:
+            reward["credits"] = credits
         if all_ok:
             result["item_reward"] = {**reward, "settled": True}
         return all_ok

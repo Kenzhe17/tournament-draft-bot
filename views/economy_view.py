@@ -1213,12 +1213,37 @@ def _robbery_result_embed(session, result: dict) -> discord.Embed:
             color=0xE74C3C)
     if result.get("success"):
         if result.get("item_id"):
+            # R6: показываем ФАКТИЧЕСКИ зачисленное (cap-clamp,
+            # per-recipient credits), а не теоретический sale.
+            # item_pending (выплата не подтверждена) — не
+            # отображаем как завершённую выплату.
+            reward = result.get("item_reward") or {}
+            credits = reward.get("credits") or {}
+            if reward.get("settled") and credits:
+                actual = sum(int(v) for v in credits.values())
+                sale = int(reward.get("sale") or result.get(
+                    "stolen") or 0)
+                payout_line = (
+                    f" **Начислено:** `{actual}` "
+                    f"{rz_em('rz_coin')}\n")
+                if actual != sale:
+                    payout_line += (
+                        " *начислено с учётом лимита баланса "
+                        f"(теоретически {sale})*\n")
+            elif reward.get("settled"):
+                # Legacy settled без credits — теоретическая сумма.
+                payout_line = (
+                    f" **Продан за:** `{result.get('stolen')}` "
+                    f"{rz_em('rz_coin')}\n")
+            else:
+                payout_line = (
+                    " **Выплата:** ожидает подтверждения "
+                    "изъятия предмета\n")
             desc = (
                 f" **Грабитель:** <@{session.leader_id}>\n"
                 f" **Жертва:** <@{session.victim_id}>\n"
                 f" **Предмет:** {result.get('item_name')}\n"
-                f" **Продан за:** `{result.get('stolen')}` "
-                f"{rz_em('rz_coin')}\n")
+                + payout_line)
         else:
             desc = (
                 f" **Грабитель:** <@{session.leader_id}>\n"

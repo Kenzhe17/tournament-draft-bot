@@ -12,6 +12,8 @@ if TYPE_CHECKING:
     pass
 
 from config import DATA_DIR  # noqa: E402 — единый путь из config
+from storage.file_writer_lock import (
+    WriterLockHeld, acquire_writer_lock)
 from storage.json_atomic import atomic_write_json
 SHOP_FILE = DATA_DIR / "shop_items.json"
 INVENTORY_FILE = DATA_DIR / "player_inventory.json"
@@ -156,7 +158,21 @@ class InventoryStore:
         # запрещены, иначе ближайший save() затёр бы данные пустым
         # инвентарём. Читаем только то, что удалось загрузить.
         self._corrupt = False
+        # B1 single-writer contract: player_inventory.json имеет
+        # ровно одного писателя — процесс-владельца файла. OS-lock
+        # на <file>.lock удерживается processes-lifetime; второй
+        # процесс (второй инстанс бота, отдельный recovery worker,
+        # web-процесс) получает WriterLockHeld → fail closed, а не
+        # stale-snapshot перезапись. Внутри процесса повторный
+        # инстанс разделяет тот же lock (один writer).
         DATA_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            self._writer_lock = acquire_writer_lock(INVENTORY_FILE)
+        except WriterLockHeld as e:
+            raise RuntimeError(
+                "Inventory single-writer contract violated: "
+                f"{INVENTORY_FILE} already has a writer process"
+            ) from e
         self.load()
 
     def _file_mtime(self) -> float | None:
@@ -724,4 +740,20 @@ class InventoryStore:
 
 # Глобальные экземпляры
 shop_store = ShopStore()
-inventory_store = InventoryStore()
+
+# inventory_store — lazy: Control Center (отдельный web-процесс)
+# импортирует shop_store ради каталога, но НЕ должен становиться
+# вторым писателем инвентаря. Экземпляр создаётся при первом
+# обращении — в bot-процессе это происходит на импорте сервисов
+# (fail-fast на старте), в web-процессе — никогда.
+_inventory_store_instance: InventoryStore | None = None
+
+
+def __getattr__(name: str):
+    global _inventory_store_instance
+    if name == "inventory_store":
+        if _inventory_store_instance is None:
+            _inventory_store_instance = InventoryStore()
+        return _inventory_store_instance
+    raise AttributeError(
+        f"module {__name__!r} has no attribute {name!r}")

@@ -134,19 +134,30 @@ async def set_status(
     (single-item семантика). Возвращает число затронутых строк —
     0 означает «переход не подтверждён», вызывающий не должен
     считать операцию завершённой.
+
+    B2 CAS-аудит: терминальные статусы ``committed``/``released``
+    защищены guard'ом — stale worker не может перезаписать более
+    новый терминальный исход (committed→released и обратно
+    блокируются). Same-status merge и переходы из
+    reserved/review работают как раньше.
     """
     where = "rid = $1" if rid else "op_id = $1"
     key = rid or op_id
+    # $N терминального списка: $3 без payload, $4 с payload.
+    term_ph = "$4" if payload else "$3"
     merge = ", payload = payload || $3::jsonb" if payload else ""
     args = (
-        (key, status, json.dumps(payload, ensure_ascii=False))
-        if payload else (key, status)
+        (key, status, json.dumps(payload, ensure_ascii=False),
+         list(TERMINAL_STATUSES))
+        if payload else
+        (key, status, list(TERMINAL_STATUSES))
     )
     rows = await conn.fetch(
         f"""
         UPDATE item_reservations
         SET status = $2, updated_at = now(){merge}
         WHERE {where}
+          AND (status = $2 OR status <> ALL({term_ph}::text[]))
         RETURNING rid
         """,
         *args,

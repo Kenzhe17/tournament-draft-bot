@@ -56,6 +56,13 @@ WHERE status IN ('reserved', 'charged', 'unknown')
 """
 
 PENDING_STATUSES = ("reserved", "charged", "unknown")
+# Терминальные/ревью-статусы: авто-переход ИЗ них через
+# set_status запрещён (B2 CAS-аудит) — stale worker не может
+# перезаписать более новый терминальный исход. Переходы В
+# терминал и same-status evidence-merge разрешены; явные
+# CAS-переходы из терминала (напр. settle_pending_refund)
+# идут через transition() с from_statuses.
+TERMINAL_STATUSES = ("done", "refunded", "failed", "review")
 # CAS-источники для досчёта refund-долга: pending-статусы плюс
 # "refunded" — терминальный статус не отменяет реально
 # непогашенное обязательство (rep_pending/refund_pending в
@@ -216,31 +223,54 @@ class ShopPurchaseOpsStore:
         status: str,
         payload: dict[str, Any] | None = None,
     ) -> None:
-        """Перевести статус; payload мёржится (jsonb ||)."""
+        """Перевести статус; payload мёржится (jsonb ||).
+
+        B2: PG-путь защищён terminal-guard'ом — UPDATE не
+        выполняется, если текущий статус терминальный и отличается
+        от целевого (stale worker не перезапишет done/refunded/
+        failed/review). Same-status merge и переходы из
+        pending-статусов работают как раньше. Для переходов ИЗ
+        терминала используйте transition() с явными from_statuses.
+        """
         if self._use_db:
             try:
                 pool = await self._pool()
                 async with pool.acquire() as conn:
                     await self._ensure_ddl(conn)
                     if payload:
-                        await conn.execute(
+                        row = await conn.fetchrow(
                             """
                             UPDATE shop_operations
                             SET status=$2, updated_at=now(),
                                 payload = payload || $3::jsonb
                             WHERE op_id=$1
+                              AND (status = $2
+                                   OR status <> ALL($4::text[]))
+                            RETURNING op_id
                             """,
                             op_id, status, json.dumps(payload),
+                            list(TERMINAL_STATUSES),
                         )
                     else:
-                        await conn.execute(
+                        row = await conn.fetchrow(
                             """
                             UPDATE shop_operations
                             SET status=$2, updated_at=now()
                             WHERE op_id=$1
+                              AND (status = $2
+                                   OR status <> ALL($3::text[]))
+                            RETURNING op_id
                             """,
-                            op_id, status,
+                            op_id, status, list(TERMINAL_STATUSES),
                         )
+                    if row is None:
+                        cur = await conn.fetchval(
+                            "SELECT status FROM shop_operations "
+                            "WHERE op_id=$1", op_id)
+                        logger.warning(
+                            "shop ops set_status blocked by "
+                            "terminal guard: op=%s %s -> %s",
+                            op_id, cur, status)
                     return
             except Exception:
                 logger.exception("shop ops set_status: PG failed")
