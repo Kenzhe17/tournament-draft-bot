@@ -110,16 +110,20 @@ def normalize(text: str) -> NormalizedForm:
     # version/date/name_multi classes; free_text inner repeats of
     # the SAME punct char collapse (!!! -> !).
     cls = _punct_class(s)
-    if cls == "free_text":
-        s = _EDGE_PUNCT_RE.sub("", s)
-        s = re.sub(r"([!?,;])\1+", r"\1", s)
-        s = _WS_RE.sub(" ", s).strip()
-    elif cls == "numeric":
+    if cls == "numeric":
         # Sign and decimal separators are SEMANTIC (amendment G:
         # -42 != 42, 4.2 != 42) — strip only quotes/brackets/space.
         s = s.strip(" \t\"'«»“”‘’()[]{}<>")
     else:
-        s = s.strip(" \t\"'«»“”‘’()[]{}<>")
+        # ALL non-numeric classes strip full edge punctuation —
+        # trailing «!», «?», quotes are never semantic for version,
+        # date or name_multi either («Dota 2!» == «Dota 2»).
+        # Interior punctuation («Санкт-Петербург», «CS:GO», «1.2»)
+        # is preserved by the class rules.
+        s = _EDGE_PUNCT_RE.sub("", s)
+        if cls == "free_text":
+            s = re.sub(r"([!?,;])\1+", r"\1", s)
+        s = _WS_RE.sub(" ", s).strip()
     # N8 keys.
     tokens = tuple(t for t in s.split(" ") if t)
     compact = "".join(

@@ -245,6 +245,18 @@ class TestP0Corrections:
         assert N.normalize(a).key in keys or \
             N.normalize(b).key in keys
 
+    def test_edge_punct_stripped_for_strict_classes(self):
+        # «Dota 2!» / «Где ты, Скуби-Ду?!» — trailing !? are never
+        # semantic; version/name_multi classes must strip them too.
+        for raw in ("Dota 2!", "Dota 2?", "Dota 2!!!"):
+            assert N.normalize(raw).key == N.normalize("Dota 2").key
+        assert N.normalize("Где ты, Скуби-Ду?!").key == \
+            N.normalize("Где ты, Скуби-Ду").key
+        # interior punctuation stays semantic
+        assert N.normalize("Санкт-Петербург").surface == \
+            "санкт-петербург"
+        assert N.normalize("CS:GO").surface == "cs:go"
+
     def test_separator_variants_merge_within_spec(self):
         # «A-B»/«AB»/«a b» inside ONE AnswerSpec are pack-declared
         # equivalents; char-flex coverage is identical, so dedupe is
