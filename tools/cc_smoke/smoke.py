@@ -132,8 +132,6 @@ async def setup_db(uri: str) -> None:
         await leg(USERS["owner"], "wallet", 500, 0, 500, "payout",
                   "services.game_sessions.settle", tx="tx-smoke-1",
                   age=timedelta(days=1))
-        await leg(P2, "wallet", 1000, 2500, 3500, "mint",
-                  "admin.grant", age=timedelta(hours=12))
         await leg(P1, "wallet", -300, 4500, 4200, "transfer",
                   "services.transfer", tx="tx-smoke-2", age=timedelta(hours=6))
         await leg(P2, "wallet", 300, 3500, 3800, "transfer",
@@ -143,6 +141,15 @@ async def setup_db(uri: str) -> None:
                   age=timedelta(days=1))
         await leg(P3, "wallet", 200, 0, 200, "adjust",
                   "control_center", age=timedelta(hours=3))
+        # pagination fixtures: >50 explorer rows so "Загрузить ещё" appears
+        for i in range(60):
+            await leg(P3, "wallet", 1, i * 10, i * 10 + 1, "fee",
+                      "services.game_sessions.settle",
+                      age=timedelta(minutes=30 + i))
+        # grant leg inserted LAST -> highest entry_id -> explorer page 1,
+        # so the source filter can select "admin.grant" deterministically
+        await leg(P2, "wallet", 1000, 2500, 3500, "mint",
+                  "admin.grant", age=timedelta(minutes=20))
         # ---- case fixture ----
         await c.execute(
             "INSERT INTO economy_cases (guild_id,title,severity,status,"
@@ -219,18 +226,21 @@ def main() -> int:
     sessions = mint_sessions()
 
     env = dict(os.environ)
+    log_path = Path(ROOT) / "tools" / "cc_smoke" / "uvicorn.log"
+    log_file = open(log_path, "w")  # noqa: SIM115
     proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "control_center.main:app",
          "--host", "127.0.0.1", "--port", str(PORT)],
         cwd=str(ROOT), env=env,
-        stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        stdout=log_file, stderr=subprocess.STDOUT)
     try:
-        if not wait_http("/api/health/ready", timeout=40):
+        if not wait_http("/api/health/ready", timeout=60):
             print("[smoke] FAIL: backend did not become ready")
+            print(f"[smoke] uvicorn log: {log_path}")
             return 2
         print("[smoke] backend ready")
-        run_playwright(sessions)
-        return 0
+        problems = run_playwright(sessions)
+        return 1 if problems else 0
     finally:
         proc.terminate()
         try:
@@ -239,11 +249,21 @@ def main() -> int:
             proc.kill()
 
 
-def run_playwright(sessions: dict[str, str]) -> None:
+def run_playwright(sessions: dict[str, str]) -> list[str]:
+    """Returns a list of failure strings; empty means ALL CLEAN."""
     from playwright.sync_api import sync_playwright
 
     shots = Path(ROOT) / "tools" / "cc_smoke" / "shots"
     shots.mkdir(parents=True, exist_ok=True)
+    failures: list[str] = []
+
+    def check(cond: bool, label: str) -> None:
+        if cond:
+            print(f"  [ok] {label}")
+        else:
+            failures.append(label)
+            print(f"  [FAIL] {label}")
+
     routes = [
         ("dashboard", "Дашборд"),
         ("players", "Игроки"),
@@ -265,11 +285,32 @@ def run_playwright(sessions: dict[str, str]) -> None:
         ("audit", "Аудит"),
         ("status", "Статус"),
     ]
-    failures: list[str] = []
     console_errors: list[str] = []
+
+    def attach(page, tag: str, sink: list[str]) -> None:
+        """Collect console errors, pageerrors, failed requests and
+        HTTP>=400 responses. Only favicon is exempt — no blanket 404
+        ignore."""
+        def on_console(m):
+            if m.type == "error":
+                sink.append(f"{tag} console: {m.text}")
+        def on_pageerror(e):
+            sink.append(f"{tag} pageerror: {e}")
+        def on_response(r):
+            if r.status >= 400 and "favicon" not in r.url:
+                sink.append(f"{tag} HTTP {r.status} {r.url}")
+        def on_requestfailed(req):
+            if "favicon" not in req.url:
+                sink.append(f"{tag} reqfail {req.url} "
+                            f"{req.failure}")
+        page.on("console", on_console)
+        page.on("pageerror", on_pageerror)
+        page.on("response", on_response)
+        page.on("requestfailed", on_requestfailed)
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        owner_errs: list[str] = []
         for role in ("owner", "admin", "viewer", "grant"):
             ctx = browser.new_context(
                 viewport={"width": 1440, "height": 900},
@@ -278,13 +319,11 @@ def run_playwright(sessions: dict[str, str]) -> None:
                 "name": "cc_session", "value": sessions[role],
                 "url": BASE, "httpOnly": True, "sameSite": "Lax"}])
             page = ctx.new_page()
-            page_errors: list[str] = []
-            page.on("console", lambda m: page_errors.append(m.text)
-                    if m.type == "error" else None)
-            page.on("pageerror", lambda e: page_errors.append(str(e)))
-            page.on("response", lambda r: page_errors.append(
-                f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
-            # ---- API-level permission probes (owner context reused) ----
+            role_errs: list[str] = []
+            attach(page, f"{role}-desktop", role_errs)
+            if role == "owner":
+                owner_errs = role_errs
+            # ---- API-level permission probes ----
             if role == "owner":
                 for path in ("/api/me", "/api/dashboard", "/api/health",
                              "/api/economy-center/overview",
@@ -303,19 +342,41 @@ def run_playwright(sessions: dict[str, str]) -> None:
                         print(f"  [FAIL] API {path} -> {resp.status}")
                     else:
                         print(f"  [ok] API {path} -> {resp.status}")
+            else:
+                # Non-owner roles must be denied owner-only economy API.
+                for path in ("/api/economy-center/overview",
+                             "/api/economy-center/explorer?limit=5",
+                             "/api/economy-center/cases"):
+                    resp = page.request.get(BASE + path)
+                    check(resp.status in (401, 403),
+                          f"{role} denied GET {path} "
+                          f"(got {resp.status})")
+                # Mutation denial: POST case create must not succeed.
+                resp = page.request.post(
+                    BASE + "/api/economy-center/cases",
+                    data=json.dumps({"title": "denied", "severity": "info"}),
+                    headers={"x-cc-request": "1",
+                             "content-type": "application/json"})
+                check(resp.status in (401, 403),
+                      f"{role} denied POST /cases (got {resp.status})")
             # ---- page sweep (owner does all routes; others spot-check) ----
             sweep = routes if role == "owner" else routes[:6]
             for slug, label in sweep:
-                page_errors.clear()
+                before = len(role_errs)
                 page.goto(f"{BASE}/#/{slug}", wait_until="networkidle")
+                try:
+                    page.wait_for_load_state("networkidle", timeout=5000)
+                except Exception:
+                    pass
                 page.wait_for_timeout(600)
-                bad = [e for e in page_errors
-                       if "favicon" not in e and "404" not in e]
-                if bad:
-                    console_errors.append(f"{role}/{slug}: {bad[:3]}")
+                new_errs = role_errs[before:]
+                if new_errs:
+                    console_errors.append(
+                        f"{role}/{slug}: {new_errs[:3]}")
                 page.screenshot(path=str(shots / f"{role}-{slug}.png"),
                                 full_page=False)
-            # mobile spot-check
+            # mobile spot-check with the SAME error collection
+            merrs: list[str] = []
             mctx = browser.new_context(
                 viewport={"width": 390, "height": 844},
                 user_agent="cc-smoke-mobile")
@@ -323,56 +384,275 @@ def run_playwright(sessions: dict[str, str]) -> None:
                 "name": "cc_session", "value": sessions[role],
                 "url": BASE, "httpOnly": True, "sameSite": "Lax"}])
             mp = mctx.new_page()
+            attach(mp, f"{role}-mobile", merrs)
             mp.goto(f"{BASE}/#/dashboard", wait_until="networkidle")
             mp.wait_for_timeout(500)
             mp.screenshot(path=str(shots / f"{role}-mobile-dashboard.png"))
             mp.goto(f"{BASE}/#/economy-center", wait_until="networkidle")
             mp.wait_for_timeout(500)
             mp.screenshot(path=str(shots / f"{role}-mobile-economy.png"))
+            # mobile horizontal-overflow assertion
+            overflow = mp.evaluate(
+                "document.documentElement.scrollWidth > "
+                "document.documentElement.clientWidth + 2")
+            check(not overflow, f"{role} mobile no horizontal overflow")
+            if merrs:
+                console_errors.append(f"{role}-mobile: {merrs[:3]}")
             mctx.close()
             ctx.close()
             print(f"[smoke] role={role} pages done")
 
-        # ---- interaction probes as owner ----
+        # ============ owner interaction assertions ============
+        print("[smoke] owner interaction assertions")
         ctx = browser.new_context(viewport={"width": 1440, "height": 900})
         ctx.add_cookies([{
             "name": "cc_session", "value": sessions["owner"],
             "url": BASE, "httpOnly": True, "sameSite": "Lax"}])
         page = ctx.new_page()
+        ierrs: list[str] = []
+        attach(page, "owner-interact", ierrs)
+
+        # ---- 1. Case lifecycle ----
         page.goto(f"{BASE}/#/economy-center/cases",
                   wait_until="networkidle")
         page.wait_for_timeout(800)
-        # create a case via UI
-        page.fill("input[placeholder='Название дела']", "UI smoke case")
+        case_title = "UI smoke case"
+        page.fill("input[placeholder='Название дела']", case_title)
         page.click("button:has-text('Создать')")
+        page.wait_for_timeout(1000)
+        # find created case id via API
+        resp = page.request.get(BASE + "/api/economy-center/cases")
+        case_id = None
+        if resp.status == 200:
+            for c in resp.json().get("items", []):
+                if c.get("title") == case_title:
+                    case_id = c["id"]
+        check(case_id is not None, "case created via UI")
+
+        if case_id is not None:
+            # open the created case row in the UI
+            row = page.locator(".cc-table tbody tr",
+                               has_text=case_title).first
+            check(row.count() > 0, "created case visible in list")
+            if row.count():
+                row.click()
+                page.wait_for_timeout(800)
+            check(page.locator("text=Хронология").count() > 0,
+                  "case detail opened")
+
+            def set_status(to_label: str, resolution: str | None = None):
+                page.click(f"button:has-text('→ {to_label}')")
+                page.wait_for_timeout(400)
+                modal = page.locator(".cc-modal")
+                check(modal.count() > 0, f"status modal for {to_label}")
+                if resolution is not None:
+                    ta = modal.locator("textarea").first
+                    check(ta.count() > 0,
+                          f"resolution input shown for {to_label}")
+                    if ta.count():
+                        ta.fill(resolution)
+                modal.locator("button:has-text('Подтвердить')").click()
+                page.wait_for_timeout(1000)
+
+            # new -> reviewing
+            set_status("На проверке")
+            check(page.locator("text=На проверке").count() > 0,
+                  "case status -> reviewing")
+
+            # invalid ledger evidence rejection (client-side)
+            page.click("button:has-text('Заметка/доказательство')")
+            page.wait_for_timeout(400)
+            modal = page.locator(".cc-modal")
+            modal.locator("select").first.select_option("ledger")
+            modal.locator("textarea").first.fill("bad ledger note")
+            modal.locator("button:has-text('Добавить')").click()
+            page.wait_for_timeout(400)
+            check(page.locator(".cc-modal .error-box").count() > 0,
+                  "ledger evidence without refs rejected in UI")
+            # backend-level rejection too
+            resp = page.request.post(
+                BASE + f"/api/economy-center/cases/{case_id}/notes",
+                data=json.dumps({
+                    "note": "bad", "evidence_class": "ledger",
+                    "entry_ids": [], "tx_ids": [], "operation_ids": [],
+                    "external_ref": ""}),
+                headers={"x-cc-request": "1",
+                         "content-type": "application/json"})
+            check(resp.status in (400, 422),
+                  f"ledger evidence without refs rejected by API "
+                  f"(got {resp.status})")
+
+            # valid ledger evidence note (tx_ids reference real fixture tx)
+            modal.locator("input").nth(2).fill("tx-smoke-1")  # tx_ids field
+            modal.locator("button:has-text('Добавить')").click()
+            page.wait_for_timeout(1000)
+            check(page.locator("text=Заметка добавлена").count() > 0
+                  or page.locator(".cc-toast").count() > 0,
+                  "ledger evidence note accepted")
+            # external evidence note with ref
+            page.click("button:has-text('Заметка/доказательство')")
+            page.wait_for_timeout(400)
+            modal = page.locator(".cc-modal")
+            modal.locator("select").first.select_option("external")
+            modal.locator("textarea").first.fill("external evidence note")
+            # external_ref is the 3rd input in the form grid order:
+            # fields: note(textarea), class(select), ext_ref(input),
+            # then ledger-only inputs hidden for external.
+            modal.locator(".cc-form-grid input").first.fill(
+                "discord-msg://abc123")
+            modal.locator("button:has-text('Добавить')").click()
+            page.wait_for_timeout(1000)
+            check(page.locator("text=внешнее").count() > 0,
+                  "external evidence note in timeline")
+            page.screenshot(path=str(shots / "owner-case-lifecycle.png"))
+
+            # reviewing -> resolved with resolution comment
+            set_status("Решено", resolution="smoke resolution ok")
+            check(page.locator("text=Решено").count() > 0,
+                  "case status -> resolved")
+            check(page.locator("text=smoke resolution ok").count() > 0,
+                  "resolution comment stored in timeline")
+
+            # export via API + UI popup
+            resp = page.request.get(
+                BASE + f"/api/economy-center/cases/{case_id}/export")
+            check(resp.status == 200, "case export API 200")
+            if resp.status == 200:
+                body = resp.json()
+                check(str(case_id) in json.dumps(body)
+                      or body.get("case", {}).get("id") == case_id,
+                      "case export contains case data")
+            try:
+                with page.expect_popup(timeout=4000) as pop:
+                    page.click("button:has-text('Экспорт')")
+                popup = pop.value
+                popup.wait_for_load_state("domcontentloaded")
+                popup.close()
+                check(True, "case export opens report")
+            except Exception:
+                check(False, "case export opens report")
+
+            # deep link opens the same case detail directly
+            page.goto(f"{BASE}/#/economy-center/cases/{case_id}",
+                      wait_until="networkidle")
+            page.wait_for_timeout(800)
+            check(page.locator(f"text=Дело #{case_id}").count() > 0,
+                  "deep link to case detail")
+
+        # ---- 2. Player Finance: direct Discord ID + nickname ----
+        page.goto(f"{BASE}/#/economy-center/player",
+                  wait_until="networkidle")
+        page.wait_for_timeout(600)
+        pid = "200000000000000001"
+        page.fill("input[placeholder*='Ник или Discord ID']", pid)
+        page.click("button:has-text('Найти')")
+        page.wait_for_timeout(1200)
+        check(page.locator("text=Балансы и сверка").count() > 0,
+              "direct Discord ID lookup renders finance")
+        check(page.locator("text=SmokePlayerOne").count() > 0,
+              "player name shown for direct ID")
+        # nickname search -> picker -> exact id resolution
+        page.fill("input[placeholder*='Ник или Discord ID']",
+                  "SmokePlayerTwo")
+        page.wait_for_timeout(900)
+        cand = page.locator(".cc-picker-item", has_text="SmokePlayerTwo")
+        check(cand.count() > 0, "nickname search shows candidate")
+        if cand.count():
+            cand.first.click()
+            page.wait_for_timeout(1200)
+            check(page.locator("text=SmokePlayerTwo").count() > 0,
+                  "candidate selection resolves player")
+        page.screenshot(path=str(shots / "owner-player-finance.png"))
+
+        # ---- 3. Explorer: filters + pagination + group completeness ----
+        page.goto(f"{BASE}/#/economy-center/explorer",
+                  wait_until="networkidle")
+        page.wait_for_timeout(1000)
+        # pagination: >50 fixture rows -> "Загрузить ещё"
+        more = page.locator("button:has-text('Загрузить ещё')")
+        check(more.count() > 0, "explorer pagination control present")
+        if more.count():
+            before_txt = page.locator("text=Записей журнала").inner_text()
+            more.first.click()
+            page.wait_for_timeout(1200)
+            after_txt = page.locator("text=Записей журнала").inner_text()
+            check(before_txt != after_txt,
+                  "explorer pagination loads more rows")
+        # tx_id-only filter -> complete group
+        inputs = page.locator(".cc-explorer-filters input")
+        inputs.nth(1).fill("tx-smoke-2")  # tx_id field
+        page.click(".cc-explorer-filters button:has-text('Найти')")
+        page.wait_for_timeout(1000)
+        check(page.locator("text=полная группа").count() > 0,
+              "tx_id-only filter marks group complete")
+        # add user filter -> group becomes partial
+        inputs.nth(0).fill("200000000000000001")  # user_id field
+        page.click(".cc-explorer-filters button:has-text('Найти')")
+        page.wait_for_timeout(1000)
+        check(page.locator("text=частичная выборка").count() > 0,
+              "extra filter marks group partial")
+        # reset + source filter from observed values
+        page.click(".cc-explorer-filters button:has-text('Сброс')")
         page.wait_for_timeout(800)
-        page.screenshot(path=str(shots / "owner-case-created.png"))
-        # open first case row
-        row = page.locator(".cc-table tbody tr").first
-        if row.count():
-            row.click()
-            page.wait_for_timeout(600)
-            page.screenshot(path=str(shots / "owner-case-detail.png"))
-        # players search
+        page.locator(".cc-explorer-filters select").nth(1).select_option(
+            "admin.grant")
+        page.click(".cc-explorer-filters button:has-text('Найти')")
+        page.wait_for_timeout(1000)
+        check(page.locator("text=Записей журнала: 1").count() > 0,
+              "source filter narrows to grant entry")
+        page.screenshot(path=str(shots / "owner-explorer.png"))
+
+        # ---- 4. Analytics period switching ----
+        page.goto(f"{BASE}/#/economy-center/analytics",
+                  wait_until="networkidle")
+        page.wait_for_timeout(1200)
+        check(page.locator(".cc-chart").count() > 0,
+              "analytics charts render")
+        check(page.locator("text=Оборотная масса").count() > 0,
+              "analytics stat cards render")
+        # period Select is the first select on the analytics page header
+        period = page.locator("select").first
+        with page.expect_response(
+                lambda r: "/analytics?days=7" in r.url,
+                timeout=8000) as resp_info:
+            period.select_option("7")
+        check(resp_info.value.status == 200,
+              "analytics period switch -> days=7 API 200")
+        page.wait_for_timeout(800)
+        check(page.locator(".cc-chart-axis").count() > 0,
+              "chart axis labels render")
+        period.select_option("1")
+        page.wait_for_timeout(1000)
+        check(page.locator(".error-box").count() == 0,
+              "analytics 24h no error state")
+        page.screenshot(path=str(shots / "owner-analytics.png"))
+
+        # ---- 5. Players search sanity ----
         page.goto(f"{BASE}/#/players", wait_until="networkidle")
         page.wait_for_timeout(600)
         page.fill("input[placeholder*='Поиск'], input.cc-search", "Smoke")
-        page.wait_for_timeout(800)
+        page.wait_for_timeout(1000)
+        check(page.locator("text=SmokePlayerOne").count() > 0,
+              "players search finds fixture")
         page.screenshot(path=str(shots / "owner-players-search.png"))
+
+        if ierrs:
+            console_errors.append(f"owner-interact: {ierrs[:5]}")
         ctx.close()
         browser.close()
 
     print(f"[smoke] screenshots -> {shots}")
-    if failures:
-        print("[smoke] API FAILURES:")
-        for f in failures:
-            print("  ", f)
     if console_errors:
         print("[smoke] CONSOLE/NETWORK issues:")
-        for e in console_errors[:30]:
+        for e in console_errors[:40]:
             print("  ", e)
+    if failures:
+        print("[smoke] FAILURES:")
+        for f in failures:
+            print("  ", f)
     if not failures and not console_errors:
         print("[smoke] ALL CLEAN")
+    return failures + [f"console/network: {e}" for e in console_errors]
 
 
 if __name__ == "__main__":

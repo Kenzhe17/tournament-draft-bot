@@ -297,3 +297,15 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .cc-bar-cum{background:#8b7cf6}
 .cc-tx-route{padding:2px 12px 8px;color:var(--muted,#8b8b9e)}
 .cc-tx-amt{font-variant-numeric:tabular-nums;font-weight:600}
+
+/* v2 polish fixes */
+.cc-sidebar-brand .cc-logo-sm { font-size: 15px; }
+.cc-user { flex-shrink: 0; }
+.cc-user > * { flex-shrink: 0; }
+.cc-user-name { min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; max-width: 140px; }
+.cc-stat-value { color: var(--text); }
+.cc-table-wrap { overflow-x: auto; }
+.cc-explorer-filters .cc-input { max-width: 100%; }
+.cc-chart-axis { display: flex; justify-content: space-between;
+  font-size: 10px; color: var(--muted); padding: 2px 2px 0; }

@@ -10,6 +10,11 @@ import { PageHeader } from "../components/ui";
 
 const TABS = ["Overview", "Explorer", "Player", "Analytics", "Integrity", "Alerts", "Cases"] as const;
 type Tab = typeof TABS[number];
+const TAB_RU: Record<Tab, string> = {
+  Overview: "Обзор", Explorer: "Проводник", Player: "Игрок",
+  Analytics: "Аналитика", Integrity: "Целостность",
+  Alerts: "Алерты", Cases: "Дела",
+};
 
 const ROUTE_TAB: Record<string, Tab> = {
   overview: "Overview", explorer: "Explorer", player: "Player",
@@ -45,7 +50,7 @@ export default function EconomyCenter({ route = [] }: { route?: string[] }) {
         {TABS.map(t => (
           <button key={t}
             className={`cc-tab ${tab === t ? "cc-tab-active" : ""}`}
-            onClick={() => setTab(t)}>{t}</button>
+            onClick={() => setTab(t)}>{TAB_RU[t]}</button>
         ))}
       </div>
       {tab === "Overview" && <Overview />}

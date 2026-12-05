@@ -151,10 +151,13 @@ export default function Explorer({ initialUser, initialSource }: {
   const setF = (k: keyof Filters) => (v: string) =>
     setFilters(f => ({ ...f, [k]: v }));
 
-  // A group is "complete" only when filtered by tx_id (server returns
-  // every leg of that transaction) — otherwise pagination/filters may
-  // have cut legs.
+  // A group is "complete" only when tx_id is the SOLE active filter —
+  // every other filter (user/account/op/date/amount/…) can exclude
+  // sibling legs of the same transaction.
   const txFiltered = !!applied.tx_id;
+  const otherFilters = Object.entries(applied).some(
+    ([k, v]) => k !== "tx_id" && !!v);
+  const completeGroups = txFiltered && !otherFilters;
 
   return (
     <>
@@ -202,11 +205,11 @@ export default function Explorer({ initialUser, initialSource }: {
             <p className="cc-muted cc-small" style={{ padding: "8px 16px", margin: 0 }}>
               Записей журнала: {items.length}
               {groups.length !== items.length && ` · групп по tx_id: ${groups.length}`}
-              {" — "}группы без фильтра tx_id могут быть неполными.
+              {" — "}группы полны только при фильтре по tx_id без других фильтров.
             </p>
             {groups.map(([tx, legs]) => (
               <TxCard key={tx} tx={tx} legs={legs}
-                complete={txFiltered || tx.startsWith("entry:")} />))}
+                complete={completeGroups || tx.startsWith("entry:")} />))}
             {!groups.length && !err && (
               <EmptyState title="Нет записей" hint="Измените фильтры." />)}
             {cursor && (

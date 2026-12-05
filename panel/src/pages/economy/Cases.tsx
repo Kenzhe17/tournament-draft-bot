@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, econApi, type EconCase, type EconCaseEvent } from "../../api";
 import {
-  Badge, ConfirmDialog, DataTable, Drawer, EmptyState,
+  Badge, DataTable, Drawer, EmptyState,
   IdText, LoadingState, Modal, PageHeader, SectionCard, Select, Toast,
 } from "../../components/ui";
 import { ts } from "./shared";
@@ -48,6 +48,7 @@ export default function Cases({ initialId }: { initialId?: number }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteForm, setNoteForm] = useState<NoteForm>(EMPTY_NOTE);
   const [noteErr, setNoteErr] = useState("");
+  const [resolution, setResolution] = useState("");
   const openedRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -87,11 +88,11 @@ export default function Cases({ initialId }: { initialId?: number }) {
     if (busy) return;
     setBusy(true); setErr("");
     try {
-      await econApi.caseStatus(id, to, "");
+      await econApi.caseStatus(id, to, resolution.trim());
       setToast(`Статус → ${STATUS_LABEL[to] || to}`);
       await open(id); void load();
     } catch (e) { setErr(e instanceof ApiError ? String(e.detail) : String(e)); }
-    finally { setBusy(false); setConfirm(null); }
+    finally { setBusy(false); setConfirm(null); setResolution(""); }
   };
 
   const submitNote = async () => {
@@ -274,11 +275,26 @@ export default function Cases({ initialId }: { initialId?: number }) {
       </Modal>
 
       {confirm && (
-        <ConfirmDialog open
+        <Modal open onClose={() => { if (!busy) { setConfirm(null); setResolution(""); } }}
           title={`Перевести дело #${confirm.id} → ${STATUS_LABEL[confirm.to] || confirm.to}?`}
-          confirmLabel="Подтвердить"
-          onConfirm={() => void doStatus(confirm.id, confirm.to)}
-          onClose={() => setConfirm(null)} />)}
+          footer={<>
+            <button className="btn secondary" disabled={busy}
+              onClick={() => { setConfirm(null); setResolution(""); }}>Отмена</button>
+            <button className="btn" disabled={busy}
+              onClick={() => void doStatus(confirm.id, confirm.to)}>
+              {busy ? "Сохранение…" : "Подтвердить"}</button>
+          </>}>
+          {(confirm.to === "resolved" || confirm.to === "dismissed") && (
+            <label className="cc-field">Комментарий к решению
+              <textarea className="cc-input" rows={3} value={resolution}
+                onChange={e => setResolution(e.target.value)}
+                placeholder="Итог расследования (сохраняется в деле)" /></label>
+          )}
+          {confirm.to === "reviewing" && (
+            <p className="cc-muted cc-small" style={{ margin: 0 }}>
+              Дело будет переведено на проверку.</p>
+          )}
+        </Modal>)}
       <Toast message={toast} onDone={() => setToast(null)} />
     </>
   );

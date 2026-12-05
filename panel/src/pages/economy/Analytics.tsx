@@ -65,36 +65,50 @@ export default function Analytics() {
           <SectionCard title="Денежная масса (накопительно)"
             subtitle="Baseline supply + кумулятивные post-cutover дельты">
             {!series.length ? <EmptyState title="Нет данных за период" /> : (
-              <div className="cc-chart">
-                {series.map((s: any) => (
-                  <div key={s.date} className="cc-chart-col"
-                    title={`${s.date}: supply ${fmt(s.cumulative_supply)} · Δ ${fmt(s.net_supply_change)}`}>
-                    <div className="cc-chart-bar-wrap">
-                      <div className="cc-chart-bar cc-bar-cum"
-                        style={{ height: `${Math.max(2, Math.abs(s.cumulative_supply) / maxCum * 120)}px` }} />
+              <>
+                <div className="cc-chart">
+                  {series.map((s: any) => (
+                    <div key={s.date} className="cc-chart-col"
+                      title={`${s.date}: supply ${fmt(s.cumulative_supply)} · Δ ${fmt(s.net_supply_change)}`}>
+                      <div className="cc-chart-bar-wrap">
+                        <div className="cc-chart-bar cc-bar-cum"
+                          style={{ height: `${Math.max(2, Math.abs(s.cumulative_supply) / maxCum * 120)}px` }} />
+                      </div>
+                      <span className="cc-chart-label">{String(s.date).slice(5)}</span>
                     </div>
-                    <span className="cc-chart-label">{String(s.date).slice(5)}</span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <div className="cc-chart-axis">
+                  <span>{series[0]?.date}</span>
+                  <span>max {fmt(Math.max(...series.map((s: any) => s.cumulative_supply)))}</span>
+                  <span>{series[series.length - 1]?.date}</span>
+                </div>
+              </>
             )}
           </SectionCard>
 
           <SectionCard title="Изменение supply по дням"
             subtitle="Нетто-изменение денежной массы (эмиссия − уничтожение, без внутренних перемещений)">
             {!series.length ? <EmptyState title="Нет данных за период" /> : (
-              <div className="cc-chart">
-                {series.map((s: any) => (
-                  <div key={s.date} className="cc-chart-col"
-                    title={`${s.date}: Δ ${fmt(s.net_supply_change)}`}>
-                    <div className="cc-chart-bar-wrap">
-                      <div className={`cc-chart-bar ${s.net_supply_change >= 0 ? "cc-bar-pos" : "cc-bar-neg"}`}
-                        style={{ height: `${Math.max(2, Math.abs(s.net_supply_change) / maxNet * 120)}px` }} />
+              <>
+                <div className="cc-chart">
+                  {series.map((s: any) => (
+                    <div key={s.date} className="cc-chart-col"
+                      title={`${s.date}: Δ ${fmt(s.net_supply_change)}`}>
+                      <div className="cc-chart-bar-wrap">
+                        <div className={`cc-chart-bar ${s.net_supply_change >= 0 ? "cc-bar-pos" : "cc-bar-neg"}`}
+                          style={{ height: `${Math.max(2, Math.abs(s.net_supply_change) / maxNet * 120)}px` }} />
+                      </div>
+                      <span className="cc-chart-label">{String(s.date).slice(5)}</span>
                     </div>
-                    <span className="cc-chart-label">{String(s.date).slice(5)}</span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <div className="cc-chart-axis">
+                  <span>{series[0]?.date}</span>
+                  <span>max |Δ| {fmt(maxNet)}</span>
+                  <span>{series[series.length - 1]?.date}</span>
+                </div>
+              </>
             )}
             <p className="cc-muted cc-small" style={{ marginBottom: 0 }}>{d.disclaimer}</p>
           </SectionCard>
@@ -167,7 +181,7 @@ export default function Analytics() {
 
           {adjustSources.length > 0 && (
             <SectionCard title="Корректировки по источникам"
-              subtitle="adjust/reset — отдельно, не смешиваются с эмиссией">
+              subtitle="adjust/reset — отдельно, не смешиваются с эмиссией. Частичная выборка: построено по top_sources (топ-30 по |net|), а не по полному журналу.">
               <DataTable rows={adjustSources}
                 keyOf={(s: any) => `${s.source}|${s.op_type}`}
                 columns={[
