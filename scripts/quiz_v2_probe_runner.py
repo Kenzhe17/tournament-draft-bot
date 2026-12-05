@@ -272,7 +272,7 @@ async def _exempt_ids(client: discord.Client, guild_id: int,
 async def _list_rules(client: discord.Client,
                       guild_id: int) -> list[dict]:
     return list(await client.http.request(
-        _route("GET", "/guilds/{guild_id}/automod/rules",
+        _route("GET", "/guilds/{guild_id}/auto-moderation/rules",
                guild_id=guild_id)) or [])
 
 
@@ -303,7 +303,7 @@ async def _delete_rule(client: discord.Client, guild_id: int,
         try:
             rule = await client.http.request(
                 _route("GET",
-                       "/guilds/{guild_id}/automod/rules/{rule_id}",
+                       "/guilds/{guild_id}/auto-moderation/rules/{rule_id}",
                        guild_id=guild_id, rule_id=rule_id))
         except discord.HTTPException as e:
             log(f"rule {rule_id} verify failed: {e.status} — skipped")
@@ -315,7 +315,7 @@ async def _delete_rule(client: discord.Client, guild_id: int,
     try:
         await client.http.request(
             _route("DELETE",
-                   "/guilds/{guild_id}/automod/rules/{rule_id}",
+                   "/guilds/{guild_id}/auto-moderation/rules/{rule_id}",
                    guild_id=guild_id, rule_id=rule_id))
         log(f"rule {rule_id} deleted")
     except discord.HTTPException as e:
@@ -643,13 +643,17 @@ async def _corroborate_allowed(client: discord.Client,
 
 def cmd_plan(args) -> int:
     cases: list[dict] = []
-    patterns: list[str] = []
+    rule_sets: list[dict] = []
     fp = None
-    for af in args.artifact:
+    for ai, af in enumerate(args.artifact):
         art = json.loads(Path(af).read_text(encoding="utf-8"))
         fp = art.get("compiler_fingerprint") or fp
+        # Per-artifact rule_sets: patterns of DIFFERENT questions must
+        # not share a rule — a negative case for Q1 could be blocked by
+        # Q2's pattern and corrupt the verdict.
         pats = (art.get("coverage") or {}).get("patterns") or []
-        patterns.extend(pats)
+        for ci, ch in enumerate(_chunk_patterns(pats)):
+            rule_sets.append({"id": f"art{ai}-{ci}", "patterns": ch})
         cases.extend(_cases_from_artifact(art, limit=args.limit))
     # dedupe exact (message, expect) — NEVER casefold: case-sensitive
     # surfaces are semantically distinct.
@@ -659,14 +663,12 @@ def cmd_plan(args) -> int:
         if k not in seen:
             seen.add(k)
             out.append(c)
-    chunks = _chunk_patterns(patterns)
     plan = {
         "plan_version": PLAN_VERSION,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                       time.gmtime()),
         "artifact_fingerprint": fp,
-        "rule_sets": [{"id": f"art{i}", "patterns": ch}
-                      for i, ch in enumerate(chunks)],
+        "rule_sets": rule_sets,
         "cases": out,
         "auto_cases": [],
     }
@@ -674,7 +676,7 @@ def cmd_plan(args) -> int:
                                          indent=1), encoding="utf-8")
     blocks = sum(c["expect"] == "block" for c in out)
     print(f"{len(out)} cases ({blocks} expect-block), "
-          f"{len(chunks)} rule chunk(s) -> {args.out}")
+          f"{len(rule_sets)} rule set(s) -> {args.out}")
     return 0
 
 
