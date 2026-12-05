@@ -172,7 +172,7 @@ async def _refund_once(
                 or int(res.get("rep_pending") or 0) > 0
             )
             if incomplete:
-                await purchase_ops_store.set_status(
+                await purchase_ops_store.set_status_verified(
                     shop_op_id, "unknown",
                     payload={
                         "refund_pending": int(res.get("pending") or 0),
@@ -180,7 +180,7 @@ async def _refund_once(
                     },
                 )
             else:
-                await purchase_ops_store.set_status(
+                await purchase_ops_store.set_status_verified(
                     shop_op_id, "refunded",
                     payload={"refund_done": True},
                 )
@@ -241,7 +241,7 @@ async def _resolve_op_by_nick(
         shop_op_id = op.get("shop_op_id")
         if shop_op_id:
             try:
-                await purchase_ops_store.set_status(shop_op_id, "done")
+                await purchase_ops_store.set_status_verified(shop_op_id, "done")
             except Exception:
                 pass
         return STATUS_APPLIED
@@ -329,7 +329,7 @@ async def purchase_nickname_change(
         )
         if charge == "insufficient":
             await nickname_ops_store.set_status(op_id, STATUS_REFUNDED)
-            await purchase_ops_store.set_status(shop_op_id, "failed")
+            await purchase_ops_store.set_status_verified(shop_op_id, "failed")
             return "error", {
                 "message": (
                     f"Недостаточно монет. Нужно: {price}, "
@@ -339,7 +339,7 @@ async def purchase_nickname_change(
             }
         if charge == "insufficient_rep":
             await nickname_ops_store.set_status(op_id, STATUS_REFUNDED)
-            await purchase_ops_store.set_status(shop_op_id, "failed")
+            await purchase_ops_store.set_status_verified(shop_op_id, "failed")
             rep_bal = await rep_balance_store.get_balance(gid, user_id)
             return "error", {
                 "message": (
@@ -350,7 +350,7 @@ async def purchase_nickname_change(
             }
         if charge != "charged":
             await nickname_ops_store.set_status(op_id, STATUS_REFUNDED)
-            await purchase_ops_store.set_status(shop_op_id, "failed")
+            await purchase_ops_store.set_status_verified(shop_op_id, "failed")
             logger.error(
                 "nickname charge failed op=%s charge=%s",
                 op_id, charge,
@@ -434,7 +434,7 @@ async def purchase_nickname_change(
 
         # 4. Финальное подтверждение.
         await nickname_ops_store.set_status(op_id, STATUS_APPLIED)
-        await purchase_ops_store.set_status(shop_op_id, "done")
+        await purchase_ops_store.set_status_verified(shop_op_id, "done")
         return "success", {
             "message": "НИК ИЗМЕНЁН",
             "balance": new_balance,

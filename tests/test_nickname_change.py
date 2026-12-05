@@ -159,6 +159,11 @@ class _FakeShopOps:
         if op_id in self.ops:
             self.ops[op_id]["status"] = status
 
+    async def set_status_verified(self, op_id, status, payload=None):
+        await self.set_status(op_id, status, payload=payload)
+        op = self.ops.get(op_id)
+        return op["status"] if op else None
+
     async def refund(self, op_id, g, u, amount, rep_amount=None):
         await self.balance.add_balance_once(
             g, u, amount, f"shopref:{op_id}"

@@ -334,6 +334,49 @@ class ShopPurchaseOpsStore:
             return True
         return False
 
+    async def get_status_strict(self, op_id: str) -> str | None:
+        """Строго PG-чтение статуса — БЕЗ JSON-фолбэка.
+
+        Возвращает статус или None: операция отсутствует ЛИБО PG
+        недоступен. None никогда не трактуется как подтверждённое
+        состояние — callers обязаны считать исход uncertain.
+        """
+        if not self._use_db:
+            op = self._json_ops.get(op_id)
+            return op.get("status") if op else None
+        try:
+            pool = await self._pool()
+            async with pool.acquire() as conn:
+                return await conn.fetchval(
+                    "SELECT status FROM shop_operations "
+                    "WHERE op_id=$1", op_id)
+        except Exception:
+            logger.exception("shop ops get_status_strict failed")
+            return None
+
+    async def set_status_verified(
+        self,
+        op_id: str,
+        status: str,
+        payload: dict[str, Any] | None = None,
+    ) -> str | None:
+        """Переход статуса с authoritative-подтверждением.
+
+        Возвращает запрошенный ``status`` ТОЛЬКО когда переход
+        подтверждённо закоммичен (set_status=True). Иначе —
+        фактический статус из строго-PG чтения (может отличаться:
+        terminal-guard отклонил переход, операция уже в другом
+        терминальном состоянии) или None, если PG недоступен.
+
+        Контракт для callers: None/отличающийся статус — исход
+        НЕ подтверждён. Запрещено возвращать completed-результат
+        или записывать подтверждённый done-журнал на основании
+        этого вызова без проверки возвращённого значения.
+        """
+        if await self.set_status(op_id, status, payload=payload):
+            return status
+        return await self.get_status_strict(op_id)
+
     async def transition(
         self,
         op_id: str,

@@ -563,20 +563,31 @@ async def purchase(
                 item=item, refunded=True, rep_price=rep_price,
             )
 
-        await purchase_ops_store.set_status(
+        confirmed = await purchase_ops_store.set_status_verified(
             op_id, "done",
             payload={"granted": granted},
         )
-        await sync_item_reservation_for_op(op_id)
-        shop_ops_store.record(
-            guild_id=guild_id, user_id=user_id, kind="purchase",
-            item_id=item.id, price=price, status="done",
-            detail=("bundle:" + ",".join(granted)) if len(granted) > 1 else "",
-            op_id=op_id,
-        )
+        if confirmed == "done":
+            await sync_item_reservation_for_op(op_id)
+            shop_ops_store.record(
+                guild_id=guild_id, user_id=user_id, kind="purchase",
+                item_id=item.id, price=price, status="done",
+                detail=("bundle:" + ",".join(granted)) if len(granted) > 1 else "",
+                op_id=op_id,
+            )
+            return PurchaseResult(
+                True, "Покупка успешна.", item=item, granted=granted,
+                rep_price=rep_price,
+            )
+        # done не подтверждён (потерянный ответ/terminal-guard/PG
+        # недоступен): гранты и списание уже закоммичены — НЕ
+        # сообщаем успех и НЕ пишем done-журнал. Операция остаётся
+        # в фактическом статусе, recovery доведёт её идемпотентно.
         return PurchaseResult(
-            True, "Покупка успешна.", item=item, granted=granted,
-            rep_price=rep_price,
+            True,
+            "Выдача проверяется — операция завершится "
+            "автоматически, повторно оплачивать не нужно.",
+            item=item, granted=granted, rep_price=rep_price,
         )
 
 
@@ -750,19 +761,30 @@ async def open_case_safe(
                 + _refund_message(res, "")
             )
             return result
-        await purchase_ops_store.set_status(
+        confirmed = await purchase_ops_store.set_status_verified(
             op_id, "done",
             payload={"result": str((result or {}).get("type", ""))},
         )
-        from services.collection_service import (
-            sync_item_reservation_for_op)
-        await sync_item_reservation_for_op(op_id)
-        shop_ops_store.record(
-            guild_id=guild_id, user_id=user_id, kind="case",
-            item_id=case_id, price=case.price, status="done",
-            detail=str((result or {}).get("type", "")),
-        )
-        return result or {"type": "error", "value": "Нет результата"}
+        if confirmed == "done":
+            from services.collection_service import (
+                sync_item_reservation_for_op)
+            await sync_item_reservation_for_op(op_id)
+            shop_ops_store.record(
+                guild_id=guild_id, user_id=user_id, kind="case",
+                item_id=case_id, price=case.price, status="done",
+                detail=str((result or {}).get("type", "")),
+            )
+            return result or {"type": "error", "value": "Нет результата"}
+        # done не подтверждён: награда кейса уже выдана durable-
+        # путём — не сообщаем результат как финальный и не пишем
+        # done-журнал; recovery завершит операцию по case_reward.
+        return {
+            "type": "pending",
+            "value": (
+                "Операция открытия кейса сохраняется — "
+                "результат будет доставлен автоматически."
+            ),
+        }
 
 
 class RewardPersistUncertain(Exception):
@@ -824,8 +846,12 @@ async def _recover_purchase_op(op: dict, bot) -> str:
         owned = owned_item_ids(gid, uid)
         missing = [c for c in components if c not in owned]
         if not missing:
-            await purchase_ops_store.set_status(op["op_id"], "done")
-            return "done"
+            st = await purchase_ops_store.set_status_verified(
+                op["op_id"], "done")
+            # Счётчик recovery отражает только подтверждённый
+            # терминальный статус — unconfirmed оставляет op
+            # pending для следующего sweep.
+            return st or "charged"
         # SESSION 10 safety gate: charged purchase для предметов
         # удалённых категорий (frames/colors) и бандлов с удалёнными
         # компонентами нельзя до-выдать «частично»: policy-denied
@@ -874,11 +900,13 @@ async def _recover_purchase_op(op: dict, bot) -> str:
                     pass
             res = await _refund_once(gid, uid, op["price"], op["op_id"])
             if _refund_incomplete(res):
-                await purchase_ops_store.set_status(
+                st = await purchase_ops_store.set_status_verified(
                     op["op_id"], "unknown",
                     payload={"refund_pending": op["price"], "rep_pending": res.get("rep_pending", 0)},
                 )
-                return "unknown"
+                # «unknown» возвращаем только при подтверждении —
+                # иначе op фактически charged, recovery повторит.
+                return st or "charged"
             await _record_refund(op["op_id"], res)
             return "refunded"
         owned = owned_item_ids(gid, uid)
@@ -886,8 +914,9 @@ async def _recover_purchase_op(op: dict, bot) -> str:
         if still:
             # Не смогли выдать (напр. нет guild для роли) — charged, повторим позже
             return "charged"
-        await purchase_ops_store.set_status(op["op_id"], "done")
-        return "done"
+        st = await purchase_ops_store.set_status_verified(
+            op["op_id"], "done")
+        return st or "charged"
 
 
 async def _restore_sell_role(guild, user_id: int, role_id: int) -> bool:
@@ -932,11 +961,11 @@ async def _recover_sell_precheck(op: dict, bot=None) -> str:
     role_id = payload.get("role_id")
     if payload.get("item_type") != "role" or not role_id:
         # Не role-предмет: мутаций до ready не бывает.
-        await purchase_ops_store.set_status(
+        st = await purchase_ops_store.set_status_verified(
             op_id, "failed",
             payload={"reason": "prechecks_not_completed"},
         )
-        return "failed"
+        return st or "reserved"
 
     guild = bot.get_guild(gid) if bot is not None else None
     if guild is None:
@@ -961,25 +990,25 @@ async def _recover_sell_precheck(op: dict, bot=None) -> str:
         # Снятие роли выполнялось, но продажа прервана до ready:
         # возвращаем роль best-effort — предмет и деньги не тронуты.
         if await _restore_sell_role(guild, uid, int(role_id)):
-            await purchase_ops_store.set_status(
+            st = await purchase_ops_store.set_status_verified(
                 op_id, "failed",
                 payload={"reason": "aborted_role_removed",
                          "role_restored": True},
             )
-            return "failed"
-        await purchase_ops_store.set_status(
+            return st or "reserved"
+        st = await purchase_ops_store.set_status_verified(
             op_id, "unknown",
             payload={"reason": "role_restore_unconfirmed"},
         )
-        return "unknown"
+        return st or "reserved"
 
     # Роль на месте либо изначально отсутствовала — мутаций нет.
-    await purchase_ops_store.set_status(
+    st = await purchase_ops_store.set_status_verified(
         op_id, "failed",
         payload={"reason": "prechecks_not_completed",
                  "role_state": state},
     )
-    return "failed"
+    return st or "reserved"
 
 
 async def _recover_sell_op(op: dict, bot=None) -> str:
@@ -1307,14 +1336,17 @@ async def _recover_case_op_inner(op: dict) -> str:
             logger.exception("case reward completion failed op=%s", op["op_id"])
             return "charged"
         if outcome == "committed":
-            await purchase_ops_store.set_status(
+            st = await purchase_ops_store.set_status_verified(
                 op["op_id"], "done",
                 payload={"result": "recovered_reward"},
             )
-            from services.collection_service import (
-                sync_item_reservation_for_op)
-            await sync_item_reservation_for_op(op["op_id"])
-            return "done"
+            if st == "done":
+                from services.collection_service import (
+                    sync_item_reservation_for_op)
+                await sync_item_reservation_for_op(op["op_id"])
+                return "done"
+            # done не подтверждён — не считаем операцию завершённой.
+            return st or "charged"
         if outcome == "unknown":
             # Запись могла закоммититься — refund НЕ безопасен:
             # остаёмся charged, следующий sweep проверит факт.
@@ -1323,11 +1355,11 @@ async def _recover_case_op_inner(op: dict) -> str:
         # безопасный refund обеих валют.
     res = await _refund_once(gid, uid, op["price"], op["op_id"])
     if _refund_incomplete(res):
-        await purchase_ops_store.set_status(
+        st = await purchase_ops_store.set_status_verified(
             op["op_id"], "unknown",
             payload={"refund_pending": op["price"], "rep_pending": res.get("rep_pending", 0)},
         )
-        return "unknown"
+        return st or "charged"
     await _record_refund(op["op_id"], res)
     from services.collection_service import (
         sync_item_reservation_for_op)
@@ -1494,19 +1526,19 @@ async def _recover_removed_op_inner(op: dict) -> str:
         # для следующего прохода recovery.
         return "charged"
     if granted:
-        await purchase_ops_store.set_status(
+        st = await purchase_ops_store.set_status_verified(
             op["op_id"], "done",
             payload={"result": "drained_removed_system"},
         )
-        return "done"
+        return st or "charged"
     res = await _refund_once(gid, uid, op["price"], op["op_id"])
     if _refund_incomplete(res):
-        await purchase_ops_store.set_status(
+        st = await purchase_ops_store.set_status_verified(
             op["op_id"], "unknown",
             payload={"refund_pending": op["price"],
                      "rep_pending": res.get("rep_pending", 0)},
         )
-        return "unknown"
+        return st or "charged"
     await _record_refund(op["op_id"], res)
     return "refunded"
 
@@ -1725,15 +1757,19 @@ async def recover_pending(bot=None) -> int:
                     # потеряться. failed закрыл бы операцию с
                     # потерянным предметом и оставшимися монетами.
                     # _recover_sell_op идемпотентно определяет факт.
-                    await _recover_sell_op(op, bot)
-                else:
-                    # charge() атомарен — reserved значит «денег
-                    # не списано» для purchase/case/pet/egg/wardrobe.
-                    await purchase_ops_store.set_status(
-                        op["op_id"], "failed",
-                        payload={"reason": "interrupted_before_charge"},
-                    )
-                resolved += 1
+                    st = await _recover_sell_op(op, bot)
+                    if st in ("done", "refunded", "failed", "review"):
+                        resolved += 1
+                # charge() атомарен — reserved значит «денег
+                # не списано» для purchase/case/pet/egg/wardrobe.
+                elif await purchase_ops_store.set_status_verified(
+                    op["op_id"], "failed",
+                    payload={"reason": "interrupted_before_charge"},
+                ) in ("failed", "done", "refunded", "review"):
+                    # Счётчик отражает только подтверждённый
+                    # терминальный исход — unconfirmed op остаётся
+                    # reserved и будет обработан следующим sweep.
+                    resolved += 1
                 continue
             if status == "unknown":
                 if kind == "gift":
@@ -1780,21 +1816,23 @@ async def recover_pending(bot=None) -> int:
                             await purchase_ops_store
                             .settle_pending_refund(fresh)
                         )
-                        if remaining <= 0:
-                            await purchase_ops_store.transition(
+                        if remaining <= 0 and await (
+                            purchase_ops_store.transition(
                                 op["op_id"], ("unknown",), "refunded",
                                 payload={"refund_done": True},
                             )
+                        ):
                             resolved += 1
                 continue
             if status == "charged":
                 kind = op["kind"]
+                outcome: str | None = None
                 if kind == "purchase":
-                    await _recover_purchase_op(op, bot)
+                    outcome = await _recover_purchase_op(op, bot)
                 elif kind == "case":
-                    await _recover_case_op(op)
+                    outcome = await _recover_case_op(op)
                 elif kind == "sell":
-                    await _recover_sell_op(op, bot)
+                    outcome = await _recover_sell_op(op, bot)
                 elif kind == "gift":
                     # Collection 4.0: комиссия подарка списана
                     # durable-операцией; recovery сверяет
@@ -1802,7 +1840,7 @@ async def recover_pending(bot=None) -> int:
                     from services.collection_service import (
                         recover_gift_op,
                     )
-                    await recover_gift_op(op)
+                    outcome = await recover_gift_op(op)
                 elif kind == "nickname":
                     # Свой контур восстановления (nickname_ops_store
                     # + фактический ник в Discord) — generic
@@ -1816,7 +1854,7 @@ async def recover_pending(bot=None) -> int:
                     # операция остаётся charged — обязательство
                     # сохранено для миграционного отчёта.
                     if gate_on:
-                        await _recover_removed_op(op)
+                        outcome = await _recover_removed_op(op)
                 else:
                     # Неизвестный kind — не трогаем, оставляем
                     # charged для ручного разбора.
@@ -1824,7 +1862,12 @@ async def recover_pending(bot=None) -> int:
                         "shop ops recovery: unknown kind=%s op=%s",
                         kind, op["op_id"],
                     )
-                resolved += 1
+                # Счётчик отражает только подтверждённый
+                # терминальный исход — «charged»/«reserved»/
+                # «unknown» и не подтверждённые статусы операция
+                # остаётся pending для следующего sweep.
+                if outcome in ("done", "refunded", "failed", "review"):
+                    resolved += 1
         except Exception:
             logger.exception("shop ops recovery failed op=%s", op.get("op_id"))
         finally:
