@@ -371,8 +371,8 @@ def compile_wm2(spec: C.AnswerSpec) -> Wm2Artifact:
             native = variants[0]
             ok = _emit(_variant_pattern(native), key,
                        "native", src)
-            if not ok and native == variants[0]:
-                rejected.append(f"{src}:native_uncoverable")
+            if not ok and "native_uncoverable" not in rejected:
+                rejected.append("native_uncoverable")
             pending.append((src, key, list(variants[1:])))
         # Pass 2 — optional variants while budget remains.
         for src, key, opt in pending:

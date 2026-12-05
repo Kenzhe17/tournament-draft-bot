@@ -135,7 +135,10 @@ async def main() -> int:
            for p in ("current", "wm1", "wm2")}
     changes = {"old_accept_new_reject": 0, "new_accept_old_reject": 0,
                "both": 0, "neither": 0}
+    changes_wm2 = {"old_accept_new_reject": 0,
+                   "new_accept_old_reject": 0, "both": 0, "neither": 0}
     change_samples = {"tighten": [], "loosen": []}
+    change_samples_wm2 = {"tighten": [], "loosen": []}
     per_kind = {}
     wm_miss_samples, wm_over_samples = [], []
 
@@ -162,7 +165,8 @@ async def main() -> int:
                  if spec.kind == C.AnswerKind.COMPOSITE else [])
             battery = _battery(keys, spec)
             kind = spec.kind.value
-            per_kind.setdefault(kind, {"current": 0, "wm1": 0})
+            per_kind.setdefault(
+                kind, {"current": 0, "wm1": 0, "wm2": 0})
 
             cov_c = AM.build_answer_coverage(spec)
             cov_w = AC.contract_coverage(spec)
@@ -188,35 +192,46 @@ async def main() -> int:
                                 else str(r)
                             pol[p]["rejected"][rs] = \
                                 pol[p]["rejected"].get(rs, 0) + 1
-            # alias preservation
-            pol["current"]["alias_src"] += len(src_aliases)
-            pol["wm1"]["alias_src"] += len(src_aliases)
-            pol["wm2"]["alias_src"] += len(src_aliases)
-            if all(any(AC.contract_keys(a)[0] == f.word_key
-                       for f in AC.accepted_forms(spec))
-                   for a in src_aliases):
-                pol["wm1"]["alias_kept"] += len(src_aliases)
-            # wm2: every source alias has >=1 emitted pattern
-            cov2 = set(art_2.covered)
-            if spec.kind == C.AnswerKind.COMPOSITE:
-                comp_src = "".join(str(p).strip() for p in spec.composite
-                                   if str(p).strip())
-                kept2 = comp_src in cov2
-                pol["wm2"]["alias_kept"] += len(src_aliases) \
-                    if kept2 else 0
-            elif all(a in cov2 for a in src_aliases):
-                pol["wm2"]["alias_kept"] += len(src_aliases)
-            pol["current"]["alias_kept"] += len(keys)
+            # alias preservation — scoped to each policy's admitted
+            # questions (excluded questions cannot lose playable
+            # aliases by definition).
+            for p, adm in (("current", adm_c), ("wm1", adm_w),
+                           ("wm2", adm_2)):
+                if not adm:
+                    continue
+                pol[p]["alias_src"] += len(src_aliases)
+                if p == "current":
+                    pol[p]["alias_kept"] += len(keys)
+                elif p == "wm1":
+                    if all(any(AC.contract_keys(a)[0] == f.word_key
+                               for f in AC.accepted_forms(spec))
+                           for a in src_aliases):
+                        pol[p]["alias_kept"] += len(src_aliases)
+                else:
+                    cov2 = set(art_2.covered)
+                    if spec.kind == C.AnswerKind.COMPOSITE:
+                        comp_src = "".join(
+                            str(pp).strip() for pp in spec.composite
+                            if str(pp).strip())
+                        ok2 = comp_src in cov2
+                    else:
+                        ok2 = all(a in cov2 for a in src_aliases)
+                    if ok2:
+                        pol[p]["alias_kept"] += len(src_aliases)
 
-            # pattern budgets
-            for p, cov in (("current", cov_c), ("wm1", cov_w),
-                           ("wm2", art_2)):
+            # pattern budgets (admitted questions only)
+            for p, cov, adm in (("current", cov_c, adm_c),
+                                ("wm1", cov_w, adm_w),
+                                ("wm2", art_2, adm_2)):
+                if not adm:
+                    continue
                 pats = cov.patterns
                 pol[p]["patterns_total"] += len(pats)
                 for pat in pats:
                     pol[p]["max_pat_len"] = max(
                         pol[p]["max_pat_len"], len(pat))
-            pol["wm2"]["omitted_variants"] += len(art_2.omitted)
+                if p == "wm2":
+                    pol[p]["omitted_variants"] += len(art_2.omitted)
 
             # per-message differential
             for msg in battery:
@@ -239,6 +254,21 @@ async def main() -> int:
                             {"kind": kind, "msg": msg[:70]})
                 else:
                     changes["neither"] += 1
+                # wm2 vs current engine differential
+                if eng_c and eng_2:
+                    changes_wm2["both"] += 1
+                elif eng_c and not eng_2:
+                    changes_wm2["old_accept_new_reject"] += 1
+                    if len(change_samples_wm2["tighten"]) < 15:
+                        change_samples_wm2["tighten"].append(
+                            {"kind": kind, "msg": msg[:70]})
+                elif eng_2 and not eng_c:
+                    changes_wm2["new_accept_old_reject"] += 1
+                    if len(change_samples_wm2["loosen"]) < 15:
+                        change_samples_wm2["loosen"].append(
+                            {"kind": kind, "msg": msg[:70]})
+                else:
+                    changes_wm2["neither"] += 1
                 hid_c = _hide_current(msg, cov_c)
                 hid_w = _hide(msg, cov_w.patterns)
                 hid_2 = eng_2 is not None
@@ -275,7 +305,9 @@ async def main() -> int:
         "contract_version": AC.CONTRACT_VERSION,
         "policies": pol,
         "engine_behavior_changes": changes,
+        "engine_behavior_changes_wm2": changes_wm2,
         "change_samples": change_samples,
+        "change_samples_wm2": change_samples_wm2,
         "per_kind_questions": per_kind,
         "wm1_miss_samples": wm_miss_samples,
         "wm1_over_samples": wm_over_samples,
