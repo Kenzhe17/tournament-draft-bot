@@ -27,14 +27,24 @@ import sys
 
 sys.path.insert(0, "/app")
 
-import asyncpg  # noqa: E402
+import asyncpg
 
-from services.quiz_time import automod as V1  # noqa: E402
-from services.quiz_time.v2 import automod as AM  # noqa: E402
-from services.quiz_time.v2 import contracts as C  # noqa: E402
-from services.quiz_time.v2.session import (  # noqa: E402
-    match_answer_spec)
-from services.quiz_time.v2.smart import compiler as SC  # noqa: E402
+from services.quiz_time import automod as V1
+from services.quiz_time.v2 import automod as AM
+from services.quiz_time.v2 import contracts as C
+from services.quiz_time.v2.session import match_answer_spec
+from services.quiz_time.v2.smart import compiler as SC
+from services.quiz_time.v2.smart import normalize as SN
+
+# \p{Pd} -> explicit Pd dash set for Python re. The ASCII hyphen MUST
+# be escaped (\-): unescaped it forms an invalid range with the
+# neighbouring U+2212 minus already present in smart separator
+# classes, which silently killed every pattern match.
+_SMART_PD = "\\-‐‑‒–—―⸺⸻﹣－"
+
+
+def _py_smart_pat(p: str) -> str:
+    return p.replace("\\p{Pd}", _SMART_PD).replace("\\z", "\\Z")
 
 
 def _battery(keys: list[str]) -> set[str]:
@@ -82,7 +92,7 @@ async def main() -> int:
             rev["ir"])
         try:
             pkg = C.ir_package_from_dict(ir)
-        except Exception:
+        except Exception:  # noqa: BLE001 — malformed IR is data, skip
             pkg = None
         questions = []
         for rd in ir.get("rounds") or []:
@@ -92,7 +102,7 @@ async def main() -> int:
         for q in questions:
             try:
                 spec = C.AnswerSpec.from_dict(q.get("answer") or {})
-            except Exception:
+            except Exception:  # noqa: BLE001 — malformed spec is data
                 spec = None
             specs.append(spec)
             keys = AM.accepted_answer_keys(spec) if spec else []
@@ -183,21 +193,19 @@ async def main() -> int:
                             continue
                         for msg in _battery([atext]):
                             smart["alias_checked"] += 1
-                            hid = V1.content_matches_any(msg, alias_pats)
-                            # Smart matching_mode="whole_message": its
-                            # engine accepts normalized whole-message
-                            # equality. Approximation: canonical text and
-                            # case/punct variants are engine-accepts;
-                            # negation/interleave are NOT (documented
-                            # approximation, not live Discord evidence).
-                            eng_accept = (
-                                msg == atext or
-                                msg.strip() == atext.strip() or
-                                msg.upper() == atext.upper() or
-                                msg.lower() == atext.lower() or
-                                ("(" + atext + ")") == msg or
-                                ("  " + atext + "  ") == msg or
-                                (atext + "!") == msg)
+                            # Python-re approximation: \z -> \Z and
+                            # \p{Pd} -> explicit dash set (Rust regex
+                            # accepts \p natively; Python re does not).
+                            hid = V1.content_matches_any(
+                                msg, [_py_smart_pat(p)
+                                      for p in alias_pats])
+                            # Smart matching_mode="whole_message": the
+                            # engine accepts iff smart normalize/1 keys
+                            # (or compact forms) are equal — precise via
+                            # same_answer, not an approximation. Class
+                            # guards (negation_sensitive etc.) are not
+                            # replayed here — documented residual.
+                            eng_accept = SN.same_answer(msg, acc.norm)
                             if eng_accept:
                                 if not hid:
                                     smart["alias_miss"] += 1
