@@ -4,8 +4,8 @@
 
 - Input HEAD: `6ce696d8419bdda58d573ac90b9c06aace14bcc1`
   (code `692786e3`), verified before start.
-- Output code HEAD: `96a4f554` (SESSION 20C implementation commit;
-  docs commits follow on top — see §10 for final SHA).
+- Output code HEAD: `96a4f554`; final HEAD recorded in §10
+  (docs commits on top).
 - Frozen `integration/social-experience5` @ `1fef4022` — untouched.
 - Draft PR #87 — untouched. Production `feat/classic-riz3-cv2`
   @ `e5ecafcd` — untouched, read-only.
@@ -182,9 +182,12 @@ unverified (read-only inspection unavailable).
 New tests: `test_economy_ops_namespace_pg.py` (5),
 `test_financial_f_20c.py` (9), +6 `test_message_repair.py`,
 +3 `test_wave3_publication_integrity.py`, updated
-`test_panel_publish.py`. Affected PG suites re-run green
-(80 + 57 + 14 + 18 + 60 tests across files). Full suite result
-and CI run recorded below at report finalization.
+`test_panel_publish.py`. Affected PG suites re-run green. Full suite: **2939 passed,
+8 skipped** (833s) — same environment-gated skips as 20B
+baseline; +23 tests vs 2916 (namespace 5, F-residuals 9,
+receipt 6, P3 3). Skips: pgserver-dependent suites where
+fixture env absent + pre-existing environment gates (unchanged
+set).
 
 ## 11. Remaining owner decisions / unverified
 

@@ -147,8 +147,9 @@ inspected; plans/matrices delivered; nothing merged.
 
 ## SESSION 20C update
 
-- Code HEAD: `96a4f554` (+ docs commits on top; final SHA/CI in
-  SESSION20C_RELEASE_FOUNDATION.md §10).
+- Code HEAD: `96a4f554`; final HEAD `be3fb510`+docs — suite
+  **2939 passed, 8 skipped**; CI run recorded in
+  SESSION20C_RELEASE_FOUNDATION.md.
 - Scope: release foundation & compatibility — P0 schema
   collision (`economy_ops_v2`), F1–F4 financial residuals,
   P1–P3 publication residuals, B8 test-order independence,
