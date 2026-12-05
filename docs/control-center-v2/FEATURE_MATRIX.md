@@ -19,3 +19,27 @@
 | Design | design | /api/design* | design.* | rebuild S10 |
 | OCR | ocr | — | — | unsupported (no cog) |
 | Status | status | /api/health | public | rebuild S11 |
+
+## Implementation status (integration/control-center-v2)
+
+| Module | Route | Rebuilt | Verified |
+|---|---|---|---|
+| App shell | all | ✅ grouped nav, deep links, palette, mobile drawer | build + typecheck |
+| Dashboard | dashboard | ✅ StatCards, honest unavailable states | build |
+| Players | players | ✅ search+sort+profile drawer | build |
+| Settings/Flags/Discord | settings, feature-flags, discord | ✅ module filter, changed badges, history/rollback | build |
+| Shop | shop | ✅ filters, rarity badges, ConfirmDialog | build |
+| Event Content | event-content | ✅ tabs, table, drawer editor, import/export, confirms | build |
+| Games | games | ✅ cards, editor drawer, enable toggle | build |
+| Economy (grants) | economy | ✅ restyled | build |
+| Economy Center ×7 | economy-center | ✅ split into pages/economy/*: Overview, Explorer (tx grouping, CSV), Player Finance (user picker), Analytics (periods+charts), Integrity, Alerts, Cases | build + API contract aligned |
+| Audit | audit | ✅ filters, detail drawer | build |
+| Tournaments | tournaments | ✅ cards, MM queues view, cancel confirm | build |
+| Matchmaking | matchmaking | ✅ dedicated page: live queues + embedded settings | build |
+| Moderation | moderation | ✅ VAC/cases/reports tabs | build |
+| Design | design | ✅ restyled | build |
+| Status | status | ✅ real dashboard/health data, no fabricated metrics | build |
+| OCR | ocr | ❌ unsupported (no cog) — unchanged | — |
+
+Backend: snowflake serialization aligned (`control_center/serial.py` `ser_ids`),
+15/15 control-center API tests pass. No financial logic changes.
