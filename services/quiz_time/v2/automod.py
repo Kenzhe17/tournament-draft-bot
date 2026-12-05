@@ -58,6 +58,10 @@ MAX_EXEMPT_CHANNELS = _v1.MAX_EXEMPT_CHANNELS
 # Discord AutoMod rules per guild — консервативный soft-limit для
 # preflight (оставляем запас на чужие правила модераторов).
 GUILD_RULE_SOFT_LIMIT = 90
+# Discord allows at most 6 KEYWORD-trigger AutoMod rules per guild
+# (counts DISABLED rules too). V2 creates keyword rules, so this —
+# а не общий лимит — является связывающим бюджетом.
+KEYWORD_RULE_GUILD_LIMIT = 6
 # Лимит значений numeric-правила, которые можно перечислить в regex.
 MAX_NUMERIC_VALUES = 24
 # Максимальная длина «моста» между частями composite-ответа.
@@ -778,17 +782,33 @@ async def preflight_guild(guild: Any, game_channel: Any,
     except _v1.AutoModPolicyError as e:
         raise PreflightFailed(f"automod_isolation:{e}") from e
     rule_count = 0
+    keyword_count = 0
     try:
         rules = await guild.fetch_automod_rules()
-        rule_count = len(list(rules or []))
+        rules = list(rules or [])
+        rule_count = len(rules)
+        kw = discord.AutoModRuleTriggerType.keyword.value
+        for r in rules:
+            t = getattr(getattr(r, "trigger", None), "type", None)
+            if getattr(t, "value", t) == kw:
+                keyword_count += 1
     except Exception:
         # Не смогли посчитать — не блокируем, но помечаем в warnings.
         rule_count = -1
+        keyword_count = -1
     if 0 <= rule_count and rule_count >= GUILD_RULE_SOFT_LIMIT:
         raise PreflightFailed(
             f"automod_rule_budget: guild_rules={rule_count} "
             f">= {GUILD_RULE_SOFT_LIMIT}")
+    # KEYWORD-лимит Discord: 6 на гильдию, включая disabled.
+    # V2 создаёт keyword-правила — это связывающий бюджет.
+    if 0 <= keyword_count and \
+            keyword_count >= KEYWORD_RULE_GUILD_LIMIT:
+        raise PreflightFailed(
+            f"automod_keyword_budget: keyword_rules={keyword_count} "
+            f">= {KEYWORD_RULE_GUILD_LIMIT}")
     return {"exempt": exempt, "rule_count": rule_count,
+            "keyword_rules": keyword_count,
             "surfaces": len(surfaces)}
 
 

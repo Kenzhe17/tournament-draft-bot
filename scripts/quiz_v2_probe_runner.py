@@ -55,12 +55,27 @@ from services.quiz_time.v2 import automod as AM
 PLAN_VERSION = "qt2-probe-plan/1"
 RULE_PREFIX = "qt2probe-"
 STATE_FILE = ".qt2_probe_state.json"
-GUILD_RULE_LIMIT = 90          # mirrors AM.GUILD_RULE_SOFT_LIMIT
-MAX_RULES_PER_SET = _v1.MAX_REGEX_PATTERNS   # 10 patterns / rule
-MAX_PATTERN_LEN = _v1.MAX_REGEX_LENGTH       # 260
+LOCK_FILE = ".qt2_probe_lock"
+# Discord: max 6 KEYWORD-trigger AutoMod rules per guild — disabled
+# rules count. V2/probe rules are all keyword type.
+KEYWORD_RULE_LIMIT = 6
+LOCK_STALE_SECONDS = 30 * 60
+# Orphaned probe rules younger than this are NEVER swept — they may
+# belong to a concurrently running probe session.
+ORPHAN_MIN_AGE_SECONDS = 30 * 60
+SNOWFLAKE_EPOCH_MS = 1420070400000
+
+# Verified staging target — hardcoded, NOT configurable. Env vars may
+# only confirm, never override.
+EXPECTED_GUILD_ID = 1568311292329074798      # hopeful-purpose staging
+EXPECTED_CHANNEL_ID = 1578759950673518732    # #quiz_probe
 
 _ENV_GUILD = "QT2_PROBE_GUILD_ID"
 _ENV_CHANNEL = "QT2_PROBE_CHANNEL_ID"
+_ENV_TESTER = "QT2_PROBE_TESTER_ID"
+
+MAX_RULES_PER_SET = _v1.MAX_REGEX_PATTERNS   # 10 patterns / rule
+MAX_PATTERN_LEN = _v1.MAX_REGEX_LENGTH       # 260
 
 _MSG_TYPES = AM._MSG_CHANNEL_TYPES           # {0,2,5,15,16}
 
@@ -71,28 +86,41 @@ class ProbeAbort(RuntimeError):
 
 # ------------------------------------------------------------------ utils
 
-def _env_ids() -> tuple[int, int]:
-    """Allowlisted guild/channel from the environment. Missing -> abort."""
-    g, c = os.environ.get(_ENV_GUILD), os.environ.get(_ENV_CHANNEL)
-    if not g or not c:
-        raise ProbeAbort(
-            f"environment allowlist required: set {_ENV_GUILD} and "
-            f"{_ENV_CHANNEL} to the dedicated probe guild/channel IDs")
-    try:
-        return int(g), int(c)
-    except ValueError as e:
-        raise ProbeAbort("probe IDs must be integers") from e
-
-
 def _check_target(args) -> tuple[int, int]:
-    """CLI ids must EXACTLY match the env allowlist — no overrides."""
-    env_g, env_c = _env_ids()
+    """Target must be the hardcoded staging probe channel. Env vars
+    (if set) may only CONFIRM the constants — never override them."""
     guild_id, channel_id = int(args.guild), int(args.channel)
-    if guild_id != env_g or channel_id != env_c:
+    if guild_id != EXPECTED_GUILD_ID:
         raise ProbeAbort(
-            f"refused: --guild/--channel must equal the allowlisted "
-            f"{_ENV_GUILD}={env_g} / {_ENV_CHANNEL}={env_c}")
+            f"refused: --guild {guild_id} is not the staging probe "
+            f"guild {EXPECTED_GUILD_ID}")
+    if channel_id != EXPECTED_CHANNEL_ID:
+        raise ProbeAbort(
+            f"refused: --channel {channel_id} is not the dedicated "
+            f"probe channel {EXPECTED_CHANNEL_ID}")
+    for env_name, expected, actual in (
+            (_ENV_GUILD, EXPECTED_GUILD_ID, guild_id),
+            (_ENV_CHANNEL, EXPECTED_CHANNEL_ID, channel_id)):
+        env_v = os.environ.get(env_name)
+        if env_v and int(env_v) != expected:
+            raise ProbeAbort(
+                f"{env_name}={env_v} contradicts verified target "
+                f"{expected}")
     return guild_id, channel_id
+
+
+def _tester_id(args=None) -> int | None:
+    """Ordinary human tester account id (env or --tester)."""
+    raw = None
+    if args is not None and getattr(args, "tester", None):
+        raw = args.tester
+    raw = raw or os.environ.get(_ENV_TESTER)
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError as e:
+        raise ProbeAbort(f"{_ENV_TESTER} must be an integer") from e
 
 
 def _token() -> str:
@@ -248,8 +276,42 @@ async def _list_rules(client: discord.Client,
                guild_id=guild_id)) or [])
 
 
+def _snowflake_age_seconds(rule_id: int) -> float:
+    """Discord snowflake -> age in seconds (creation timestamp)."""
+    created_ms = (int(rule_id) >> 22) + SNOWFLAKE_EPOCH_MS
+    return time.time() - created_ms / 1000.0
+
+
+def _is_probe_rule_name(name: str) -> bool:
+    """Ownership check: only names we generate —
+    ``qt2probe-<8hex>-<set>-<n>`` or ``qt2probe-auto-<id>``."""
+    if not str(name).startswith(RULE_PREFIX):
+        return False
+    rest = str(name)[len(RULE_PREFIX):]
+    if rest.startswith("auto-"):
+        return True
+    head = rest.split("-", 1)[0]
+    return len(head) == 8 and all(c in "0123456789abcdef"
+                                  for c in head)
+
+
 async def _delete_rule(client: discord.Client, guild_id: int,
-                       rule_id: int, log) -> None:
+                       rule_id: int, log, *, verify: bool = True) -> None:
+    """Delete a rule — with ownership re-verification: fetch the rule
+    first and refuse unless the name carries our probe prefix."""
+    if verify:
+        try:
+            rule = await client.http.request(
+                _route("GET",
+                       "/guilds/{guild_id}/automod/rules/{rule_id}",
+                       guild_id=guild_id, rule_id=rule_id))
+        except discord.HTTPException as e:
+            log(f"rule {rule_id} verify failed: {e.status} — skipped")
+            return
+        if not _is_probe_rule_name(rule.get("name", "")):
+            log(f"rule {rule_id} name {rule.get('name')!r} is not a "
+                "probe rule — REFUSING to delete")
+            return
     try:
         await client.http.request(
             _route("DELETE",
@@ -262,15 +324,55 @@ async def _delete_rule(client: discord.Client, guild_id: int,
 
 async def _sweep_orphans(client: discord.Client, guild_id: int,
                          log) -> int:
-    """Delete leftover ``qt2probe-*`` rules from crashed runs."""
+    """Delete ORPHANED probe rules only: valid probe name AND older
+    than ORPHAN_MIN_AGE_SECONDS (snowflake timestamp). Younger rules
+    may belong to a concurrent runner — never touched. Rules recorded
+    in the state file are always ours and deleted regardless of age.
+    """
+    state_ids = set()
+    st = _read_state()
+    if st and not st.get("corrupt"):
+        state_ids = {int(x) for x in st.get("rule_ids") or []}
     removed = 0
     for r in await _list_rules(client, guild_id):
-        if str(r.get("name", "")).startswith(RULE_PREFIX):
-            await _delete_rule(client, guild_id, int(r["id"]), log)
+        rid = int(r.get("id", 0) or 0)
+        name = str(r.get("name", ""))
+        if rid in state_ids or (
+                _is_probe_rule_name(name)
+                and _snowflake_age_seconds(rid) > ORPHAN_MIN_AGE_SECONDS):
+            await _delete_rule(client, guild_id, rid, log)
             removed += 1
     if removed:
         log(f"swept {removed} orphaned probe rule(s)")
     return removed
+
+
+# ------------------------------------------------------------- run lock
+
+def _acquire_lock(run_id: str) -> None:
+    """Single-runner lock. Fresh lock -> another runner is active."""
+    p = Path(LOCK_FILE)
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            age = time.time() - float(data.get("ts_epoch", 0))
+            if age < LOCK_STALE_SECONDS:
+                raise ProbeAbort(
+                    f"another probe runner appears active "
+                    f"(run {data.get('run_id')}, pid "
+                    f"{data.get('pid')}, age {int(age)}s) — refusing "
+                    "to start; delete the lock only if it is stale")
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            pass  # corrupt lock -> treat as stale
+    p.write_text(json.dumps({
+        "run_id": run_id, "pid": os.getpid(),
+        "ts_epoch": time.time(),
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }), encoding="utf-8")
+
+
+def _release_lock() -> None:
+    Path(LOCK_FILE).unlink(missing_ok=True)
 
 
 def _chunk_patterns(patterns: list[str]) -> list[list[str]]:
@@ -316,30 +418,59 @@ async def _create_rule(client: discord.Client, guild_id: int,
     return int(rule.id)
 
 
-async def _setup_rules(client: discord.Client, guild_id: int,
-                       channel_id: int, plan: dict, log) -> list[int]:
-    """Full safe setup: permission+isolation checks, orphan sweep,
-    budget check, rule creation with partial-failure cleanup."""
+async def _preflight(client: discord.Client, guild_id: int,
+                     channel_id: int, log) -> list[int]:
+    """Verify target channel, bot permissions and channel isolation
+    over REST. Returns the exempt-id list. Fail-closed."""
     await _probe_channel(client, guild_id, channel_id)
     perms = await _bot_permissions(client, guild_id)
     _require_perm(perms, 0x20, "MANAGE_GUILD")
     exempt = await _exempt_ids(client, guild_id, channel_id)
-    log(f"isolation proven: {len(exempt)} exempt surfaces "
-        f"(<= {len(exempt)})")
-
+    log(f"isolation proven: {len(exempt)} exempt surfaces")
     await _sweep_orphans(client, guild_id, log)
+    return exempt
 
-    # budget: existing rules + needed <= soft limit
-    existing = await _list_rules(client, guild_id)
+
+async def _bot_identity(client: discord.Client) -> dict:
+    """Verify the authenticated account is a BOT and record identity —
+    independent of any configurable env vars."""
+    me = await client.http.request(_route("GET", "/users/@me"))
+    if not me.get("bot"):
+        raise ProbeAbort("authenticated account is NOT a bot — "
+                         "probe rules must be managed by the test bot")
+    return {"id": int(me["id"]), "username": me.get("username"),
+            "discriminator": me.get("discriminator")}
+
+
+async def _keyword_rule_count(client: discord.Client,
+                              guild_id: int) -> int:
+    """Existing KEYWORD-trigger rules — disabled included."""
+    rules = await _list_rules(client, guild_id)
+    kw = discord.AutoModRuleTriggerType.keyword.value
+    return sum(1 for r in rules
+               if int(r.get("trigger_type", -1)) == kw)
+
+
+async def _setup_rules(client: discord.Client, guild_id: int,
+                       channel_id: int, plan: dict, log,
+                       exempt: list[int]) -> list[int]:
+    """Budget check + rule creation with partial-failure cleanup.
+    ``exempt`` must come from ``_preflight``."""
+    # budget: KEYWORD rules only — Discord allows 6 per guild and
+    # DISABLED rules still count. Existing counted by trigger_type.
+    kw_existing = await _keyword_rule_count(client, guild_id)
     needed = 0
     for rs in plan.get("rule_sets") or []:
         needed += len(_chunk_patterns(rs.get("patterns") or []))
     if needed == 0:
         raise ProbeAbort("plan has no rule_sets — nothing to probe")
-    if len(existing) + needed > GUILD_RULE_LIMIT:
+    if kw_existing + needed > KEYWORD_RULE_LIMIT:
         raise ProbeAbort(
-            f"rule budget exceeded: existing={len(existing)} "
-            f"needed={needed} limit={GUILD_RULE_LIMIT}")
+            f"keyword rule budget exceeded: existing_keyword="
+            f"{kw_existing} needed={needed} "
+            f"limit={KEYWORD_RULE_LIMIT}")
+    log(f"rule budget ok: {kw_existing} existing keyword rules + "
+        f"{needed} probe rules <= {KEYWORD_RULE_LIMIT}")
 
     run_id = uuid.uuid4().hex[:8]
     created: list[int] = []
@@ -471,18 +602,41 @@ async def _auto_probe(client: discord.Client, guild_id: int,
 # ------------------------------------------------------------- corroborate
 
 async def _corroborate_allowed(client: discord.Client,
-                              channel_id: int, message: str) -> bool | None:
-    """REST check: does the exact message appear in recent channel
-    history? True = observed posted (allowed). False = not seen.
-    None = cannot check (permissions)."""
+                              channel_id: int, message: str,
+                              tester_id: int | None,
+                              since_epoch: float
+                              ) -> dict | None:
+    """REST check in probe-channel history for the EXACT message.
+
+    Returns {"found": bool, "author_id": int|None,
+             "timestamp": str|None, "tester_match": bool|None}
+    or None when history is unreadable (permissions).
+    """
     try:
         msgs = await client.http.request(
             _route("GET", "/channels/{channel_id}/messages",
                    channel_id=channel_id),
-            params={"limit": 10})
+            params={"limit": 25})
     except discord.HTTPException:
         return None
-    return any(m.get("content") == message for m in msgs or [])
+    for m in msgs or []:
+        if m.get("content") != message:
+            continue
+        author = int((m.get("author") or {}).get("id", 0) or 0)
+        ts = m.get("timestamp")
+        tester_match = (author == tester_id) if tester_id else None
+        # recency: message must be from THIS probe session window
+        try:
+            from datetime import datetime
+            mt = datetime.fromisoformat(str(ts)).timestamp()
+            fresh = mt >= since_epoch - 5
+        except (TypeError, ValueError):
+            fresh = None
+        return {"found": True, "author_id": author,
+                "timestamp": ts, "tester_match": tester_match,
+                "fresh": fresh}
+    return {"found": False, "author_id": None,
+            "timestamp": None, "tester_match": None, "fresh": None}
 
 
 # ------------------------------------------------------------------- plan
@@ -712,9 +866,24 @@ def _log_path(args) -> Path:
 
 async def _run_auto_cases(client, guild_id, exempt, plan, log,
                           results_path) -> tuple[int, int]:
-    """Returns (executed, failed)."""
+    """Returns (executed, failed). Each auto case creates at most one
+    transient rule; the keyword budget is re-checked per case."""
     executed = failed = 0
     for case in plan.get("auto_cases") or []:
+        kw = await _keyword_rule_count(client, guild_id)
+        if kw + 1 > KEYWORD_RULE_LIMIT:
+            rec = {"id": case.get("id"), "probe": case.get("probe"),
+                   "action": case.get("action"), "actor": "auto",
+                   "ok": False,
+                   "observed": f"keyword budget full ({kw}) — skipped"}
+            executed += 1
+            failed += 1
+            with results_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(
+                    {**rec, "ts": time.strftime(
+                        "%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+                    ensure_ascii=False) + "\n")
+            continue
         rec = await _auto_probe(client, guild_id, exempt, case, log)
         executed += 1
         if not rec.get("ok"):
@@ -730,12 +899,16 @@ async def _run_auto_cases(client, guild_id, exempt, plan, log,
 
 
 async def _human_cases(client, guild_id, channel_id, plan, log,
-                       results_path) -> dict:
+                       results_path, tester_id, session_start):
     """Interactive guided probes. Returns count summary."""
     counts = {"planned": 0, "executed": 0, "skipped": 0,
-              "failed": 0, "passed": 0}
+              "failed": 0, "passed": 0, "unverified": 0}
     cases = plan.get("cases") or []
     counts["planned"] = len(cases)
+    if tester_id is None:
+        log("WARNING: no tester id (--tester / QT2_PROBE_TESTER_ID) "
+            "— 'allowed' outcomes CANNOT be corroborated and will "
+            "be marked human-reported (run cannot PASS)")
     log(f"\n{len(cases)} human probes. For EACH case type the message "
         "EXACTLY as shown, then report:")
     log("  b = blocked   a = allowed   s = skip   q = quit")
@@ -774,30 +947,53 @@ async def _human_cases(client, guild_id, channel_id, plan, log,
             continue
         actual = "block" if ans == "b" else "allow"
         agree = (actual == c["expect"]) if c["expect"] != "any" else None
+        # Verification levels:
+        #  - allowed outcomes REQUIRE channel-history corroboration
+        #    (exact content + tester author + fresh timestamp);
+        #  - blocked outcomes are inherently human-reported (a blocked
+        #    message leaves no channel trace) — marked as such.
         corr = None
+        verified = None
         if actual == "allow":
-            corr = await _corroborate_allowed(client, channel_id,
-                                              c["message"])
+            corr = await _corroborate_allowed(
+                client, channel_id, c["message"], tester_id,
+                session_start)
+            verified = bool(
+                corr and corr.get("found")
+                and corr.get("tester_match") is True
+                and corr.get("fresh") is True)
+        elif actual == "block":
+            verified = "human_reported"
         counts["executed"] += 1
         if agree is False:
             counts["failed"] += 1
         elif agree is True:
-            counts["passed"] += 1
+            if verified is True:
+                counts["passed"] += 1
+            elif verified == "human_reported":
+                counts["passed"] += 1   # blocked: human report only
+            else:
+                counts["unverified"] += 1
         rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                    time.gmtime()),
                "id": c.get("id"), "probe": c.get("probe"),
                "rule_set": c.get("rule_set"),
                "message": c["message"], "expect": c["expect"],
-               "actual": actual, "agree": agree, "verified": True,
-               "observed_in_channel": corr,
+               "actual": actual, "agree": agree,
+               "verification": ("corroborated" if verified is True
+                                else verified or "none"),
+               "corroboration": corr,
                "alias": c.get("alias"),
                "fingerprint": plan.get("artifact_fingerprint")}
         with results_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         verdict = ("OK " if agree else ("ANY" if agree is None
                                         else "MISMATCH"))
-        print(f"  -> {verdict} (expect {c['expect']}, got {actual}"
-              + (f", observed={corr}" if corr is not None else "") + ")")
+        vtag = {"corroborated": "verified", True: "verified",
+                "human_reported": "human-only"}.get(
+                    verified, "UNVERIFIED")
+        print(f"  -> {verdict} [{vtag}] (expect {c['expect']}, "
+              f"got {actual})")
     return counts
 
 
@@ -806,7 +1002,9 @@ async def _session(args) -> int:
         raise ProbeAbort("run requires --plan")
     plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
     guild_id, channel_id = _check_target(args)
+    tester_id = _tester_id(args)
     results_path = _log_path(args)
+    session_start = time.time()
     state = _read_state()
     if state and not state.get("corrupt"):
         print(f"WARNING: prior probe state found "
@@ -816,47 +1014,61 @@ async def _session(args) -> int:
     def log(msg: str) -> None:
         print(msg, flush=True)
 
+    run_id = uuid.uuid4().hex[:8]
+    _acquire_lock(run_id)          # single-runner guarantee
     client = await _client()
     rule_ids: list[int] = []
     try:
-        # crash recovery: sweep orphans from any previous run
-        await _sweep_orphans(client, guild_id, log)
+        identity = await _bot_identity(client)
+        log(f"bot identity verified: @{identity['username']} "
+            f"({identity['id']})")
+        # crash recovery: state rules + stale orphans only
         if state and not state.get("corrupt"):
             for rid in state.get("rule_ids") or []:
                 await _delete_rule(client, guild_id, int(rid), log)
             _write_state(None)
+        exempt = await _preflight(client, guild_id, channel_id, log)
 
-        rule_ids = await _setup_rules(client, guild_id, channel_id,
-                                      plan, log)
-        # re-derive exempt for auto probes (cheap enough, REST fresh)
-        exempt = await _exempt_ids(client, guild_id, channel_id)
-
+        # AUTO cases run BEFORE persistent rule_sets: each creates at
+        # most one transient rule, and the matrix's 6 persistent sets
+        # would otherwise exhaust the 6-keyword-rule budget.
         auto_exec = auto_fail = 0
         if plan.get("auto_cases"):
             auto_exec, auto_fail = await _run_auto_cases(
                 client, guild_id, exempt, plan, log, results_path)
 
-        counts = await _human_cases(client, guild_id, channel_id,
-                                    plan, log, results_path)
+        if getattr(args, "auto_only", False):
+            counts = {"planned": 0, "executed": 0, "skipped": 0,
+                      "failed": 0, "passed": 0, "unverified": 0}
+        else:
+            rule_ids = await _setup_rules(client, guild_id,
+                                          channel_id, plan, log,
+                                          exempt)
+            counts = await _human_cases(
+                client, guild_id, channel_id, plan, log,
+                results_path, tester_id, session_start)
 
         total_planned = counts["planned"] + auto_exec
         executed = counts["executed"] + auto_exec
         failed = counts["failed"] + auto_fail
         skipped = counts["skipped"]
+        unverified = counts.get("unverified", 0)
         passed = counts["passed"] + (auto_exec - auto_fail)
         print("\n=== RESULT ===")
         print(f"planned={total_planned} executed={executed} "
-              f"passed={passed} failed={failed} skipped={skipped}")
-        # PASS only when EVERYTHING planned was executed and agreed —
-        # skipped/unexecuted cases are NOT verified.
+              f"passed={passed} failed={failed} skipped={skipped} "
+              f"unverified={unverified}")
+        # PASS only when EVERYTHING planned was executed AND verified:
+        # skipped/unexecuted/uncorroborated cases are NOT verified.
         ok = (executed == total_planned and failed == 0
-              and skipped == 0 and executed > 0)
+              and skipped == 0 and unverified == 0 and executed > 0)
         print("VERDICT:", "PASS" if ok else "INCOMPLETE/FAIL")
         return 0 if ok else 2
     finally:
         if rule_ids:
             await _teardown(client, guild_id, rule_ids, log)
         await client.close()
+        _release_lock()
 
 
 def cmd_run(args) -> int:
@@ -938,6 +1150,12 @@ def main() -> int:
         r.add_argument("--guild", required=True)
         r.add_argument("--channel", required=True)
         r.add_argument("--out", default="probes.jsonl")
+        if name == "run":
+            r.add_argument("--auto-only", action="store_true",
+                           help="run only automated API cases")
+            r.add_argument("--tester", default=None,
+                           help="ordinary tester account id "
+                                "(or QT2_PROBE_TESTER_ID)")
         r.set_defaults(fn=fn)
     args = ap.parse_args()
     try:
