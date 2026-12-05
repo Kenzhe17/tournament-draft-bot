@@ -25,6 +25,7 @@ from control_center.routers import (
     games_api,
     ops_api,
     players_api,
+    quiz_library,
     settings_api,
     shop_api,
     system_api,
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_modules.router)
     app.include_router(blackjack_api.router)
     app.include_router(event_content_api.router)
+    app.include_router(quiz_library.router)
 
     missing = config.missing_required()
     if missing:
