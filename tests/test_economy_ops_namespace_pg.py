@@ -166,3 +166,108 @@ async def test_namespace_migration_idempotent(pool):
         tables = await _tables(conn)
         assert "economy_ops_v2" in tables
         assert "economy_ops" not in tables
+
+
+# ------------------------------------------------------------------
+# FINAL-20 D — strict schema classification
+# ------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_partial_candidate_schema_fails_closed(pool):
+    """economy_ops с status но БЕЗ полного candidate-набора
+    (нет payload/actor_id) → partial → fail closed, rename
+    не выполняется."""
+    async with pool.acquire() as conn:
+        await conn.execute("DROP TABLE IF EXISTS economy_ops_v2")
+        await conn.execute("DROP TABLE IF EXISTS economy_ops")
+        await conn.execute("""
+            CREATE TABLE economy_ops (
+                op_id TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                kind TEXT NOT NULL,
+                status TEXT NOT NULL,
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb
+            )""")
+        economy_ledger._ddl_ready_url = None
+        with pytest.raises(Exception):  # noqa: BLE001
+            await economy_ledger.ensure_schema(conn)
+        # Таблица нетронута, v2 не создана внутри failed tx.
+        n = await conn.fetchval(
+            "SELECT count(*) FROM information_schema.tables"
+            " WHERE table_name='economy_ops_v2'")
+        assert n == 0
+
+
+@pytest.mark.asyncio
+async def test_hybrid_schema_fails_closed(pool):
+    """status + fingerprint одновременно → hybrid → fail closed."""
+    async with pool.acquire() as conn:
+        await conn.execute("DROP TABLE IF EXISTS economy_ops_v2")
+        await conn.execute("DROP TABLE IF EXISTS economy_ops")
+        await conn.execute("""
+            CREATE TABLE economy_ops (
+                op_id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                fingerprint JSONB NOT NULL,
+                status TEXT,
+                result JSONB,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+            )""")
+        economy_ledger._ddl_ready_url = None
+        with pytest.raises(Exception):  # noqa: BLE001
+            await economy_ledger.ensure_schema(conn)
+
+
+@pytest.mark.asyncio
+async def test_malformed_v2_fails_closed(pool):
+    """Существующий economy_ops_v2 с чужой схемой → fail closed
+    ДО любой миграции/мутации."""
+    async with pool.acquire() as conn:
+        await conn.execute("DROP TABLE IF EXISTS economy_ops_v2")
+        await conn.execute("DROP TABLE IF EXISTS economy_ops")
+        await conn.execute("""
+            CREATE TABLE economy_ops_v2 (
+                op_id TEXT PRIMARY KEY,
+                weird TEXT
+            )""")
+        economy_ledger._ddl_ready_url = None
+        with pytest.raises(Exception):  # noqa: BLE001
+            await economy_ledger.ensure_schema(conn)
+
+
+@pytest.mark.asyncio
+async def test_v2_non_table_fails_closed(pool):
+    """economy_ops_v2 — view/не-таблица → fail closed."""
+    async with pool.acquire() as conn:
+        await conn.execute("DROP TABLE IF EXISTS economy_ops_v2")
+        await conn.execute("DROP TABLE IF EXISTS economy_ops")
+        await conn.execute("""
+            CREATE TABLE economy_ops_v2_base (
+                op_id TEXT PRIMARY KEY)""")
+        await conn.execute(
+            "CREATE VIEW economy_ops_v2 AS SELECT * FROM"
+            " economy_ops_v2_base")
+        economy_ledger._ddl_ready_url = None
+        with pytest.raises(Exception):  # noqa: BLE001
+            await economy_ledger.ensure_schema(conn)
+        await conn.execute("DROP VIEW IF EXISTS economy_ops_v2")
+        await conn.execute(
+            "DROP TABLE IF EXISTS economy_ops_v2_base")
+
+
+@pytest.mark.asyncio
+async def test_ddl_cache_recovers_after_rollback(pool):
+    """_ddl_ready_url установлен, но tx откатилась (таблиц нет)
+    → fast-path проверяет существование и перепрогоняет DDL."""
+    import storage.db as _db
+    async with pool.acquire() as conn:
+        for t in ("economy_ops_v2", "economy_transactions"):
+            await conn.execute(f"DROP TABLE IF EXISTS {t}")
+        # Имитируем «кэш стоит, таблиц нет».
+        economy_ledger._ddl_ready_url = _db.DATABASE_URL
+        await economy_ledger.ensure_schema(conn)
+        n = await conn.fetchval(
+            "SELECT count(*) FROM information_schema.tables"
+            " WHERE table_name IN ('economy_ops_v2',"
+            " 'economy_transactions')")
+        assert n == 2

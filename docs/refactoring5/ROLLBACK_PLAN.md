@@ -67,3 +67,18 @@
 - P1 change: `operator_clear_intent` pending clears now require
   `quiescence_evidence` — runbooks must supply it.
 - Full matrix: MIGRATION_VERIFICATION_REPORT.md §3.
+
+## FINAL-20 correction — rollback accuracy
+
+- Production-schema pre-write rollback ≠ legacy-candidate-schema
+  pre-write rollback. After `economy_ops`→`economy_ops_v2`
+  rename, older candidate code would recreate an EMPTY
+  `economy_ops` and lose all existing ops — binary rollback is
+  PROHIBITED in that scenario.
+- Proven rollback: production-shape DB, pre-v2-writes.
+- Prohibited rollback: any DB where `economy_ops_v2` holds
+  non-terminal ops or unresolved publication intents exist
+  without forward-recovery procedure (rename-back precondition:
+  production registry absent).
+- Forward recovery always preferred; see
+  MIGRATION_VERIFICATION_REPORT.md §3.

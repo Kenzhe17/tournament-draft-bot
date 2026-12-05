@@ -353,3 +353,45 @@ Still open (owner/staging):
   combined-deploy supervisor — owner decisions.
 - Historical game-session compensation — classification only.
 - Quiz Time integration — separate checkpoint.
+
+---
+
+## FINAL-20 acceptance corrections (input f275d1c0)
+
+Closed:
+- **A** `shop_purchase_ops_store.set_status` returns True ONLY on
+  committed transition (RETURNING row or strict-PG verified
+  lost-response); guard-reject/missing op → False; PG-down
+  verification no longer trusts JSON fallback. Caller audit:
+  38 call sites ignore the bool (services/shop_purchase_service.py,
+  storage/minigame_store.py, services/nickname_service.py et al.)
+  — guard-reject now surfaces False where callers may proceed;
+  tracked as residual hardening: callers predominantly re-read
+  op state before financial effects, but bool consumption is
+  not yet universal.
+- **B** `commit_card_repair` unknown-outcome reverts in-memory
+  `message_id` — unconfirmed binding cannot satisfy
+  `_reconcile_cas_outcome`; receipt pointer preserved in
+  sent_unknown intent.
+- **C** `operator_clear_intent`: pending requires
+  quiescence_evidence; unknown/sent_unknown additionally
+  require delivery_reconciled_evidence — offline maintenance
+  only, no public force-clear.
+- **D** schema classification validates FULL column signature
+  (partial/hybrid/malformed → fail closed), validates existing
+  `economy_ops_v2`, `ALTER … IF EXISTS` for concurrent init,
+  DDL cache re-verifies table existence after rollback.
+- **E** `_complete_item_leg`: reservation identity
+  (guild/victim/item) verified before mutation; released/
+  foreign/unknown reservations → review, no removal, no escrow;
+  final `done` UPDATE confirmed by RETURNING + actual-state
+  re-read.
+- **F** MIGRATION_VERIFICATION_REPORT/ROLLBACK_PLAN corrected —
+  production vs legacy-candidate rollback distinguished;
+  binary rollback prohibited with unsettled v2 ops.
+- **G** migration gate contract documented: gate covers
+  one-time migration OPERATIONS only, not ensure_schema DDL.
+
+Evidence: +14 tests (namespace 10 total, financial_f 14 total,
+wave3 19, panel_publish updated). Full suite + CI on final SHA
+recorded below.

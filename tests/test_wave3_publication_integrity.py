@@ -509,3 +509,36 @@ def test_stale_save_after_unknown_keeps_uncertain_state(
     rep = store2.get_card_repair(1, 2)
     assert rep is not None and rep["state"] == "sent_unknown"
     assert rep["known_message_id"] == 555
+
+
+def test_commit_unknown_memory_binding_not_authority(
+        tmp_path, monkeypatch):
+    """FINAL-20 B: ambiguous commit — memory НЕ хранит
+    new_message_id как binding. _tstore.get() возвращает
+    старый message_id → _reconcile_cas_outcome не может
+    ответить committed по unconfirmed значению."""
+    store, t = _make_store(tmp_path, monkeypatch)
+    tok = store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig")
+
+    def dead_persist(tournament):
+        raise OSError("write failed")
+
+    def no_load(*a, **k):
+        raise OSError("reread down")
+
+    monkeypatch.setattr(store, "_persist_repair_target", dead_persist)
+    monkeypatch.setattr(store, "load", no_load)
+    assert store.commit_card_repair(1, 2, tok, 555) is False
+
+    fresh = store.get(1, 2)
+    # In-memory binding откачен — 555 живёт только в receipt
+    # pointer intent'а, не как authoritative message_id.
+    assert int(fresh.message_id) == 100
+    rep = store.get_card_repair(1, 2)
+    assert rep["state"] == "sent_unknown"
+    assert rep["known_message_id"] == 555
+    # «Reconciliation» на уровне store: bound(100) !=
+    # candidate(555) — committed по памяти невозможен.
+    bound = int(getattr(fresh, "message_id", 0) or 0)
+    assert bound != 555

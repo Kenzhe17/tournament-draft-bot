@@ -55,12 +55,22 @@ CREATE TABLE IF NOT EXISTS economy_ops_v2 (
 # - v2 уже существует И economy_ops всё ещё candidate-shaped →
 #   конфликт namespace, fail closed;
 # - неизвестная схема → fail closed (unknown ≠ empty).
+# SESSION 20C/FINAL-20 D: строгая классификация схемы.
+# Кандидатная сигнатура — ПОЛНЫЙ набор колонок state machine
+# (partial/hybrid → unknown → fail closed). Production registry
+# определяется по fingerprint-колонке при отсутствии status.
+# Существующий economy_ops_v2 валидируется тем же набором.
+# rename использует IF EXISTS — конкурентный init сериализуется
+# блокировкой отношения, второй участник no-op'ит.
 OPS_NAMESPACE_MIGRATION_DDL = """
 DO $$
 DECLARE
     rel_kind "char";
-    has_status boolean;
-    has_fingerprint boolean;
+    cols text[];
+    v2_cols text[];
+    v2_rel "char";
+    is_candidate boolean;
+    is_production boolean;
     v2_exists boolean;
 BEGIN
     SELECT c.relkind INTO rel_kind
@@ -68,41 +78,66 @@ BEGIN
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relname = 'economy_ops'
       AND n.nspname = current_schema();
+    SELECT array_agg(column_name ORDER BY column_name)
+    INTO cols
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'economy_ops';
+    is_candidate := cols IS NOT NULL
+        AND cols = string_to_array(
+            'actor_id,created_at,guild_id,kind,op_id,payload,'
+            'result,settled_at,status', ',');
+    is_production := cols IS NOT NULL
+        AND 'fingerprint' = ANY(cols)
+        AND NOT ('status' = ANY(cols));
+    SELECT c.relkind INTO v2_rel
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = 'economy_ops_v2'
+      AND n.nspname = current_schema();
+    SELECT array_agg(column_name ORDER BY column_name)
+    INTO v2_cols
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'economy_ops_v2';
+    v2_exists := v2_rel IS NOT NULL;
+    IF v2_exists THEN
+        IF v2_rel NOT IN ('r', 'p') THEN
+            RAISE EXCEPTION
+                'economy_ops_v2 exists but is not a table '
+                '(relkind=%) — fail closed', v2_rel;
+        END IF;
+        IF v2_cols IS DISTINCT FROM string_to_array(
+                'actor_id,created_at,guild_id,kind,op_id,payload,'
+                'result,settled_at,status', ',') THEN
+            RAISE EXCEPTION
+                'economy_ops_v2 has unexpected schema % — '
+                'fail closed', v2_cols;
+        END IF;
+    END IF;
     IF rel_kind IS NULL THEN
-        RETURN;  -- таблицы нет — создадим v2 ниже
+        RETURN;  -- economy_ops нет — v2 создаётся ниже
     END IF;
     IF rel_kind NOT IN ('r', 'p') THEN
         RAISE EXCEPTION
             'economy_ops exists but is not a table (relkind=%) — '
             'fail closed', rel_kind;
     END IF;
-    SELECT
-        EXISTS (SELECT 1 FROM information_schema.columns
-                WHERE table_schema = current_schema()
-                  AND table_name = 'economy_ops'
-                  AND column_name = 'status'),
-        EXISTS (SELECT 1 FROM information_schema.columns
-                WHERE table_schema = current_schema()
-                  AND table_name = 'economy_ops'
-                  AND column_name = 'fingerprint')
-    INTO has_status, has_fingerprint;
-    SELECT to_regclass('economy_ops_v2') IS NOT NULL
-    INTO v2_exists;
-    IF has_status AND NOT has_fingerprint THEN
+    IF is_candidate THEN
         IF v2_exists THEN
             RAISE EXCEPTION
                 'economy_ops (candidate schema) and economy_ops_v2 '
                 'both exist — namespace conflict, fail closed';
         END IF;
-        ALTER TABLE economy_ops RENAME TO economy_ops_v2;
-    ELSIF has_fingerprint THEN
+        ALTER TABLE IF EXISTS economy_ops
+            RENAME TO economy_ops_v2;
+    ELSIF is_production THEN
         -- production idempotency registry — сохранить нетронутым
         NULL;
     ELSE
         RAISE EXCEPTION
-            'economy_ops has unknown schema (status=%, '
-            'fingerprint=%) — fail closed',
-            has_status, has_fingerprint;
+            'economy_ops has unknown/partial/hybrid schema % — '
+            'fail closed', cols;
     END IF;
 END $$;
 """
@@ -227,7 +262,15 @@ async def ensure_schema(conn) -> None:
     from storage.db import DATABASE_URL
     url = DATABASE_URL or ""
     if url and _ddl_ready_url == url:
-        return
+        # FINAL-20 D: кэш мог быть установлен внутри транзакции,
+        # которая затем откатилась — таблиц нет, хотя флаг стоит.
+        # Дешёвая проверка существования перед fast-path.
+        ok = await conn.fetchval(
+            "SELECT to_regclass('economy_ops_v2') IS NOT NULL"
+            " AND to_regclass('economy_transactions') IS NOT NULL")
+        if ok:
+            return
+        _ddl_ready_url = None
     await conn.execute(OPS_NAMESPACE_MIGRATION_DDL)
     await conn.execute(OPS_DDL)
     await conn.execute(TX_DDL)

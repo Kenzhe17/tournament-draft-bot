@@ -297,9 +297,18 @@ async def test_operator_clear_intent_releases_review_slot(bindings):
                  "created_at": time.time() - 100,
                  "updated_at": time.time() - 100},
         expected_version=0)
+    # C: unknown-state intent требует delivery-reconcile
+    # evidence — без него denied, intent сохраняется.
     assert await pub.operator_clear_intent(
         guild.id, ch.id, expected_nonce="cafebabe00",
         actor="op1", reason="reviewed", evidence="history checked") \
+        == "denied"
+    assert pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id) is not None
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="cafebabe00",
+        actor="op1", reason="reviewed", evidence="history checked",
+        delivery_reconciled_evidence="scan: no live dup msg") \
         == "cleared"
     assert pp.find_intent(
         await bindings.get(guild.id, "test_kind"), ch.id) is None
@@ -355,7 +364,8 @@ async def test_operator_clear_intent_state_version_fencing(
     # Корректная связка version+state → cleared.
     assert await pub.operator_clear_intent(
         guild.id, ch.id, expected_nonce="n0nce0001",
-        expected_version=version, expected_state="unknown") \
+        expected_version=version, expected_state="unknown",
+        delivery_reconciled_evidence="scan clean") \
         == "cleared"
 
 

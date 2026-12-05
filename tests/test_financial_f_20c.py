@@ -323,3 +323,179 @@ async def test_set_status_json_mode_still_works(pg_pool):
         store._use_db = prev_use_db
         store._json_ops = prev_json
         store._save_json = prev_save
+
+
+# ---------------------------------------------------------------------------
+# FINAL-20 A — set_status truthfulness
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_set_status_rejected_transition_returns_false(pg_pool):
+    """UPDATE RETURNING пуст (terminal guard) → False, НЕ True.
+    done→charged отклонён; статус остаётся done."""
+    store = purchase_ops_store
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            """CREATE TABLE IF NOT EXISTS shop_operations (
+                op_id TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                kind TEXT NOT NULL,
+                item_id TEXT,
+                price INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'reserved',
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                result JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+        await conn.execute(
+            "INSERT INTO shop_operations (op_id, guild_id,"
+            " user_id, kind, status) VALUES ('a1',$1,$2,'sell',"
+            " 'done')", G, A)
+    store._ddl_done = False
+    ok = await store.set_status("a1", "charged")
+    assert ok is False
+    async with pg_pool.acquire() as conn:
+        st = await conn.fetchval(
+            "SELECT status FROM shop_operations WHERE op_id='a1'")
+    assert st == "done"
+
+
+@pytest.mark.asyncio
+async def test_set_status_missing_op_returns_false(pg_pool):
+    store = purchase_ops_store
+    store._ddl_done = False
+    ok = await store.set_status("nonexistent", "done")
+    assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_set_status_pg_down_ignores_stale_json(pg_pool,
+                                                     monkeypatch):
+    """PG недоступен + JSON-копия «подтверждает» целевой статус →
+    всё равно False: JSON не является authority для PG-операций."""
+    store = purchase_ops_store
+    prev_use_db = store._use_db
+    prev_json = dict(store._json_ops)
+    store._use_db = True
+    store._json_ops = {
+        "a2": {"op_id": "a2", "status": "charged",
+               "payload": {"k": "v"}},
+    }
+    store._save_json = lambda: None  # type: ignore[assignment]
+    try:
+        async def _boom():
+            raise RuntimeError("PG down")
+        monkeypatch.setattr(store, "_pool", _boom)
+        ok = await store.set_status("a2", "charged",
+                                    payload={"k": "v"})
+        assert ok is False
+    finally:
+        store._use_db = prev_use_db
+        store._json_ops = prev_json
+
+
+@pytest.mark.asyncio
+async def test_set_status_lost_response_verified_committed(
+        pg_pool, monkeypatch):
+    """UPDATE закоммитился, ответ потерян → строгий PG re-read
+    подтверждает → True (не ложный отказ, не JSON)."""
+    store = purchase_ops_store
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            """CREATE TABLE IF NOT EXISTS shop_operations (
+                op_id TEXT PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                user_id BIGINT NOT NULL,
+                kind TEXT NOT NULL,
+                item_id TEXT,
+                price INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'reserved',
+                payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+                result JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT now())""")
+        await conn.execute(
+            "INSERT INTO shop_operations (op_id, guild_id,"
+            " user_id, kind, status) VALUES ('a3',$1,$2,'sell',"
+            " 'reserved')", G, A)
+    store._ddl_done = False
+
+    real_pool = await store._pool()
+
+    class _FlakyConn:
+        def __init__(self, c):
+            self._c = c
+
+        async def fetchrow(self, q, *a):
+            r = await self._c.fetchrow(q, *a)
+            if "UPDATE shop_operations" in q:
+                raise OSError("lost response after commit")
+            return r
+
+        def __getattr__(self, n):
+            return getattr(self._c, n)
+
+    class _FlakyAcquire:
+        def __init__(self, cm):
+            self._cm = cm
+
+        async def __aenter__(self):
+            return _FlakyConn(await self._cm.__aenter__())
+
+        async def __aexit__(self, *a):
+            return await self._cm.__aexit__(*a)
+
+    class _FlakyPool:
+        def acquire(self):
+            return _FlakyAcquire(real_pool.acquire())
+
+    async def _flaky_pool():
+        return _FlakyPool()
+
+    monkeypatch.setattr(store, "_pool", _flaky_pool)
+    ok = await store.set_status("a3", "charged")
+    assert ok is True
+    async with pg_pool.acquire() as conn:
+        st = await conn.fetchval(
+            "SELECT status FROM shop_operations WHERE op_id='a3'")
+    assert st == "charged"
+
+
+# ---------------------------------------------------------------------------
+# FINAL-20 E — foreign/identity reservation cannot authorize leg
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_item_leg_foreign_reservation_not_actionable(pg_pool):
+    """Reservation с ЧУЖИМ guild/user — released/foreign не
+    авторизует удаление и escrow: op → item_review."""
+    from models.shop_item import PlayerCosmetic
+    from services.robbery import recover_pending_robberies
+    from storage.shop_store import inventory_store
+
+    inventory_store.add_cosmetic(
+        PlayerCosmetic(guild_id=G, user_id=B, item_id="fgn_icon"))
+    op_id = await _mk_item_pending_op(pg_pool, item_id="fgn_icon")
+
+    # Подменяем резерв: чужой user_id (foreign identity).
+    async with pg_pool.acquire() as conn:
+        await conn.execute(
+            "UPDATE item_reservations SET user_id=$1 "
+            "WHERE op_id=$2", 999999, f"{op_id}:item")
+
+    await recover_pending_robberies()
+
+    async with pg_pool.acquire() as conn:
+        op = await conn.fetchrow(
+            "SELECT status, result FROM economy_ops_v2"
+            " WHERE op_id=$1", op_id)
+        result = op["result"]
+        if isinstance(result, str):
+            import json as _j
+            result = _j.loads(result)
+        assert op["status"] == "item_pending"
+        assert (result or {}).get("item_review") is True
+    # Предмет НЕ изъят — foreign reserve не авторизует мутацию.
+    assert any(c.item_id == "fgn_icon"
+               for c in inventory_store.get_player_inventory(G, B))

@@ -382,6 +382,7 @@ class PanelPublisher:
             reason: str = "",
             evidence: str = "",
             quiescence_evidence: str = "",
+            delivery_reconciled_evidence: str = "",
     ) -> str:
         """Авторизованная операторская сверка intent-слота.
 
@@ -394,11 +395,18 @@ class PanelPublisher:
 
         Запрещено:
         - clearing активного publisher'а: state="pending"
-          требует ``quiescence_evidence`` — ПОЗИТИВНОЕ
-          доказательство quiescence (напр. «процесс перезапущен
-          в T, publisher-задач нет», «send-ответ получен и
-          обработан»). Одного возраста intent'а НЕДОСТАТОЧНО:
-          timeout-only force-clear запрещён (P1);
+          требует ``quiescence_evidence`` — аттестацию
+          quiescence (процесс перезапущен / publisher-задач нет /
+          send-ack получен). Процедура — ТОЛЬКО offline
+          maintenance: строка-доказательство фиксируется в
+          аудите, публичного force-clear entrypoint нет (C);
+        - clearing state="unknown": исход send НЕИЗВЕСТЕН —
+          intent несёт reconcile-evidence. Автоматически
+          «safe to clear» не считается: требуется
+          ``delivery_reconciled_evidence`` — результат
+          verified delivery reconciliation (история канала
+          проверена, живых дублей нет). Без него — denied,
+          intent сохраняется в review (C);
         - retry против ДРУГОГО intent'а: каждый CAS- конфликт
           приводит к re-read и повторной проверке nonce/state —
           чужой intent никогда не снимается;
@@ -447,6 +455,13 @@ class PanelPublisher:
             if actual_state == "pending" and not quiescence_evidence:
                 outcome = "denied"
                 break
+            # C: unknown/sent_unknown — НЕ автоматически safe.
+            # Неизвестная доставка требует verified delivery
+            # reconciliation до снятия intent'а.
+            if (actual_state in ("unknown", "sent_unknown")
+                    and not delivery_reconciled_evidence):
+                outcome = "denied"
+                break
             try:
                 await ui_bindings_store.remove(
                     gid, self.kind, ch_id, 0,
@@ -466,9 +481,10 @@ class PanelPublisher:
         logger.warning(
             "panel_publish operator_clear kind=%s guild=%s "
             "channel=%s actor=%r reason=%r evidence=%r "
-            "quiescence=%r outcome=%s",
+            "quiescence=%r delivery_reconciled=%r outcome=%s",
             self.kind, gid, ch_id, actor, reason, evidence,
-            quiescence_evidence[:120], outcome)
+            quiescence_evidence[:120],
+            delivery_reconciled_evidence[:120], outcome)
         return outcome
 
     async def _upsert_intent_slot(

@@ -279,27 +279,42 @@ class ShopPurchaseOpsStore:
                             op_id, status, list(TERMINAL_STATUSES),
                         )
                     if row is None:
+                        # A: UPDATE ... RETURNING empty - transition
+                        # NOT committed (guard rejected or op
+                        # missing). True here would be false
+                        # confirmation.
                         cur = await conn.fetchval(
                             "SELECT status FROM shop_operations "
                             "WHERE op_id=$1", op_id)
                         logger.warning(
-                            "shop ops set_status blocked by "
-                            "terminal guard: op=%s %s -> %s",
-                            op_id, cur, status)
+                            "shop ops set_status rejected: op=%s "
+                            "%s -> %s", op_id, cur, status)
+                        return False
                     return True
             except Exception:
                 logger.exception("shop ops set_status: PG failed")
                 # Неоднозначный исход PG-записи — проверяем
                 # фактическое состояние вместо слепого фолбэка.
                 try:
-                    op = await self.get(op_id)
+                    pool = await self._pool()
+                    async with pool.acquire() as conn:
+                        row = await conn.fetchrow(
+                            "SELECT status, payload FROM "
+                            "shop_operations WHERE op_id=$1",
+                            op_id,
+                        )
                 except Exception:
                     return False
-                if op is None or op.get("status") != status:
+                if row is None or row["status"] != status:
                     return False
                 if payload:
-                    cur = op.get("payload") or {}
-                    if not all(cur.get(k) == v
+                    cur = row["payload"]
+                    if isinstance(cur, str):
+                        try:
+                            cur = json.loads(cur)
+                        except json.JSONDecodeError:
+                            return False
+                    if not all((cur or {}).get(k) == v
                                for k, v in payload.items()):
                         return False
                 return True

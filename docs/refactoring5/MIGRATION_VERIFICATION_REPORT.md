@@ -45,8 +45,8 @@ isolated-staging task (gate F).
 
 | Case | Verdict |
 |---|---|
-| Rollback before any v2 writes | SAFE — v2 tables may exist unused; old code ignores them; legacy `economy_ops` untouched in production-shape DBs |
-| Rollback after candidate startup, no financial writes | SAFE — same as above |
+| Rollback before any v2 writes — PRODUCTION-shape DB | PROVEN SAFE — production `economy_ops` registry untouched; old production code unaffected |
+| Rollback before any v2 writes — LEGACY CANDIDATE-shape DB | SAFE only if rename never ran; once `ensure_schema` renamed candidate `economy_ops`→`economy_ops_v2`, older candidate code recreates an EMPTY `economy_ops` and loses sight of existing ops — NOT a plain restart |
 | Rollback with pending `economy_ops_v2` ops | **PROHIBITED (binary)** — old code cannot see v2 ops; forward-recovery required |
 | Rollback with pending publication intents | JSON bindings/intents are version-tolerant; P3 uncertain states persist as `sent_unknown` — reconcile-able by old reconcile? Old code lacks `verify_known_receipt` → receipt path reverts to existence-check (weaker but not corrupting). Recommend forward-fix, not rollback |
 | Failed/interrupted migration | SAFE — all DDL inside `ensure_schema` transaction or `IF NOT EXISTS` idempotent; rename is atomic |
@@ -54,16 +54,22 @@ isolated-staging task (gate F).
 
 **Forward-recovery procedure** (instead of binary rollback):
 1. Stop candidate; keep DB.
-2. If production `economy_ops` registry must be preserved AND
-   candidate ops exist in `economy_ops_v2`: they are disjoint —
-   old production code reads only `economy_ops`; candidate ops
-   remain dormant evidence. No data movement needed.
-3. If returning to previous CANDIDATE code (pre-v2): rename
-   `economy_ops_v2` → `economy_ops` ONLY when production
-   registry is absent; otherwise leave v2 dormant and accept
-   that old candidate code cannot see those ops (they stay
-   pending/review — manual reconciliation).
-4. Never DROP `economy_ops_v2` while it holds unsettled ops.
+2. PRODUCTION-shape DB: production `economy_ops` registry is
+   disjoint from `economy_ops_v2` — production code unaffected;
+   candidate ops in v2 remain dormant evidence. PROVEN.
+3. LEGACY CANDIDATE-shape DB after rename: older candidate code
+   expects `economy_ops` — it would CREATE a fresh empty table
+   and orphan all v2 ops. PROHIBITED as plain binary rollback.
+   Forward recovery: rename `economy_ops_v2` back to
+   `economy_ops` (only when production registry absent) BEFORE
+   restarting old code, or keep new code and reconcile pending
+   ops forward.
+4. Unresolved publication intents (`sent_unknown`, JSON
+   card_repair, ui_bindings pending): binary rollback does not
+   erase them but older code lacks `verify_known_receipt` /
+   quiescence-evidence contract — treat as review state, do not
+   auto-clear. Forward-fix preferred.
+5. Never DROP `economy_ops_v2` while it holds unsettled ops.
 
 Direct binary rollback is prohibited once `economy_ops_v2`
 contains non-terminal ops.
@@ -76,3 +82,18 @@ contains non-terminal ops.
   untouched by this migration (no DDL changes in 20C); covered
   by existing suites.
 - Blackjack/legacy session records — untouched; suites green.
+
+## FINAL-20 G — migration gate contract (verified)
+
+`migration.operations_enabled` (settings flag / env
+`MIGRATION_OPERATIONS_ENABLED`) gates ONLY one-time migration
+OPERATIONS: `drain_blocked_minigame_sessions`,
+`_recover_removed_op`, settlement of `shop_operations.kind =
+'minigame_refund'` (services/migration_gate.py). It does NOT gate
+schema DDL: `economy_ledger.ensure_schema`,
+`shop_purchase_ops_store._ensure_ddl`, `bet_ops` DDL and all other
+`CREATE TABLE IF NOT EXISTS` run automatically at startup/first
+use regardless of the flag. The gate prevents compensation/
+settlement operations, not additive idempotent schema creation.
+Any doc claiming the gate blocks ALL schema alteration is
+incorrect — corrected here.

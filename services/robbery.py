@@ -786,6 +786,7 @@ class RobberyEngine:
         # приобретённый предмет).
         iid: str | None = None
         res_status: str | None = None
+        res_identity_ok = False
         try:
             async with pool.acquire() as conn:
                 res = await itemres.get(conn, item_op_id)
@@ -793,13 +794,23 @@ class RobberyEngine:
                 res_status = res.get("status")
                 cosmetic = (res.get("payload") or {}).get("cosmetic") or {}
                 iid = cosmetic.get("iid") or None
+                # E: резерв обязан принадлежать ИМЕННО этой
+                # операции — guild/victim/item совпадают. Чужой
+                # или подменённый резерв не авторизует ни
+                # удаление, ни выплату.
+                res_identity_ok = (
+                    int(res.get("guild_id") or 0) == int(guild_id)
+                    and int(res.get("user_id") or 0)
+                    == int(victim_id)
+                    and str(res.get("item_id") or "")
+                    == str(item_id))
         except Exception:
             logger.exception(
                 "robbery item-leg: reservation read failed op=%s",
                 session.session_id)
             res_status = None
 
-        if res_status == "committed":
+        if res_status == "committed" and res_identity_ok:
             # Item-leg уже подтверждён — осталось только закрыть op,
             # если он ещё item_pending (идемпотентно).
             patch = {"item_removed": True}
@@ -811,7 +822,7 @@ class RobberyEngine:
                 "guild=%s victim=%s op=%s", item_id, guild_id,
                 victim_id, session.session_id)
             return
-        else:
+        elif res_status == "reserved" and res_identity_ok:
             # --- Inventory mutation по доказанной паре (item_id,iid).
             # Corrupt-инвентарь ≠ «пустой»: состояние неизвестно →
             # review, никаких выводов «предмета нет».
@@ -913,6 +924,36 @@ class RobberyEngine:
                     item_id, guild_id, victim_id,
                     session.session_id, iid, write_state)
                 return
+        else:
+            # E: released / foreign / unknown / отсутствующий
+            # резерв НЕ авторизует ни изъятие, ни escrow-выплату.
+            # Фиксируем review в op result — op остаётся
+            # item_pending для manual review.
+            logger.error(
+                "robbery item %s reservation not actionable "
+                "(status=%s identity_ok=%s) guild=%s op=%s — "
+                "review, no mutation, no escrow",
+                item_id, res_status, res_identity_ok, guild_id,
+                session.session_id)
+            patch = {"item_removed": False, "item_review": True}
+            try:
+                async with pool.acquire() as conn:
+                    async with conn.transaction():
+                        await conn.execute(
+                            """
+                            UPDATE economy_ops_v2
+                            SET result = result || $2::jsonb
+                            WHERE op_id = $1
+                              AND status = 'item_pending'
+                            """,
+                            session.session_id,
+                            json.dumps(patch, ensure_ascii=False))
+            except Exception:
+                logger.exception(
+                    "robbery item-leg: review patch failed op=%s",
+                    session.session_id)
+            result.update(patch)
+            return
 
         # Item-leg подтверждён (reservation committed) —
         # escrowed item_reward теперь можно выплатить.
@@ -932,15 +973,34 @@ class RobberyEngine:
                        "item_reward": result.get("item_reward")}
         async with pool.acquire() as conn:
             async with conn.transaction():
-                await conn.execute(
+                # E: терминальный переход подтверждается
+                # affected-row'ом — UPDATE только из item_pending.
+                # 0 строк → op уже в ином состоянии (done/review/
+                # чужой worker): перечитываем фактический статус,
+                # done НЕ заявляем по памяти.
+                closed = await conn.fetchrow(
                     """
                     UPDATE economy_ops_v2
                     SET status = 'done',
                         result = result || $2::jsonb
                     WHERE op_id = $1 AND status = 'item_pending'
+                    RETURNING op_id
                     """,
                     session.session_id,
                     json.dumps(close_patch, ensure_ascii=False))
+                if closed is None:
+                    actual = await conn.fetchval(
+                        "SELECT status FROM economy_ops_v2 "
+                        "WHERE op_id = $1", session.session_id)
+                    logger.warning(
+                        "robbery item-leg close rejected: op=%s "
+                        "actual=%s — not reporting done",
+                        session.session_id, actual)
+                    if actual == "done":
+                        # Идемпотентный повтор: op уже done —
+                        # patch для UI консистентен.
+                        result.update(close_patch)
+                    return
         result.update(close_patch)
 
     async def _settle_item_reward(

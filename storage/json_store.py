@@ -1206,6 +1206,15 @@ class JsonStore:
                     guild_id, channel_id)
                 with self._save_lock:
                     if self._tournaments.get(key) is stored:
+                        # B: in-memory new_message_id НЕ является
+                        # durable authority — unknown commit не
+                        # доказывает binding. Откатываем memory
+                        # binding к prev_mid: _tstore.get() не
+                        # должен отвечать «committed» по
+                        # unconfirmed значению. Intent хранит
+                        # known_message_id receipt — reconcile
+                        # доведёт состояние до доказанного исхода.
+                        stored.message_id = prev_mid
                         uncertain = dict(prev_rep or {})
                         uncertain["state"] = "sent_unknown"
                         uncertain["known_message_id"] = int(
