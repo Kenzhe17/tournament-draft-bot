@@ -15,8 +15,13 @@ CHANNEL_ID = 1578759950673518732
 
 async def main() -> int:
     guide_path, batch_n = sys.argv[1], int(sys.argv[2])
+    exclude = sys.argv[3] if len(sys.argv) > 3 else ""
     guide = json.load(open(guide_path, encoding="utf-8"))
     batch = next(b for b in guide["batches"] if b["batch"] == batch_n)
+    if exclude:
+        batch = dict(batch)
+        batch["cases"] = [c for c in batch["cases"]
+                          if not c["id"].startswith(exclude)]
     total = guide.get("total_human", "?")
     lines = [
         f"**QT2 probe — batch {batch_n}** "
