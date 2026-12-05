@@ -2516,6 +2516,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     if not isinstance(member, discord.Member):
                         return
                     if not qm_automod.is_admin_or_guild_manager(member):
+                        # Diagnostic shadow matcher: сообщение дошло —
+                        # AutoMod его НЕ заблокировал. Если это верный
+                        # ответ открытого вопроса — coverage miss.
+                        v2.shadow_check_answer(
+                            message.guild.id, member.id, message)
                         return
                     v2.submit_answer(
                         message.guild.id, member.id, message.content,
@@ -2791,6 +2796,24 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 cfg = {}
         return str((cfg or {}).get("engine") or "")
 
+    async def _v2_session_ids(self, states: list[dict]) -> set[str]:
+        """session_id'ы V2-сессий среди automod_state строк.
+
+        V1-контур НЕ управляет V2-правилами: V2 хранит свои runtime'ы в
+        ``_v2_host`` (не в ``self.runtimes``), поэтому без этой проверки
+        watchdog считает живые V2-правила сиротами и удаляет их
+        посреди раунда (P0: правильные ответы оставались видимыми и не
+        засчитывались)."""
+        out: set[str] = set()
+        for st in states:
+            sid = str(st.get("session_id") or "")
+            if not sid or sid in out:
+                continue
+            s = await quiz_time_store.get_session(sid)
+            if s is not None and self._session_engine(s) == "quiz_time_v2":
+                out.add(sid)
+        return out
+
     async def _recover_on_start(self) -> None:
         try:
             sessions = await quiz_time_store.list_unfinished_sessions()
@@ -2871,8 +2894,13 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 states = await quiz_time_store.active_automod_states(guild_id)
                 states += await quiz_time_store.creating_automod_states(
                     older_than_seconds=0, guild_id=guild_id)
+                # V2-правилами управляет V2 gate — emergency cleanup
+                # одного контура не должен сносить чужие live-правила.
+                v2_sids = await self._v2_session_ids(states)
                 stats["automod"] = len(states)
                 for st in states:
+                    if str(st.get("session_id") or "") in v2_sids:
+                        continue
                     rid = st.get("rule_id")
                     res = "error"
                     if rid and channel_id:
@@ -2934,10 +2962,17 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                         states = await quiz_time_store.active_automod_states()
                         creating = await quiz_time_store.creating_automod_states(
                             older_than_seconds=0)
+                        # V2-сессии обслуживает собственный gate/watchdog —
+                        # V1 не имеет их runtime'ов и не должен трогать
+                        # их правила/ledger-строки.
+                        v2_sids = await self._v2_session_ids(
+                            states + creating)
                         # Зависшие create-intent'ы: сессия не жива —
                         # помечаем failed (правило при наличии снимет sweep).
                         for st in creating:
                             sid = str(st.get("session_id") or "")
+                            if sid in v2_sids:
+                                continue
                             rt = self.runtimes.get(sid)
                             if rt is not None and rt.state in {
                                     "preparing", "question_open",
@@ -2951,6 +2986,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                     int(st["id"]), status="failed")
                         for st in states:
                             sid = str(st.get("session_id") or "")
+                            if sid in v2_sids:
+                                continue
                             rt = self.runtimes.get(sid)
                             # Правило живой сессии в активной фазе (включая
                             # PREPARING, где rt.current ещё не установлен) —

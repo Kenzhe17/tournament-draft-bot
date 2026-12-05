@@ -409,3 +409,35 @@ async def test_slowmode_zero_and_restore():
     assert ch.slowmode_delay == 0
     ok = await qm_restrictions.restore_slowmode(ch, original)
     assert ok and ch.slowmode_delay == 12
+
+
+@pytest.mark.asyncio
+async def test_v1_contour_never_touches_v2_automod_states(monkeypatch):
+    """P0 regression (session caa66049): V1 watchdog/_emergency_cleanup
+    обязаны пропускать automod_state строки V2-сессий — V2 runtime'ы
+    живут в _v2_host, поэтому без фильтра watchdog удалял живые
+    AutoMod-правила посреди раунда и правильные ответы не скрывались."""
+    import json as _json
+
+    from cogs import quiz_time as qt_mod
+    from cogs.quiz_time import QuizTimeCog
+
+    cog = QuizTimeCog.__new__(QuizTimeCog)
+    sessions = {
+        "v2" + "0" * 29: {"id": "v2" + "0" * 29,
+                          "config": _json.dumps({"engine": "quiz_time_v2"})},
+        "v1" + "0" * 29: {"id": "v1" + "0" * 29, "config": "{}"},
+    }
+
+    async def fake_get_session(sid):
+        return sessions.get(sid)
+
+    monkeypatch.setattr(qt_mod.quiz_time_store, "get_session",
+                        fake_get_session)
+    states = [
+        {"session_id": "v2" + "0" * 29, "rule_id": 1},
+        {"session_id": "v1" + "0" * 29, "rule_id": 2},
+        {"session_id": "gone" + "0" * 27, "rule_id": 3},
+    ]
+    v2s = await cog._v2_session_ids(states)
+    assert v2s == {"v2" + "0" * 29}

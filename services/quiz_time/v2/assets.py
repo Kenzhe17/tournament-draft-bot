@@ -813,6 +813,9 @@ class PreparedAttachment:
     kind: str                       # image | audio | video | text
     duration_ms: int | None = None
     member_keys: tuple[str, ...] = ()
+    # Относительный путь в prepared/-сторе (для manifest persistence);
+    # пусто у prepared-записей, восстановимых только in-memory.
+    storage_path: str = ""
 
     def open_binary(self):
         return open(self.path, "rb")
@@ -2197,6 +2200,123 @@ def composition_key(question_key: str, phase: C.PhaseKind,
     return f"av:{question_key}:{phase.value}:{group}"
 
 
+# Версия политики композиции: cached/protected артефакты чужой версии
+# не переиспользуются молча (owner mandate: versioned composition
+# policy). При смене семантики bump → старые записи игнорируются.
+COMPOSITION_POLICY_VERSION = 2
+_COMP_EXTRA_KEY = "qt2_comp"
+
+
+def composition_manifest_entries(
+    compositions: Mapping[str, PreparedAttachment],
+    composition_groups: Mapping[tuple[str, str, str], str],
+) -> list[dict[str, Any]]:
+    """Сериализуемые asset_manifest-записи для PreparedPackage.
+
+    Композиции durable: файл уже лежит в prepared/-сторе под
+    content-addressed именем (``att.storage_path``), manifest-запись
+    хранит ссылку + member_keys + policy — runtime восстанавливает
+    ``composition_groups``/``compositions`` через
+    ``compositions_from_entries``. Без этого шага композиции
+    терялись после prepare (live E2E: Q11 seq -> два image вместо
+    MP4, Q09 image+audio -> native attachments)."""
+    inv = {ck: (qk, ph, g)
+           for (qk, ph, g), ck in composition_groups.items()}
+    kind_by_att = {"video": C.ItemKind.VIDEO, "audio": C.ItemKind.AUDIO,
+                   "image": C.ItemKind.IMAGE}
+    out: list[dict[str, Any]] = []
+    for ck, att in compositions.items():
+        qk, ph, g = inv.get(ck, ("", "", ""))
+        if not att.storage_path:
+            continue
+        out.append({
+            "key": ck,
+            "kind": kind_by_att.get(att.kind, C.ItemKind.VIDEO).value,
+            "storage_path": "",
+            "prepared_path": att.storage_path,
+            "mime": att.mime or "",
+            "size": int(att.size or 0),
+            "sha256": att.sha256 or "",
+            "status": C.AssetStatus.STORED.value,
+            "extra": {
+                _COMP_EXTRA_KEY: {
+                    "policy": COMPOSITION_POLICY_VERSION,
+                    "question_key": qk, "phase": ph, "group": g,
+                    "member_keys": [str(k) for k in att.member_keys],
+                    "duration_ms": att.duration_ms,
+                },
+                "duration_ms": att.duration_ms or 0,
+            },
+        })
+    return out
+
+
+def compositions_from_entries(
+    store: AssetStore,
+    entries: Iterable[C.AssetManifestEntry | dict[str, Any]],
+) -> tuple[dict[tuple[str, str, str], str],
+           dict[str, PreparedAttachment]]:
+    """Восстановить (composition_groups, compositions) из manifest.
+
+    Читает только записи с ``extra.qt2_comp`` актуальной policy-версии
+    и существующим prepared-файлом; остальное молча пропускается
+    (native fallback — preflight решает судьбу вопроса)."""
+    comp_groups: dict[tuple[str, str, str], str] = {}
+    comps: dict[str, PreparedAttachment] = {}
+    for e in entries:
+        entry = (e if isinstance(e, C.AssetManifestEntry)
+                 else C.AssetManifestEntry.from_dict(e))
+        meta = (entry.extra or {}).get(_COMP_EXTRA_KEY)
+        if not isinstance(meta, dict):
+            continue
+        try:
+            policy = int(meta.get("policy") or 0)
+        except (TypeError, ValueError):
+            continue
+        if policy != COMPOSITION_POLICY_VERSION:
+            continue
+        rel = entry.prepared_path or entry.storage_path
+        path = store.prepared_path(rel) if rel else None
+        if path is None or not path.is_file():
+            continue
+        comps[entry.key] = PreparedAttachment(
+            asset_key=entry.key, path=path,
+            filename=_safe_filename(entry.key, rel),
+            mime=entry.mime or "application/octet-stream",
+            size=entry.size or path.stat().st_size,
+            sha256=entry.sha256 or "",
+            kind=(entry.kind.value
+                  if entry.kind != C.ItemKind.HTML else "text"),
+            duration_ms=(meta.get("duration_ms")
+                         or entry.extra.get("duration_ms")),
+            member_keys=tuple(str(k) for k in
+                              (meta.get("member_keys") or ())),
+            storage_path=rel)
+        qk = str(meta.get("question_key") or "")
+        ph = str(meta.get("phase") or "")
+        g = str(meta.get("group") or "")
+        if qk and ph and g:
+            comp_groups[(qk, ph, g)] = entry.key
+    return comp_groups, comps
+
+
+def _draw_neutral_cover(path: Path) -> None:
+    """Нейтральная обложка audio-only MP4: Soft Dark фон + приглушённая
+    акцентная панель по центру. Без текста/баннеров — исключает утечку
+    ответа через визуал и не требует fontconfig в контейнере."""
+    from PIL import Image, ImageDraw
+    w, h = 640, 360
+    img = Image.new("RGB", (w, h), (30, 32, 36))       # Soft Dark bg
+    d = ImageDraw.Draw(img)
+    # Приглушённая акцентная панель (GAME purple 0x8E6FF0 @ ~20%).
+    pw, ph = 220, 140
+    x0, y0 = (w - pw) // 2, (h - ph) // 2
+    d.rounded_rectangle(
+        [x0, y0, x0 + pw, y0 + ph], radius=18,
+        fill=(56, 52, 72))
+    img.save(path, "PNG")
+
+
 def _safe_filename(asset_key: str, storage_path: str) -> str:
     """Имя для Discord upload: ASCII, уникальное, lowercase ext,
     производное только от хэша asset_key — без исходных имён."""
@@ -2972,6 +3092,30 @@ class AssetPipeline:
                         i for i in items
                         if i.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
                                       C.ItemKind.VIDEO)]
+                    if g.startswith("__au"):
+                        # Одиночное аудио -> MP4 с нейтральной обложкой
+                        # (CV2 mandate: audio-only playable в MediaGallery,
+                        # без внешних audio-attachments над карточкой).
+                        auds = [i for i in media_items
+                                if i.kind == C.ItemKind.AUDIO]
+                        ck = composition_key(q.question_key,
+                                             phase.kind, g)
+                        try:
+                            att = (self._compose_audio_cover(
+                                ck, auds[0], by_key, cancel=cancel)
+                                if len(media_items) == 1 and len(auds) == 1
+                                else None)
+                        except AssetPrepareCancelled:
+                            raise
+                        except AssetPrepareError as e:
+                            logger.info("quiz_v2 au-compose rejected "
+                                        "%s: %s", ck, e.reason)
+                            att = None
+                        if att is not None:
+                            out[ck] = att
+                            groups_map[(q.question_key, phase.kind.value,
+                                        g)] = ck
+                        continue
                     if g.startswith("__seq"):
                         # Последовательные media (single-message):
                         # компонуем в один файл с сохранением порядка
@@ -3084,6 +3228,64 @@ class AssetPipeline:
             sha256=stored["sha256"], kind="video",
             duration_ms=dur or duration_ms,
             member_keys=(img_item.asset_key or "", aud_item.asset_key or ""),
+            storage_path=stored["storage_path"],
+        )
+
+    def _compose_audio_cover(
+        self, comp_key: str,
+        aud_item: C.ContentItem,
+        by_key: Mapping[str, C.AssetManifestEntry],
+        *,
+        cancel,
+    ) -> PreparedAttachment | None:
+        """Одиночное аудио -> компактный MP4 с нейтральной обложкой
+        Soft Dark (owner CV2 mandate: audio-only = MP4 w/ neutral
+        cover, без баннеров/текста/утечки ответа). Длительность =
+        длине аудио, звук не трогаем (аудиодорожка копируется в AAC)."""
+        aud_entry = by_key.get(aud_item.asset_key or "")
+        if (aud_entry is None
+                or aud_entry.status is not C.AssetStatus.STORED):
+            return None
+        aud_path = self.store.prepared_path(
+            aud_entry.prepared_path or aud_entry.storage_path)
+        if aud_path is None:
+            return None
+        aud_info = self.tools.probe(aud_path)
+        if aud_info is None or not aud_info.has_audio:
+            return None
+        duration_ms = aud_info.duration_ms
+        self._check_cancel(cancel)
+        est = min(
+            MAX_PREPARED_FILE_BYTES,
+            aud_path.stat().st_size + 8 * 1024 * 1024)
+        with self.store.reservation(est) as res, \
+                tempfile.TemporaryDirectory(
+                    prefix="qt2-au-", dir=self.store.work_dir) as td:
+            td_path = Path(td)
+            cover = td_path / "cover.png"
+            _draw_neutral_cover(cover)
+            out = td_path / "au.mp4"
+            fs_limit = self._fs_limit(est)
+            self.tools.compose_image_audio_mp4(
+                cover, aud_path, out, fs_limit=fs_limit)
+            self._check_upload_limit(out.stat().st_size, comp_key)
+            stored = self.store.put_prepared(
+                comp_key, out, ext="mp4", mime="video/mp4",
+                size_hint=out.stat().st_size, reservation=res)
+        comp_info = _assert_clean_av(stored["path"], self.tools)
+        if not (comp_info.has_video and comp_info.has_audio):
+            raise AssetPrepareError(
+                "compose_streams_missing", comp_key)
+        dur = _verify_duration(
+            stored["path"], self.tools, duration_ms, kind="video")
+        return PreparedAttachment(
+            asset_key=comp_key, path=stored["path"],
+            filename=_safe_filename(comp_key, "au.mp4"),
+            mime="video/mp4", size=stored["size"],
+            sha256=stored["sha256"], kind="video",
+            duration_ms=dur or duration_ms,
+            member_keys=(aud_item.asset_key or "",),
+            storage_path=stored["storage_path"],
         )
 
     def _compose_sequence(
@@ -3101,6 +3303,17 @@ class AssetPipeline:
         контента — preflight помечает вопрос unsupported_playback).
         """
         kinds = {i.kind for i in items}
+        # Смешанная последовательность image+audio (ровно 1+1) —
+        # семантика «картинка под звук»: компонуем в один MP4,
+        # исходные assets сохраняются (owner CV2 mandate).
+        if kinds == {C.ItemKind.IMAGE, C.ItemKind.AUDIO} \
+                and len(items) == 2:
+            img_item = next(i for i in items
+                            if i.kind == C.ItemKind.IMAGE)
+            aud_item = next(i for i in items
+                            if i.kind == C.ItemKind.AUDIO)
+            return self._compose_group(
+                comp_key, img_item, aud_item, by_key, cancel=cancel)
         if len(kinds) != 1 or len(items) < 2:
             return None
         kind = items[0].kind
@@ -3171,7 +3384,8 @@ class AssetPipeline:
             mime=mime, size=stored["size"],
             sha256=stored["sha256"], kind=out_kind,
             duration_ms=dur,
-            member_keys=member_keys)
+            member_keys=member_keys,
+            storage_path=stored["storage_path"])
 
     @staticmethod
     def _check_cancel(cancel) -> None:
