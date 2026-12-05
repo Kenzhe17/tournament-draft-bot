@@ -189,6 +189,12 @@ receipt 6, P3 3). Skips: pgserver-dependent suites where
 fixture env absent + pre-existing environment gates (unchanged
 set).
 
+CI: run 47506033850 on `8a6f38d9` —
+https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47506033850
+— **4/4 success** (python-and-postgres, panel-build,
+docker-build, docker-smoke). Final docs-only commit `969f6d24`
+re-dispatched for exact-final-SHA verification.
+
 ## 11. Remaining owner decisions / unverified
 
 - Ledger unification direction (production `economy_ledger` vs
