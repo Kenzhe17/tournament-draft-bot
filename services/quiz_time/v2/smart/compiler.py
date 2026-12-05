@@ -397,18 +397,16 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
             wrong_keys.add(wn.key)
         if wn.compact:
             wrong_compact.add(wn.compact)
-    # compact-key dedupe is CLASS-AWARE (P0.1): separator-insensitive
-    # classes only. «4.2»/«42», «-42»/«42», «v1.2»/«v12», «01»/«1»
-    # (identifiers), «C++»/«C» must NEVER merge — their compact forms
-    # collide while semantics differ, and one normalized form is not
-    # necessarily covered by the same Discord regex.
-    _COMPACT_SAFE = {"free_text", "name_multi"}
-    _SEP_RE = re.compile(r"[\s\-]+")
-    # separator-only compact: strips whitespace/hyphens but KEEPS
-    # other punctuation — «C++»->«c++» never equals «C»->«c», while
-    # «санкт-петербург»/«санкт петербург»/«санктпетербург» merge.
-    seen_compact: set[str] = set()
-    l0_texts: list[str] = []
+    # dedupe is EXACT-KEY only (P0.1 + owner ruling): two aliases
+    # sharing nf.key have identical normalized surfaces -> identical
+    # coverage bodies -> dedup is provably safe. Separator-compact
+    # merging is NOT safe: «сорок два» (strict ``сорок\s+два``) and
+    # «сорокдва» (fused flex) normalize differently yet compact-collide,
+    # and compact-equal surfaces do NOT imply identical regex coverage.
+    # Explicit L0 aliases are never dropped; generated candidates that
+    # survive to acceptance get identical-body dedup for free in the
+    # planner's ``placed`` set.
+    _COMPACT_SAFE = {"free_text", "name_multi"}  # wrong-answer guard only
 
     def _prov(layer: str, source: str, rule: str = "",
               approved: str | None = None) -> S.AliasProvenance:
@@ -437,17 +435,10 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
             nf = replace(nf0, surface=t, key=t, compact="")
         else:
             nf = nf0
-        # dedupe: exact key always; compact equality ONLY for
-        # separator-insensitive classes sharing the same punct_class
-        # (amendment F + P0.1). L0 entries were added first, so the
-        # kept surface is always the highest-provenance one.
-        dup = nf.key in seen_keys
-        sep_c = "" if spec.case_sensitive else (
-            _SEP_RE.sub("", nf.surface)
-            if nf.punct_class in _COMPACT_SAFE else "")
-        if not dup and sep_c and sep_c in seen_compact:
-            dup = True
-        if dup:
+        # dedupe: exact normalized key ONLY — identical surface means
+        # identical coverage body, so the merge is provably safe.
+        # Compact/separator merging is forbidden (see block comment).
+        if nf.key in seen_keys:
             return
         # digit/negation guard for GENERATED variants vs their L0
         # base (L0 entries pass base_norm=None — they ARE the base).
@@ -469,8 +460,6 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
                 rejected.append(S.RejectedVariant(t[:120], reason, prov))
                 return
         seen_keys.add(nf.key)
-        if sep_c:
-            seen_compact.add(sep_c)
         accepted.append(S.AcceptedAlias(
             text=nf.surface, norm=nf, provenance=prov,
             answer_class=cls.name, display=display))
@@ -480,11 +469,12 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
                            answer_kind=answer_kind_hint or kind)
     q_cls = EQ.AnswerClass(
         base_cls.name, base_cls.negation_sensitive or neg_overlay)
+    l0_count = 0
     for a in spec.aliases:
         t = str(a or "").strip()
         if not t:
             continue
-        l0_texts.append(t)
+        l0_count += 1
         _add(t, _prov("L0", "siq"), _class_for_alias(t, q_cls, kind),
              display=False)   # P0: canonical-only display (amend.
                               # 3); L0 aliases need organizer opt-in.
@@ -619,7 +609,7 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
         coverage=verdict, compiler_fingerprint=fingerprint,
         matching_mode="whole_message",
         extra={"compile_ms": round(elapsed, 3),
-               "l0_alias_count": len(l0_texts),
+               "l0_alias_count": l0_count,
                "widening_candidates": widening,
                "flex_levels": flex_levels})
 

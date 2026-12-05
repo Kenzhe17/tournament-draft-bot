@@ -120,11 +120,28 @@ class TestCompiler:
     def test_l0_preserved_and_dedup(self):
         art = _compile("Сорок два", "сорокдва", "СорокДва")
         l0 = [a for a in art.accepted if a.provenance.layer == "L0"]
-        # «сорок два» and «сорокдва» differ only by space -> compact
-        # dedupe keeps ONE (amendment F).
-        assert len(l0) == 2 or len(l0) == 1
+        # Owner ruling: explicit L0 aliases are NEVER dropped by
+        # separator-compact dedup — «сорок два» and «сорокдва» have
+        # DIFFERENT coverage (strict \s+ vs fused flex). Only exact
+        # normalized-key duplicates merge («СорокДва» == «сорокдва»).
+        texts = {a.text for a in l0}
+        assert "сорок два" in texts and "сорокдва" in texts
+        assert len(l0) == 2
         keys = {a.norm.key for a in art.accepted}
         assert len(keys) == len(art.accepted)  # no key collisions
+
+    def test_explicit_aliases_42_43_420(self):
+        # «42» accepted when explicit; «43»/«420» rejected — they are
+        # different normalized keys and no generator may produce them.
+        art = _compile("Сорок два", "сорокдва", "42")
+        texts = {a.text for a in art.accepted}
+        assert {"сорок два", "сорокдва", "42"} <= texts
+        for bad in ("43", "420", "142", "сорок три"):
+            assert bad not in texts
+        # coverage: both spellings of the word form must hit
+        assert _hits(art, "сорок два") and _hits(art, "сорокдва")
+        assert _hits(art, "42") and not _hits(art, "43")
+        assert not _hits(art, "420")
 
     def test_numeric_expansion(self):
         art = _compile("42")
@@ -257,19 +274,25 @@ class TestP0Corrections:
             "санкт-петербург"
         assert N.normalize("CS:GO").surface == "cs:go"
 
-    def test_separator_variants_merge_within_spec(self):
-        # «A-B»/«AB»/«a b» inside ONE AnswerSpec are pack-declared
-        # equivalents; char-flex coverage is identical, so dedupe is
-        # safe and saves budget. Cross-question collisions are a
-        # different concern (handled by admission, not dedupe).
+    def test_separator_variants_all_retained(self):
+        # Owner ruling: separator variants are EXPLICIT aliases — all
+        # retained. Their char-flex bodies are identical so the planner
+        # dedupes them into one pattern (no budget cost), but the
+        # accepted set stays honest about what the author declared.
         art = _compile("A-B", "AB", "a b")
         l0 = [x for x in art.accepted if x.provenance.layer == "L0"]
-        assert len(l0) == 1
+        assert len(l0) == 3
+        assert art.coverage.status == "full"
 
     def test_separator_insensitive_still_dedupes(self):
-        art = _compile("санкт-петербург", "санкт петербург")
+        # Only TRUE normalized-key duplicates merge (case/edge-punct
+        # variants of the same surface). Distinct keys stay.
+        art = _compile("Санкт-Петербург", "санкт-петербург!")
         l0 = [x for x in art.accepted if x.provenance.layer == "L0"]
-        assert len(l0) == 1  # same answer, one surface kept
+        assert len(l0) == 1  # same normalized key -> one surface kept
+        art2 = _compile("санкт-петербург", "санкт петербург")
+        l0b = [x for x in art2.accepted if x.provenance.layer == "L0"]
+        assert len(l0b) == 2  # different keys -> both explicit
 
     # -- P0.2 whole-message semantics -------------------------------
     def _wm(self, art, msg):
