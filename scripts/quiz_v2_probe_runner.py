@@ -155,8 +155,14 @@ async def _guild_channels(client: discord.Client,
 
 async def _active_threads(client: discord.Client,
                           guild_id: int) -> list[dict]:
-    data = await client.http.request(
-        _route("GET", "/guilds/{guild_id}/threads", guild_id=guild_id))
+    """All ACTIVE guild threads (public+private visible to bot) via
+    the documented ``/guilds/{id}/threads/active`` endpoint."""
+    try:
+        data = await client.http.request(
+            _route("GET", "/guilds/{guild_id}/threads/active",
+                   guild_id=guild_id))
+    except discord.NotFound:
+        return []          # guild reports no active threads
     return list((data or {}).get("threads") or [])
 
 
@@ -177,6 +183,15 @@ async def _archived_threads(client: discord.Client,
                            "/channels/{channel_id}/threads/archived/" + priv,
                            channel_id=channel_id),
                     params=params)
+            except discord.HTTPException as e:
+                # 50024: channel type cannot have threads at all —
+                # skipping is provably safe, not a coverage gap.
+                if getattr(e, "code", None) == 50024:
+                    return out
+                raise ProbeAbort(
+                    "automod_isolation_unconfirmed: archived "
+                    f"{priv} threads of {channel_id} failed: "
+                    f"{e.status} {e.text[:120]}") from e
             except discord.Forbidden as e:
                 raise ProbeAbort(
                     "automod_isolation_unconfirmed: cannot list "
@@ -213,9 +228,10 @@ async def _bot_permissions(client: discord.Client,
                            guild_id: int) -> int:
     """Bot's effective guild permissions via REST (@me member + roles).
     Requires MANAGE_GUILD for AutoMod rule management."""
+    me_user = await client.http.request(_route("GET", "/users/@me"))
     me = await client.http.request(
-        _route("GET", "/guilds/{guild_id}/members/@me",
-               guild_id=guild_id))
+        _route("GET", "/guilds/{guild_id}/members/{user_id}",
+               guild_id=guild_id, user_id=int(me_user["id"])))
     roles = await client.http.request(
         _route("GET", "/guilds/{guild_id}/roles", guild_id=guild_id))
     everyone = next((r for r in roles or []
@@ -241,20 +257,22 @@ async def _exempt_ids(client: discord.Client, guild_id: int,
     """Every messaging surface EXCEPT the probe channel — same
     semantics as production ``messaging_channel_ids`` but enumerated
     purely over REST (no cache)."""
+    channels = await _guild_channels(client, guild_id)
     surfaces: set[int] = set()
-    for ch in await _guild_channels(client, guild_id):
+    roots: list[int] = []
+    for ch in channels:
         cid = int(ch.get("id", 0) or 0)
         if cid == channel_id:
             continue
         if int(ch.get("type", -1)) in _MSG_TYPES:
             surfaces.add(cid)
+            roots.append(cid)
+    # active threads guild-wide + archived threads per root channel —
+    # exempt does not provably inherit to threads.
     for t in await _active_threads(client, guild_id):
         tid = int(t.get("id", 0) or 0)
         if tid and tid != channel_id:
             surfaces.add(tid)
-    # archived threads of every messaging root channel
-    roots = [int(ch["id"]) for ch in await _guild_channels(client, guild_id)
-             if int(ch.get("type", -1)) in _MSG_TYPES]
     for cid in roots:
         for t in await _archived_threads(client, cid):
             tid = int(t.get("id", 0) or 0)
@@ -404,12 +422,15 @@ async def _create_rule(client: discord.Client, guild_id: int,
         rule = await guild.create_automod_rule(
             name=name,
             event_type=discord.AutoModRuleEventType.message_send,
-            trigger_type=discord.AutoModRuleTriggerType.keyword,
-            trigger_metadata=discord.TriggerMetadata(
+            trigger=discord.AutoModTrigger(
+                type=discord.AutoModRuleTriggerType.keyword,
                 regex_patterns=list(patterns)),
             actions=[discord.AutoModRuleAction(
                 type=discord.AutoModRuleActionType.block_message)],
-            exempt_channels=AM.snowflakes(exempt))
+            enabled=True,
+            exempt_roles=[],
+            exempt_channels=AM.snowflakes(exempt),
+            reason="qt2 smart-answers conformance probe")
     except discord.HTTPException as e:
         raise ProbeAbort(
             f"rule creation failed for {name!r}: {e.status} "
@@ -555,9 +576,10 @@ async def _auto_probe(client: discord.Client, guild_id: int,
                                      case["patterns"], exempt, log)
             try:
                 rules = await _list_rules(client, guild_id)
-                rule = next((r for r in rules if r.get("id") == rid), {})
+                rule = next((r for r in rules
+                             if str(r.get("id")) == str(rid)), {})
                 tm = rule.get("trigger_metadata") or {}
-                kw = int(discord.AutoModRuleTriggerType.keyword)
+                kw = discord.AutoModRuleTriggerType.keyword.value
                 rec.update(
                     ok=int(rule.get("trigger_type", -1)) == kw,
                     trigger_type=rule.get("trigger_type"),
@@ -573,12 +595,14 @@ async def _auto_probe(client: discord.Client, guild_id: int,
                 rule = await guild.create_automod_rule(
                     name=name,
                     event_type=discord.AutoModRuleEventType.message_send,
-                    trigger_type=discord.AutoModRuleTriggerType.keyword,
-                    trigger_metadata=discord.TriggerMetadata(
+                    trigger=discord.AutoModTrigger(
+                        type=discord.AutoModRuleTriggerType.keyword,
                         regex_patterns=["qt2probeoverflow"]),
                     actions=[discord.AutoModRuleAction(
                         type=discord.AutoModRuleActionType
                         .block_message)],
+                    enabled=True,
+                    exempt_roles=[],
                     exempt_channels=fake)
                 rid = int(rule.id)
             except discord.HTTPException as e:
