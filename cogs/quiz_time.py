@@ -2901,8 +2901,14 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                        sid, rep)
                     except Exception:
                         logger.exception("qt2 v2 recovery failed %s", sid)
-                    await self._emergency_cleanup(
-                        int(s["guild_id"]), int(s["channel_id"]))
+                    try:
+                        await self._emergency_cleanup(
+                            int(s["guild_id"]), int(s["channel_id"]))
+                    except Exception:
+                        # Ошибка cleanup одной сессии не должна прерывать
+                        # recovery остальных V2-сессий.
+                        logger.exception(
+                            "qt2 v2 recovery cleanup failed %s", sid)
         except Exception:
             logger.exception("quiz recovery failed")
 

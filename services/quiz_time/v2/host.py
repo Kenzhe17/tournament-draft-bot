@@ -613,6 +613,12 @@ class QuizTimeV2Host:
         rt.started_monotonic = time.monotonic()
         rt.task = asyncio.create_task(engine.run())
         self.runtimes[session_id] = rt
+        # Stale runtime removal: после завершения engine задача
+        # уходит из реестра — иначе остановленные V2Runtime'ы
+        # копились бы бесконечно (liveness-проверки V1-контурa
+        # опираются на stopped-флаг, память — нет).
+        rt.task.add_done_callback(
+            lambda _t, sid=session_id: self.runtimes.pop(sid, None))
         report = {
             "session_id": session_id,
             "questions": len(usable),
