@@ -509,8 +509,8 @@ class QuizTimeV2Host:
                     playable = bool(verdict is not None
                                     and verdict.playable)
                     reason = None if playable else (
-                        verdict.status if verdict is not None
-                         else "pending")
+                        (verdict.primary_reason or verdict.status)
+                         if verdict is not None else "pending")
                     if playable:
                         # Canonical asset gate — same contract as
                         # selection.repository.load_candidates.
@@ -766,8 +766,7 @@ class QuizTimeV2Host:
             # and vice versa; no orphan reservations, no session
             # without its plan.
             from storage.db import get_pool
-            from storage.quiz_time_v2_selection_store import (
-                SelectionReservationError)
+            from storage.quiz_time_v2_selection_store import SelectionReservationError
             sel_store_tx = sel_pending["store"]
             pool = await get_pool()
             try:

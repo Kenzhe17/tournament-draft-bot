@@ -753,6 +753,22 @@ def classify_admission(
     # asset-manifest — чисто структурная оценка IR.
     ux_class, ux_violation = _ux_playback_eval(q)
 
+    # --- AutoMod answer coverage (canonical shared contract) --------
+    # Playable answer specs must be FULLY hideable by Discord-safe
+    # regex within rule budgets — otherwise engine-accepted variants
+    # would stay visible (spoilers) or be unscorable. This check is
+    # spec-level (no assets needed) and lives HERE so every consumer
+    # of admission_report agrees: legacy start, flagged selection,
+    # selection preview, Quiz Library compat, runtime preflight.
+    coverage_reason = ""
+    if structural.ok and spec is not None \
+            and spec.kind in C.PLAYABLE_ANSWER_KINDS:
+        try:
+            from services.quiz_time.v2 import automod as _AM
+            _AM.require_coverage(spec, question_key=key)
+        except Exception as exc:  # noqa: BLE001 — fail closed
+            coverage_reason = str(exc)[:200] or "automod_uncoverable"
+
     # --- уровень 2: prepared technical (media/assets) --------------
     tech_pending = False
     tech_reason = ""
@@ -848,6 +864,10 @@ def classify_admission(
         status = AdmissionStatus.UNSUPPORTED
         primary_reason = ux_violation
         primary_stage = "playback"
+    elif coverage_reason:
+        status = AdmissionStatus.UNSUPPORTED
+        primary_reason = coverage_reason
+        primary_stage = "coverage"
     elif tech_pending:
         status = AdmissionStatus.PENDING
         primary_reason = tech_reason or C.R_ASSET_NOT_READY

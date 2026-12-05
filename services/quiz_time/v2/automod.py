@@ -169,8 +169,12 @@ class AnswerCoverageV2:
 
 
 def _alias_patterns(alias: str) -> tuple[list[str], str | None]:
-    """Паттерны для одного alias через V1 char/token-flex builder."""
-    cov = _v1.build_answer_coverage([alias])
+    """Паттерны для одного alias через V1 char/token-flex builder.
+
+    ``require_phrase=True`` — V2-контракт: многословные ответы
+    обязаны покрывать engine-subsequence (≤6 слов) либо быть
+    отвергнуты (fail closed). V1-путь этот флаг не передаёт."""
+    cov = _v1.build_answer_coverage([alias], require_phrase=True)
     if cov.rejected or not cov.patterns:
         return [], "alias_uncoverable"
     return list(cov.patterns), None

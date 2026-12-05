@@ -110,28 +110,38 @@ def _char_flex_body(text: str, *, transliterate: bool) -> str | None:
 
 
 # Engine answer_matches accepts an answer whose words appear as an
-# ordered subsequence inside a short (<=6 word) message — extra words may
-# sit BETWEEN answer words. Char/token flex only allows non-alnum
-# separators, so interleaved-word forms need a bounded wildcard gap.
-# 100 chars comfortably covers a 6-word message; still bounded so the
-# pattern cannot span arbitrary text.
-PHRASE_GAP = r"[\s\S]{0,100}?"
+# ordered subsequence inside a short (<=6 word) message — extra words
+# may sit BETWEEN answer words. Faithful regex grammar (no look-around
+# in Rust regex): separators are always allowed, and at most
+# ``6 - n_tokens`` intervening WORD RUNS per gap — the same budget the
+# engine's whole-message word cap implies. This is deliberately much
+# narrower than a bounded wildcard span: «a x1 x2 x3 x4 b» (6 words)
+# matches, «a <100 chars of prose> b» does not.
+_PHRASE_MAX_WORDS = 6
+
+
+def _phrase_gap(max_extra: int) -> str:
+    return (r"[\W_]*(?:[^\W_]+[\W_]*){0,"
+            + str(max_extra) + "}")
 
 
 def _phrase_flex_body(text: str, *, transliterate: bool) -> str | None:
-    """Word-level pattern with bounded wildcard gap between tokens.
+    """Word-level pattern covering engine's <=6-word subsequence
+    acceptance («ответ: красный квадрат», «красный это квадрат»).
 
-    Covers engine's subsequence acceptance («ответ: красный квадрат»,
-    «красный это квадрат») as well as punct/compact forms — the gap
-    matches any chars including none. Only defined for multi-token
-    answers; single-token answers are covered by char/token flex.
+    Each token is \\b-guarded so a longer word sharing the token as a
+    prefix («answerAxyz») cannot match; compact/punct forms remain
+    covered by the flex pattern (union semantics). Only defined for
+    multi-token answers; single-token answers need no phrase layer.
     """
     src = normalize_answer(text) if transliterate else text
     parts = [_escape_token(p) for p in _tokens(src)]
     parts = [p for p in parts if p]
     if len(parts) < 2:
         return None
-    return PHRASE_GAP.join(parts)
+    max_extra = max(0, _PHRASE_MAX_WORDS - len(parts))
+    gap = _phrase_gap(max_extra)
+    return gap.join(r"\b" + p + r"\b" for p in parts)
 
 
 def _wrap_pattern(body: str) -> str | None:
@@ -144,16 +154,20 @@ def _wrap_pattern(body: str) -> str | None:
     return pattern
 
 
-def _coverage_for_answer(answer: str) -> list[str] | None:
+def _coverage_for_answer(answer: str, *,
+                         require_phrase: bool = False) -> list[str] | None:
     """Return AutoMod regex(es) covering an answer.
 
     Up to two patterns may be returned: a flex pattern (char/token,
     surface + translit) for punctuation/compact/case variants, and —
-    for multi-token answers — a phrase pattern with a bounded wildcard
-    gap covering engine's <=6-word subsequence acceptance (extra words
-    between answer words). Multi-token answers REQUIRE phrase coverage:
-    if it does not fit the Discord length cap the answer is
-    uncoverable (fail-closed) rather than silently under-covering.
+    for multi-token answers — a phrase pattern covering engine's
+    <=6-word subsequence acceptance.
+
+    ``require_phrase`` (V2 contract): phrase coverage is MANDATORY
+    for multi-token answers — if it does not fit the Discord length
+    cap the answer is uncoverable (fail-closed) rather than silently
+    under-covering. V1 keeps ``False``: legacy behavior unchanged
+    apart from the punctuation-separator fix.
     """
     surface_char = _char_flex_body(answer, transliterate=False)
     translit_char = _char_flex_body(answer, transliterate=True)
@@ -161,7 +175,8 @@ def _coverage_for_answer(answer: str) -> list[str] | None:
     translit_phrase = _phrase_flex_body(answer, transliterate=True)
     surface_token = _token_flex_body(answer)
     translit_token = _token_flex_body(normalize_answer(answer))
-    need_phrase = surface_phrase is not None or translit_phrase is not None
+    need_phrase = require_phrase and (
+        surface_phrase is not None or translit_phrase is not None)
     combos: list[list[str | None]] = [
         [surface_char, translit_char],
         [surface_char, translit_token],
@@ -202,18 +217,20 @@ def _coverage_for_answer(answer: str) -> list[str] | None:
     return [flex_pat, phr_pat]
 
 
-def build_answer_coverage(answers: Iterable[str]) -> AnswerCoverage:
+def build_answer_coverage(answers: Iterable[str], *,
+                          require_phrase: bool = False) -> AnswerCoverage:
     """Compile AutoMod coverage for every approved answer.
 
     Fail-closed: if any accepted answer cannot be covered by a safe regex
     within the Discord rule budget, the whole question must be excluded —
     otherwise Python could score variants AutoMod never hid.
+    ``require_phrase`` forwards to ``_coverage_for_answer`` (V2 only).
     """
     patterns: list[str] = []
     by_answer: list[tuple[str, list[str]]] = []
     rejected: list[str] = []
     for ans in answers:
-        pats = _coverage_for_answer(ans)
+        pats = _coverage_for_answer(ans, require_phrase=require_phrase)
         if not pats:
             rejected.append(ans)
             continue
