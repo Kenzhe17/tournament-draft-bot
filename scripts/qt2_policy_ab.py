@@ -28,6 +28,7 @@ import asyncpg
 
 from services.quiz_time import automod as V1
 from services.quiz_time.v2 import answer_contract as AC
+from services.quiz_time.v2 import answer_contract_wm2 as W2
 from services.quiz_time.v2 import automod as AM
 from services.quiz_time.v2 import contracts as C
 from services.quiz_time.v2.session import match_answer_spec
@@ -130,8 +131,8 @@ async def main() -> int:
                "over_coverage": 0, "over_by_cat": {},
                "patterns_total": 0, "max_pat_len": 0,
                "rejected": {}, "alias_src": 0, "alias_kept": 0,
-               "adm_rate": None}
-           for p in ("current", "wm1")}
+               "adm_rate": None, "omitted_variants": 0}
+           for p in ("current", "wm1", "wm2")}
     changes = {"old_accept_new_reject": 0, "new_accept_old_reject": 0,
                "both": 0, "neither": 0}
     change_samples = {"tighten": [], "loosen": []}
@@ -165,40 +166,65 @@ async def main() -> int:
 
             cov_c = AM.build_answer_coverage(spec)
             cov_w = AC.contract_coverage(spec)
+            art_2 = W2.compile_wm2(spec)
             adm_c = bool(cov_c.patterns) and not cov_c.rejected
             adm_w = cov_w.playable
-            for p, adm in (("current", adm_c), ("wm1", adm_w)):
+            adm_2 = art_2.playable
+            for p, adm in (("current", adm_c), ("wm1", adm_w),
+                           ("wm2", adm_2)):
                 pol[p]["questions"] += 1
                 per_kind[kind][p] += 1
                 if adm:
                     pol[p]["admitted"] += 1
                 else:
-                    cov = cov_c if p == "current" else cov_w
-                    for r in cov.rejected:
-                        rs = r.reason if hasattr(r, "reason") else str(r)
-                        pol[p]["rejected"][rs] = \
-                            pol[p]["rejected"].get(rs, 0) + 1
+                    if p == "wm2":
+                        for rs in art_2.rejected:
+                            pol[p]["rejected"][rs] = \
+                                pol[p]["rejected"].get(rs, 0) + 1
+                    else:
+                        cov = cov_c if p == "current" else cov_w
+                        for r in cov.rejected:
+                            rs = r.reason if hasattr(r, "reason") \
+                                else str(r)
+                            pol[p]["rejected"][rs] = \
+                                pol[p]["rejected"].get(rs, 0) + 1
             # alias preservation
             pol["current"]["alias_src"] += len(src_aliases)
             pol["wm1"]["alias_src"] += len(src_aliases)
+            pol["wm2"]["alias_src"] += len(src_aliases)
             if all(any(AC.contract_keys(a)[0] == f.word_key
                        for f in AC.accepted_forms(spec))
                    for a in src_aliases):
                 pol["wm1"]["alias_kept"] += len(src_aliases)
+            # wm2: every source alias has >=1 emitted pattern
+            cov2 = set(art_2.covered)
+            if spec.kind == C.AnswerKind.COMPOSITE:
+                comp_src = "".join(str(p).strip() for p in spec.composite
+                                   if str(p).strip())
+                kept2 = comp_src in cov2
+                pol["wm2"]["alias_kept"] += len(src_aliases) \
+                    if kept2 else 0
+            elif all(a in cov2 for a in src_aliases):
+                pol["wm2"]["alias_kept"] += len(src_aliases)
             pol["current"]["alias_kept"] += len(keys)
 
             # pattern budgets
-            for p, cov in (("current", cov_c), ("wm1", cov_w)):
+            for p, cov in (("current", cov_c), ("wm1", cov_w),
+                           ("wm2", art_2)):
                 pats = cov.patterns
                 pol[p]["patterns_total"] += len(pats)
                 for pat in pats:
                     pol[p]["max_pat_len"] = max(
                         pol[p]["max_pat_len"], len(pat))
+            pol["wm2"]["omitted_variants"] += len(art_2.omitted)
 
             # per-message differential
             for msg in battery:
                 eng_c = match_answer_spec(spec, msg)
                 eng_w = AC.contract_match(spec, msg)
+                eng_2 = W2.wm2_match(art_2, msg)
+                # wm2 match IS a pattern hit — hide == match by
+                # construction (single artifact).
                 if eng_c and eng_w:
                     changes["both"] += 1
                 elif eng_c and not eng_w:
@@ -215,9 +241,11 @@ async def main() -> int:
                     changes["neither"] += 1
                 hid_c = _hide_current(msg, cov_c)
                 hid_w = _hide(msg, cov_w.patterns)
+                hid_2 = eng_2 is not None
                 for p, eng, hid, adm in (
                         ("current", eng_c, hid_c, adm_c),
-                        ("wm1", eng_w, hid_w, adm_w)):
+                        ("wm1", eng_w, hid_w, adm_w),
+                        ("wm2", eng_2, hid_2, adm_2)):
                     if eng is not None:
                         pol[p]["engine_accept"] += 1
                         if hid:
