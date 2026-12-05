@@ -149,6 +149,8 @@ class _PlanMediaResolver:
                 kind=kind if kind != C.ItemKind.HTML else item.kind,
                 path=getattr(att, "path", None),
                 size=int(getattr(att, "size", 0) or 0),
+                member_keys=tuple(
+                    getattr(att, "member_keys", ()) or ()),
                 extra={"duration_ms": getattr(att, "duration_ms", None)},
             )
         return mapping
