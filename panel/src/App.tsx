@@ -41,7 +41,26 @@ const SUPPORTED: Record<string, string> = {
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [section, setSection] = useState("dashboard");
+  const [section, setSection] = useState(() => {
+    const h = window.location.hash.replace(/^#\/?/, "");
+    const hit = NAV.find(n => h === n.id || h.startsWith(n.id + "/"));
+    return hit ? hit.id : "dashboard";
+  });
+
+  useEffect(() => {
+    const onHash = () => {
+      const h = window.location.hash.replace(/^#\/?/, "");
+      const hit = NAV.find(n => h === n.id || h.startsWith(n.id + "/"));
+      if (hit) setSection(hit.id);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const go = (id: string) => {
+    setSection(id);
+    window.location.hash = id;
+  };
 
   useEffect(() => {
     api.me().then(setMe).catch(() => setMe(null))
@@ -70,7 +89,7 @@ export default function App() {
         {NAV.map(n => (
           <button key={n.id}
             className={`nav-item ${section === n.id ? "active" : ""}`}
-            onClick={() => setSection(n.id)}>{n.label}</button>
+            onClick={() => go(n.id)}>{n.label}</button>
         ))}
       </aside>
       <main className="main">

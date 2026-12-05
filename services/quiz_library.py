@@ -256,6 +256,13 @@ def flatten_question(q: dict[str, Any],
             for i in e_items],
         "answer_phase_text": phase_text(aphase),
         "answer": answer,
+        "search_text": " ".join(
+            [text, str(answer.get("display") or "")]
+            + [str(x) for x in (answer.get("aliases") or [])]
+            + [str(x) for x in (answer.get("composite") or [])]
+            + [str(c.get("text") or "")
+               for c in (answer.get("choices") or [])]
+        ).lower(),
         "media_asset_keys": media_keys,
         "media_kinds": sorted({m["kind"] for m in q_media + a_media}),
         "has_media": bool(q_media or a_media),
@@ -376,7 +383,7 @@ def filter_questions(
     ql = q.strip().lower()
     out = []
     for it in questions:
-        if ql and ql not in (it["text"] or "").lower() \
+        if ql and ql not in (it.get("search_text") or "") \
                 and ql not in (it["theme_name"] or "").lower() \
                 and ql not in (it["round_name"] or "").lower():
             continue
@@ -545,6 +552,69 @@ async def revision_pin_counts(revision_ids: Iterable[int]
     return {int(r["revision_id"]): {
         "total": int(r["total"]), "active": int(r["active"])}
         for r in rows}
+
+
+async def revisions_for_packs(pack_ids: Iterable[int]
+                             ) -> dict[int, list[dict[str, Any]]]:
+    """Brief-ревизии для многих пакетов одним запросом (anti-N+1)."""
+    from storage.db import get_pool
+    ids = [int(p) for p in pack_ids]
+    if not ids:
+        return {}
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, pack_id, revision, source_format, source_digest,
+                   compat_status, compat_verdicts, created_by, created_at
+            FROM quiz_v2_revisions
+            WHERE pack_id = ANY($1::bigint[])
+            ORDER BY pack_id, revision DESC
+            """,
+            ids)
+    import json as _json
+    out: dict[int, list[dict[str, Any]]] = {}
+    for r in rows:
+        d = dict(r)
+        cv = d.get("compat_verdicts")
+        if isinstance(cv, str):
+            try:
+                d["compat_verdicts"] = _json.loads(cv)
+            except ValueError:
+                pass
+        out.setdefault(int(d["pack_id"]), []).append(d)
+    return out
+
+
+async def pin_counts_for_packs(pack_ids: Iterable[int]
+                              ) -> dict[int, dict[int, dict[str, int]]]:
+    """pin counts по всем ревизиям набора пакетов одним запросом."""
+    from storage.db import get_pool
+    ids = [int(p) for p in pack_ids]
+    if not ids:
+        return {}
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT r.pack_id, sr.revision_id,
+                   count(*) AS total,
+                   count(*) FILTER (
+                       WHERE s.state NOT IN
+                           ('finished','cancelled','failed')
+                   ) AS active
+            FROM quiz_v2_session_revisions sr
+            JOIN quiz_sessions s ON s.id = sr.session_id
+            JOIN quiz_v2_revisions r ON r.id = sr.revision_id
+            WHERE r.pack_id = ANY($1::bigint[])
+            GROUP BY r.pack_id, sr.revision_id
+            """,
+            ids)
+    out: dict[int, dict[int, dict[str, int]]] = {}
+    for r in rows:
+        out.setdefault(int(r["pack_id"]), {})[int(r["revision_id"])] = {
+            "total": int(r["total"]), "active": int(r["active"])}
+    return out
 
 
 async def pack_revision_pin_counts(pack_id: int

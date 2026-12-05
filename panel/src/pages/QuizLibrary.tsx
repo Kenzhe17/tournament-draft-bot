@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   quizLibraryApi,
   type QLAssetPublic, type QLPack, type QLPackDetail,
@@ -88,8 +88,15 @@ function MediaPreview({ asset, label }: {
         {label && <span>{label} · </span>}
         <span className="mono">{asset.key}</span>
         {" · "}{asset.status}
-        {asset.has_prepared && " · prepared"}
-        {!asset.has_prepared && asset.has_source && " · source"}
+        {url.includes("variant=source")
+          ? " · исходник (source)"
+          : url.includes("variant=prepared")
+            ? " · prepared (для Discord)"
+            : asset.has_prepared
+              ? " · prepared (для Discord)"
+              : asset.has_source
+                ? " · исходник (source) — prepared отсутствует"
+                : ""}
         {asset.mime ? ` · ${asset.mime}` : ""}
         {asset.size ? ` · ${Math.round(asset.size / 1024)} KB` : ""}
       </div>
@@ -862,13 +869,98 @@ function QuestionView({ packId, engine, key_, revisionId, onBack }: {
 
 // ---------- root ----------
 
+// Deep links: #quiz-library[/pack/{id}[/questions|/question/{engine}/{key}?rev={id}]]
+type QLState = {
+  view: "packs" | "pack" | "questions" | "question";
+  packId: number;
+  qEngine: string; qKey: string | number; qRev?: number;
+};
+
+function parseQLHash(): QLState | null {
+  const raw = window.location.hash.replace(/^#\/?/, "");
+  if (!raw.startsWith("quiz-library")) return null;
+  const [path, qs] = raw.split("?");
+  const parts = path.split("/");
+  if (parts[0] !== "quiz-library") return null;
+  const base: QLState = { view: "packs", packId: 0,
+    qEngine: "v2", qKey: "", qRev: undefined };
+  if (parts[1] !== "pack" || !parts[2]) return base;
+  const pid = Number(parts[2]);
+  if (!pid) return base;
+  base.packId = pid;
+  if (parts[3] === "questions") { base.view = "questions"; return base; }
+  if (parts[3] === "question" && parts[5] != null) {
+    base.view = "question";
+    base.qEngine = parts[4] === "v1" ? "v1" : "v2";
+    try { base.qKey = decodeURIComponent(parts[5]); }
+    catch { base.qKey = parts[5]; }
+    const rev = new URLSearchParams(qs || "").get("rev");
+    base.qRev = rev ? Number(rev) : undefined;
+    return base;
+  }
+  base.view = "pack";
+  return base;
+}
+
+function qlHash(s: QLState): string {
+  if (s.view === "packs") return "quiz-library";
+  const p = `quiz-library/pack/${s.packId}`;
+  if (s.view === "pack") return p;
+  if (s.view === "questions") return `${p}/questions`;
+  const key = encodeURIComponent(String(s.qKey));
+  return `${p}/question/${s.qEngine}/${key}` +
+    (s.qRev ? `?rev=${s.qRev}` : "");
+}
+
 export default function QuizLibrary() {
-  const [view, setView] = useState<"packs" | "pack" | "questions" | "question">("packs");
-  const [packId, setPackId] = useState(0);
+  const [init] = useState(parseQLHash);
+  const [view, setView] = useState<QLState["view"]>(
+    init?.view ?? "packs");
+  const [packId, setPackId] = useState(init?.packId ?? 0);
   const [detail, setDetail] = useState<QLPackDetail | null>(null);
-  const [qEngine, setQEngine] = useState("v2");
-  const [qKey, setQKey] = useState<string | number>("");
-  const [qRev, setQRev] = useState<number | undefined>(undefined);
+  const [qEngine, setQEngine] = useState(init?.qEngine ?? "v2");
+  const [qKey, setQKey] = useState<string | number>(init?.qKey ?? "");
+  const [qRev, setQRev] = useState<number | undefined>(init?.qRev);
+  const lastHash = useRef<string | null>(null);
+
+  const cur: QLState = { view, packId, qEngine, qKey, qRev };
+
+  // state -> hash (пишем только при реальном изменении)
+  useEffect(() => {
+    const h = "#" + qlHash(cur);
+    if (window.location.hash !== h) {
+      lastHash.current = h;
+      window.location.hash = h;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, packId, qEngine, qKey, qRev]);
+
+  // hash -> state (внешние переходы / back-forward)
+  useEffect(() => {
+    const onHash = () => {
+      const h = "#" + window.location.hash.slice(1);
+      if (h === lastHash.current) return;
+      lastHash.current = h;
+      const s = parseQLHash();
+      if (!s) return;
+      setView(s.view); setPackId(s.packId);
+      setQEngine(s.qEngine); setQKey(s.qKey); setQRev(s.qRev);
+      if (s.view === "questions" && s.packId) {
+        quizLibraryApi.pack(s.packId).then(setDetail)
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  // deep-link mount: questions view нужен pack detail для фильтров
+  useEffect(() => {
+    if (init?.view === "questions" && init.packId) {
+      quizLibraryApi.pack(init.packId).then(setDetail).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const openPack = (p: QLPack) => {
     setPackId(p.id); setDetail(null); setView("pack");
