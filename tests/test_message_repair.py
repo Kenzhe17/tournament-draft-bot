@@ -235,3 +235,82 @@ async def test_parse_failure_makes_scan_ambiguous():
         ch, after_id=50, expected_hash=sig,
         bot_user=FakeBot(), guild_id=1, expected_marker=token)
     assert status == "ambiguous"
+
+
+# ------------------------------------------------------------------
+# SESSION 20C P2 — known_message_id receipt identity
+# ------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_verify_known_receipt_happy_path():
+    """Bot author + guild + channel + marker + hash → True."""
+    token = "cafe1234"
+    body = "карточка"
+    text = f"{body}\n{mrep.repair_marker_line(token)}"
+    msg = FakeMsg(555, text)
+    ok = await mrep.verify_known_receipt(
+        msg, bot_user=FakeBot(), guild_id=1, channel_id=10,
+        marker=token, payload_sig=_sig(text))
+    assert ok is True
+
+
+@pytest.mark.asyncio
+async def test_verify_known_receipt_rejects_foreign_author():
+    token = "cafe1234"
+    text = f"x\n{mrep.repair_marker_line(token)}"
+    msg = FakeMsg(555, text, author_id=999)  # не бот
+    ok = await mrep.verify_known_receipt(
+        msg, bot_user=FakeBot(), guild_id=1, channel_id=10,
+        marker=token, payload_sig=_sig(text))
+    assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_verify_known_receipt_rejects_wrong_guild_channel():
+    token = "cafe1234"
+    text = f"x\n{mrep.repair_marker_line(token)}"
+    sig = _sig(text)
+    for kw in ({"guild_id": 2}, {"channel_id": 99}):
+        msg = FakeMsg(555, text)
+        args = dict(bot_user=FakeBot(), guild_id=1,
+                    channel_id=10, marker=token, payload_sig=sig)
+        args.update(kw)
+        ok = await mrep.verify_known_receipt(msg, **args)
+        assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_verify_known_receipt_marker_mismatch():
+    """Чужой attempt marker под известным msg_id → False."""
+    text = f"x\n{mrep.repair_marker_line('other999')}"
+    msg = FakeMsg(555, text)
+    ok = await mrep.verify_known_receipt(
+        msg, bot_user=FakeBot(), guild_id=1, channel_id=10,
+        marker="cafe1234", payload_sig=_sig(text))
+    assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_verify_known_receipt_hash_mismatch():
+    text = "изменённый контент"
+    msg = FakeMsg(555, text)
+    ok = await mrep.verify_known_receipt(
+        msg, bot_user=FakeBot(), guild_id=1, channel_id=10,
+        marker=None, payload_sig=_sig("другой контент"))
+    assert ok is False
+
+
+@pytest.mark.asyncio
+async def test_verify_known_receipt_legacy_hash_only():
+    """Legacy intent без token: hash-only проверка — совпал →
+    True; нет ни marker ни sig → False (fail closed)."""
+    text = "legacy card body"
+    msg = FakeMsg(555, text)
+    ok = await mrep.verify_known_receipt(
+        msg, bot_user=FakeBot(), guild_id=1, channel_id=10,
+        marker=None, payload_sig=_sig(text))
+    assert ok is True
+    ok2 = await mrep.verify_known_receipt(
+        msg, bot_user=FakeBot(), guild_id=1, channel_id=10,
+        marker=None, payload_sig=None)
+    assert ok2 is False

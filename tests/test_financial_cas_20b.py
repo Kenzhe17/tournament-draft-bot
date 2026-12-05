@@ -108,7 +108,7 @@ async def pg_pool(pg_uri):
         async with conn.transaction():
             await economy_ledger.ensure_schema(conn)
         for t in ("user_balance", "user_bank", "player_stats",
-                  "economy_ops", "economy_transactions",
+                  "economy_ops_v2", "economy_transactions",
                   "bets", "match_odds", "bet_settlements",
                   "shop_operations", "bet_market_state"):
             await conn.execute(f"DELETE FROM {t}")

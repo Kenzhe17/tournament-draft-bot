@@ -38,7 +38,6 @@ logger = logging.getLogger(__name__)
 # (autocommit, вне денежной tx). При legacy-дубликатах (та же
 # фаза, разные match_id) индекс не встанет — op_id PK всё равно
 # сериализует placement, поэтому сбой не фатален.
-_PHASE_INDEX_DONE = False
 PHASE_INDEX_DDL = """
 CREATE UNIQUE INDEX IF NOT EXISTS bets_phase_uniq
     ON bets (guild_id, user_id, tournament_id, match_type)
@@ -48,7 +47,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS bets_phase_uniq
 # Durable market lifecycle: закрытие/отмена рынка фиксируется
 # в PG и проверяется place_bet_atomic внутри защищённой tx —
 # in-memory tournament/betting_open не авторитетны.
-_MARKET_STATE_DONE = False
+# B8: флаг кэшируется по DATABASE_URL, а не глобально — разные
+# pgserver-кластеры (per-file fixtures) не должны наследовать
+# «таблица уже создана» от чужой БД. Без DATABASE_URL DDL
+# выполняется всегда (идемпотентный CREATE IF NOT EXISTS).
+_MARKET_STATE_DONE_URL: str | None = None
+_PHASE_INDEX_DONE_URL: str | None = None
 MARKET_STATE_DDL = """
 CREATE TABLE IF NOT EXISTS bet_market_state (
     market_key TEXT PRIMARY KEY,
@@ -61,11 +65,13 @@ CREATE TABLE IF NOT EXISTS bet_market_state (
 
 
 async def _ensure_market_state_table(conn) -> None:
-    global _MARKET_STATE_DONE
-    if _MARKET_STATE_DONE:
+    global _MARKET_STATE_DONE_URL
+    from storage.db import DATABASE_URL
+    url = DATABASE_URL or ""
+    if url and _MARKET_STATE_DONE_URL == url:
         return
     await conn.execute(MARKET_STATE_DDL)
-    _MARKET_STATE_DONE = True
+    _MARKET_STATE_DONE_URL = url or None
 
 ODDS_EPSILON = 0.001
 
@@ -107,8 +113,13 @@ def bet_op_id(guild_id: int, user_id: int, tournament_id: str,
 
 
 async def _ensure_phase_index(conn) -> None:
-    global _PHASE_INDEX_DONE
-    if _PHASE_INDEX_DONE:
+    # B8: кэш по DATABASE_URL — другой кластер не наследует
+    # «index уже пробовали». Без URL — выполняем всегда
+    # (идемпотентно, ошибка не фатальна).
+    global _PHASE_INDEX_DONE_URL
+    from storage.db import DATABASE_URL
+    url = DATABASE_URL or ""
+    if url and _PHASE_INDEX_DONE_URL == url:
         return
     try:
         await conn.execute(PHASE_INDEX_DDL)
@@ -119,7 +130,7 @@ async def _ensure_phase_index(conn) -> None:
         logger.warning(
             "bets_phase_uniq index not created (legacy duplicates?)",
             exc_info=True)
-    _PHASE_INDEX_DONE = True
+    _PHASE_INDEX_DONE_URL = url or None
 
 
 async def place_bet_atomic(

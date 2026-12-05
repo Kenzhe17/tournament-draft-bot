@@ -27,8 +27,14 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# SESSION 20C P0: candidate operation state machine lives in
+# ``economy_ops_v2`` — the bare name ``economy_ops`` is reserved
+# for the PRODUCTION idempotency registry (op_id, kind,
+# fingerprint, result, created_at; append-only triggers). The two
+# schemas are incompatible; sharing a namespace would corrupt
+# either engine's guarantees on a merged database.
 OPS_DDL = """
-CREATE TABLE IF NOT EXISTS economy_ops (
+CREATE TABLE IF NOT EXISTS economy_ops_v2 (
     op_id TEXT PRIMARY KEY,
     guild_id BIGINT NOT NULL,
     kind TEXT NOT NULL,
@@ -39,6 +45,66 @@ CREATE TABLE IF NOT EXISTS economy_ops (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     settled_at TIMESTAMPTZ
 )
+"""
+
+# Идемпотентная классификация существующего ``economy_ops`` перед
+# созданием v2 (выполняется внутри ensure_schema tx):
+# - candidate state machine (есть status/payload, нет fingerprint)
+#   → RENAME в economy_ops_v2, данные сохранены;
+# - production registry (есть fingerprint) → не трогаем;
+# - v2 уже существует И economy_ops всё ещё candidate-shaped →
+#   конфликт namespace, fail closed;
+# - неизвестная схема → fail closed (unknown ≠ empty).
+OPS_NAMESPACE_MIGRATION_DDL = """
+DO $$
+DECLARE
+    rel_kind "char";
+    has_status boolean;
+    has_fingerprint boolean;
+    v2_exists boolean;
+BEGIN
+    SELECT c.relkind INTO rel_kind
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relname = 'economy_ops'
+      AND n.nspname = current_schema();
+    IF rel_kind IS NULL THEN
+        RETURN;  -- таблицы нет — создадим v2 ниже
+    END IF;
+    IF rel_kind NOT IN ('r', 'p') THEN
+        RAISE EXCEPTION
+            'economy_ops exists but is not a table (relkind=%) — '
+            'fail closed', rel_kind;
+    END IF;
+    SELECT
+        EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'economy_ops'
+                  AND column_name = 'status'),
+        EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'economy_ops'
+                  AND column_name = 'fingerprint')
+    INTO has_status, has_fingerprint;
+    SELECT to_regclass('economy_ops_v2') IS NOT NULL
+    INTO v2_exists;
+    IF has_status AND NOT has_fingerprint THEN
+        IF v2_exists THEN
+            RAISE EXCEPTION
+                'economy_ops (candidate schema) and economy_ops_v2 '
+                'both exist — namespace conflict, fail closed';
+        END IF;
+        ALTER TABLE economy_ops RENAME TO economy_ops_v2;
+    ELSIF has_fingerprint THEN
+        -- production idempotency registry — сохранить нетронутым
+        NULL;
+    ELSE
+        RAISE EXCEPTION
+            'economy_ops has unknown schema (status=%, '
+            'fingerprint=%) — fail closed',
+            has_status, has_fingerprint;
+    END IF;
+END $$;
 """
 
 TX_DDL = """
@@ -162,6 +228,7 @@ async def ensure_schema(conn) -> None:
     url = DATABASE_URL or ""
     if url and _ddl_ready_url == url:
         return
+    await conn.execute(OPS_NAMESPACE_MIGRATION_DDL)
     await conn.execute(OPS_DDL)
     await conn.execute(TX_DDL)
     await conn.execute(TX_INDEX_DDL)
@@ -192,7 +259,7 @@ async def begin_op(
     await ensure_schema(conn)
     row = await conn.fetchrow(
         """
-        INSERT INTO economy_ops
+        INSERT INTO economy_ops_v2
             (op_id, guild_id, kind, actor_id, payload, status)
         VALUES ($1, $2, $3, $4, $5::jsonb, $6)
         ON CONFLICT (op_id) DO NOTHING
@@ -216,7 +283,7 @@ def _jsonb(value: Any) -> Any:
 
 async def get_op(conn, op_id: str) -> dict[str, Any] | None:
     row = await conn.fetchrow(
-        "SELECT * FROM economy_ops WHERE op_id = $1", op_id)
+        "SELECT * FROM economy_ops_v2 WHERE op_id = $1", op_id)
     if row is None:
         return None
     return {
@@ -241,7 +308,7 @@ async def finish_op(
 ) -> None:
     await conn.execute(
         """
-        UPDATE economy_ops
+        UPDATE economy_ops_v2
         SET status = $2, result = $3::jsonb, settled_at = now()
         WHERE op_id = $1
         """,

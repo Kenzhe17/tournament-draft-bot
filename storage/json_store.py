@@ -1195,12 +1195,24 @@ class JsonStore:
                 return True
             if resync == "unknown":
                 # Durable commit НЕ доказан: True было бы ложным
-                # подтверждением. Память НЕ откатываем (binding
-                # мог зафиксироваться) — caller перечитает
-                # authoritative state и сойдётся через re-read.
+                # подтверждением. P3: память НЕ оставляем в
+                # «чисто committed» виде — in-memory-only re-read
+                # не является durable authority. Восстанавливаем
+                # консервативный sent_unknown intent с receipt
+                # pointer: новые send'ы не авторизуются, reconcile
+                # доводит состояние до доказанного исхода.
                 logger.warning(
                     "card_repair commit persist unknown %s:%s",
                     guild_id, channel_id)
+                with self._save_lock:
+                    if self._tournaments.get(key) is stored:
+                        uncertain = dict(prev_rep or {})
+                        uncertain["state"] = "sent_unknown"
+                        uncertain["known_message_id"] = int(
+                            new_message_id)
+                        uncertain["updated_at"] = __import__(
+                            "time").time()
+                        stored.card_repair = uncertain
                 return False
             with self._save_lock:
                 if self._tournaments.get(key) is stored:
@@ -1236,11 +1248,22 @@ class JsonStore:
                 return True
             if resync == "unknown":
                 # Снятие intent'а не доказано durable — False
-                # (не подтверждённый release); память сохраняет
-                # снятое состояние, durable рассудит reconcile.
+                # (не подтверждённый release). P3: in-memory
+                # «released» состояние НЕ становится authority —
+                # восстанавливаем консервативный sent_unknown
+                # intent: новые send'ы блокируются до reconcile
+                # (durable мог сохранить intent — released был
+                # бы ложным разрешением на resend).
                 logger.warning(
                     "card_repair release persist unknown %s:%s",
                     guild_id, channel_id)
+                with self._save_lock:
+                    if self._tournaments.get(key) is stored:
+                        uncertain = dict(prev or {})
+                        uncertain["state"] = "sent_unknown"
+                        uncertain["updated_at"] = __import__(
+                            "time").time()
+                        stored.card_repair = uncertain
                 return False
             with self._save_lock:
                 if self._tournaments.get(key) is stored:

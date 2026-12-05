@@ -231,11 +231,21 @@ async def _reconcile_main_repair(bot, channel, t: UltTournament) -> str:
     known_id = rep.get("known_message_id")
     if known_id:
         try:
-            await channel.fetch_message(int(known_id))
+            known_msg = await channel.fetch_message(int(known_id))
         except discord.NotFound:
             await ultimatum_store.release_main_repair(t.id, token)
             return "released"
         except discord.HTTPException:
+            return "ambiguous"
+        # P2: существование ≠ владение — author/guild/channel +
+        # attempt marker/payload hash обязательны. Непроверяемая
+        # identity → ambiguous, intent сохраняется.
+        if not await mrep.verify_known_receipt(
+                known_msg, bot_user=bot.user,
+                guild_id=int(t.guild_id),
+                channel_id=int(channel.id),
+                marker=str(rep.get("token") or "") or None,
+                payload_sig=str(rep.get("payload_sig") or "") or None):
             return "ambiguous"
         ok = await ultimatum_store.commit_main_repair(
             t.id, token, int(known_id))

@@ -135,7 +135,7 @@ async def pg_pool(pg_uri):
         async with conn.transaction():
             await economy_ledger.ensure_schema(conn)
         for t in ("user_balance", "user_bank", "bonus_cooldowns",
-                  "player_stats", "economy_ops", "economy_transactions",
+                  "player_stats", "economy_ops_v2", "economy_transactions",
                   "robbery_cooldowns", "item_reservations", "bets",
                   "match_odds", "bet_settlements"):
             await conn.execute(f"DELETE FROM {t}")
@@ -226,7 +226,7 @@ async def test_bet_place_atomic_commits_all(pg_pool):
             "WHERE op_id=$1", res["op_id"])
         assert len(tx) == 1 and tx[0]["amount"] == -100
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1",
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1",
             res["op_id"])
         assert op["status"] == "done"
 
@@ -295,7 +295,7 @@ async def test_bet_market_closed_rejected(pg_pool):
         assert await conn.fetchval(
             "SELECT count(*) FROM bets WHERE guild_id=$1", G) == 0
         assert await conn.fetchval(
-            "SELECT count(*) FROM economy_ops WHERE guild_id=$1",
+            "SELECT count(*) FROM economy_ops_v2 WHERE guild_id=$1",
             G) == 0
 
 
@@ -372,7 +372,7 @@ async def test_bet_insufficient_funds_rolls_back(pg_pool):
         await bet_ops.place_bet_atomic(**_bet_kwargs(amount=100))
     async with pg_pool.acquire() as conn:
         assert await conn.fetchval(
-            "SELECT count(*) FROM economy_ops WHERE guild_id=$1",
+            "SELECT count(*) FROM economy_ops_v2 WHERE guild_id=$1",
             G) == 0
         assert await conn.fetchval(
             "SELECT count(*) FROM bets WHERE guild_id=$1", G) == 0
@@ -584,7 +584,7 @@ async def test_item_leg_recovery_commits(pg_pool):
         res = await item_reservations.get(conn, f"{op_id}:item")
         assert res["status"] == "committed"
         op = await conn.fetchrow(
-            "SELECT status, result FROM economy_ops WHERE op_id=$1",
+            "SELECT status, result FROM economy_ops_v2 WHERE op_id=$1",
             op_id)
         assert op["status"] == "done"
         assert "item_removed" in (op["result"] or {})
@@ -615,7 +615,7 @@ async def test_item_leg_review_on_removal_failure(
         res = await item_reservations.get(conn, f"{op_id}:item")
         assert res["status"] == "review"
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "item_pending"
     # Предмет остался в инвентаре и заблокирован резервом.
     assert any(c.item_id == "stuck_icon"
@@ -630,7 +630,7 @@ async def test_item_leg_review_on_removal_failure(
         res = await item_reservations.get(conn, f"{op_id}:item")
         assert res["status"] == "review"
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "item_pending"
 
     # Оператор подтверждает, что экземпляр на месте (review →
@@ -645,7 +645,7 @@ async def test_item_leg_review_on_removal_failure(
         res = await item_reservations.get(conn, f"{op_id}:item")
         assert res["status"] == "committed"
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "done"
     assert all(c.item_id != "stuck_icon"
                for c in inventory_store.get_player_inventory(G, B))
@@ -718,7 +718,7 @@ async def test_transfer_requires_games_in_tx(pg_pool):
     # op остаётся pending — не «успех без проверки».
     async with pg_pool.acquire() as conn:
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "pending"
         assert await _cash(conn, A) == 1000
         assert await _cash(conn, B) == 100

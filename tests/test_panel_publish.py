@@ -413,8 +413,10 @@ async def test_operator_clear_intent_active_publisher_denied(
 @pytest.mark.asyncio
 async def test_operator_clear_intent_stale_pending_allowed(
         bindings):
-    """Stale pending (quiescence по intent_ttl) можно снять
-    с exact identity — crash-between-send случай."""
+    """Stale pending можно снять с exact identity ТОЛЬКО при
+    позитивном доказательстве quiescence (P1: возраст сам по
+    себе — не доказательство, timeout-only force-clear запрещён).
+    """
     ch = FakeChannel()
     guild = FakeGuild(channels={ch.id: ch})
     pub = _publisher()  # intent_ttl=0.01
@@ -425,9 +427,16 @@ async def test_operator_clear_intent_stale_pending_allowed(
                  "created_at": time.time() - 60},
         expected_version=0)
     await asyncio.sleep(0.02)
+    # Без quiescence_evidence — denied даже для stale pending.
     assert await pub.operator_clear_intent(
         guild.id, ch.id, expected_nonce="stalepub1",
-        expected_state="pending") == "cleared"
+        expected_state="pending") == "denied"
+    # С позитивным доказательством — cleared.
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="stalepub1",
+        expected_state="pending",
+        quiescence_evidence="bot restarted; no publisher task") \
+        == "cleared"
 
 
 @pytest.mark.asyncio

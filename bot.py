@@ -909,7 +909,8 @@ class TournamentBot(commands.Bot):
                 known_id = rep.get("known_message_id")
                 if known_id:
                     try:
-                        await channel.fetch_message(int(known_id))
+                        known_msg = await channel.fetch_message(
+                            int(known_id))
                     except discord.NotFound:
                         # Известный message мёртв — intent можно снять.
                         try:
@@ -919,6 +920,19 @@ class TournamentBot(commands.Bot):
                             pass
                         return "released"
                     except discord.HTTPException:
+                        return "ambiguous"
+                    # P2: существование ≠ владение — проверяем
+                    # author/guild/channel + attempt marker/payload
+                    # hash. Непроверяемая identity → ambiguous,
+                    # intent сохраняется (не release, не commit).
+                    if not await mrep.verify_known_receipt(
+                            known_msg, bot_user=self.user,
+                            guild_id=guild.id,
+                            channel_id=int(channel.id),
+                            marker=str(rep.get("token") or "")
+                            or None,
+                            payload_sig=str(
+                                rep.get("payload_sig") or "") or None):
                         return "ambiguous"
                     try:
                         ok = _tstore.commit_card_repair(

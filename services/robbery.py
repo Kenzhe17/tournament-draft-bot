@@ -865,19 +865,14 @@ class RobberyEngine:
             elif write_state == "unknown":
                 removed = False
 
-            patch = {"item_removed": bool(removed)}
-            if not removed:
-                patch["item_review"] = True
-
-            # Confirmation tx: reservation committed/review +
-            # item_removed patch. Op ОСТАЁТСЯ item_pending —
-            # status='done' только после подтверждённого
-            # item_reward settlement (escrow: payout не может
-            # обогнать изъятие). UPDATE только из item_pending —
-            # терминальные статусы не перезаписываются.
+            # F2: set_status возвращает число реально затронутых
+            # строк. CAS/терминальный guard может отклонить переход
+            # (напр. reservation уже released/foreign). n==0 при
+            # removed → committed НЕ доказан: резерв нельзя считать
+            # подтверждённым, escrow не оплачивается — review.
             async with pool.acquire() as conn:
                 async with conn.transaction():
-                    await itemres.set_status(
+                    reservation_rows = await itemres.set_status(
                         conn, item_op_id,
                         "committed" if removed else "review",
                         payload={
@@ -885,9 +880,25 @@ class RobberyEngine:
                             "write_state": write_state,
                             "iid": iid,
                         })
+                    if removed and reservation_rows == 0:
+                        # CAS/терминальный guard отклонил переход
+                        # (напр. released/foreign) — committed НЕ
+                        # доказан: escrow не оплачивается.
+                        removed = False
+                        patch = {"item_removed": False,
+                                 "item_review": True}
+                        logger.error(
+                            "robbery item %s reservation transition "
+                            "rejected guild=%s op=%s — review, no "
+                            "escrow payout", item_id, guild_id,
+                            session.session_id)
+                    else:
+                        patch = {"item_removed": bool(removed)}
+                        if not removed:
+                            patch["item_review"] = True
                     await conn.execute(
                         """
-                        UPDATE economy_ops
+                        UPDATE economy_ops_v2
                         SET result = result || $2::jsonb
                         WHERE op_id = $1 AND status = 'item_pending'
                         """,
@@ -923,7 +934,7 @@ class RobberyEngine:
             async with conn.transaction():
                 await conn.execute(
                     """
-                    UPDATE economy_ops
+                    UPDATE economy_ops_v2
                     SET status = 'done',
                         result = result || $2::jsonb
                     WHERE op_id = $1 AND status = 'item_pending'
@@ -1153,7 +1164,7 @@ async def recover_pending_robberies(limit: int = 50) -> int:
         rows = await conn.fetch(
             """
             SELECT op_id, guild_id, payload, result
-            FROM economy_ops
+            FROM economy_ops_v2
             WHERE status = 'item_pending' AND kind = 'robbery'
             ORDER BY created_at
             LIMIT $1
@@ -1178,7 +1189,7 @@ async def recover_pending_robberies(limit: int = 50) -> int:
             async with pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute(
-                        "UPDATE economy_ops SET status='done' "
+                        "UPDATE economy_ops_v2 SET status='done' "
                         "WHERE op_id=$1 AND status='item_pending'",
                         row["op_id"])
             done += 1

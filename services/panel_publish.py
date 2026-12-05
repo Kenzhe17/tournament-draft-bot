@@ -381,6 +381,7 @@ class PanelPublisher:
             actor: str = "",
             reason: str = "",
             evidence: str = "",
+            quiescence_evidence: str = "",
     ) -> str:
         """Авторизованная операторская сверка intent-слота.
 
@@ -392,10 +393,12 @@ class PanelPublisher:
         состояния, которое оператор реально инспектировал.
 
         Запрещено:
-        - clearing активного publisher'а: state="pending" свежее
-          ``intent_ttl`` отклоняется (quiescence: исходный send
-          мог ещё завершиться — timeout-only force-clear
-          недопустим);
+        - clearing активного publisher'а: state="pending"
+          требует ``quiescence_evidence`` — ПОЗИТИВНОЕ
+          доказательство quiescence (напр. «процесс перезапущен
+          в T, publisher-задач нет», «send-ответ получен и
+          обработан»). Одного возраста intent'а НЕДОСТАТОЧНО:
+          timeout-only force-clear запрещён (P1);
         - retry против ДРУГОГО intent'а: каждый CAS- конфликт
           приводит к re-read и повторной проверке nonce/state —
           чужой intent никогда не снимается;
@@ -437,13 +440,13 @@ class PanelPublisher:
                     and actual_state != expected_state):
                 outcome = "conflict"
                 break
-            # Quiescence: свежий pending — возможно живой
-            # publisher (send в полёте). Снимать нельзя.
-            if actual_state == "pending":
-                age = time.time() - intent_ts(intent)
-                if age < self.intent_ttl:
-                    outcome = "denied"
-                    break
+            # Quiescence (P1): pending intent — возможно живой
+            # publisher (send в полёте). Снимать можно ТОЛЬКО по
+            # позитивному доказательству quiescence — возраст
+            # сам по себе не является доказательством.
+            if actual_state == "pending" and not quiescence_evidence:
+                outcome = "denied"
+                break
             try:
                 await ui_bindings_store.remove(
                     gid, self.kind, ch_id, 0,
@@ -462,8 +465,10 @@ class PanelPublisher:
                 break
         logger.warning(
             "panel_publish operator_clear kind=%s guild=%s "
-            "channel=%s actor=%r reason=%r evidence=%r outcome=%s",
-            self.kind, gid, ch_id, actor, reason, evidence, outcome)
+            "channel=%s actor=%r reason=%r evidence=%r "
+            "quiescence=%r outcome=%s",
+            self.kind, gid, ch_id, actor, reason, evidence,
+            quiescence_evidence[:120], outcome)
         return outcome
 
     async def _upsert_intent_slot(

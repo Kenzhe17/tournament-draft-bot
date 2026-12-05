@@ -92,7 +92,7 @@ async def pg_pool(pg_uri):
         async with conn.transaction():
             await economy_ledger.ensure_schema(conn)
         for t in ("user_balance", "user_bank", "bonus_cooldowns",
-                  "player_stats", "economy_ops", "economy_transactions",
+                  "player_stats", "economy_ops_v2", "economy_transactions",
                   "robbery_cooldowns", "item_reservations"):
             await conn.execute(f"DELETE FROM {t}")
         # Transfer eligibility (games>=1) — обе стороны должны

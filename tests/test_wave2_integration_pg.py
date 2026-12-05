@@ -131,7 +131,7 @@ async def pg_pool(pg_uri):
         async with conn.transaction():
             await economy_ledger.ensure_schema(conn)
         for t in ("user_balance", "user_bank", "player_stats",
-                  "economy_ops", "economy_transactions",
+                  "economy_ops_v2", "economy_transactions",
                   "robbery_cooldowns", "item_reservations", "bets",
                   "match_odds", "bet_settlements", "shop_operations",
                   "bet_market_state"):
@@ -467,7 +467,7 @@ async def test_robbery_item_escrow_payout_after_confirmed_removal(
         res = await item_reservations.get(conn, f"{sid}:item")
         assert res["status"] == "committed"
         op = await conn.fetchrow(
-            "SELECT status, result FROM economy_ops WHERE op_id=$1",
+            "SELECT status, result FROM economy_ops_v2 WHERE op_id=$1",
             sid)
         assert op["status"] == "done"
         import json as _json
@@ -553,7 +553,7 @@ async def test_robbery_item_payout_blocked_until_removal(
         res = await item_reservations.get(conn, f"{op_id}:item")
         assert res["status"] == "review"
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "item_pending"
 
     # Оператор разрешил review, сбой устранён — recovery
@@ -568,7 +568,7 @@ async def test_robbery_item_payout_blocked_until_removal(
     assert await _cash(pg_pool, A) == 5300
     async with pg_pool.acquire() as conn:
         op = await conn.fetchrow(
-            "SELECT status, result FROM economy_ops WHERE op_id=$1",
+            "SELECT status, result FROM economy_ops_v2 WHERE op_id=$1",
             op_id)
         assert op["status"] == "done"
         import json as _json
@@ -624,7 +624,7 @@ async def test_robbery_item_payout_failure_keeps_op_pending(
         res = await item_reservations.get(conn, f"{op_id}:item")
         assert res["status"] == "committed"
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "item_pending"
 
     # Retry: grant-ключ мог быть записан частично —
@@ -635,7 +635,7 @@ async def test_robbery_item_payout_failure_keeps_op_pending(
     assert await _cash(pg_pool, A) == 5300
     async with pg_pool.acquire() as conn:
         op = await conn.fetchrow(
-            "SELECT status FROM economy_ops WHERE op_id=$1", op_id)
+            "SELECT status FROM economy_ops_v2 WHERE op_id=$1", op_id)
         assert op["status"] == "done"
 
 

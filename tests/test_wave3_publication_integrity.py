@@ -405,3 +405,107 @@ def test_begin_claim_restart_after_ambiguous_persistence(
     store2 = js_mod.JsonStore()
     rep = store2.get_card_repair(1, 2)
     assert rep is not None and rep.get("state") == "claimed"
+
+
+# ------------------------------------------------------------------
+# SESSION 20C P3 — unknown JSON durability
+# ------------------------------------------------------------------
+
+def test_commit_unknown_restores_uncertain_intent(
+        tmp_path, monkeypatch):
+    """Commit persist ambiguous (write failed + reread down):
+    False, НО память не становится «чисто committed» —
+    восстанавливается sent_unknown intent с receipt pointer.
+    Новые send'ы не авторизуются (begin заблокирован)."""
+    store, t = _make_store(tmp_path, monkeypatch)
+    tok = store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig")
+
+    def dead_persist(tournament):
+        raise OSError("write failed")
+
+    def no_load(*a, **k):
+        raise OSError("reread down")
+
+    monkeypatch.setattr(store, "_persist_repair_target", dead_persist)
+    monkeypatch.setattr(store, "load", no_load)
+    ok = store.commit_card_repair(1, 2, tok, 555)
+    assert ok is False
+    rep = store.get_card_repair(1, 2)
+    assert rep is not None
+    assert rep["state"] == "sent_unknown"
+    assert rep["token"] == tok
+    assert rep["known_message_id"] == 555
+    # In-memory binding обновлён (мог быть durable), но intent
+    # жив — send не авторизован до reconcile.
+    assert store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="s2") is None
+
+
+def test_release_unknown_restores_uncertain_intent(
+        tmp_path, monkeypatch):
+    """Release persist ambiguous: False, память НЕ показывает
+    «released» — sent_unknown intent сохраняется, resend
+    заблокирован до reconcile-доказательства."""
+    store, t = _make_store(tmp_path, monkeypatch)
+    tok = store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig")
+
+    def dead_persist(tournament):
+        raise OSError("write failed")
+
+    def no_load(*a, **k):
+        raise OSError("reread down")
+
+    monkeypatch.setattr(store, "_persist_repair_target", dead_persist)
+    monkeypatch.setattr(store, "load", no_load)
+    ok = store.release_card_repair(1, 2, tok)
+    assert ok is False
+    rep = store.get_card_repair(1, 2)
+    assert rep is not None
+    assert rep["state"] == "sent_unknown"
+    assert rep["token"] == tok
+    # Новый claim заблокирован uncertain intent'ом.
+    assert store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="s2") is None
+
+
+def test_stale_save_after_unknown_keeps_uncertain_state(
+        tmp_path, monkeypatch):
+    """Ordinary save() после unknown commit пишет uncertain
+    state, а не «committed без intent»: durable re-read после
+    «restart» видит sent_unknown, reconcile-able."""
+    import storage.json_store as js_mod
+    from models.tournament import Tournament
+
+    monkeypatch.setattr(js_mod, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(js_mod, "DATA_FILE",
+                        tmp_path / "tournaments.json")
+    store = js_mod.JsonStore()
+    store._tournaments[(1, 2)] = Tournament(
+        guild_id=1, channel_id=2, message_id=100)
+    store.save()
+    tok = store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig")
+
+    def dead_persist(tournament):
+        raise OSError("write failed")
+
+    def no_load(*a, **k):
+        raise OSError("reread down")
+
+    monkeypatch.setattr(store, "_persist_repair_target", dead_persist)
+    monkeypatch.setattr(store, "load", no_load)
+    assert store.commit_card_repair(1, 2, tok, 555) is False
+
+    # Обычный save (не repair-path) — должен сохранить uncertain
+    # state, не «очистить» его.
+    monkeypatch.setattr(store, "load", store.load.__wrapped__
+                        if hasattr(store.load, "__wrapped__")
+                        else (lambda *a, **k: None))
+    store.save()
+
+    store2 = js_mod.JsonStore()
+    rep = store2.get_card_repair(1, 2)
+    assert rep is not None and rep["state"] == "sent_unknown"
+    assert rep["known_message_id"] == 555

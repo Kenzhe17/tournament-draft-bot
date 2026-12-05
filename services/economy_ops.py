@@ -197,10 +197,22 @@ async def bank_move(
             )
             if not fresh:
                 existing = await get_op(conn, op_id)
-                if existing and existing["status"] == "done":
+                if existing is None:
+                    raise EconomyOpStateError(
+                        f"bank op {op_id} missing after conflict")
+                # F1 (PR #97 divergent-op-id): done-оп с тем же
+                # op_id — duplicate ТОЛЬКО при полном совпадении
+                # идентичности запроса. Чужие параметры под тем же
+                # идентификатором → fail closed, без повторного
+                # финансового эффекта.
+                _verify_bank_op_identity(
+                    existing, guild_id=guild_id, user_id=user_id,
+                    direction=direction, amount=amount,
+                    bank_limit=bank_limit)
+                if existing["status"] == "done":
                     raise EconomyOpDuplicate(existing["result"] or {})
                 raise EconomyOpStateError(
-                    f"bank op {op_id} status={existing and existing['status']}")
+                    f"bank op {op_id} status={existing['status']}")
 
             if direction == "deposit":
                 result = await _bank_deposit_tx(
@@ -235,6 +247,36 @@ async def bank_move(
             await finish_op(
                 conn, op_id, status="done", result=payload)
             return BankMoveResult(**payload)
+
+
+def _verify_bank_op_identity(
+    op: dict, *, guild_id: int, user_id: int, direction: str,
+    amount: int | None, bank_limit: int,
+) -> None:
+    """F1: полная проверка идентичности повторного bank_op.
+
+    Сверяет guild, actor, kind, direction, requested amount и
+    bank_limit с сохранённым payload. Любое расхождение →
+    EconomyOpStateError (fail closed) — divergent reuse того же
+    op_id никогда не возвращает чужой результат и не выполняет
+    вторую финансовую операцию.
+    """
+    from storage.economy_ledger import _jsonb
+
+    if int(op.get("guild_id") or 0) != int(guild_id):
+        raise EconomyOpStateError("bank op из другого сервера.")
+    if int(op.get("actor_id") or 0) != int(user_id):
+        raise EconomyOpStateError("bank op другого пользователя.")
+    expected_kind = f"bank_{direction}"
+    if op.get("kind") != expected_kind:
+        raise EconomyOpStateError("bank op другого вида.")
+    payload = _jsonb(op.get("payload"))
+    if payload.get("direction") != direction:
+        raise EconomyOpStateError("bank op другого направления.")
+    if payload.get("amount") != amount:
+        raise EconomyOpStateError("bank op с другой суммой.")
+    if payload.get("bank_limit") != bank_limit:
+        raise EconomyOpStateError("bank op с другим лимитом.")
 
 
 @dataclass
@@ -364,7 +406,7 @@ async def cancel_transfer_op(
         await ensure_schema(conn)
         async with conn.transaction():
             row = await conn.fetchrow(
-                "SELECT * FROM economy_ops WHERE op_id = $1 FOR UPDATE",
+                "SELECT * FROM economy_ops_v2 WHERE op_id = $1 FOR UPDATE",
                 op_id)
             if row is None or row["kind"] != "transfer":
                 return False
@@ -411,7 +453,7 @@ async def execute_transfer_op(
         await ensure_schema(conn)
         async with conn.transaction():
             op = await conn.fetchrow(
-                "SELECT * FROM economy_ops WHERE op_id = $1 FOR UPDATE",
+                "SELECT * FROM economy_ops_v2 WHERE op_id = $1 FOR UPDATE",
                 op_id)
             if op is None or op["kind"] != "transfer":
                 raise EconomyOpStateError("Операция не найдена.")

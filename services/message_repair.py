@@ -147,6 +147,58 @@ def marker_in_texts(texts: str, token: str) -> bool:
         texts) is not None
 
 
+async def verify_known_receipt(
+    msg,
+    *,
+    bot_user,
+    guild_id: int,
+    channel_id: int,
+    marker: Optional[str] = None,
+    payload_sig: Optional[str] = None,
+) -> bool:
+    """P2: durable receipt identity — существование сообщения
+    НЕ доказывает владение. Проверяем:
+
+    - автор — сам бот;
+    - guild и channel совпадают с durable binding;
+    - attempt marker (token) при наличии в intent;
+    - payload hash (payload_sig) — обязательно для legacy
+      intent без token; при наличии token hash проверяется
+      как secondary integrity.
+
+    Непроверяемая/чужая/legacy-unverifiable identity → False:
+    вызывающий трактует исход как ambiguous/review, НИКОГДА
+    не release и не commit по одному факту существования.
+    """
+    bot_id = getattr(bot_user, "id", bot_user)
+    if not bot_id or getattr(getattr(msg, "author", None),
+                             "id", None) != bot_id:
+        return False
+    msg_guild = getattr(msg, "guild", None)
+    if msg_guild is not None and getattr(msg_guild, "id", None) \
+            != guild_id:
+        return False
+    msg_channel = getattr(msg, "channel", None)
+    if msg_channel is not None and getattr(msg_channel, "id", None) \
+            != channel_id:
+        return False
+    try:
+        texts = message_text_dump(msg)
+    except Exception:
+        return False
+    # Channel-bound fetch уже гарантирует channel, но проверяем
+    # явно: receipt из чужого канала не является нашим.
+    if not marker and not payload_sig:
+        # Нет ни attempt marker, ни payload hash — identity
+        # недоказуема даже при bot author: fail closed.
+        return False
+    if marker and not marker_in_texts(texts, marker):
+        return False
+    if payload_sig and dump_hash(texts) != payload_sig:
+        return False
+    return True
+
+
 async def find_replacement_message(
     channel,
     *,

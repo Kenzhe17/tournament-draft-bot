@@ -222,7 +222,7 @@ class ShopPurchaseOpsStore:
         op_id: str,
         status: str,
         payload: dict[str, Any] | None = None,
-    ) -> None:
+    ) -> bool:
         """Перевести статус; payload мёржится (jsonb ||).
 
         B2: PG-путь защищён terminal-guard'ом — UPDATE не
@@ -231,6 +231,21 @@ class ShopPurchaseOpsStore:
         failed/review). Same-status merge и переходы из
         pending-статусов работают как раньше. Для переходов ИЗ
         терминала используйте transition() с явными from_statuses.
+
+        Returns:
+            True  — переход подтверждён в авторитетном хранилище
+                    (или терминальный guard его уже зафиксировал
+                    как same-status merge).
+            False — исход НЕ подтверждён: PG-запись неоднозначна
+                    либо операция отсутствует. Вызывающий обязан
+                    считать операцию reviewable, а не завершённой.
+
+        F3: при исключении PG JSON-фолбэк НЕ выполняется —
+        параллельная запись в shop_purchase_ops.json создала бы
+        расходящуюся копию авторитетного состояния после
+        неоднозначного PG-write. Вместо этого перечитывается
+        фактическое состояние: если переход закоммитился при
+        потерянном ответе — True; иначе False.
         """
         if self._use_db:
             try:
@@ -271,16 +286,38 @@ class ShopPurchaseOpsStore:
                             "shop ops set_status blocked by "
                             "terminal guard: op=%s %s -> %s",
                             op_id, cur, status)
-                    return
+                    return True
             except Exception:
                 logger.exception("shop ops set_status: PG failed")
-        op = self._json_ops.get(op_id)
-        if op is not None:
+                # Неоднозначный исход PG-записи — проверяем
+                # фактическое состояние вместо слепого фолбэка.
+                try:
+                    op = await self.get(op_id)
+                except Exception:
+                    return False
+                if op is None or op.get("status") != status:
+                    return False
+                if payload:
+                    cur = op.get("payload") or {}
+                    if not all(cur.get(k) == v
+                               for k, v in payload.items()):
+                        return False
+                return True
+        if not self._use_db:
+            op = self._json_ops.get(op_id)
+            if op is None:
+                return False
             op["status"] = status
             if payload:
                 op["payload"].update(payload)
             op["updated_at"] = time.time()
-            self._save_json()
+            try:
+                self._save_json()
+            except Exception:
+                logger.exception("set_status json save failed")
+                return False
+            return True
+        return False
 
     async def transition(
         self,
