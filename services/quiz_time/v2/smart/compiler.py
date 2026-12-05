@@ -228,10 +228,31 @@ def _smart_flex_body(surface: str) -> str | None:
     return r"[\s\-]*".join(pieces)
 
 
+# Char-flex body budget: wrapped pattern must stay <=260 chars;
+# reserve ~55 for edges/group syntax -> body cap 200.
+_CHAR_FLEX_BODY_MAX = 200
+
+
+def _word_flex_body(surface: str) -> str | None:
+    """Word-level flex for LONG surfaces where char-flex cannot fit
+    the 260-char pattern budget.
+
+    Tokens (split on whitespace/hyphens) keep their chars FUSED —
+    ``[\\s\\-]*`` appears only BETWEEN tokens. Covers merged words
+    («трибогатыря»), spaced words and hyphen variants, but NOT
+    intra-word letter spacing («т р и») — a documented narrowing vs
+    char-flex, recorded per-alias in ``extra["flex_levels"]``.
+    """
+    toks = [re.escape(t) for t in re.split(r"[\s\-]+", surface) if t]
+    if not toks:
+        return None
+    return r"[\s\-]*".join(toks)
+
+
 def _alias_coverage_parts(text: str, *, case_sensitive: bool,
                            answer_class: str, punct_class: str = ""
-                           ) -> tuple[list[str], list[str], str]:
-    """(ready_patterns, bodies, edge) for whole-message coverage.
+                           ) -> tuple[list[str], list[str], str, str]:
+    """(ready_patterns, bodies, edge, flex_level) for whole-message coverage.
 
     - case_sensitive -> ``\\A\\s*lit\\s*\\z`` ready pattern (already
       whole-message; mirrors engine ``strip()==alias``).
@@ -246,7 +267,7 @@ def _alias_coverage_parts(text: str, *, case_sensitive: bool,
     """
     surface = N.normalize(text).surface
     if not surface:
-        return [], [], "sentence"
+        return [], [], "sentence", ""
     edge = _edge_policy(text, answer_class)
     if punct_class in _STRICT_PUNCT:
         edge = "strict"
@@ -259,7 +280,7 @@ def _alias_coverage_parts(text: str, *, case_sensitive: bool,
     if not case_sensitive and edge == "strict":
         toks = [re.escape(tok) for tok in surface.split(" ") if tok]
         if not toks:
-            return [], [], edge
+            return [], [], edge, ""
         body = r"\s+".join(toks)
         bodies = [body]
         # dot->comma decimal variant ONLY for unambiguous single-
@@ -267,16 +288,21 @@ def _alias_coverage_parts(text: str, *, case_sensitive: bool,
         # grow a «1.000» twin — ambiguous thousands/decimal).
         if re.fullmatch(r"[+-]?\d+\.\d+", surface):
             bodies.append(body.replace(r"\.", ","))
-        return [], bodies, "strict"
+        return [], bodies, "strict", "literal"
     if case_sensitive:
         pats, _reason = V2A._candidate_patterns(
             text, case_sensitive=True)
         ready = [p for p in pats
                  if p.startswith("\\A") and p.rstrip().endswith("\\z")]
-        return ready, [], "exact"
-    # sentence classes: punct-preserving char-flex body.
+        return ready, [], "exact", "exact"
+    # sentence classes: punct-preserving char-flex body; fall back
+    # to word-flex when char-flex cannot fit the pattern budget
+    # (documented narrowing — see _word_flex_body).
     body = _smart_flex_body(surface)
-    return [], ([body] if body else []), edge
+    if body and len(body) <= _CHAR_FLEX_BODY_MAX:
+        return [], [body], edge, "char"
+    wb = _word_flex_body(surface)
+    return [], ([wb] if wb else []), edge, "word" if wb else ""
 
 
 # ------------------------------------------------------------ main compile
@@ -450,8 +476,9 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
     from services.quiz_time.v2.smart import planner as PL
 
     items: list[PL.CoverageItem] = []
+    flex_levels: dict[str, str] = {}
     for a in accepted:
-        rdy, bod, edge = _alias_coverage_parts(
+        rdy, bod, edge, flex = _alias_coverage_parts(
             a.text, case_sensitive=spec.case_sensitive,
             answer_class=a.answer_class,
             punct_class=a.norm.punct_class)
@@ -463,6 +490,8 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
             continue
         items.append(PL.CoverageItem(
             text=a.text, bodies=bod, ready=rdy, edge=edge))
+        if flex:
+            flex_levels[a.text] = flex
 
     plan = PL.plan_coverage(items,
                             case_sensitive=spec.case_sensitive)
@@ -530,7 +559,8 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
         matching_mode="whole_message",
         extra={"compile_ms": round(elapsed, 3),
                "l0_alias_count": len(l0_texts),
-               "widening_candidates": widening})
+               "widening_candidates": widening,
+               "flex_levels": flex_levels})
 
 
 def compile_package(pkg: C.PackageIR, *, revision_id: int = 0
