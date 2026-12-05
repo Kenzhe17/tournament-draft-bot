@@ -35,8 +35,9 @@ Contract ``answer-contract/wm-2``:
   identical to the deployed path.
 - Kazakh semantics preserved via the same ``_TRANSIT`` table.
 
-Regex subset: ``(?i)``, ``\\A``, ``\\z``, ``[\\W_]``, char classes,
-``(?:…)`` — all valid Rust regex (Discord AutoMod) and Python ``re``
+Regex subset: ``(?i)``, ``\\A``, ``\\z``, negated classes
+(``[^\\w+#&\\-+.,:/]`` etc.), ``(?:…)``, ``\\s`` — all valid Rust
+regex (Discord AutoMod) and Python ``re``
 (``\\z`` -> ``\\Z`` at the Python boundary only). Residual
 Discord-specific uncertainty: ``(?i)`` Unicode casefold edge cases
 (e.g. U+0130) and ``\\z`` vs ``\\Z`` trailing-newline nuance — both
@@ -221,73 +222,92 @@ class Wm2Artifact:
         return bool(self.patterns) and not self.rejected
 
 
+# Separator classes — class-appropriate so meaningful punctuation in
+# MESSAGES cannot be absorbed where the source has none:
+#
+#   digit<->digit : whitespace only        («42» rejects «4.2», «4-2»,
+#                                          «4,2», «4_2»; accepts «4 2»)
+#   punct atom involved : whitespace only  («- 42» ok; punctuation
+#                                          structure of meaningful
+#                                          marks is preserved)
+#   other alnum pairs / soft gaps : any non-word char EXCEPT the
+#       identifier set ``+#&`` and ``_`` handled explicitly — covers
+#       space/dash/underscore/dot variants («New York» = «new-york» =
+#       «new_york») while «A#B» never collapses into «AB»
+#
+# Edges additionally forbid ``-``/``+`` (signs) everywhere, and
+# ``.,:/`` adjacent to digit-edged tokens (``.42``, ``,42``, ``:42``
+# rejected; trailing ``.`` after digits stays allowed for sentence
+# ends). ``+#&`` are forbidden at every edge so «C» cannot absorb
+# «C++»/«C#» — the symmetric direction is covered by the literal
+# atoms inside «C++»/«C#» patterns themselves.
+_SOFT_SEP = r"(?:[^\w+#&]|_)*"
+_WS_SEP = r"\s*"
+_EDGE_LEAD_DIGIT = r"(?:[^\w+#&\-+.,:/]|_)*"
+_EDGE_LEAD_OTHER = r"(?:[^\w+#&\-+]|_)*"
+_EDGE_TRAIL_DIGIT = r"(?:[^\w+#&\-+,:/]|_)*"
+_EDGE_TRAIL_OTHER = r"(?:[^\w+#&\-+]|_)*"
+
+
 def _char_body(ch: str) -> str:
     if ch in "еёЕЁ":
         return "[её]"
     return re.escape(ch)
 
 
+def _punct_body(ch: str) -> str:
+    canon = _canon_punct(ch)
+    variants = [canon]
+    for v, c in _PUNCT_CANON.items():
+        if c == canon:
+            variants.append(v)
+    if canon == "-":
+        variants = list(dict.fromkeys(
+            list(_DASH_FAMILY) + ["-"]))
+    cls = "".join(re.escape(v) for v in dict.fromkeys(variants))
+    return f"[{cls}]"
+
+
 def _variant_pattern(variant: str) -> str | None:
     """Anchored whole-message regex for one normalized variant.
 
-    Walks chars of the NFKC/lowercased variant: alnum -> char class
-    (``[её]`` guard on native side), meaningful punct -> hard literal
-    class, soft punct/space -> token boundary ``[\\W_]*``. Char-level
-    ``[\\W_]*`` between alphanumerics covers spaced/compact letter
-    forms («п а р и ж», «париж», «п-а-р-и-ж»).
+    Atoms = alphanumerics + meaningful-punct chars; every other source
+    char becomes a class-appropriate separator (see above). ``(?i)``
+    case-folds literals; ``[её]`` guard keeps the native е/ё
+    distinction the engine applies.
     """
     s = _norm_base(variant)
     if not s:
         return None
     marked = _meaningful_mask(s)
-    # Tokenise: maximal runs of alnum-or-marked-punct.
-    tokens: list[str] = []
-    cur: list[str] = []
-    cur_hard = False
+    atoms: list[tuple[str, str]] = []  # (class, char): d/l/p
     for i, ch in enumerate(s):
-        is_alnum = ch.isalnum()
-        is_marked = i in marked
-        if is_alnum or is_marked:
-            cur.append(ch)
-            cur_hard = cur_hard or is_marked
-        else:
-            if cur:
-                tokens.append("".join(cur))
-                cur = []
-                cur_hard = False
-    if cur:
-        tokens.append("".join(cur))
-    if not tokens:
+        if ch.isalnum():
+            atoms.append(("d" if "0" <= ch <= "9" else "l", ch))
+        elif i in marked:
+            atoms.append(("p", ch))
+    if not atoms:
         return None
-    bodies: list[str] = []
-    for tok in tokens:
-        # Token chars are alnum or marked punct by construction —
-        # every non-alnum inside is meaningful (hard literal).
-        parts: list[str] = []
-        prev_alnum = False
-        for i, ch in enumerate(tok):
-            if ch.isalnum():
-                if prev_alnum:
-                    parts.append(r"[\W_]*")
-                parts.append(_char_body(ch))
-                prev_alnum = True
-            else:
-                # meaningful punct — hard literal class, no flex
-                canon = _canon_punct(ch)
-                variants = [canon]
-                for v, c in _PUNCT_CANON.items():
-                    if c == canon:
-                        variants.append(v)
-                if canon == "-":
-                    variants = list(dict.fromkeys(
-                        list(_DASH_FAMILY) + ["-"]))
-                cls = "".join(re.escape(v)
-                              for v in dict.fromkeys(variants))
-                parts.append(f"[{cls}]")
-                prev_alnum = False
-        bodies.append("".join(parts))
-    body = r"[\W_]*".join(bodies)
-    pat = rf"(?i)\A[\W_]*{body}[\W_]*\z"
+
+    def _body(kind: str, ch: str) -> str:
+        return _punct_body(ch) if kind == "p" else _char_body(ch)
+
+    def _sep(lk: str, rk: str) -> str:
+        if lk == "d" and rk == "d":
+            return _WS_SEP
+        if lk == "p" or rk == "p":
+            return _WS_SEP
+        return _SOFT_SEP
+
+    parts = [_body(*atoms[0])]
+    for (lk, _), (rk, ch) in zip(atoms, atoms[1:]):
+        parts.append(_sep(lk, rk))
+        parts.append(_body(rk, ch))
+    lead = _EDGE_LEAD_DIGIT if atoms[0][0] == "d" \
+        else _EDGE_LEAD_OTHER
+    trail = _EDGE_TRAIL_DIGIT if atoms[-1][0] == "d" \
+        else _EDGE_TRAIL_OTHER
+    pat = rf"(?i)\A{lead}{''.join(parts)}{trail}\z"
     return pat if len(pat) <= MAX_REGEX_LENGTH else None
 
 
@@ -362,7 +382,9 @@ def compile_wm2(spec: C.AnswerSpec) -> Wm2Artifact:
 
     if spec.case_sensitive:
         for src, key in sources:
-            _emit(_literal_pattern(src), key, "literal", src)
+            ok = _emit(_literal_pattern(src), key, "literal", src)
+            if not ok and "literal_uncoverable" not in rejected:
+                rejected.append("literal_uncoverable")
     else:
         # Pass 1 — mandatory native variant for EVERY source.
         pending: list[tuple[str, str, list[str]]] = []
@@ -380,6 +402,15 @@ def compile_wm2(spec: C.AnswerSpec) -> Wm2Artifact:
                 kind = ("translit" if v == _norm_base(
                     _translit_raw(_norm_base(src))) else "inverse")
                 _emit(_variant_pattern(v), key, kind, src)
+
+    # Fail-closed source coverage: EVERY explicit source must have
+    # >=1 emitted pattern. ``covered`` tracks emit success (incl.
+    # dedup); anything missing rejects the whole spec — a playable
+    # artifact with a silently dropped alias would leave a correct
+    # answer unscorable.
+    missing = [src for src, _ in sources if src not in covered]
+    if missing and "source_alias_uncovered" not in rejected:
+        rejected.append("source_alias_uncovered")
 
     if not patterns:
         rejected.append("no_patterns")
