@@ -268,3 +268,29 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .cc-field .cc-input { width: 100%; }
 .cc-span { grid-column: 1 / -1; }
 @media (max-width: 640px) { .cc-form-grid { grid-template-columns: 1fr; } }
+
+/* Economy Center v2 modules */
+.cc-explorer-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cc-explorer-filters .cc-input{width:auto;min-width:110px;flex:0 1 auto}
+.cc-tx{border:1px solid var(--border,#2a2a3e);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.cc-tx-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:transparent;border:0;color:inherit;cursor:pointer;text-align:left;font:inherit}
+.cc-tx-head:hover{background:rgba(255,255,255,.03)}
+.cc-tx-total{margin-left:auto;font-variant-numeric:tabular-nums}
+.cc-tx-legs{border-top:1px solid var(--border,#2a2a3e);padding:6px 12px 10px}
+.cc-tx-leg{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:12px;flex-wrap:wrap}
+.cc-player-picker{display:flex;gap:8px;align-items:flex-start;position:relative}
+.cc-player-picker-field{position:relative;flex:1}
+.cc-picker-list{position:absolute;z-index:30;top:100%;left:0;right:0;background:var(--surface-2,#1c1c2e);border:1px solid var(--border,#2a2a3e);border-radius:10px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.cc-picker-item{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;background:transparent;border:0;color:inherit;cursor:pointer;text-align:left;font:inherit}
+.cc-picker-item:hover{background:rgba(139,124,246,.08)}
+.cc-chart{display:flex;align-items:flex-end;gap:4px;height:150px;padding:8px 0;overflow-x:auto}
+.cc-chart-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:14px;flex:1;height:100%}
+.cc-chart-bar-wrap{display:flex;align-items:flex-end;height:120px;width:100%;justify-content:center}
+.cc-chart-bar{width:10px;border-radius:3px 3px 0 0;min-height:2px}
+.cc-bar-pos{background:#7ee787}.cc-bar-neg{background:#ff7b72}
+.cc-chart-label{font-size:10px;color:var(--muted,#8b8b9e);margin-top:4px;white-space:nowrap}
+.cc-ev-item{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;flex-wrap:wrap}
+.cc-note{border-left:2px solid var(--border,#3a3a5e);padding:4px 0 4px 10px;margin-bottom:8px}
+.cc-h2{font-size:15px;font-weight:600;margin:14px 0 6px}
+.cc-h3{font-size:13px;font-weight:600;margin:14px 0 6px}
+.cc-btn-sm,.btn.sm{padding:4px 10px;font-size:12px}
