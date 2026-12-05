@@ -31,7 +31,9 @@ logger = logging.getLogger(__name__)
 # (unprepared) revision for the same digest must not satisfy idempotency —
 # otherwise re-preparation would return the old manifest without
 # prepared_path/status. Prepared reruns stay idempotent under this key.
-PREPARED_PARSER_VERSION = "siq-importer/1+prepared/1"
+# v2: ffmpeg RLIMIT_AS fix — revs prepared under the broken VA cap have
+# no composition entries and must not satisfy idempotency.
+PREPARED_PARSER_VERSION = "siq-importer/1+prepared/2"
 
 
 def _jsonable(v: Any) -> Any:
