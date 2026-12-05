@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import os
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -139,6 +140,75 @@ def classify_answer_source(member: Any) -> str:
 
 # ------------------------------------------------------- pure: coverage
 
+# V2-only answer-contract feature flag. ``QT2_ANSWER_CONTRACT=wm-2``
+# switches ALIASES/COMPOSITE coverage + matching to the compiled
+# whole-message artifact (``answer_contract_wm2``); anything else —
+# including unset — keeps the legacy flex coverage. V1 is untouched.
+_ANSWER_CONTRACT_ENV = "QT2_ANSWER_CONTRACT"
+
+
+def answer_contract_mode() -> str:
+    return os.environ.get(_ANSWER_CONTRACT_ENV, "").strip().lower()
+
+
+_WM2_ARTIFACTS: dict[tuple, Any] = {}
+
+
+def _wm2_spec_key(spec: AnswerSpec) -> tuple:
+    """Deterministic cache key — the artifact is a pure function of
+    these fields, so identical specs always share the pinned compile."""
+    return (spec.kind.value, bool(spec.case_sensitive),
+            tuple(str(a) for a in spec.aliases),
+            tuple(str(p) for p in spec.composite))
+
+
+def _wm2_artifact(spec: AnswerSpec) -> Any:
+    """Compiled wm-2 artifact, cached per spec-content. Deterministic
+    + cached => the same patterns serve matching and AutoMod for the
+    whole process lifetime (per-session pinning happens in the gate,
+    which stores the coverage built from this artifact)."""
+    from services.quiz_time.v2 import answer_contract_wm2 as _W2
+    key = _wm2_spec_key(spec)
+    art = _WM2_ARTIFACTS.get(key)
+    if art is None:
+        art = _W2.compile_wm2(spec)
+        _WM2_ARTIFACTS[key] = art
+    return art
+
+
+def _wm2_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
+    from services.quiz_time.v2 import answer_contract_wm2 as _W2
+    art = _wm2_artifact(spec)
+    rejected = [RejectedAnswer("<contract>", r) for r in art.rejected]
+    diagnostics = [f"{src}:{why}" for src, why in art.omitted]
+    return AnswerCoverageV2(
+        patterns=list(art.patterns),
+        by_answer={k: list(v) for k, v in art.by_answer.items()},
+        rejected=rejected,
+        contract_version=_W2.CONTRACT_VERSION,
+        diagnostics=diagnostics)
+
+
+def wm2_match_answer(spec: AnswerSpec, text: str) -> str | None:
+    """Engine-side matcher under the wm-2 contract: runs THE SAME
+    compiled patterns AutoMod receives. Returns the canonical
+    matched_answer string (same shape as legacy
+    ``session.match_answer_spec``)."""
+    if not text or spec is None:
+        return None
+    from services.quiz_time.v2 import answer_contract_wm2 as _W2
+    art = _wm2_artifact(spec)
+    key = _W2.wm2_match(art, text)
+    if key is None:
+        return None
+    if spec.kind == AnswerKind.COMPOSITE:
+        # Canonical matched_answer must match legacy shape.
+        if spec.case_sensitive:
+            return "".join(spec.composite)
+        return "".join(spec.composite).strip() or key
+    return key
+
+
 @dataclass(frozen=True)
 class RejectedAnswer:
     """Принятый ответ/правило, которое нельзя безопасно скрыть."""
@@ -162,6 +232,12 @@ class AnswerCoverageV2:
     patterns: list[str] = field(default_factory=list)
     by_answer: dict[str, list[str]] = field(default_factory=dict)
     rejected: list[RejectedAnswer] = field(default_factory=list)
+    # Pinned acceptance contract ("" = legacy flex coverage). When a
+    # whole-message contract is active the session pins this version
+    # plus the exact patterns above — matching and AutoMod derive
+    # from the same compiled artifact.
+    contract_version: str = ""
+    diagnostics: list[str] = field(default_factory=list)
 
     @property
     def playable(self) -> bool:
@@ -439,6 +515,13 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
     if spec is None:
         rejected.append(RejectedAnswer("<spec>", "missing_answer_spec"))
         return AnswerCoverageV2(patterns=[], by_answer={}, rejected=rejected)
+
+    # wm-2 whole-message contract (V2-only flag): ALIASES/COMPOSITE
+    # coverage IS the compiled artifact — the exact patterns below are
+    # what AutoMod receives and what ``wm2_match_answer`` matches on.
+    if spec.kind in (AnswerKind.ALIASES, AnswerKind.COMPOSITE) \
+            and answer_contract_mode() == "wm-2":
+        return _wm2_coverage(spec)
 
     case_sensitive = bool(getattr(spec, "case_sensitive", False))
 

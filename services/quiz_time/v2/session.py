@@ -645,6 +645,13 @@ def match_answer_spec(spec: c.AnswerSpec, text: str) -> str | None:
         return None
     if spec.kind not in c.PLAYABLE_ANSWER_KINDS:
         return None
+    # wm-2 answer contract (V2-only flag): matching runs the SAME
+    # compiled artifact that AutoMod coverage was built from —
+    # ``build_answer_coverage`` returns those exact patterns, so the
+    # engine gate and the hide gate cannot drift apart.
+    from services.quiz_time.v2 import automod as _AM
+    if _AM.answer_contract_mode() == "wm-2":
+        return _AM.wm2_match_answer(spec, text)
     if spec.case_sensitive:
         # Case-sensitive режим: только точное совпадение после strip —
         # нормализация регистра запрещена контрактом spec'а.

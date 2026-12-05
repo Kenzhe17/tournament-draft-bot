@@ -569,6 +569,62 @@ def test_match_rejects_non_playable_kinds():
     assert sm.accepted_answer_strings(choice) == ()
 
 
+# ------------------------------------------------- wm-2 answer contract
+
+
+def test_wm2_contract_flag_gates_match_and_coverage(monkeypatch):
+    """QT2_ANSWER_CONTRACT=wm-2: engine matching and AutoMod coverage
+    derive from ONE compiled artifact — whole-message semantics,
+    numeric/identifier punctuation preserved."""
+    from services.quiz_time.v2 import automod as am
+    monkeypatch.setenv("QT2_ANSWER_CONTRACT", "wm-2")
+    spec = c.AnswerSpec(kind=c.AnswerKind.ALIASES,
+                        aliases=("42", "C++", "paris"))
+    cov = am.build_answer_coverage(spec)
+    assert cov.contract_version == "answer-contract/wm-2"
+    assert cov.playable
+    # Whole-message: surrounding text / extra words rejected.
+    assert sm.match_answer_spec(spec, "ответ: 42") is None
+    assert sm.match_answer_spec(spec, "42 или paris") is None
+    # Numeric + identifier punctuation collisions — both directions.
+    assert sm.match_answer_spec(spec, "42") == "42"
+    assert sm.match_answer_spec(spec, "-42") is None
+    assert sm.match_answer_spec(spec, "+42") is None
+    assert sm.match_answer_spec(spec, "4.2") is None
+    assert sm.match_answer_spec(spec, "C") is None
+    assert sm.match_answer_spec(spec, "C++") is not None
+    assert sm.match_answer_spec(spec, "paris") == "paris"
+    # Hide == match: identical patterns serve both gates.
+    assert am.match_hidden_answer("42", cov) is not None
+    assert am.match_hidden_answer("-42", cov) is None
+    assert am.match_hidden_answer("ответ: 42", cov) is None
+    assert am.match_hidden_answer("C", cov) is None
+    # Flag off -> legacy semantics restored (same spec).
+    monkeypatch.delenv("QT2_ANSWER_CONTRACT")
+    assert sm.match_answer_spec(spec, "ответ: 42") == "42"
+    cov_legacy = am.build_answer_coverage(spec)
+    assert cov_legacy.contract_version == ""
+
+
+def test_wm2_contract_case_sensitive_and_uncoverable(monkeypatch):
+    from services.quiz_time.v2 import automod as am
+    from services.quiz_time.v2.contracts import PreflightFailed
+    monkeypatch.setenv("QT2_ANSWER_CONTRACT", "wm-2")
+    cs = c.AnswerSpec(kind=c.AnswerKind.ALIASES,
+                      aliases=("Paris",), case_sensitive=True)
+    assert sm.match_answer_spec(cs, "Paris") == "Paris"
+    assert sm.match_answer_spec(cs, "paris") is None
+    assert sm.match_answer_spec(cs, "PARIS") is None
+    # Punct-only alias has no atoms -> fail closed, never silently
+    # dropped: coverage rejects and require_coverage raises.
+    punct = c.AnswerSpec(kind=c.AnswerKind.ALIASES, aliases=("?",))
+    cov = am.build_answer_coverage(punct)
+    assert not cov.playable
+    assert cov.rejected
+    with pytest.raises(PreflightFailed):
+        am.require_coverage(punct, question_key="q1")
+
+
 def test_build_session_plan_playable_admission():
     """§12.3 canonical reason codes: не-playable AnswerKind →
     answer_kind_not_playable; пустой ответ/фаза — свои коды."""
