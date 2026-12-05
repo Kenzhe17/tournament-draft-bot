@@ -108,7 +108,11 @@ def _protect_spans(s: str, *, native: bool
     pos = 0
     for m in rx.finditer(s):
         span = m.group(0)
-        if not any(c.isdigit() for c in span):
+        # Meaningful punctuation = inside digit-bearing identifiers:
+        # >=2 digits keeps «2.0», «10:30», «covid-19», «F-16» rigid
+        # while «dota-2»/«postal-2» (single digit) stay soft separators
+        # — «Dota-2» == «Dota 2» == «dota2» as users expect.
+        if sum(c.isdigit() for c in span) < 2:
             continue
         canon = "".join(_canon_punct(c) if not c.isalnum() else c
                         for c in span)
