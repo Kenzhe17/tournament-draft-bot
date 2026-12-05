@@ -148,8 +148,9 @@ inspected; plans/matrices delivered; nothing merged.
 ## SESSION 20C update
 
 - Code HEAD: `96a4f554`; final HEAD `be3fb510`+docs — suite
-  **2939 passed, 8 skipped**; CI run recorded in
-  SESSION20C_RELEASE_FOUNDATION.md.
+  **2939 passed, 8 skipped**; CI
+  https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47506033850
+  4/4 on `8a6f38d9` (+ docs-only final commit re-verified).
 - Scope: release foundation & compatibility — P0 schema
   collision (`economy_ops_v2`), F1–F4 financial residuals,
   P1–P3 publication residuals, B8 test-order independence,
