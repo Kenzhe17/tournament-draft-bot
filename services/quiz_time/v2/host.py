@@ -347,6 +347,7 @@ class V2Runtime:
     renderer: DiscordPhaseRenderer | None = None
     pack_ids: list[int] = field(default_factory=list)
     revision_pins: dict[int, int] = field(default_factory=dict)
+    selection: Any = None        # Agent 09 SelectionRuntime | None
     started_monotonic: float = 0.0
     stopped: bool = False
 
@@ -415,6 +416,7 @@ class QuizTimeV2Host:
         self, *, pack_ids: list[int], count: int,
         topic_filter: list[str], revision_ids: dict[int, int] | None = None,
         config: Any = None,
+        selection: dict[str, Any] | None = None,
     ) -> tuple[Any, dict[int, int], dict[str, Any], list[dict[str, Any]]]:
         """Собрать SessionPlan из canonical V2-ревизий пакетов.
 
@@ -423,6 +425,16 @@ class QuizTimeV2Host:
         (admin repin); иначе latest_revision каждого pack_id.
         Несколько пакетов — единая последовательная сессия,
         pin на каждый (pack_id -> revision_id) immutable.
+
+        ``selection`` — Agent 00 feature-flagged wiring
+        (``selection_flow.SelectionConfig`` + guild_id +
+        session_id + ``out`` dict). When provided, candidates are
+        fingerprinted per pinned revision, ``core.select`` orders
+        the pool by policy (random/seeded/sequential + 30-day
+        guild history + active reservations + cross-pack dedup),
+        ``reserve_plan`` claims the frozen set all-or-nothing, and
+        ``out["selection"]`` receives the SelectionRuntime.
+        Absent/None → legacy ``admitted[:count]`` order unchanged.
         """
         from services.quiz_time.v2 import preflight as PF
         from services.quiz_time.v2 import session as S
@@ -432,6 +444,10 @@ class QuizTimeV2Host:
         assets: dict[str, C.AssetManifestEntry] = {}
         pins: dict[int, int] = {}
         reports: list[dict[str, Any]] = []
+        sel_ctx = selection or None
+        sel_candidates: list[Any] = []
+        sel_qmap: dict[tuple[int, int, str], C.QuestionIR] = {}
+        sel_amap: dict[int, dict[str, C.AssetManifestEntry]] = {}
         for pid in pack_ids:
             rid = (revision_ids or {}).get(pid)
             rev = (await v2.get_revision(rid) if rid
@@ -477,10 +493,140 @@ class QuizTimeV2Host:
             pins[int(pid)] = int(rev["id"])
             all_questions.extend(admitted[:max(count, 1)])
 
+            # ---- Agent 09 selection candidates (flagged only) ----
+            if sel_ctx is not None:
+                from services.quiz_time.v2.selection import core as _SC
+                from services.quiz_time.v2.selection import fingerprint as _FP
+                from services.quiz_time.v2.selection.repository import (
+                    _required_asset_keys,
+                )
+                rev_id = int(rev.get("id") or 0)
+                amap = {e.key: e for e in manifest}
+                sel_amap[rev_id] = amap
+                verdicts = {v.question_key: v for v in adm.questions}
+                for q in questions:      # topic-filtered pool
+                    verdict = verdicts.get(q.question_key)
+                    playable = bool(verdict is not None
+                                    and verdict.playable)
+                    reason = None if playable else (
+                        verdict.status if verdict is not None
+                         else "pending")
+                    if playable:
+                        # Canonical asset gate — same contract as
+                        # selection.repository.load_candidates.
+                        for akey in _required_asset_keys(q):
+                            entry = amap.get(akey)
+                            if entry is None or entry.status != \
+                                    C.AssetStatus.STORED:
+                                playable = False
+                                reason = C.R_ASSET_NOT_READY
+                                break
+                    sel_candidates.append(_SC.Candidate(
+                        question_key=q.question_key, pack_id=int(pid),
+                        revision_id=rev_id,
+                        ordinal=int(q.ordinal or 0),
+                        theme_name=q.theme_name or "",
+                        round_name=q.round_name or "",
+                        fingerprint=_FP.fingerprint_question(q, amap),
+                        fingerprint_version=_FP.FINGERPRINT_VERSION,
+                        source_index=int(q.ordinal or 0),
+                        unsupported_reason=reason))
+                    sel_qmap[(int(pid), rev_id, q.question_key)] = q
+
+        # ---- selection ordering + reservation (flagged) ---------
+        sel_runtime = None
+        sel_pins: dict[str, tuple[int, int]] = {}
+        sel_report: dict[str, Any] = {}
+        if sel_ctx is not None and sel_candidates:
+            from services.quiz_time.v2 import selection_flow as _SF
+            sel_cfg: _SF.SelectionConfig = sel_ctx["config"]
+            sel_policy = _SF.policy_from_config(sel_cfg, count)
+            sel_store = _SF.QuizTimeV2SelectionStore()
+            try:
+                from storage.quiz_time_v2_selection_store import fp_key as _fp_key_fn
+                hist_rows = await sel_store.history_status(
+                    guild_id=int(sel_ctx["guild_id"]),
+                    fingerprint_keys=[
+                        _fp_key_fn(c.fingerprint_version,
+                                   c.fingerprint)
+                        for c in sel_candidates],
+                    history_days=int(sel_cfg.history_days))
+                history = {
+                    k: _SC.HistoryHit(
+                        fingerprint_version=k.split(":", 1)[0],
+                        fingerprint=k.split(":", 1)[1],
+                        last_published_at=(v or {}).get(
+                            "last_published_at"),
+                        publish_count=int(
+                            (v or {}).get("publish_count") or 1))
+                    for k, v in (hist_rows or {}).items()}
+                reservations = await sel_store.active_reservation_keys(
+                    guild_id=int(sel_ctx["guild_id"]))
+            except Exception as exc:
+                # Read-side failure → fail closed for flagged mode:
+                # never silently fall back to unordered selection.
+                raise C.PreflightFailed(
+                    f"selection_context_unavailable:"
+                    f"{type(exc).__name__}") from exc
+            result = _SC.select(
+                sel_candidates, policy=sel_policy,
+                guild_id=int(sel_ctx["guild_id"]),
+                plan_id=f"qt2sel-{sel_ctx['session_id']}",
+                history=history, reservations=reservations)
+            sel_report = {
+                "mode": result.plan.mode,
+                "snapshot_digest": result.plan.snapshot_digest,
+                "counts": {k: getattr(result.counts, k)
+                           for k in result.counts.__dataclass_fields__},
+            }
+            ordered: list[C.QuestionIR] = []
+            res_items = _SF.reservation_items(result.plan)
+            for it in result.plan.items:
+                q = sel_qmap.get(
+                    (int(it.pack_id), int(it.revision_id),
+                     it.question_key))
+                if q is None:
+                    raise C.PreflightFailed(
+                        "selection_item_unmapped:"
+                        f"{it.question_key}")
+                ordered.append(q)
+                sel_pins[it.question_key] = (
+                    int(it.pack_id), int(it.revision_id))
+            receipt = await sel_store.reserve_plan(
+                guild_id=int(sel_ctx["guild_id"]),
+                session_id=sel_ctx["session_id"],
+                plan_id=result.plan.plan_id,
+                items=res_items,
+                lease_owner=f"qt2sel:{sel_ctx['session_id']}",
+                lease_ttl_seconds=int(sel_cfg.lease_ttl_seconds),
+                history_days=int(sel_cfg.history_days),
+                allow_history_override=
+                bool(sel_cfg.allow_history_override))
+            sel_runtime = _SF.SelectionRuntime(
+                session_id=str(sel_ctx["session_id"]),
+                guild_id=int(sel_ctx["guild_id"]),
+                plan_id=result.plan.plan_id,
+                fencing_token=int(receipt.fencing_token),
+                receipt=receipt,
+                items_by_seq={int(i.seq): i for i in res_items},
+                store=sel_store,
+                history_days=int(sel_cfg.history_days),
+                allow_history_override=
+                bool(sel_cfg.allow_history_override))
+            # Frozen SessionPlan: selection order IS plan order;
+            # count already applied by policy (shortage honest).
+            all_questions = ordered
+
         if config is None:
             config = S.V2SessionConfig()
         plan = S.build_session_plan(
-            all_questions[:max(count, 1)], config=config, assets=assets)
+            all_questions[:max(count, 1)] if sel_runtime is None
+            else all_questions,
+            config=config, assets=assets,
+            question_pins=sel_pins or None)
+        if sel_ctx is not None:
+            sel_ctx["out"]["selection"] = sel_runtime
+            sel_ctx["out"]["selection_report"] = sel_report
         return plan, pins, assets, reports
 
     @staticmethod
@@ -576,14 +722,34 @@ class QuizTimeV2Host:
                               min(S.PAUSE_MAX_S, int(pause))),
             announcement_seconds=int(announcement_seconds),
         )
+        # Agent 09 selection (feature-flagged): session_id needed
+        # before reserve; generated up-front, still random per start.
+        from services.quiz_time.v2 import selection_flow as _SF
+        sel_cfg = _SF.SelectionConfig.from_env()
+        session_id = str(uuid.uuid4())
+        sel_ctx: dict[str, Any] | None = None
+        if sel_cfg is not None:
+            sel_ctx = {"config": sel_cfg, "guild_id": int(guild_id),
+                       "session_id": session_id, "out": {}}
         plan, pins, assets_map, reports = await self.load_revision_plan(
             pack_ids=pack_ids, count=count, topic_filter=topics,
-            revision_ids=revision_ids, config=cfg)
+            revision_ids=revision_ids, config=cfg,
+            selection=sel_ctx)
+        sel_runtime = (sel_ctx or {}).get("out", {}).get("selection")
+        sel_report = (sel_ctx or {}).get("out", {}).get(
+            "selection_report") or {}
         usable = [q for q in plan.questions if q.usable]
         if not usable:
+            if sel_runtime is not None:
+                # Reservations committed but session aborts — free
+                # 'reserved' rows; publishing/uncertain stay for
+                # evidence-based reconcile (none exist yet).
+                try:
+                    await sel_runtime.finalize(reason="start_aborted")
+                except Exception:
+                    logger.exception("qt2 selection finalize on "
+                                     "abort failed")
             raise C.PreflightFailed("empty_playable_plan")
-
-        session_id = str(uuid.uuid4())
         config = {
             "engine": "quiz_time_v2",
             "question_seconds": int(duration),
@@ -643,7 +809,8 @@ class QuizTimeV2Host:
             revision_pins=pins,
             renderer=phase_renderer, gate=gate,
             channel_control=channel_control,
-            store=store, v2store=self._v2store_())
+            store=store, v2store=self._v2store_(),
+            selection=sel_runtime)
         engine_box["engine"] = engine
 
         rt = V2Runtime(
@@ -651,6 +818,7 @@ class QuizTimeV2Host:
             channel_id=channel_id, owner_id=owner_id,
             engine=engine, renderer=phase_renderer,
             pack_ids=list(pack_ids), revision_pins=dict(pins))
+        rt.selection = sel_runtime
         rt.started_monotonic = time.monotonic()
         rt.task = asyncio.create_task(engine.run())
         self.runtimes[session_id] = rt
@@ -667,6 +835,8 @@ class QuizTimeV2Host:
             "revision_pins": {str(k): v for k, v in pins.items()},
             "packs": reports,
         }
+        if sel_report:
+            report["selection"] = sel_report
         return rt, report
 
     # --------------------------------------------------------- control

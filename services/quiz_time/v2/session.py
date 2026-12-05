@@ -1000,6 +1000,7 @@ class V2SessionEngine:
         v2store: Any = None,
         mono: Any = None,
         wall: Any = None,
+        selection: Any = None,
     ) -> None:
         self.session_id = session_id
         self.guild_id = guild_id
@@ -1017,6 +1018,9 @@ class V2SessionEngine:
         self.v2store = v2store if v2store is not None else QuizTimeV2Store()
         self._mono = mono or time.monotonic
         self._wall = wall or time.time
+        # Agent 09 selection runtime (feature-flagged host wiring);
+        # None → legacy behavior, zero overhead.
+        self.selection = selection
 
         self.state = "created"
         self.stop_event = asyncio.Event()
@@ -1877,12 +1881,23 @@ class V2SessionEngine:
                      "steps_total": plan.steps_total})
         event = (res or {}).get("event") or {}
         should_send = bool((res or {}).get("should_send", True))
+        # Agent 09: QUESTION-phase delivery binds to the question
+        # reservation (seq = QuestionPlan.seq). Hints/answer/
+        # explanation phases do not move reservation state.
+        sel_item = None
+        if self.selection is not None and phase_kind == "question":
+            sel_item = self.selection.reservation_for_seq(qp.seq)
         if not should_send:
             existing = self._receipt_from_event(event, qp, phase_kind,
                                                 step_index)
             if existing is None:
                 raise c.PublishFailed(
                     f"publish_unresolved:{event.get('state', '?')}")
+            if sel_item is not None:
+                # Replay path: durable event already resolved —
+                # confirm is idempotent; a crash between publish
+                # confirm and selection confirm self-heals here.
+                await self._selection_confirm(sel_item, key)
             await self._record_publish(rq, phase_kind, step_index,
                                        plan, existing)
             return existing
@@ -1892,6 +1907,17 @@ class V2SessionEngine:
             claimed = await claim(key, generation=qp.generation)
             if claimed is None:
                 raise c.PublishFailed("publish_claim_lost")
+        if sel_item is not None:
+            # Pre-send intent: reserved -> publishing, publish_ref =
+            # durable publish_events idempotency_key. Replay-safe:
+            # an already in-flight/published reservation raises a
+            # state conflict which we tolerate (idempotent rerun).
+            try:
+                await self.selection.intent(sel_item,
+                                            publish_ref=key)
+            except Exception as exc:
+                if "intent_requires_reserved" not in str(exc):
+                    raise
         try:
             receipt = await self._render_step(plan, qp, items, kind,
                                               publish_after_ms)
@@ -1900,6 +1926,9 @@ class V2SessionEngine:
             if fail is not None:
                 await fail(key, f"{type(e).__name__}:{e}"[:400],
                            ambiguous=True, generation=qp.generation)
+            if sel_item is not None:
+                await self._selection_uncertain(
+                    sel_item, f"send_error:{type(e).__name__}")
             raise
         self._verify_receipt(receipt, qp, phase_kind, step_index)
         # Per-message receipts: ordinal = index в receipt.messages.
@@ -1963,10 +1992,42 @@ class V2SessionEngine:
                                generation=qp.generation)
                 except Exception:
                     pass
+            if sel_item is not None:
+                await self._selection_uncertain(
+                    sel_item, "receipt_unconfirmed")
             raise c.PublishFailed("publish_receipt_unconfirmed")
+        if sel_item is not None:
+            if confirmed:
+                await self._selection_confirm(sel_item, key)
+            elif rec is None:
+                # Legacy store без batch-receipt: receipt получен,
+                # durable confirmation отсутствует — ambiguous.
+                await self._selection_uncertain(
+                    sel_item, "receipt_unconfirmed_legacy")
         await self._record_publish(rq, phase_kind, step_index, plan,
                                    receipt)
         return receipt
+
+    async def _selection_confirm(self, item: Any, publish_ref: str
+                                 ) -> None:
+        """Agent 09 confirm — idempotent; failures leave the
+        reservation 'publishing' (fail-closed, evidence-resolvable)
+        rather than failing an already-sent publish."""
+        try:
+            await self.selection.confirm(item, publish_ref=publish_ref)
+        except Exception:
+            logger.exception(
+                "qt2 selection confirm failed session=%s seq=%s",
+                self.session_id, getattr(item, "seq", "?"))
+
+    async def _selection_uncertain(self, item: Any, reason: str
+                                   ) -> None:
+        try:
+            await self.selection.mark_uncertain(item, reason=reason)
+        except Exception:
+            logger.exception(
+                "qt2 selection mark_uncertain failed session=%s",
+                self.session_id)
 
     @staticmethod
     def _receipt_from_event(event: dict[str, Any], qp: QuestionPlan,
@@ -2784,6 +2845,17 @@ class V2SessionEngine:
         if self.finalized:
             return
         self.finalized = True
+        # Agent 09: release still-'reserved' plan rows + reconcile
+        # report. publishing/uncertain stay blocked for evidence-
+        # based resolve_uncertain — never timeout-released.
+        if self.selection is not None:
+            try:
+                await self.selection.finalize(
+                    reason=("cancelled" if cancelled else
+                            (self.stop_reason or "finished")))
+            except Exception:
+                logger.exception("qt2 selection finalize failed "
+                                 "session=%s", self.session_id)
         try:
             session = await self.store.get_session(self.session_id)
         except Exception:

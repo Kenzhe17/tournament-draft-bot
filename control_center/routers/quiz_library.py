@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import uuid
 from collections import OrderedDict
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -855,6 +856,106 @@ async def question_detail_v1(
         },
         "media": media,
     }
+
+
+# ------------------------------------------------- selection preview (09)
+
+
+@router.get("/selection-preview")
+async def selection_preview(
+    request: Request,
+    response: Response,
+    pack_ids: str = Query(..., description="comma-separated pack ids"),
+    count: int = Query(30, ge=1, le=200),
+    mode: str = Query("random", pattern="^(random|sequential|seeded)$"),
+    seed: str | None = Query(None),
+    history_days: int = Query(30, ge=1, le=365),
+    theme: str | None = Query(None),
+    round_name: str | None = Query(None),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Agent 08/09 seam: read-only selection preview.
+
+    Organizer-only, guild-scoped. Builds the candidate pool via
+    ``selection.repository.load_candidates`` (approved+scoped packs,
+    pinned revisions, admission gate), applies ``core.select``
+    policy, and reports counts + frozen plan digest + public-safe
+    items. NO reservation, NO writes, NO DDL — preview only.
+    Requires selection schema to exist (else 503, never implicit
+    DDL)."""
+    await _no_store(response)
+    guild_id = _guild_id(user)
+    pids = [int(p) for p in re.split(r"[,\s]+", pack_ids) if p.strip()]
+    if not pids:
+        raise HTTPException(400, "pack_ids required")
+    for pid in pids:
+        await _visible_pack(user, pid)
+    from services.quiz_time.v2.selection import core as SC
+    from services.quiz_time.v2.selection import repository as SR
+    from storage.quiz_time_v2_selection_store import QuizTimeV2SelectionStore
+
+    filters = SC.SelectionFilters(
+        theme=tuple(t for t in (theme or "").split(",") if t),
+        round_name=tuple(t for t in (round_name or "").split(",")
+                         if t))
+    try:
+        pool = await SR.load_candidates(
+            guild_id=guild_id, pack_ids=pids, filters=filters)
+        sel = QuizTimeV2SelectionStore()
+        fp_keys = [f"{c.fingerprint_version}:{c.fingerprint}"
+                   for c in pool.candidates]
+        hist_rows = await sel.history_status(
+            guild_id=guild_id, fingerprint_keys=fp_keys,
+            history_days=history_days)
+        reservations = await sel.active_reservation_keys(
+            guild_id=guild_id)
+    except Exception as exc:  # noqa: BLE001 — read-only preview: any
+        # store/pool failure degrades to 503, never a write or 500.
+        raise HTTPException(
+            503, f"selection_unavailable:{type(exc).__name__}")
+    history = {
+        k: SC.HistoryHit(
+            fingerprint_version=k.split(":", 1)[0],
+            fingerprint=k.split(":", 1)[1],
+            last_published_at=(v or {}).get("last_published_at"),
+            publish_count=int((v or {}).get("publish_count") or 1))
+        for k, v in (hist_rows or {}).items()}
+    policy = SC.SelectionPolicy(
+        mode=mode, count=int(count),
+        seed=(int(seed) if seed and seed.lstrip("-").isdigit()
+              else seed),
+        filters=filters, history_days=int(history_days))
+    try:
+        result = SC.select(
+            pool.candidates, policy=policy, guild_id=guild_id,
+            plan_id=f"preview-{uuid.uuid4()}",
+            history=history, reservations=reservations)
+    except SC.SelectionError as exc:
+        raise HTTPException(400, str(exc))
+    return {
+        "guild_id": guild_id,
+        "mode": result.plan.mode,
+        "snapshot_digest": result.plan.snapshot_digest,
+        "counts": {k: getattr(result.counts, k)
+                   for k in result.counts.__dataclass_fields__},
+        "rejections_summary": _rejections_summary(result.rejections),
+        "plan": result.plan.to_public_dict(),
+        "pack_reports": [
+            {"pack_id": r.pack_id, "revision_id": r.revision_id,
+             "revision": r.revision, "questions_total":
+             r.questions_total, "eligible": r.eligible,
+             "unsupported": r.unsupported, "error": r.error}
+            for r in pool.reports],
+        "shadow_only": True,
+        "note": "preview only — nothing reserved or published",
+    }
+
+
+def _rejections_summary(rejections: Any) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in rejections or ():
+        out[r.reason] = out.get(r.reason, 0) + 1
+    return out
 
 
 # ------------------------------------------------------------- media IO

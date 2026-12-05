@@ -11,7 +11,6 @@ from services.quiz_time.v2 import contracts as C
 from services.quiz_time.v2.selection import core as SC
 from services.quiz_time.v2.selection import fingerprint as FP
 
-
 # ---------------------------------------------------------------- helpers
 
 

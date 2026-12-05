@@ -297,6 +297,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         self._v2_prepare_task = asyncio.create_task(
             self._v2_prepare_worker())
         asyncio.create_task(self._recover_on_start())
+        # Agent 09 selection schema — additive DDL, startup
+        # migration path only (selection runtime is env-flagged).
+        asyncio.create_task(self._selection_schema_init())
 
     async def cog_unload(self) -> None:
         for t in (self._watchdog_task, self._reward_task,
@@ -315,6 +318,54 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 await self._v2_host.close()
             except Exception:
                 logger.exception("qt2 v2 host close failed")
+
+    async def _selection_schema_init(self) -> None:
+        """Agent 09: explicit additive DDL at startup + stale
+        reservation reconcile for non-terminal sessions. Never
+        blocks cog_load; failures logged, retried next boot."""
+        try:
+            from services.quiz_time.v2 import selection_flow as _SF
+            await _SF.ensure_selection_schema()
+            await self._selection_reconcile_sweep()
+        except Exception:
+            logger.exception("qt2 selection schema/reconcile init "
+                             "failed")
+
+    async def _selection_reconcile_sweep(self) -> None:
+        """Release 'reserved' rows of terminal/missing sessions and
+        report still-blocked publishing/uncertain reservations.
+        Evidence-based resolution stays manual/explicit."""
+        try:
+            from storage.db import get_pool
+            from storage.quiz_time_v2_selection_store import QuizTimeV2SelectionStore
+            sel = QuizTimeV2SelectionStore()
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT DISTINCT r.session_id
+                    FROM quiz_v2_question_reservations r
+                    LEFT JOIN quiz_sessions s ON s.id = r.session_id
+                    WHERE r.state IN ('reserved','publishing',
+                                      'uncertain')
+                      AND (s.id IS NULL OR s.state IN
+                           ('finished','cancelled','failed'))
+                    """)
+            for row in rows:
+                try:
+                    rep = await sel.reconcile_session_reservations(
+                        str(row["session_id"]))
+                    if rep.released or rep.still_uncertain or \
+                            rep.still_publishing:
+                        logger.info(
+                            "qt2 selection reconcile %s: %s",
+                            row["session_id"], rep)
+                except Exception:
+                    logger.exception(
+                        "qt2 selection reconcile failed %s",
+                        row["session_id"])
+        except Exception:
+            logger.exception("qt2 selection reconcile sweep failed")
 
     # ------------------------------------------------------------ utils
 

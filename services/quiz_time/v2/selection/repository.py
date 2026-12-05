@@ -23,9 +23,10 @@ or content. Preview-safe: performs NO writes and NO schema DDL.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 from services.quiz_time.v2 import contracts as C
 from services.quiz_time.v2 import preflight as PF
@@ -76,10 +77,8 @@ def _filter_match(q: C.QuestionIR, filters: SC.SelectionFilters
         want = {t.casefold() for t in filters.round_name}
         if (q.round_name or "").casefold() not in want:
             return False
-    if filters.collection:
-        # No collections exist yet — explicit empty, not silent.
-        return False
-    return True
+    # No collections exist yet — explicit empty, not silent.
+    return not filters.collection
 
 
 def _required_asset_keys(q: C.QuestionIR) -> set[str]:

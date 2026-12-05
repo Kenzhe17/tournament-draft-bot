@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -28,9 +28,7 @@ asyncpg = pytest.importorskip("asyncpg")
 
 import storage.db as dbmod
 from storage.quiz_time_store import QuizTimeStore
-from storage.quiz_time_v2_store import QuizTimeV2Store
 from storage.quiz_time_v2_selection_store import (
-    ACTIVE_RESERVATION_STATES,
     QuizTimeV2SelectionStore,
     ReservationConflict,
     ReservationItem,
@@ -38,6 +36,7 @@ from storage.quiz_time_v2_selection_store import (
     SelectionReservationError,
     fp_key,
 )
+from storage.quiz_time_v2_store import QuizTimeV2Store
 
 FPV = "qt2-fp/2"
 
@@ -388,7 +387,7 @@ async def test_fencing_required_and_checked(env):
         await sel.confirm_publication(
             reservation_id=r.reservation_ids[0],
             fencing_token=r.fencing_token + 1,
-            published_at=datetime.now(timezone.utc))
+            published_at=datetime.now(UTC))
     with pytest.raises(ReservationConflict):
         await sel.release_plan(session_id=sid, plan_id="p1",
                                fencing_token=r.fencing_token + 1)
@@ -499,7 +498,7 @@ async def test_p0_confirm_requires_verified_publication(env):
     with pytest.raises(ReservationConflict) as e:
         await env["sel"].confirm_publication(
             reservation_id=q.rid, fencing_token=q.ft,
-            published_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
             publication_ref="made-up")
     assert "confirm_requires_verified_publication" in str(e.value)
     # reserved + evidence pointing at nonexistent event -> rejected.
@@ -1099,7 +1098,7 @@ async def test_p0_arbitrary_published_at_rejected(env):
             reservation_id=rid, fencing_token=r.fencing_token,
             outcome="published",
             evidence={"published_at":
-                      datetime.now(timezone.utc).isoformat(),
+                      datetime.now(UTC).isoformat(),
                       "publication_ref": "trust-me"})
     assert (await reservation_row(env["pool"], rid))["state"] == \
         "uncertain"
@@ -1113,7 +1112,7 @@ async def test_p04_evidence_identity_and_bare_dict_rejected(env):
     guild = 907
     sid = await make_session(env["legacy"], guild_id=guild)
     sid_other = await make_session(env["legacy"], guild_id=guild)
-    r_round = await make_round(env["legacy"], sid)
+    await make_round(env["legacy"], sid)
     # Other session's publish event (real row, wrong session).
     r_other = await make_round(env["legacy"], sid_other)
     pack_o, rev_o = await make_pack_rev(env, guild)
@@ -1238,12 +1237,11 @@ async def test_uncertain_resolve_published_via_tx(env):
         items=[item(1, fp=fp(17001))])
     rid = r.reservation_ids[0]
     pool = env["pool"]
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            n = await sel.mark_uncertain_tx(
-                conn, reservation_id=rid,
-                fencing_token=r.fencing_token, reason="t")
-            assert n == 1
+    async with pool.acquire() as conn, conn.transaction():
+        n = await sel.mark_uncertain_tx(
+            conn, reservation_id=rid,
+            fencing_token=r.fencing_token, reason="t")
+        assert n == 1
     assert (await reservation_row(pool, rid))["state"] == "uncertain"
 
 

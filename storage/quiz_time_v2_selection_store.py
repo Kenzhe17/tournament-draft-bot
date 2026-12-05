@@ -71,9 +71,10 @@ import hashlib
 import json
 import logging
 import uuid
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Iterable, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any
 
 import asyncpg
 
@@ -327,10 +328,10 @@ def _chunks(seq: Sequence[Any], n: int) -> Iterable[Sequence[Any]]:
 
 def _aware_utc(value: datetime | str) -> datetime:
     if isinstance(value, str):
-        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        value = datetime.fromisoformat(value)
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _canon(value: Any) -> Any:
@@ -386,8 +387,8 @@ class QuizTimeV2SelectionStore:
             await conn.execute(DDL)
             return
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(DDL)
+        async with pool.acquire() as acq:
+            await acq.execute(DDL)
 
     @staticmethod
     def _schema_guard(exc: Exception) -> Exception:
@@ -713,16 +714,15 @@ class QuizTimeV2SelectionStore:
         last_exc: Exception | None = None
         for attempt in range(max(1, int(max_attempts))):
             try:
-                async with pool.acquire() as conn:
-                    async with conn.transaction():
-                        return await self.reserve_plan_tx(
-                            conn, guild_id=guild_id,
-                            session_id=session_id, plan_id=plan_id,
-                            items=items, lease_owner=lease_owner,
-                            lease_ttl_seconds=lease_ttl_seconds,
-                            history_days=history_days,
-                            allow_history_override=
-                            allow_history_override)
+                async with pool.acquire() as conn, conn.transaction():
+                    return await self.reserve_plan_tx(
+                        conn, guild_id=guild_id,
+                        session_id=session_id, plan_id=plan_id,
+                        items=items, lease_owner=lease_owner,
+                        lease_ttl_seconds=lease_ttl_seconds,
+                        history_days=history_days,
+                        allow_history_override=
+                        allow_history_override)
             except SelectionReservationError:
                 raise
             except Exception as exc:
@@ -898,13 +898,12 @@ class QuizTimeV2SelectionStore:
         publish_ref: str = "",
     ) -> None:
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                await self.record_publish_intent_tx(
-                    conn, reservation_id=reservation_id,
-                    session_id=session_id, seq=seq,
-                    fencing_token=fencing_token,
-                    publish_ref=publish_ref)
+        async with pool.acquire() as conn, conn.transaction():
+            await self.record_publish_intent_tx(
+                conn, reservation_id=reservation_id,
+                session_id=session_id, seq=seq,
+                fencing_token=fencing_token,
+                publish_ref=publish_ref)
 
     async def confirm_publication_tx(
         self, conn: Any, *,
@@ -1026,16 +1025,15 @@ class QuizTimeV2SelectionStore:
         prefer ``confirm_publication_tx`` inside the publish-confirm
         transaction (Agent 00 seam)."""
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                return await self.confirm_publication_tx(
-                    conn, reservation_id=reservation_id,
-                    session_id=session_id, seq=seq,
-                    fencing_token=fencing_token,
-                    publication_seq=publication_seq,
-                    published_at=published_at,
-                    publication_ref=publication_ref,
-                    round_id=round_id, evidence=evidence)
+        async with pool.acquire() as conn, conn.transaction():
+            return await self.confirm_publication_tx(
+                conn, reservation_id=reservation_id,
+                session_id=session_id, seq=seq,
+                fencing_token=fencing_token,
+                publication_seq=publication_seq,
+                published_at=published_at,
+                publication_ref=publication_ref,
+                round_id=round_id, evidence=evidence)
 
     async def _check_history_conflict(
         self, conn: Any, *, res: Any, publication_seq: int,
@@ -1097,7 +1095,7 @@ class QuizTimeV2SelectionStore:
             sid, int(res["pack_id"]), int(res["revision_id"]),
             res["question_key"], pub_ref)
         pub_at = _aware_utc(
-            published_at or datetime.now(timezone.utc))
+            published_at or datetime.now(UTC))
         if dup is not None:
             if str(res["state"]) != RESV_PUBLISHED:
                 await conn.execute(
@@ -1205,13 +1203,12 @@ class QuizTimeV2SelectionStore:
         reason: str = "",
     ) -> int:
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                return await self.mark_uncertain_tx(
-                    conn, fencing_token=fencing_token,
-                    reservation_id=reservation_id,
-                    session_id=session_id, seq=seq, plan_id=plan_id,
-                    reason=reason)
+        async with pool.acquire() as conn, conn.transaction():
+            return await self.mark_uncertain_tx(
+                conn, fencing_token=fencing_token,
+                reservation_id=reservation_id,
+                session_id=session_id, seq=seq, plan_id=plan_id,
+                reason=reason)
 
     async def release_plan_tx(
         self, conn: Any, *,
@@ -1260,12 +1257,11 @@ class QuizTimeV2SelectionStore:
     ) -> int:
         """Public wrapper — own transaction."""
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                return await self.release_plan_tx(
-                    conn, session_id=session_id,
-                    fencing_token=fencing_token, plan_id=plan_id,
-                    reason=reason)
+        async with pool.acquire() as conn, conn.transaction():
+            return await self.release_plan_tx(
+                conn, session_id=session_id,
+                fencing_token=fencing_token, plan_id=plan_id,
+                reason=reason)
 
     async def _load_delivery(
         self, conn: Any, *, res: Any, idempotency_key: str,
@@ -1524,12 +1520,11 @@ class QuizTimeV2SelectionStore:
     ) -> None:
         """Public wrapper — own transaction."""
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                await self.resolve_uncertain_tx(
-                    conn, reservation_id=reservation_id,
-                    fencing_token=fencing_token, outcome=outcome,
-                    evidence=evidence)
+        async with pool.acquire() as conn, conn.transaction():
+            await self.resolve_uncertain_tx(
+                conn, reservation_id=reservation_id,
+                fencing_token=fencing_token, outcome=outcome,
+                evidence=evidence)
 
     async def reconcile_session_reservations_tx(
         self, conn: Any, session_id: str | uuid.UUID,
@@ -1572,10 +1567,9 @@ class QuizTimeV2SelectionStore:
     ) -> ReconcileReport:
         """Public wrapper — own transaction."""
         pool = await get_pool()
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                return await self.reconcile_session_reservations_tx(
-                    conn, session_id)
+        async with pool.acquire() as conn, conn.transaction():
+            return await self.reconcile_session_reservations_tx(
+                conn, session_id)
 
     # ------------------------------------------------------ misc
 

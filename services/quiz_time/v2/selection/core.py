@@ -18,8 +18,9 @@ import hashlib
 import json
 import random
 import secrets
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any
 
 SELECTION_ALGO_VERSION = "qt2-selection/1"
 DEFAULT_HISTORY_DAYS = 30
@@ -282,9 +283,7 @@ def _matches_filters(c: Candidate, f: SelectionFilters) -> bool:
             return False
     # collection: no collections exist yet — non-empty filter matches
     # nothing (explicit empty result, not silent ignore).
-    if f.collection:
-        return False
-    return True
+    return not f.collection
 
 
 def _to_item(seq: int, c: Candidate) -> SelectionItem:
