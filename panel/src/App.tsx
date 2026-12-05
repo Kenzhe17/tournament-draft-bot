@@ -13,6 +13,7 @@ import Economy from "./pages/Economy";
 import DiscordSettings from "./pages/DiscordSettings";
 import Design from "./pages/Design";
 import EventContent from "./pages/EventContent";
+import QuizLibrary from "./pages/QuizLibrary";
 
 const NAV: { id: string; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
@@ -21,6 +22,7 @@ const NAV: { id: string; label: string }[] = [
   { id: "feature-flags", label: "Feature Flags" },
   { id: "shop", label: "Shop" },
   { id: "event-content", label: "Event Content" },
+  { id: "quiz-library", label: "Quiz Library" },
   { id: "games", label: "Games" },
   { id: "economy", label: "Economy" },
   { id: "audit", label: "Audit Log" },
@@ -85,6 +87,7 @@ export default function App() {
         {section === "feature-flags" && <Settings module="feature" />}
         {section === "shop" && <Shop />}
         {section === "event-content" && <EventContent />}
+        {section === "quiz-library" && <QuizLibrary />}
         {section === "games" && <Games />}
         {section === "audit" && <Audit />}
         {section === "tournaments" && <Tournaments />}
