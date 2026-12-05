@@ -29,7 +29,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-PORT = 8799
+import socket
+
+
+def _free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+PORT = _free_port()
 BASE = f"http://localhost:{PORT}"
 GUILD = 888888777666555444
 USERS = {
@@ -247,6 +258,12 @@ def main() -> int:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             proc.kill()
+        # Windows: kill the whole tree — uvicorn can leave a child
+        # holding the port after the parent exits.
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True)
 
 
 def run_playwright(sessions: dict[str, str]) -> list[str]:
