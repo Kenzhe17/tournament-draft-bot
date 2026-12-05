@@ -7,7 +7,7 @@ history/dedup (anti-repeat identity). Отделена от content/revision
 integrity: fingerprint отвечает на вопрос «игрок уже видел ЭТОТ
 вопрос?» — а не «идентичен ли IR байт-в-байт».
 
-## Версии
+## Версии и activation policy
 
 - `qt2-fp/2` — активная (`FINGERPRINT_VERSION`). Все новые
   reservations/history/registry пишут её.
@@ -16,6 +16,36 @@ integrity: fingerprint отвечает на вопрос «игрок уже в
   AnswerSpec и casefold; v2 её supersedes. Новые записи v1 не
   создаются; история под v1 не блокирует v2-кандидатов
   (versioned contour — см. MIGRATION_RECOVERY.md).
+
+**Activation policy (final review)**: `qt2-fp/2` активируется
+ТОЛЬКО вместе с runtime wiring — до него ни один live-путь не
+вызывает selection store, значит activation = первый реальный
+reserve/confirm. До wiring сохраняется только unit/PG верификация.
+Никакого dual-write или shadow-режима fingerprint не вводится:
+v2 — единственная версия для новых записей; v1-история остаётся
+read-only audit. Cross-version dedup (`qt2-fp/1`→`qt2-fp/2`
+backfill) — отдельное versioned-решение Agent 00, не часть этой
+ветки.
+
+## Оставшиеся identity-неоднозначности (задокументировано)
+
+- **Одинаковый текст вопроса, разная семантика**: два вопроса с
+  идентичными phases, но разными `AnswerSpec` (напр. разные
+  composite/choices/numeric semantics) имеют ОДИНАКОВЫЙ
+  anti-repeat fingerprint — осознанный merge (answers не входят
+  в identity). Если семантика ответов должна различать
+  «историю», это потребует отдельного content-hash контура —
+  выходит за scope anti-repeat.
+- **Missing media digests**: без `AssetManifestEntry.sha256`
+  fallback `{"a": asset_key, "q": question_key}` source-bound —
+  стабилен между ревизиями одного пакета, но reimport в ДРУГОЙ
+  пакет даёт новый fingerprint (false-split, консервативно).
+  Никогда false-merge.
+- **Scenario atoms**: raw markup siq4-сценариев не входит;
+  два сценария с идентичными rendered phases склеиваются —
+  редкий false-merge, задокументирован.
+- **Case**: v2 сохраняет регистр — вопросы, различающиеся
+  только capitalisation, считаются разными (консервативно).
 
 ## `qt2-fp/2` алгоритм (`fingerprint_question`)
 

@@ -37,6 +37,26 @@ Concurrency & lifecycle model (P0):
   compose reservation-transition + history + publish-journal in
   ONE atomic transaction (P0.3). Public wrappers open their own
   transaction for standalone use/tests.
+- Publication evidence is EXACT (final review): every confirm /
+  resolve verifies the durable ``quiz_v2_publish_events`` row by
+  idempotency key AND binds it to the reservation via
+  ``publish_ref``, ``session_id``, ``question_key``,
+  ``revision_id``, the ``quiz_v2_session_revisions`` pack→revision
+  pin, the question publication phase, and optional
+  round/step/phase_index/generation. ``quiz_v2_publish_journal``
+  and per-message ``quiz_v2_publish_event_msgs`` states (incl.
+  ``late`` receipts) decide visibility — a bare ``published_at``
+  or unrelated event NEVER substitutes for verified durable
+  evidence. ``never_published`` additionally requires a fenced
+  event (``cancelled`` — protocol-terminal — or ``failed`` with a
+  terminal session/round so no retry can fire) AND every message
+  in a proven-unsent state AND no journal/message_id. Partial or
+  late-visible content resolves ``published`` — exposure counts.
+- Confirm identity: ``publication_ref`` is canonicalized to the
+  publish-event ``idempotency_key``; caller refs that disagree are
+  rejected, empty refs are impossible on the verified path, and
+  the same delivery (same idempotency key) can never produce a
+  second history row regardless of ``publication_seq``.
 - History uniqueness is publication-identity scoped:
   ``(session_id, pack_id, revision_id, question_key,
   publication_seq)`` — two packs sharing a question_key, or two
@@ -81,10 +101,23 @@ DEFAULT_LEASE_TTL_SECONDS = 300
 MAX_RESERVE_ATTEMPTS = 3
 FP_CHUNK = 5000
 
-# Durable publish-event states that prove a question was NEVER
-# sent to Discord (safe to release) vs. sent (must stay blocked).
-_NEVER_PUBLISHED_EVENT_STATES = frozenset({"failed", "cancelled"})
-_PUBLISHED_EVENT_STATES = frozenset({"published"})
+# Question publication phase: the publish_events.phase_kind that
+# carries player-visible question content for a reservation.
+QUESTION_PHASE = "question"
+
+# Per-message states proving the Discord send provably did NOT
+# happen (vs. 'published' incl. late receipts = proven exposure,
+# and 'intent'/'sending'/'unknown' = unproven -> stays blocked).
+MSG_UNSENT_STATES = ("failed", "cancelled")
+MSG_INFLIGHT_STATES = ("intent", "sending", "unknown")
+
+# publish_events states after which NO future send is possible for
+# the same idempotency_key: 'cancelled' is protocol-terminal
+# (re-publication requires a NEW key/generation); 'failed' is
+# retryable, so it only fences when the owning session/round is
+# itself closed (engine cannot start a new send).
+EVENT_TERMINAL_UNSENT = "cancelled"
+EVENT_RETRYABLE_UNSENT = "failed"
 
 
 class SelectionStoreError(Exception):
@@ -786,14 +819,21 @@ class QuizTimeV2SelectionStore:
         publish_ref: str = "",
     ) -> None:
         """Pre-send intent (P0.3): CAS ``reserved -> publishing``
-        and pin ``publish_ref`` (the durable publish-event
-        idempotency key). Called BEFORE the Discord send inside the
-        caller's transaction — composing with
-        ``quiz_v2_publish_events`` intent makes send+protect atomic.
+        and pin ``publish_ref`` — the durable publish-event
+        idempotency key.
+
+        ``publish_ref`` is MANDATORY and must already resolve to a
+        ``quiz_v2_publish_events`` row visible in this transaction:
+        the publish-event intent is written FIRST (Agent 00
+        composition order — event intent -> reservation intent ->
+        mark_publish_sending -> sends -> receipts -> confirm), so
+        the reservation can never claim a send that has no durable
+        intent behind it. Terminal events (published/cancelled/
+        partial) are rejected — a finished step is never re-armed.
 
         Only ``reserved`` rows may enter ``publishing``; a second
-        intent on ``publishing``/``uncertain`` is a no-op-safe
-        conflict (raises) — retry must go through reconcile."""
+        intent on ``publishing``/``uncertain`` is a conflict —
+        retry must go through reconcile."""
         res = await self._lock_reservation(
             conn, reservation_id=reservation_id,
             session_id=session_id, seq=seq)
@@ -801,15 +841,53 @@ class QuizTimeV2SelectionStore:
         if res["state"] != RESV_RESERVED:
             raise ReservationConflict(
                 f"intent_requires_reserved:{res['state']}")
+        pub_ref = str(publish_ref or "").strip()
+        if not pub_ref:
+            raise ReservationConflict("publish_ref_required")
+        await self._load_publish_event_for_intent(
+            conn, publish_ref=pub_ref, res=res)
         row = await conn.fetchrow(
             """
             UPDATE quiz_v2_question_reservations
             SET state='publishing', publish_ref=$2, updated_at=now()
             WHERE id=$1 AND state='reserved'
             RETURNING id
-            """, int(res["id"]), str(publish_ref or "")[:500])
+            """, int(res["id"]), pub_ref)
         if row is None:
             raise ReservationConflict("intent_cas_failed")
+
+    async def _load_publish_event_for_intent(
+        self, conn: Any, *, publish_ref: str, res: Any,
+    ) -> dict[str, Any]:
+        """Bind ``publish_ref`` to the durable publish event at
+        intent time: exact session/question/revision association and
+        a non-terminal state (send still possible)."""
+        try:
+            ev = await conn.fetchrow(
+                """
+                SELECT id, session_id, question_key, revision_id,
+                       state
+                FROM quiz_v2_publish_events
+                WHERE idempotency_key=$1
+                """, publish_ref)
+        except asyncpg.exceptions.UndefinedTableError as e:
+            raise ReservationConflict(
+                "publish_events_unavailable") from e
+        if ev is None:
+            raise ReservationConflict("publish_event_not_found")
+        ev = dict(ev)
+        if str(ev["session_id"]) != str(res["session_id"]) or \
+                str(ev.get("question_key") or "") != \
+                str(res["question_key"]):
+            raise ReservationConflict("publish_event_identity_mismatch")
+        ev_rev = ev.get("revision_id")
+        if ev_rev is None or int(ev_rev) != int(res["revision_id"]):
+            raise ReservationConflict("publish_event_revision_mismatch")
+        estate = str(ev.get("state") or "")
+        if estate in ("published", "cancelled", "partial"):
+            raise ReservationConflict(
+                f"publish_event_terminal:{estate}")
+        return ev
 
     async def record_publish_intent(
         self, *,
@@ -838,16 +916,27 @@ class QuizTimeV2SelectionStore:
         published_at: datetime | str | None = None,
         publication_ref: str = "",
         round_id: str | uuid.UUID | None = None,
+        evidence: Mapping[str, Any] | None = None,
     ) -> PublicationRecord:
         """Atomic confirm INSIDE the caller's transaction (P0.3):
         reservation -> ``published`` + history row + registry upsert
         commit or roll back together with the caller's publish
         journal writes.
 
-        Allowed from ``reserved``/``publishing``/``uncertain`` (and
-        idempotent on ``published`` — see history rules below).
-        ``released`` can NEVER be confirmed.
-        """
+        Publication identity is VERIFIED against durable V2 publish
+        state (final review): the confirm is only accepted when
+        ``publish_ref`` (or ``evidence.idempotency_key``) resolves
+        to a ``quiz_v2_publish_events`` row exactly bound to this
+        reservation — same session/question/revision, pack→revision
+        session pin, question phase — with PROVEN player-visible
+        content (event ``published`` or any published message,
+        including ``late`` receipts). ``released`` can NEVER be
+        confirmed; ``reserved`` without verifiable evidence is
+        rejected — the only ``reserved`` confirm is the documented
+        evidence-verified recovery path. ``published_at`` is taken
+        from durable rows (journal / message receipts); the caller
+        argument is only a fallback when no durable timestamp
+        exists."""
         res = await self._lock_reservation(
             conn, reservation_id=reservation_id,
             session_id=session_id, seq=seq)
@@ -855,20 +944,71 @@ class QuizTimeV2SelectionStore:
         if res["state"] == RESV_RELEASED:
             raise ReservationConflict(
                 "cannot_publish_released_reservation")
-        sid = str(res["session_id"])
-        pub_ref = str(publication_ref or "")[:500]
-        hist_id = await self._confirm_locked_tx(
-            conn, res, publication_seq=int(publication_seq),
-            published_at=published_at,
-            publication_ref=pub_ref, round_id=round_id)
-        already = hist_id is None
-        if already:
-            hist_id = await self._check_history_conflict(
-                conn, res=res, publication_seq=int(publication_seq),
-                publication_ref=pub_ref)
-        return PublicationRecord(
-            reservation_id=int(res["id"]), history_id=hist_id,
-            already_recorded=already)
+        pub_ref_arg = str(publication_ref or "")[:500]
+        ev = dict(evidence or {})
+
+        if res["state"] == RESV_PUBLISHED:
+            # Idempotent replay: the stored publication identity is
+            # canonical — publish_ref, else the history row's ref.
+            row = await conn.fetchrow(
+                """
+                SELECT id, publication_ref
+                FROM quiz_v2_question_history
+                WHERE session_id=$1 AND pack_id=$2 AND revision_id=$3
+                  AND question_key=$4 AND publication_seq=$5
+                """,
+                str(res["session_id"]), int(res["pack_id"]),
+                int(res["revision_id"]), res["question_key"],
+                int(publication_seq))
+            if row is not None:
+                stored = str(row["publication_ref"] or "")
+                canon = stored or str(res["publish_ref"] or "") \
+                    or pub_ref_arg
+                if not canon:
+                    raise ReservationConflict(
+                        "publication_ref_required")
+                if pub_ref_arg and stored and pub_ref_arg != stored:
+                    raise ReservationConflict(
+                        "conflicting_publication_ref")
+                if pub_ref_arg and not stored and \
+                        str(res["publish_ref"] or "") and \
+                        pub_ref_arg != str(res["publish_ref"]):
+                    raise ReservationConflict(
+                        "conflicting_publication_ref")
+                return PublicationRecord(
+                    reservation_id=int(res["id"]),
+                    history_id=int(row["id"]), already_recorded=True)
+            # published without a history row — torn state; fall
+            # through to the verified path to heal it.
+
+        # ---- verified publication path --------------------------
+        # Explicit evidence.idempotency_key wins (alternate verified
+        # delivery / repost); otherwise the pinned publish_ref is
+        # the canonical delivery identity.
+        ikey = str(ev.get("idempotency_key") or "") or \
+            str(res["publish_ref"] or "")
+        if not ikey:
+            raise ReservationConflict(
+                "confirm_requires_verified_publication")
+        if pub_ref_arg and pub_ref_arg != ikey:
+            raise ReservationConflict("conflicting_publication_ref")
+        d = await self._load_delivery(
+            conn, res=res, idempotency_key=ikey, evidence=ev)
+        if not d["visible"]:
+            raise ReservationConflict(
+                "confirm_requires_visible_publication")
+        if d["has_inflight_msgs"]:
+            raise ReservationConflict(
+                "confirm_blocked_inflight_msgs")
+        if round_id is not None and \
+                str(round_id) != str(d["round_id"]):
+            raise ReservationConflict("round_id_mismatch")
+        return await self._record_confirmed_tx(
+            conn, res,
+            publication_seq=int(publication_seq),
+            published_at=d["published_at"] or published_at,
+            publication_ref=ikey,
+            round_id=d["round_id"])
 
     async def confirm_publication(
         self, *,
@@ -880,6 +1020,7 @@ class QuizTimeV2SelectionStore:
         published_at: datetime | str | None = None,
         publication_ref: str = "",
         round_id: str | uuid.UUID | None = None,
+        evidence: Mapping[str, Any] | None = None,
     ) -> PublicationRecord:
         """Public wrapper — own transaction. For production atomicity
         prefer ``confirm_publication_tx`` inside the publish-confirm
@@ -894,7 +1035,7 @@ class QuizTimeV2SelectionStore:
                     publication_seq=publication_seq,
                     published_at=published_at,
                     publication_ref=publication_ref,
-                    round_id=round_id)
+                    round_id=round_id, evidence=evidence)
 
     async def _check_history_conflict(
         self, conn: Any, *, res: Any, publication_seq: int,
@@ -922,19 +1063,55 @@ class QuizTimeV2SelectionStore:
             raise ReservationConflict("conflicting_publication_ref")
         return int(row["id"])
 
-    async def _confirm_locked_tx(self, conn: Any, res: Any, *,
-                                 publication_seq: int,
-                                 published_at: Any,
-                                 publication_ref: str,
-                                 round_id: Any = None) -> int | None:
-        """History insert + reservation->published for an
-        already-locked reservation row. Idempotent on the full
-        publication identity ``(session_id, pack_id, revision_id,
-        question_key, publication_seq)``; a same-identity retry with
-        a DIFFERENT ``publication_ref`` is rejected by the caller
-        (conflicting retry), never silently absorbed."""
+    async def _record_confirmed_tx(
+        self, conn: Any, res: Any, *,
+        publication_seq: int,
+        published_at: Any,
+        publication_ref: str,
+        round_id: Any = None,
+    ) -> PublicationRecord:
+        """Shared confirm writer (P0.5 + final review): reservation
+        -> ``published`` + history insert, idempotent.
+
+        ``publication_ref`` is the canonical delivery identity (the
+        publish-event idempotency key). The SAME delivery — same
+        ``publication_ref`` — can never produce a second history row
+        regardless of the caller's ``publication_seq`` bookkeeping:
+        a repost is a NEW publish event (new idempotency key), which
+        lands as a distinct ``publication_seq`` row. A same-identity
+        retry preserves the original row and ``published_at``; a
+        conflicting ref on the same publication identity raises."""
+        pub_ref = str(publication_ref or "")[:500]
+        if not pub_ref:
+            raise ReservationConflict("publication_ref_required")
+        sid = str(res["session_id"])
+        # Same-delivery dedupe FIRST: one Discord delivery = one
+        # history row, whatever publication_seq the caller claims.
+        dup = await conn.fetchrow(
+            """
+            SELECT id FROM quiz_v2_question_history
+            WHERE session_id=$1 AND pack_id=$2 AND revision_id=$3
+              AND question_key=$4 AND publication_ref=$5
+            LIMIT 1
+            """,
+            sid, int(res["pack_id"]), int(res["revision_id"]),
+            res["question_key"], pub_ref)
         pub_at = _aware_utc(
             published_at or datetime.now(timezone.utc))
+        if dup is not None:
+            if str(res["state"]) != RESV_PUBLISHED:
+                await conn.execute(
+                    """
+                    UPDATE quiz_v2_question_reservations
+                    SET state='published', published_at=$2,
+                        publish_ref=COALESCE(NULLIF(publish_ref,''),$3),
+                        updated_at=now()
+                    WHERE id=$1
+                    """,
+                    int(res["id"]), pub_at, pub_ref)
+            return PublicationRecord(
+                reservation_id=int(res["id"]),
+                history_id=int(dup["id"]), already_recorded=True)
         hist = await conn.fetchrow(
             """
             INSERT INTO quiz_v2_question_history
@@ -948,35 +1125,42 @@ class QuizTimeV2SelectionStore:
             DO NOTHING
             RETURNING id
             """,
-            int(res["guild_id"]), str(res["session_id"]),
+            int(res["guild_id"]), sid,
             str(round_id) if round_id else None,
             int(publication_seq), int(res["id"]),
             int(res["pack_id"]), int(res["revision_id"]),
             res["question_key"], res["fingerprint_version"],
             res["question_fingerprint"],
-            str(publication_ref or "")[:500],
+            pub_ref,
             json.dumps({
                 "question_key": res["question_key"],
                 "pack_id": int(res["pack_id"]),
                 "revision_id": int(res["revision_id"]),
-                "publication_ref": publication_ref,
+                "publication_ref": pub_ref,
             }, ensure_ascii=False),
             pub_at)
-        # Conflict -> existing row wins; caller compares refs.
-        # Fresh insert OR already-published reservation -> mark
-        # published (idempotent; covers confirm-after-crash and
-        # uncertain->published resolution). released is rejected
-        # upstream.
-        if res["state"] != RESV_PUBLISHED:
+        if str(res["state"]) != RESV_PUBLISHED:
             await conn.execute(
                 """
                 UPDATE quiz_v2_question_reservations
                 SET state='published', published_at=$2,
+                    publish_ref=COALESCE(NULLIF(publish_ref,''),$3),
                     updated_at=now()
                 WHERE id=$1
                 """,
-                int(res["id"]), pub_at)
-        return int(hist["id"]) if hist else None
+                int(res["id"]), pub_at, pub_ref)
+        if hist is not None:
+            return PublicationRecord(
+                reservation_id=int(res["id"]),
+                history_id=int(hist["id"]), already_recorded=False)
+        # Same publication identity, different outcome path —
+        # validate ref compatibility, never rewrite the row.
+        hid = await self._check_history_conflict(
+            conn, res=res, publication_seq=int(publication_seq),
+            publication_ref=pub_ref)
+        return PublicationRecord(
+            reservation_id=int(res["id"]), history_id=hid,
+            already_recorded=True)
 
     async def mark_uncertain_tx(
         self, conn: Any, *,
@@ -1083,30 +1267,163 @@ class QuizTimeV2SelectionStore:
                     fencing_token=fencing_token, plan_id=plan_id,
                     reason=reason)
 
-    async def _verify_publish_event(
-        self, conn: Any, *, idempotency_key: str,
-        session_id: str, question_key: str,
+    async def _load_delivery(
+        self, conn: Any, *, res: Any, idempotency_key: str,
+        evidence: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Evidence verification (P0.4): the claimed durable
-        publish-event must exist, belong to THIS session+question,
-        and be in a terminal state. Returns the event row."""
+        """Verify durable publication evidence with EXACT
+        association (final review). Returns a delivery bundle:
+
+        - ``event``   — the ``quiz_v2_publish_events`` row, bound by
+          idempotency key AND by session_id + question_key +
+          revision_id + (non-empty) reservation ``publish_ref``;
+        - ``msgs``    — ``quiz_v2_publish_event_msgs`` rows
+          (per-ordinal states incl. ``late`` receipts);
+        - ``journal`` — ``quiz_v2_publish_journal`` confirmed
+          receipt row for the same (session, round, phase, step),
+          cross-checked against question_key/revision/key;
+        - ``visible`` — player-visible content proven (event
+          ``published`` OR any ``published`` message, incl. late);
+        - ``published_at`` — durable confirmed timestamp
+          (journal -> latest published msg -> event), NEVER a
+          caller-supplied value;
+        - ``round_id``/``has_inflight_msgs`` helpers.
+
+        Optional ``evidence`` fields ``round_id``, ``phase_kind``
+        (default ``'question'``), ``step_seq``, ``phase_index``,
+        ``generation`` are verified against the event when present.
+        The ``quiz_v2_session_revisions`` pack→revision pin MUST
+        exist and equal the reservation's ``revision_id`` — the
+        exact pinned plan item."""
+        ev = dict(evidence or {})
+        ikey = str(idempotency_key or "").strip()
+        if not ikey:
+            raise ReservationConflict("publication_ref_required")
         try:
-            ev = await conn.fetchrow(
-                """
-                SELECT id, session_id, question_key, phase_kind,
-                       state, message_id, updated_at
-                FROM quiz_v2_publish_events
-                WHERE idempotency_key=$1
-                """, str(idempotency_key))
+            event = await conn.fetchrow(
+                "SELECT * FROM quiz_v2_publish_events"
+                " WHERE idempotency_key=$1", ikey)
         except asyncpg.exceptions.UndefinedTableError as e:
             raise ReservationConflict(
                 "publish_events_unavailable") from e
-        if ev is None:
+        if event is None:
             raise ReservationConflict("publish_event_not_found")
-        if str(ev["session_id"]) != str(session_id) or \
-                str(ev["question_key"]) != str(question_key):
+        event = dict(event)
+        # ---- exact identity binding -------------------------------
+        if str(event["session_id"]) != str(res["session_id"]) or \
+                str(event.get("question_key") or "") != \
+                str(res["question_key"]):
             raise ReservationConflict("publish_event_identity_mismatch")
-        return dict(ev)
+        ev_rev = event.get("revision_id")
+        if ev_rev is None or int(ev_rev) != int(res["revision_id"]):
+            raise ReservationConflict("publish_event_revision_mismatch")
+        pref = str(res["publish_ref"] or "")
+        # ``publish_ref`` is the reservation's PRIMARY delivery. An
+        # explicitly named ``evidence.idempotency_key`` may bind an
+        # ALTERNATE verified delivery (a repost uses a new
+        # idempotency key/generation per the V2 protocol) — but only
+        # when the caller sets ``alternate_delivery``; otherwise a
+        # ref diverging from the pinned publish_ref is rejected.
+        if pref and pref != ikey and \
+                not ev.get("alternate_delivery"):
+            raise ReservationConflict("publish_ref_mismatch")
+        # ---- question publication phase + step/generation ---------
+        phase = str(ev.get("phase_kind") or QUESTION_PHASE)
+        if str(event.get("phase_kind") or "") != phase:
+            raise ReservationConflict("publish_event_phase_mismatch")
+        for col, key, cast in (
+                ("round_id", "round_id", str),
+                ("step_seq", "step_seq", int),
+                ("phase_index", "phase_index", int),
+                ("generation", "generation", int)):
+            want = ev.get(key)
+            if want is None:
+                continue
+            have = event.get(col)
+            if have is None or cast(have) != cast(want):
+                raise ReservationConflict(
+                    f"publish_event_{key}_mismatch")
+        # ---- exact pinned reservation: session pack→revision pin ---
+        try:
+            pin = await conn.fetchval(
+                "SELECT revision_id FROM quiz_v2_session_revisions"
+                " WHERE session_id=$1 AND pack_id=$2",
+                str(res["session_id"]), int(res["pack_id"]))
+        except asyncpg.exceptions.UndefinedTableError as e:
+            raise ReservationConflict(
+                "session_pins_unavailable") from e
+        if pin is None:
+            raise ReservationConflict("session_pin_missing")
+        if int(pin) != int(res["revision_id"]):
+            raise ReservationConflict("session_pin_mismatch")
+        # ---- per-message states + confirmed journal ----------------
+        try:
+            msg_rows = await conn.fetch(
+                "SELECT * FROM quiz_v2_publish_event_msgs"
+                " WHERE event_id=$1 ORDER BY ordinal",
+                int(event["id"]))
+            jrow = await conn.fetchrow(
+                """
+                SELECT * FROM quiz_v2_publish_journal
+                WHERE session_id=$1 AND round_id=$2
+                  AND phase_kind=$3 AND step_index=$4
+                """,
+                str(res["session_id"]), event["round_id"],
+                str(event["phase_kind"]), int(event["step_seq"]))
+        except asyncpg.exceptions.UndefinedTableError as e:
+            raise ReservationConflict(
+                "publish_journal_unavailable") from e
+        msgs = [dict(m) for m in msg_rows]
+        journal = dict(jrow) if jrow else None
+        if journal is not None and (
+                str(journal.get("question_key") or "")
+                != str(res["question_key"])
+                or int(journal.get("revision_id") or 0)
+                != int(res["revision_id"])
+                or str(journal.get("idempotency_key") or "") != ikey):
+            raise ReservationConflict("publish_journal_mismatch")
+        pub_msgs = [m for m in msgs
+                    if str(m["state"]) == "published"]
+        published_at = None
+        if journal is not None:
+            published_at = journal.get("published_at")
+        elif pub_msgs:
+            published_at = max(m["updated_at"] for m in pub_msgs)
+        elif str(event.get("state")) == "published":
+            published_at = event.get("updated_at")
+        return {
+            "event": event, "msgs": msgs, "journal": journal,
+            "idempotency_key": ikey,
+            "visible": bool(pub_msgs)
+            or str(event.get("state")) == "published",
+            "published_at": published_at,
+            "round_id": str(event["round_id"]),
+            "has_inflight_msgs": any(
+                str(m["state"]) in MSG_INFLIGHT_STATES
+                for m in msgs),
+        }
+
+    async def _publication_fenced(self, conn: Any, *,
+                                  event: Mapping[str, Any]
+                                  ) -> bool:
+        """Can NO future send still happen for this idempotency key?
+        ``cancelled`` is protocol-terminal. ``failed`` is retryable —
+        it only fences when the owning session is terminal or the
+        round is cancelled (engine cannot start a new send)."""
+        est = str(event.get("state") or "")
+        if est == EVENT_TERMINAL_UNSENT:
+            return True
+        if est != EVENT_RETRYABLE_UNSENT:
+            return False
+        sess_state = await conn.fetchval(
+            "SELECT state FROM quiz_sessions WHERE id=$1",
+            str(event["session_id"]))
+        if sess_state in TERMINAL_SESSION_STATES:
+            return True
+        round_state = await conn.fetchval(
+            "SELECT state FROM quiz_rounds WHERE id=$1",
+            str(event["round_id"]))
+        return round_state == "cancelled"
 
     async def resolve_uncertain_tx(
         self, conn: Any, *,
@@ -1118,14 +1435,24 @@ class QuizTimeV2SelectionStore:
         """Evidence-verified resolution of an ``uncertain`` (or
         stale ``publishing``) reservation — INSIDE caller's tx.
 
-        ``never_published`` requires ``evidence.idempotency_key``
-        resolving to a durable ``quiz_v2_publish_events`` row in a
-        proven-never-sent state (``failed``/``cancelled``) for THIS
-        session+question. ``published`` requires the event in
-        ``published`` state (or explicit ``published_at`` evidence
-        plus ``publication_ref``); ``partial``/``unknown``/
-        in-flight states keep the reservation blocked — they are
-        NOT proof of either outcome."""
+        ``evidence.idempotency_key`` is REQUIRED and must resolve to
+        a durable publish event exactly bound to this reservation
+        (``_load_delivery``). A bare dict, an unrelated event, or a
+        nonempty ``published_at`` alone NEVER resolves anything.
+
+        ``never_published`` requires ALL of:
+          - fenced event — ``cancelled`` (protocol-terminal) or
+            ``failed`` with terminal session/cancelled round;
+          - no journal row, no event ``message_id``;
+          - EVERY message in ``failed``/``cancelled`` — any
+            ``published`` msg (incl. ``late`` receipts after
+            cancel) is proven exposure and rejects this outcome.
+
+        ``published`` requires proven visibility (event
+        ``published`` with its journal row, or any ``published``
+        message — partial/late counts as exposure) and NO
+        in-flight/unknown messages. ``published_at`` comes only
+        from durable rows (journal -> message receipts -> event)."""
         res = await self._lock_reservation(
             conn, reservation_id=reservation_id)
         self._check_fence(res, fencing_token)
@@ -1135,18 +1462,22 @@ class QuizTimeV2SelectionStore:
         if not evidence:
             raise ReservationConflict("resolve_requires_evidence")
         ikey = str(evidence.get("idempotency_key") or "")
-        event = None
-        if ikey:
-            event = await self._verify_publish_event(
-                conn, idempotency_key=ikey,
-                session_id=str(res["session_id"]),
-                question_key=str(res["question_key"]))
-        estate = str((event or {}).get("state") or "")
+        d = await self._load_delivery(
+            conn, res=res, idempotency_key=ikey, evidence=evidence)
+        event = d["event"]
+        est = str(event.get("state") or "")
 
         if outcome == "never_published":
-            if estate not in _NEVER_PUBLISHED_EVENT_STATES:
+            all_unsent = bool(d["msgs"]) and all(
+                str(m["state"]) in MSG_UNSENT_STATES
+                for m in d["msgs"])
+            clean = (d["journal"] is None
+                     and event.get("message_id") is None
+                     and all_unsent)
+            if not clean or not await self._publication_fenced(
+                    conn, event=event):
                 raise ReservationConflict(
-                    f"never_published_unverified:{estate or 'no_event'}")
+                    f"never_published_unverified:{est}")
             await conn.execute(
                 """
                 UPDATE quiz_v2_question_reservations
@@ -1156,38 +1487,31 @@ class QuizTimeV2SelectionStore:
                 """,
                 int(reservation_id),
                 ("resolve:never_published:"
-                 + json.dumps(dict(evidence), ensure_ascii=False,
-                              default=str))[:500])
+                 + json.dumps({
+                     "idempotency_key": d["idempotency_key"],
+                     "event_state": est},
+                     ensure_ascii=False, default=str))[:500])
         elif outcome == "published":
-            pub_at = evidence.get("published_at")
-            if pub_at is None and event is not None:
-                pub_at = event.get("updated_at")
-            if pub_at is None:
+            if est in MSG_INFLIGHT_STATES or d["has_inflight_msgs"]:
                 raise ReservationConflict(
-                    "published_outcome_requires_published_at")
-            if ikey and estate and \
-                    estate not in _PUBLISHED_EVENT_STATES:
+                    f"published_unverified:{est or 'inflight'}")
+            if not d["visible"]:
                 raise ReservationConflict(
-                    f"published_unverified:{estate}")
-            hist_id = await self._confirm_locked_tx(
+                    f"published_unverified:{est or 'no_event'}")
+            if est == "published" and d["journal"] is None:
+                raise ReservationConflict(
+                    "published_unverified:journal_missing")
+            ref_arg = str(evidence.get("publication_ref") or "")
+            if ref_arg and ref_arg != d["idempotency_key"]:
+                raise ReservationConflict(
+                    "conflicting_publication_ref")
+            await self._record_confirmed_tx(
                 conn, res,
                 publication_seq=int(
                     evidence.get("publication_seq") or 0),
-                published_at=pub_at,
-                publication_ref=str(
-                    evidence.get("publication_ref")
-                    or (event or {}).get("idempotency_key") or ""),
-                round_id=evidence.get("round_id"))
-            if hist_id is None:
-                # Same publication-identity conflict check as the
-                # direct confirm path (P0.5).
-                await self._check_history_conflict(
-                    conn, res=res,
-                    publication_seq=int(
-                        evidence.get("publication_seq") or 0),
-                    publication_ref=str(
-                        evidence.get("publication_ref")
-                        or (event or {}).get("idempotency_key") or ""))
+                published_at=d["published_at"],
+                publication_ref=d["idempotency_key"],
+                round_id=d["round_id"])
         else:
             raise ReservationConflict(f"unknown_outcome:{outcome}")
 

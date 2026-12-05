@@ -94,17 +94,24 @@ class QuizTimeV2SelectionStore:
     async def reserve_plan_tx(self, conn, *, ...) -> ReservationReceipt
         # tx-aware: Agent 00 компонует с session/publish writes.
 
-    # Publication intent (P0.3): ДО Discord send, CAS
-    # reserved -> publishing + publish_ref (publish_events
-    # idempotency_key). Композится в одной tx с intent-записью.
+    # Publication intent (P0.3, final): ДО Discord send, CAS
+    # reserved -> publishing + publish_ref = publish_events
+    # idempotency_key. publish_ref ОБЯЗАТЕЛЕН и должен резолвиться
+    # в существующий event row в ТОЙ ЖЕ tx (порядок: V2 event
+    # intent -> reservation intent). Terminal events rejected.
     async def record_publish_intent[_tx](self, *, reservation_id|
-        session_id+seq, fencing_token, publish_ref) -> int
+        session_id+seq, fencing_token, publish_ref) -> None
 
+    # confirm: verified durable publication ONLY. publication_ref
+    # canonicalized to idempotency_key; evidence.idempotency_key
+    # names the delivery (publish_ref default); alternate_delivery
+    # flag required for verified reposts (new ikey). reserved
+    # confirm без evidence -> reject. published_at — из durable
+    # rows (journal/msgs), caller arg только fallback.
     async def confirm_publication[_tx](self, *, reservation_id|
         session_id+seq, fencing_token, publication_seq=0,
-        published_at, publication_ref="") -> PublicationRecord
-        # reservation -> published + history (idempotent) +
-        # registry upsert — атомарно в caller's tx.
+        published_at=None, publication_ref="",
+        round_id=None, evidence=None) -> PublicationRecord
 
     async def mark_uncertain[_tx](self, *, reservation_id|
         session_id+seq, fencing_token, reason) -> int
@@ -117,12 +124,17 @@ class QuizTimeV2SelectionStore:
 
     # uncertain|publishing -> published|released ТОЛЬКО по
     # verified evidence против durable quiz_v2_publish_events
-    # (state + session_id + question_key match). Голый dict /
-    # unknown/sending/partial → reject.
+    # + _msgs + _journal + session_revisions pin (exact
+    # association: session/question/revision/publish_ref/phase/
+    # round/step/generation). never_published: fenced event
+    # (cancelled | failed+terminal session/round) + all msgs
+    # failed|cancelled + no journal/message_id. published:
+    # proven visibility (published event+journal | any published
+    # msg incl. late/partial) + no inflight msgs. Голый dict /
+    # arbitrary published_at / unrelated event -> reject.
     async def resolve_uncertain[_tx](self, *, reservation_id|
         session_id+seq, fencing_token, outcome:
-        "published"|"never_published", evidence: dict,
-        published_at=None, publication_ref="") -> None
+        "published"|"never_published", evidence: dict) -> None
 
     async def reconcile_session_reservations[_tx](self,
         session_id) -> ReconcileReport
@@ -200,21 +212,37 @@ receipt = await sel_store.reserve_plan(... items=selection_items)
 Publish-confirm path (Agent 00 wiring, P0.3):
 
 ```
-# ДО Discord send, в одной tx с quiz_v2_publish_events intent:
+# Publish-confirm path (Agent 00 wiring, P0.3 + final review):
+# 1) V2 event intent FIRST (same tx preferred):
+v2store.record_publish_intent(session_id, round_id,
+    idempotency_key=ikey, question_key=…, phase_kind='question',
+    step_seq=…, revision_id=…, message_ordinals=[...])
+# 2) reservation intent — publish_ref MUST resolve to that event:
 sel_store.record_publish_intent_tx(conn, reservation_id=…,
-    fencing_token=…, publish_ref=event.idempotency_key)
-# … send … receipt/reconciliation …
-# atomic confirm (та же tx что publish_journal/receipts writes):
+    fencing_token=…, publish_ref=ikey)
+# 3) mark_publish_sending -> per-msg claim -> Discord send ->
+#    record_message_receipt(s) / record_message_failure(ambiguous=…)
+#    (event -> published + quiz_v2_publish_journal atomically)
+# 4) atomic confirm — same tx as journal/receipt writes:
 sel_store.confirm_publication_tx(conn, reservation_id=…,
     fencing_token=…, publication_seq=…,
-    published_at=receipt.published_at, publication_ref=…)
+    publication_ref=ikey)   # evidence={"idempotency_key": ikey}
+#    для alternate verified delivery (repost):
+#    evidence={"idempotency_key": new_ikey,
+#              "alternate_delivery": True}
 # ambiguous outcome:
 sel_store.mark_uncertain_tx(conn, …, reason="send_outcome_unknown")
-# recovery resolve по durable publish_events evidence:
+# recovery resolve — evidence.idempotency_key обязателен,
+# верифицируется против events+msgs+journal+session pin:
 sel_store.resolve_uncertain_tx(conn, …, outcome=…,
-    evidence={"idempotency_key": event.idempotency_key, …})
+    evidence={"idempotency_key": ikey, …})
+# never_published допустим ТОЛЬКО для fenced events:
+#   event 'cancelled' (protocol-terminal), либо 'failed' +
+#   terminal session/cancelled round — И все msgs proven-unsent,
+#   нет journal/message_id/late-published.
 ```
 
 `confirm_publication` вызывается из publish-confirm пути engine'а
-(рядом с `record_publish_receipts`/reconcile) — Agent 00 wiring;
-здесь только tx-aware API и тесты на standalone соединениях.
+(после receipts, в одной tx с journal writes) — Agent 00 wiring;
+здесь только tx-aware API и тесты на РЕАЛЬНОМ протоколе
+(pgserver + QuizTimeV2Store methods, без mock-схем).
