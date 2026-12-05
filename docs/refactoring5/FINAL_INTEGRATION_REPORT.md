@@ -12,7 +12,7 @@ draft PR #87 untouched.
 | Integration foundation (input) | `1fef4022af0486acd5b8426fbfc3f818c61888db` |
 | SESSION 19 (input) | `df011834d248b0fa1977ba4b65019cb728c500d3` |
 | Candidate branch | `integration/social5-final-candidate` |
-| Candidate HEAD (verified) | `bfb26a6b` (targeted-closure phase 2; see git log) |
+| Candidate HEAD (verified) | `2cadf80b` (code/test HEAD; later commits docs-only — see git log) |
 
 ## 2. Commits on candidate (on top of df011834)
 
@@ -23,6 +23,7 @@ draft PR #87 untouched.
 | `315fb052` | R3 recovery gate — proven absence → recovery claim (Classic + Ultimatum) — SUPERSEDED by `e01b254e` (TTL release removed entirely) |
 | `e01b254e` | P0 closure: full-scan reconcile (multi-match→ambiguous, exhaustion/parse-fail→unknown, exact nonce marker), confirm_publish intent-ownership fencing + durable `known_message_id` receipt, `operator_clear_intent`, TTL-release removed from PanelPublisher/Classic/Ultimatum/begin_main_repair, message_repair scan-ordering fix, R4 fail-closed authoritative reads, R5 tri-state `_repair_persist_resync` |
 | `bfb26a6b` | Production ports: `43de99bc` cap-conservation headroom-clamp (bet_store, economy_bridge, user_balance_store) + PG regression; Admin Hub relocation idempotency (retire/restore fencing); repair/diagnostics truthfulness (recovery/receipt/timestamps, state-grouped bindings, truncation flags); `test_hidden_games_unreachable.py` (B3 proof) |
+| `2cadf80b` | Fix `test_economy_bridge_pg.py` cap test: fund `cap+over_by+100` so post-escrow balance is ≥cap (escrow debits the stake); payout=stake so distribution validates |
 
 Changed files: `services/panel_publish.py` (new),
 `services/squad_service.py`, `services/admin_hub.py`,
@@ -48,10 +49,11 @@ QUIZ_TIME_COMPATIBILITY, SESSION21_HANDOFF).
   PG suites 82/82; admin hub 21/21; panel_publish 16/16;
   message_repair 6/6.
 - CI: workflow_dispatch run
-  https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47353290639
-  on `41b5e77a` — **4/4 jobs success**; re-dispatched on
-  `315fb052` (docs+tests only delta) (python-and-postgres,
-  panel-build, docker-build, docker-smoke).
+  https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47376966890
+  on `2cadf80b` — **4/4 jobs success** (python-and-postgres,
+  panel-build, docker-build, docker-smoke). Earlier runs:
+  47353290639 (`41b5e77a`) 4/4; 47372677822 (`5a536f4d`) failed on
+  the bridge PG test fixed by `2cadf80b`.
 
 ## 4. What was closed (evidence in FINAL_RELEASE_BLOCKERS.md)
 

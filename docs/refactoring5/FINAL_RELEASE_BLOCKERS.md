@@ -9,7 +9,8 @@ documented — closure requires code + reproducible test evidence.
 Candidate branch: `integration/social5-final-candidate`
 Input SHA: `df011834` (SESSION 19) on foundation `1fef4022`
 (Wave III freeze). Code HEAD after targeted closure:
-`bfb26a6b` (commits `e01b254e` + `bfb26a6b` on top of `315fb052`).
+`2cadf80b` (commits `e01b254e`, `bfb26a6b`, `2cadf80b` on top of
+`315fb052`).
 
 Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 

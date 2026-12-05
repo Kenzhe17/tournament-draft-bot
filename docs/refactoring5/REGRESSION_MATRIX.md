@@ -31,7 +31,7 @@
 
 ---
 
-## SESSION 20 additions — targeted closure (candidate `bfb26a6b`)
+## SESSION 20 additions — targeted closure (candidate `2cadf80b`)
 
 | Scenario | Coverage | Status |
 |---|---|---|
