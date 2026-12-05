@@ -33,6 +33,7 @@ from services.response_renderer import (
     respond,
 )
 from utils.design import colors
+from utils.design.formatters import muted
 from utils.design.layouts import DesignView, edit_card
 
 if TYPE_CHECKING:
@@ -883,7 +884,57 @@ async def _do_purchase(
         gid, uid, item.id, interaction.guild,
         expected_price=expected_price,
     )
-    if result.ok and not result.refunded:
+    # Financial UI contract: успех ТОЛЬКО при подтверждённом
+    # state=="confirmed"; pending/refunded/failed — честные
+    # состояния, message не парсится.
+    state = result.state or (
+        "confirmed" if (result.ok and not result.refunded)
+        else ("refunded" if result.refunded else "failed")
+    )
+    if state == "pending":
+        view = DesignView(title="ПОКУПКА · ОБРАБАТЫВАЕТСЯ",
+                          accent=colors.WARNING)
+        view.text(result.message)
+        if result.op_id:
+            view.text(muted(f"op: {result.op_id}"))
+        view.sep()
+        view.text(
+            "Списание и выдача уже зафиксированы — операция "
+            "завершится автоматически. Повторно покупать не нужно."
+        )
+        row = discord.ui.ActionRow()
+        b = discord.ui.Button(label="Назад",
+                              style=discord.ButtonStyle.secondary)
+
+        async def _cbp(i):
+            await edit_card(i, await build_item_card_view(
+                gid, uid, item, back=back
+            ))
+        b.callback = _cbp
+        row.add_item(b)
+        view.container.add_item(row)
+        await edit_card(interaction, view)
+        return
+    if state == "refunded":
+        view = DesignView(title="ПОКУПКА · ВОЗВРАТ",
+                          accent=colors.WARNING)
+        view.text(result.message)
+        if result.op_id:
+            view.text(muted(f"op: {result.op_id}"))
+        row = discord.ui.ActionRow()
+        b = discord.ui.Button(label="Назад",
+                              style=discord.ButtonStyle.secondary)
+
+        async def _cbr(i):
+            await edit_card(i, await build_item_card_view(
+                gid, uid, item, back=back
+            ))
+        b.callback = _cbr
+        row.add_item(b)
+        view.container.add_item(row)
+        await edit_card(interaction, view)
+        return
+    if state == "confirmed":
         view = DesignView(title="ПОКУПКА УСПЕШНА", accent=colors.SUCCESS)
         granted = ", ".join(result.granted) or item.id
         view.text(
@@ -1160,6 +1211,17 @@ class _GiftModal(discord.ui.Modal, title="Подарить предмет"):
                     title="Подарок отправлен",
                     body=[result.message],
                     kind="success",
+                    ephemeral=True,
+                ),
+            )
+        elif result.pending or result.unknown:
+            # Честный pending/unknown — не успех и не отказ.
+            await respond(
+                interaction,
+                render_result(
+                    title="Подарок · обработка",
+                    body=[result.message],
+                    kind="warning",
                     ephemeral=True,
                 ),
             )
@@ -1605,7 +1667,7 @@ def _case_result_view(guild_id, user_id, case, result: dict) -> DesignView:
     ``type == "pending"`` НИКОГДА не выглядит завершённым:
     отдельный статус «операция сохраняется», без выигрыша.
     """
-    rtype = (result or {}).get("type")
+    rtype = result.get("type") if isinstance(result, dict) else None
     if not isinstance(result, dict) or rtype == "error":
         view = DesignView(title="КЕЙС", accent=colors.ERROR)
         view.text(
@@ -1622,6 +1684,9 @@ def _case_result_view(guild_id, user_id, case, result: dict) -> DesignView:
             "автоматически. Не открывай кейс повторно — "
             "операция уже зафиксирована."
         )
+        op_id = result.get("op_id")
+        if op_id:
+            view.text(muted(f"op: {op_id}"))
     else:
         rarity = result.get("rarity") or "common"
         try:

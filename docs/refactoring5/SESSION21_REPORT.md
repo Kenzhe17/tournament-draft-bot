@@ -130,3 +130,70 @@ live-изменений Discord/БД, без миграций (migration gate OF
 - `hof_coin_events` — forward-tracking: покрывает bet/blackjack
   net; исторические периоды до введения tracking не содержат
   этих данных (задокументировано в HALL_OF_FAME_DATA_CONTRACT).
+
+## 8. Financial UI contract — исправления по ревью (foundation 849c91f3)
+
+База обновлена до `integration/social5-final-candidate` @
+`849c91f3` (merge `f33e67e2`; конфликт в `shop_purchase_service`
+разрешён в пользу foundation `set_status_verified`).
+
+### 8.1 PurchaseResult — структурный state
+
+- `services/shop_purchase_service.py`: `PurchaseResult` получил
+  поля `state` (`confirmed|pending|refunded|failed|""`) и `op_id`.
+  `ok=True` возвращается ТОЛЬКО при `state="confirmed"`;
+  неподтверждённый done → `ok=False, state="pending", op_id`.
+  Ранее pending возвращал `ok=True` — renderer читал это как
+  успех. Message-строки не парсятся.
+- `views/shop2_view.py::_do_purchase`: ветвление по `state`
+  (fallback на legacy ok/refunded только при пустом state).
+  Pending → «ПОКУПКА · ОБРАБАТЫВАЕТСЯ» + `op:` reference;
+  refunded → «ПОКУПКА · ВОЗВРАТ»; confirmed → «ПОКУПКА УСПЕШНА».
+
+### 8.2 Cases 2.0 — pending + durable history
+
+- `open_case_safe`: все pending-исходы несут `op_id`; новый
+  `_pending_case_op` блокирует повторное открытие того же кейса
+  при незавершённой операции (PENDING+review) — исключено
+  двойное списание/duplicate grant. Подтверждённый результат
+  тоже возвращает `op_id`.
+- `_case_result_view`: `type=="pending"` — отдельная карточка
+  «КЕЙС · ОПЕРАЦИЯ СОХРАНЯЕТСЯ» (warning), op reference,
+  без «открыт/пусто/потеряно/возврат», без кнопки reroll.
+- `storage/case_store.py`: история теперь merged evidence —
+  `case_openings` журнал + `shop_operations` kind='case'
+  status='done' с обязательным `payload.case_reward`
+  (закоммиченное доказательство награды; совпадение статуса
+  без case_reward НЕ считается открытием). Recovery-
+  завершённые открытия без live-path журнала включаются.
+  Дедупликация по op identity (op_ref/op_id); журнальные
+  строки с op_ref требуют авторитетного done+case_reward.
+  pending/refunded/failed/review исключены.
+
+### 8.3 Аудит остальных финансовых renderer'ов
+
+- Sell (`_do_sell`, `cogs/sell.py`): pending/unknown обрабатываются
+  до `ok` — честные статусы, ложного успеха нет.
+- Gift (`_GiftModal`, `cogs/tournament.py::gift`): pending теперь
+  показывается отдельным заголовком «Подарок · обработка»;
+  service возвращает ok=False на pending — успеха нет.
+- Nickname (`nickname_view`/`nickname_service`): "success"
+  возвращается только после подтверждённого `member.edit` или
+  верифицированного фактического ника — исход правдив;
+  shop-op `done`-подтверждение best-effort, доделывает recovery.
+  Зарегистрировано как audited-OK (без переписывания).
+- Refund-пути: возвращают pending/unknown через те же
+  SellResult/GiftResult/PurchaseResult state-поля.
+
+### 8.4 Регрессионные тесты — `tests/test_financial_ui_21.py`
+
+20 e2e тестов (pgserver, реальные Discord payloads через
+`LayoutView.to_components()`): confirmed purchase, pending
+purchase (unconfirmed done + legacy ok=True regression),
+pending case render, confirmed case reward, lost DB response
+(oper stays charged → pending), reopen-block/no-double-charge,
+recovery-completed history, dedup by op identity, исключение
+pending/refunded/failed/review, done-без-case_reward исключён,
+journal-row без авторитетного op исключена, ephemeral shop card.
+
+Локально: 20/20 новых + 120/120 связанных financial suites.

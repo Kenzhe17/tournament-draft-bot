@@ -50,6 +50,12 @@ class PurchaseResult:
     refunded: bool = False
     insufficient: bool = False
     rep_price: int = 0  # REP-стоимость операции
+    # SESSION 21 financial UI contract: явное состояние результата.
+    # "" — legacy/неустановлено (renderers трактуют как failed,
+    # успех ТОЛЬКО при state=="confirmed"). Никогда не парсить
+    # message для определения финансового статуса.
+    state: str = ""      # confirmed|pending|refunded|failed|""
+    op_id: str | None = None  # durable operation reference
 
 
 # Per-user locks: "{guild}:{user}" -> asyncio.Lock
@@ -561,6 +567,7 @@ async def purchase(
                 True,
                 _refund_message(res, f"Выдача не удалась ({exc})."),
                 item=item, refunded=True, rep_price=rep_price,
+                state="refunded", op_id=op_id,
             )
 
         confirmed = await purchase_ops_store.set_status_verified(
@@ -577,17 +584,19 @@ async def purchase(
             )
             return PurchaseResult(
                 True, "Покупка успешна.", item=item, granted=granted,
-                rep_price=rep_price,
+                rep_price=rep_price, state="confirmed", op_id=op_id,
             )
         # done не подтверждён (потерянный ответ/terminal-guard/PG
         # недоступен): гранты и списание уже закоммичены — НЕ
         # сообщаем успех и НЕ пишем done-журнал. Операция остаётся
         # в фактическом статусе, recovery доведёт её идемпотентно.
+        # ok=False: pending — НЕ завершённая покупка.
         return PurchaseResult(
-            True,
+            False,
             "Выдача проверяется — операция завершится "
             "автоматически, повторно оплачивать не нужно.",
             item=item, granted=granted, rep_price=rep_price,
+            state="pending", op_id=op_id,
         )
 
 
@@ -650,6 +659,34 @@ async def _refund_op(
     return res
 
 
+async def _pending_case_op(
+    guild_id: int, user_id: int, case_id: str
+) -> str | None:
+    """op_id незавершённой операции открытия этого кейса.
+
+    PENDING_STATUSES (reserved/charged/unknown) — открытие ещё
+    не разрешено финально; повторное открытие заблокировано,
+    чтобы не было двойного списания. None — операции нет или
+    store недоступен (тогда обычный поток продолжится —
+    charge сам сериализует через durable op)."""
+    try:
+        ops = await purchase_ops_store.pending(
+            include_review=True, guild_id=int(guild_id))
+    except Exception:
+        logger.debug("pending case op check failed", exc_info=True)
+        return None
+    for op in ops:
+        if str(op.get("kind") or "") != "case":
+            continue
+        if int(op.get("user_id") or 0) != int(user_id):
+            continue
+        payload = op.get("payload") or {}
+        op_case = str(payload.get("case_id") or op.get("item_id") or "")
+        if op_case == str(case_id):
+            return str(op.get("op_id") or "") or None
+    return None
+
+
 async def open_case_safe(
     guild_id: int, user_id: int, case_id: str, guild: discord.Guild | None
 ) -> dict:
@@ -663,6 +700,19 @@ async def open_case_safe(
         case = case_store.get_case(case_id)
         if case is None or not case.is_active:
             return {"type": "error", "value": "Кейс не найден"}
+        # Cases 2.0: незавершённая операция открытия того же кейса
+        # блокирует повторное открытие — иначе второй durable-op
+        # списал бы монеты повторно.
+        existing_op = await _pending_case_op(guild_id, user_id, case_id)
+        if existing_op:
+            return {
+                "type": "pending",
+                "value": (
+                    "Открытие этого кейса уже выполняется — "
+                    "дождитесь завершения операции."
+                ),
+                "op_id": existing_op,
+            }
         rep_price = rep_price_for_amount(case.price)
         op_id, charge = await _begin_op(
             "case", guild_id, user_id, case_id, case.price,
@@ -730,6 +780,7 @@ async def open_case_safe(
                     "Операция открытия кейса сохраняется — "
                     "результат будет доставлен автоматически."
                 ),
+                "op_id": op_id,
             }
         except ItemGrantUncertain:
             # Запись предмета могла закоммититься: не сообщаем
@@ -741,6 +792,7 @@ async def open_case_safe(
                     "Операция открытия кейса сохраняется — "
                     "результат будет доставлен автоматически."
                 ),
+                "op_id": op_id,
             }
         except Exception as exc:
             res = await _refund_op(op_id, guild_id, user_id, case.price)
@@ -774,6 +826,8 @@ async def open_case_safe(
                 item_id=case_id, price=case.price, status="done",
                 detail=str((result or {}).get("type", "")),
             )
+            if isinstance(result, dict):
+                result["op_id"] = op_id
             return result or {"type": "error", "value": "Нет результата"}
         # done не подтверждён: награда кейса уже выдана durable-
         # путём — не сообщаем результат как финальный и не пишем
@@ -784,6 +838,7 @@ async def open_case_safe(
                 "Операция открытия кейса сохраняется — "
                 "результат будет доставлен автоматически."
             ),
+            "op_id": op_id,
         }
 
 

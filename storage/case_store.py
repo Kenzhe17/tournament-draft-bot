@@ -432,11 +432,25 @@ class CaseStore:
         except Exception as exc:  # noqa: BLE001
             logger.warning("case_openings history write failed: %s", exc)
 
-    async def get_case_history_pg(
-        self, guild_id: int, user_id: int, *,
-        limit: int = 10, offset: int = 0,
+    async def _history_candidates_pg(
+        self, guild_id: int, user_id: int,
     ) -> list[dict[str, Any]]:
-        """Пагинированная durable-история подтверждённых открытий."""
+        """Merged durable evidence открытий кейсов.
+
+        Два авторитетных источника:
+        1. ``case_openings`` — журнал подтверждённых live-открытий.
+        2. ``shop_operations`` — durable-операции kind='case' в
+           статусе 'done' с закоммиченным ``case_reward`` в payload.
+           Включает recovery-завершённые открытия, для которых
+           live-path журнал так и не был записан.
+
+        Дедупликация по identity операции (op_ref/op_id): журнальная
+        запись с тем же op_id вытесняет op-derived строку. Операции
+        refunded/failed/pending/review не проходят фильтр status='done'
+        и никогда не попадают в историю. Наличие ``case_reward`` в
+        payload — обязательное доказательство закоммиченной награды:
+        совпадение статуса само по себе payload не подтверждает.
+        """
         try:
             from storage import db as _db
             from storage.db import get_pool
@@ -446,7 +460,10 @@ class CaseStore:
             pool = await get_pool()
             async with pool.acquire() as conn:
                 await conn.execute(self._PG_DDL)
-                rows = await conn.fetch(
+                has_ops = await conn.fetchval(
+                    "SELECT to_regclass('shop_operations') IS NOT NULL"
+                )
+                journal = await conn.fetch(
                     """
                     SELECT case_id, case_name, price, result_type,
                            result_value, rarity, item_id, op_ref,
@@ -454,34 +471,124 @@ class CaseStore:
                     FROM case_openings
                     WHERE guild_id=$1 AND user_id=$2
                     ORDER BY opened_at DESC, id DESC
-                    LIMIT $3 OFFSET $4
                     """,
-                    int(guild_id), int(user_id), int(limit), int(offset),
+                    int(guild_id), int(user_id),
                 )
-            return [dict(r) for r in rows]
+                rows = [dict(r) for r in journal]
+                if has_ops:
+                    # Журнальная строка с op_ref показывается только
+                    # при авторитетном подтверждении: op в 'done' И
+                    # закоммиченный case_reward в payload. Строки без
+                    # op_ref — legacy, верифицировать нечем.
+                    unverified = {
+                        r["op_ref"] for r in await conn.fetch(
+                            """
+                            SELECT DISTINCT op_ref FROM case_openings
+                            WHERE guild_id=$1 AND user_id=$2
+                              AND op_ref <> ''
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM shop_operations o
+                                  WHERE o.op_id = case_openings.op_ref
+                                    AND o.status = 'done'
+                                    AND o.payload ? 'case_reward')
+                            """,
+                            int(guild_id), int(user_id),
+                        )
+                    }
+                    rows = [
+                        r for r in rows
+                        if not r.get("op_ref") or r["op_ref"] not in unverified
+                    ]
+                    ops = await conn.fetch(
+                        """
+                        SELECT op_id, item_id, price, payload,
+                               updated_at
+                        FROM shop_operations
+                        WHERE guild_id=$1 AND user_id=$2
+                          AND kind='case'
+                          AND status='done'
+                          AND payload ? 'case_reward'
+                          AND op_id NOT IN (
+                              SELECT op_ref FROM case_openings
+                              WHERE guild_id=$1 AND user_id=$2
+                                AND op_ref <> '')
+                        ORDER BY updated_at DESC
+                        """,
+                        int(guild_id), int(user_id),
+                    )
+                    for r in ops:
+                        rows.append(
+                            self._op_history_row(r)
+                        )
         except Exception as exc:  # noqa: BLE001
             logger.warning("case_openings read failed: %s", exc)
             return []
+        # Стабильная сортировка по времени открытия (DESC).
+        rows.sort(key=lambda r: str(r.get("opened_at") or ""),
+                  reverse=True)
+        return rows
+
+    def _op_history_row(self, op_row) -> dict[str, Any]:
+        """Строка истории из подтверждённой done-операции.
+
+        Награда берётся ТОЛЬКО из payload.case_reward — durable
+        evidence, записанный до выдачи. status='done' без
+        case_reward сюда не доходит (SQL-фильтр)."""
+        payload = op_row["payload"]
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError:
+                payload = {}
+        payload = payload or {}
+        reward = payload.get("case_reward") or {}
+        kind = str(reward.get("kind") or "")
+        case_id = str(payload.get("case_id") or op_row["item_id"] or "")
+        case = self.get_case(case_id) if case_id else None
+        result_type = kind if kind in ("coins", "item", "nothing") \
+            else "nothing"
+        result_value = ""
+        rarity = "common"
+        item_id = None
+        if result_type == "coins":
+            result_value = str(reward.get("amount") or "")
+        elif result_type == "item":
+            item_id = str(reward.get("item_id") or "") or None
+            item = shop_store.get_item(item_id) if item_id else None
+            result_value = str(
+                (item.name if item else None)
+                or item_id or ""
+            )
+            rarity = str(
+                getattr(getattr(item, "rarity", None), "value", "")
+                or "common"
+            )
+        else:
+            result_value = "Ничего"
+        return {
+            "case_id": case_id,
+            "case_name": str(getattr(case, "name", "") or case_id),
+            "price": int(getattr(case, "price", 0) or op_row["price"] or 0),
+            "result_type": result_type,
+            "result_value": result_value,
+            "rarity": rarity,
+            "item_id": item_id,
+            "op_ref": str(op_row["op_id"] or ""),
+            "opened_at": op_row["updated_at"],
+        }
+
+    async def get_case_history_pg(
+        self, guild_id: int, user_id: int, *,
+        limit: int = 10, offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Пагинированная durable-история подтверждённых открытий."""
+        rows = await self._history_candidates_pg(guild_id, user_id)
+        return rows[offset:offset + int(limit)]
 
     async def count_case_history_pg(
         self, guild_id: int, user_id: int,
     ) -> int:
-        try:
-            from storage import db as _db
-            from storage.db import get_pool
-
-            if not _db.DATABASE_URL:
-                return 0
-            pool = await get_pool()
-            async with pool.acquire() as conn:
-                await conn.execute(self._PG_DDL)
-                return int(await conn.fetchval(
-                    "SELECT COUNT(*) FROM case_openings "
-                    "WHERE guild_id=$1 AND user_id=$2",
-                    int(guild_id), int(user_id),
-                ) or 0)
-        except Exception:
-            return 0
+        return len(await self._history_candidates_pg(guild_id, user_id))
 
     def _add_to_history(self, guild_id: int, user_id: int, case_id: str, result: dict[str, Any]) -> None:
         """Добавить запись в историю открытий."""
