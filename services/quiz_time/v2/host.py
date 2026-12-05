@@ -766,27 +766,37 @@ class QuizTimeV2Host:
             # and vice versa; no orphan reservations, no session
             # without its plan.
             from storage.db import get_pool
+            from storage.quiz_time_v2_selection_store import (
+                SelectionReservationError)
             sel_store_tx = sel_pending["store"]
             pool = await get_pool()
-            async with pool.acquire() as conn, conn.transaction():
-                await store.create_session_tx(
-                    conn, session_id=session_id, guild_id=guild_id,
-                    channel_id=channel_id, owner_id=owner_id,
-                    config=config, pack_ids=pack_ids,
-                    topic_filter=topics,
-                    question_count=len(usable),
-                    prize_pool=max(0, prize))
-                receipt = await sel_store_tx.reserve_plan_tx(
-                    conn, guild_id=int(sel_ctx["guild_id"]),
-                    session_id=sel_ctx["session_id"],
-                    plan_id=sel_pending["plan_id"],
-                    items=sel_pending["items"],
-                    lease_owner=sel_pending["lease_owner"],
-                    lease_ttl_seconds=
-                    sel_pending["lease_ttl_seconds"],
-                    history_days=sel_pending["history_days"],
-                    allow_history_override=
-                    sel_pending["allow_history_override"])
+            try:
+                async with pool.acquire() as conn, conn.transaction():
+                    await store.create_session_tx(
+                        conn, session_id=session_id, guild_id=guild_id,
+                        channel_id=channel_id, owner_id=owner_id,
+                        config=config, pack_ids=pack_ids,
+                        topic_filter=topics,
+                        question_count=len(usable),
+                        prize_pool=max(0, prize))
+                    receipt = await sel_store_tx.reserve_plan_tx(
+                        conn, guild_id=int(sel_ctx["guild_id"]),
+                        session_id=sel_ctx["session_id"],
+                        plan_id=sel_pending["plan_id"],
+                        items=sel_pending["items"],
+                        lease_owner=sel_pending["lease_owner"],
+                        lease_ttl_seconds=
+                        sel_pending["lease_ttl_seconds"],
+                        history_days=sel_pending["history_days"],
+                        allow_history_override=
+                        sel_pending["allow_history_override"])
+            except SelectionReservationError as e:
+                # Concurrent start lost the pool race — tx rolled
+                # back atomically (no session row, no reservations).
+                # Surface as the standard preflight failure so the
+                # caller gets the normal "cannot start" path.
+                raise C.PreflightFailed(
+                    f"selection_pool_blocked:{e}") from e
             sel_runtime = _SF.SelectionRuntime(
                 session_id=str(sel_ctx["session_id"]),
                 guild_id=int(sel_ctx["guild_id"]),
