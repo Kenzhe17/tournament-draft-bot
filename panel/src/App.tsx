@@ -16,6 +16,7 @@ import Players from "./pages/Players";
 import Audit from "./pages/Audit";
 import StatusPage from "./pages/Status";
 import Tournaments from "./pages/Tournaments";
+import Matchmaking from "./pages/Matchmaking";
 import Moderation from "./pages/Moderation";
 import Economy from "./pages/Economy";
 import EconomyCenter from "./pages/EconomyCenter";
@@ -125,7 +126,7 @@ export default function App() {
       case "dashboard": return <Dashboard />;
       case "players": return <Players sub={route.rest} />;
       case "tournaments": return <Tournaments />;
-      case "matchmaking": return <Settings module="matchmaking" />;
+      case "matchmaking": return <Matchmaking />;
       case "moderation": return <Moderation />;
       case "economy": return <Economy />;
       case "economy-center": return <EconomyCenter route={route.rest} />;

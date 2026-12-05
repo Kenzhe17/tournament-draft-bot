@@ -72,7 +72,9 @@ function ValueEditor({ def, value, onSave, saving }:
   );
 }
 
-export default function Settings({ module }: { module: string | null }) {
+export default function Settings({ module, embedded }: {
+  module: string | null; embedded?: boolean;
+}) {
   const [defs, setDefs] = useState<SettingDef[]>([]);
   const [values, setValues] = useState<Record<string, SettingValue>>({});
   const [modules, setModules] = useState<string[]>([]);
@@ -152,8 +154,9 @@ export default function Settings({ module }: { module: string | null }) {
 
   return (
     <>
-      <PageHeader title={module ? (MODULE_LABELS[module] || module) : t("nav.settings")}
-        subtitle="Runtime-настройки модулей бота" />
+      {!embedded && (
+        <PageHeader title={module ? (MODULE_LABELS[module] || module) : t("nav.settings")}
+          subtitle="Runtime-настройки модулей бота" />)}
       <SectionCard>
         <div className="cc-row">
           <Select value={activeModule ?? ""} onChange={v => setActiveModule(v || null)}
