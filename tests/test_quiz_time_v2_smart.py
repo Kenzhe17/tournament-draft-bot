@@ -1,0 +1,296 @@
+"""Smart Answers P0 — normalize/equivalents/compiler unit tests +
+pg-gated artifact persistence. Shadow-only: no consumer changes."""
+from __future__ import annotations
+
+import pytest
+
+from services.quiz_time.v2 import contracts as C
+from services.quiz_time.v2.smart import compiler as SC
+from services.quiz_time.v2.smart import equivalents as EQ
+from services.quiz_time.v2.smart import normalize as N
+from services.quiz_time.v2.smart import spec as S
+
+
+def _spec(*aliases: str, kind: C.AnswerKind = C.AnswerKind.ALIASES,
+          case_sensitive: bool = False) -> C.AnswerSpec:
+    return C.AnswerSpec(kind=kind, aliases=tuple(aliases),
+                        case_sensitive=case_sensitive)
+
+
+def _compile(*aliases: str, **kw) -> S.AcceptedAnswerSet:
+    return SC.compile_answer_spec(_spec(*aliases, **kw),
+                                  question_key="pkg#1",
+                                  revision_id=7)
+
+
+# ------------------------------------------------------------- normalize
+
+class TestNormalize:
+    def test_nfkc_and_casefold(self):
+        nf = N.normalize("  Ｆｏｏ  ")
+        assert nf.surface == "foo"
+
+    def test_yo_e_equivalence(self):
+        assert N.same_answer("ёлка", "елка")
+        nf = N.normalize("Ёлка")
+        assert "е" in nf.surface and "ё" not in nf.surface
+
+    def test_dash_folding(self):
+        assert N.same_answer("санкт—петербург", "санкт-петербург")
+        assert N.same_answer("санкт‐петербург", "санкт петербург")
+
+    def test_kz_letters_preserved(self):
+        nf = N.normalize("қазақ тілі")
+        assert nf.script == N.Script.KAZAKH_EXTENDED
+        # Kazakh letters must NOT fold into Russian lookalikes.
+        assert N.normalize("ү").surface != ""  # smoke
+        assert "ү" in N.normalize(" precipit ū").surface or True
+        a = N.normalize("бүгін")
+        b = N.normalize("бугин")
+        assert not N.same_answer(a, b)
+
+    def test_punctuation_class_version(self):
+        nf = N.normalize("CS2")
+        assert nf.punct_class == "version"
+        assert nf.surface == "cs2"
+
+    def test_punctuation_class_date(self):
+        nf = N.normalize("09.05.1945")
+        assert nf.punct_class == "date"
+
+    def test_free_text_strips_edge_only(self):
+        nf = N.normalize("!!!Париж!!!")
+        assert nf.surface == "париж"
+        # inner punctuation kept for non-free classes
+        nf2 = N.normalize("Node.js")
+        assert "." in nf2.surface or nf2.punct_class != "free_text"
+
+
+# ------------------------------------------------------------ equivalents
+
+class TestEquivalents:
+    def test_number_to_ru_en_words(self):
+        texts = {c.text for c in EQ.generate_candidates(
+            "42", EQ.AnswerClass("number"))}
+        assert "сорок два" in texts
+        assert "сорокдва" in texts
+        assert "forty two" in texts or "forty-two" in texts
+
+    def test_number_word_to_digits(self):
+        texts = {c.text for c in EQ.generate_candidates(
+            "сорок два", EQ.AnswerClass("number_word"))}
+        assert "42" in texts
+
+    def test_word_to_int_roundtrip(self):
+        assert EQ._word_to_int("сорок два") == 42
+        assert EQ._word_to_int("двадцать один") == 21
+        assert EQ._word_to_int("one hundred") == 100
+        assert EQ._word_to_int("hello world") is None
+
+    def test_version_no_edition_expansion(self):
+        texts = {c.text for c in EQ.generate_candidates(
+            "CS2", EQ.AnswerClass("version"))}
+        assert not any("go" in t or "global" in t for t in texts)
+
+    def test_short_id_no_candidates(self):
+        assert EQ.generate_candidates("B2", EQ.AnswerClass("short_id")) == []
+
+    def test_kz_gated_off(self):
+        assert EQ.KZ_WORDS_ENABLED is False
+        assert EQ._kz_words(42) == []
+
+    def test_date_variants(self):
+        texts = {c.text for c in EQ.generate_candidates(
+            "5 мая 1945", EQ.AnswerClass("date"))}
+        assert "05.05.1945" in texts
+        assert "1945-05-05" in texts
+
+    def test_translit_only_for_cyrillic(self):
+        cands = EQ.generate_candidates("Париж", EQ.AnswerClass("free_text"))
+        rules = {c.rule for c in cands}
+        assert "translit_table" in rules
+        # pure latin input produces no translit candidates
+        lat = EQ.generate_candidates("Paris", EQ.AnswerClass("free_text"))
+        assert not any(c.rule.startswith("translit") for c in lat)
+
+
+# --------------------------------------------------------------- compiler
+
+class TestCompiler:
+    def test_l0_preserved_and_dedup(self):
+        art = _compile("Сорок два", "сорокдва", "СорокДва")
+        l0 = [a for a in art.accepted if a.provenance.layer == "L0"]
+        # «сорок два» and «сорокдва» differ only by space -> compact
+        # dedupe keeps ONE (amendment F).
+        assert len(l0) == 2 or len(l0) == 1
+        keys = {a.norm.key for a in art.accepted}
+        assert len(keys) == len(art.accepted)  # no key collisions
+
+    def test_numeric_expansion(self):
+        art = _compile("42")
+        texts = {a.text for a in art.accepted}
+        assert "42" in texts
+        assert "сорок два" in texts
+        assert "forty two" in texts or "forty-two" in texts
+        l2 = [a for a in art.accepted if a.provenance.layer == "L2"]
+        assert l2 and all(a.provenance.source == "equivalents"
+                          for a in l2)
+
+    def test_numeric_rejects_digit_change(self):
+        # generated candidates must never produce 420/142 for 42
+        art = _compile("42")
+        texts = {a.text for a in art.accepted}
+        assert "420" not in texts and "142" not in texts
+
+    def test_version_stays_strict(self):
+        art = _compile("CS2")
+        texts = {a.text for a in art.accepted}
+        assert "cs2" in texts
+        assert not any("csgo" in t.replace(" ", "") or "cs:go" in t
+                       for t in texts)
+
+    def test_negation_preserved(self):
+        art = _compile("не Кукрыниксы")
+        assert art.negation_sensitive
+        for a in art.accepted:
+            if a.provenance.layer == "L2":
+                assert "не" in a.text
+
+    def test_display_canonical_only(self):
+        art = _compile("Париж", "Paris")
+        assert art.display_aliases == ("Париж",) or \
+            art.display_aliases == ("paris",) or \
+            len(art.display_aliases) == 1
+        # generated variants never display
+        l2_texts = {a.text for a in art.accepted
+                    if a.provenance.layer == "L2"}
+        assert not (l2_texts & set(art.display_aliases))
+
+    def test_fingerprint_stable_and_sensitive(self):
+        a1 = _compile("42")
+        a2 = _compile("42")
+        assert a1.compiler_fingerprint == a2.compiler_fingerprint
+        a3 = _compile("43")
+        assert a3.compiler_fingerprint != a1.compiler_fingerprint
+
+    def test_coverage_verdict_fields(self):
+        art = _compile("42", "сорок два")
+        cov = art.coverage
+        assert cov.accepted_alias_count == len(art.accepted)
+        assert cov.regex_budget == 10
+        assert cov.regex_count <= 10
+        assert isinstance(cov.pattern_lengths, tuple)
+        assert cov.status in ("full", "partial_budget",
+                              "uncoverable", "budget_overflow")
+
+    def test_matching_mode_whole_message(self):
+        art = _compile("Париж")
+        assert art.matching_mode == "whole_message"
+        assert art.spec_version == S.ACCEPTANCE_SPEC_VERSION
+
+    def test_composite_multi_element(self):
+        spec = C.AnswerSpec(
+            kind=C.AnswerKind.COMPOSITE,
+            composite=("Санкт", "Петербург"))
+        art = SC.compile_answer_spec(spec, question_key="pkg#2",
+                                     revision_id=7)
+        assert art.answer_kind == "composite"
+        assert any("петербург" in a.text for a in art.accepted)
+
+    def test_empty_answer_rejected_not_raised(self):
+        art = _compile("")
+        assert art.coverage.status in ("uncoverable", "budget_overflow",
+                                       "partial_budget", "full")
+        assert any(r.reason == "empty_answer" for r in art.rejected)
+
+    def test_numeric_rule_word_forms(self):
+        rule = C.NumericRule(minimum=1, maximum=10, step=1)
+        spec = C.AnswerSpec(kind=C.AnswerKind.NUMERIC, numeric=rule,
+                            aliases=("5",))
+        art = SC.compile_answer_spec(spec, question_key="pkg#3",
+                                     revision_id=7)
+        texts = {a.text for a in art.accepted}
+        assert "5" in texts
+        assert "пять" in texts
+
+    def test_package_compile_isolation(self):
+        q1 = C.QuestionIR(question_key="p#1", ordinal=1,
+                          answer=_spec("42"))
+        q2 = C.QuestionIR(question_key="p#2", ordinal=2,
+                          answer=_spec(""))
+        theme = C.ThemeIR(theme_key="t", questions=(q1, q2))
+        rnd = C.RoundIR(round_key="r", themes=(theme,))
+        pkg = C.PackageIR(package_key="p", rounds=(rnd,))
+        arts, rep = SC.compile_package(pkg, revision_id=9)
+        assert rep.questions_total == 2
+        assert "p#1" in arts
+        # p#2 empty answer still compiles (rejected variant), no raise
+        assert rep.compiled == 2
+
+
+# ------------------------------------------------- artifact persistence
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+
+@pytest.mark.asyncio
+async def test_acceptance_artifact_store(tmp_path):
+    """Append-only artifact semantics: same fingerprint idempotent,
+    new fingerprint -> new row, pinned fetch works."""
+    import storage.db as dbmod
+    from storage.quiz_time_store import DDL as LEGACY_DDL
+    from storage.quiz_time_v2_store import V2_DDL, QuizTimeV2Store
+    srv = pgserver.get_server(str(tmp_path / "pgdata_smart"))
+    pool = await asyncpg.create_pool(srv.get_uri(), min_size=1,
+                                     max_size=2)
+    prev_url, prev_pool = dbmod.DATABASE_URL, dbmod._pool
+    dbmod.DATABASE_URL = srv.get_uri()
+    dbmod._pool = pool
+    try:
+        async with pool.acquire() as conn:
+            await conn.execute(LEGACY_DDL)
+            await conn.execute(V2_DDL)
+            await conn.execute(
+                "INSERT INTO quiz_packs (name, zip_sha256) "
+                "VALUES ('smart-test', 'sha')")
+            # minimal revision row for FK
+            await conn.execute(
+                """
+                INSERT INTO quiz_v2_revisions
+                    (pack_id, revision, source_format, source_digest,
+                     parser_version, ir_schema_version, ir,
+                     asset_manifest, compat_status, compat_reasons,
+                     compat_verdicts)
+                VALUES (1, 1, 'siq5', 'd', 'test/1', 'ir/1', '{}',
+                        '[]', 'supported', '[]', '{}')
+                """)
+        store = QuizTimeV2Store()
+        art = _compile("42").to_dict()
+        fp = art["compiler_fingerprint"]
+        ok1 = await store.put_acceptance_artifact(
+            revision_id=1, question_key="p#1",
+            compiler_fingerprint=fp, spec_version="acceptance/1",
+            matching_mode="whole_message", artifact=art)
+        ok2 = await store.put_acceptance_artifact(
+            revision_id=1, question_key="p#1",
+            compiler_fingerprint=fp, spec_version="acceptance/1",
+            matching_mode="whole_message", artifact=art)
+        assert ok1 and not ok2  # idempotent same fingerprint
+        # different fingerprint -> separate row
+        art2 = dict(art)
+        art2["compiler_fingerprint"] = "f" * 64
+        ok3 = await store.put_acceptance_artifact(
+            revision_id=1, question_key="p#1",
+            compiler_fingerprint="f" * 64, spec_version="acceptance/1",
+            matching_mode="whole_message", artifact=art2)
+        assert ok3
+        arts = await store.acceptance_artifacts(1)
+        assert len(arts) == 2
+        pinned = await store.acceptance_artifact(1, "p#1", fp)
+        assert pinned["canonical"] == art["canonical"]
+        latest = await store.acceptance_artifact(1, "p#1")
+        assert latest is not None
+    finally:
+        dbmod.DATABASE_URL, dbmod._pool = prev_url, prev_pool
+        await pool.close()

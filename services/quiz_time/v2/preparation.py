@@ -143,7 +143,46 @@ async def migrate_prepared(
 
     statuses = Counter(
         getattr(e.status, "value", str(e.status)) for e in prep.entries)
+
+    # Smart Answers P0 — SHADOW compile: persisted acceptance
+    # artifacts only. Consumers (AutoMod/engine/admission) unchanged;
+    # any failure is recorded, never fatal (amendment B).
+    smart_shadow: dict[str, Any] = {"compiled": 0}
+    try:
+        from services.quiz_time.v2.smart import compiler as SC
+        artifacts, srep = await asyncio.to_thread(
+            SC.compile_package, pkg, revision_id=int(rev["id"]))
+        inserted = 0
+        for qkey, art in artifacts.items():
+            ok = await v2.put_acceptance_artifact(
+                revision_id=int(rev["id"]), question_key=qkey,
+                compiler_fingerprint=art.compiler_fingerprint,
+                spec_version=art.spec_version,
+                matching_mode=art.matching_mode,
+                artifact=art.to_dict())
+            inserted += int(bool(ok))
+        smart_shadow = {
+            "compiled": srep.compiled,
+            "questions_total": srep.questions_total,
+            "coverage_full": srep.coverage_full,
+            "coverage_uncoverable": srep.coverage_uncoverable,
+            "coverage_budget_overflow": srep.coverage_budget_overflow,
+            "accepted_total": srep.accepted_total,
+            "rejected_total": srep.rejected_total,
+            "widening_candidates": srep.widening_candidates,
+            "playable_legacy": srep.playable_legacy,
+            "elapsed_ms": round(srep.elapsed_ms, 2),
+            "artifacts_inserted": inserted,
+            "issues": [{"question_key": i.question_key, "code": i.code}
+                       for i in srep.issues[:20]],
+        }
+    except Exception as exc:  # noqa: BLE001 — shadow must not fail prep
+        logger.info("qt2 smart shadow compile failed rev=%s: %s",
+                    rev.get("id"), exc)
+        smart_shadow = {"compiled": 0, "error": type(exc).__name__}
+
     return {
+        "smart_shadow": smart_shadow,
         "pack_id": pack_id,
         "pack_name": pack_row.get("name") or "",
         "created": result["created"],

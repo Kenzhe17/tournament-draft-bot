@@ -61,7 +61,7 @@ async def _lock_round(conn, round_id) -> None:
 
 _JSONB_KEYS = frozenset({
     "ir", "asset_manifest", "compat_reasons", "compat_verdicts",
-    "issues", "message_ids", "detail", "result",
+    "issues", "message_ids", "detail", "result", "artifact",
 })
 
 
@@ -322,6 +322,26 @@ CREATE TABLE IF NOT EXISTS quiz_v2_publish_event_msgs (
 CREATE INDEX IF NOT EXISTS quiz_v2_publish_event_msgs_state_idx
     ON quiz_v2_publish_event_msgs (state)
     WHERE state IN ('intent', 'sending', 'unknown');
+
+-- Smart Answers P0 (shadow): immutable compiled acceptance artifacts.
+-- Append-only by (revision_id, question_key, compiler_fingerprint):
+-- a changed compiler produces a NEW fingerprint -> NEW row; the
+-- artifact a historical session pinned is never overwritten
+-- (owner amendment C). ``artifact`` = AcceptedAnswerSet JSON.
+CREATE TABLE IF NOT EXISTS quiz_v2_acceptance_artifacts (
+    id BIGSERIAL PRIMARY KEY,
+    revision_id BIGINT NOT NULL
+        REFERENCES quiz_v2_revisions(id) ON DELETE CASCADE,
+    question_key TEXT NOT NULL,
+    compiler_fingerprint TEXT NOT NULL,
+    spec_version TEXT NOT NULL,
+    matching_mode TEXT NOT NULL DEFAULT 'whole_message',
+    artifact JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (revision_id, question_key, compiler_fingerprint)
+);
+CREATE INDEX IF NOT EXISTS quiz_v2_acceptance_artifacts_rev_idx
+    ON quiz_v2_acceptance_artifacts (revision_id);
 """
 
 
@@ -487,6 +507,83 @@ class QuizTimeV2Store:
                 """,
                 pack_id)
             return _decode_rows(rows)
+
+    # ------------------------------------- acceptance artifacts (P0)
+
+    async def put_acceptance_artifact(
+        self, *, revision_id: int, question_key: str,
+        compiler_fingerprint: str, spec_version: str,
+        matching_mode: str, artifact: dict[str, Any],
+    ) -> bool:
+        """Append-only insert. Same (rev, qkey, fingerprint) -> no-op
+        (idempotent re-prepare); changed compiler -> new fingerprint
+        -> new row, history preserved (amendment C)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            row = await conn.fetchrow(
+                """
+                INSERT INTO quiz_v2_acceptance_artifacts
+                    (revision_id, question_key, compiler_fingerprint,
+                     spec_version, matching_mode, artifact)
+                VALUES ($1,$2,$3,$4,$5,$6)
+                ON CONFLICT (revision_id, question_key,
+                             compiler_fingerprint) DO NOTHING
+                RETURNING id
+                """,
+                revision_id, question_key, compiler_fingerprint,
+                spec_version, matching_mode,
+                json.dumps(artifact, ensure_ascii=False))
+            return row is not None
+
+    async def acceptance_artifacts(
+        self, revision_id: int,
+    ) -> list[dict[str, Any]]:
+        """All artifacts for a revision (all compiler generations)."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            rows = await conn.fetch(
+                """
+                SELECT question_key, compiler_fingerprint, spec_version,
+                       matching_mode, artifact, created_at
+                FROM quiz_v2_acceptance_artifacts
+                WHERE revision_id=$1
+                ORDER BY question_key, compiler_fingerprint
+                """,
+                revision_id)
+            return _decode_rows(rows)
+
+    async def acceptance_artifact(
+        self, revision_id: int, question_key: str,
+        compiler_fingerprint: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Latest artifact for (rev, qkey); optional fingerprint pin."""
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await self._ensure_ddl(conn)
+            if compiler_fingerprint:
+                row = await conn.fetchrow(
+                    """
+                    SELECT artifact FROM quiz_v2_acceptance_artifacts
+                    WHERE revision_id=$1 AND question_key=$2
+                      AND compiler_fingerprint=$3
+                    """,
+                    revision_id, question_key, compiler_fingerprint)
+            else:
+                row = await conn.fetchrow(
+                    """
+                    SELECT artifact FROM quiz_v2_acceptance_artifacts
+                    WHERE revision_id=$1 AND question_key=$2
+                    ORDER BY created_at DESC, id DESC LIMIT 1
+                    """,
+                    revision_id, question_key)
+            if not row:
+                return None
+            art = row["artifact"]
+            if isinstance(art, str):
+                art = json.loads(art)
+            return art
 
     # ------------------------------------------------- prepare jobs
 
