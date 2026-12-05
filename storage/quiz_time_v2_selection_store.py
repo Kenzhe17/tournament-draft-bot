@@ -1535,7 +1535,8 @@ class QuizTimeV2SelectionStore:
         publish-event state is the arbiter, never timeout alone."""
         sid = str(session_id)
         sess = await conn.fetchrow(
-            "SELECT state FROM quiz_sessions WHERE id=$1", sid)
+            "SELECT state, created_at FROM quiz_sessions WHERE id=$1",
+            sid)
         state = str(sess["state"]) if sess else "missing"
         released = 0
         if state in TERMINAL_SESSION_STATES or state == "missing":
@@ -1547,6 +1548,24 @@ class QuizTimeV2SelectionStore:
                 WHERE session_id=$1 AND state='reserved'
                 """,
                 sid, f"reconcile:session_{state}")
+            released = int(res.split()[-1]) if res else 0
+        elif state == "created":
+            # Session row + reservations committed but the engine
+            # never reached 'preparing' — the start was abandoned
+            # (process crash between commit and run). 'reserved'
+            # rows past their lease can never be armed for publish
+            # by a dead owner; fencing makes any later takeover safe
+            # (the stale owner's intent CAS would fail anyway).
+            res = await conn.execute(
+                """
+                UPDATE quiz_v2_question_reservations
+                SET state='released', released_at=now(),
+                    release_reason='reconcile:created_lease_expired',
+                    updated_at=now()
+                WHERE session_id=$1 AND state='reserved'
+                  AND lease_expires_at IS NOT NULL
+                  AND lease_expires_at < now()
+                """, sid)
             released = int(res.split()[-1]) if res else 0
         counts = await conn.fetchrow(
             """

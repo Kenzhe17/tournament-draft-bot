@@ -349,7 +349,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     WHERE r.state IN ('reserved','publishing',
                                       'uncertain')
                       AND (s.id IS NULL OR s.state IN
-                           ('finished','cancelled','failed'))
+                           ('finished','cancelled','failed')
+                           OR (s.state = 'created'
+                               AND r.state = 'reserved'
+                               AND r.lease_expires_at < now()))
                     """)
                 # Durable startup recovery candidates: any session
                 # with publishing/uncertain reservations — resolved

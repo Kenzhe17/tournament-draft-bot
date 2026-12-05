@@ -540,3 +540,27 @@ async def test_confirm_replay_idempotent_single_history(env):
         "SELECT count(*) FROM quiz_v2_question_history"
         " WHERE session_id=$1", sid)
     assert hist == 1
+
+
+@pytest.mark.asyncio
+async def test_reconcile_releases_created_session_expired_lease(env):
+    """Orphaned 'created' session (crash between session+reserve
+    commit and engine start): 'reserved' rows past their lease are
+    released by reconcile; unexpired leases are kept blocked."""
+    sid = str(uuid.uuid4())
+    pack_id, rev_id = await make_pack_rev(env["pool"], GUILD)
+    await make_session_tx(env, sid)
+    await env["sel"].reserve_plan(
+        guild_id=GUILD, session_id=sid, plan_id="p1",
+        items=[item(1, fp=fp(11), pack=pack_id, rev=rev_id),
+               item(2, fp=fp(12), pack=pack_id, rev=rev_id)])
+    await env["pool"].execute(
+        """UPDATE quiz_v2_question_reservations
+           SET lease_expires_at = now() - interval '1 second'
+           WHERE session_id=$1 AND seq=1""", sid)
+    rep = await env["sel"].reconcile_session_reservations(sid)
+    assert rep.released == 1
+    states = await env["pool"].fetch(
+        "SELECT seq, state FROM quiz_v2_question_reservations"
+        " WHERE session_id=$1 ORDER BY seq", sid)
+    assert [r["state"] for r in states] == ["released", "reserved"]
