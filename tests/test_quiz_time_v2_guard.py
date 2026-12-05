@@ -409,7 +409,9 @@ def test_choice_correct_labels_covered():
 
 
 def test_budget_overflow_fails_closed():
-    spec = _aliases_spec(*[f"уникальный ответ вариант {i}" for i in range(12)])
+    # Короткие одиночные aliases покрываемы по одному, но 12 штук
+    # превышают бюджет MAX_REGEX_PATTERNS -> fail closed.
+    spec = _aliases_spec(*[f"вариант{i}" for i in range(12)])
     cov = am.build_answer_coverage(spec)
     assert not cov.playable
     assert any("too_many_patterns" in r.reason for r in cov.rejected)
