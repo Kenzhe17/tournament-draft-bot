@@ -39,7 +39,9 @@ from typing import Any
 
 from services.quiz_time.v2.selection import core as SC
 from storage.quiz_time_v2_selection_store import (
+    RESV_PUBLISHING,
     QuizTimeV2SelectionStore,
+    ReservationConflict,
     ReservationItem,
     ReservationReceipt,
 )
@@ -128,11 +130,31 @@ class SelectionRuntime:
                      publish_ref: str) -> None:
         """CAS reserved->publishing + pin publish_ref (= durable
         publish_events idempotency_key). Called BEFORE Discord send,
-        after the durable publish intent committed."""
-        await self.store.record_publish_intent(
-            reservation_id=None, session_id=self.session_id,
-            seq=int(item.seq), fencing_token=self.fencing_token,
-            publish_ref=publish_ref)
+        after the durable publish intent committed.
+
+        Idempotent replay is permitted ONLY when the reservation is
+        already ``publishing`` pinned to THIS ``publish_ref``
+        (crash between intent-commit and send). ``released`` /
+        ``uncertain`` / conflicting publish identities raise — the
+        caller must never reach Discord send."""
+        try:
+            await self.store.record_publish_intent(
+                reservation_id=None, session_id=self.session_id,
+                seq=int(item.seq), fencing_token=self.fencing_token,
+                publish_ref=publish_ref)
+        except ReservationConflict as exc:
+            if not str(exc).startswith("intent_requires_reserved:"):
+                raise
+            row = await self.store.reservation_for_update_check(
+                session_id=self.session_id, seq=int(item.seq))
+            if (row is None
+                    or str(row.get("state") or "") != RESV_PUBLISHING
+                    or str(row.get("publish_ref") or "")
+                    != str(publish_ref)):
+                raise
+            logger.info(
+                "qt2 selection intent replay session=%s seq=%s",
+                self.session_id, item.seq)
 
     async def confirm(self, item: ReservationItem, *,
                       publish_ref: str,
@@ -153,11 +175,94 @@ class SelectionRuntime:
 
     # ------------------------------------------------ session end
 
+    async def recover(self) -> dict[str, int]:
+        """Durable automatic recovery: resolve this session's
+        ``publishing``/``uncertain`` reservations from actual
+        ``quiz_v2_publish_events`` journal evidence via
+        ``resolve_uncertain`` (which re-verifies event identity,
+        visibility and fencing itself — fail-closed on mismatch).
+
+        Outcome mapping from durable event state:
+        - visible exposure (published/partial event or any published
+          msg, incl. late receipts) and nothing in-flight →
+          ``published``;
+        - terminal unsent (cancelled, or failed with no exposure)
+          → ``never_published`` → released;
+        - anything else (intent/sending/unknown msgs) stays blocked.
+        """
+        from storage.quiz_time_v2_store import QuizTimeV2Store
+        out = {"published": 0, "released": 0, "skipped": 0,
+               "errors": 0}
+        v2 = QuizTimeV2Store()
+        for seq in sorted(self.items_by_seq):
+            try:
+                row = await self.store.reservation_for_update_check(
+                    session_id=self.session_id, seq=seq)
+            except Exception:  # noqa: BLE001 — recovery is
+                # best-effort per row; failures stay blocked.
+                out["errors"] += 1
+                continue
+            if row is None:
+                continue
+            state = str(row.get("state") or "")
+            if state not in ("publishing", "uncertain"):
+                continue
+            ikey = str(row.get("publish_ref") or "")
+            if not ikey:
+                out["skipped"] += 1
+                continue
+            try:
+                ev = await v2.publish_event(ikey)
+            except Exception:  # noqa: BLE001 — recovery is
+                # best-effort per row; failures stay blocked.
+                out["errors"] += 1
+                continue
+            if ev is None:
+                out["skipped"] += 1
+                continue
+            msgs = ev.get("messages") or []
+            est = str(ev.get("state") or "")
+            visible = est in ("published", "partial") or any(
+                str(m.get("state")) == "published" for m in msgs)
+            inflight = est in ("intent", "sending") or any(
+                str(m.get("state")) in ("intent", "sending",
+                                        "unknown")
+                for m in msgs)
+            try:
+                if visible and not inflight:
+                    await self.store.resolve_uncertain(
+                        reservation_id=int(row["id"]),
+                        fencing_token=self.fencing_token,
+                        outcome="published",
+                        evidence={"idempotency_key": ikey})
+                    out["published"] += 1
+                elif not visible and est in ("cancelled", "failed"):
+                    await self.store.resolve_uncertain(
+                        reservation_id=int(row["id"]),
+                        fencing_token=self.fencing_token,
+                        outcome="never_published",
+                        evidence={"idempotency_key": ikey})
+                    out["released"] += 1
+                else:
+                    out["skipped"] += 1
+            except Exception:
+                # lookup failure leaves reservation blocked.
+                out["errors"] += 1
+                logger.exception(
+                    "qt2 selection recover resolve failed "
+                    "session=%s seq=%s", self.session_id, seq)
+        return out
+
     async def finalize(self, *, reason: str = "session_end"
                        ) -> dict[str, Any]:
-        """Release still-'reserved' rows + reconcile report.
-        publishing/uncertain stay blocked for evidence resolution."""
+        """Evidence-recover publishing/uncertain, release still-
+        'reserved' rows + reconcile report."""
         out: dict[str, Any] = {}
+        try:
+            out["recovered"] = await self.recover()
+        except Exception:
+            logger.exception("qt2 selection recover failed "
+                             "session=%s", self.session_id)
         try:
             out["released"] = await self.store.release_plan(
                 session_id=self.session_id,

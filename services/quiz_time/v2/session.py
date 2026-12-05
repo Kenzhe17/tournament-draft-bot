@@ -1887,6 +1887,10 @@ class V2SessionEngine:
         sel_item = None
         if self.selection is not None and phase_kind == "question":
             sel_item = self.selection.reservation_for_seq(qp.seq)
+            if sel_item is None:
+                # Selection enabled but this question has no
+                # reservation — fail closed BEFORE any Discord send.
+                raise c.PublishFailed("selection_item_missing")
         if not should_send:
             existing = self._receipt_from_event(event, qp, phase_kind,
                                                 step_index)

@@ -592,27 +592,22 @@ class QuizTimeV2Host:
                 ordered.append(q)
                 sel_pins[it.question_key] = (
                     int(it.pack_id), int(it.revision_id))
-            receipt = await sel_store.reserve_plan(
-                guild_id=int(sel_ctx["guild_id"]),
-                session_id=sel_ctx["session_id"],
-                plan_id=result.plan.plan_id,
-                items=res_items,
-                lease_owner=f"qt2sel:{sel_ctx['session_id']}",
-                lease_ttl_seconds=int(sel_cfg.lease_ttl_seconds),
-                history_days=int(sel_cfg.history_days),
-                allow_history_override=
-                bool(sel_cfg.allow_history_override))
-            sel_runtime = _SF.SelectionRuntime(
-                session_id=str(sel_ctx["session_id"]),
-                guild_id=int(sel_ctx["guild_id"]),
-                plan_id=result.plan.plan_id,
-                fencing_token=int(receipt.fencing_token),
-                receipt=receipt,
-                items_by_seq={int(i.seq): i for i in res_items},
-                store=sel_store,
-                history_days=int(sel_cfg.history_days),
-                allow_history_override=
-                bool(sel_cfg.allow_history_override))
+            # Deferred reservation: ``start()`` composes
+            # create_session + reserve_plan_tx in ONE transaction —
+            # no reservation can exist without its session row and
+            # vice versa (P0 transactional integrity).
+            sel_ctx["out"]["pending_reserve"] = {
+                "store": sel_store,
+                "plan_id": result.plan.plan_id,
+                "items": res_items,
+                "lease_owner": f"qt2sel:{sel_ctx['session_id']}",
+                "lease_ttl_seconds":
+                    int(sel_cfg.lease_ttl_seconds),
+                "history_days": int(sel_cfg.history_days),
+                "allow_history_override":
+                    bool(sel_cfg.allow_history_override),
+            }
+            sel_runtime = None
             # Frozen SessionPlan: selection order IS plan order;
             # count already applied by policy (shortage honest).
             all_questions = ordered
@@ -762,11 +757,57 @@ class QuizTimeV2Host:
             "prize_shares": [0.5, 0.3, 0.2],
             "revision_pins": {str(k): v for k, v in pins.items()},
         }
-        await store.create_session(
-            session_id=session_id, guild_id=guild_id,
-            channel_id=channel_id, owner_id=owner_id,
-            config=config, pack_ids=pack_ids, topic_filter=topics,
-            question_count=len(usable), prize_pool=max(0, prize))
+        sel_runtime = None
+        sel_pending = ((sel_ctx or {}).get("out", {})
+                       .get("pending_reserve"))
+        if sel_pending is not None:
+            # P0: session row + frozen reservations commit in ONE
+            # transaction — a failed reserve rolls back the session
+            # and vice versa; no orphan reservations, no session
+            # without its plan.
+            from storage.db import get_pool
+            sel_store_tx = sel_pending["store"]
+            pool = await get_pool()
+            async with pool.acquire() as conn, conn.transaction():
+                await store.create_session_tx(
+                    conn, session_id=session_id, guild_id=guild_id,
+                    channel_id=channel_id, owner_id=owner_id,
+                    config=config, pack_ids=pack_ids,
+                    topic_filter=topics,
+                    question_count=len(usable),
+                    prize_pool=max(0, prize))
+                receipt = await sel_store_tx.reserve_plan_tx(
+                    conn, guild_id=int(sel_ctx["guild_id"]),
+                    session_id=sel_ctx["session_id"],
+                    plan_id=sel_pending["plan_id"],
+                    items=sel_pending["items"],
+                    lease_owner=sel_pending["lease_owner"],
+                    lease_ttl_seconds=
+                    sel_pending["lease_ttl_seconds"],
+                    history_days=sel_pending["history_days"],
+                    allow_history_override=
+                    sel_pending["allow_history_override"])
+            sel_runtime = _SF.SelectionRuntime(
+                session_id=str(sel_ctx["session_id"]),
+                guild_id=int(sel_ctx["guild_id"]),
+                plan_id=sel_pending["plan_id"],
+                fencing_token=int(receipt.fencing_token),
+                receipt=receipt,
+                items_by_seq={int(i.seq): i
+                              for i in sel_pending["items"]},
+                store=sel_store_tx,
+                history_days=sel_pending["history_days"],
+                allow_history_override=
+                sel_pending["allow_history_override"])
+            sel_ctx["out"]["selection"] = sel_runtime
+        else:
+            await store.create_session(
+                session_id=session_id, guild_id=guild_id,
+                channel_id=channel_id, owner_id=owner_id,
+                config=config, pack_ids=pack_ids,
+                topic_filter=topics,
+                question_count=len(usable),
+                prize_pool=max(0, prize))
 
         # Media: AssetResolver по stored entries (native attachments;
         # MP4-композиции — best-effort, если PreparedPackage доступен).

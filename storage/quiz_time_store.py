@@ -541,6 +541,31 @@ class QuizTimeStore:
 
     # ------------------------------------------------ sessions/rounds
 
+    async def create_session_tx(self, conn: Any, *, session_id: str,
+                                guild_id: int, channel_id: int,
+                                owner_id: int, config: dict[str, Any],
+                                pack_ids: list[int],
+                                topic_filter: list[str],
+                                question_count: int,
+                                prize_pool: int) -> None:
+        """Session insert INSIDE caller's transaction — composes
+        atomically with selection ``reserve_plan_tx`` (Agent 09):
+        session row + frozen reservations commit or roll back
+        together, eliminating the reserve/session race."""
+        await conn.execute(
+            """
+            INSERT INTO quiz_sessions
+                (id, guild_id, channel_id, owner_id, state, config,
+                 pack_ids, topic_filter, question_count, prize_pool,
+                 started_at)
+            VALUES ($1,$2,$3,$4,'created',$5,$6,$7,$8,$9,now())
+            """,
+            session_id, guild_id, channel_id, owner_id,
+            json.dumps(config, ensure_ascii=False),
+            json.dumps(pack_ids), json.dumps(topic_filter),
+            question_count, prize_pool,
+        )
+
     async def create_session(self, *, session_id: str, guild_id: int,
                              channel_id: int, owner_id: int,
                              config: dict[str, Any], pack_ids: list[int],
@@ -549,19 +574,12 @@ class QuizTimeStore:
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            await conn.execute(
-                """
-                INSERT INTO quiz_sessions
-                    (id, guild_id, channel_id, owner_id, state, config,
-                     pack_ids, topic_filter, question_count, prize_pool,
-                     started_at)
-                VALUES ($1,$2,$3,$4,'created',$5,$6,$7,$8,$9,now())
-                """,
-                session_id, guild_id, channel_id, owner_id,
-                json.dumps(config, ensure_ascii=False),
-                json.dumps(pack_ids), json.dumps(topic_filter),
-                question_count, prize_pool,
-            )
+            await self.create_session_tx(
+                conn, session_id=session_id, guild_id=guild_id,
+                channel_id=channel_id, owner_id=owner_id,
+                config=config, pack_ids=pack_ids,
+                topic_filter=topic_filter,
+                question_count=question_count, prize_pool=prize_pool)
 
     async def get_session(self, session_id: str) -> dict[str, Any] | None:
         pool = await get_pool()
