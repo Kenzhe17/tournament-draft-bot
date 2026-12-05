@@ -1,9 +1,14 @@
 """Social Experience 5.0 — админ-команды постоянных панелей.
 
-SESSION 21 §12: #мой-мир (world_panel), #магазин (shop_panel),
-#роли (role_panel). Публикация — ТОЛЬКО через
-services/social_panels.sync_panel → PanelPublisher
-(ui_bindings CAS, kind per panel). Команда admin-уровня.
+SESSION 21 (финальная спецификация): #профиль ×3
+(profile/economy/social), #магазин ×2 (shop/collection),
+#роли (role self-assign). Info Hub и Squad Hub — отдельные
+протоколы (info_panel / squad_hub), здесь не дублируются.
+
+Публикация — ТОЛЬКО через services/social_panels.sync_panel →
+PanelPublisher (ui_bindings CAS, kind per panel). Устаревший
+world_panel не публикуется; ``retire`` снимает его binding
+запись (live-удаление сообщения — за владельцем).
 """
 
 from __future__ import annotations
@@ -19,6 +24,16 @@ from utils.permissions import is_admin
 
 logger = logging.getLogger(__name__)
 
+_PANEL_CHOICES = [
+    app_commands.Choice(name="profile (#профиль)", value="profile"),
+    app_commands.Choice(name="economy (#профиль)", value="economy"),
+    app_commands.Choice(name="social (#профиль)", value="social"),
+    app_commands.Choice(name="shop (#магазин)", value="shop"),
+    app_commands.Choice(name="collection (#магазин)", value="collection"),
+    app_commands.Choice(name="role (#роли)", value="role"),
+    app_commands.Choice(name="all", value="all"),
+]
+
 
 class SocialPanelsCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
@@ -27,32 +42,34 @@ class SocialPanelsCog(commands.Cog):
     async def cog_load(self) -> None:
         bind_commands(admin_group, self, ["socialpanels"])
         try:
-            from services.social_panels import PERSISTENT_VIEWS
+            from services.social_panels import (
+                DYNAMIC_ITEMS, PERSISTENT_VIEWS)
             for view_cls in PERSISTENT_VIEWS:
                 self.bot.add_view(view_cls())
+            self.bot.add_dynamic_items(*DYNAMIC_ITEMS)
         except Exception as exc:  # noqa: BLE001
             logger.warning("social panels view register: %s", exc)
 
     @admin_group.command(
         name="socialpanels",
-        description="Панели #мой-мир/#магазин/#роли: publish|update|status",
+        description="Панели #профиль/#магазин/#роли: "
+                    "publish|update|status|retire",
     )
     @app_commands.describe(
         action="publish — создать/привязать, update — обновить "
-               "существующую, status — состояние bindings",
-        panel="world|shop|role|all (по умолчанию all)",
+               "существующую, status — состояние bindings, "
+               "retire — снять привязку устаревшей панели",
+        panel="profile|economy|social|shop|collection|role|all",
     )
     @app_commands.choices(
         action=[
             app_commands.Choice(name="publish", value="publish"),
             app_commands.Choice(name="update", value="update"),
             app_commands.Choice(name="status", value="status"),
+            app_commands.Choice(name="retire", value="retire"),
         ],
-        panel=[
-            app_commands.Choice(name="world (#мой-мир)", value="world"),
-            app_commands.Choice(name="shop (#магазин)", value="shop"),
-            app_commands.Choice(name="role (#роли)", value="role"),
-            app_commands.Choice(name="all", value="all"),
+        panel=_PANEL_CHOICES + [
+            app_commands.Choice(name="world (legacy)", value="world"),
         ],
     )
     @is_admin()
@@ -79,8 +96,34 @@ class SocialPanelsCog(commands.Cog):
                         f"{binding.get('message_id')}")
                 else:
                     lines.append(f"**{spec.key}** ({spec.kind}): —")
+            for spec in sp.legacy_specs():
+                pub = sp._publisher(spec)
+                binding = await pub.published_binding(
+                    int(interaction.guild_id))
+                mark = "LEGACY" if binding else "legacy"
+                lines.append(
+                    f"**{spec.key}** ({spec.kind}) [{mark}]: "
+                    + (f"#{binding.get('channel_id')}/"
+                       f"{binding.get('message_id')}"
+                       if binding else "—"))
             await interaction.followup.send(
                 "\n".join(lines) or "Нет панелей.", ephemeral=True)
+            return
+
+        if action == "retire":
+            keys = ([panel] if panel != "all"
+                    else [s.key for s in sp.legacy_specs()])
+            results = []
+            for k in keys:
+                try:
+                    results.append(await sp.retire_legacy_binding(
+                        int(interaction.guild_id), k))
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("socialpanels retire %s failed: %s",
+                                   k, exc)
+                    results.append(f"legacy[{k}]: ошибка — {exc}")
+            await interaction.followup.send(
+                "\n".join(results) or "Нечего снимать.", ephemeral=True)
             return
 
         keys = ([panel] if panel != "all"

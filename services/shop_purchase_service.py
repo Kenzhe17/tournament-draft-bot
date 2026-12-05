@@ -661,30 +661,38 @@ async def _refund_op(
 
 async def _pending_case_op(
     guild_id: int, user_id: int, case_id: str
-) -> str | None:
-    """op_id незавершённой операции открытия этого кейса.
+) -> tuple[str, str | None, str | None]:
+    """Tri-state проверка незавершённой операции открытия кейса.
 
-    PENDING_STATUSES (reserved/charged/unknown) — открытие ещё
-    не разрешено финально; повторное открытие заблокировано,
-    чтобы не было двойного списания. None — операции нет или
-    store недоступен (тогда обычный поток продолжится —
-    charge сам сериализует через durable op)."""
+    Возвращает (state, op_id, op_status):
+    - ``("none", None, None)`` — незавершённых операций нет;
+    - ``("unresolved", op_id, status)`` — есть pending ИЛИ review
+      операция (review ≠ pending: владение/награда не доказаны,
+      автоматическое завершение не гарантировано);
+    - ``("unavailable", None, None)`` — authoritative lookup
+      недоступен (PG сконфигурирован, но запрос упал).
+
+    ``unavailable`` ОБЯЗАН блокировать новую оплату: отсутствие
+    доказательства «нет конфликта» ≠ отсутствие конфликта.
+    JSON-fallback не используется как authority при настроенном
+    PG — ``pending_for`` сам решает по ``_use_db``."""
     try:
-        ops = await purchase_ops_store.pending(
-            include_review=True, guild_id=int(guild_id))
+        op = await purchase_ops_store.pending_for(
+            int(guild_id), int(user_id), "case", str(case_id),
+            include_review=True,
+        )
     except Exception:
-        logger.debug("pending case op check failed", exc_info=True)
-        return None
-    for op in ops:
-        if str(op.get("kind") or "") != "case":
-            continue
-        if int(op.get("user_id") or 0) != int(user_id):
-            continue
-        payload = op.get("payload") or {}
-        op_case = str(payload.get("case_id") or op.get("item_id") or "")
-        if op_case == str(case_id):
-            return str(op.get("op_id") or "") or None
-    return None
+        logger.warning(
+            "pending case op lookup unavailable guild=%s user=%s "
+            "case=%s", guild_id, user_id, case_id, exc_info=True)
+        return "unavailable", None, None
+    if op is None:
+        return "none", None, None
+    return (
+        "unresolved",
+        str(op.get("op_id") or "") or None,
+        str(op.get("status") or "") or None,
+    )
 
 
 async def open_case_safe(
@@ -702,16 +710,32 @@ async def open_case_safe(
             return {"type": "error", "value": "Кейс не найден"}
         # Cases 2.0: незавершённая операция открытия того же кейса
         # блокирует повторное открытие — иначе второй durable-op
-        # списал бы монеты повторно.
-        existing_op = await _pending_case_op(guild_id, user_id, case_id)
-        if existing_op:
+        # списал бы монеты повторно. Недоступный lookup блокирует
+        # оплату (fail closed): «не знаем» ≠ «конфликта нет».
+        pstate, pop_id, pop_status = await _pending_case_op(
+            guild_id, user_id, case_id)
+        if pstate == "unavailable":
+            return {
+                "type": "error",
+                "value": (
+                    "Не удалось проверить статус операций — "
+                    "попробуйте позже."
+                ),
+            }
+        if pstate == "unresolved":
+            review = pop_status == "review"
             return {
                 "type": "pending",
                 "value": (
+                    "Операция этого кейса на ручной проверке — "
+                    "автоматическое завершение не гарантировано."
+                    if review else
                     "Открытие этого кейса уже выполняется — "
                     "дождитесь завершения операции."
                 ),
-                "op_id": existing_op,
+                "op_id": pop_id,
+                "op_status": pop_status,
+                "review": review,
             }
         rep_price = rep_price_for_amount(case.price)
         op_id, charge = await _begin_op(

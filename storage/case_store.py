@@ -325,7 +325,15 @@ class CaseStore:
                         # recovery доведёт по case_reward); иное —
                         # запись доказанно не выполнена → ошибка
                         # кейса → безопасный refund.
-                        await _persist_reward({"kind": "item", "item_id": item.id})
+                        # Исторические name/rarity — в дескрипторе:
+                        # история показывает факт на момент выдачи,
+                        # а не текущий каталог.
+                        await _persist_reward({
+                            "kind": "item", "item_id": item.id,
+                            "name": item.name,
+                            "rarity": str(
+                                getattr(item.rarity, "value", "")
+                                or "")})
                         from models.shop_item import PlayerCosmetic
                         from storage.shop_store import (
                             WRITE_COMMITTED, WRITE_UNKNOWN,
@@ -432,163 +440,289 @@ class CaseStore:
         except Exception as exc:  # noqa: BLE001
             logger.warning("case_openings history write failed: %s", exc)
 
-    async def _history_candidates_pg(
-        self, guild_id: int, user_id: int,
-    ) -> list[dict[str, Any]]:
-        """Merged durable evidence открытий кейсов.
+    # ------------------------------------------------------------------
+    # Cases 2.0 — authoritative durable history (SESSION 21 P0.6)
+    # ------------------------------------------------------------------
+    #
+    # Confirmed opening = ТОЛЬКО при одновременном выполнении:
+    #   guild_id/user_id совпадают (SQL),
+    #   kind='case', status='done' (авторитетный shop_operations),
+    #   payload.case_id отсутствует ИЛИ совпадает с item_id
+    #     (противоречивая identity → reject),
+    #   payload.case_reward — валидный дескриптор:
+    #     kind='coins'   → amount — положительное целое;
+    #     kind='item'    → item_id — непустая строка;
+    #     kind='nothing' → подтверждённый zero-reward исход.
+    #   kind вне списка / битые поля → reject (НЕ «nothing»).
+    #
+    # Доказательство награды — закоммиченный case_reward в payload
+    # (пишется ДО выдачи). status='done' без валидного case_reward
+    # не считается открытием: set_status_verified подтверждает
+    # статус, а не каждый payload-филд.
+    #
+    # Journal (case_openings) — presentation-слой: строка с op_ref
+    # подтверждается ТОЛЬКО если op проходит все проверки выше, и
+    # отображаемые поля берутся из OP evidence, а не из журнала
+    # (журнал не может противоречить авторитетной операции).
+    # Строки без op_ref и неверифицированные — unverified bucket:
+    # не показываются и не считаются confirmed openings.
+    #
+    # Историческая цена — op.price (фактически списанная), НЕ
+    # текущая цена каталога. Rarity/item identity — из
+    # case_reward дескриптора (name/rarity сохраняются при записи
+    # для item-наград); отсутствующие исторические данные не
+    # выдумываются — показывается item_id и rarity ''.
 
-        Два авторитетных источника:
-        1. ``case_openings`` — журнал подтверждённых live-открытий.
-        2. ``shop_operations`` — durable-операции kind='case' в
-           статусе 'done' с закоммиченным ``case_reward`` в payload.
-           Включает recovery-завершённые открытия, для которых
-           live-path журнал так и не был записан.
+    _REWARD_VALID_SQL = """
+        AND (
+            (o.payload->'case_reward'->>'kind' = 'coins'
+             AND CASE
+                 WHEN (o.payload->'case_reward'->>'amount')
+                      ~ '^[0-9]+$'
+                 THEN (o.payload->'case_reward'->>'amount')::bigint
+                 ELSE 0 END > 0)
+            OR (o.payload->'case_reward'->>'kind' = 'item'
+                AND COALESCE(
+                    o.payload->'case_reward'->>'item_id', '') <> '')
+            OR (o.payload->'case_reward'->>'kind' = 'nothing')
+        )
+        AND (o.payload->>'case_id' IS NULL
+             OR o.payload->>'case_id' = o.item_id)
+    """
 
-        Дедупликация по identity операции (op_ref/op_id): журнальная
-        запись с тем же op_id вытесняет op-derived строку. Операции
-        refunded/failed/pending/review не проходят фильтр status='done'
-        и никогда не попадают в историю. Наличие ``case_reward`` в
-        payload — обязательное доказательство закоммиченной награды:
-        совпадение статуса само по себе payload не подтверждает.
-        """
-        try:
-            from storage import db as _db
-            from storage.db import get_pool
+    _HISTORY_SQL = """
+        WITH ops AS (
+            SELECT o.op_id, o.item_id, o.price, o.payload,
+                   o.updated_at,
+                   o.payload->'case_reward' AS reward
+            FROM shop_operations o
+            WHERE o.guild_id=$1 AND o.user_id=$2
+              AND o.kind='case' AND o.status='done'
+              AND o.payload ? 'case_reward'
+        """ + _REWARD_VALID_SQL + """
+            ORDER BY o.updated_at DESC
+            LIMIT 500
+        ),
+        jrnl AS (
+            SELECT j.id, j.op_ref, j.case_id AS j_case_id,
+                   j.case_name AS j_case_name, j.price AS j_price,
+                   j.rarity AS j_rarity, j.item_id AS j_item_id,
+                   j.opened_at AS j_opened_at,
+                   o.op_id AS v_op_id, o.item_id AS v_case_id,
+                   o.price AS v_price, o.reward AS v_reward,
+                   o.updated_at AS v_done_at
+            FROM case_openings j
+            JOIN ops o ON o.op_id = j.op_ref
+            WHERE j.guild_id=$1 AND j.user_id=$2 AND j.op_ref <> ''
+            ORDER BY j.opened_at DESC, j.id DESC
+            LIMIT 500
+        ),
+        dedup_jrnl AS (
+            SELECT DISTINCT ON (op_ref) *
+            FROM jrnl
+            ORDER BY op_ref, j_opened_at ASC, id ASC
+        ),
+        rows AS (
+            SELECT 'op' AS src, o.op_id AS ref,
+                   o.item_id AS case_id, o.price,
+                   o.reward, o.updated_at AS opened_at,
+                   NULL::text AS j_case_name, NULL::int AS j_price,
+                   NULL::text AS j_rarity, NULL::text AS j_item_id
+            FROM ops o
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dedup_jrnl d WHERE d.op_ref = o.op_id)
+            UNION ALL
+            SELECT 'jrnl', d.op_ref,
+                   COALESCE(NULLIF(d.j_case_id, ''), d.v_case_id),
+                   COALESCE(d.v_price, d.j_price),
+                   d.v_reward, d.j_opened_at,
+                   d.j_case_name, d.j_price, d.j_rarity, d.j_item_id
+            FROM dedup_jrnl d
+        )
+        SELECT * FROM rows ORDER BY opened_at DESC
+        LIMIT $3 OFFSET $4
+    """
 
-            if not _db.DATABASE_URL:
-                return []
-            pool = await get_pool()
-            async with pool.acquire() as conn:
-                await conn.execute(self._PG_DDL)
-                has_ops = await conn.fetchval(
-                    "SELECT to_regclass('shop_operations') IS NOT NULL"
-                )
-                journal = await conn.fetch(
-                    """
-                    SELECT case_id, case_name, price, result_type,
-                           result_value, rarity, item_id, op_ref,
-                           opened_at
-                    FROM case_openings
-                    WHERE guild_id=$1 AND user_id=$2
-                    ORDER BY opened_at DESC, id DESC
-                    """,
-                    int(guild_id), int(user_id),
-                )
-                rows = [dict(r) for r in journal]
-                if has_ops:
-                    # Журнальная строка с op_ref показывается только
-                    # при авторитетном подтверждении: op в 'done' И
-                    # закоммиченный case_reward в payload. Строки без
-                    # op_ref — legacy, верифицировать нечем.
-                    unverified = {
-                        r["op_ref"] for r in await conn.fetch(
-                            """
-                            SELECT DISTINCT op_ref FROM case_openings
-                            WHERE guild_id=$1 AND user_id=$2
-                              AND op_ref <> ''
-                              AND NOT EXISTS (
-                                  SELECT 1 FROM shop_operations o
-                                  WHERE o.op_id = case_openings.op_ref
-                                    AND o.status = 'done'
-                                    AND o.payload ? 'case_reward')
-                            """,
-                            int(guild_id), int(user_id),
-                        )
-                    }
-                    rows = [
-                        r for r in rows
-                        if not r.get("op_ref") or r["op_ref"] not in unverified
-                    ]
-                    ops = await conn.fetch(
-                        """
-                        SELECT op_id, item_id, price, payload,
-                               updated_at
-                        FROM shop_operations
-                        WHERE guild_id=$1 AND user_id=$2
-                          AND kind='case'
-                          AND status='done'
-                          AND payload ? 'case_reward'
-                          AND op_id NOT IN (
-                              SELECT op_ref FROM case_openings
-                              WHERE guild_id=$1 AND user_id=$2
-                                AND op_ref <> '')
-                        ORDER BY updated_at DESC
-                        """,
-                        int(guild_id), int(user_id),
-                    )
-                    for r in ops:
-                        rows.append(
-                            self._op_history_row(r)
-                        )
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("case_openings read failed: %s", exc)
-            return []
-        # Стабильная сортировка по времени открытия (DESC).
-        rows.sort(key=lambda r: str(r.get("opened_at") or ""),
-                  reverse=True)
-        return rows
+    _HISTORY_COUNT_SQL = """
+        WITH ops AS (
+            SELECT o.op_id, o.item_id, o.price, o.payload,
+                   o.updated_at
+            FROM shop_operations o
+            WHERE o.guild_id=$1 AND o.user_id=$2
+              AND o.kind='case' AND o.status='done'
+              AND o.payload ? 'case_reward'
+        """ + _REWARD_VALID_SQL + """
+        ),
+        jrnl AS (
+            SELECT j.op_ref, j.opened_at, j.id,
+                   o.op_id AS v_op_id
+            FROM case_openings j
+            JOIN ops o ON o.op_id = j.op_ref
+            WHERE j.guild_id=$1 AND j.user_id=$2 AND j.op_ref <> ''
+        ),
+        dedup_jrnl AS (
+            SELECT DISTINCT ON (op_ref) op_ref
+            FROM jrnl
+            ORDER BY op_ref, opened_at ASC, id ASC
+        ),
+        rows AS (
+            SELECT o.op_id AS ref FROM ops o
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dedup_jrnl d WHERE d.op_ref = o.op_id)
+            UNION ALL
+            SELECT d.op_ref FROM dedup_jrnl d
+        )
+        SELECT COUNT(*) FROM rows
+    """
 
-    def _op_history_row(self, op_row) -> dict[str, Any]:
-        """Строка истории из подтверждённой done-операции.
+    _UNVERIFIED_COUNT_SQL = """
+        SELECT COUNT(*) FROM case_openings j
+        WHERE j.guild_id=$1 AND j.user_id=$2
+          AND (j.op_ref = '' OR NOT EXISTS (
+              SELECT 1 FROM shop_operations o
+              WHERE o.op_id = j.op_ref
+                AND o.guild_id = j.guild_id
+                AND o.user_id = j.user_id
+                AND o.kind = 'case' AND o.status = 'done'
+                AND o.payload ? 'case_reward'
+        """ + _REWARD_VALID_SQL.replace("o.payload", "o.payload") + """))
+    """
 
-        Награда берётся ТОЛЬКО из payload.case_reward — durable
-        evidence, записанный до выдачи. status='done' без
-        case_reward сюда не доходит (SQL-фильтр)."""
-        payload = op_row["payload"]
-        if isinstance(payload, str):
+    async def _history_page_pg(
+        self, guild_id: int, user_id: int, *,
+        limit: int, offset: int,
+    ) -> tuple[list[dict[str, Any]], int, int]:
+        """(confirmed rows page, total confirmed, unverified count).
+
+        Ошибки БД пробрасываются — «история недоступна» ≠
+        «история пуста» (вызывающий показывает unavailable)."""
+        from storage import db as _db
+        from storage.db import get_pool
+
+        if not _db.DATABASE_URL:
+            return [], 0, 0
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(self._PG_DDL)
+            has_ops = await conn.fetchval(
+                "SELECT to_regclass('shop_operations') IS NOT NULL"
+            )
+            if not has_ops:
+                # Нет authoritative op-store — confirmed истории
+                # не существует; journal-строки все unverified.
+                unverified = int(await conn.fetchval(
+                    "SELECT COUNT(*) FROM case_openings "
+                    "WHERE guild_id=$1 AND user_id=$2",
+                    int(guild_id), int(user_id)) or 0)
+                return [], 0, unverified
+            rows = await conn.fetch(
+                self._HISTORY_SQL,
+                int(guild_id), int(user_id),
+                int(limit), int(offset),
+            )
+            total = int(await conn.fetchval(
+                self._HISTORY_COUNT_SQL,
+                int(guild_id), int(user_id)) or 0)
+            unverified = int(await conn.fetchval(
+                self._UNVERIFIED_COUNT_SQL,
+                int(guild_id), int(user_id)) or 0)
+        out = [self._history_row(dict(r)) for r in rows]
+        return out, total, unverified
+
+    def _history_row(self, r: dict[str, Any]) -> dict[str, Any]:
+        """Нормализовать SQL-строку → view-словарь.
+
+        Отображаемые поля — ТОЛЬКО из authoritative op evidence
+        (reward/price/case_id); journal-поля используются лишь
+        как historical name fallback и opened_at."""
+        reward = r.get("reward")
+        if isinstance(reward, str):
             try:
-                payload = json.loads(payload)
+                reward = json.loads(reward)
             except json.JSONDecodeError:
-                payload = {}
-        payload = payload or {}
-        reward = payload.get("case_reward") or {}
+                reward = {}
+        reward = reward if isinstance(reward, dict) else {}
         kind = str(reward.get("kind") or "")
-        case_id = str(payload.get("case_id") or op_row["item_id"] or "")
+
+        case_id = str(r.get("case_id") or "")
         case = self.get_case(case_id) if case_id else None
-        result_type = kind if kind in ("coins", "item", "nothing") \
-            else "nothing"
+        # Историческое имя: journal case_name (записано при
+        # открытии) → текущий каталог → case_id. Не выдумываем.
+        case_name = str(
+            r.get("j_case_name") or "") or str(
+            getattr(case, "name", "") or "") or case_id
+        # Историческая цена — из операции (v_price уже в price
+        # для op-src; для jrnl — COALESCE(v_price, j_price)).
+        price = int(r.get("price") or 0)
+
+        result_type = ""
         result_value = ""
-        rarity = "common"
+        rarity = ""
         item_id = None
-        if result_type == "coins":
+        if kind == "coins":
+            result_type = "coins"
             result_value = str(reward.get("amount") or "")
-        elif result_type == "item":
+        elif kind == "item":
+            result_type = "item"
             item_id = str(reward.get("item_id") or "") or None
-            item = shop_store.get_item(item_id) if item_id else None
+            # Имя: историческое из дескриптора → текущий каталог
+            # → item_id (identity, не выдуманное имя).
             result_value = str(
-                (item.name if item else None)
-                or item_id or ""
-            )
-            rarity = str(
-                getattr(getattr(item, "rarity", None), "value", "")
-                or "common"
-            )
-        else:
+                reward.get("name") or "")
+            if not result_value and item_id:
+                item = shop_store.get_item(item_id)
+                result_value = str(
+                    getattr(item, "name", "") or "") or item_id
+            # Rarity: историческая из дескриптора → journal
+            # (jrnl-src) → '' (не выдумываем из текущего каталога).
+            rarity = str(reward.get("rarity") or "")
+            if not rarity:
+                rarity = str(r.get("j_rarity") or "")
+        elif kind == "nothing":
+            result_type = "nothing"
             result_value = "Ничего"
+        else:
+            # Не должно произойти (SQL-фильтр), но fail closed:
+            # не показываем malformed как успешное открытие.
+            result_type = ""
+            result_value = ""
+
         return {
             "case_id": case_id,
-            "case_name": str(getattr(case, "name", "") or case_id),
-            "price": int(getattr(case, "price", 0) or op_row["price"] or 0),
+            "case_name": case_name,
+            "price": price,
             "result_type": result_type,
             "result_value": result_value,
             "rarity": rarity,
             "item_id": item_id,
-            "op_ref": str(op_row["op_id"] or ""),
-            "opened_at": op_row["updated_at"],
+            "op_ref": str(r.get("ref") or ""),
+            "opened_at": r.get("opened_at"),
+            "src": str(r.get("src") or ""),
         }
 
     async def get_case_history_pg(
         self, guild_id: int, user_id: int, *,
         limit: int = 10, offset: int = 0,
     ) -> list[dict[str, Any]]:
-        """Пагинированная durable-история подтверждённых открытий."""
-        rows = await self._history_candidates_pg(guild_id, user_id)
-        return rows[offset:offset + int(limit)]
+        """Страница подтверждённых открытий (bounded SQL)."""
+        rows, _total, _unv = await self._history_page_pg(
+            guild_id, user_id, limit=limit, offset=offset)
+        return rows
 
     async def count_case_history_pg(
         self, guild_id: int, user_id: int,
     ) -> int:
-        return len(await self._history_candidates_pg(guild_id, user_id))
+        _rows, total, _unv = await self._history_page_pg(
+            guild_id, user_id, limit=1, offset=0)
+        return total
+
+    async def case_history_status_pg(
+        self, guild_id: int, user_id: int,
+    ) -> tuple[int, int]:
+        """(confirmed_total, unverified_count) для футера истории."""
+        _rows, total, unv = await self._history_page_pg(
+            guild_id, user_id, limit=1, offset=0)
+        return total, unv
 
     def _add_to_history(self, guild_id: int, user_id: int, case_id: str, result: dict[str, Any]) -> None:
         """Добавить запись в историю открытий."""

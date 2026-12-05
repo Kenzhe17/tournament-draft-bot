@@ -19,6 +19,7 @@ import discord
 from models.shop_item import CosmeticRarity, ShopItem
 from services import shop_purchase_service as purchase_svc
 from storage.shop_ops_store import shop_ops_store
+from storage.shop_purchase_ops_store import purchase_ops_store
 from storage.shop_store import inventory_store, shop_store
 from storage.rep_balance_store import (
     rep_balance_store,
@@ -892,6 +893,16 @@ async def _do_purchase(
         else ("refunded" if result.refunded else "failed")
     )
     if state == "pending":
+        # Честный статус: review/unknown — ручная проверка,
+        # автоматическое завершение НЕ гарантируется.
+        op_status = ""
+        if result.op_id:
+            try:
+                op_status = await purchase_ops_store.get_status_strict(
+                    result.op_id) or ""
+            except Exception:
+                op_status = ""
+        uncertain = op_status in ("", "unknown", "review")
         view = DesignView(title="ПОКУПКА · ОБРАБАТЫВАЕТСЯ",
                           accent=colors.WARNING)
         view.text(result.message)
@@ -901,6 +912,10 @@ async def _do_purchase(
         view.text(
             "Списание и выдача уже зафиксированы — операция "
             "завершится автоматически. Повторно покупать не нужно."
+            if not uncertain else
+            "Операция требует проверки — автоматическое "
+            "завершение не гарантировано. Повторная оплата "
+            "не требуется, статус можно уточнить по op-ссылке."
         )
         row = discord.ui.ActionRow()
         b = discord.ui.Button(label="Назад",
@@ -1675,14 +1690,23 @@ def _case_result_view(guild_id, user_id, case, result: dict) -> DesignView:
             f"Не удалось открыть: {result.get('value', 'ошибка')}"
         )
     elif rtype == "pending":
-        view = DesignView(title="КЕЙС · ОПЕРАЦИЯ СОХРАНЯЕТСЯ",
+        op_status = str(result.get("op_status") or "")
+        review = bool(result.get("review")) or op_status == "review"
+        uncertain = review or op_status in ("unknown", "")
+        view = DesignView(title="КЕЙС · ОПЕРАЦИЯ НЕ ЗАВЕРШЕНА",
                           accent=colors.WARNING)
         view.text(
             f"**КЕЙС · {case.name}**\n"
             f"{result.get('value', 'Результат уточняется.')}\n\n"
-            "Списание подтверждено, выдача будет завершена "
-            "автоматически. Не открывай кейс повторно — "
-            "операция уже зафиксирована."
+            + (
+                "Списание подтверждено, но операция требует "
+                "ручной проверки — автоматическое завершение "
+                "не гарантировано. Повторная оплата не требуется."
+                if uncertain else
+                "Списание подтверждено, операция выполняется. "
+                "Повторное открытие этого кейса заблокировано "
+                "до завершения — двойного списания не будет."
+            )
         )
         op_id = result.get("op_id")
         if op_id:
@@ -1744,12 +1768,30 @@ async def _case_history_view(guild_id: int, user_id: int,
     from storage.case_store import case_store
 
     per = 8
-    total = await case_store.count_case_history_pg(guild_id, user_id)
-    rows = await case_store.get_case_history_pg(
-        guild_id, user_id, limit=per, offset=(page - 1) * per
-    )
-    if not rows:
+    try:
+        total, unverified = await case_store.case_history_status_pg(
+            guild_id, user_id)
+        rows = await case_store.get_case_history_pg(
+            guild_id, user_id, limit=per, offset=(page - 1) * per
+        )
+    except Exception:
+        # Ошибка БД → «история недоступна», НЕ авторитетная
+        # пустая история (P0.6).
+        view = DesignView(title="ИСТОРИЯ КЕЙСОВ",
+                          accent=colors.WARNING)
+        view.text("**little things ♡ — ИСТОРИЯ ОТКРЫТИЙ**\n"
+                  "История временно недоступна — попробуйте "
+                  "позже. Деньги и награды не затронуты.")
+        return view
+    # Защитно отбрасываем строки без валидного дескриптора —
+    # malformed не должен отображаться как подтверждённое
+    # открытие.
+    rows = [r for r in rows if r.get("result_type")]
+    legacy_mode = False
+    if total == 0 and not rows:
         # Fallback: legacy JSON-история (до введения PG-таблицы).
+        # Помечается как unverified — это presentation-слой без
+        # durable op-доказательства.
         legacy = case_store.get_case_history(guild_id, user_id)
         rows = [
             {
@@ -1766,6 +1808,8 @@ async def _case_history_view(guild_id: int, user_id: int,
             for h in legacy[-(page * per):-( (page - 1) * per) or None]
         ][::-1]
         total = len(legacy)
+        unverified = 0
+        legacy_mode = True
     pages = max(1, (total + per - 1) // per)
     page = max(1, min(page, pages))
 
@@ -1795,7 +1839,14 @@ async def _case_history_view(guild_id: int, user_id: int,
                 f"— {prize} · {r.get('price', 0)} монет"
             )
         view.text("\n".join(lines))
-        view.text(f"_Показано {len(rows)} из {total} · стр. {page}/{pages}_")
+        footer = f"_Показано {len(rows)} из {total} · стр. {page}/{pages}_"
+        if legacy_mode:
+            footer += " · исторические записи без durable-подтверждения"
+        elif unverified:
+            footer += (
+                f" · {unverified} записей без подтверждения "
+                "скрыто")
+        view.text(footer)
     row = discord.ui.ActionRow()
     if page > 1:
         prev = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)

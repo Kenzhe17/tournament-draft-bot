@@ -429,7 +429,7 @@ async def test_pending_case_result_view(env):
     })
     text = _view_texts(view)
     payload = json.dumps(view.to_components(), ensure_ascii=False)
-    assert "СОХРАНЯЕТСЯ" in text
+    assert "НЕ ЗАВЕРШЕНА" in text
     assert "caseop123" in payload
     assert "КЕЙС ОТКРЫТ" not in text
     assert "ничего" not in text.lower()

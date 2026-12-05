@@ -216,6 +216,12 @@ class TournamentBot(commands.Bot):
             self.loop.create_task(self.hof_weekly_loop())
         except Exception as e:
             logger.error(f"Failed to create hof weekly loop task: {e}", exc_info=True)
+        # S21 P1.1: application emoji provider — fetch один раз,
+        # дальше bounded refresh в hof_weekly_loop (TTL 5 мин).
+        try:
+            self.loop.create_task(self._app_emoji_warm())
+        except Exception as e:
+            logger.error(f"Failed to create app emoji warm task: {e}", exc_info=True)
         
         # Initialize shop items
         try:
@@ -1467,6 +1473,20 @@ class TournamentBot(commands.Bot):
             except Exception as e:
                 logger.error(f"Error in shop refund sweeper: {e}", exc_info=True)
 
+    async def _app_emoji_warm(self) -> None:
+        """S21 P1.1: прогреть application emoji cache после ready."""
+        import asyncio
+
+        for _ in range(30):
+            if self.is_ready():
+                break
+            await asyncio.sleep(2)
+        try:
+            from services.app_emoji_provider import warm
+            await warm(self)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("app emoji warm failed: %s", exc)
+
     async def hof_weekly_loop(self) -> None:
         """Hall of Fame 5.0: финализация прошлой недели + prestige.
 
@@ -1483,6 +1503,13 @@ class TournamentBot(commands.Bot):
                 if not self.is_ready():
                     continue
                 from services.hall_of_fame import weekly as hof_weekly
+                # Bounded refresh application emoji (TTL внутри).
+                try:
+                    from services.app_emoji_provider import (
+                        maybe_refresh)
+                    await maybe_refresh(self)
+                except Exception:  # noqa: BLE001
+                    pass
 
                 prev = hof_weekly.previous_period_key()
                 for guild in list(self.guilds):

@@ -197,3 +197,232 @@ pending/refunded/failed/review, done-без-case_reward исключён,
 journal-row без авторитетного op исключена, ephemeral shop card.
 
 Локально: 20/20 новых + 120/120 связанных financial suites.
+
+---
+
+## 9. Completion Pass — owner-approved scope alignment (P0–P2)
+
+Предыдущие §1–§8 описывали устаревшие Master Plan решения
+(#мой-мир, единая Shop-панель, read-only роли). Данный раздел —
+актуальная implementation matrix по последней спецификации.
+Визуальная доводка — отдельный Visual Design Bible gate;
+здесь — функциональная полнота.
+
+### P0.1 — 8 permanent panels
+
+Реализовано 6 новых kinds поверх ЕДИНОГО `PanelPublisher`/
+`ui_bindings` протокола (`services/social_panels.py`):
+
+| # | Карточка | Канал | kind | flag |
+|---|----------|-------|------|------|
+| 1 | Information Hub | #начало | `info_panel` (существует) | — |
+| 2 | Role Selection | #роли | `role_panel` | `feature.role_panel_enabled` |
+| 3 | Player Profile | #профиль | `profile_panel` | `feature.profile_panel_enabled` |
+| 4 | Economy | #профиль | `economy_panel` | `feature.economy_panel_enabled` |
+| 5 | Social | #профиль | `social_panel` | `feature.social_panel_enabled` |
+| 6 | Shop | #магазин | `shop_panel` | `feature.shop_panel_enabled` |
+| 7 | Collection | #магазин | `collection_panel` | `feature.collection_panel_enabled` |
+| 8 | Squad Hub | #команды | `squad_hub` (существует) | — |
+
+Каждая карточка — свой binding kind: #профиль×3 и #магазин×2
+не перезаписывают привязки. Каналы — `discord.*_channel_id`
+через `services/channel_routing.py` (fail closed).
+
+**Compat/migration:** `world_panel` — DEPRECATED kind: не
+публикуется, не синкается, флаг `feature.world_panel_enabled`
+и канал `discord.world_channel_id` помечены deprecated.
+`legacy_specs()` + `/admin socialpanels status|retire`
+дают administrative cleanup: `retire` снимает ТОЛЬКО запись
+ui_bindings (сообщение не трогается — live-удаление за
+владельцем). Дубликатов old/new нет: kinds различны,
+authoritative binding — один на kind. Live-миграция НЕ
+выполнялась.
+
+### P0.2 — exact card contents
+
+- **profile_panel**: «✧ your identity / player profile»;
+  select: Мой профиль → `profile_hub` main section,
+  Рейтинг → `TopView` (build_top_view), Whoami →
+  `services.whoami.run_whoami`; реальные aggregate stats
+  (player_stats: players/matches) + weekly previews
+  Classic ELO / Ультиматум / XP через `weekly_leaderboard`.
+- **economy_panel**: «✧ your little fortune / economy»;
+  select: Баланс/Банк/Daily/Переводы → `_hub_action`;
+  Blackjack → `start_blackjack`; Ставки/Ограбления →
+  hub actions bets/rob; aggregate (user_balance: holders/
+  total coins) + weekly coins preview.
+- **social_panel**: «♡ little connections / social»;
+  Отношения → `marriages.build_marriages_view` +
+  `marriage_store.list_active`; Репутация → dedicated
+  `_rep_card` (player_stats.reputation + reputation_store
+  breakdown + rep_balance — НЕ редирект в профиль);
+  День рождения → `birthdays.collect_entries` +
+  `build_birthdays_view`; aggregate marriages/rep_users +
+  weekly REP preview.
+- Playground/Entertainment/Find Player отсутствуют.
+
+### P0.3 — Role Selection
+
+`services/role_selection.py`: self-assign ТОЛЬКО для ролей из
+`discord.role_select_allowlist` (json setting, default [] →
+fail closed). Проверки на каждый toggle: guild/member,
+актуальный allowlist (конфиг мог смениться), роль существует,
+не managed, нет privileged permissions (administrator +
+management-набор + mention_everyone), bot.top_role > role,
+manage_roles у бота, add/remove по текущему владению.
+Role-кнопки — `RoleToggleBtn` DynamicItem (`rself:{gid}:{rid}`),
+persistent, guild-bound custom_id. Никаких выдуманных
+role ID; live-роли не создаются.
+
+### P0.4 — Routing
+
+`services/channel_routing.py`: ROUTES-матрица info/social/
+games/recruitment/profile/shop/roles/squad; `resolve_route`
+(settings → env fallback → name-search; сконфигурированный
+невалидный ID → fail closed None, БЕЗ name-fallback). Welcome
+уже маршрутизирует info/roles/chat; ephemeral-контракт
+покупок/продаж/кейсов сохранён; voice не затронуты.
+Реализация + тесты missing-destination fail-closed
+(`test_social_panels_21.py`).
+
+### P0.5 — Financial pending protection
+
+- `_pending_case_op` → tri-state `(none|unresolved|unavailable,
+  op_id, status)` через bounded `purchase_ops_store.pending_for`
+  (точечный запрос guild/user/kind/item, LIMIT 1; PG —
+  authoritative, JSON только при несконфигурированном PG).
+  `unavailable` блокирует оплату (fail closed).
+- pending vs review различимы: review → «ручная проверка,
+  автозавершение не гарантировано»; charged/unknown →
+  «операция выполняется, повторное открытие заблокировано».
+- Рендереры: `_case_result_view` pending — «ОПЕРАЦИЯ НЕ
+  ЗАВЕРШЕНА», без гарантий автозавершения для unknown/review;
+  `_do_purchase` pending — реальный `get_status_strict(op_id)`
+  статус, uncertain-ветка без «завершится автоматически».
+- `PurchaseResult` producer audit: все 21 сайты
+  `PurchaseResult(` проверены — `ok=True` только при
+  `state in (confirmed, refunded)`; pending/failed/review →
+  `ok=False`. Legacy `ok=True` без state не считается
+  доказательством завершения.
+
+### P0.6 — Authoritative case history
+
+`case_store` переписан: единый bounded SQL (LIMIT 500 CTE +
+LIMIT/OFFSET пагинация):
+- confirmed = kind='case' + status='done' + валидный
+  `case_reward` дескриптор (coins: amount>0 int; item:
+  item_id non-empty; nothing: zero-reward) + case identity
+  (payload.case_id NULL или == item_id) + guild/user match;
+- journal-строки подтверждаются ТОЛЬКО через verified op и
+  отображаются по OP evidence (не journal — противоречия
+  журнала не авторитетны); journal дубли по op_id → DISTINCT;
+- unverified (op_ref='' или op не подтверждён) → отдельный
+  счётчик, в историю не попадают; футер «N записей без
+  подтверждения скрыто»;
+- цена — `op.price` (фактически списанная), не текущий
+  каталог; rarity/name item-наград — из дескриптора (теперь
+  пишутся при `_persist_reward`), иначе item_id/'', ничего
+  не выдумывается;
+- malformed дескриптор → reject, не «nothing»;
+- ошибка БД → «история недоступна» (не пустая);
+- recovery-completed openings сохранены (op-derived rows).
+
+### P0.7 — HoF
+
+Существующая реализация сохранена; завершено:
+- coin metric: blacklist расширен явными не-заработками
+  (`robitem:` компенсация дубликата, `%:comp` ивент-
+  компенсации) поверх `shopref:`/`nickref:`; источники —
+  economy_transactions(daily/robbery) + match_coin_grants +
+  hof_coin_events — классифицированные earning-таблицы,
+  без полных ledger-сканов; покрытие — forward-tracking
+  (задокументировано, не silent);
+- prestige roles: `deliver_prestige` отклоняет managed/
+  privileged-permission роли → `role_state='unsafe_role'`,
+  результат не трогается; monetary winner rewards отсутствуют;
+- существующие PG-тесты `test_hall_of_fame.py` (61 в
+  связанном прогоне) + financial suite зелёные.
+
+### P1.1 — Application Emoji provider
+
+`services/app_emoji_provider.py` (discord.py 2.7.1
+`fetch_application_emojis`): warm once at startup
+(`bot._app_emoji_warm`), bounded refresh в `hof_weekly_loop`
+(TTL 300s), синхронный lookup без HTTP, валидация
+name/id/animated, fail-safe при fetch-ошибке/удалении.
+Порядок резолва `rz_*`: explicit override (RZ3_EMOJI_*/
+EMOJI_IDS — production/staging контракт сохранён) →
+application emoji (trusted, без guild.emojis) → unicode
+fallback. `emoji_component` → `discord.PartialEmoji`
+(name/id/animated) для buttons/selects; public+ephemeral,
+CV2+native embeds — общий путь `resolve_rz_emoji`.
+77 canonical keys не изменены. Тесты: warm/get/refresh-TTL/
+failure-safe/resolution/serialization (`test_social_panels_21`).
+
+### P1.2 — Renderer audit
+
+Полный попунктовый аудит всех reachable renderer'ов —
+см. §9.4 (ниже): native Embeds допустимы; CV2 не обязателен.
+
+### P1.3 — Cases UX
+
+- pending/review рендеры без «успешно/пусто/возврат» и без
+  reroll; повторное открытие блокируется durable op.
+- История — реальные исторические price/rarity (P0.6),
+  fake current-price подстановки нет.
+- Repeat-opening prompts: pending-ветки не содержат
+  предложений «открой ещё»; агрессивных re-roll CTA нет.
+
+### 9.4 Renderer audit record (P1.2)
+
+Формат: renderer → статус (migrated / compliant / unresolved).
+
+- `views/shop2_view.py` — migrated (DesignView/CV2, state-
+  driven purchase/case/sell/gift/history renderers).
+- `views/economy_view.py` hub + DynamicItems — compliant
+  (DesignView, ephemeral, state-aware).
+- `views/top_view.py` — compliant (CV2 LayoutView, periods,
+  own-position, empty states).
+- `views/profile_hub_view.py`, `birthdays_view.py`,
+  `inventory2_view.py` — compliant (DesignView sections).
+- `services/whoami.py`, `services/response_renderer.py` —
+  compliant (единый respond-рендерер).
+- `services/welcome_card.py` — compliant (welcome routing,
+  info/roles/chat refs).
+- `services/social_panels.py` (новые 6 панелей) — migrated
+  (DesignView + PanelPublisher).
+- `services/info_panel.py`, `squad_hub_view.py` — compliant
+  (существующие persistent cards).
+- `cogs/reputation.py` profile card — compliant.
+- Legacy Embed-файлы (11, ранее исключённые): НЕ реактивированы;
+  unreachable legacy features не возвращались. Доступные
+  через команды пути проходят через response_renderer/
+  DesignView — recorded compliant-by-proxy; standalone legacy
+  Embed-only файлы без живых точек входа — unresolved-by-
+  exclusion (нет reachable renderer для аудита, фича не
+  активна). Зафиксировано как явный статус, не «consistent».
+
+### 9.T Tests
+
+- `tests/test_social_panels_21.py` — 18 тестов: panel spec
+  set/kinds/routes, legacy non-publishable, role toggle
+  (fail-closed/dangerous/happy), routing fail-closed/name,
+  app emoji warm/get/TTL/failure/resolution/PartialEmoji,
+  pending_for tri-state (none/unresolved/review/unavailable).
+- `tests/test_financial_ui_21.py` — 20 e2e (обновлён pending
+  wording assertion).
+- Focused: financial 20/20, social_panels 18/18,
+  foundation+profile+hof 61/61, emoji/case/shop/social
+  selection 114/114.
+
+### Outstanding / owner gates
+
+- Full suite re-run on final SHA перед push-отчётом.
+- CI — workflow_dispatch на exact SHA (нет gh/token у агента).
+- Draft PR target: `integration/social5-final-candidate`.
+- `discord.profile_channel_id`, `discord.games_channel_id`,
+  `discord.role_select_allowlist`, новые feature-флаги —
+  default OFF/unset до включения владельцем.
+- Visual Design Bible — отдельный gate; код-backed previews
+  панелей = `build_panel_view_for_guild` + `gather_panel_data`
+  (не live screenshots).

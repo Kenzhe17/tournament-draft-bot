@@ -97,18 +97,37 @@ _reg(key="feature.info_panel_enabled", type="bool", default=False,
      module="feature", permission="feature_flags.manage",
      description="Информационные панели (Experience 4.0, Session 07)")
 
-# Social Experience 5.0 — постоянные панели #мой-мир/#магазин/#роли
-# (SESSION 21). Default OFF (fail-closed), включение через
-# Control Center на тестовом guild.
+# Social Experience 5.0 — постоянные панели (SESSION 21, owner-
+# approved финальная спецификация): Info Hub (#начало),
+# Role Selection (#роли), Player Profile / Economy / Social
+# (#профиль), Shop / Collection (#магазин), Squad Hub (#команды).
+# Default OFF (fail-closed), включение через Control Center.
+# ``feature.world_panel_enabled`` — DEPRECATED (устаревшая
+# world_panel заменена тремя карточками #профиль); ключ оставлен
+# для совместимости старых bindings — новые панели его не читают.
 _reg(key="feature.world_panel_enabled", type="bool", default=False,
      module="feature", permission="feature_flags.manage",
-     description="Панель «Мой мир» #мой-мир (Social 5.0, S21)")
+     description="DEPRECATED: панель «Мой мир» (заменена "
+                 "profile/economy/social, S21)")
+_reg(key="feature.profile_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Карточка «Player Profile» #профиль (Social 5.0, S21)")
+_reg(key="feature.economy_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Карточка «Economy» #профиль (Social 5.0, S21)")
+_reg(key="feature.social_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Карточка «Social» #профиль (Social 5.0, S21)")
 _reg(key="feature.shop_panel_enabled", type="bool", default=False,
      module="feature", permission="feature_flags.manage",
-     description="Панель «Магазин» #магазин (Social 5.0, S21)")
+     description="Карточка «Shop» #магазин (Social 5.0, S21)")
+_reg(key="feature.collection_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Карточка «Collection» #магазин (Social 5.0, S21)")
 _reg(key="feature.role_panel_enabled", type="bool", default=False,
      module="feature", permission="feature_flags.manage",
-     description="Панель «Роли» #роли (Social 5.0, S21)")
+     description="Role Selection #роли — самовыдача allowlist-ролей "
+                 "(Social 5.0, S21)")
 
 # ------------------------------------------------------------------
 # Social Experience 5.0 — migration gate (P0, fail-closed).
@@ -532,10 +551,23 @@ _reg(key="discord.recruitment_channel_id", type="int", default=0,
      description="Канал рекрутинговых карточек команд (runtime через discord_cfg)")
 _reg(key="discord.world_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
-     description="Канал панели «Мой мир» #мой-мир (Social 5.0, S21)")
+     description="DEPRECATED: канал панели «Мой мир» (S21)")
+_reg(key="discord.profile_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал карточек #профиль: Player Profile / "
+                 "Economy / Social (Social 5.0, S21)")
 _reg(key="discord.shop_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
-     description="Канал панели «Магазин» #магазин (Social 5.0, S21)")
+     description="Канал карточек #магазин: Shop / Collection "
+                 "(Social 5.0, S21)")
+_reg(key="discord.games_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал #команды-бота: blackjack/игры/переводы/"
+                 "подарки/ограбления (routing, S21)")
+_reg(key="discord.role_select_allowlist", type="json", default=[],
+     module="discord", permission="discord.manage",
+     description="Allowlist самовыдачи ролей #роли: JSON "
+                 "[{role_id,label,description}] (S21)")
 
 _reg(key="discord.notification_role_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",

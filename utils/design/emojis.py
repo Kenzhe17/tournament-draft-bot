@@ -759,14 +759,48 @@ def _custom_or_fallback(
     guild: Any,
     fallback: str | None,
     source: str,
+    trusted: bool = False,
 ) -> EmojiResolution:
-    if parsed is not None and _guild_has_emoji(
-        guild, parsed.name, parsed.emoji_id, animated=parsed.animated
+    # trusted=True — application-owned emoji (S21 P1.1): они не
+    # обязаны присутствовать в guild.emojis, guild-check
+    # пропускаем. Explicit overrides (env/EMOJI_IDS) по-прежнему
+    # проходят guild-check как раньше.
+    if parsed is not None and (
+        trusted or _guild_has_emoji(
+            guild, parsed.name, parsed.emoji_id,
+            animated=parsed.animated,
+        )
     ):
         return _resolution_custom(parsed, source=source)
     if parsed is not None:
         source = "guild_missing"
     return _resolution_text(fallback, source=source)
+
+
+def _app_emoji_parsed(spec: EmojiSpec) -> ParsedEmoji | None:
+    """Application Emoji cache lookup по точному Discord-имени.
+
+    Возвращает None при miss/не загруженном провайдере —
+    безопасный fallback, никаких HTTP на render-path."""
+    try:
+        from services.app_emoji_provider import get as _app_get
+        emoji = _app_get(spec.discord_name)
+    except Exception:  # noqa: BLE001 — провайдер опционален
+        return None
+    if emoji is None:
+        return None
+    try:
+        eid = int(getattr(emoji, "id", 0) or 0)
+        name = str(getattr(emoji, "name", "") or "")
+    except (TypeError, ValueError):
+        return None
+    if not eid or name != spec.discord_name:
+        return None
+    return ParsedEmoji(
+        name=name,
+        emoji_id=eid,
+        animated=bool(getattr(emoji, "animated", False)),
+    )
 
 
 def _rz_custom(spec: EmojiSpec) -> tuple[ParsedEmoji | None, str]:
@@ -805,6 +839,12 @@ def _rz_custom(spec: EmojiSpec) -> tuple[ParsedEmoji | None, str]:
         )
         if parsed is not None:
             return parsed, f"emoji_ids:{spec.discord_name}"
+
+    # S21 P1.1: application-owned emoji по точному canonical
+    # имени — после explicit overrides, до unicode fallback.
+    app = _app_emoji_parsed(spec)
+    if app is not None:
+        return app, "app_emoji"
     return None, "fallback"
 
 
@@ -878,6 +918,7 @@ def resolve_rz_emoji(name: str, *, guild: Any = None) -> EmojiResolution:
         guild=guild,
         fallback=spec.fallback,
         source=source,
+        trusted=(source == "app_emoji"),
     )
 
 

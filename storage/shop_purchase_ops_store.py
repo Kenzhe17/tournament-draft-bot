@@ -977,6 +977,58 @@ class ShopPurchaseOpsStore:
             return ops
         return json_pending
 
+    async def pending_for(
+        self, guild_id: int, user_id: int, kind: str,
+        item_id: str, *, include_review: bool = True,
+    ) -> dict[str, Any] | None:
+        """Bounded lookup: одна незавершённая операция
+        (guild,user,kind,item_id/payload case_id).
+
+        Точечный запрос — НЕ полная выборка pending. PG —
+        authoritative; при настроенном PG сбой пробрасывается
+        (вызывающий обязан различать «нет операции» и
+        «lookup недоступен»). JSON-fallback — только когда PG
+        не сконфигурирован (``_use_db=False``)."""
+        statuses = list(PENDING_STATUSES) + (
+            ["review"] if include_review else []
+        )
+        if self._use_db:
+            pool = await self._pool()
+            async with pool.acquire() as conn:
+                await self._ensure_ddl(conn)
+                row = await conn.fetchrow(
+                    """
+                    SELECT * FROM shop_operations
+                    WHERE guild_id=$1 AND user_id=$2 AND kind=$3
+                      AND status = ANY($4::text[])
+                      AND (item_id=$5
+                           OR payload->>'case_id'=$5)
+                    ORDER BY created_at DESC
+                    LIMIT 1
+                    """,
+                    int(guild_id), int(user_id), str(kind),
+                    statuses, str(item_id),
+                )
+                if row is None:
+                    return None
+                return self._row_to_op(row)
+        # JSON — единственный store (PG не сконфигурирован).
+        for op in self._json_ops.values():
+            if op.get("status") not in statuses:
+                continue
+            if int(op.get("guild_id") or 0) != int(guild_id):
+                continue
+            if int(op.get("user_id") or 0) != int(user_id):
+                continue
+            if str(op.get("kind") or "") != str(kind):
+                continue
+            payload = op.get("payload") or {}
+            if (str(op.get("item_id") or "") == str(item_id)
+                    or str(payload.get("case_id") or "")
+                    == str(item_id)):
+                return dict(op)
+        return None
+
     async def recent(
         self, guild_id: int | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:

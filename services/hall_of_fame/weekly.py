@@ -198,8 +198,14 @@ async def _weekly_coins(guild_id: int, start, end) -> list[dict[str, Any]]:
             for r in rows:
                 _add(int(r["user_id"]), int(r["total"] or 0))
 
-        # 2) match_coin_grants — committed idempotent grants;
-        #    исключаем refund/compensation-префиксы.
+        # 2) match_coin_grants — committed idempotent grants.
+        #    Исключаем ЯВНО классифицированные не-заработки:
+        #    shopref:/nickref: — возвраты покупок/ников;
+        #    robitem: — компенсация дубликата предмета ограбления;
+        #    %:comp — компенсации ивентов. Списки пополняются по
+        #    мере классификации источников; неизвестные префиксы
+        #    считаются earning (grant table — только зачисления,
+        #    списаний там нет).
         if await _table_exists(conn, "match_coin_grants"):
             rows = await conn.fetch(
                 """
@@ -208,7 +214,9 @@ async def _weekly_coins(guild_id: int, start, end) -> list[dict[str, Any]]:
                 WHERE guild_id = $1 AND amount > 0
                   AND granted_at >= $2 AND granted_at < $3
                   AND NOT (match_id LIKE 'shopref:%'
-                           OR match_id LIKE 'nickref:%')
+                           OR match_id LIKE 'nickref:%'
+                           OR match_id LIKE 'robitem:%'
+                           OR match_id LIKE '%:comp')
                 GROUP BY user_id
                 """,
                 int(guild_id), start, end,
@@ -572,6 +580,25 @@ async def deliver_prestige(
                 role_state="role_missing",
             )
             report[category] = "role_missing"
+            continue
+        # Prestige-роль не должна нести привилегированных
+        # permissions (S21 P0.7): HoF — почёт, не доступ.
+        # Misconfigured роль → role_state='unsafe_role',
+        # результат не трогаем.
+        _dangerous = (
+            "administrator", "manage_guild", "manage_roles",
+            "manage_channels", "manage_webhooks", "ban_members",
+            "kick_members", "mention_everyone", "moderate_members",
+        )
+        if role.managed or any(
+            getattr(role.permissions, p, False)
+            for p in _dangerous
+        ):
+            await update_result_delivery(
+                guild_id, period_key, category,
+                role_state="unsafe_role",
+            )
+            report[category] = "unsafe_role"
             continue
         try:
             # Ротация: снять ту же роль у победителей прошлых периодов.
