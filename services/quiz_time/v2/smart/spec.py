@@ -123,6 +123,12 @@ class CoverageVerdict:
     pattern_lengths: tuple[int, ...]
     uncovered: tuple[str, ...]     # accepted texts with no pattern
     overflow_candidates: tuple[str, ...]  # dropped for budget
+    # P0.5: immutable reproduction data — actual patterns and the
+    # pattern->alias mapping, so the artifact stands alone without
+    # depending on future compiler behavior.
+    patterns: tuple[str, ...] = ()
+    by_alias: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    matching_mode: str = "whole_message"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -134,6 +140,9 @@ class CoverageVerdict:
             "pattern_lengths": list(self.pattern_lengths),
             "uncovered": list(self.uncovered),
             "overflow_candidates": list(self.overflow_candidates),
+            "patterns": list(self.patterns),
+            "by_alias": {k: list(v) for k, v in self.by_alias.items()},
+            "matching_mode": self.matching_mode,
         }
 
     @classmethod
@@ -148,7 +157,11 @@ class CoverageVerdict:
                                   (d.get("pattern_lengths") or ())),
             uncovered=tuple(str(x) for x in (d.get("uncovered") or ())),
             overflow_candidates=tuple(str(x) for x in
-                                      (d.get("overflow_candidates") or ())))
+                                      (d.get("overflow_candidates") or ())),
+            patterns=tuple(str(x) for x in (d.get("patterns") or ())),
+            by_alias={str(k): tuple(str(p) for p in v)
+                      for k, v in (d.get("by_alias") or {}).items()},
+            matching_mode=str(d.get("matching_mode") or "whole_message"))
 
 
 @dataclass(frozen=True)
@@ -211,9 +224,17 @@ class AcceptedAnswerSet:
 def compute_fingerprint(*, question_key: str, canonical: str,
                         accepted_keys: list[str],
                         pattern_digest: str,
-                        provenance_rules: list[str]) -> str:
-    """Amendment C: covers spec version + norm version + class policy
-    + accepted keys + provenance rule ids + compiled pattern digest."""
+                        provenance_rules: list[str],
+                        matching_mode: str = "whole_message",
+                        answer_kind: str = "aliases",
+                        case_sensitive: bool = False,
+                        by_alias: dict[str, list[str]] | None = None
+                        ) -> str:
+    """Amendment C + P0.5: covers spec/norm/class-policy versions,
+    matching mode, AnswerKind, case sensitivity, accepted keys,
+    provenance rule ids, compiled pattern digest AND the
+    pattern->alias mapping — the fingerprint identifies the exact
+    compiled acceptance behavior, not just its inputs."""
     payload = {
         "spec": ACCEPTANCE_SPEC_VERSION,
         "norm": N.NORM_VERSION,
@@ -223,6 +244,11 @@ def compute_fingerprint(*, question_key: str, canonical: str,
         "accepted_keys": sorted(accepted_keys),
         "pattern_digest": pattern_digest,
         "provenance_rules": sorted(set(provenance_rules)),
+        "matching_mode": matching_mode,
+        "answer_kind": answer_kind,
+        "case_sensitive": bool(case_sensitive),
+        "by_alias": {k: sorted(v) for k, v in
+                     sorted((by_alias or {}).items())},
     }
     blob = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()

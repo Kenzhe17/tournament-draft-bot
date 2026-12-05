@@ -183,6 +183,8 @@ def classify(norm: N.NormalizedForm, *,
         return AnswerClass("number", neg)
     if norm.punct_class in ("version", "date"):
         return AnswerClass(norm.punct_class, neg)
+    if norm.punct_class == "numeric":
+        return AnswerClass("number", neg)
     # word-form numbers: whole surface is a known number word seq
     words = set(s.split())
     known_num = (set(_ONES_RU + _TENS_RU + _HUNDREDS_RU[1:] +

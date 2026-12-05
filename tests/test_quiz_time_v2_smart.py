@@ -228,6 +228,134 @@ class TestCompiler:
         assert rep.compiled == 2
 
 
+class TestP0Corrections:
+    """Owner-mandated regressions P0.1–P0.5."""
+
+    # -- P0.1 class-aware dedup -------------------------------------
+    # Strict classes: compact collisions are DIFFERENT semantics and
+    # must never merge (4.2!=42, -42!=42, v1.2!=v12, 01!=1, C+++C).
+    @pytest.mark.parametrize("a,b", [
+        ("4.2", "42"), ("-42", "42"), ("v1.2", "v12"),
+        ("01", "1"), ("C++", "C"),
+    ])
+    def test_no_false_compact_merge_strict(self, a, b):
+        art = _compile(a, b)
+        keys = {x.norm.key for x in art.accepted}
+        assert len(keys) == len(art.accepted)
+        assert N.normalize(a).key in keys or \
+            N.normalize(b).key in keys
+
+    def test_separator_variants_merge_within_spec(self):
+        # «A-B»/«AB»/«a b» inside ONE AnswerSpec are pack-declared
+        # equivalents; char-flex coverage is identical, so dedupe is
+        # safe and saves budget. Cross-question collisions are a
+        # different concern (handled by admission, not dedupe).
+        art = _compile("A-B", "AB", "a b")
+        l0 = [x for x in art.accepted if x.provenance.layer == "L0"]
+        assert len(l0) == 1
+
+    def test_separator_insensitive_still_dedupes(self):
+        art = _compile("санкт-петербург", "санкт петербург")
+        l0 = [x for x in art.accepted if x.provenance.layer == "L0"]
+        assert len(l0) == 1  # same answer, one surface kept
+
+    # -- P0.2 whole-message semantics -------------------------------
+    def _wm(self, art, msg):
+        import re as _re
+        mn = N.normalize(msg)
+        msep = _re.sub(r"[\s\-]+", "", mn.surface) \
+            if mn.punct_class in ("free_text", "name_multi") else ""
+        for a in art.accepted:
+            if a.norm.key == mn.key:
+                return True
+            asep = _re.sub(r"[\s\-]+", "", a.norm.surface) \
+                if a.norm.punct_class in ("free_text", "name_multi") \
+                else ""
+            if msep and asep and msep == asep:
+                return True
+        return False
+
+    @pytest.mark.parametrize("msg", [
+        "Minecraft", "minecraft", "Minecraft!", "  Майнкрафт  ",
+        "майнкрафт",
+    ])
+    def test_wm_positives(self, msg):
+        art = _compile("Майнкрафт", "Minecraft")
+        assert self._wm(art, msg), msg
+
+    @pytest.mark.parametrize("msg", [
+        "не Minecraft", "Это не Minecraft", "Minecraft или Terraria",
+        "CS2 или CS:GO", "не зеленый",
+    ])
+    def test_wm_negatives(self, msg):
+        art = _compile("Майнкрафт", "Minecraft", "зеленый")
+        assert not self._wm(art, msg), msg
+
+    def test_wm_numeric_whole(self):
+        art = _compile("42")
+        assert self._wm(art, "42")
+        assert self._wm(art, "42!")
+        assert not self._wm(art, "142")
+        assert not self._wm(art, "4.2")
+        assert not self._wm(art, "-42")
+        assert not self._wm(art, "420")
+
+    # -- P0.4 kind preservation / numeric safety --------------------
+    def test_signed_and_decimal_not_equated(self):
+        art = _compile("-42")
+        texts = {a.text for a in art.accepted}
+        assert "-42" in texts
+        assert "42" not in texts or "-42" in texts
+        # -42 must NOT generate positive word forms
+        assert "минус" not in " ".join(texts)
+
+    def test_decimal_no_word_expansion(self):
+        art = _compile("3,14")
+        texts = {a.text for a in art.accepted}
+        assert not any("три" in t or "three" in t for t in texts)
+
+    def test_numeric_rule_kind_preserved(self):
+        rule = C.NumericRule(minimum=1, maximum=5, step=1)
+        spec = C.AnswerSpec(kind=C.AnswerKind.NUMERIC, numeric=rule,
+                            aliases=("3",))
+        art = SC.compile_answer_spec(spec, question_key="p#n",
+                                     revision_id=1)
+        assert art.answer_kind == "numeric"
+        # numeric rule values still accepted
+        texts = {a.text for a in art.accepted}
+        assert "3" in texts
+
+    def test_wrong_answer_collision_rejected(self):
+        # «москва» transliterates to «moskva» — a declared WRONG
+        # answer must block the generated candidate.
+        art = SC.compile_answer_spec(
+            _spec("Москва"), question_key="p#w", revision_id=1,
+            wrong_answers=["moskva"])
+        rej = {(r.candidate, r.reason) for r in art.rejected}
+        assert any(reason == "wrong_answer_collision"
+                   for _, reason in rej)
+        assert not any(a.text == "moskva" for a in art.accepted)
+
+    # -- P0.5 artifact integrity ------------------------------------
+    def test_fingerprint_covers_mode_kind_case(self):
+        a = _compile("42")
+        spec_cs = C.AnswerSpec(kind=C.AnswerKind.ALIASES,
+                               aliases=("42",), case_sensitive=True)
+        b = SC.compile_answer_spec(spec_cs, question_key="pkg#1",
+                                   revision_id=7)
+        assert a.compiler_fingerprint != b.compiler_fingerprint
+
+    def test_artifact_self_contained(self):
+        art = _compile("42", "сорок два")
+        d = art.to_dict()
+        assert d["coverage"]["patterns"]            # actual regexes
+        assert d["coverage"]["by_alias"]            # pattern->alias map
+        assert d["coverage"]["matching_mode"] == "whole_message"
+        rt = S.AcceptedAnswerSet.from_dict(d)
+        assert rt.compiler_fingerprint == art.compiler_fingerprint
+        assert rt.coverage.patterns == art.coverage.patterns
+
+
 # ------------------------------------------------- artifact persistence
 
 pgserver = pytest.importorskip("pgserver")

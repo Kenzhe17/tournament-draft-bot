@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import re
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -138,29 +139,37 @@ def _candidate_allowed(cand_text: str, cls: EQ.AnswerClass,
     return None
 
 
-def _numeric_roundtrip_ok(cand_text: str, canonical: str) -> bool:
-    """Candidate word-form must parse back to the same integer as a
-    numeric canonical (or vice versa)."""
-    cn = N.normalize(canonical)
-    nn = EQ._word_to_int(cn.surface)
-    cand_n = EQ._word_to_int(N.normalize(cand_text).surface)
-    digits_c = _digits_of(cn.surface.replace(" ", ""))
-    digits_a = _digits_of(N.normalize(cand_text).surface)
-    if digits_c and digits_c.lstrip("+-").isdigit():
+def _parse_numeric(text: str):
+    """Exact numeric parse (P0.4): sign, decimal separator, word
+    forms. Returns Decimal|int|None — never lossy digit-concat."""
+    from decimal import Decimal, InvalidOperation
+    s = N.normalize(text).surface
+    if not s:
+        return None
+    if re.fullmatch(r"[+-]?\d+", s):
         try:
-            base = int(digits_c)
-        except ValueError:
-            return False
-        # candidate must equal base numerically: either same digits
-        # or a word form parsing to base.
-        if digits_a == digits_c:
-            return True
-        return cand_n == base
-    if nn is not None:
-        # canonical is words; candidate digits must equal it.
-        return digits_a.isdigit() and int(digits_a) == nn or \
-            cand_n == nn
-    return False
+            return Decimal(s)
+        except InvalidOperation:
+            return None
+    if re.fullmatch(r"[+-]?\d+[.,]\d+", s):
+        try:
+            return Decimal(s.replace(",", "."))
+        except InvalidOperation:
+            return None
+    # thousands/space grouping is AMBIGUOUS (amendment G) — refuse.
+    if re.fullmatch(r"[+-]?\d{1,3}([\s\u00a0]\d{3})+", s):
+        return None
+    w = EQ._word_to_int(s)
+    return Decimal(w) if w is not None else None
+
+
+def _numeric_roundtrip_ok(cand_text: str, canonical: str) -> bool:
+    """Candidate must parse to the EXACT same numeric value as the
+    base — sign, decimals and precision preserved. -42 != 42,
+    4.2 != 42, 01 != 1 for identifiers (handled by class guards)."""
+    a = _parse_numeric(cand_text)
+    b = _parse_numeric(canonical)
+    return a is not None and b is not None and a == b
 
 
 def _class_for_alias(text: str, cls: EQ.AnswerClass,
@@ -180,11 +189,58 @@ def _class_for_alias(text: str, cls: EQ.AnswerClass,
     return cls
 
 
+_FLEX_WRAPPED_RE = re.compile(r"^\(\?i\)\\b\(\?:(.*)\)\\b$", re.DOTALL)
+_STRICT_LITERAL_RE = re.compile(r"^[+-]?[\d][\d.,]*$")
+
+
+def _alias_coverage_parts(text: str, *, case_sensitive: bool,
+                           answer_class: str
+                           ) -> tuple[list[str], list[str]]:
+    """(ready_patterns, bodies) for whole-message coverage (P0.2).
+
+    - case_sensitive -> ``\\A\\s*lit\\s*\\z`` ready pattern (already WM).
+    - strict numeric literal surface («42», «-42», «4.2», «01») ->
+      sign/decimal-guarded anchored pattern: prefix class excludes
+      ``+ - .`` and digits so «-42»/«142»/«4.2» can never match «42».
+    - flex alias patterns ``(?i)\\b(?:BODY)\\b`` -> BODY re-wrapped by
+      the planner's ``\\A[^\\w]*(?:…)…\\z``.
+    - legacy guard shapes (``^``/``$`` numeric) -> kept ready.
+    """
+    surface = N.normalize(text).surface
+    if not surface:
+        return [], []
+    pats, reason = V2A._candidate_patterns(
+        text, case_sensitive=case_sensitive)
+    if reason or not pats:
+        return [], []
+    # strict literal: pure numeric surface in a zero-tolerance class
+    if (not case_sensitive
+            and answer_class in ("number", "short_id", "version",
+                                 "date")
+            and _STRICT_LITERAL_RE.match(surface)):
+        lit = re.escape(surface)
+        pat = (f"(?i)\\A[^\\w.+\\-]*(?:{lit})[^\\w]*\\z")
+        return ([pat] if len(pat) <= V2A.MAX_REGEX_LENGTH else []), []
+    ready: list[str] = []
+    bodies: list[str] = []
+    for p in pats:
+        if p.startswith("\\A"):
+            ready.append(p)          # already whole-message literal
+            continue
+        m = _FLEX_WRAPPED_RE.match(p)
+        if m:
+            bodies.append(m.group(1))
+            continue
+        ready.append(p)              # guard-shaped: keep as-is
+    return ready, bodies
+
+
 # ------------------------------------------------------------ main compile
 
 def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
                         revision_id: int = 0,
-                        answer_kind_hint: str | None = None
+                        answer_kind_hint: str | None = None,
+                        wrong_answers: Iterable[str] = ()
                         ) -> S.AcceptedAnswerSet:
     """Compile one AnswerSpec -> AcceptedAnswerSet. Never raises for
     content problems — they land in ``rejected``/``coverage``; raises
@@ -199,6 +255,27 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
     accepted: list[S.AcceptedAlias] = []
     rejected: list[S.RejectedVariant] = []
     seen_keys: set[str] = set()
+    # wrong-answer collision guards (P1): generated candidates that
+    # normalize to a known WRONG answer are rejected — never silently
+    # widen acceptance onto a distractor.
+    wrong_keys: set[str] = set()
+    wrong_compact: set[str] = set()
+    for w in wrong_answers or ():
+        wn = N.normalize(str(w or ""))
+        if wn.key:
+            wrong_keys.add(wn.key)
+        if wn.compact:
+            wrong_compact.add(wn.compact)
+    # compact-key dedupe is CLASS-AWARE (P0.1): separator-insensitive
+    # classes only. «4.2»/«42», «-42»/«42», «v1.2»/«v12», «01»/«1»
+    # (identifiers), «C++»/«C» must NEVER merge — their compact forms
+    # collide while semantics differ, and one normalized form is not
+    # necessarily covered by the same Discord regex.
+    _COMPACT_SAFE = {"free_text", "name_multi"}
+    _SEP_RE = re.compile(r"[\s\-]+")
+    # separator-only compact: strips whitespace/hyphens but KEEPS
+    # other punctuation — «C++»->«c++» never equals «C»->«c», while
+    # «санкт-петербург»/«санкт петербург»/«санктпетербург» merge.
     seen_compact: set[str] = set()
     l0_texts: list[str] = []
 
@@ -221,20 +298,32 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
             rejected.append(S.RejectedVariant(t[:120],
                                               "normalizes_empty", prov))
             return
-        # dedupe: same key OR same compact (separator-only variants
-        # are the same accepted string — amendment F).
-        if nf.key in seen_keys or (nf.compact and nf.compact in seen_compact):
+        # dedupe: exact key always; compact equality ONLY for
+        # separator-insensitive classes sharing the same punct_class
+        # (amendment F + P0.1). L0 entries were added first, so the
+        # kept surface is always the highest-provenance one.
+        dup = nf.key in seen_keys
+        sep_c = _SEP_RE.sub("", nf.surface) if nf.punct_class in \
+            _COMPACT_SAFE else ""
+        if not dup and sep_c and sep_c in seen_compact:
+            dup = True
+        if dup:
             return
         # digit/negation guard for GENERATED variants vs their L0
         # base (L0 entries pass base_norm=None — they ARE the base).
         if base_norm is not None:
             reason = _candidate_allowed(t, cls, base_norm)
+            if reason is None and (
+                    nf.key in wrong_keys or
+                    (nf.compact and nf.punct_class in _COMPACT_SAFE
+                     and nf.compact in wrong_compact)):
+                reason = "wrong_answer_collision"
             if reason:
                 rejected.append(S.RejectedVariant(t[:120], reason, prov))
                 return
         seen_keys.add(nf.key)
-        if nf.compact:
-            seen_compact.add(nf.compact)
+        if sep_c:
+            seen_compact.add(sep_c)
         accepted.append(S.AcceptedAlias(
             text=nf.surface, norm=nf, provenance=prov,
             answer_class=cls.name, display=display))
@@ -288,49 +377,95 @@ def compile_answer_spec(spec: C.AnswerSpec, *, question_key: str,
                  _prov("L2", "equivalents", cand.rule), cls,
                  display=False, base_norm=base.norm)
 
-    # ---- coverage: reuse the REAL AutoMod compiler over accepted
-    # texts — pattern count/lengths are measured, not estimated.
+    # ---- coverage (P0.2/P0.4/P1): smart whole-message semantics.
+    # Each accepted alias -> bodies (flex surfaces) or ready patterns
+    # (case-sensitive literal, strict numeric literals, legacy guard
+    # shapes that cannot be re-wrapped). Bodies are packed by the
+    # deterministic planner into <=10 patterns <=260 chars.
+    from services.quiz_time.v2.smart import planner as PL
+
+    bodies_per_alias: dict[str, list[str]] = {}
+    ready_per_alias: dict[str, list[str]] = {}
+    for a in accepted:
+        rdy, bod = _alias_coverage_parts(
+            a.text, case_sensitive=spec.case_sensitive,
+            answer_class=a.answer_class)
+        if rdy:
+            ready_per_alias[a.text] = rdy
+        if bod:
+            bodies_per_alias[a.text] = bod
+        if not rdy and not bod:
+            rejected.append(S.RejectedVariant(
+                a.text[:120], "automod_uncoverable",
+                _prov("L0" if a.provenance.layer == "L0" else "L2",
+                      "coverage")))
+
+    plan = PL.plan_bodies(bodies_per_alias,
+                          case_sensitive=spec.case_sensitive)
+    # ready patterns each need their own slot; merge into budget
+    ready_flat = [p for pats in ready_per_alias.values() for p in pats]
+    total_patterns = len(plan.patterns) + len(ready_flat)
+    overflow_aliases = list(plan.uncovered)
+    budget_overflow = total_patterns > V2A.MAX_REGEX_PATTERNS
+    if budget_overflow:
+        # deterministic: aliases covered by planned groups stay;
+        # report ready-pattern aliases as overflow candidates.
+        overflow_aliases = sorted(
+            set(overflow_aliases) |
+            set(ready_per_alias.keys()))
+
+    all_patterns = [pp.pattern for pp in plan.patterns] + ready_flat
+    pattern_lengths = tuple(len(p) for p in all_patterns)
+    # alias -> covering patterns (planned group pattern + ready)
+    alias_to_patterns: dict[str, list[str]] = {}
+    for pp in plan.patterns:
+        for k in pp.alias_keys:
+            alias_to_patterns.setdefault(k, []).append(pp.pattern)
+    for k, pats in ready_per_alias.items():
+        alias_to_patterns.setdefault(k, []).extend(pats)
+
     accepted_texts = [a.text for a in accepted]
-    synth = C.AnswerSpec(kind=C.AnswerKind.ALIASES,
-                         aliases=tuple(accepted_texts),
-                         case_sensitive=spec.case_sensitive)
-    cov = V2A.build_answer_coverage(synth)
-    covered_texts = set((cov.by_answer or {}).keys())
     uncovered = tuple(t for t in accepted_texts
-                      if t not in covered_texts
-                      and not any(N.same_answer(t, k)
-                                  for k in covered_texts))
-    overflow: tuple[str, ...] = ()
-    if cov.rejected:
-        status = "uncoverable"
-        overflow = tuple(r.key for r in cov.rejected
-                         if "budget" in r.reason or "too_many" in r.reason)
-        if overflow:
-            status = "budget_overflow"
+                      if t not in alias_to_patterns)
+    if cov_rejected := [r for r in rejected
+                        if r.reason == "automod_uncoverable"]:
+        uncovered = tuple(sorted(set(uncovered) |
+                                 {r.candidate for r in cov_rejected}))
+    if budget_overflow:
+        status = "budget_overflow"
     elif uncovered:
-        status = "partial_budget" if cov.patterns else "uncoverable"
+        status = "partial_budget" if all_patterns else "uncoverable"
+    elif not all_patterns:
+        status = "uncoverable"
     else:
         status = "full"
     verdict = S.CoverageVerdict(
         status=status,
         accepted_alias_count=len(accepted),
         covered_alias_count=len(accepted_texts) - len(uncovered),
-        regex_count=len(cov.patterns),
+        regex_count=len(all_patterns),
         regex_budget=V2A.MAX_REGEX_PATTERNS,
-        pattern_lengths=tuple(len(p) for p in cov.patterns),
+        pattern_lengths=pattern_lengths,
         uncovered=uncovered,
-        overflow_candidates=overflow)
+        overflow_candidates=tuple(overflow_aliases),
+        patterns=tuple(all_patterns),
+        by_alias={k: tuple(v) for k, v in alias_to_patterns.items()},
+        matching_mode="whole_message")
 
     widening = sum(1 for a in accepted
                    if a.provenance.layer != "L0")
     accepted_keys = [a.norm.key for a in accepted]
     prov_rules = [a.provenance.rule for a in accepted if a.provenance.rule]
     pattern_digest = hashlib.sha256(
-        "\x1f".join(sorted(cov.patterns)).encode("utf-8")).hexdigest()
+        "\x1f".join(sorted(all_patterns)).encode("utf-8")).hexdigest()
     fingerprint = S.compute_fingerprint(
         question_key=question_key, canonical=canonical,
         accepted_keys=accepted_keys, pattern_digest=pattern_digest,
-        provenance_rules=prov_rules)
+        provenance_rules=prov_rules,
+        matching_mode="whole_message",
+        answer_kind=kind,
+        case_sensitive=bool(spec.case_sensitive),
+        by_alias={k: list(v) for k, v in alias_to_patterns.items()})
 
     # display: canonical only (amendment 3)
     display = (canonical,) if canonical else ()
@@ -367,7 +502,8 @@ def compile_package(pkg: C.PackageIR, *, revision_id: int = 0
                 revision_id=revision_id,
                 answer_kind_hint=(q.answer.kind.value
                                   if hasattr(q.answer.kind, "value")
-                                  else str(q.answer.kind)))
+                                  else str(q.answer.kind)),
+                wrong_answers=(q.extra or {}).get("wrong_answers") or ())
         except Exception as exc:  # noqa: BLE001 — shadow must not raise
             rep.issues.append(CompileIssue(
                 q.question_key, "compile_exception",

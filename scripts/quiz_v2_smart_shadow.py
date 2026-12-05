@@ -1,26 +1,30 @@
-"""Smart Answers P0 — shadow-diff report over real pack corpus.
+"""Smart Answers — shadow-diff report over real pack corpus (P0.3).
 
 For every V2 revision (or a single pack/revision), compiles
-AcceptedAnswerSet artifacts in memory and diffs against the LEGACY
-AnswerSpec coverage — WITHOUT writing artifacts or touching
-consumers. Output: JSON report (per-question details) + stdout
-summary (counts only; amendment H — answer content stays in the
-JSON artifact for protected organizer review, never in logs).
+AcceptedAnswerSet artifacts in memory and produces a TRUE
+differential vs the LEGACY AnswerSpec coverage — WITHOUT writing
+artifacts or touching consumers. Per question:
+
+- legacy -> smart coverage transition;
+- every original (L0) alias retained/lost;
+- explicit acceptance widening (L2 texts) and narrowing;
+- whole-message self-test outcomes (positive + negative corpus);
+- preflight/admission verdict kept SEPARATE from regex compilability;
+- compile failures and empty acceptance sets.
+
+Output: JSON report (per-question details, organizer review) +
+stdout summary (counts only; amendment H — answer content stays in
+the JSON artifact, never in logs).
 
 Usage:
     python scripts/quiz_v2_smart_shadow.py [--pack ID] [--revision ID]
         [--out report.json] [--write-artifacts]
-
---write-artifacts persists compiled specs via
-QuizTimeV2Store.put_acceptance_artifact (append-only, idempotent).
-Without it the script is purely read-only.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -34,7 +38,15 @@ sys.path.insert(0, str(_root))
 from services.quiz_time.v2 import automod as V2A
 from services.quiz_time.v2 import contracts as C
 from services.quiz_time.v2.smart import compiler as SC
+from services.quiz_time.v2.smart import normalize as N
 from storage.quiz_time_v2_store import QuizTimeV2Store
+
+_COMPACT_SAFE = {"free_text", "name_multi"}
+_SEP_RE = __import__("re").compile(r"[\s\-]+")
+
+
+def _sep_compact(surface: str) -> str:
+    return _SEP_RE.sub("", surface)
 
 
 def _legacy_verdict(spec: C.AnswerSpec) -> dict:
@@ -47,8 +59,55 @@ def _legacy_verdict(spec: C.AnswerSpec) -> dict:
         return {"playable": False, "error": type(exc).__name__}
 
 
+def _wm_accept(art, message: str) -> bool:
+    """Whole-message acceptance (smart semantics): normalized key
+    equality, compact equality only for separator-insensitive
+    classes — mirrors compiler dedupe rules."""
+    mn = N.normalize(message)
+    if not mn.surface:
+        return False
+    msep = _sep_compact(mn.surface) \
+        if mn.punct_class in _COMPACT_SAFE else ""
+    for a in art.accepted:
+        if a.norm.key == mn.key:
+            return True
+        asep = _sep_compact(a.norm.surface) \
+            if a.norm.punct_class in _COMPACT_SAFE else ""
+        if msep and asep and msep == asep:
+            return True
+    return False
+
+
+def _self_test(art) -> dict:
+    """Positive/negative corpus per question (P0.2 verification)."""
+    canon = art.canonical or (art.display_aliases[0]
+                              if art.display_aliases else "")
+    if not canon:
+        return {"skipped": True}
+    positives = [canon, canon.lower(), canon.upper(),
+                 f"{canon}!", f"  {canon}  ", f"«{canon}»"]
+    negatives = []
+    if not art.negation_sensitive:
+        negatives += [f"не {canon}", f"это не {canon}",
+                      f"{canon} или другое", f"другое {canon}"]
+    if len(canon) > 3:
+        negatives.append(canon[:-1])          # truncated
+        negatives.append(f"x{canon}")          # glued prefix
+        negatives.append(f"{canon}x")         # glued suffix
+        negatives.append(f"{canon} {canon}")  # doubled
+    pos_ok = sum(_wm_accept(art, m) for m in positives)
+    neg_ok = sum(not _wm_accept(art, m) for m in negatives)
+    return {"positive": f"{pos_ok}/{len(positives)}",
+            "negative": f"{neg_ok}/{len(negatives)}",
+            "positive_failures": [m for m in positives
+                                  if not _wm_accept(art, m)][:4],
+            "negative_leaks": [m for m in negatives
+                               if _wm_accept(art, m)][:4]}
+
+
 async def _revisions(store: QuizTimeV2Store, args) -> list[dict]:
-    pool = await __import__("storage.db", fromlist=["get_pool"]).get_pool()
+    from storage.db import get_pool
+    pool = await get_pool()
     async with pool.acquire() as conn:
         if args.revision:
             rows = await conn.fetch(
@@ -79,8 +138,11 @@ async def main() -> int:
                                             time.gmtime()),
               "revisions": []}
     totals = {"revisions": 0, "questions": 0, "legacy_playable": 0,
-              "smart_full": 0, "smart_uncoverable": 0,
-              "smart_budget_overflow": 0, "widening": 0,
+              "smart_full": 0, "smart_partial": 0,
+              "smart_uncoverable": 0, "smart_budget_overflow": 0,
+              "compile_failures": 0, "empty_acceptance": 0,
+              "widening_aliases": 0, "narrowing_aliases": 0,
+              "selftest_pos_fail": 0, "selftest_neg_leak": 0,
               "accepted": 0, "rejected": 0, "compile_ms": 0.0}
 
     for rev in revs:
@@ -102,41 +164,71 @@ async def main() -> int:
             leg = _legacy_verdict(q.answer)
             legacy_playable += int(leg.get("playable"))
             if art is None:
+                totals["compile_failures"] += 1
                 per_q.append({"question_key": q.question_key,
-                              "error": "compile_failed"})
+                              "error": "compile_failed",
+                              "legacy": leg})
                 continue
             cov = art.coverage
-            widening = sum(1 for a in art.accepted
-                           if a.provenance.layer != "L0")
+            l0_source = {str(x).strip() for x in q.answer.aliases}
+            # retained: L0 source text still accepted (norm-equal)
+            l0_norms = {a.norm.key for a in art.accepted
+                        if a.provenance.layer == "L0"}
+            l0_retained, l0_lost = [], []
+            for src in sorted(l0_source):
+                nk = N.normalize(src).key
+                (l0_retained if nk in l0_norms else l0_lost).append(src)
+            widening = [a.text for a in art.accepted
+                        if a.provenance.layer != "L0"]
+            st = _self_test(art)
+            totals["selftest_pos_fail"] += (
+                st.get("positive", "0/0").split("/")[0] !=
+                st.get("positive", "0/0").split("/")[1])
+            totals["selftest_neg_leak"] += bool(
+                st.get("negative_leaks"))
+            transition = ("legacy_playable" if leg.get("playable")
+                          else "legacy_blocked") + "->" + cov.status
             per_q.append({
                 "question_key": q.question_key,
                 "canonical": art.canonical,
+                "answer_kind": art.answer_kind,
                 "answer_class": art.answer_class,
                 "negation_sensitive": art.negation_sensitive,
                 "matching_mode": art.matching_mode,
+                "transition": transition,
                 "accepted": len(art.accepted),
-                "accepted_l0": sum(1 for a in art.accepted
-                                   if a.provenance.layer == "L0"),
-                "accepted_l2": sum(1 for a in art.accepted
-                                   if a.provenance.layer == "L2"),
-                "rejected": len(art.rejected),
-                "widening": widening,
+                "l0_retained": l0_retained,
+                "l0_lost": l0_lost,
+                "widening_aliases": widening,
+                "rejected": [
+                    {"candidate": r.candidate[:80], "reason": r.reason}
+                    for r in art.rejected[:20]],
                 "coverage_status": cov.status,
                 "regex_count": cov.regex_count,
                 "pattern_lengths": list(cov.pattern_lengths),
-                "uncovered_count": len(cov.uncovered),
-                "overflow_count": len(cov.overflow_candidates),
+                "uncovered": list(cov.uncovered)[:10],
+                "overflow_candidates":
+                    list(cov.overflow_candidates)[:10],
                 "fingerprint": art.compiler_fingerprint[:16],
                 "legacy": leg,
-                "display_aliases": list(art.display_aliases),
+                # admission verdict is SEPARATE from compilability:
+                # preflight re-checks at session start; here we only
+                # record whether legacy admission would pass today.
+                "admission_legacy_playable": bool(leg.get("playable")),
+                "self_test": st,
+                "empty_acceptance": not art.accepted,
             })
             totals["accepted"] += len(art.accepted)
             totals["rejected"] += len(art.rejected)
-            totals["widening"] += widening
+            totals["widening_aliases"] += len(widening)
+            totals["narrowing_aliases"] += len(l0_lost)
+            totals["empty_acceptance"] += int(not art.accepted)
             if cov.status == "full":
                 totals["smart_full"] += 1
             elif cov.status == "budget_overflow":
                 totals["smart_budget_overflow"] += 1
+            elif cov.status == "partial_budget":
+                totals["smart_partial"] += 1
             else:
                 totals["smart_uncoverable"] += 1
         totals["revisions"] += 1

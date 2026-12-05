@@ -79,9 +79,10 @@ def _punct_class(surface: str) -> str:
     s = surface.strip()
     if not s:
         return "free_text"
-    # date FIRST: «09.05.1945» also matches the version digit-dot
-    # shape — date separators win.
-    if re.search(r"\d{1,4}[./\-]\d{1,2}([./\-]\d{2,4})?", s):
+    # date FIRST: requires TWO separators («09.05.1945») or a
+    # 4-digit year group — «4.2» is numeric, not a date.
+    if re.search(r"\d{1,2}[./\-]\d{1,2}[./\-]\d{2,4}", s) or \
+            re.search(r"\d{4}[./\-]\d{1,2}[./\-]\d{1,2}", s):
         return "date"
     # version: v-prefix, dotted digits, edition letters
     if re.fullmatch(r"(?i)(v|ver|version)?\s*\d+(\.\d+)*\s*[a-z]?", s):
@@ -89,10 +90,10 @@ def _punct_class(surface: str) -> str:
     if re.search(r"\d", s) and re.search(r"[а-яёa-z]", s, re.IGNORECASE):
         # numeric+word mixes («5 мая», «iPhone 15») — keep separators
         return "date" if re.search(r"(январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|january|february|march|april|may|june|july|august|september|october|november|december|q[1-4])", s, re.IGNORECASE) else "version"
-    if "-" in s and len(s.split()) <= 4:
-        return "name_multi"
     if re.fullmatch(r"[\d\s.,+\-]+", s):
         return "numeric"
+    if "-" in s and len(s.split()) <= 4:
+        return "name_multi"
     return "free_text"
 
 
@@ -113,6 +114,10 @@ def normalize(text: str) -> NormalizedForm:
         s = _EDGE_PUNCT_RE.sub("", s)
         s = re.sub(r"([!?,;])\1+", r"\1", s)
         s = _WS_RE.sub(" ", s).strip()
+    elif cls == "numeric":
+        # Sign and decimal separators are SEMANTIC (amendment G:
+        # -42 != 42, 4.2 != 42) — strip only quotes/brackets/space.
+        s = s.strip(" \t\"'«»“”‘’()[]{}<>")
     else:
         s = s.strip(" \t\"'«»“”‘’()[]{}<>")
     # N8 keys.
