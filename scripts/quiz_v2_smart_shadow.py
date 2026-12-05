@@ -90,8 +90,10 @@ def _pattern_match(art, message: str) -> bool:
         rx = _PAT_CACHE.get(p)
         if rx is None:
             try:
-                # Discord/Rust ``\z`` == Python ``\Z``.
-                rx = re.compile(p.replace(r"\z", r"\Z"))
+                # Discord/Rust ``\z`` == Python ``\Z``; ``\p{Pd}``
+                # -> explicit dash set for the Python approximation.
+                rx = re.compile(p.replace(r"\z", r"\Z").replace(
+                    r"\p{Pd}", "‐‑‒–—―−﹣－-"))
             except re.error:
                 rx = False
             _PAT_CACHE[p] = rx

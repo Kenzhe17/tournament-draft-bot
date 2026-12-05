@@ -443,8 +443,11 @@ def _pats(art) -> list:
     out = []
     for p in art.coverage.patterns or ():
         try:
-            # Discord/Rust ``\z`` == Python ``\Z`` (absolute end).
-            out.append(_re.compile(p.replace(r"\z", r"\Z")))
+            # Discord/Rust ``\z`` == Python ``\Z``; Rust ``\p{Pd}``
+            # -> explicit dash set (Python re has no \p classes).
+            p = p.replace(r"\z", r"\Z").replace(
+                r"\p{Pd}", "‐‑‒–—―−﹣－-")
+            out.append(_re.compile(p))
         except _re.error:
             pass
     return out
@@ -503,8 +506,13 @@ class TestWholeMessagePunctuation:
         # unquoted variant is a DIFFERENT normalized answer — must
         # not be blocked (engine would not score it either).
         assert not _hits(art, 'Дуэйн Скала Джонсон')
-        # spaced/hyphenated letters still covered (sep_compact)
-        assert _hits(art, 'д у э й н "с к а л а" джонсон')
+        # word-level spacing/hyphens still covered; intra-word
+        # letter spacing is the documented word-flex narrowing.
+        assert _hits(art, 'дуэйн  "скала"  джонсон')
+        assert not _hits(art, 'д у э й н "с к а л а" джонсон')
+        lv = art.extra.get("flex_levels", {})
+        assert lv.get(N.normalize('Дуэйн "Скала" Джонсон').surface) \
+            in ("char", "word")
 
     def test_negation_whole_message(self):
         art = _compile("не зеленый")

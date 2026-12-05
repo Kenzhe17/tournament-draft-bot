@@ -225,7 +225,11 @@ def _smart_flex_body(surface: str) -> str | None:
             pieces.append("[её]")
         else:
             pieces.append(re.escape(ch))
-    return r"[\s\-]*".join(pieces)
+    # Separator class covers ALL dash punctuation (\p{Pd}: hyphen,
+    # non-breaking, figure/en/em dashes, minus…) — norm/1 folds them
+    # all to '-', so the engine accepts «ROCKET — LUV» and the
+    # pattern must too. Rust regex (Discord) supports \p{Pd}.
+    return r"[\s\p{Pd}]*".join(pieces)
 
 
 # Char-flex body budget: wrapped pattern must stay <=260 chars;
@@ -243,10 +247,16 @@ def _word_flex_body(surface: str) -> str | None:
     intra-word letter spacing («т р и») — a documented narrowing vs
     char-flex, recorded per-alias in ``extra["flex_levels"]``.
     """
-    toks = [re.escape(t) for t in re.split(r"[\s\-]+", surface) if t]
+    # Python re has no \p{Pd} — split on whitespace + the explicit
+    # dash set norm/1 folds (same set the pattern's \p{Pd} covers).
+    dash_set = getattr(N, "_DASHES", "-") + "-"
+    toks = [re.escape(t)
+            for t in re.split(r"[\s" + re.escape(dash_set) + "]+",
+                              surface)
+            if t]
     if not toks:
         return None
-    return r"[\s\-]*".join(toks)
+    return r"[\s\p{Pd}]*".join(toks)
 
 
 def _alias_coverage_parts(text: str, *, case_sensitive: bool,
