@@ -646,7 +646,9 @@ function QuestionView({ packId, engine, key_, revisionId, onBack }: {
   const rev = d.revision;
 
   const mediaList = (phase: string, items?: { kind: string;
-    asset_key: string | null; value: string }[] | null) =>
+    asset_key: string | null; value: string;
+    parallel_group?: string | null; seq?: boolean;
+    au_cover?: boolean }[] | null) =>
     (items || []).map((m, i) => {
       const a = m.asset_key ? media[m.asset_key] : undefined;
       if (!a || (a as any).missing_manifest) {
@@ -660,7 +662,8 @@ function QuestionView({ packId, engine, key_, revisionId, onBack }: {
       }
       const asset = a as QLAssetPublic;
       return <MediaPreview key={i} asset={asset}
-        label={`${phase} · ${i + 1}`} />;
+        label={`${phase} · ${i + 1}` +
+          (m.seq ? " · seq" : m.au_cover ? " · au→mp4" : "")} />;
     });
 
   return (
@@ -863,6 +866,51 @@ function QuestionView({ packId, engine, key_, revisionId, onBack }: {
           Оба отдаются только через этот API (no-store, nosniff).
         </div>
       </div>
+
+      {!!(d.composed as any[] | undefined)?.length && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Скомпонованные ассеты (prepared)</h3>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+            Синтетические MP4/медиа, собранные prepare-pipeline
+            (policy v{String((d.composed as any[])[0]?.policy ?? "?")})
+            из member-ассетов этого вопроса — то, что реально
+            увидит Discord-клиент. Привязка по question_key + фазе.
+          </div>
+          <div className="ql-media-strip">
+            {(d.composed as any[]).map(c => (
+              <div key={c.key} className="ql-media">
+                {c.content_url && c.kind === "video" && (
+                  <video controls preload="metadata"
+                    src={c.content_url} style={{ maxWidth: 360 }} />)}
+                {c.content_url && c.kind === "image" && (
+                  <img src={c.content_url} alt={c.key}
+                    style={{ maxWidth: 360 }} loading="lazy" />)}
+                {c.content_url && c.kind === "audio" && (
+                  <audio controls preload="none" src={c.content_url} />)}
+                {!c.content_url && (
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {c.key} — файл недоступен</div>)}
+                <div className="ql-media-meta muted">
+                  <span className="mono">{c.key}</span>
+                  {" · "}{c.phase} · {c.group}
+                  {c.mime ? ` · ${c.mime}` : ""}
+                  {c.size ? ` · ${Math.round(c.size / 1024)} KB` : ""}
+                </div>
+                <div className="muted" style={{ fontSize: 11 }}>
+                  members: {(c.member_keys || []).join(", ") || "—"}
+                  {c.duration_ms
+                    ? ` · ${Math.round(c.duration_ms / 1000)}s` : ""}
+                </div>
+                {c.content_url && (
+                  <div className="row" style={{ fontSize: 11 }}>
+                    <a href={c.content_url} target="_blank"
+                      rel="noreferrer">открыть</a>
+                  </div>)}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }

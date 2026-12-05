@@ -316,9 +316,13 @@ export interface QLQuestionDetail {
         asset_key: string | null }[]; numeric?: Record<string, unknown> | null;
       display?: string; case_sensitive?: boolean };
     question_media?: { kind: string; asset_key: string | null;
-      value: string; placement: string; duration_ms?: number | null }[];
+      value: string; placement: string; duration_ms?: number | null;
+      parallel_group?: string | null; seq?: boolean;
+      au_cover?: boolean }[];
     answer_media?: { kind: string; asset_key: string | null;
-      value: string; placement: string; duration_ms?: number | null }[];
+      value: string; placement: string; duration_ms?: number | null;
+      parallel_group?: string | null; seq?: boolean;
+      au_cover?: boolean }[];
     explanation_text?: string; explanation_items?: {
       kind: string; value: string; asset_key: string | null }[];
     answer_phase_text?: string;
@@ -326,6 +330,14 @@ export interface QLQuestionDetail {
     admission?: QLQuestionItem["admission"];
   };
   media?: Record<string, QLAssetPublic | { missing_manifest?: boolean }>;
+  composed?: QLComposedAsset[];
+}
+export interface QLComposedAsset {
+  key: string; kind: string; mime: string; size: number;
+  sha256: string; status: string; policy: number | null;
+  phase: string; group: string; member_keys: string[];
+  duration_ms?: number | null; prepared_path: string;
+  servable?: boolean; content_url: string | null;
 }
 export interface QLAssetPublic {
   key: string; kind: string; mime: string; size: number;

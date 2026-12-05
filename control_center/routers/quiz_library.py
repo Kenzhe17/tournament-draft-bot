@@ -608,6 +608,32 @@ async def question_detail_v2(
         media_map[key] = pub
 
     pins = await QL.revision_pin_counts([int(rev["id"])])
+
+    # Синтетические composition-ассеты (seq/au MP4), привязанные
+    # именно к этому вопросу через extra.qt2_comp.question_key.
+    composed = []
+    for c in QL.composed_assets_for_question(rev, question_key):
+        fname = c["key"]
+        mime = QL.guess_mime(fname, c["mime"])
+        servable = QL.mime_allowed(mime, fname)
+        # файл должен реально существовать в prepared/-сторе
+        if servable:
+            _s, _d, _ch = QL.v2_asset_candidates(
+                int(pack_id), rev,
+                {"storage_path": "", "prepared_path":
+                 c.get("prepared_path") or ""}, "auto")
+            servable = _d is not None or _s is not None
+        ckey = QL._urlq(c["key"])
+        composed.append({
+            **c,
+            "mime": mime,
+            "servable": servable,
+            "content_url": (
+                f"/api/quiz-library/packs/{int(pack_id)}"
+                f"/revisions/{int(rev['id'])}/assets/content"
+                f"?key={ckey}&variant=prepared"
+                if servable else None),
+        })
     return {
         "engine": "v2",
         "pack": {"id": int(pack["id"]), "name": str(pack.get("name")
@@ -616,6 +642,7 @@ async def question_detail_v2(
             rev, pins.get(int(rev["id"]))),
         "question": q,
         "media": media_map,
+        "composed": composed,
     }
 
 

@@ -138,12 +138,17 @@ def phase_media(phase: dict[str, Any] | None) -> list[dict[str, Any]]:
     for it in _phase_items(phase):
         kind = _item_kind(it)
         if kind in ("image", "audio", "video", "html"):
+            extra = it.get("extra") if isinstance(it.get("extra"), dict) \
+                else {}
             out.append({
                 "kind": kind,
                 "asset_key": it.get("asset_key"),
                 "value": str(it.get("value") or ""),
                 "placement": str(it.get("placement") or "screen"),
                 "duration_ms": it.get("duration_ms"),
+                "parallel_group": it.get("parallel_group"),
+                "seq": bool(extra.get("qt2_seq")),
+                "au_cover": bool(extra.get("qt2_au_cover")),
             })
     return out
 
@@ -471,6 +476,46 @@ def v2_asset_candidates(pack_id: int, revision: dict[str, Any],
     if dst is not None:
         return src, dst, "prepared"
     return src, dst, "source"
+
+
+def composed_assets_for_question(
+        revision: dict[str, Any], question_key: str
+) -> list[dict[str, Any]]:
+    """Синтетические composition-записи manifest'а для вопроса.
+
+    Agent 00 (cb54fbcb): prepare пишет seq/au-композиции как
+    ``av:{question_key}:{phase}:{group}`` записи с ``extra.qt2_comp``
+    (policy=COMPOSITION_POLICY_VERSION, member_keys). Возвращаем
+    только записи, чья ``extra.qt2_comp.question_key`` совпадает —
+    чужие вопросы/фазы не пересекаются по построению ключа.
+    """
+    out: list[dict[str, Any]] = []
+    for a in (revision.get("asset_manifest") or []):
+        if not isinstance(a, dict):
+            continue
+        extra = a.get("extra") if isinstance(a.get("extra"), dict) else {}
+        comp = extra.get("qt2_comp")
+        if not isinstance(comp, dict):
+            continue
+        if str(comp.get("question_key") or "") != question_key:
+            continue
+        out.append({
+            "key": str(a.get("key") or ""),
+            "kind": str(a.get("kind") or ""),
+            "mime": str(a.get("mime") or ""),
+            "size": int(a.get("size") or 0),
+            "sha256": str(a.get("sha256") or "")[:16],
+            "status": str(a.get("status") or ""),
+            "policy": comp.get("policy"),
+            "phase": str(comp.get("phase") or ""),
+            "group": str(comp.get("group") or ""),
+            "member_keys": [str(k) for k in
+                            (comp.get("member_keys") or [])],
+            "duration_ms": comp.get("duration_ms")
+                or extra.get("duration_ms"),
+            "prepared_path": str(a.get("prepared_path") or ""),
+        })
+    return out
 
 
 def asset_public(entry: dict[str, Any], *,

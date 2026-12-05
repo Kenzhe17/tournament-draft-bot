@@ -710,3 +710,60 @@ async def test_json_responses_no_store(client, app, db):
         assert r.status_code == 200, path
         assert r.headers["cache-control"] == "private, no-store", path
         assert r.headers["x-content-type-options"] == "nosniff", path
+
+
+@pytest.mark.asyncio
+async def test_real_session_grant_lifecycle(client, app, db,
+                                            monkeypatch):
+    """Реальный current_user (БЕЗ dependency_overrides):
+
+    - viewer-сессия без гранта → 403;
+    - grant_permission(quiz.library) в БД → 200 на следующем запросе
+      (effective_permissions перечитывается на каждый запрос);
+    - revoke_permission → сразу 403 (revocation без перелогина);
+    - просроченный/поддельный токен → 401.
+    """
+    from control_center import config as cc_config
+    from control_center import security
+    monkeypatch.setattr(cc_config, "SESSION_SECRET", "s" * 40)
+    from storage import admin_config_store as acs
+
+    await db["pool"].execute(acs.SCHEMA)
+    uid = 880001
+    tok = security.issue_session({
+        "sub": str(uid), "username": "viewer1", "avatar": "",
+        "guild_id": GUILD, "role": "viewer"})
+    client.cookies.set("cc_session", tok)
+
+    r = await client.get("/api/quiz-library/packs")
+    assert r.status_code == 403
+
+    await acs.grant_permission(GUILD, uid, "quiz.library")
+    try:
+        r = await client.get("/api/quiz-library/packs")
+        assert r.status_code == 200
+        # и media endpoint тоже открывается грантом
+        pid, rev = await _mk_v2_pack(db, sha="sha-sess",
+                                     digest="c3" * 32)
+        r = await client.get(
+            f"/api/quiz-library/packs/{pid}"
+            f"/revisions/{rev['id']}/assets/content?key=x")
+        assert r.status_code == 404  # auth OK, asset нет — не 403
+    finally:
+        await acs.revoke_permission(GUILD, uid, "quiz.library")
+
+    r = await client.get("/api/quiz-library/packs")
+    assert r.status_code == 403
+
+    # просроченная сессия → 401
+    expired = security.issue_session({
+        "sub": str(uid), "username": "v", "avatar": "",
+        "guild_id": GUILD, "role": "viewer"}, ttl=-10)
+    client.cookies.set("cc_session", expired)
+    r = await client.get("/api/quiz-library/packs")
+    assert r.status_code == 401
+
+    # подделанный токен → 401
+    client.cookies.set("cc_session", tok[:-4] + "AAAA")
+    r = await client.get("/api/quiz-library/packs")
+    assert r.status_code == 401
