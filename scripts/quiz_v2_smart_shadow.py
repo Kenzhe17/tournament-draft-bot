@@ -20,11 +20,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# Works both as a file and piped via stdin (`python - ... < script`)
+# inside the Railway container where scripts/ is dockerignored.
+_root = Path(__file__).resolve().parent.parent \
+    if "__file__" in globals() else Path.cwd()
+sys.path.insert(0, str(_root))
 
 from services.quiz_time.v2 import automod as V2A
 from services.quiz_time.v2 import contracts as C
