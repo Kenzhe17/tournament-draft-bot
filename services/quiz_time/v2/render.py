@@ -123,9 +123,32 @@ _PHASE_ICON_KEYS = {
 
 
 def _soft_icon(phase: PhaseKind) -> str:
+    """Иконка фазы ТОЛЬКО из emoji registry — Unicode fallback
+    (❓/✅) не используем: owner visual mandate."""
     from utils.design import emojis as _emojis  # lazy: config bridge
     key = _PHASE_ICON_KEYS.get(phase, "question")
-    return _emojis.em(key) or _emojis.FALLBACKS.get(key, "")
+    return _emojis.em(key)
+
+
+# Semantic accents (owner visual mandate): question — muted purple,
+# reveal — muted green, прочее — neutral. ctx.accent_color может
+# нести явный оверрайд из плана; фаза — базовый semantic слой.
+_PHASE_ACCENT = {
+    PhaseKind.QUESTION: 0x8E6FF0,
+    PhaseKind.ANSWER: 0x3BA55D,
+    PhaseKind.EXPLANATION: 0x8E6FF0,
+}
+_NEUTRAL_ACCENT = 0x95A5A6
+_MUTED_GOLD = 0xB8860B
+
+
+def _phase_accent(phase: PhaseKind, ctx: "RenderContext") -> int:
+    explicit = int(getattr(ctx, "accent_color", 0) or 0)
+    # ctx default 0x3498DB — legacy blue, не semantic: заменяем
+    # фазовым цветом; явные не-дефолтные значения уважаем.
+    if explicit and explicit != 0x3498DB:
+        return explicit
+    return _PHASE_ACCENT.get(phase, _ACCENT)
 _KIND_EXT = {
     "image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg",
     "image/gif": ".gif", "image/webp": ".webp", "image/bmp": ".bmp",
@@ -2631,10 +2654,13 @@ class QuizTimeRenderer:
                 parts.append(f"⏱ ~{int(-(-duration_ms // 1000))}с")
             parts.append(f"Макс. очков `{min(ctx.max_points, MAX_POINTS)}`")
         else:
+            # ANSWER/EXPLANATION: «вопрос N · тема» уже в шапке —
+            # footer дублировал её. Оставляем только компактный
+            # контекст без повтора (owner: duplicate footers).
             ref = []
             if ctx.question_number:
-                ref.append(f"вопрос {ctx.question_number}")
-            if ctx.theme_name:
+                ref.append(f"#{ctx.question_number}")
+            if ctx.theme_name and phase is PhaseKind.EXPLANATION:
                 ref.append(ctx.theme_name[:60])
             if ref:
                 parts.append(" · ".join(ref))
@@ -2703,8 +2729,9 @@ class QuizTimeRenderer:
                     if not (isinstance(c, discord.ui.TextDisplay)
                             and not (c.content or "").strip())]
         view = discord.ui.LayoutView(timeout=None)
-        view.add_item(discord.ui.Container(*children,
-                                           accent_color=ctx.accent_color))
+        view.add_item(discord.ui.Container(
+            *children,
+            accent_color=_phase_accent(phase, ctx)))
         # 1 контейнер + children (MediaGallery items не считаются
         # отдельными компонентами — items внутри gallery)
         return view, 1 + len(children)
@@ -2750,7 +2777,7 @@ class QuizTimeRenderer:
             return None
         embed = discord.Embed(
             title=title or None, description=desc or None,
-            color=ctx.accent_color)
+            color=_phase_accent(phase, ctx))
         for kind, payload in draft.atoms:
             if kind == "media" and payload.is_image:
                 embed.set_image(
