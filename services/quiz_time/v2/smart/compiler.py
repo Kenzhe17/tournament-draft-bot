@@ -189,9 +189,6 @@ def _class_for_alias(text: str, cls: EQ.AnswerClass,
     return cls
 
 
-_FLEX_WRAPPED_RE = re.compile(r"^\(\?i\)\\b\(\?:(.*)\)\\b$", re.DOTALL)
-_STRICT_LITERAL_RE = re.compile(r"^[+-]?[\d][\d.,]*$")
-
 # Zero-typo-tolerance answer classes -> strict edge policy (prefix
 # excludes ``.``,`,`` ``+`` ``-`` so «.42»/«+42»/«-42» can't alias
 # «42»). Everything else gets sentence edges.
@@ -206,6 +203,29 @@ def _edge_policy(text: str, answer_class: str) -> str:
             nf.punct_class in _STRICT_PUNCT:
         return "strict"
     return "sentence"
+
+
+def _smart_flex_body(surface: str) -> str | None:
+    """Punct-PRESERVING char-flex body (replaces V1 ``_char_flex_body``
+    which strips ALL non-alnum — that made «Дуэйн "Скала" Джонсон»
+    uncoverable in practice and «v1.2» collapse to «v12»).
+
+    Engine WM semantics (sep_compact) strip ONLY ``[\\s-]`` — so the
+    body flexes alnum AND keeps every other character literal,
+    joined by ``[\\s\\-]*``: «майн крафт», «майн-крафт», «м а й н…»
+    all match, while «майнкрафт!» without the required interior
+    punctuation can never match.
+    """
+    core = re.sub(r"[\s\-]+", "", surface)
+    if not core:
+        return None
+    pieces = []
+    for ch in core:
+        if ch in "ёе":
+            pieces.append("[её]")
+        else:
+            pieces.append(re.escape(ch))
+    return r"[\s\-]*".join(pieces)
 
 
 def _alias_coverage_parts(text: str, *, case_sensitive: bool,
@@ -248,22 +268,15 @@ def _alias_coverage_parts(text: str, *, case_sensitive: bool,
         if re.fullmatch(r"[+-]?\d+\.\d+", surface):
             bodies.append(body.replace(r"\.", ","))
         return [], bodies, "strict"
-    pats, reason = V2A._candidate_patterns(
-        text, case_sensitive=case_sensitive)
-    if reason or not pats:
-        return [], [], edge
-    ready: list[str] = []
-    bodies: list[str] = []
-    for p in pats:
-        if p.startswith("\\A") and p.rstrip().endswith("\\z"):
-            ready.append(p)          # verified whole-message literal
-            continue
-        m = _FLEX_WRAPPED_RE.match(p)
-        if m:
-            bodies.append(m.group(1))
-            continue
-        return [], [], edge         # non-WM shape -> uncoverable
-    return ready, bodies, edge
+    if case_sensitive:
+        pats, _reason = V2A._candidate_patterns(
+            text, case_sensitive=True)
+        ready = [p for p in pats
+                 if p.startswith("\\A") and p.rstrip().endswith("\\z")]
+        return ready, [], "exact"
+    # sentence classes: punct-preserving char-flex body.
+    body = _smart_flex_body(surface)
+    return [], ([body] if body else []), edge
 
 
 # ------------------------------------------------------------ main compile

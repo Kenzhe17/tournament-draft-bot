@@ -492,6 +492,20 @@ class TestWholeMessagePunctuation:
         assert not _hits(art, "Minecraft или Terraria")
         assert not _hits(art, "Minecraft123")
 
+    def test_interior_punct_preserved_in_flex(self):
+        # V1 char-flex stripped ALL non-alnum — quoted/slashed answers
+        # could never match their own pattern. Punct-preserving flex
+        # keeps interior punctuation literal.
+        art = _compile('Дуэйн "Скала" Джонсон')
+        assert art.coverage.status == "full"
+        assert _hits(art, 'Дуэйн "Скала" Джонсон')
+        assert _hits(art, 'дуэйн "скала" джонсон!')
+        # unquoted variant is a DIFFERENT normalized answer — must
+        # not be blocked (engine would not score it either).
+        assert not _hits(art, 'Дуэйн Скала Джонсон')
+        # spaced/hyphenated letters still covered (sep_compact)
+        assert _hits(art, 'д у э й н "с к а л а" джонсон')
+
     def test_negation_whole_message(self):
         art = _compile("не зеленый")
         assert _hits(art, "не зеленый")
