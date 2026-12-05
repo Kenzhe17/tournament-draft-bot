@@ -258,3 +258,202 @@ export const adminApi2 = {
   modReports: () =>
     get<{ items: Record<string, unknown>[] }>("/api/admin/moderation/reports"),
 };
+
+// ---------- quiz library (read-only, organizer+) ----------
+export interface QLRevisionBrief {
+  id: number; revision: number; source_format: string;
+  parser_version: string; ir_schema_version: string;
+  source_digest: string; compat_status: string;
+  compat_levels: Record<string, { status: string; codes: string[] }>;
+  compat_reason_codes: Record<string, number>;
+  created_by: number | null; created_at: string;
+  pinned_sessions: number; pinned_active_sessions: number;
+}
+export interface QLPrepareJob {
+  id: number; status: string; attempts: number; max_attempts: number;
+  revision_id: number | null; last_error: string;
+  result: Record<string, unknown>;
+  created_at: string; updated_at: string;
+  started_at: string; finished_at: string;
+}
+export interface QLAdmissionSummary {
+  status: string | null; questions_total: number | null;
+  counts: Record<string, number>; reason_counts: Record<string, number>;
+  revision_id?: number;
+}
+export interface QLPack {
+  id: number; name: string; version: number | null;
+  language: string; status: string; approved_at: string;
+  difficulty: number | null; publisher: string; tags: string[];
+  active_questions: number; total_questions: number;
+  media_available: boolean; created_at: string;
+  revisions: QLRevisionBrief[]; latest_revision_id: number | null;
+  prepare_job: QLPrepareJob | null; admission: QLAdmissionSummary | null;
+}
+export interface QLQuestionItem {
+  question_key?: string; id?: number; ordinal: number;
+  round_name: string; theme_name: string; question_type: string;
+  text_preview: string; cost: number | null;
+  status: string; exclude_reason: string | null;
+  enabled?: boolean; shown_count?: number;
+  answer_count?: number; wrong_count?: number;
+  has_media: boolean; media_kinds: string[];
+  answer_kind?: string | null;
+  smart?: QLSmartSummary | null;
+  admission?: { status: string; playable: boolean;
+    primary_reason: string; primary_stage?: string;
+    answer_kind?: string; media_kinds?: string[]; ux_class?: string;
+    technical_reason?: string; runtime_reason?: string };
+}
+export interface QLSmartSummary {
+  coverage_status: string; answer_class: string; answer_kind: string;
+  accepted_count: number; rejected_count: number;
+  regex_count: number; regex_budget: number;
+  compiler_fingerprint: string;
+}
+export interface QLSmartAlias {
+  text: string | null; layer: string | null; source: string | null;
+  rule: string | null; approved_by: string | null;
+  generated: boolean; answer_class: string | null; display: boolean;
+}
+export interface QLSmartPreview {
+  schema: string; shadow_only: boolean;
+  question_key: string; revision_id: number;
+  canonical: string; answer_kind: string; answer_class: string;
+  negation_sensitive: boolean; matching_mode: string;
+  compiler_fingerprint: string; spec_version: string;
+  original_aliases: QLSmartAlias[]; generated_aliases: QLSmartAlias[];
+  rejected_candidates: { candidate: string | null; reason: string | null;
+    layer: string | null }[];
+  display_aliases: string[];
+  coverage: { status: string; accepted_alias_count: number;
+    covered_alias_count: number; regex_count: number;
+    regex_budget: number; pattern_lengths: number[];
+    uncovered: string[]; overflow_candidates: string[];
+    patterns: string[] };
+  extra: Record<string, unknown>;
+}
+export interface QLAcceptanceTest {
+  engine: string; question_key: string; revision_id: number;
+  shadow_only: boolean; experimental: boolean;
+  smart: { accepted: boolean; matched_alias: string | null;
+    matched_layer: string | null; normalized_key: string;
+    normalized_surface: string; matching_mode: string;
+    compiler_fingerprint: string; error?: string };
+  legacy: { matched: boolean; matched_answer: string | null;
+    playable_kind?: boolean; error?: string } | null;
+}
+export interface QLCompareResult {
+  pack_id: number;
+  from: QLRevisionBrief; to: QLRevisionBrief;
+  summary: { from_total: number; to_total: number;
+    only_in_from: number; only_in_to: number;
+    changed: number; unchanged: number };
+  only_in_from: { question_key: string; text_preview: string }[];
+  only_in_to: { question_key: string; text_preview: string }[];
+  changed: { question_key: string; ordinal: number;
+    text_preview: string; fields: string[] }[];
+  changed_truncated: boolean;
+}
+export interface QLQuestionDetail {
+  engine: string;
+  pack: { id: number; name: string };
+  revision?: QLRevisionBrief | null;
+  smart?: QLSmartPreview | null;
+  question: Record<string, unknown> & {
+    question_key?: string; id?: number; text?: string;
+    right_answers?: string[]; wrong_answers?: string[];
+    answer?: { kind: string; aliases?: string[]; composite?: string[];
+      choices?: { id: string; text: string; correct: boolean;
+        asset_key: string | null }[]; numeric?: Record<string, unknown> | null;
+      display?: string; case_sensitive?: boolean };
+    question_media?: { kind: string; asset_key: string | null;
+      value: string; placement: string; duration_ms?: number | null;
+      parallel_group?: string | null; seq?: boolean;
+      au_cover?: boolean }[];
+    answer_media?: { kind: string; asset_key: string | null;
+      value: string; placement: string; duration_ms?: number | null;
+      parallel_group?: string | null; seq?: boolean;
+      au_cover?: boolean }[];
+    explanation_text?: string; explanation_items?: {
+      kind: string; value: string; asset_key: string | null }[];
+    answer_phase_text?: string;
+    media_asset_keys?: string[];
+    admission?: QLQuestionItem["admission"];
+  };
+  media?: Record<string, QLAssetPublic | { missing_manifest?: boolean }>;
+  composed?: QLComposedAsset[];
+}
+export interface QLComposedAsset {
+  key: string; kind: string; mime: string; size: number;
+  sha256: string; status: string; policy: number | null;
+  phase: string; group: string; member_keys: string[];
+  duration_ms?: number | null; prepared_path: string;
+  servable?: boolean; content_url: string | null;
+}
+export interface QLAssetPublic {
+  key: string; kind: string; mime: string; size: number;
+  status: string; source_ref: string;
+  has_source: boolean; has_prepared: boolean; servable?: boolean;
+  content_url: string; source_url: string | null; prepared_url: string | null;
+}
+export interface QLPackDetail {
+  pack: Record<string, unknown> & { id: number; name: string;
+    status: string; version: number | null };
+  revisions: QLRevisionBrief[];
+  selected_revision: QLRevisionBrief | null;
+  prepare_job: QLPrepareJob | null;
+  v1_questions: { total: number; by_status: Record<string, number>;
+    themes: { name: string; questions: number }[] };
+  v2: null | {
+    questions_total: number;
+    admission: { status: string | null; questions_total: number | null;
+      counts: Record<string, number>;
+      reason_counts: Record<string, number> };
+    rounds_themes: { rounds: { name: string; questions: number;
+      themes: { name: string; questions: number }[] }[] };
+    media: { questions_with_media: number;
+      media_kind_questions: Record<string, number>;
+      media_items_total: number };
+  };
+}
+
+const qlParams = (p: Record<string, string | number | boolean | undefined>) => {
+  const q = new URLSearchParams();
+  Object.entries(p).forEach(([k, v]) => {
+    if (v !== undefined && v !== "") q.set(k, String(v));
+  });
+  return q.toString();
+};
+
+export const quizLibraryApi = {
+  packs: () => get<{ packs: QLPack[]; total: number }>(
+    "/api/quiz-library/packs"),
+  pack: (id: number, revisionId?: number) =>
+    get<QLPackDetail>(`/api/quiz-library/packs/${id}` +
+      (revisionId ? `?revision_id=${revisionId}` : "")),
+  questions: (packId: number,
+               p: Record<string, string | number | boolean | undefined>) =>
+    get<{ engine: string; pack_id: number; revision: QLRevisionBrief | null;
+      items: QLQuestionItem[]; total: number; limit: number;
+      offset: number }>(
+      `/api/quiz-library/packs/${packId}/questions?${qlParams(p)}`),
+  questionV2: (packId: number, key: string, revisionId?: number) =>
+    get<QLQuestionDetail>(
+      `/api/quiz-library/packs/${packId}/questions/` +
+      `${encodeURIComponent(key)}` +
+      (revisionId ? `?revision_id=${revisionId}` : "")),
+  questionV1: (packId: number, id: number) =>
+    get<QLQuestionDetail>(
+      `/api/quiz-library/packs/${packId}/v1/questions/${id}`),
+  acceptanceTest: (packId: number, key: string, message: string,
+                    revisionId?: number, fingerprint?: string) =>
+    get<QLAcceptanceTest>(
+      `/api/quiz-library/packs/${packId}/questions/` +
+      `${encodeURIComponent(key)}/acceptance-test?` +
+      qlParams({ message, revision_id: revisionId,
+                 fingerprint })),
+  compareRevisions: (packId: number, a: number, b: number) =>
+    get<QLCompareResult>(
+      `/api/quiz-library/packs/${packId}/revisions/compare?a=${a}&b=${b}`),
+};

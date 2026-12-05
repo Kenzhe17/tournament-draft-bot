@@ -31,6 +31,9 @@ PERM_AUDIT_VIEW = "audit.view"
 PERM_ACTIONS_EXECUTE = "actions.execute"
 PERM_RBAC_MANAGE = "rbac.manage"
 PERM_ECONOMY_FINANCE = "economy.finance"
+# Quiz Library (Agent 08): read-only инспекция SIQ-пакетов, ответов
+# и media-preview — organizer-level и выше (admin/organizer/owner).
+PERM_QUIZ_LIBRARY = "quiz.library"
 
 DISCORD_ADMIN_PERMISSION = 0x8
 
@@ -42,7 +45,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "feature_flags.manage", "tournament.manage", "matchmaking.manage",
         "shop.manage", "players.manage", "ocr.manage", "games.manage",
         "discord.manage", "design.manage", "moderation.manage",
-        "economy.manage", "vac.manage",
+        "economy.manage", "vac.manage", "quiz.library",
     }),
     "moderator": frozenset({
         PERM_PANEL_VIEW, PERM_SETTINGS_VIEW, PERM_AUDIT_VIEW,
@@ -52,7 +55,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "organizer": frozenset({
         PERM_PANEL_VIEW, PERM_SETTINGS_VIEW,
         PERM_ACTIONS_EXECUTE,
-        "tournament.manage", "matchmaking.manage",
+        "tournament.manage", "matchmaking.manage", "quiz.library",
     }),
     "viewer": frozenset({
         PERM_PANEL_VIEW, PERM_SETTINGS_VIEW, PERM_AUDIT_VIEW,
