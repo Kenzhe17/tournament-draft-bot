@@ -85,11 +85,12 @@ async def _db_report(session_ids: list[str]) -> dict:
 
 
 async def _run_one(host, client, *, count: int, duration: int,
-                   pause: int, tag: str) -> dict:
+                   pause: int, tag: str,
+                   channel_id: int = CHANNEL_ID) -> dict:
     """Start one real game; wait for engine completion (bounded)."""
     owner_id = client.user.id
     rt, report = await host.start(
-        guild_id=GUILD_ID, channel_id=CHANNEL_ID,
+        guild_id=GUILD_ID, channel_id=channel_id,
         owner_id=owner_id, pack_ids=list(PACK_IDS), count=count,
         duration=duration, pause=pause, prize=0)
     sid = rt.session_id
@@ -110,7 +111,9 @@ async def _run_one(host, client, *, count: int, duration: int,
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["sequential", "parallel",
-                                       "report"], default="sequential")
+                                       "single", "report"],
+                    default="sequential")
+    ap.add_argument("--channel-id", type=int, default=CHANNEL_ID)
     ap.add_argument("--count", type=int, default=5)
     ap.add_argument("--duration", type=int, default=15)
     ap.add_argument("--pause", type=int, default=5)
@@ -159,15 +162,27 @@ async def main() -> int:
                     host, client, count=args.count,
                     duration=args.duration, pause=args.pause,
                     tag=f"seq{i}"))
-        else:  # parallel — two simultaneous games
+        elif args.mode == "single":
+            results = [await _run_one(
+                host, client, count=args.count,
+                duration=args.duration, pause=args.pause,
+                tag="single", channel_id=args.channel_id)]
+        else:  # parallel — two simultaneous games, staggered start
+            # so the second plan snapshot sees the first game's
+            # reservations (all-or-nothing reserve rejects overlap).
+            async def _par2():
+                await asyncio.sleep(4)
+                return await _run_one(
+                    host, client, count=args.count,
+                    duration=args.duration, pause=args.pause,
+                    tag="par2",
+                    channel_id=1578809724760236233)
             results = await asyncio.gather(
                 _run_one(host, client, count=args.count,
                          duration=args.duration, pause=args.pause,
                          tag="par1"),
-                _run_one(host, client, count=args.count,
-                         duration=args.duration, pause=args.pause,
-                         tag="par2"),
-                return_exceptions=True)
+                _par2(),
+                return_exceptions=False)
         results = [r for r in results
                    if isinstance(r, dict)]
         sids = [r["session_id"] for r in results]
