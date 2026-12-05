@@ -38,6 +38,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -1153,6 +1154,161 @@ def cmd_status(args) -> int:
     return asyncio.run(_status(args))
 
 
+# ------------------------------------------------------------- guide UX
+
+_GUIDE_STATE = ".qt2_probe_guide.json"
+
+
+def _guide_state() -> dict:
+    p = Path(_GUIDE_STATE)
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 — corrupt state ->
+            # fresh guide, never trusted.
+            return {"corrupt": True, "done": []}
+    return {"done": []}
+
+
+def _guide_save(st: dict) -> None:
+    Path(_GUIDE_STATE).write_text(
+        json.dumps(st, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+
+
+def cmd_guide(args) -> int:
+    """Emit Discord-ready instruction batches for the human tester.
+
+    No terminal/env needed by the owner: each batch lists the exact
+    message to type and the expected verdict; tester replies in the
+    probe channel with ``QT2 <case-id> B`` (blocked) or
+    ``QT2 <case-id> A`` (allowed) — collectable via channel history.
+    State file tracks completed case ids for pause/resume.
+    """
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    cases = [c for c in plan.get("cases", [])
+             if c.get("actor") == "human"]
+    auto = [c for c in plan.get("auto_cases", [])]
+    st = _guide_state()
+    done = set(st.get("done") or [])
+    todo = [c for c in cases if c.get("id") not in done]
+    batch_n = int(getattr(args, "batch", 10) or 10)
+    out = {
+        "channel": "quiz_probe",
+        "tester_reply_format": "QT2 <case-id> B|A",
+        "auto_cases": len(auto),
+        "total_human": len(cases), "remaining": len(todo),
+        "completed": len(done),
+        "batches": [],
+    }
+    for bi in range(0, len(todo), batch_n):
+        chunk = todo[bi:bi + batch_n]
+        out["batches"].append({
+            "batch": bi // batch_n + 1,
+            "cases": [{
+                "id": c.get("id"), "probe": c.get("probe"),
+                "type_exactly": c.get("message"),
+                "expect": c.get("expect"),
+                "note": c.get("note"),
+                "wait_seconds": c.get("wait_seconds"),
+                "reply": f"QT2 {c.get('id')} "
+                         f"{'B' if c.get('expect') == 'block' else 'A'}",
+            } for c in chunk],
+        })
+    Path(args.out).write_text(
+        json.dumps(out, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+    print(f"guide -> {args.out}: {len(todo)} remaining human cases "
+          f"in {len(out['batches'])} batch(es), "
+          f"{len(auto)} auto cases (run separately)")
+    return 0
+
+
+def cmd_guide_done(args) -> int:
+    """Mark case ids complete (pause/resume bookkeeping)."""
+    st = _guide_state()
+    done = set(st.get("done") or [])
+    for cid in args.ids:
+        done.add(cid)
+    st["done"] = sorted(done)
+    _guide_save(st)
+    print(f"marked {len(args.ids)} case(s) done; "
+          f"total completed={len(done)}")
+    return 0
+
+
+_REPLY_RE = re.compile(r"^\s*QT2\s+(\S+)\s+([BA])\b",
+                       re.IGNORECASE)
+
+
+async def _collect(args) -> int:
+    """Auto-collect tester verdicts from channel history.
+
+    Tester replies ``QT2 <case-id> B`` (blocked) or ``QT2 <case-id>
+    A`` (allowed). 'A' verdicts are corroborated by locating the
+    exact typed message in the same history window (tester author);
+    'B' verdicts are human-reported (blocked leaves no trace).
+    Writes probes-collect.jsonl + prints PASS/FAIL/NOT VERIFIED.
+    """
+    plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+    _guild_id, channel_id = _check_target(args)
+    tester_id = _tester_id(args)
+    by_id = {c.get("id"): c for c in plan.get("cases", [])}
+    client = await _client()
+    try:
+        msgs = await client.http.request(
+            _route("GET", "/channels/{channel_id}/messages",
+                   channel_id=channel_id),
+            params={"limit": 100})
+    finally:
+        await client.close()
+    replies = {}
+    contents = {}   # exact content -> author_id (for 'A' corroboration)
+    for m in msgs or []:
+        content = str(m.get("content") or "")
+        author = int((m.get("author") or {}).get("id", 0) or 0)
+        mm = _REPLY_RE.match(content)
+        if mm:
+            replies[mm.group(1).upper()] = mm.group(2).upper()
+        if author == (tester_id or -1):
+            contents.setdefault(content, author)
+    out_path = Path(args.out)
+    counts = {"pass": 0, "fail": 0, "unverified": 0, "pending": 0}
+    lines = []
+    for cid, c in sorted(by_id.items()):
+        verdict = replies.get(str(cid).upper())
+        if verdict is None:
+            counts["pending"] += 1
+            continue
+        actual = "block" if verdict == "B" else "allow"
+        # 'A' claims need the typed message visible in history.
+        verified = "human_reported" if verdict == "B" else None
+        if verdict == "A":
+            want = str(c.get("message") or "")
+            verified = ("corroborated"
+                        if contents.get(want) == tester_id
+                        else "UNVERIFIED")
+        agree = (actual == c.get("expect")) \
+            if c.get("expect") != "any" else None
+        if agree is False:
+            counts["fail"] += 1
+        elif agree is True and verified in ("corroborated",
+                                            "human_reported"):
+            counts["pass"] += 1
+        else:
+            counts["unverified"] += 1
+        lines.append({"id": cid, "expect": c.get("expect"),
+                      "reported": actual, "agree": agree,
+                      "verification": verified})
+    out_path.write_text(
+        "".join(json.dumps(ln, ensure_ascii=False) + "\n"
+                for ln in lines), encoding="utf-8")
+    print(json.dumps({"collected": len(lines), **counts,
+                      "out": str(out_path)}, ensure_ascii=False))
+    return 0 if counts["fail"] == 0 and counts["pending"] == 0 \
+        and counts["unverified"] == 0 and counts["pass"] > 0 else 2
+
+
 # ------------------------------------------------------------------- main
 
 def main() -> int:
@@ -1168,6 +1324,24 @@ def main() -> int:
     m = sub.add_parser("matrix", help="P-A..P-O conformance matrix")
     m.add_argument("--out", default="matrix.json")
     m.set_defaults(fn=cmd_matrix)
+
+    g = sub.add_parser("guide", help="Discord-ready tester batches")
+    g.add_argument("--plan", required=True)
+    g.add_argument("--out", default="guide.json")
+    g.add_argument("--batch", type=int, default=10)
+    g.set_defaults(fn=cmd_guide)
+
+    gd = sub.add_parser("guide-done", help="mark cases completed")
+    gd.add_argument("ids", nargs="+")
+    gd.set_defaults(fn=cmd_guide_done)
+
+    cl = sub.add_parser("collect", help="auto-collect tester verdicts")
+    cl.add_argument("--plan", required=True)
+    cl.add_argument("--guild", required=True)
+    cl.add_argument("--channel", required=True)
+    cl.add_argument("--out", default="probes-collect.jsonl")
+    cl.add_argument("--tester", default=None)
+    cl.set_defaults(fn=lambda a: asyncio.run(_collect(a)))
 
     for name, fn in (("run", cmd_run), ("cleanup", cmd_cleanup),
                      ("status", cmd_status)):
