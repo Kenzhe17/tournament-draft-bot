@@ -8,9 +8,8 @@ documented — closure requires code + reproducible test evidence.
 
 Candidate branch: `integration/social5-final-candidate`
 Input SHA: `df011834` (SESSION 19) on foundation `1fef4022`
-(Wave III freeze). Code HEAD after targeted closure:
-`2cadf80b` (commits `e01b254e`, `bfb26a6b`, `2cadf80b` on top of
-`315fb052`).
+(Wave III freeze). Code HEAD after SESSION 20A targeted
+closure: `51923cd5` (on top of `8fd556cf` / `2cadf80b`).
 
 Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 
@@ -105,11 +104,26 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   marker (word-boundary, not substring), bot+guild+channel+kind
   proof, immutable intent ts preserved.
 - `message_repair.find_replacement_message`: scan-limit
-  exhaustion now checked BEFORE accepting `found` (ordering
-  fix); match at boundary → `ambiguous`.
-- Evidence: commits `e01b254e`; `tests/test_panel_publish.py`
-  (16), `tests/test_message_repair.py` (6), squad PG suite
-  (37, real PG via pgserver) all green.
+  exhaustion checked BEFORE accepting `found`; SESSION 20A:
+  marker-aware identity (R1), parse failure → ambiguous.
+- SESSION 20A additions:
+  - P0.2: `reconcile_intent` — parse failure ANYWHERE in scan →
+    `unknown` even with a readable match; presumed-orphan delete
+    revalidates the authoritative binding snapshot first.
+  - P0.3: `operator_clear_intent` fenced — exact expected nonce
+    (+optional version/state), fresh `pending` denied (publisher
+    quiescence, no timeout-only force-clear), identity
+    revalidated after every CAS conflict, published bindings
+    untouched, actor/reason/evidence/outcome audited.
+  - P0.4: Admin Hub relocation carries durable `relocation_id`;
+    `_restore_published` refuses when another authoritative
+    binding exists (`published_exists` → ambiguous commit
+    survives); `_cleanup_relocated` removes only records owned
+    by this relocation; foreign fresh relocation → conflict.
+- Evidence: commits `e01b254e`, `51923cd5`;
+  `tests/test_panel_publish.py` (23), `tests/test_message_repair.py`
+  (12), `tests/test_admin_hub_relocation.py` (6), squad PG suite
+  (real PG via pgserver) all green.
 
 ### R2 — Complete reconciliation — CLOSED (code+tests)
 - `services/message_repair.py::find_replacement_message`:
@@ -123,24 +137,34 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   exhaustion/parse-fail → unknown), exact nonce marker,
   bot+guild+channel proof, durable receipt shortcut.
 - Status: CLOSED for panel + tournament repair surfaces;
-  tournament-card ATTEMPT IDENTITY remains R1 OPEN.
+  tournament-card attempt identity closed by R1 (SESSION 20A).
 
 ---
 
 ## OPEN blockers (release-blocking unless noted)
 
-### R1 — Unique publication identity (tournament cards) — OPEN
-- Panels (squad/info/admin) now carry nonce in muted footer +
-  binding payload. Classic/Ultimatum/BR main cards still prove
-  delivery by `payload_sig` content hash only — hash equality is
-  not attempt identity; two identical renders are
-  indistinguishable (acceptable for identical content, but a
-  nonce would make receipts exact).
-- Acceptance: durable attempt id embedded in card (muted footer
-  `-# … · <nonce>`), stored in repair intent, verified on
-  reconcile; hash remains secondary check.
-- Severity: HIGH (publication integrity). Owner: SESSION 20
-  follow-up / SESSION 21 prep.
+### R1 — Unique publication identity (tournament cards) — CLOSED (code+tests, SESSION 20A)
+- Classic (`bot.py::_repair_main_card`) and Ultimatum
+  (`views/ultimatum_view.py::_repair_main_card_ult`) repair now
+  generate a unique attempt `token` (uuid4 hex) that is BOTH the
+  durable intent identity AND a marker rendered in the sent card
+  as muted line `-# rz3 repair · <token>`
+  (`services/message_repair.py::append_repair_marker`). The
+  marker is stored in the intent (`card_repair.marker` /
+  `repair_state.marker`) and `payload_sig` is computed over the
+  marked payload — hash remains secondary integrity evidence.
+- `find_replacement_message(expected_marker=...)`: match requires
+  marker AND hash; hash-without-marker is NOT adopted (no
+  auto-adoption of identical content); marker-without-hash →
+  ambiguous; parse failure / scan exhaustion / multi-match →
+  ambiguous; legacy hash-only intents keep hash-only matching
+  (conservative — they cannot prove attempt identity, so they
+  resolve only via known_message_id receipt or operator review).
+- BR (`cogs/br.py`) has NO repair/publication-intent path — it
+  edits `tournament.message_id` directly; nothing to port.
+  Documented, not a defect of this closure.
+- Evidence: `tests/test_message_repair.py` (+6 marker cases),
+  commit `51923cd5`.
 
 ### R4 — Authoritative state (Classic update path) — CLOSED (code)
 - `bot.py::update_tournament_message`: BOTH authoritative reads
@@ -153,15 +177,20 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
   full channel-reuse/delayed-callback sweep remains a staging
   checklist item (B9).
 
-### R5 — Durable JSON outcomes — CLOSED (code)
-- `_repair_persist_resync` is now TRI-STATE:
+### R5 — Durable JSON outcomes — CLOSED (code, strengthened SESSION 20A)
+- `_repair_persist_resync` is TRI-STATE:
   `committed` / `not_committed` / `unknown`. Reread failure →
-  `unknown`, which is NEVER treated as a failed write: callers
-  (`begin_card_repair`, `commit_card_repair`,
-  `release_card_repair`) keep the mutated in-memory state on
-  unknown so a later ordinary `save()` cannot overwrite a
-  potentially committed durable record. Applies to both
-  single-file and sharded `_persist_repair_target` paths.
+  `unknown`, NEVER treated as a failed write.
+- SESSION 20A P0.1: `begin_card_repair` returns the token ONLY
+  on proven durable commit — `unknown` preserves the in-memory
+  uncertain claim (blocks duplicate claims, reconcile-able) but
+  authorizes ZERO Discord sends; `commit_card_repair` /
+  `release_card_repair` return True only on `committed` —
+  `unknown` keeps the memory mutation and reports False so
+  callers re-read authoritative state instead of trusting a
+  confirmed outcome. Applies to single-file and sharded modes.
+- Evidence: `tests/test_wave3_publication_integrity.py`
+  (+5 claim tri-state cases incl. restart-after-ambiguous).
 
 ### R6 — Actual credited amount — PARTIAL
 - Production `43de99bc` cap-conservation defect found in
@@ -252,7 +281,7 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 | Gate | Status |
 |---|---|
 | Development GO | YES for candidate scope (suite green — exact count in FINAL_INTEGRATION_REPORT) |
-| Integration GO | NO — R1 nonce identity, R6 residual, R7/B6, B1/B2/B4/B7/B8/B10 open; staging E2E pending |
+| Integration GO | NO — R6 residual, R7/B6, B1/B2/B4/B7/B8/B10 open; staging E2E pending |
 | Server Makeover readiness | PARTIAL — panel contracts ready; see SESSION21_HANDOFF |
 | Staging GO | NO — pending Discord E2E (B9) |
 | Migration GO | NO — gate OFF, R7/B6 open |
