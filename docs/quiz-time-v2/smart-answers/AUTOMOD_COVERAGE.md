@@ -113,3 +113,43 @@ Any divergence → pattern generator fix or alias rejection. The
 equivalence claim "AutoMod hides ⟺ engine would score" is only as
 strong as this conformance suite — it is a release gate, not a
 one-time check.
+
+## 6. Shared acceptance contract (P0 corpus fix, HEAD pending)
+
+Engine (`engine.normalize_answer`/`answer_matches`) and the AutoMod
+regex compiler now share ONE documented equivalence contract:
+
+- **Separator class**: flex bodies join answer units with `[\W_]`
+  (any non-letter/digit) — exactly the character set
+  `normalize_answer` strips. `"Скала"`, `?`, `!`, `/`, `()`, emoji and
+  edge whitespace variants the engine accepts are therefore always
+  covered. Previously only `[\s\-]` was allowed → internal punctuation
+  produced coverage misses (corpus: 286 misses / 58 questions).
+- **Phrase aliases**: multi-token answers additionally require a
+  bounded-gap phrase pattern (`[\s\S]{0,100}?` between tokens) because
+  the engine accepts answer words as an ordered subsequence inside a
+  <=6-word message. If it does not fit the 260-char cap the alias is
+  `uncoverable` — fail-closed exclusion, surfaced via
+  `Candidate.unsupported_reason` (`automod_uncoverable:*`) in the
+  selection preview / Quiz Library.
+- **Tokens**: `_tokens` splits on non-alphanumeric runs, so punctuation
+  inside a source alias becomes a boundary — explicit source aliases
+  are preserved verbatim as accepted keys (dedup only exact
+  case-folded duplicates).
+- **Negation / over-coverage**: Rust regex has no look-around, so
+  `не X` and >6-word messages containing the answer ARE hidden while
+  the engine rejects them. This is the SAFE direction: the dual gate
+  (`match_answer_spec` AND `match_hidden_answer`) means such messages
+  are deleted but can never score. Reported as `over_coverage`, never
+  a miss. It is a documented limitation, not Discord-conformance
+  proof — live conformance remains a separate gate.
+- **Case-sensitive** specs keep `\A…\z` literal-exact patterns;
+  numeric rules keep boundary-guard patterns; Kazakh letters flow
+  through the same `[\W_]` classes (unicode-aware in both Rust regex
+  and Python `re`).
+
+Corpus gate: `scripts/qt2_corpus_diff.py` replays the battery over
+ALL revisions (supported + partial), reports legacy and Smart Answers
+separately, counts misses among ADMITTED questions only, lists
+excluded questions with reasons, admission rate and alias
+preservation. Zero `misses_admitted` is the release criterion.

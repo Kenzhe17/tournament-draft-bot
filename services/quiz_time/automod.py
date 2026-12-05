@@ -50,7 +50,11 @@ class AnswerCoverage:
 
 
 def _tokens(text: str) -> list[str]:
-    return [p for p in re.split(r"[\s\-]+", (text or "").strip()) if p]
+    # Tokens = maximal alphanumeric runs (letters/digits, no underscore —
+    # engine's normalize_answer strips '_' too). Punctuation inside an
+    # alias ("Скала", '?', '/') becomes a token boundary, matching how
+    # the engine normalizes it to a space.
+    return re.findall(r"[^\W_]+", (text or "").strip())
 
 
 def _escape_token(token: str) -> str:
@@ -69,7 +73,12 @@ def _token_flex_body(text: str) -> str | None:
     parts = [p for p in parts if p]
     if not parts:
         return None
-    return r"[\s\-]+".join(parts)
+    # Engine normalize_answer strips ALL non-alphanumeric chars — the
+    # separator class must cover every such char (quotes, ?, !, /, (),
+    # emoji...), not just whitespace/hyphen, or punct-bearing variants
+    # the engine accepts stay visible. \w covers letters/digits;
+    # [\W_] = everything else (Rust regex & Python re compatible).
+    return r"[\W_]+".join(parts)
 
 
 def _compact_alnum(text: str, *, transliterate: bool) -> str:
@@ -95,7 +104,34 @@ def _char_flex_body(text: str, *, transliterate: bool) -> str | None:
             pieces.append("[еёЕЁ]")
         else:
             pieces.append(re.escape(ch))
-    return r"[\s\-]*".join(pieces)
+    # Same contract as _token_flex_body: separators between chars may
+    # be ANY non-alphanumeric sequence — engine strips them all.
+    return r"[\W_]*".join(pieces)
+
+
+# Engine answer_matches accepts an answer whose words appear as an
+# ordered subsequence inside a short (<=6 word) message — extra words may
+# sit BETWEEN answer words. Char/token flex only allows non-alnum
+# separators, so interleaved-word forms need a bounded wildcard gap.
+# 100 chars comfortably covers a 6-word message; still bounded so the
+# pattern cannot span arbitrary text.
+PHRASE_GAP = r"[\s\S]{0,100}?"
+
+
+def _phrase_flex_body(text: str, *, transliterate: bool) -> str | None:
+    """Word-level pattern with bounded wildcard gap between tokens.
+
+    Covers engine's subsequence acceptance («ответ: красный квадрат»,
+    «красный это квадрат») as well as punct/compact forms — the gap
+    matches any chars including none. Only defined for multi-token
+    answers; single-token answers are covered by char/token flex.
+    """
+    src = normalize_answer(text) if transliterate else text
+    parts = [_escape_token(p) for p in _tokens(src)]
+    parts = [p for p in parts if p]
+    if len(parts) < 2:
+        return None
+    return PHRASE_GAP.join(parts)
 
 
 def _wrap_pattern(body: str) -> str | None:
@@ -109,16 +145,23 @@ def _wrap_pattern(body: str) -> str | None:
 
 
 def _coverage_for_answer(answer: str) -> list[str] | None:
-    """Return the single safest AutoMod regex covering an answer.
+    """Return AutoMod regex(es) covering an answer.
 
-    Prefers char-flex (surface + translit) which subsumes token-flex; falls
-    back to narrower token-flex combinations when the compact form would
-    exceed the Discord length cap. Returns None when nothing fits.
+    Up to two patterns may be returned: a flex pattern (char/token,
+    surface + translit) for punctuation/compact/case variants, and —
+    for multi-token answers — a phrase pattern with a bounded wildcard
+    gap covering engine's <=6-word subsequence acceptance (extra words
+    between answer words). Multi-token answers REQUIRE phrase coverage:
+    if it does not fit the Discord length cap the answer is
+    uncoverable (fail-closed) rather than silently under-covering.
     """
     surface_char = _char_flex_body(answer, transliterate=False)
     translit_char = _char_flex_body(answer, transliterate=True)
+    surface_phrase = _phrase_flex_body(answer, transliterate=False)
+    translit_phrase = _phrase_flex_body(answer, transliterate=True)
     surface_token = _token_flex_body(answer)
     translit_token = _token_flex_body(normalize_answer(answer))
+    need_phrase = surface_phrase is not None or translit_phrase is not None
     combos: list[list[str | None]] = [
         [surface_char, translit_char],
         [surface_char, translit_token],
@@ -129,6 +172,8 @@ def _coverage_for_answer(answer: str) -> list[str] | None:
         [surface_token],
         [translit_token],
     ]
+    flex_pat: str | None = None
+    flex_bodies: list[str] = []
     for combo in combos:
         bodies: list[str] = []
         for body in combo:
@@ -138,8 +183,23 @@ def _coverage_for_answer(answer: str) -> list[str] | None:
             continue
         pattern = _wrap_pattern("|".join(bodies))
         if pattern:
-            return [pattern]
-    return None
+            flex_pat = pattern
+            flex_bodies = bodies
+            break
+    if flex_pat is None:
+        return None
+    if not need_phrase:
+        return [flex_pat]
+    phr_bodies = [b for b in (surface_phrase, translit_phrase) if b]
+    phr_pat = _wrap_pattern("|".join(dict.fromkeys(phr_bodies)))
+    if phr_pat is None:
+        return None
+    # Prefer a single merged pattern to save the per-rule pattern budget.
+    merged = _wrap_pattern("|".join(
+        dict.fromkeys(flex_bodies + phr_bodies)))
+    if merged:
+        return [merged]
+    return [flex_pat, phr_pat]
 
 
 def build_answer_coverage(answers: Iterable[str]) -> AnswerCoverage:

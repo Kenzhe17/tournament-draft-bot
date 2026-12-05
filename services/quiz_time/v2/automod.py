@@ -178,7 +178,10 @@ def _alias_patterns(alias: str) -> tuple[list[str], str | None]:
 
 def _flex_bodies(text: str, level: str) -> list[str]:
     """Dedup flex-тела для строки на заданном уровне ('char'|'token'),
-    surface + translit. char-flex subsumes token-flex."""
+    surface + translit + phrase. char-flex subsumes token-flex; phrase
+    (bounded gap) is REQUIRED semantics for multi-token parts — engine
+    принимает слова части как subsequence в коротком сообщении, поэтому
+    чередование слов внутри части обязано скрываться на любом уровне."""
     bodies: list[str] = []
     for translit in (False, True):
         if level == "char":
@@ -188,6 +191,10 @@ def _flex_bodies(text: str, level: str) -> list[str]:
         else:
             src = _v1.normalize_answer(text) if translit else text
             body = _v1._token_flex_body(src)
+        if body and body not in bodies:
+            bodies.append(body)
+    for translit in (False, True):
+        body = _v1._phrase_flex_body(text, transliterate=translit)
         if body and body not in bodies:
             bodies.append(body)
     return bodies

@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from services.quiz_time.v2 import automod as AM
 from services.quiz_time.v2 import contracts as C
 from services.quiz_time.v2 import preflight as PF
 from services.quiz_time.v2.selection import core as SC
@@ -224,6 +225,28 @@ async def load_candidates(
                         playable = False
                         unsupported_reason = C.R_ASSET_NOT_READY
                         break
+            # AutoMod coverage gate (P0 answer-coverage integrity): a
+            # playable question whose accepted answers cannot ALL be
+            # hidden by Discord-safe regex within rule budgets is
+            # excluded here — same fail-closed contract the runtime
+            # gate enforces — and the reason surfaces via
+            # Candidate.unsupported_reason -> selection rejections ->
+            # Quiz Library preview.
+            if playable:
+                spec = getattr(q, "answer", None)
+                if spec is not None and getattr(
+                        spec, "kind", None) in C.PLAYABLE_ANSWER_KINDS:
+                    try:
+                        AM.require_coverage(
+                            spec, question_key=q.question_key)
+                    except C.PreflightFailed as exc:
+                        playable = False
+                        unsupported_reason = (
+                            f"automod_uncoverable:{exc}")
+                    except Exception:  # noqa: BLE001 — fail closed
+                        playable = False
+                        unsupported_reason = (
+                            "automod_uncoverable:coverage_error")
             if not playable and not include_unsupported:
                 unsup_n += 1
                 continue
