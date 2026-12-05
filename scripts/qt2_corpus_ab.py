@@ -34,17 +34,33 @@ _ARGS = _ap.parse_args()
 _MODE = _ARGS.mode
 
 if _MODE == "before":
+    # Fully initialise the REAL packages first (v2/__init__ imports
+    # .automod eagerly), then swap in pre-fix modules and rebind the
+    # package attributes so `from pkg import mod` resolves OLD code.
+    import services.quiz_time  # noqa: F401
+    import services.quiz_time.v2  # noqa: F401
+    import services.quiz_time.v2.automod  # noqa: F401
+    import services.quiz_time.v2.preflight  # noqa: F401
+    import services.quiz_time.automod  # noqa: F401
+
     def _load(name: str, path: str):
         spec = importlib.util.spec_from_file_location(name, path)
         mod = importlib.util.module_from_spec(spec)
         sys.modules[name] = mod
         spec.loader.exec_module(mod)
         return mod
-    _load("services.quiz_time.automod", "/data/qt2probe/before_v1.py")
-    _load("services.quiz_time.v2.automod",
-          "/data/qt2probe/before_v2am.py")
-    _load("services.quiz_time.v2.preflight",
-          "/data/qt2probe/before_pf.py")
+    _v1 = _load("services.quiz_time.automod",
+                "/data/qt2probe/before_v1.py")
+    sys.modules["services.quiz_time.automod"] = _v1
+    setattr(sys.modules["services.quiz_time"], "automod", _v1)
+    _v2 = _load("services.quiz_time.v2.automod",
+                "/data/qt2probe/before_v2am.py")
+    sys.modules["services.quiz_time.v2.automod"] = _v2
+    setattr(sys.modules["services.quiz_time.v2"], "automod", _v2)
+    _pf = _load("services.quiz_time.v2.preflight",
+                "/data/qt2probe/before_pf.py")
+    sys.modules["services.quiz_time.v2.preflight"] = _pf
+    setattr(sys.modules["services.quiz_time.v2"], "preflight", _pf)
 
 import asyncpg
 
