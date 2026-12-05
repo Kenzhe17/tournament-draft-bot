@@ -79,13 +79,6 @@ _PROT_RE_NATIVE = re.compile(
 _WS_LAT = re.compile(r"[^0-9a-z\x00]+")
 _WS_NATIVE = re.compile(r"[^0-9a-zа-яёқғұүңіә\x00]+")
 
-# Natives whose transliteration is a multi-char sequence — the
-# inverse-class body cannot produce them from one char, so tokens
-# containing them also get a native-surface alternative.
-# str.maketrans maps ordinals -> strings; normalise to chars.
-_MULTI_NATIVES = frozenset(
-    chr(n) for n, v in _eng._TRANSIT.items() if len(v) > 1)
-
 # Inverse transliteration: canonical (post-translit) char -> set of
 # raw chars the engine maps to it. Latin/digit chars map to
 # themselves; single-char _TRANSIT entries add their native source.
@@ -248,76 +241,98 @@ def contract_match(spec: C.AnswerSpec, text: str) -> str | None:
 # ------------------------------------------------------------- AutoMod
 
 
-def _alnum_char_body_native(ch: str) -> str:
-    """Regex body for a native-script alnum char (surface fallback)."""
-    if ch in "еёЕЁ":
-        return "[её]"
-    return re.escape(ch)
+def _punct_class_body(ch: str) -> str:
+    """Literal class for protected punctuation — covers NFKC/compat
+    variants (dash family, fullwidth forms). Hard boundary: no
+    separator may appear inside it (the canonical key agrees)."""
+    variants = [ch]
+    for v, canon in _PUNCT_CANON.items():
+        if canon == ch:
+            variants.append(v)
+    if ch == "-":
+        variants = list(dict.fromkeys(list(_DASH_FAMILY) + ["-"]))
+    cls = "".join(re.escape(v) for v in variants)
+    return f"[{cls}]"
 
 
-def _token_body_walk(token: str, char_body) -> str:
-    """Shared walker: alnum runs char-flexed with ``[\\W_]*``;
-    protected punctuation is a hard literal class (no separator may
-    appear inside it — the canonical key treats it as a boundary)."""
-    parts: list[str] = []
-    i, n = 0, len(token)
-    while i < n:
-        ch = token[i]
-        if ch.isalnum():
-            j = i
-            while j < n and token[j].isalnum():
-                j += 1
-            run = token[i:j]
-            parts.append(r"[\W_]*".join(char_body(c) for c in run))
-            i = j
+def _translit_of(ch: str) -> str | None:
+    """Canonical output of one native char: _TRANSIT value, identity
+    for latin/digit, '' for deletable ь/ъ, None for non-alnum."""
+    v = _eng._TRANSIT.get(ord(ch))
+    if v is not None:
+        return v
+    return ch if ch.isalnum() else None
+
+
+def _segment_bodies(native_tok: str) -> list[tuple[bool, str]]:
+    """Per-char segment bodies for one native token, aligned to the
+    canonical (transliterated) form.
+
+    Returns ``[(is_punct, body), ...]``.
+
+    - latin/digit char        -> inverse-translit class (identity +
+      every native that maps to it);
+    - multi-char translit     -> ``(?:inv_seq|native_char)`` so BOTH
+      «джа» (single ж) and «dzha»/«d z h a» match;
+    - deletable ь/ъ           -> no segment (covered by the
+      ``[\\W_ьъ]`` separator class);
+    - protected punct         -> hard literal class.
+    """
+    segs: list[tuple[bool, str]] = []
+    for ch in native_tok:
+        if not ch.isalnum():
+            segs.append((True, _punct_class_body(ch)))
+            continue
+        canon = _translit_of(ch)
+        if canon is None or canon == "":
+            continue  # deletable — separator class covers it
+        if len(canon) == 1:
+            segs.append((False, _INV_BODY.get(canon,
+                                              re.escape(canon))))
         else:
-            variants = [ch]
-            for v, canon in _PUNCT_CANON.items():
-                if canon == ch:
-                    variants.append(v)
-            if ch == "-":
-                variants = list(dict.fromkeys(
-                    list(_DASH_FAMILY) + ["-"]))
-            cls = "".join(re.escape(v) for v in variants)
-            parts.append(f"[{cls}]")
-            i += 1
-    return "".join(parts)
+            inv_seq = r"[\W_ьъ]*".join(
+                _INV_BODY.get(c, re.escape(c)) for c in canon)
+            segs.append((False, f"(?:{inv_seq}|{re.escape(ch)})"))
+    return segs
 
 
-def _inv_token_body(token: str) -> str:
-    """Inverse-translit body: each canonical char -> class of raw
-    chars the engine maps to it (covers native/Latin/Kazakh/mixed)."""
-    return _token_body_walk(
-        token, lambda c: _INV_BODY.get(c, re.escape(c)))
-
-
-def _native_token_body(token: str) -> str:
-    return _token_body_walk(token, _alnum_char_body_native)
+def _join_segments(segs: list[tuple[bool, str]]) -> str:
+    """Join segment bodies: ``[\\W_ьъ]*`` between consecutive alnum
+    segments, nothing around protected punctuation (hard boundary —
+    the canonical key treats it the same way)."""
+    out = ""
+    prev_alnum = False
+    for is_punct, body in segs:
+        if is_punct:
+            out += body
+            prev_alnum = False
+        else:
+            if prev_alnum:
+                out += r"[\W_ьъ]*"
+            out += body
+            prev_alnum = True
+    return out
 
 
 def _form_pattern(form: AcceptedForm) -> str | None:
     """Anchored whole-message regex for one accepted form.
 
-    Per canonical token: inverse-translit body, plus a native-surface
-    alternative when the source's native key contains multi-char
-    transliteration chars (``ж,ц,ч,ш,щ,ю,я``). Tokens joined by
-    ``[\\W_]*`` — covers word and compact keys alike.
+    Built from the source's NATIVE tokenisation (segment-aligned to
+    canonical), so native/Latin/Kazakh/mixed scripts share one body.
+    Tokens joined by ``[\\W_ьъ]*`` — covers word and compact keys.
     """
     nwk, _ = contract_keys(form.source, transliterate=False)
     ntoks = nwk.split()
-    ttoks = form.word_key.split()
-    if not ttoks or len(ntoks) != len(ttoks):
+    if not ntoks:
         return None
     bodies: list[str] = []
-    for tt, nt in zip(ttoks, ntoks):
-        inv = _inv_token_body(tt)
-        if any(c in _MULTI_NATIVES for c in nt):
-            nat = _native_token_body(nt)
-            bodies.append(inv if inv == nat else f"(?:{inv}|{nat})")
-        else:
-            bodies.append(inv)
-    body = r"[\W_]*".join(bodies)
-    pat = rf"(?i)\A[\W_]*{body}[\W_]*\z"
+    for nt in ntoks:
+        segs = _segment_bodies(nt)
+        if not segs:
+            return None
+        bodies.append(_join_segments(segs))
+    body = r"[\W_ьъ]*".join(bodies)
+    pat = rf"(?i)\A[\W_ьъ]*{body}[\W_ьъ]*\z"
     return pat if len(pat) <= MAX_REGEX_LENGTH else None
 
 
