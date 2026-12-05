@@ -433,6 +433,10 @@ explicitly). Pre-existing order dependence, not introduced here.
 ## 12. Final SHA & CI
 
 - Code HEAD: `692786e3` (implementation + tests)
-- Final HEAD (docs): filled at commit time — see git log
-- CI run: filled after dispatch — see FINAL_RELEASE_BLOCKERS /
-  report below
+- Final HEAD (docs): this commit — `integration/social5-final-candidate`
+- CI run:
+  https://github.com/Kenzhe17/tournament-draft-bot/actions/runs/47498258867
+  on `4c1473d9` (docs HEAD before this §12 fill) — **4/4 success**
+  (python-and-postgres, panel-build, docker-build, docker-smoke).
+  Final docs-only SHA re-verified by dispatch on exact HEAD — see
+  git log / FINAL_RELEASE_BLOCKERS.
