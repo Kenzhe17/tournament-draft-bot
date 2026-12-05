@@ -351,6 +351,15 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                       AND (s.id IS NULL OR s.state IN
                            ('finished','cancelled','failed'))
                     """)
+                # Durable startup recovery candidates: any session
+                # with publishing/uncertain reservations — resolved
+                # purely from publish-event journal evidence below.
+                inflight = await conn.fetch(
+                    """
+                    SELECT DISTINCT session_id
+                    FROM quiz_v2_question_reservations
+                    WHERE state IN ('publishing','uncertain')
+                    """)
             for row in rows:
                 try:
                     rep = await sel.reconcile_session_reservations(
@@ -363,6 +372,22 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 except Exception:
                     logger.exception(
                         "qt2 selection reconcile failed %s",
+                        row["session_id"])
+            # Durable startup recovery: resolve publishing/uncertain
+            # reservations of ANY session from publish-event journal
+            # evidence — survives process restarts, no in-memory
+            # runtime needed. Evidence-gated; ambiguous stays blocked.
+            for row in inflight:
+                try:
+                    from services.quiz_time.v2 import selection_flow as _SF
+                    rep = await _SF.recover_session_reservations(
+                        str(row["session_id"]))
+                    if any(rep.values()):
+                        logger.info("qt2 selection recover %s: %s",
+                                    row["session_id"], rep)
+                except Exception:
+                    logger.exception(
+                        "qt2 selection startup recover failed %s",
                         row["session_id"])
         except Exception:
             logger.exception("qt2 selection reconcile sweep failed")

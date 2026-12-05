@@ -173,6 +173,33 @@ class SelectionRuntime:
             session_id=self.session_id, seq=int(item.seq),
             fencing_token=self.fencing_token, reason=reason)
 
+    # -------------------------------------------- shared-tx hooks
+    # Agent 00 P0: compose with v2store publish journal inside ONE
+    # conn.transaction() — Discord network stays outside.
+
+    async def intent_tx(self, conn: Any, item: ReservationItem, *,
+                        publish_ref: str) -> None:
+        await self.store.record_publish_intent_tx(
+            conn, reservation_id=None, session_id=self.session_id,
+            seq=int(item.seq), fencing_token=self.fencing_token,
+            publish_ref=publish_ref)
+
+    async def confirm_tx(self, conn: Any, item: ReservationItem, *,
+                         publish_ref: str,
+                         publication_seq: int = 0) -> None:
+        await self.store.confirm_publication_tx(
+            conn, session_id=self.session_id, seq=int(item.seq),
+            fencing_token=self.fencing_token,
+            publication_seq=int(publication_seq),
+            publication_ref=publish_ref)
+
+    async def uncertain_tx(self, conn: Any, item: ReservationItem, *,
+                           reason: str) -> None:
+        await self.store.mark_uncertain_tx(
+            conn, fencing_token=self.fencing_token,
+            session_id=self.session_id, seq=int(item.seq),
+            reason=reason)
+
     # ------------------------------------------------ session end
 
     async def recover(self) -> dict[str, int]:
@@ -290,6 +317,82 @@ class SelectionRuntime:
 async def ensure_selection_schema() -> None:
     """Startup migration hook — explicit DDL activation only."""
     await QuizTimeV2SelectionStore().ensure_schema()
+
+
+async def recover_session_reservations(session_id: str
+                                       ) -> dict[str, int]:
+    """Durable startup recovery — NO in-memory SelectionRuntime.
+
+    Scans persisted ``publishing``/``uncertain`` reservations for
+    ``session_id`` and resolves each from actual
+    ``quiz_v2_publish_events`` journal evidence via
+    ``resolve_uncertain`` (identity/fencing/visibility re-verified
+    inside the store). Fencing token comes from the persisted
+    reservation row — recovery acts as recorded plan owner.
+    Ambiguous/in-flight outcomes stay blocked; nothing is released
+    without evidence."""
+    from storage.db import get_pool
+    from storage.quiz_time_v2_store import QuizTimeV2Store
+    out = {"published": 0, "released": 0, "skipped": 0,
+           "errors": 0}
+    sel = QuizTimeV2SelectionStore()
+    v2 = QuizTimeV2Store()
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, seq, state, publish_ref, fencing_token
+            FROM quiz_v2_question_reservations
+            WHERE session_id=$1
+              AND state IN ('publishing','uncertain')
+            ORDER BY seq
+            """, str(session_id))
+    for r in rows:
+        state = str(r["state"])
+        ikey = str(r["publish_ref"] or "")
+        if not ikey:
+            out["skipped"] += 1
+            continue
+        try:
+            ev = await v2.publish_event(ikey)
+        except Exception:  # noqa: BLE001 — lookup failure keeps
+            # the reservation blocked for the next sweep.
+            out["errors"] += 1
+            continue
+        if ev is None:
+            out["skipped"] += 1
+            continue
+        msgs = ev.get("messages") or []
+        est = str(ev.get("state") or "")
+        visible = est in ("published", "partial") or any(
+            str(m.get("state")) == "published" for m in msgs)
+        inflight = est in ("intent", "sending") or any(
+            str(m.get("state")) in ("intent", "sending", "unknown")
+            for m in msgs)
+        try:
+            if visible and not inflight:
+                await sel.resolve_uncertain(
+                    reservation_id=int(r["id"]),
+                    fencing_token=int(r["fencing_token"]),
+                    outcome="published",
+                    evidence={"idempotency_key": ikey})
+                out["published"] += 1
+            elif not visible and est in ("cancelled", "failed"):
+                await sel.resolve_uncertain(
+                    reservation_id=int(r["id"]),
+                    fencing_token=int(r["fencing_token"]),
+                    outcome="never_published",
+                    evidence={"idempotency_key": ikey})
+                out["released"] += 1
+            else:
+                out["skipped"] += 1
+        except Exception:
+            # leaves the row blocked (fail-closed).
+            out["errors"] += 1
+            logger.exception(
+                "qt2 startup recover resolve failed session=%s "
+                "res=%s", session_id, r["id"])
+    return out
 
 
 def reservation_items(plan: SC.SelectionPlan

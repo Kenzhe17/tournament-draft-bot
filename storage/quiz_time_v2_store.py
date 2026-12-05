@@ -1566,6 +1566,7 @@ class QuizTimeV2Store:
         revision_id: int | None = None,
         message_ordinals: list[int] | tuple[int, ...] | None = None,
         payload: dict[str, Any] | None = None,
+        _tx_conn: Any | None = None,
     ) -> dict[str, Any]:
         """Записать publish intent шага ДО Discord-вызова.
 
@@ -1582,9 +1583,24 @@ class QuizTimeV2Store:
 
         ordinals = sorted({int(o) for o in (message_ordinals or [0])})
         digest = _payload_digest(payload)
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await self._ensure_ddl(conn)
+        if _tx_conn is None:
+            pool = await get_pool()
+            async with pool.acquire() as _conn:
+                await self._ensure_ddl(_conn)
+                async with _conn.transaction():
+                    return await self.record_publish_intent(
+                        session_id=session_id, round_id=round_id,
+                        idempotency_key=idempotency_key,
+                        question_key=question_key,
+                        phase_kind=phase_kind,
+                        phase_index=phase_index,
+                        generation=generation, step_seq=step_seq,
+                        channel_id=channel_id, revision_id=revision_id,
+                        message_ordinals=message_ordinals,
+                        payload=payload, _tx_conn=_conn)
+        conn = _tx_conn
+        await self._ensure_ddl(conn)
+        if True:  # caller may own tx; body indent preserved
             async with conn.transaction():
                 row = await conn.fetchrow(
                     """
@@ -1716,29 +1732,39 @@ class QuizTimeV2Store:
             return await self._get_publish_msgs(conn, ev["id"])
 
     async def mark_publish_sending(self, idempotency_key: str, *,
-                                   generation: int | None = None
+                                   generation: int | None = None,
+                                   _tx_conn: Any | None = None
                                    ) -> dict[str, Any] | None:
         """Claim шага: ``intent|failed → sending``. Возвращает строку
         только победившему worker'у — единственный, кто может начать
         отправку. ``failed`` claim'ится, т.к. 'failed' ставится
         исключительно для доказуемо неотправленного события.
         ``generation`` — fencing: stale worker с чужой генерацией
-        получает None."""
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await self._ensure_ddl(conn)
-            row = await conn.fetchrow(
-                """
-                UPDATE quiz_v2_publish_events
-                SET state='sending', attempts=attempts+1,
-                    updated_at=now()
-                WHERE idempotency_key=$1
-                  AND state IN ('intent','failed')
-                  AND ($2::int IS NULL OR generation=$2)
-                RETURNING *
-                """,
-                idempotency_key, generation)
-            return _decode_row(row) if row else None
+        получает None. ``_tx_conn`` — compose inside caller tx."""
+        if _tx_conn is None:
+            pool = await get_pool()
+            async with pool.acquire() as _conn:
+                await self._ensure_ddl(_conn)
+                async with _conn.transaction():
+                    return await self.mark_publish_sending(
+                        idempotency_key, generation=generation,
+                        _tx_conn=_conn)
+        conn = _tx_conn
+        await self._ensure_ddl(conn)
+        if True:  # caller may own tx; keep nested savepoint
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    UPDATE quiz_v2_publish_events
+                    SET state='sending', attempts=attempts+1,
+                        updated_at=now()
+                    WHERE idempotency_key=$1
+                      AND state IN ('intent','failed')
+                      AND ($2::int IS NULL OR generation=$2)
+                    RETURNING *
+                    """,
+                    idempotency_key, generation)
+                return _decode_row(row) if row else None
 
     async def claim_publish_message(self, idempotency_key: str,
                                     ordinal: int, *,
@@ -1863,12 +1889,22 @@ class QuizTimeV2Store:
     async def record_publish_receipts(
         self, idempotency_key: str, messages: list[dict[str, Any]], *,
         generation: int | None = None,
+        _tx_conn: Any | None = None,
     ) -> dict[str, Any] | None:
         """Пакетное receipt всех сообщений шага одной транзакцией —
-        финальная фиксация атомарна даже при частичном списке."""
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await self._ensure_ddl(conn)
+        финальная фиксация атомарна даже при частичном списке.
+        ``_tx_conn`` — compose inside caller tx (Agent 09 confirm)."""
+        if _tx_conn is None:
+            pool = await get_pool()
+            async with pool.acquire() as _conn:
+                await self._ensure_ddl(_conn)
+                async with _conn.transaction():
+                    return await self.record_publish_receipts(
+                        idempotency_key, messages,
+                        generation=generation, _tx_conn=_conn)
+        conn = _tx_conn
+        await self._ensure_ddl(conn)
+        if True:  # caller may own tx; keep body indent
             async with conn.transaction():
                 ev = await self._get_publish_event(
                     conn, idempotency_key, for_update=True)
@@ -1970,16 +2006,25 @@ class QuizTimeV2Store:
     async def record_publish_failure(
         self, idempotency_key: str, error: str, *,
         ambiguous: bool = True, generation: int | None = None,
+        _tx_conn: Any | None = None,
     ) -> dict[str, Any] | None:
         """Шаг-уровневая неудача: применяется ко всем незавершённым
         сообщениям, затем состояние шага выводится из msgs
         (``_derive_event_state``). 'published'/'cancelled'/'partial'
-        не трогаются."""
+        не трогаются. ``_tx_conn`` — compose inside caller tx."""
         from services.quiz_time.v2.contracts import RevisionConflict
 
-        pool = await get_pool()
-        async with pool.acquire() as conn:
-            await self._ensure_ddl(conn)
+        if _tx_conn is None:
+            pool = await get_pool()
+            async with pool.acquire() as _conn:
+                await self._ensure_ddl(_conn)
+                async with _conn.transaction():
+                    return await self.record_publish_failure(
+                        idempotency_key, error, ambiguous=ambiguous,
+                        generation=generation, _tx_conn=_conn)
+        conn = _tx_conn
+        await self._ensure_ddl(conn)
+        if True:  # caller may own tx; keep body indent
             async with conn.transaction():
                 ev = await self._get_publish_event(
                     conn, idempotency_key, for_update=True)

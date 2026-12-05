@@ -89,6 +89,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from services.quiz_time import engine as qm_engine
 from services.quiz_time.v2 import contracts as c
+from storage.db import get_pool
 from storage.quiz_time_store import quiz_time_store
 from storage.quiz_time_v2_store import QuizTimeV2Store
 from utils.design.emojis import em
@@ -1869,18 +1870,6 @@ class V2SessionEngine:
                                        plan, receipt)
             return receipt
 
-        res = await record_intent(
-            session_id=self.session_id, round_id=qp.round_id,
-            idempotency_key=key, question_key=qp.question.question_key,
-            phase_kind=phase_kind, phase_index=0,
-            generation=qp.generation, step_seq=step_index,
-            channel_id=self.channel_id, revision_id=rev,
-            message_ordinals=[0],
-            payload={"phase": plan.phase.value,
-                     "step_index": step_index,
-                     "steps_total": plan.steps_total})
-        event = (res or {}).get("event") or {}
-        should_send = bool((res or {}).get("should_send", True))
         # Agent 09: QUESTION-phase delivery binds to the question
         # reservation (seq = QuestionPlan.seq). Hints/answer/
         # explanation phases do not move reservation state.
@@ -1891,6 +1880,54 @@ class V2SessionEngine:
                 # Selection enabled but this question has no
                 # reservation — fail closed BEFORE any Discord send.
                 raise c.PublishFailed("selection_item_missing")
+        # Explicit lifecycle + publication-identity validation
+        # BEFORE any send: only 'reserved' arms; 'publishing' replay
+        # allowed solely for THIS publish_ref; released/uncertain/
+        # conflicting identities fail closed.
+        sel_state = None
+        if sel_item is not None:
+            row = await self.selection.store \
+                .reservation_for_update_check(
+                    session_id=self.selection.session_id,
+                    seq=int(sel_item.seq))
+            st = str((row or {}).get("state") or "")
+            ref = str((row or {}).get("publish_ref") or "")
+            if st == "reserved":
+                sel_state = "arm"
+            elif st == "publishing" and ref == key:
+                sel_state = "replay"
+            else:
+                raise c.PublishFailed(
+                    f"selection_state_blocked:{st or 'missing'}")
+
+        claim = getattr(self.v2store, "mark_publish_sending", None)
+        # Transaction A: durable publish intent + CAS claim +
+        # reservation arm — ONE commit. Discord send stays outside.
+        pool = await get_pool()
+        async with pool.acquire() as conn, conn.transaction():
+            res = await record_intent(
+                session_id=self.session_id, round_id=qp.round_id,
+                idempotency_key=key,
+                question_key=qp.question.question_key,
+                phase_kind=phase_kind, phase_index=0,
+                generation=qp.generation, step_seq=step_index,
+                channel_id=self.channel_id, revision_id=rev,
+                message_ordinals=[0],
+                payload={"phase": plan.phase.value,
+                         "step_index": step_index,
+                         "steps_total": plan.steps_total},
+                _tx_conn=conn)
+            event = (res or {}).get("event") or {}
+            should_send = bool((res or {}).get("should_send", True))
+            if should_send:
+                if claim is not None:
+                    claimed = await claim(
+                        key, generation=qp.generation, _tx_conn=conn)
+                    if claimed is None:
+                        raise c.PublishFailed("publish_claim_lost")
+                if sel_state == "arm":
+                    await self.selection.intent_tx(
+                        conn, sel_item, publish_ref=key)
         if not should_send:
             existing = self._receipt_from_event(event, qp, phase_kind,
                                                 step_index)
@@ -1906,33 +1943,35 @@ class V2SessionEngine:
                                        plan, existing)
             return existing
 
-        claim = getattr(self.v2store, "mark_publish_sending", None)
-        if claim is not None:
-            claimed = await claim(key, generation=qp.generation)
-            if claimed is None:
-                raise c.PublishFailed("publish_claim_lost")
-        if sel_item is not None:
-            # Pre-send intent: reserved -> publishing, publish_ref =
-            # durable publish_events idempotency_key. Replay-safe:
-            # an already in-flight/published reservation raises a
-            # state conflict which we tolerate (idempotent rerun).
-            try:
-                await self.selection.intent(sel_item,
-                                            publish_ref=key)
-            except Exception as exc:
-                if "intent_requires_reserved" not in str(exc):
-                    raise
         try:
             receipt = await self._render_step(plan, qp, items, kind,
                                               publish_after_ms)
         except Exception as e:
             fail = getattr(self.v2store, "record_publish_failure", None)
-            if fail is not None:
-                await fail(key, f"{type(e).__name__}:{e}"[:400],
-                           ambiguous=True, generation=qp.generation)
-            if sel_item is not None:
-                await self._selection_uncertain(
-                    sel_item, f"send_error:{type(e).__name__}")
+            if fail is not None and sel_item is not None:
+                # Tx: ambiguous failure + reservation->uncertain
+                # atomically; fallback to sequential on legacy store.
+                try:
+                    pool = await get_pool()
+                    async with pool.acquire() as conn, \
+                            conn.transaction():
+                        await fail(key, f"{type(e).__name__}:{e}"[:400],
+                                   ambiguous=True,
+                                   generation=qp.generation,
+                                   _tx_conn=conn)
+                        await self.selection.uncertain_tx(
+                            conn, sel_item,
+                            reason=f"send_error:{type(e).__name__}")
+                except Exception:
+                    pass
+            else:
+                if fail is not None:
+                    await fail(key, f"{type(e).__name__}:{e}"[:400],
+                               ambiguous=True,
+                               generation=qp.generation)
+                if sel_item is not None:
+                    await self._selection_uncertain(
+                        sel_item, f"send_error:{type(e).__name__}")
             raise
         self._verify_receipt(receipt, qp, phase_kind, step_index)
         # Per-message receipts: ordinal = index в receipt.messages.
@@ -1945,38 +1984,54 @@ class V2SessionEngine:
         confirmed = False
         try:
             if rec is not None and receipt.messages:
-                n_msgs = len(receipt.messages)
-                if n_msgs > 1 and record_intent is not None:
-                    await record_intent(
-                        session_id=self.session_id,
-                        round_id=qp.round_id,
-                        idempotency_key=key,
-                        question_key=qp.question.question_key,
-                        phase_kind=phase_kind, phase_index=0,
-                        generation=qp.generation, step_seq=step_index,
-                        channel_id=self.channel_id, revision_id=rev,
-                        message_ordinals=list(range(n_msgs)),
-                        payload={"phase": plan.phase.value,
-                                 "step_index": step_index,
-                                 "steps_total": plan.steps_total})
-                out = await rec(key, [
-                    {"ordinal": i, "message_id": int(m.message_id),
-                     "channel_id": receipt.channel_id}
-                    for i, m in enumerate(receipt.messages)],
-                    generation=qp.generation)
-                # Подтверждение: event обязан дойти до 'published'
-                # (все per-message receipts зафиксированы
-                # транзакционно). Иное состояние — не подтверждённая
-                # публикация, blind retry запрещён.
-                ev_state = str(((out or {}).get("event") or {})
-                               .get("state") or "")
-                confirmed = ev_state == "published"
+                msgs = [{"ordinal": i,
+                         "message_id": int(m.message_id),
+                         "channel_id": receipt.channel_id}
+                        for i, m in enumerate(receipt.messages)]
+                # Transaction B: ordinal backfill + durable receipts
+                # + selection confirm (history row) — ONE commit.
+                # A confirm failure rolls receipts back too: no
+                # journal without history, no history without
+                # journal.
+                pool = await get_pool()
+                async with pool.acquire() as conn, conn.transaction():
+                    if len(msgs) > 1 and record_intent is not None:
+                        await record_intent(
+                            session_id=self.session_id,
+                            round_id=qp.round_id,
+                            idempotency_key=key,
+                            question_key=qp.question.question_key,
+                            phase_kind=phase_kind, phase_index=0,
+                            generation=qp.generation,
+                            step_seq=step_index,
+                            channel_id=self.channel_id,
+                            revision_id=rev,
+                            message_ordinals=list(range(len(msgs))),
+                            payload={"phase": plan.phase.value,
+                                     "step_index": step_index,
+                                     "steps_total":
+                                     plan.steps_total},
+                            _tx_conn=conn)
+                    out = await rec(key, msgs,
+                                    generation=qp.generation,
+                                    _tx_conn=conn)
+                    # Подтверждение: event обязан дойти до 'published'
+                    # (все per-message receipts зафиксированы
+                    # транзакционно). Иное состояние — не подтверждённая
+                    # публикация, blind retry запрещён.
+                    ev_state = str(((out or {}).get("event") or {})
+                                   .get("state") or "")
+                    confirmed = ev_state == "published"
+                    if confirmed and sel_item is not None:
+                        await self.selection.confirm_tx(
+                            conn, sel_item, publish_ref=key)
             else:
                 raise AttributeError("no_batch_receipt")
         except Exception:
             single = getattr(self.v2store, "record_publish_receipt",
                              None)
-            if single is not None and receipt.message_ids:
+            if (single is not None and receipt.message_ids
+                    and sel_item is None):
                 try:
                     await single(key, channel_id=receipt.channel_id,
                                  message_id=int(receipt.message_ids[0]),
@@ -1989,16 +2044,33 @@ class V2SessionEngine:
             # достигнута — исход неизвестен: фиксируем ambiguous
             # failure (state 'unknown' → только reconcile, не retry).
             fail = getattr(self.v2store, "record_publish_failure", None)
-            if fail is not None:
+            done = False
+            if fail is not None and sel_item is not None:
                 try:
-                    await fail(key, "receipt_unconfirmed",
-                               ambiguous=True,
-                               generation=qp.generation)
+                    pool = await get_pool()
+                    async with pool.acquire() as conn, \
+                            conn.transaction():
+                        await fail(key, "receipt_unconfirmed",
+                                   ambiguous=True,
+                                   generation=qp.generation,
+                                   _tx_conn=conn)
+                        await self.selection.uncertain_tx(
+                            conn, sel_item,
+                            reason="receipt_unconfirmed")
+                    done = True
                 except Exception:
                     pass
-            if sel_item is not None:
-                await self._selection_uncertain(
-                    sel_item, "receipt_unconfirmed")
+            if not done:
+                if fail is not None:
+                    try:
+                        await fail(key, "receipt_unconfirmed",
+                                   ambiguous=True,
+                                   generation=qp.generation)
+                    except Exception:
+                        pass
+                if sel_item is not None:
+                    await self._selection_uncertain(
+                        sel_item, "receipt_unconfirmed")
             raise c.PublishFailed("publish_receipt_unconfirmed")
         if sel_item is not None:
             if confirmed:
