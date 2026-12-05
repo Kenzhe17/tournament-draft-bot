@@ -259,12 +259,18 @@ class DiscordPhaseRenderer:
             text = str(getattr(request, "text", "") or "")
             if not text.strip():
                 return None
-            # Soft Dark visual identity: announcement/leaderboard/
-            # result — единые embed-карточки продукта (accent GAME
-            # purple); notice остаётся компактным plain-текстом.
-            if kind != "notice":
+            # Soft Dark visual identity: announcement — muted
+            # purple, leaderboard — neutral, result — muted gold;
+            # notice остаётся компактным plain-текстом.
+            _kind_color = {
+                "announcement": 0x8E6FF0,
+                "leaderboard": 0x95A5A6,
+                "result": 0xB8860B,
+            }
+            color = _kind_color.get(kind)
+            if color is not None:
                 embed = discord.Embed(
-                    description=text[:2000], color=0x8E6FF0)
+                    description=text[:2000], color=color)
                 try:
                     return await channel.send(embed=embed)
                 except Exception:
@@ -418,7 +424,8 @@ class QuizTimeV2Host:
             # playable-допуска (PLAYABLE_ANSWER_KINDS, R_* reasons).
             adm = PF.admission_report(
                 pkg, manifest,
-                revision_id=int(rev.get("id") or 0), config=config)
+                revision_id=int(rev.get("id") or 0), config=config,
+                prepared_dir=Path(self._asset_root()) / "prepared")
             playable_keys = {
                 v.question_key for v in adm.questions if v.playable}
             supported_keys = {
