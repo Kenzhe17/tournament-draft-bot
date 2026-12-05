@@ -653,3 +653,60 @@ async def test_revision_pin_counts(client, app, db):
     r = await client.get(
         f"/api/quiz-library/packs/{pid}/questions/pkg%231")
     assert r.json()["revision"]["pinned_sessions"] == 1
+
+
+# ------------------------------------------------- acceptance additions
+
+@pytest.mark.asyncio
+async def test_search_matches_answers_v2(client, app, db):
+    """Поиск q= находит вопрос по каноническому ответу/alias (V2)."""
+    pid, _ = await _mk_v2_pack(db, sha="sha-s", digest="a1" * 32,
+                             with_media=False)
+    _auth(app, _user())
+    # alias "4" — ответ pkg#1; текст вопроса не содержит "4" как
+    # отдельный токен поиска по display "4"
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions?q=4")
+    keys = {i["question_key"] for i in r.json()["items"]}
+    assert "pkg#1" in keys
+    # поиск по уникальному alias
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions?q=6")
+    keys = {i["question_key"] for i in r.json()["items"]}
+    assert "pkg#2" in keys
+
+
+@pytest.mark.asyncio
+async def test_search_matches_answers_v1(client, app, db):
+    """V1: q= ищет и по right_answers/wrong_answers (JSONB)."""
+    pid = await _import_v1(sha="sha-sv1")
+    _auth(app, _user())
+    # "Париж" — right_answer; "Лондон" — wrong_answer
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions?engine=v1&q="
+        + "%D0%9F%D0%B0%D1%80%D0%B8%D0%B6")  # Париж
+    assert r.json()["total"] == 1
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions?engine=v1&q="
+        + "%D0%9B%D0%BE%D0%BD%D0%B4%D0%BE%D0%BD")  # Лондон
+    assert r.json()["total"] == 1
+    r = await client.get(
+        f"/api/quiz-library/packs/{pid}/questions?engine=v1&q=zzz")
+    assert r.json()["total"] == 0
+
+
+@pytest.mark.asyncio
+async def test_json_responses_no_store(client, app, db):
+    """Защищённые JSON-ответы: Cache-Control no-store + nosniff."""
+    pid, _rev = await _mk_v2_pack(db, sha="sha-h", digest="b2" * 32)
+    _auth(app, _user())
+    for path in (
+        "/api/quiz-library/packs",
+        f"/api/quiz-library/packs/{pid}",
+        f"/api/quiz-library/packs/{pid}/questions",
+        f"/api/quiz-library/packs/{pid}/questions/pkg%231",
+    ):
+        r = await client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers["cache-control"] == "private, no-store", path
+        assert r.headers["x-content-type-options"] == "nosniff", path

@@ -27,7 +27,7 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from control_center import rbac
@@ -45,6 +45,12 @@ router = APIRouter(prefix="/api/quiz-library", tags=["quiz-library"])
 
 _PERM = rbac.PERM_QUIZ_LIBRARY
 _viewer = require_perm(_PERM)
+
+
+async def _no_store(response: Response) -> None:
+    """Protected answers/meta — никогда не кэшировать (RFC 9111)."""
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
 
 # In-process кэш flatten+admission по immutable revision_id.
 # Ревизии неизменяемы → кэш безопасен; LRU ограничен.
@@ -195,6 +201,7 @@ async def _revision_for_pack(pack_id: int,
 
 @router.get("/packs")
 async def list_packs(
+    _: Response = Depends(_no_store),
     user: PanelUser = Depends(_viewer),
 ) -> dict[str, Any]:
     """Каталог пакетов, видимых guild панели.
@@ -208,26 +215,29 @@ async def list_packs(
     v2 = QuizTimeV2Store()
     pack_ids = [int(p["id"]) for p in packs]
     jobs = await v2.prepare_jobs_for_packs(pack_ids)
-    pin_counts: dict[int, dict[str, int]] = {}
-    try:
-        # pin counts по всем ревизиям видимых пакетов одним запросом
-        if pack_ids:
-            from services.quiz_library import pack_revision_pin_counts
+    # anti-N+1: revisions и pin-counts — по одному запросу на каталог
+    revs_by_pack: dict[int, list[dict[str, Any]]] = {}
+    pin_by_pack: dict[int, dict[int, dict[str, int]]] = {}
+    if pack_ids:
+        try:
+            revs_by_pack = await QL.revisions_for_packs(pack_ids)
+            pin_by_pack = await QL.pin_counts_for_packs(pack_ids)
+        except Exception:
+            logger.debug("quiz-library batch meta failed",
+                         exc_info=True)
             for pid in pack_ids:
-                pin_counts.update(await pack_revision_pin_counts(pid))
-    except Exception:
-        logger.debug("quiz-library pin counts unavailable",
-                     exc_info=True)
+                try:
+                    revs_by_pack[pid] = await v2.list_revisions(pid)
+                except Exception:  # noqa: BLE001
+                    revs_by_pack[pid] = []
 
     out = []
     for p in packs:
         pid = int(p["id"])
-        try:
-            revs = await v2.list_revisions(pid)
-        except Exception:  # noqa: BLE001
-            revs = []
+        revs = revs_by_pack.get(pid, [])
+        pack_pins = pin_by_pack.get(pid, {})
         rev_briefs = [
-            _revision_brief(r, pin_counts.get(int(r.get("id") or 0)))
+            _revision_brief(r, pack_pins.get(int(r.get("id") or 0)))
             for r in revs]
         latest_rev = revs[0] if revs else None
         adm_summary = None
@@ -274,6 +284,7 @@ async def list_packs(
 async def pack_detail(
     pack_id: int,
     revision_id: int | None = None,
+    _: Response = Depends(_no_store),
     user: PanelUser = Depends(_viewer),
 ) -> dict[str, Any]:
     """Деталь пакета: метаданные, ревизии, prepare-jobs, rounds/themes,
@@ -304,15 +315,28 @@ async def pack_detail(
                 selected = _revision_brief(full,
                                            pin_counts.get(int(full["id"])))
 
-    # V1 questions stats (fallback view для паков без V2).
-    v1_questions = await quiz_time_store.list_questions(pack_id)
+    # V1 questions stats (fallback view для паков без V2) — агрегаты
+    # в БД, без выгрузки всех строк (пакеты бывают по 5000+ вопросов).
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        v1_rows = await conn.fetch(
+            """
+            SELECT COALESCE(status,'active') AS st,
+                   COALESCE(NULLIF(theme_name,''),
+                            NULLIF(round_name,''),'—') AS theme,
+                   count(*) AS c
+            FROM quiz_questions WHERE pack_id=$1
+            GROUP BY 1, 2
+            """,
+            int(pack_id))
     v1_status: dict[str, int] = {}
     v1_themes: dict[str, int] = {}
-    for q in v1_questions:
-        st = str(q.get("status") or "active")
-        v1_status[st] = v1_status.get(st, 0) + 1
-        th = str(q.get("theme_name") or q.get("round_name") or "—")
-        v1_themes[th] = v1_themes.get(th, 0) + 1
+    for r in v1_rows:
+        v1_status[str(r["st"])] = v1_status.get(str(r["st"]), 0) \
+            + int(r["c"])
+        v1_themes[str(r["theme"])] = v1_themes.get(str(r["theme"]), 0) \
+            + int(r["c"])
+    v1_total = sum(v1_status.values())
 
     return {
         "pack": {
@@ -342,7 +366,7 @@ async def pack_detail(
         "prepare_job": _job_brief(
             await v2.latest_prepare_job(pack_id)),
         "v1_questions": {
-            "total": len(v1_questions),
+            "total": v1_total,
             "by_status": v1_status,
             "themes": sorted(
                 ({"name": k, "questions": v}
@@ -381,6 +405,7 @@ async def list_questions(
     enabled: bool | None = None,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    _: Response = Depends(_no_store),
     user: PanelUser = Depends(_viewer),
 ) -> dict[str, Any]:
     """Вопросы пакета: V2 revision IR (default) или V1 quiz_questions.
@@ -464,8 +489,11 @@ async def _v1_questions_page(
         where.append(sql)
 
     if q.strip():
+        # поиск по тексту вопроса И по правильным/неверным ответам
         add("(text ILIKE ? OR theme_name ILIKE ? "
-            "OR round_name ILIKE ?)", f"%{q.strip()}%",
+            "OR round_name ILIKE ? OR right_answers::text ILIKE ? "
+            "OR wrong_answers::text ILIKE ?)",
+            f"%{q.strip()}%", f"%{q.strip()}%", f"%{q.strip()}%",
             f"%{q.strip()}%", f"%{q.strip()}%")
     if theme:
         add("theme_name=?", theme)
@@ -545,6 +573,7 @@ async def question_detail_v2(
     pack_id: int,
     question_key: str,
     revision_id: int | None = None,
+    _: Response = Depends(_no_store),
     user: PanelUser = Depends(_viewer),
 ) -> dict[str, Any]:
     """Полная карточка V2-вопроса: текст, ordered media, ответы,
@@ -594,6 +623,7 @@ async def question_detail_v2(
 async def question_detail_v1(
     pack_id: int,
     question_id: int,
+    _: Response = Depends(_no_store),
     user: PanelUser = Depends(_viewer),
 ) -> dict[str, Any]:
     """Полная карточка V1-вопроса (quiz_questions row)."""
