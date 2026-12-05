@@ -7,3 +7,6 @@ venv/
 logs/
 backups/
 .pgtest/
+
+# smoke harness runtime artifacts
+tools/cc_smoke/uvicorn.log

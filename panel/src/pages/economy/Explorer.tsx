@@ -151,13 +151,14 @@ export default function Explorer({ initialUser, initialSource }: {
   const setF = (k: keyof Filters) => (v: string) =>
     setFilters(f => ({ ...f, [k]: v }));
 
-  // A group is "complete" only when tx_id is the SOLE active filter —
-  // every other filter (user/account/op/date/amount/…) can exclude
-  // sibling legs of the same transaction.
+  // A group is "complete" only when tx_id is the SOLE active filter AND
+  // there is no next page — every other filter (user/account/op/date/
+  // amount/…) can exclude sibling legs of the same transaction, and a
+  // non-null cursor means more legs may exist beyond this page.
   const txFiltered = !!applied.tx_id;
   const otherFilters = Object.entries(applied).some(
     ([k, v]) => k !== "tx_id" && !!v);
-  const completeGroups = txFiltered && !otherFilters;
+  const completeGroups = txFiltered && !otherFilters && cursor === null;
 
   return (
     <>
