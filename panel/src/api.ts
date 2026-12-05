@@ -293,6 +293,7 @@ export interface EconEntry {
   balance_before: number; balance_after: number; op_type: string;
   source: string; entity_id: string | null; actor_id: string | null;
   reason: string; created_at: string;
+  display_name?: string | null;
 }
 export interface EconAlert {
   fingerprint: string; rule_id: string; kind: string;

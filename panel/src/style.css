@@ -294,3 +294,6 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .cc-h2{font-size:15px;font-weight:600;margin:14px 0 6px}
 .cc-h3{font-size:13px;font-weight:600;margin:14px 0 6px}
 .cc-btn-sm,.btn.sm{padding:4px 10px;font-size:12px}
+.cc-bar-cum{background:#8b7cf6}
+.cc-tx-route{padding:2px 12px 8px;color:var(--muted,#8b8b9e)}
+.cc-tx-amt{font-variant-numeric:tabular-nums;font-weight:600}

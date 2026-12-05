@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, econApi, type EconEntry } from "../../api";
 import {
-  Badge, CopyButton, EmptyState, ErrorState, IdText, LoadingState,
-  PageHeader, SearchInput, SectionCard, Select,
+  Avatar, Badge, CopyButton, EmptyState, ErrorState, IdText,
+  LoadingState, PageHeader, SearchInput, SectionCard, Select,
 } from "../../components/ui";
 import { fmt, ts } from "./shared";
 
 const OP_TYPES = ["", "opening", "mint", "grant", "wager", "payout",
   "refund", "burn", "decay", "fee", "transfer", "deposit", "withdraw",
   "adjust", "reset", "purchase", "sale"];
-const SOURCES = ["", "game", "admin", "system", "shop", "event", "matchmaking"];
 const ACCOUNTS = ["", "wallet", "bank", "escrow"];
 
 interface Filters {
@@ -23,24 +22,50 @@ const EMPTY_F: Filters = {
   amount_min: "", amount_max: "",
 };
 
-function TxCard({ tx, legs }: { tx: string; legs: EconEntry[] }) {
+const who = (e: EconEntry) =>
+  e.display_name || (e.user_id ? `u${e.user_id}` : "system");
+
+function TxCard({ tx, legs, complete }: {
+  tx: string; legs: EconEntry[]; complete: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const total = legs.reduce((a, e) => a + (e.amount || 0), 0);
+  // Sender = leg(s) with negative amount; recipient = positive.
+  const senders = [...new Map(legs.filter(l => l.amount < 0)
+    .map(l => [l.user_id, l])).values()];
+  const recips = [...new Map(legs.filter(l => l.amount > 0)
+    .map(l => [l.user_id, l])).values()];
+  const participants = [...new Map(legs.map(l => [l.user_id, l])).values()];
   return (
     <div className="cc-tx">
-      <button className="cc-tx-head" onClick={() => setOpen(o => !o)}>
+      <button className="cc-tx-head" onClick={() => setOpen(o => !o)}
+        aria-expanded={open}>
         <span className="cc-muted cc-small">{open ? "▾" : "▸"}</span>
         <IdText value={tx} />
-        <Badge tone={legs.length > 2 ? "info" : "muted"}>{legs.length} leg(s)</Badge>
-        <span className={`cc-tx-total ${total >= 0 ? "cc-tone-ok" : "cc-tone-err"}`}>
+        <Badge tone={complete ? "info" : "warn"}>
+          {complete ? "полная группа" : "частичная выборка"}</Badge>
+        <span className="cc-tx-total cc-small cc-muted">
+          {participants.slice(0, 3).map(p => who(p)).join(", ")}
+          {participants.length > 3 ? ` +${participants.length - 3}` : ""}
+        </span>
+        <span className={`cc-tx-amt ${total >= 0 ? "cc-tone-ok" : "cc-tone-err"}`}>
           {total >= 0 ? "+" : ""}{fmt(total)}
         </span>
         <span className="cc-muted cc-small">{ts(legs[0]?.created_at)}</span>
       </button>
+      {senders.length > 0 && recips.length > 0 && (
+        <div className="cc-tx-route cc-small">
+          От: {senders.map(s => who(s)).join(", ")}
+          {" → "}Кому: {recips.map(r => who(r)).join(", ")}
+        </div>
+      )}
       {open && (
         <div className="cc-tx-legs">
           {legs.map(e => (
             <div key={e.entry_id} className="cc-tx-leg">
+              <Avatar name={who(e)} size={20} />
+              <span className="cc-small">{who(e)}</span>
+              <IdText value={e.user_id} />
               <Badge tone="muted">{e.op_type}</Badge>
               <span className="mono cc-small cc-muted">{e.account}</span>
               <strong className={e.amount >= 0 ? "cc-tone-ok" : "cc-tone-err"}>
@@ -50,7 +75,9 @@ function TxCard({ tx, legs }: { tx: string; legs: EconEntry[] }) {
                 {fmt(e.balance_before)}→{fmt(e.balance_after)}
               </span>
               <span className="cc-muted cc-small">{e.source}</span>
-              {e.actor_id && <span className="cc-muted cc-small">actor <IdText value={e.actor_id} /></span>}
+              {e.reason && <span className="cc-muted cc-small">{e.reason}</span>}
+              {e.actor_id && e.actor_id !== e.user_id && (
+                <span className="cc-muted cc-small">actor <IdText value={e.actor_id} /></span>)}
               <IdText value={String(e.entry_id)} />
               <CopyButton value={String(e.operation_id ?? "")} />
             </div>
@@ -61,9 +88,19 @@ function TxCard({ tx, legs }: { tx: string; legs: EconEntry[] }) {
   );
 }
 
-export default function Explorer() {
-  const [filters, setFilters] = useState<Filters>(EMPTY_F);
-  const [applied, setApplied] = useState<Filters>(EMPTY_F);
+export default function Explorer({ initialUser, initialSource }: {
+  initialUser?: string; initialSource?: string;
+} = {}) {
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...EMPTY_F,
+    user_id: initialUser && /^\d{15,25}$/.test(initialUser) ? initialUser : "",
+    source: initialSource ?? "",
+  }));
+  const [applied, setApplied] = useState<Filters>(() => ({
+    ...EMPTY_F,
+    user_id: initialUser && /^\d{15,25}$/.test(initialUser) ? initialUser : "",
+    source: initialSource ?? "",
+  }));
   const [items, setItems] = useState<EconEntry[]>([]);
   const [cursor, setCursor] = useState<number | null>(null);
   const [err, setErr] = useState("");
@@ -89,7 +126,7 @@ export default function Explorer() {
     }
   }, [applied, seq]);
 
-  useEffect(() => { load(null); }, [load]);
+  useEffect(() => { void load(null); }, [load]);
 
   const groups = useMemo(() => {
     const m = new Map<string, EconEntry[]>();
@@ -100,6 +137,11 @@ export default function Explorer() {
     return [...m.entries()];
   }, [items]);
 
+  // Source options = actual values observed in loaded data (the ledger
+  // source vocabulary is data-driven, not a fixed enum).
+  const sourceOptions = useMemo(() =>
+    [...new Set(items.map(e => e.source).filter(Boolean))].sort(), [items]);
+
   const exportCsv = () => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(applied)) if (v) q.set(k, v);
@@ -109,12 +151,17 @@ export default function Explorer() {
   const setF = (k: keyof Filters) => (v: string) =>
     setFilters(f => ({ ...f, [k]: v }));
 
+  // A group is "complete" only when filtered by tx_id (server returns
+  // every leg of that transaction) — otherwise pagination/filters may
+  // have cut legs.
+  const txFiltered = !!applied.tx_id;
+
   return (
     <>
       <PageHeader title="Проводник транзакций"
         subtitle="Журнал Economy Ledger — только чтение"
         actions={<button className="btn secondary" onClick={exportCsv}>
-          {"Экспорт CSV"}</button>} />
+          Экспорт CSV</button>} />
       <SectionCard>
         <div className="cc-explorer-filters">
           <SearchInput value={filters.user_id} onChange={setF("user_id")}
@@ -122,11 +169,14 @@ export default function Explorer() {
           <SearchInput value={filters.tx_id} onChange={setF("tx_id")}
             placeholder="tx_id…" />
           <Select value={filters.op_type} onChange={setF("op_type")}
-            placeholder="op_type" options={OP_TYPES.filter(Boolean).map(o => ({ value: o, label: o }))} />
+            placeholder="op_type"
+            options={OP_TYPES.filter(Boolean).map(o => ({ value: o, label: o }))} />
           <Select value={filters.source} onChange={setF("source")}
-            placeholder="source" options={SOURCES.filter(Boolean).map(o => ({ value: o, label: o }))} />
+            placeholder="source"
+            options={sourceOptions.map(o => ({ value: o, label: o }))} />
           <Select value={filters.account} onChange={setF("account")}
-            placeholder="account" options={ACCOUNTS.filter(Boolean).map(o => ({ value: o, label: o }))} />
+            placeholder="account"
+            options={ACCOUNTS.filter(Boolean).map(o => ({ value: o, label: o }))} />
           <SearchInput value={filters.entity_id} onChange={setF("entity_id")}
             placeholder="entity_id…" />
           <SearchInput value={filters.operation_id} onChange={setF("operation_id")}
@@ -146,20 +196,23 @@ export default function Explorer() {
         </div>
       </SectionCard>
       {err && <div className="error-box">{err}</div>}
-      <SectionCard title={`Транзакций: ${items.length}`} padded={false}>
+      <SectionCard padded={false}>
         {loading && !items.length ? <LoadingState /> : (
           <>
-            {groups.map(([tx, legs]) => <TxCard key={tx} tx={tx} legs={legs} />)}
+            <p className="cc-muted cc-small" style={{ padding: "8px 16px", margin: 0 }}>
+              Записей журнала: {items.length}
+              {groups.length !== items.length && ` · групп по tx_id: ${groups.length}`}
+              {" — "}группы без фильтра tx_id могут быть неполными.
+            </p>
+            {groups.map(([tx, legs]) => (
+              <TxCard key={tx} tx={tx} legs={legs}
+                complete={txFiltered || tx.startsWith("entry:")} />))}
             {!groups.length && !err && (
               <EmptyState title="Нет записей" hint="Измените фильтры." />)}
-            <p className="cc-muted cc-small" style={{ padding: "8px 16px", margin: 0 }}>
-              Ноги сгруппированы по tx_id внутри загруженных страниц; для полной
-              группы фильтруйте по tx_id.
-            </p>
             {cursor && (
               <div style={{ padding: "0 16px 12px" }}>
                 <button className="btn secondary" disabled={loading}
-                  onClick={() => load(cursor)}>Загрузить ещё</button>
+                  onClick={() => void load(cursor)}>Загрузить ещё</button>
               </div>
             )}
           </>

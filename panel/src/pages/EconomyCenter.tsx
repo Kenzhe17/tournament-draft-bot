@@ -22,11 +22,20 @@ export default function EconomyCenter({ route = [] }: { route?: string[] }) {
     ROUTE_TAB[(route[0] ?? "").toLowerCase()] ?? "Overview");
   const [playerUid, setPlayerUid] = useState<string | undefined>(undefined);
   const [caseId, setCaseId] = useState<number | undefined>(undefined);
+  const [explorerInit, setExplorerInit] = useState<{
+    user?: string; source?: string }>({});
   useEffect(() => {
     const key = (route[0] ?? "").toLowerCase();
     if (ROUTE_TAB[key]) setTab(ROUTE_TAB[key]);
     if (key === "player" && route[1]) setPlayerUid(route[1]);
     if (key === "cases" && route[1]) setCaseId(parseInt(route[1], 10) || undefined);
+    if (key === "explorer" && route[1] && route[2]) {
+      if (route[1] === "user") setExplorerInit({ user: route[2] });
+      if (route[1] === "source")
+        setExplorerInit({ source: decodeURIComponent(route[2]) });
+    } else if (key !== "explorer") {
+      setExplorerInit({});
+    }
   }, [route.join("/")]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div>
@@ -40,7 +49,9 @@ export default function EconomyCenter({ route = [] }: { route?: string[] }) {
         ))}
       </div>
       {tab === "Overview" && <Overview />}
-      {tab === "Explorer" && <Explorer />}
+      {tab === "Explorer" && (
+        <Explorer key={JSON.stringify(explorerInit)}
+          initialUser={explorerInit.user} initialSource={explorerInit.source} />)}
       {tab === "Player" && <PlayerFinance key={playerUid ?? "_"} initialUid={playerUid} />}
       {tab === "Analytics" && <Analytics />}
       {tab === "Integrity" && <Integrity />}
