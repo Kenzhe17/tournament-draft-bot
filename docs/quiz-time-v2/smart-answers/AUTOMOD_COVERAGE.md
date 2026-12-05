@@ -153,3 +153,23 @@ ALL revisions (supported + partial), reports legacy and Smart Answers
 separately, counts misses among ADMITTED questions only, lists
 excluded questions with reasons, admission rate and alias
 preservation. Zero `misses_admitted` is the release criterion.
+
+## 7. Canonical admission + narrowed grammar (review corrections)
+
+- Coverage is enforced inside ``preflight.classify_admission`` —
+  the SAME verdict consumed by legacy ``host.start``, flagged
+  selection, ``load_candidates`` preview, Quiz Library compat and the
+  runtime gate. Uncoverable specs -> ``UNSUPPORTED`` with
+  ``primary_reason=automod_uncoverable:*``; they are absent from both
+  ``playable_keys`` and ``supported_keys`` and cannot enter a
+  ``SessionPlan`` (corpus proof: ``plan_violations=0``).
+- V1 isolation: ``build_answer_coverage(require_phrase=...)`` — V1
+  keeps legacy semantics (punct fix only); V2 passes
+  ``require_phrase=True``.
+- Phrase grammar narrowed: ``{0,6-n}`` bounded WORD-RUN gaps +
+  ``\b`` per token (was ``[\s\S]{0,100}?``). Intervening words are
+  counted, arbitrary spans are not. Residual over-coverage:
+  per-section budgets over-approximate the engine's TOTAL <=6-word
+  cap, and unanchored flex still matches the answer inside longer
+  messages — safe direction (dual gate prevents scoring), disclosed
+  in corpus ``overs_by_cat``.
