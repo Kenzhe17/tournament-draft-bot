@@ -392,6 +392,7 @@ Closed:
 - **G** migration gate contract documented: gate covers
   one-time migration OPERATIONS only, not ensure_schema DDL.
 
-Evidence: +14 tests (namespace 10 total, financial_f 14 total,
-wave3 19, panel_publish updated). Full suite + CI on final SHA
-recorded below.
+Evidence: +11 net tests (namespace 10, financial_f 14,
+wave3 19, panel_publish/squad updated). Full suite:
+**2950 passed, 8 skipped** (827s) — same environment-gated
+skips. CI on exact final SHA recorded in report.
