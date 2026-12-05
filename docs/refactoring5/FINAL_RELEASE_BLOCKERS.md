@@ -396,3 +396,60 @@ Evidence: +11 net tests (namespace 10, financial_f 14,
 wave3 19, panel_publish/squad updated). Full suite:
 **2950 passed, 8 skipped** (827s) — same environment-gated
 skips. CI on exact final SHA recorded in report.
+
+## SESSION 20 — Final Financial Consumer Contract (input e7cd0288)
+
+Closed:
+- Caller-side contract of `shop_purchase_ops_store.set_status`
+  completed. New `set_status_verified(op_id, status, payload)`
+  returns the requested status ONLY on confirmed commit;
+  otherwise the strict-PG actual status (terminal-guard reject,
+  concurrent terminal state) or None when PG is unavailable —
+  JSON is never authority. `get_status_strict` added (PG-only).
+- False-success paths eliminated:
+  - purchase done (was PurchaseResult(True)+done journal on
+    unchecked set_status) → success result + journal only on
+    confirmed "done"; otherwise truthful "проверяется" pending
+    outcome, grants/charge preserved, no refund/reroll.
+  - case done → same gating; unconfirmed → {"type":"pending"}.
+  - recovery done/failed/unknown marks return the confirmed
+    actual status (or "charged" retry) instead of claimed
+    terminal states; `_recover_purchase_op`,
+    `_recover_case_op_inner`, `_recover_removed_op`,
+    `_recover_sell_precheck` all consume verified results.
+  - `recover_pending` resolved-counter increments only on
+    confirmed terminal outcomes (reserved→failed, unknown→
+    refunded CAS, charged-dispatch outcomes).
+- All 27 `purchase_ops_store.set_status` call sites audited;
+  services/shop_purchase_service.py (18), nickname_service.py
+  (7), minigame_store.py (4 — migration-gated kinds) now use
+  `set_status_verified`. collection_service:316 is
+  `item_reservations.set_status` (separate store, already
+  CAS-verified by callers).
+- Evidence: tests/test_financial_consumer_20.py — 10 real-PG
+  regressions (verified contract, terminal-guard, PG-down+stale
+  JSON, lost-response commit, recovery false-success prevention,
+  sweep counter truthfulness). Full suite: **2960 passed,
+  8 skipped** (837s) — same environment-gated skips.
+
+Result contract for SESSION 21 (stable):
+- `set_status_verified → str | None`: requested status =
+  confirmed success; other str = authoritative actual status;
+  None = unconfirmed (PG unavailable/missing op) — treat as
+  pending/review, never as success.
+- Recovery/sweep functions return actual confirmed status
+  strings ("done"/"refunded"/"failed"/"review"/"charged"/
+  "reserved"/"unknown"/"missing") — UI may display them directly
+  for Cases 2.0 history; only terminal strings are final.
+- PurchaseResult/case-dict "pending" outcomes are durable-safe:
+  operation continues via recover_pending; no user action needed.
+
+Retained release gates (unchanged, NOT implemented here):
+- Full economy_ops/economy_ops_v2 schema validation (data types,
+  PK, constraints).
+- Sanitized production-dump migration + rollback verification.
+- Offline-only operator reconciliation.
+- Control Center 2.0 compatibility.
+- Combined deployment compatibility.
+- Legacy financial obligations.
+- Live Discord E2E.

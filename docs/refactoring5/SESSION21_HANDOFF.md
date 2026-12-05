@@ -114,3 +114,23 @@ read-only ops entry, separate from player panels.
   isolation, slowmode restore, restart recovery) must be
   re-verified at integration, not assumed.
 - Migration gate OFF; no channel changes until owner approval.
+
+## Financial result contract (SESSION 20 consumer contract, HEAD 836c93b6)
+
+For unified UI / Cases 2.0 history, consume ONLY confirmed states:
+
+- `purchase_ops_store.set_status_verified(op_id, status, payload)`
+  → `str | None`. Returns requested status only on confirmed
+  commit; otherwise authoritative actual status or None
+  (unconfirmed — PG down/missing). Never treat None/non-matching
+  status as success.
+- Recovery entry points (`recover_pending`, `_recover_*_op`)
+  return/resolve only confirmed terminal statuses
+  (done/refunded/failed/review). "charged"/"reserved"/"unknown"/
+  "missing" mean still pending — show as in-progress, not final.
+- Live purchase/case paths return explicit pending outcomes
+  (PurchaseResult pending-message / {"type":"pending"}) when the
+  terminal write is unconfirmed — render as "обрабатывается",
+  never as success or failure.
+- Done-journal entries (`shop_ops_store.record status="done"`)
+  exist only after confirmed "done" — safe source for history.
