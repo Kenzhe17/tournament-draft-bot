@@ -512,6 +512,27 @@ class RoleToggleBtn(discord.ui.DynamicItem[discord.ui.Button],
         from utils.design.layouts import DesignView
         from utils.design import colors
 
+        # Binding-авторитет: кнопки на orphan/устаревшей карточке
+        # (после republish/retire) отклоняются. Lookup-сбой →
+        # отказ (fail closed, is_bound_message уже fail-closed).
+        try:
+            from services.panel_publish import PanelPublisher
+            bound = await PanelPublisher("role_panel").is_bound_message(
+                int(interaction.guild_id),
+                int(interaction.channel_id),
+                int(interaction.message.id),
+            )
+        except Exception:
+            bound = False
+        if not bound:
+            try:
+                await interaction.response.send_message(
+                    "Эта карточка устарела — используйте актуальную "
+                    "панель ролей.", ephemeral=True)
+            except Exception:
+                pass
+            return
+
         changed, msg = await toggle_role(interaction, self._role_id)
         view = DesignView(
             title="ROLE SELECTION",

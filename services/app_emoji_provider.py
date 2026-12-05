@@ -40,7 +40,8 @@ MIN_REFRESH_INTERVAL = 300.0  # 5 минут — bounded refresh
 
 _cache: dict[str, Any] = {}
 _loaded = False
-_last_fetch = 0.0
+_last_fetch = 0.0   # последний УСПЕШНЫЙ fetch
+_last_attempt = 0.0  # последний fetch-ATTEMPT (успех или сбой)
 
 
 def _valid(emoji: Any) -> bool:
@@ -75,40 +76,43 @@ async def warm(client: Any) -> int:
 
     Возвращает число валидных emoji в кэше; при ошибке fetch —
     0 и кэш остаётся пустым (все ключи → unicode fallback)."""
-    global _last_fetch
+    global _last_fetch, _last_attempt
     if client is None:
         return 0
+    _last_attempt = time.monotonic()
     try:
         emojis = await client.fetch_application_emojis()
     except Exception:
         logger.warning("app emoji fetch failed", exc_info=True)
         _loaded = True
-        _last_fetch = time.monotonic()
+        _last_fetch = _last_attempt
         return 0
-    _last_fetch = time.monotonic()
+    _last_fetch = _last_attempt
     count = _store(list(emojis or []))
     logger.info("app emoji provider: %d emoji cached", count)
     return count
 
 
 async def maybe_refresh(client: Any) -> bool:
-    """Bounded refresh: refetch не чаще MIN_REFRESH_INTERVAL.
+    """Bounded refresh: не чаще MIN_REFRESH_INTERVAL по ЛЮБОЙ
+    попытке (включая сбойные — ошибка не должна превращать
+    refresh в retry-storm).
 
     Вызывать из редких фоновых задач (startup/periodic),
     НЕ из render-path."""
-    global _last_fetch
+    global _last_attempt
     if client is None:
         return False
-    if _last_fetch and (
-        time.monotonic() - _last_fetch < MIN_REFRESH_INTERVAL
-    ):
+    now = time.monotonic()
+    if _last_attempt and now - _last_attempt < MIN_REFRESH_INTERVAL:
         return False
+    _last_attempt = now
     try:
         emojis = await client.fetch_application_emojis()
     except Exception:
         logger.debug("app emoji refresh failed", exc_info=True)
         return False
-    _last_fetch = time.monotonic()
+    _last_fetch = now
     _store(list(emojis or []))
     return True
 
@@ -126,7 +130,8 @@ def is_loaded() -> bool:
 
 def reset() -> None:
     """Test hook: очистить кэш."""
-    global _loaded, _last_fetch
+    global _loaded, _last_fetch, _last_attempt
     _cache.clear()
     _loaded = False
     _last_fetch = 0.0
+    _last_attempt = 0.0

@@ -116,6 +116,28 @@ def _role_is_safe(role: discord.Role) -> bool:
     return True
 
 
+# Per-(guild,user,role) locks: конкурентные toggle одного
+# пользователя не гонятся за member.roles snapshot.
+_toggle_locks: dict[str, Any] = {}
+_locks_guard = None
+
+
+async def _toggle_lock(guild_id: int, user_id: int,
+                       role_id: int):
+    import asyncio
+
+    global _locks_guard
+    if _locks_guard is None:
+        _locks_guard = asyncio.Lock()
+    key = f"{guild_id}:{user_id}:{role_id}"
+    async with _locks_guard:
+        lock = _toggle_locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            _toggle_locks[key] = lock
+        return lock
+
+
 async def toggle_role(
     interaction: discord.Interaction, role_id: int
 ) -> tuple[bool, str]:
@@ -126,12 +148,25 @@ async def toggle_role(
     guild = interaction.guild
     if guild is None:
         return False, "Доступно только на сервере."
-    member = guild.get_member(interaction.user.id)
-    if member is None:
-        try:
-            member = await guild.fetch_member(interaction.user.id)
-        except Exception:
-            member = None
+
+    async with await _toggle_lock(
+        int(guild.id), int(interaction.user.id), int(role_id)
+    ):
+        return await _toggle_role_locked(interaction, role_id)
+
+
+async def _toggle_role_locked(
+    interaction: discord.Interaction, role_id: int
+) -> tuple[bool, str]:
+    guild = interaction.guild
+    # Свежий member: кэш guild.get_member может отставать
+    # (только что выданная/снятая роль) — fetch_member
+    # авторитетен; при сбое API — cache fallback.
+    member = None
+    try:
+        member = await guild.fetch_member(interaction.user.id)
+    except Exception:
+        member = guild.get_member(interaction.user.id)
     if member is None or member.bot:
         return False, "Участник не найден."
 

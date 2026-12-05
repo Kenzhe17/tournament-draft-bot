@@ -112,6 +112,16 @@ async def resolve_route(
 
     cid = discord_cfg.channel_id(
         int(guild.id), spec.setting, int(spec.env_fallback or 0))
+    # Information Hub имеет собственный авторитетный источник
+    # (info_store) — учитываем его, чтобы routing-матрица и
+    # реальный резолвер не расходились.
+    if not cid and spec.key == "info":
+        try:
+            from storage.info_store import info_store
+            cid = int(await info_store.get_channel_id(
+                int(guild.id)) or 0)
+        except Exception:  # noqa: BLE001
+            cid = 0
     if cid:
         ch = guild.get_channel(int(cid))
         if ch is None:

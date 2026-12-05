@@ -311,6 +311,22 @@ async def test_app_emoji_bounded_refresh():
     prov.reset()
 
 
+@pytest.mark.asyncio
+async def test_app_emoji_refresh_throttles_failures():
+    """Сбойный fetch тоже занимает TTL-слот — нет retry-storm."""
+    from services import app_emoji_provider as prov
+
+    prov.reset()
+    client = MagicMock()
+    client.fetch_application_emojis = AsyncMock(
+        side_effect=Exception("down"))
+    assert await prov.maybe_refresh(client) is False
+    # Повторный вызов в пределах TTL — попытка НЕ повторяется.
+    assert await prov.maybe_refresh(client) is False
+    assert client.fetch_application_emojis.await_count == 1
+    prov.reset()
+
+
 def test_rz_resolution_uses_app_emoji(monkeypatch):
     """resolve_rz_emoji: app emoji → custom PartialEmoji text,
     без guild.emojis."""

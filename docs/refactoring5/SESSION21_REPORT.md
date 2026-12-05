@@ -426,3 +426,158 @@ failure-safe/resolution/serialization (`test_social_panels_21`).
 - Visual Design Bible — отдельный gate; код-backed previews
   панелей = `build_panel_view_for_guild` + `gather_panel_data`
   (не live screenshots).
+
+---
+
+## 10. Final Integration Gate — independent audit (HEAD 4cac6d1c+)
+
+### 10.1 App Emoji Provider audit
+
+- **Global state**: module-level `_cache/_loaded/_last_fetch/
+  _last_attempt` — singleton per bot process; app emojis
+  application-scoped (не per-guild) — корректно. `reset()`
+  test-hook.
+- **Startup failure**: `warm()` ловит исключение →
+  `_loaded=True`, пустой кэш → все ключи → unicode fallback;
+  `_app_emoji_warm` ждёт `is_ready` (до 60s), ошибки логируются.
+- **Stale cache**: удалённый emoji остаётся в кэше до
+  следующего refresh (TTL 300s, hourly loop). Render-path без
+  HTTP → stale PartialEmoji может дать send-ошибку в окне
+  устаревания — residual risk, ограничен TTL; зафиксировано.
+- **Refresh throttling**: FIXED — `_last_attempt` теперь
+  обновляется при ЛЮБОЙ попытке (успех/сбой): сбойный fetch
+  не создаёт retry-storm (тест
+  `test_app_emoji_refresh_throttles_failures`).
+- **Animated flag**: `_valid()` пропускает только bool/None;
+  `_app_emoji_parsed` → `ParsedEmoji.animated` →
+  `_tag()`/`_partial_emoji` корректно сериализуют `<a:>`/
+  `PartialEmoji(animated=True)`.
+- **Lookup**: точное canonical name, in-memory only, нет
+  fabricated IDs, нет upload/delete.
+
+### 10.2 Role Selection audit
+
+- **Protected roles**: `_FORBIDDEN_PERMISSIONS` — administrator,
+  manage_* набор, moderation, mention_everyone, ban/kick и пр.
+  → `_role_is_safe` reject ДО любых изменений. Allowlist —
+  единственный источник role IDs; орг-роли без privileged
+  perms самовыдаваемы ТОЛЬКО при явном включении админом
+  (by design).
+- **Channel permission overrides**: видимость/клики
+  регулируются Discord channel perms; bound-message check
+  (см. ниже) гарантирует, что работает только актуальная
+  опубликованная карточка.
+- **Concurrent toggles**: FIXED — per-(guild,user,role)
+  asyncio lock (`_toggle_lock`) сериализует toggle; ранее
+  два одновременных клика могли гонять member.roles snapshot.
+- **Stale interactions**: FIXED — `RoleToggleBtn.callback`
+  проверяет `PanelPublisher("role_panel").is_bound_message`
+  (channel+message+state=published); orphan/устаревшая/
+  скопированная карточка → ephemeral-отказ. Fail closed при
+  сбое bindings store.
+- **Allowlist freshness**: allowlist перечитывается из
+  settings на КАЖДЫЙ toggle — смена конфига действует
+  немедленно, stale-кнопки отклоняются («больше не
+  доступна»).
+- **Member freshness**: FIXED — `fetch_member` приоритетен
+  над кэшем `get_member` (свежие roles); cache — fallback
+  при сбое API.
+
+### 10.3 Channel routing — реальные call sites
+
+- `social_panels.resolve_channel` → `resolve_route` для всех
+  6 панелей (profile×3 → route profile, shop/collection →
+  shop, role → roles). Profile/economy/social и shop/
+  collection разделяют канал по design (#профиль, #магазин).
+- Information Hub: реальный резолвер `info_panel._resolve_channel`
+  (INFO_CHANNEL_ID env → info_store → name-search). FIXED
+  расхождение: `resolve_route("info")` теперь учитывает
+  `info_store.get_channel_id` между discord_cfg и name-search.
+- Squad Hub: `squad_service.hub_channel_id` →
+  `discord.squad_hub_channel_id` через discord_cfg — тот же
+  setting, что route `squad`; publisher-валидация канала
+  уже есть (`_resolve_hub_channel`).
+- Recruitment: `squad_service.recruitment_channel_id` →
+  `discord.recruitment_channel_id` — совпадает с route
+  `recruitment`; posting path проверяет channel (fail closed).
+- `#команды-бота` (games): публичных постов нет по контракту —
+  blackjack/bets/robbery ephemeral; setting
+  `discord.games_channel_id` зарегистрирован для будущих
+  approved destinations. Реальных call sites, требующих
+  публичного канала, на сегодня нет — зафиксировано.
+- Welcome: `welcome_card.resolve_welcome_channels` —
+  info/roles/chat refs через discord_cfg/info_store.
+
+### 10.4 world_panel retirement plan (safe, no auto-delete)
+
+Состояние: `world_panel` — deprecated kind; sync_all_panels
+его не трогает; новые kinds не конфликтуют.
+
+План (выполняется владельцем/админом, live-изменения —
+только по решению):
+1. Убедиться, что новые панели опубликованы
+   (`/admin socialpanels publish all`) и работают.
+2. `/admin socialpanels retire world` — снимает ТОЛЬКО
+   ui_bindings запись (channel_id/message_id сохраняются
+   в логе команды). Discord-сообщение НЕ удаляется.
+3. После retire: persistent views для world_panel не
+   зарегистрированы → кнопки/select старой карточки мертвы
+   («interaction failed») — безопасный fail-closed.
+4. Владелец вручную удаляет сообщение #мой-мир (или
+   редактирует в «панель переехала») — live-мутация вне
+   агента.
+5. `feature.world_panel_enabled` и
+   `discord.world_channel_id` можно обнулить после retire.
+
+Гарантии: retire не трогает Discord API (нет delete/edit);
+повторный retire идемпотентен («привязки нет»); новые
+панели имеют другие kinds — retire world не может задеть
+их bindings.
+
+### 10.5 Concurrent case openings audit
+
+- **In-process**: `open_case_safe` целиком под
+  `_user_lock(guild,user)` — check-then-act атомарен;
+  второй запрос ждёт lock → видит pending op → blocked.
+- **pending_for**: точечный bounded запрос
+  (guild/user/kind/item, LIMIT 1) по ВСЕМ unresolved
+  статусам включая review; `unavailable` → fail closed
+  (оплата блокируется).
+- **DB unavailable**: lookup exception → «unavailable» →
+  error-ответ, charge не начинается; `_begin_op` сам
+  durable (reserved→charged→done) — recovery доводит.
+- **Residual (задокументировано)**: lock process-local;
+  межпроцессной/шардовой конкуренции мешала бы только
+  DB-уровневая уникальность in-flight op
+  (guild,user,kind,item) — её нет в схеме. При
+  single-instance деплое (Railway 1 replica) окно
+  отсутствует; для multi-instance рекомендуется partial
+  unique index — НЕ применён (no migration activation).
+
+### 10.6 Branch sync / CI / PR
+
+- `origin/integration/social5-final-candidate` =
+  `849c91f3` — уже ancestor of HEAD; ветка синхронизирована,
+  merge не требуется.
+- Draft PR / CI dispatch: у агента нет `gh` CLI и
+  GitHub token — НЕ выполнено. Требуется действие владельца
+  (см. blockers).
+
+### 10.7 Emoji Registry
+
+77 canonical keys сохранены; каталог НЕ менялся
+(Emoji Registry 3.0 / 118 — отдельная спецификация
+владельца, ждём).
+
+### 10.8 Final blockers (owner-gated)
+
+1. CI на exact HEAD: dispatch `r!z3 reconstruction checks`
+   @ feat/social5-21-server-makeover (SHA после этого
+   коммита) или draft PR → integration/social5-final-candidate.
+2. Draft PR creation — нет gh/token.
+3. Feature flags + channel IDs + role allowlist — default
+   OFF/unset до решения владельца.
+4. world_panel retire — по плану §10.4 (шаги 2–5).
+5. Visual Design Bible — отдельный acceptance gate;
+   код-backed previews = build_panel_view_for_guild (не
+   live screenshots).
