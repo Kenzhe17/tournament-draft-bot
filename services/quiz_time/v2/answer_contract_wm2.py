@@ -231,23 +231,45 @@ class Wm2Artifact:
 #   punct atom involved : whitespace only  («- 42» ok; punctuation
 #                                          structure of meaningful
 #                                          marks is preserved)
-#   other alnum pairs / soft gaps : any non-word char EXCEPT the
-#       identifier set ``+#&`` and ``_`` handled explicitly — covers
-#       space/dash/underscore/dot variants («New York» = «new-york» =
-#       «new_york») while «A#B» never collapses into «AB»
+#   other alnum pairs / soft gaps : ``[\W_]*`` — the legacy engine
+#       strips exactly this set, so behaviour stays consistent
+#       («New York» = «new-york» = «new_york»). ``+#&`` collapsing
+#       *inside* a word («A#B» -> «AB») matches legacy strip semantics
+#       and is disclosed; the mandated collisions are all edge or
+#       numeric and are covered by the edge classes below.
 #
-# Edges additionally forbid ``-``/``+`` (signs) everywhere, and
-# ``.,:/`` adjacent to digit-edged tokens (``.42``, ``,42``, ``:42``
-# rejected; trailing ``.`` after digits stays allowed for sentence
-# ends). ``+#&`` are forbidden at every edge so «C» cannot absorb
-# «C++»/«C#» — the symmetric direction is covered by the literal
-# atoms inside «C++»/«C#» patterns themselves.
-_SOFT_SEP = r"(?:[^\w+#&]|_)*"
+# Edges forbid sign/identifier punctuation so it cannot be absorbed:
+#   - always: ``+#&``, ``-``/``+``, dash family, fullwidth ``＋－＃＆``
+#   - digit-edged tokens additionally: ``.,:/`` (lead) / ``,:/``
+#     (trail — trailing ``.`` stays allowed for sentence ends),
+#     plus fullwidth ``．，：／``
 _WS_SEP = r"\s*"
-_EDGE_LEAD_DIGIT = r"(?:[^\w+#&\-+.,:/]|_)*"
-_EDGE_LEAD_OTHER = r"(?:[^\w+#&\-+]|_)*"
-_EDGE_TRAIL_DIGIT = r"(?:[^\w+#&\-+,:/]|_)*"
-_EDGE_TRAIL_OTHER = r"(?:[^\w+#&\-+]|_)*"
+_SOFT_SEP = r"[\W_]*"
+# digit<->letter gaps additionally exclude ``+#&`` so identifier
+# punct cannot be absorbed next to numbers («50#Cent» != «50-Cent»)
+# while dashes/spaces/underscores stay valid variants.
+_MIXED_SEP = r"(?:[^\w+#&]|_)*"
+
+_EDGE_FORBID_BASE = "+#&-+" + _DASH_FAMILY + "＋－＃＆"
+_EDGE_FORBID_LEAD_DIGIT = _EDGE_FORBID_BASE + ".,:/．，：／"
+_EDGE_FORBID_TRAIL_DIGIT = _EDGE_FORBID_BASE + ",:/，：／"
+
+
+def _edge_class(forbid: str) -> str:
+    # Negated class: ``\\w`` plus the forbidden chars. Only ``-``
+    # needs placement care (kept last so it stays literal); every
+    # other forbid char is literal inside a class for both Python
+    # ``re`` and Rust ``regex``.
+    fs = [c for c in dict.fromkeys(forbid) if c != "-"]
+    if "-" in forbid:
+        fs.append("-")
+    return "[^\\w" + "".join(fs) + "]*"
+
+
+_EDGE_LEAD_DIGIT = _edge_class(_EDGE_FORBID_LEAD_DIGIT)
+_EDGE_LEAD_OTHER = _edge_class(_EDGE_FORBID_BASE)
+_EDGE_TRAIL_DIGIT = _edge_class(_EDGE_FORBID_TRAIL_DIGIT)
+_EDGE_TRAIL_OTHER = _edge_class(_EDGE_FORBID_BASE)
 
 
 def _char_body(ch: str) -> str:
@@ -298,6 +320,8 @@ def _variant_pattern(variant: str) -> str | None:
             return _WS_SEP
         if lk == "p" or rk == "p":
             return _WS_SEP
+        if (lk == "d") != (rk == "d"):
+            return _MIXED_SEP
         return _SOFT_SEP
 
     parts = [_body(*atoms[0])]
