@@ -58,3 +58,18 @@
 | Inventory writer enforcement (B1) | OPEN — deployment contract needed | OPEN |
 | Test-order independence (B8) | OPEN | OPEN |
 | Live Discord E2E (B9) | OPEN — staging only | OPEN |
+
+---
+
+## SESSION 20C additions
+
+| Area | Tests | Status |
+|---|---|---|
+| economy_ops namespace (fresh/legacy/prod/unknown/idempotent) | test_economy_ops_namespace_pg.py (5) | green |
+| F1 bank divergent-op-id | test_financial_f_20c.py (5) | green |
+| F2 reservation CAS rejection → no escrow | test_financial_f_20c.py (1) | green |
+| F3 no JSON fallback on ambiguous PG | test_financial_f_20c.py (2) | green |
+| P2 receipt identity | test_message_repair.py (+6) | green |
+| P3 unknown JSON durability | test_wave3_publication_integrity.py (+3) | green |
+| P1 quiescence evidence | test_panel_publish.py (updated) | green |
+| B8 per-cluster DDL | bet PG suites cross-file | green |

@@ -92,3 +92,23 @@ DB, persistent volume. НЕ production PG.
 SESSION 20 closures (code+unit evidence): P0-A1/A2/A3 Admin Hub
 integrity, R3 recovery gate (Classic+Ultimatum), Info Hub on
 shared PanelPublisher protocol. See FINAL_INTEGRATION_REPORT.md.
+
+---
+
+## SESSION 20C gate status
+
+- **A. Development acceptance** — MET for 20C scope: all bounded
+  items implemented with regression evidence (see
+  SESSION20C_RELEASE_FOUNDATION.md §10).
+- **B. Technical integration acceptance** — MET conditionally:
+  schema collision resolved candidate-side; isolated PG suites
+  green; full suite + CI on final SHA (see report).
+- **C. SESSION 21 readiness** — PREPARED: permanent-panel
+  inventory in SESSION21_HANDOFF.md; no channel changes made.
+- **D. Isolated staging readiness** — PREPARED: migration gate
+  OFF but upgrade/rollback procedures documented and tested on
+  pgserver fixtures; sanitized-dump exercise pending.
+- **E. Staging E2E** — NOT DONE (B9, requires isolated staging).
+- **F. Migration approval** — NOT GRANTED (owner decision;
+  economy_ops_v2 rename verified only on fixtures).
+- **G. Production approval** — NOT GRANTED.

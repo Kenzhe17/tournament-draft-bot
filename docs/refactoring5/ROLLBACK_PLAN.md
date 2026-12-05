@@ -49,3 +49,21 @@
 - Store signature changes (`guild_id=None` params) are
   backward-compatible; global recovery callers unchanged.
 - No schema migrations, no data deletions, no Discord mutations.
+
+---
+
+## SESSION 20C rollback addendum
+
+- `economy_ops` → `economy_ops_v2` rename: rollback BEFORE any
+  v2 writes is safe (additive/unused tables ignored by old code).
+- Rollback AFTER v2 contains non-terminal ops: **binary rollback
+  PROHIBITED** — old code cannot see `economy_ops_v2`; ops would
+  strand pending. Forward-recovery: leave v2 dormant (disjoint
+  namespace) or rename back ONLY if production registry absent.
+- Never DROP `economy_ops_v2` with unsettled ops.
+- P3 change: ambiguous commit/release now leaves `sent_unknown`
+  intent — old reconcile treats it conservatively (busy/unknown),
+  no automatic resend; operator clear path unchanged.
+- P1 change: `operator_clear_intent` pending clears now require
+  `quiescence_evidence` — runbooks must supply it.
+- Full matrix: MIGRATION_VERIFICATION_REPORT.md §3.

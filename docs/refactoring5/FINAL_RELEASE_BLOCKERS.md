@@ -323,3 +323,33 @@ Status legend: CLOSED / PARTIAL / OPEN / OWNER-DECISION.
 | Staging GO | NO — pending Discord E2E (B9) |
 | Migration GO | NO — gate OFF, R7/B6 open |
 | Production GO | NO — multiple high-impact blockers OPEN |
+
+---
+
+## SESSION 20C update (HEAD 96a4f554+)
+
+Closed this session:
+- **P0 economy_ops collision** — candidate state machine renamed
+  `economy_ops_v2`; production registry untouched; schema
+  classification fail-closed on unknown. Evidence:
+  `test_economy_ops_namespace_pg.py` (5).
+- **F1** bank_move divergent-op-id fail-closed;
+  **F2** reservation CAS row-count consumed (no escrow on
+  rejected transition); **F3** no JSON fallback after ambiguous
+  PG write; **F4** verified. Evidence: `test_financial_f_20c.py` (9).
+- **P1** operator_clear_intent requires positive quiescence
+  evidence for pending (no timeout-only force-clear).
+- **P2** known_message_id receipts verified (author/guild/
+  channel/marker/hash) in Classic + Ultimatum reconcile.
+- **P3** ambiguous JSON commit/release restores sent_unknown
+  intent — no false durable authority.
+- **B8** bet_ops DDL flags keyed by DATABASE_URL — per-cluster
+  correctness; order-sensitivity root cause fixed.
+
+Still open (owner/staging):
+- R7/B6 full sanitized-dump upgrade exercise (isolated staging).
+- B9 live Discord E2E.
+- Ledger unification direction, Control Center 2.0 port,
+  combined-deploy supervisor — owner decisions.
+- Historical game-session compensation — classification only.
+- Quiz Time integration — separate checkpoint.

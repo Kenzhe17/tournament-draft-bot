@@ -65,3 +65,52 @@ No production merge/deploy/DB writes/live Discord mutations/
 balance corrections/migration activation/asset generation/
 hidden-feature reactivation/gameplay or econ formula changes/
 unapproved econ-center or Quiz Time merges. Migration gate OFF.
+
+---
+
+## SESSION 20C — §12 permanent panel inventory (Social-Aesthetic)
+
+Channel map (target, NOT applied in 20C):
+
+- `#общение`: ordinary chat, whoami, weddings, birthdays, Quiz
+  Time, spontaneous events (one incompatible active event/channel).
+- `#моменты`: screenshot + highlight channels combined; preserve
+  historical messages.
+- `#команды-бота`: ordinary commands, permitted mini-games,
+  transfers, gifts.
+- Purchases/sales always ephemeral. No entertainment channel.
+
+### Permanent read-only panels
+
+| Channel | Panel | Renderer | Slash entry | Binding kind | Publisher | Status |
+|---|---|---|---|---|---|---|
+| `#начало` | Information Hub | `services/info_panel.py` | `/info publish\|update\|panel` (cogs/info.py) | `info_panel` | `PanelPublisher` via `ui_bindings` CAS | IMPLEMENTED |
+| `#роли` | Role selection | `views/org_role_view.py`, `views/access_panel.py` | role-select commands | none (ephemeral) | none | MISSING persistent panel — needs binding kind + publisher |
+| `#мой-мир` | Player Profile | `views/profile_hub_view.py` + `services/profile_hub.py` | profile commands | none | none | EPHEMERAL ONLY — needs persistent card + sections (Profile/Economy/Social/Entertainment) |
+| `#мой-мир` | Economy | `views/economy_view.py` + `services/economy_hub.py` | economy commands | none | none | EPHEMERAL ONLY |
+| `#мой-мир` | Social | (profile hub sections) | — | none | none | MISSING as separate panel |
+| `#мой-мир` | Entertainment | games views (`views/games_view.py` etc.) | game commands | none | none | EPHEMERAL ONLY |
+| `#магазин` | Shop | shop views / `cogs/sell.py` flows | shop commands | none | none | EPHEMERAL BY DESIGN (purchases ephemeral per spec) — catalog panel may be wanted read-only |
+| `#магазин` | Collection | `views/inventory2_view.py` | inventory commands | none | none | EPHEMERAL ONLY |
+| `#команды` | Squad Hub | `services/squad_service.py` | squad commands | `squad_hub` | `_PanelPublisher` (intent_ttl) | IMPLEMENTED |
+
+Admin Hub (`kind=admin_hub`, `services/admin_hub.py`) — compact
+read-only ops entry, separate from player panels.
+
+### SESSION 21 dependencies
+
+- Reuse `services/panel_publish.py::PanelPublisher` +
+  `storage/ui_bindings_store` for all new permanent panels —
+  do NOT create a second publication path.
+- New binding kinds needed: `role_panel`, `profile_panel`
+  (or one `world_panel` with section routing), `collection_panel`
+  if catalog made permanent. Callback authority stays with the
+  existing view classes; panels are read-only navigation —
+  mutations remain ephemeral/command-gated.
+- Competitive mechanics + one-main-message lifecycle unchanged.
+- Quiz Time: separate project; integration checkpoint required —
+  coexistence contract (one incompatible active event per
+  channel, answer ownership, no double rewards, AutoMod
+  isolation, slowmode restore, restart recovery) must be
+  re-verified at integration, not assumed.
+- Migration gate OFF; no channel changes until owner approval.

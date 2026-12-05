@@ -179,3 +179,19 @@ Track B, Phase-2 batches 1–9, `befde8d4`, `da8e6b2e`,
 - No production ledger merge; no second ledger introduced.
 - No Control Center / Quiz Time merge; no deploy; no live
   Discord/DB writes; migration gate OFF.
+
+---
+
+## SESSION 20C reconciliation update
+
+- `economy_ops` collision RESOLVED candidate-side: production
+  registry preserved; candidate state machine → `economy_ops_v2`.
+  Production branch unchanged @ e5ecafcd.
+- F1 closes the divergent-op-id gap vs PR #97 guarantees for
+  `bank_move` (transfer path already verified identity).
+- P1/P2/P3 publication residuals closed with fault-injection
+  evidence.
+- B8 order-sensitivity root cause fixed (bet_ops DDL flags).
+- Control Center 2.0 and combined supervisor remain owner
+  decisions — see CONTROL_CENTER_COMPATIBILITY.md /
+  DEPLOYMENT_COMPATIBILITY.md.

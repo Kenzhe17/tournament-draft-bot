@@ -142,3 +142,18 @@ inspected; plans/matrices delivered; nothing merged.
   still OPEN (REGRESSION_MATRIX).
 - `git push` of candidate branch + workflow_dispatch used the
   approved manual CI path; no production merge/deploy.
+
+---
+
+## SESSION 20C update
+
+- Code HEAD: `96a4f554` (+ docs commits on top; final SHA/CI in
+  SESSION20C_RELEASE_FOUNDATION.md §10).
+- Scope: release foundation & compatibility — P0 schema
+  collision (`economy_ops_v2`), F1–F4 financial residuals,
+  P1–P3 publication residuals, B8 test-order independence,
+  schema/rollback verification, CC + deployment compatibility.
+- New docs: SESSION20C_RELEASE_FOUNDATION.md,
+  SCHEMA_COMPATIBILITY_MATRIX.md, MIGRATION_VERIFICATION_REPORT.md,
+  CONTROL_CENTER_COMPATIBILITY.md, DEPLOYMENT_COMPATIBILITY.md.
+- Suite/CI numbers: recorded at finalization (see 20C report).
