@@ -6,6 +6,12 @@ final routing, assets, emojis and permissions belongs to SESSION 21.
 This session records the approved plan and integration requirements
 only — no Discord mutations were performed.
 
+**SESSION 21 implementation status:** code-side panels/emoji/HoF/
+cases delivered on `feat/social5-21-server-makeover` — see
+`SESSION21_REPORT.md`. Live channel creation, asset generation,
+emoji registration and permission overwrites remain owner-gated
+open decisions (no Discord mutations performed).
+
 Identity: **r!z3 — a little place to belong.**
 Social First, Competitive Second.
 

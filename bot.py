@@ -211,6 +211,11 @@ class TournamentBot(commands.Bot):
             self.loop.create_task(self.shop_refund_sweeper_loop())
         except Exception as e:
             logger.error(f"Failed to create shop sweeper task: {e}", exc_info=True)
+        # Hall of Fame 5.0: еженедельная финализация + prestige-роли
+        try:
+            self.loop.create_task(self.hof_weekly_loop())
+        except Exception as e:
+            logger.error(f"Failed to create hof weekly loop task: {e}", exc_info=True)
         
         # Initialize shop items
         try:
@@ -338,6 +343,7 @@ class TournamentBot(commands.Bot):
         await self.load_extension("cogs.access")
         await self.load_extension("cogs.card_repair")
         await self.load_extension("cogs.admin_hub")
+        await self.load_extension("cogs.social_panels")
         # Voice Control грузим всегда: при VOICE_CONTROL_ENABLED=0
         # админ-операции запрещены, но безопасная очистка ограничений
         # и фоновая сверка продолжают работать.
@@ -1461,6 +1467,40 @@ class TournamentBot(commands.Bot):
             except Exception as e:
                 logger.error(f"Error in shop refund sweeper: {e}", exc_info=True)
 
+    async def hof_weekly_loop(self) -> None:
+        """Hall of Fame 5.0: финализация прошлой недели + prestige.
+
+        Проверка каждый час: если наступила новая неделя (Asia/Almaty),
+        для каждого guild финализируется предыдущий период
+        (идемпотентно — PK результата) и выдаются временные роли.
+        Покрывает downtime/restart: catch-up при любом позднем старте.
+        """
+        import asyncio
+
+        while not self.is_closed():
+            try:
+                await asyncio.sleep(3600)
+                if not self.is_ready():
+                    continue
+                from services.hall_of_fame import weekly as hof_weekly
+
+                prev = hof_weekly.previous_period_key()
+                for guild in list(self.guilds):
+                    try:
+                        gid = int(guild.id)
+                        # finalize_period идемпотентен — дёшево
+                        # проверять каждый час.
+                        await hof_weekly.finalize_period(gid, prev)
+                        await hof_weekly.deliver_prestige(guild, prev)
+                    except Exception as exc:
+                        logger.warning(
+                            "hof weekly finalize/deliver failed "
+                            "guild=%s period=%s: %s",
+                            getattr(guild, "id", "?"), prev, exc,
+                        )
+            except Exception as e:
+                logger.error(f"Error in hof weekly loop: {e}", exc_info=True)
+
     async def birthday_loop(self) -> None:
         """Поздравлять с днём рождения в 00:00 по времени Астаны (UTC+5)."""
         import asyncio
@@ -1715,6 +1755,26 @@ class TournamentBot(commands.Bot):
                         guild.id, exc)
         except Exception as e:
             logger.error(f"Squad Hub restore failed: {e}")
+
+        # Social Experience 5.0 (SESSION 21): восстановить/создать
+        # постоянные панели #мой-мир/#магазин/#роли через
+        # PanelPublisher (ui_bindings CAS). Fail-closed: панели
+        # работают только при включённых feature-флагах.
+        try:
+            from services import social_panels as social_panels_svc
+            for guild in self.guilds:
+                try:
+                    results = await social_panels_svc.sync_all_panels(
+                        guild, bot=self)
+                    for line in results:
+                        if "опубликовано" in line or "обновлено" in line:
+                            logger.info("social panel: %s", line)
+                except Exception as exc:
+                    logger.warning(
+                        "social panels ensure failed for %s: %s",
+                        guild.id, exc)
+        except Exception as e:
+            logger.error(f"social panels ensure failed: {e}")
 
         # Централизованный журнал турниров: догнать pending-записи,
         # гарантировать карточки активных турниров и ссылки

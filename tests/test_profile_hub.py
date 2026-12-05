@@ -508,7 +508,8 @@ def test_top_view_render_entries():
         if isinstance(c, discord.ui.TextDisplay)
     ]
     body = text_items[0].content
-    assert "Топ по ELO" in body
+    assert "hall of fame" in body
+    assert "ELO" in body and "За всё время" in body
     assert "Ace" in body and "Pro" in body
     assert "▸" in body  # маркер своего места
     # Пагинация: 3 страницы → «Вперёд» активна

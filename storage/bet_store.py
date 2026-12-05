@@ -770,6 +770,48 @@ class BetStore:
                         payouts[bet.user_id] = 0
                         payouts_by_name[bet.user_name] = 0
 
+                # HoF 5.0 forward-tracking: нетто-выигрыш по ставкам
+                # (payout - stake) как легитимный заработок за неделю.
+                # Пишется в ТОЙ ЖЕ транзакции; идемпотентно по
+                # settlement_key — повторный расчёт не дублирует.
+                try:
+                    # Savepoint (только настоящий asyncpg внутри tx):
+                    # сбой HoF-tracking не должен отравлять
+                    # финансовую транзакцию. Упрощённые conn-обёртки
+                    # (тестовые fake) могут не поддерживать вложенные
+                    # transaction() — для них достаточно try/except.
+                    from contextlib import nullcontext
+                    _in_tx = (
+                        hasattr(conn, "is_in_transaction")
+                        and conn.is_in_transaction()
+                    )
+                    async with (conn.transaction() if _in_tx
+                                else nullcontext()):
+                        from storage.hof_weekly_store import (
+                            ensure_schema as _hof_ddl,
+                            record_coin_event,
+                        )
+                        await _hof_ddl(conn)
+                        for _bi, bet in enumerate(bets):
+                            if bet.team_name != winning_team_name:
+                                continue
+                            _net = (int(bet.amount * winning_odds)
+                                    - int(bet.amount))
+                            if _net > 0:
+                                await record_coin_event(
+                                    conn,
+                                    guild_id=int(bet.guild_id),
+                                    user_id=int(bet.user_id),
+                                    amount=_net,
+                                    source="bet",
+                                    ref_id=f"{settlement_key}:{_bi}",
+                                )
+                except Exception:
+                    logger.warning(
+                        "hof coin event (bet) failed settlement=%s",
+                        settlement_key, exc_info=True,
+                    )
+
                 # Фиксация расчёта — до удаления ставок, в той же tx
                 await conn.execute(
                     """
@@ -838,6 +880,7 @@ class BetStore:
         else:
             winning_odds = 1.9
 
+        bet_idx = 0
         for bet in bets:
             if bet.team_name == winning_team_name:
                 payout = int(bet.amount * winning_odds)
@@ -847,12 +890,31 @@ class BetStore:
                     await user_balance_store.add_balance(
                         bet.guild_id, bet.user_id, payout
                     )
+                    # HoF 5.0 forward-tracking (JSON-fallback путь).
+                    _net = payout - int(bet.amount)
+                    if _net > 0:
+                        try:
+                            from storage.hof_weekly_store import (
+                                record_coin_event_standalone,
+                            )
+                            await record_coin_event_standalone(
+                                guild_id=int(bet.guild_id),
+                                user_id=int(bet.user_id),
+                                amount=_net, source="bet",
+                                ref_id=f"{tournament_id}:{match_id}:{bet_idx}",
+                            )
+                        except Exception:
+                            logging.getLogger(__name__).warning(
+                                "hof coin event (bet fallback) failed",
+                                exc_info=True,
+                            )
                 profit = payout - bet.amount
                 await betting_stats_store.record_bet_result(guild_id, bet.user_id, profit, won=True)
             else:
                 payouts[bet.user_id] = 0
                 payouts_by_name[bet.user_name] = 0
                 await betting_stats_store.record_bet_result(guild_id, bet.user_id, bet.amount, won=False)
+            bet_idx += 1
 
         await self.delete_bets_by_match(tournament_id, match_id)
 

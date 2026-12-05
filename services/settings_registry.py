@@ -97,6 +97,19 @@ _reg(key="feature.info_panel_enabled", type="bool", default=False,
      module="feature", permission="feature_flags.manage",
      description="Информационные панели (Experience 4.0, Session 07)")
 
+# Social Experience 5.0 — постоянные панели #мой-мир/#магазин/#роли
+# (SESSION 21). Default OFF (fail-closed), включение через
+# Control Center на тестовом guild.
+_reg(key="feature.world_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Панель «Мой мир» #мой-мир (Social 5.0, S21)")
+_reg(key="feature.shop_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Панель «Магазин» #магазин (Social 5.0, S21)")
+_reg(key="feature.role_panel_enabled", type="bool", default=False,
+     module="feature", permission="feature_flags.manage",
+     description="Панель «Роли» #роли (Social 5.0, S21)")
+
 # ------------------------------------------------------------------
 # Social Experience 5.0 — migration gate (P0, fail-closed).
 # Разрешает ОДНОРАЗОВЫЕ миграционные операции: drain сессий
@@ -517,7 +530,22 @@ _reg(key="discord.squad_hub_channel_id", type="int", default=0,
 _reg(key="discord.recruitment_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал рекрутинговых карточек команд (runtime через discord_cfg)")
+_reg(key="discord.world_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал панели «Мой мир» #мой-мир (Social 5.0, S21)")
+_reg(key="discord.shop_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал панели «Магазин» #магазин (Social 5.0, S21)")
 
 _reg(key="discord.notification_role_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Роль для пинга в уведомлениях")
+
+# Hall of Fame 5.0 (SESSION 21): временные prestige-роли победителей
+# недельных категорий. 0 = не настроено → доставка 'unconfigured',
+# расчёт результатов не затрагивается.
+for _hof_cat in ("elo", "ult_elo", "coins", "rep", "xp"):
+    _reg(key=f"hof.roles.{_hof_cat}", type="int", default=0, min=0,
+         module="hof", permission="settings.manage",
+         description=f"HoF prestige-роль недели «{_hof_cat}» "
+                     "(0 = не настроена)")

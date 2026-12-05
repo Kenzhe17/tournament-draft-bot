@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import discord
@@ -1581,6 +1582,13 @@ async def _case_card(
             ))
         ask.callback = _ask
         row.add_item(ask)
+    hist_btn = discord.ui.Button(label="История",
+                                 style=discord.ButtonStyle.secondary)
+
+    async def _hist_btn(i):
+        await edit_card(i, await _case_history_view(guild_id, user_id))
+    hist_btn.callback = _hist_btn
+    row.add_item(hist_btn)
     back = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)
 
     async def _back(i):
@@ -1592,32 +1600,154 @@ async def _case_card(
 
 
 def _case_result_view(guild_id, user_id, case, result: dict) -> DesignView:
-    if not isinstance(result, dict) or result.get("type") == "error":
+    """Cases 2.0 result card — только подтверждённые исходы.
+
+    ``type == "pending"`` НИКОГДА не выглядит завершённым:
+    отдельный статус «операция сохраняется», без выигрыша.
+    """
+    rtype = (result or {}).get("type")
+    if not isinstance(result, dict) or rtype == "error":
         view = DesignView(title="КЕЙС", accent=colors.ERROR)
         view.text(
             f"**КЕЙС · {case.name}**\n"
             f"Не удалось открыть: {result.get('value', 'ошибка')}"
         )
+    elif rtype == "pending":
+        view = DesignView(title="КЕЙС · ОПЕРАЦИЯ СОХРАНЯЕТСЯ",
+                          accent=colors.WARNING)
+        view.text(
+            f"**КЕЙС · {case.name}**\n"
+            f"{result.get('value', 'Результат уточняется.')}\n\n"
+            "Списание подтверждено, выдача будет завершена "
+            "автоматически. Не открывай кейс повторно — "
+            "операция уже зафиксирована."
+        )
     else:
-        rtype = result.get("type")
+        rarity = result.get("rarity") or "common"
+        try:
+            rarity_label = RARITY_LABEL.get(
+                CosmeticRarity(str(rarity)), str(rarity)
+            )
+        except (ValueError, KeyError):
+            rarity_label = str(rarity)
         if rtype == "coins":
-            text = f"Выигрыш: **{result.get('value')}** монет"
+            prize = f"**{result.get('value')}** монет"
         elif rtype == "item":
-            text = f"Выигрыш: предмет **{result.get('value')}**"
+            prize = f"предмет **{result.get('value')}**"
         else:
-            text = "Ничего — повезёт в следующий раз."
-        view = DesignView(title="КЕЙС ОТКРЫТ", accent=colors.SUCCESS)
-        view.text(f"**КЕЙС · {case.name}**\n{text}")
+            prize = "ничего"
+        view = DesignView(title="КЕЙС ОТКРЫТ · ПОДТВЕРЖДЕНО",
+                          accent=colors.SUCCESS)
+        view.text(
+            f"**КЕЙС · {case.name}**\n"
+            f"Списано: **{_money(case.price)}** монет\n"
+            f"Выигрыш: {prize} · редкость: {rarity_label}\n"
+            "Статус: выдача подтверждена ✓"
+        )
     row = discord.ui.ActionRow()
-    again = discord.ui.Button(label="Открыть ещё",
-                              style=discord.ButtonStyle.primary)
+    if rtype == "item" and result.get("item_id"):
+        coll = discord.ui.Button(label="В коллекцию",
+                                 style=discord.ButtonStyle.primary)
 
-    async def _again(i):
-        await edit_card(i, await _case_card(
-            guild_id, user_id, case.id, confirm=True
-        ))
-    again.callback = _again
-    row.add_item(again)
+        async def _coll(i):
+            from views.inventory2_view import build_inventory_view
+            await edit_card(i, await build_inventory_view(
+                guild_id, user_id
+            ))
+        coll.callback = _coll
+        row.add_item(coll)
+    hist = discord.ui.Button(label="История", style=discord.ButtonStyle.secondary)
+
+    async def _hist(i):
+        await edit_card(i, await _case_history_view(guild_id, user_id))
+    hist.callback = _hist
+    row.add_item(hist)
+    back = discord.ui.Button(label="К кейсам", style=discord.ButtonStyle.secondary)
+
+    async def _back(i):
+        await edit_card(i, await build_cases_view(guild_id, user_id))
+    back.callback = _back
+    row.add_item(back)
+    view.container.add_item(row)
+    return view
+
+
+async def _case_history_view(guild_id: int, user_id: int,
+                             page: int = 1) -> DesignView:
+    """Cases 2.0 — приватная пагинированная история подтверждённых
+    открытий (durable case_openings; legacy JSON — fallback)."""
+    from storage.case_store import case_store
+
+    per = 8
+    total = await case_store.count_case_history_pg(guild_id, user_id)
+    rows = await case_store.get_case_history_pg(
+        guild_id, user_id, limit=per, offset=(page - 1) * per
+    )
+    if not rows:
+        # Fallback: legacy JSON-история (до введения PG-таблицы).
+        legacy = case_store.get_case_history(guild_id, user_id)
+        rows = [
+            {
+                "case_name": (case_store.get_case(h.get("case_id") or "")
+                              or SimpleNamespace(name=h.get("case_id") or "?")).name,
+                "price": (case_store.get_case(h.get("case_id") or "")
+                          or SimpleNamespace(price=0)).price,
+                "result_type": (h.get("result") or {}).get("type", ""),
+                "result_value": (h.get("result") or {}).get("value", ""),
+                "rarity": (h.get("result") or {}).get("rarity", ""),
+                "opened_at": h.get("opened_at", ""),
+                "op_ref": "",
+            }
+            for h in legacy[-(page * per):-( (page - 1) * per) or None]
+        ][::-1]
+        total = len(legacy)
+    pages = max(1, (total + per - 1) // per)
+    page = max(1, min(page, pages))
+
+    view = DesignView(title="ИСТОРИЯ КЕЙСОВ", accent=colors.CASE)
+    view.text("**little things ♡ — ИСТОРИЯ ОТКРЫТИЙ**\n"
+              "Только подтверждённые операции.")
+    view.sep()
+    if not rows:
+        view.text("Открытий пока нет.")
+    else:
+        lines = []
+        for r in rows:
+            rtype = r.get("result_type") or ""
+            rval = r.get("result_value") or ""
+            if rtype == "coins":
+                prize = f"{rval} монет"
+            elif rtype == "item":
+                prize = f"{rval}"
+            elif rtype == "nothing":
+                prize = "ничего"
+            else:
+                prize = rval or rtype
+            opened = str(r.get("opened_at") or "")
+            opened = opened[:16].replace("T", " ")
+            lines.append(
+                f"`{opened}` · **{r.get('case_name') or r.get('case_id')}** "
+                f"— {prize} · {r.get('price', 0)} монет"
+            )
+        view.text("\n".join(lines))
+        view.text(f"_Показано {len(rows)} из {total} · стр. {page}/{pages}_")
+    row = discord.ui.ActionRow()
+    if page > 1:
+        prev = discord.ui.Button(label="Назад", style=discord.ButtonStyle.secondary)
+
+        async def _prev(i):
+            await edit_card(i, await _case_history_view(
+                guild_id, user_id, page - 1))
+        prev.callback = _prev
+        row.add_item(prev)
+    if page < pages:
+        nxt = discord.ui.Button(label="Вперёд", style=discord.ButtonStyle.secondary)
+
+        async def _next(i):
+            await edit_card(i, await _case_history_view(
+                guild_id, user_id, page + 1))
+        nxt.callback = _next
+        row.add_item(nxt)
     back = discord.ui.Button(label="К кейсам", style=discord.ButtonStyle.secondary)
 
     async def _back(i):

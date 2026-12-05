@@ -750,13 +750,24 @@ async def open_case_safe(
                 + _refund_message(res, "")
             )
             return result
-        await purchase_ops_store.set_status(
+        done_ok = await purchase_ops_store.set_status(
             op_id, "done",
             payload={"result": str((result or {}).get("type", ""))},
         )
         from services.collection_service import (
             sync_item_reservation_for_op)
         await sync_item_reservation_for_op(op_id)
+        if not done_ok:
+            # Cases 2.0: переход в done НЕ подтверждён — нельзя
+            # показывать результат как завершённый. Операция
+            # остаётся charged, recovery доведёт/вернёт.
+            return {
+                "type": "pending",
+                "value": (
+                    "Операция открытия кейса сохраняется — "
+                    "результат будет доставлен автоматически."
+                ),
+            }
         shop_ops_store.record(
             guild_id=guild_id, user_id=user_id, kind="case",
             item_id=case_id, price=case.price, status="done",

@@ -927,6 +927,7 @@ class TournamentCog(commands.Cog):
                 interaction.user.id,
                 category="elo",
                 page=1,
+                guild=interaction.guild,
             )
         except Exception:
             logger.exception("top view build failed")

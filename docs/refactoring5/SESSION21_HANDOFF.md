@@ -85,13 +85,13 @@ Channel map (target, NOT applied in 20C):
 | Channel | Panel | Renderer | Slash entry | Binding kind | Publisher | Status |
 |---|---|---|---|---|---|---|
 | `#начало` | Information Hub | `services/info_panel.py` | `/info publish\|update\|panel` (cogs/info.py) | `info_panel` | `PanelPublisher` via `ui_bindings` CAS | IMPLEMENTED |
-| `#роли` | Role selection | `views/org_role_view.py`, `views/access_panel.py` | role-select commands | none (ephemeral) | none | MISSING persistent panel — needs binding kind + publisher |
-| `#мой-мир` | Player Profile | `views/profile_hub_view.py` + `services/profile_hub.py` | profile commands | none | none | EPHEMERAL ONLY — needs persistent card + sections (Profile/Economy/Social/Entertainment) |
-| `#мой-мир` | Economy | `views/economy_view.py` + `services/economy_hub.py` | economy commands | none | none | EPHEMERAL ONLY |
-| `#мой-мир` | Social | (profile hub sections) | — | none | none | MISSING as separate panel |
-| `#мой-мир` | Entertainment | games views (`views/games_view.py` etc.) | game commands | none | none | EPHEMERAL ONLY |
-| `#магазин` | Shop | shop views / `cogs/sell.py` flows | shop commands | none | none | EPHEMERAL BY DESIGN (purchases ephemeral per spec) — catalog panel may be wanted read-only |
-| `#магазин` | Collection | `views/inventory2_view.py` | inventory commands | none | none | EPHEMERAL ONLY |
+| `#роли` | Role selection | `services/social_panels.py` (`role_panel`) | `/admin socialpanels` | `role_panel` | `PanelPublisher` via `ui_bindings` CAS | IMPLEMENTED (S21) — read-only навигация; выдача через существующие flow |
+| `#мой-мир` | Player Profile | `services/social_panels.py` (`world_panel`) → `views/profile_hub_view.py` | `/admin socialpanels` | `world_panel` | `PanelPublisher` | IMPLEMENTED (S21) — секции profile/economy/social/entertainment → ephemeral |
+| `#мой-мир` | Economy | `views/economy_view.py` + `services/economy_hub.py` | через world_panel | `world_panel` | `PanelPublisher` | IMPLEMENTED (S21) — ephemeral `hub_view` |
+| `#мой-мир` | Social | world_panel → profile hub `stats` | через world_panel | `world_panel` | `PanelPublisher` | IMPLEMENTED (S21) — ephemeral |
+| `#мой-мир` | Entertainment | `views/games_view.py` | через world_panel | `world_panel` | `PanelPublisher` | IMPLEMENTED (S21) — ephemeral `GamesMainView` |
+| `#магазин` | Shop | `services/social_panels.py` (`shop_panel`) → `views/shop2_view.py` | `/admin socialpanels` | `shop_panel` | `PanelPublisher` | IMPLEMENTED (S21) — каталог/кейсы ephemeral; покупки остаются ephemeral по контракту |
+| `#магазин` | Collection | `views/inventory2_view.py` | через shop_panel | `shop_panel` | `PanelPublisher` | IMPLEMENTED (S21) — инвентарь/коллекция ephemeral |
 | `#команды` | Squad Hub | `services/squad_service.py` | squad commands | `squad_hub` | `_PanelPublisher` (intent_ttl) | IMPLEMENTED |
 
 Admin Hub (`kind=admin_hub`, `services/admin_hub.py`) — compact

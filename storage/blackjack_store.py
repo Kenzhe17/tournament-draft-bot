@@ -679,6 +679,37 @@ class BlackjackStore:
             await self._credit_in_tx(
                 conn, guild_id, user_id, gross, cap_exempt=True
             )
+        # HoF 5.0 forward-tracking: нетто-выигрыш (gross - stake)
+        # как легитимный заработок монет за неделю. Идемпотентно
+        # по round_id; не влияет на финансовый результат.
+        net = int(gross) - int(stake)
+        if net > 0:
+            try:
+                # Savepoint (только настоящий asyncpg внутри tx):
+                # HoF-tracking не отравляет tx выплаты; у fake-conn
+                # без is_in_transaction — просто try/except.
+                from contextlib import nullcontext
+                _in_tx = (
+                    hasattr(conn, "is_in_transaction")
+                    and conn.is_in_transaction()
+                )
+                async with (conn.transaction() if _in_tx
+                            else nullcontext()):
+                    from storage.hof_weekly_store import (
+                        ensure_schema as _hof_ddl,
+                        record_coin_event,
+                    )
+                    await _hof_ddl(conn)
+                    await record_coin_event(
+                        conn, guild_id=guild_id, user_id=user_id,
+                        amount=net, source="blackjack",
+                        ref_id=round_id,
+                    )
+            except Exception:
+                logger.warning(
+                    "hof coin event (blackjack) failed round=%s",
+                    round_id, exc_info=True,
+                )
         return gross
 
     # ---------------- служебные ----------------

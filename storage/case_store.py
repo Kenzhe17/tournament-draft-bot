@@ -350,10 +350,138 @@ class CaseStore:
             await _persist_reward({"kind": "nothing"})
             result = {"type": "nothing", "value": "Ничего", "rarity": "common"}
 
-        # Записать в историю
+        # Записать в историю (JSON legacy + durable PG — только
+        # подтверждённые открытия: pending/error сюда не доходят)
         self._add_to_history(guild_id, user_id, case_id, result)
+        await self._record_pg_history(
+            guild_id, user_id, case, result, grant_key=grant_key
+        )
 
         return result
+
+    # ------------------------------------------------------------------
+    # Cases 2.0 — durable opening history (additive PG)
+    # ------------------------------------------------------------------
+
+    _PG_DDL = """
+    CREATE TABLE IF NOT EXISTS case_openings (
+        id BIGSERIAL PRIMARY KEY,
+        guild_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        case_id TEXT NOT NULL,
+        case_name TEXT NOT NULL DEFAULT '',
+        price INTEGER NOT NULL DEFAULT 0,
+        result_type TEXT NOT NULL,
+        result_value TEXT NOT NULL DEFAULT '',
+        rarity TEXT NOT NULL DEFAULT '',
+        item_id TEXT,
+        op_ref TEXT NOT NULL DEFAULT '',
+        opened_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+    """
+    _PG_INDEX = """
+    CREATE INDEX IF NOT EXISTS case_openings_user_idx
+        ON case_openings (guild_id, user_id, opened_at DESC)
+    """
+    _pg_ready_url: str | None = None
+
+    async def _record_pg_history(
+        self, guild_id: int, user_id: int, case: "Case",
+        result: dict, *, grant_key: str | None,
+    ) -> None:
+        """Дurable запись подтверждённого открытия (best-effort).
+
+        Сбой PG НЕ отменяет выданную награду — JSON-история уже
+        записана; покрытие фиксируется в отчёте SESSION 21.
+        """
+        try:
+            from storage import db as _db
+            from storage.db import get_pool
+
+            if not _db.DATABASE_URL:
+                return
+            op_ref = ""
+            if grant_key and grant_key.startswith("caseop:"):
+                op_ref = grant_key.split(":", 1)[1]
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                # Authoritative per-connection check — кэш по
+                # DATABASE_URL ненадёжен при смене физической БД.
+                exists = await conn.fetchval(
+                    "SELECT to_regclass('case_openings') IS NOT NULL"
+                )
+                if not exists:
+                    await conn.execute(self._PG_DDL)
+                    await conn.execute(self._PG_INDEX)
+                await conn.execute(
+                    """
+                    INSERT INTO case_openings
+                        (guild_id, user_id, case_id, case_name, price,
+                         result_type, result_value, rarity, item_id,
+                         op_ref)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                    """,
+                    int(guild_id), int(user_id), str(case.id),
+                    str(case.name or ""), int(case.price or 0),
+                    str(result.get("type") or ""),
+                    str(result.get("value") or ""),
+                    str(result.get("rarity") or ""),
+                    result.get("item_id"),
+                    op_ref,
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("case_openings history write failed: %s", exc)
+
+    async def get_case_history_pg(
+        self, guild_id: int, user_id: int, *,
+        limit: int = 10, offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Пагинированная durable-история подтверждённых открытий."""
+        try:
+            from storage import db as _db
+            from storage.db import get_pool
+
+            if not _db.DATABASE_URL:
+                return []
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(self._PG_DDL)
+                rows = await conn.fetch(
+                    """
+                    SELECT case_id, case_name, price, result_type,
+                           result_value, rarity, item_id, op_ref,
+                           opened_at
+                    FROM case_openings
+                    WHERE guild_id=$1 AND user_id=$2
+                    ORDER BY opened_at DESC, id DESC
+                    LIMIT $3 OFFSET $4
+                    """,
+                    int(guild_id), int(user_id), int(limit), int(offset),
+                )
+            return [dict(r) for r in rows]
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("case_openings read failed: %s", exc)
+            return []
+
+    async def count_case_history_pg(
+        self, guild_id: int, user_id: int,
+    ) -> int:
+        try:
+            from storage import db as _db
+            from storage.db import get_pool
+
+            if not _db.DATABASE_URL:
+                return 0
+            pool = await get_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(self._PG_DDL)
+                return int(await conn.fetchval(
+                    "SELECT COUNT(*) FROM case_openings "
+                    "WHERE guild_id=$1 AND user_id=$2",
+                    int(guild_id), int(user_id),
+                ) or 0)
+        except Exception:
+            return 0
 
     def _add_to_history(self, guild_id: int, user_id: int, case_id: str, result: dict[str, Any]) -> None:
         """Добавить запись в историю открытий."""

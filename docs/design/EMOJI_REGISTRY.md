@@ -1,6 +1,6 @@
 # r!z3 Emoji Registry — Social Experience 5.0
 
-Статус: **ФИНАЛЬНЫЙ каталог — 104 логических ключа**.
+Статус: **ФИНАЛЬНЫЙ каталог — 77 логических ключей (Emoji Registry 2.0)**.
 Реализация: `utils/design/emojis.py` (`RZ_EMOJI_SPECS`,
 `resolve_rz_emoji`, `resolve_legacy_emoji`, `resolve_emoji`,
 `rz_em`, `em`, `emoji_component`). Графические файлы и реальные
@@ -124,184 +124,142 @@ registry env/EMOJI_IDS имя должно начинаться с `rz_`.
   `None`. Custom → `discord.PartialEmoji`, unicode → строка,
   недоступный/невалидный → безопасный fallback/`None`.
 
-## 4. Финальный каталог — 104 ключа
+## 4. Финальный каталог — 77 ключей (SESSION 21, Emoji Registry 2.0)
 
-### 4.1 Основные (54)
 
-#### Decorative (9) — Soft Matte, минимум в тексте
+Всего ключей: **77**. Снятые ключи каталога 104 → compat-перенаправления `_RZ_COMPAT` (см. §5).
 
-| Key | Discord | Fallback | Aliases | Назначение / пример |
-|---|---|---|---|---|
-| `heart` | `rz_heart` | ❤️ | `favorite` | Симпатия/избранное. `rz_em("heart")` в профиле |
-| `sparkle` | `rz_sparkle` | ✨ | `a_sparkle` | Декоративный блик, анонсы |
-| `moon` | `rz_moon` | 🌙 | — | Ночной режим/режим ожидания |
-| `flower` | `rz_flower` | 🌸 | — | Праздничные/социальные акценты |
-| `star` | `rz_star` | ⭐ | `a_star` | Декоративная звезда (НЕ для денег — см. §6) |
-| `cloud` | `rz_cloud` | — | — | Чисто декоративный, может отсутствовать |
-| `clover` | `rz_clover` | 🍀 | — | Удача/бонусные события |
-| `balloon` | `rz_balloon` | 🎈 | — | Праздники, уровни |
-| `party` | `rz_party` | 🎉 | — | Статичный праздничный акцент |
+### 4.1 identity (5)
 
-#### Social (9) — duotone, социальная идентичность
-
-| Key | Discord | Fallback | Aliases | Назначение / пример |
-|---|---|---|---|---|
-| `profile` | `rz_profile` | 👤 | — | Карточка игрока, `/profile` |
-| `friends` | `rz_friends` | 👥 | `team`, `partners` | Социальные группы, партнёры |
-| `ring` | `rz_ring` | 💍 | — | Отношения/дуо в Whoami |
-| `cake` | `rz_cake` | 🎂 | — | Дни рождения, годовщины |
-| `chat` | `rz_chat` | 💬 | `comment` | Чат, комментарии |
-| `rep` | `rz_rep` | 🌟 | — | Репутация (social hierarchy) |
-| `invite` | `rz_invite` | 📩 | `dm` | Приглашения, DM |
-| `online` | `rz_online` | 🟢 | — | Онлайн-статус |
-| `group` | `rz_group` | 👪 | `squad` | Squad/команды |
-
-#### Gaming (11) — duotone functional icons
-
-| Key | Discord | Fallback | Aliases | Назначение / пример |
-|---|---|---|---|---|
-| `trophy` | `rz_trophy` | 🏆 | `tournament` | Турниры, победы |
-| `match` | `rz_match` | ⚔️ | `sword` | Матчи, противостояния |
-| `shield` | `rz_shield` | 🛡️ | `moderation` | Защита, модерация |
-| `kill` | `rz_kill` | 💀 | `skull` | Поражения, статистика |
-| `crown` | `rz_crown` | 👑 | `winner` | Победитель (rank hierarchy) |
-| `streak` | `rz_streak` | 🔥 | `fire` | Серии, стрики |
-| `dice` | `rz_dice` | 🎲 | — | Игры на кубиках |
-| `slots` | `rz_slots` | 🎰 | — | Слоты/казино-игры |
-| `target` | `rz_target` | 🎯 | — | Цели, ачивки |
-| `controller` | `rz_controller` | 🎮 | `game` | Игровые разделы |
-| `screenshot` | `rz_screenshot` | 📸 | — | Скриншоты результатов |
-
-#### Economy (11) — duotone functional icons
-
-| Key | Discord | Fallback | Aliases | Назначение / пример |
-|---|---|---|---|---|
-| `coin` | `rz_coin` | 🪙 | `money` | Монеты (основная валюта) |
-| `wallet` | `rz_wallet` | 👛 | — | Баланс/кошелёк |
-| `bank` | `rz_bank` | 🏦 | — | Банк, вклады |
-| `gift` | `rz_gift` | 🎁 | — | Подарки, награды |
-| `shop` | `rz_shop` | 🛒 | — | Магазин |
-| `item` | `rz_item` | 🎒 | `inventory` | Инвентарь/предметы |
-| `gem` | `rz_gem` | 💎 | `case_elite` | Премиум-награды |
-| `daily` | `rz_daily` | 📅 | — | Daily-награда |
-| `bet` | `rz_bet` | � | — | Ставки |
-| `case` | `rz_case` | 📦 | `case_basic` | Кейсы |
-| `chest` | `rz_chest` | 🧰 | — | Сундуки, лут |
-
-#### System (14) — duotone functional icons
-
-| Key | Discord | Fallback | Aliases | Назначение / пример |
-|---|---|---|---|---|
-| `check` | `rz_check` | ✅ | `success` | Успех/подтверждение |
-| `cross` | `rz_cross` | ❌ | `error` | Ошибка/отказ |
-| `warn` | `rz_warn` | ⚠️ | `warning` | Предупреждения |
-| `time` | `rz_time` | 🕐 | `clock` | Время, кулдауны |
-| `lock` | `rz_lock` | 🔒 | `security`, `block` | Закрытое/приватное |
-| `info` | `rz_info` | ℹ️ | — | Информационные панели |
-| `settings` | `rz_settings` | ⚙️ | — | Настройки |
-| `eye` | `rz_eye` | 👁️ | — | Просмотр/видимость |
-| `pin` | `rz_pin` | 📌 | — | Закреплённое |
-| `bell` | `rz_bell` | � | `megaphone`, `announce` | Уведомления |
-| `question` | `rz_question` | ❓ | — | Помощь/FAQ |
-| `link` | `rz_link` | 🔗 | — | Ссылки |
-| `search` | `rz_search` | 🔍 | — | Поиск |
-| `filter` | `rz_filter` | 🎚️ | — | Фильтры |
-
-### 4.2 Ранговые (10) — `category=rank`, `hierarchy=rank`
-
-Зеркало `config.RANK_EMOJIS` (Bronze → Grandmaster). Использовать
-в карточках рейтинга/ELO вместо legacy `EMOJI_*` env.
-
-| Key | Discord | Fallback | Назначение |
+| Key | Discord | Fallback | Aliases |
 |---|---|---|---|
-| `rank_bronze` | `rz_rank_bronze` | 🥉 | Бронзовый ранг |
-| `rank_silver` | `rz_rank_silver` | 🥈 | Серебряный ранг |
-| `rank_gold` | `rz_rank_gold` | 🥇 | Золотой ранг |
-| `rank_platinum` | `rz_rank_platinum` | 💠 | Платиновый ранг |
-| `rank_diamond` | `rz_rank_diamond` | 💎 | Бриллиантовый ранг |
-| `rank_heroic` | `rz_rank_heroic` | 🔱 | Heroic ранг |
-| `rank_elite_heroic` | `rz_rank_elite_heroic` | 🌪️ | Elite Heroic ранг |
-| `rank_master` | `rz_rank_master` | 🎯 | Master ранг |
-| `rank_elite_master` | `rz_rank_elite_master` | 👑 | Elite Master ранг |
-| `rank_grandmaster` | `rz_rank_grandmaster` | 🏆 | Grandmaster ранг |
+| `flower` | `rz_flower` | 🌸 _(decorative)_ | — |
+| `heart` | `rz_heart` | ❤️ _(decorative)_ | — |
+| `moon` | `rz_moon` | 🌙 _(decorative)_ | — |
+| `sparkle` | `rz_sparkle` | ✨ _(decorative)_ | — |
+| `star` | `rz_star` | ⭐ _(decorative)_ | — |
 
-Пример: `emoji_component(f"rank_{tier}")` в лидерборде;
-`rz_em("rank_gold")` → 🥇 до загрузки ID.
+### 4.2 social (8)
 
-### 4.3 Редкости Whoami (6) — `category=whoami`, `hierarchy=rarity`
-
-Редкости карточек/ответов Whoami 2.0.
-
-| Key | Discord | Fallback | Назначение |
+| Key | Discord | Fallback | Aliases |
 |---|---|---|---|
-| `whoami_common` | `rz_whoami_common` | ⚪ | Обычный ответ |
-| `whoami_uncommon` | `rz_whoami_uncommon` | 🟢 | Необычный |
-| `whoami_rare` | `rz_whoami_rare` | 🔵 | Редкий |
-| `whoami_epic` | `rz_whoami_epic` | 🟣 | Эпический |
-| `whoami_legendary` | `rz_whoami_legendary` | 🟠 | Легендарный |
-| `whoami_mythic` | `rz_whoami_mythic` | 🔴 | Мифический |
+| `cake` | `rz_cake` | 🎂 | — |
+| `chat` | `rz_chat` | 💬 | — |
+| `friends` | `rz_friends` | 🧑‍🤝‍🧑 | — |
+| `group` | `rz_group` | 👪 | — |
+| `invite` | `rz_invite` | 📩 | — |
+| `profile` | `rz_profile` | 👤 | — |
+| `rep` | `rz_rep` | 🌟 _(social)_ | — |
+| `ring` | `rz_ring` | 💍 | — |
 
-### 4.4 Редкости магазина (4) — `category=shop_rarity`, `hierarchy=rarity`
+### 4.3 economy (10)
 
-Зеркало `models.shop_item.CosmeticRarity` (basic/premium/elite/
-special). Замена legacy `rare_*` emoji map.
-
-| Key | Discord | Fallback | Назначение |
+| Key | Discord | Fallback | Aliases |
 |---|---|---|---|
-| `shop_basic` | `rz_shop_basic` | 📦 | Базовая редкость |
-| `shop_premium` | `rz_shop_premium` | ⭐ | Премиум |
-| `shop_elite` | `rz_shop_elite` | 💠 | Элитная |
-| `shop_special` | `rz_shop_special` | ✨ | Спецэффект |
+| `bank` | `rz_bank` | 🏦 | — |
+| `bet` | `rz_bet` | 🎲 | — |
+| `case` | `rz_case` | 📦 | — |
+| `coin` | `rz_coin` | 🪙 | — |
+| `daily` | `rz_daily` | 📅 | — |
+| `gift` | `rz_gift` | 🎁 | — |
+| `item` | `rz_item` | 🎒 | — |
+| `shop` | `rz_shop` | 🛒 | — |
+| `transfer` | `rz_transfer` | 💸 | — |
+| `wallet` | `rz_wallet` | 👛 | — |
 
-Пример: `emoji_component(f"shop_{item.rarity.value}")`.
+### 4.4 competitive (7)
 
-### 4.5 Анимированные (6) — `category=animated`, `animated=True`
-
-Только эти ключи требуют `<a:...>` custom emoji; unicode-fallback
-остаётся статичным. Discord-имя при загрузке — `rz_{key}` с
-animated-флагом (env `<a:rz_key:id>`).
-
-| Key | Discord | Fallback | Назначение |
+| Key | Discord | Fallback | Aliases |
 |---|---|---|---|
-| `fireworks` | `rz_fireworks` | 🎆 | Праздничные награды |
-| `confetti` | `rz_confetti` | 🎊 | Достижения, победы |
-| `rocket` | `rz_rocket` | 🚀 | Прокачка, бусты |
-| `tada` | `rz_tada` | 🎉 | Общий праздник (animated) |
-| `disco` | `rz_disco` | 🪩 | Ивенты, вечеринки |
-| `jackpot` | `rz_jackpot` | 🎰 | Крупные выигрыши |
+| `blackjack` | `rz_blackjack` | 🃏 | — |
+| `crown` | `rz_crown` | 👑 _(rank)_ | — |
+| `match` | `rz_match` | ⚔️ | — |
+| `screenshot` | `rz_screenshot` | 📸 | — |
+| `shield` | `rz_shield` | 🛡️ | — |
+| `streak` | `rz_streak` | 🔥 | — |
+| `trophy` | `rz_trophy` | 🏆 | — |
 
-### 4.6 Коллекционные (24) — `category=collection`, `decorative=True`
+### 4.5 system (10)
 
-Бейджи достижений и коллекционные метки профиля. Появляются в
-карточках коллекций/ачивок; не использовать как функциональные
-иконки.
-
-| Key | Discord | Fallback | Назначение |
+| Key | Discord | Fallback | Aliases |
 |---|---|---|---|
-| `badge_duelist` | `rz_badge_duelist` | ⚔️ | Дуэлянт |
-| `badge_hunter` | `rz_badge_hunter` | 🏹 | Охотник |
-| `badge_streak` | `rz_badge_streak` | 🔥 | Серийный игрок |
-| `badge_marathon` | `rz_badge_marathon` | 🏃 | Марафонец |
-| `badge_night_owl` | `rz_badge_night_owl` | 🦉 | Ночной игрок |
-| `badge_early_bird` | `rz_badge_early_bird` | 🐦 | Ранний игрок |
-| `badge_socialite` | `rz_badge_socialite` | �️ | Общительный |
-| `badge_economist` | `rz_badge_economist` | 📊 | Экономист |
-| `badge_sniper` | `rz_badge_sniper` | 🎯 | Снайпер |
-| `badge_speedster` | `rz_badge_speedster` | ⚡ | Скоростной |
-| `badge_perfectionist` | `rz_badge_perfectionist` | 💯 | Перфекционист |
-| `badge_explorer` | `rz_badge_explorer` | 🧭 | Исследователь |
-| `badge_veteran` | `rz_badge_veteran` | 🎖️ | Ветеран |
-| `badge_spring` | `rz_badge_spring` | 🌷 | Весенний ивент |
-| `badge_summer` | `rz_badge_summer` | ☀️ | Летний ивент |
-| `badge_autumn` | `rz_badge_autumn` | 🍂 | Осенний ивент |
-| `badge_winter` | `rz_badge_winter` | ⛄ | Зимний ивент |
-| `badge_anniversary` | `rz_badge_anniversary` | 🎂 | Годовщина сервера |
-| `badge_beta` | `rz_badge_beta` | 🧪 | Бета-участник |
-| `badge_founder` | `rz_badge_founder` | 🏛️ | Основатель |
-| `badge_streamer` | `rz_badge_streamer` | 🎙️ | Стример |
-| `badge_mvp` | `rz_badge_mvp` | 🥇 | MVP ивента |
-| `badge_legend` | `rz_badge_legend` | 🌟 | Легенда сервера |
-| `badge_collector` | `rz_badge_collector` | 🗃️ | Коллекционер |
+| `bell` | `rz_bell` | 🔔 | — |
+| `check` | `rz_check` | ✅ | — |
+| `cross` | `rz_cross` | ❌ | — |
+| `history` | `rz_history` | 🗂️ | — |
+| `info` | `rz_info` | ℹ️ | — |
+| `lock` | `rz_lock` | 🔒 | — |
+| `search` | `rz_search` | 🔍 | — |
+| `settings` | `rz_settings` | ⚙️ | — |
+| `time` | `rz_time` | 🕐 | — |
+| `warn` | `rz_warn` | ⚠️ | — |
+
+### 4.6 hof (8)
+
+| Key | Discord | Fallback | Aliases |
+|---|---|---|---|
+| `achievement` | `rz_achievement` | 🏅 _(decorative)_ | — |
+| `podium_bronze` | `rz_podium_bronze` | 🥉 _(rank)_ | — |
+| `podium_gold` | `rz_podium_gold` | 🥇 _(rank)_ | — |
+| `podium_silver` | `rz_podium_silver` | 🥈 _(rank)_ | — |
+| `trend_down` | `rz_trend_down` | 📉 | — |
+| `trend_up` | `rz_trend_up` | 📈 | — |
+| `weekly` | `rz_weekly` | 🗓️ | — |
+| `whoami` | `rz_whoami` | 🔮 | — |
+
+### 4.7 hof_badge (5)
+
+| Key | Discord | Fallback | Aliases |
+|---|---|---|---|
+| `hof_economy` | `rz_hof_economy` | 🪙 _(rank)_ | — |
+| `hof_elo` | `rz_hof_elo` | 🥇 _(rank)_ | — |
+| `hof_rep` | `rz_hof_rep` | 🌟 _(rank)_ | — |
+| `hof_ultimatum` | `rz_hof_ultimatum` | 🎯 _(rank)_ | — |
+| `hof_xp` | `rz_hof_xp` | ⭐ _(rank)_ | — |
+
+### 4.8 whoami (6)
+
+| Key | Discord | Fallback | Aliases |
+|---|---|---|---|
+| `whoami_common` | `rz_whoami_common` | ⚪ _(rarity)_ | — |
+| `whoami_epic` | `rz_whoami_epic` | 🟣 _(rarity)_ | — |
+| `whoami_legendary` | `rz_whoami_legendary` | 🟠 _(rarity)_ | — |
+| `whoami_mythic` | `rz_whoami_mythic` | 🔴 _(rarity)_ | — |
+| `whoami_rare` | `rz_whoami_rare` | 🔵 _(rarity)_ | — |
+| `whoami_uncommon` | `rz_whoami_uncommon` | 🟢 _(rarity)_ | — |
+
+### 4.9 shop_rarity (4)
+
+| Key | Discord | Fallback | Aliases |
+|---|---|---|---|
+| `shop_basic` | `rz_shop_basic` | 📦 _(rarity)_ | — |
+| `shop_elite` | `rz_shop_elite` | 💠 _(rarity)_ | — |
+| `shop_premium` | `rz_shop_premium` | ⭐ _(rarity)_ | — |
+| `shop_special` | `rz_shop_special` | ✨ _(rarity)_ | — |
+
+### 4.10 rank (10)
+
+| Key | Discord | Fallback | Aliases |
+|---|---|---|---|
+| `rank_bronze` | `rz_rank_bronze` | 🥉 _(rank)_ | — |
+| `rank_diamond` | `rz_rank_diamond` | 💎 _(rank)_ | — |
+| `rank_elite_heroic` | `rz_rank_elite_heroic` | 🌪️ _(rank)_ | — |
+| `rank_elite_master` | `rz_rank_elite_master` | 👑 _(rank)_ | — |
+| `rank_gold` | `rz_rank_gold` | 🥇 _(rank)_ | — |
+| `rank_grandmaster` | `rz_rank_grandmaster` | 🏆 _(rank)_ | — |
+| `rank_heroic` | `rz_rank_heroic` | 🔱 _(rank)_ | — |
+| `rank_master` | `rz_rank_master` | 🎯 _(rank)_ | — |
+| `rank_platinum` | `rz_rank_platinum` | 💠 _(rank)_ | — |
+| `rank_silver` | `rz_rank_silver` | 🥈 _(rank)_ | — |
+
+### 4.11 animated (4)
+
+| Key | Discord | Fallback | Aliases |
+|---|---|---|---|
+| `anim_case` | `rz_anim_case` | 🎁 _(animated)_ | — |
+| `anim_mythic` | `rz_anim_mythic` | 🌠 _(animated; decorative)_ | — |
+| `anim_wedding` | `rz_anim_wedding` | 💒 _(animated; decorative)_ | — |
+| `confetti` | `rz_confetti` | 🎊 _(animated; decorative)_ | — |
 
 ## 5. Legacy compatibility
 

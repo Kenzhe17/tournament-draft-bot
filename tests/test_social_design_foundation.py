@@ -66,36 +66,47 @@ def test_legacy_color_aliases_map_to_social_5_tokens():
 # ---------------------------------------------------------------------------
 
 
-def test_rz_registry_final_catalog_104():
-    """Финальный каталог Social 5.0: 104 логических ключа.
+def test_rz_registry_final_catalog_77():
+    """Финальный каталог Server Makeover 5.0: 77 логических ключей.
 
-    54 основных + 10 ранговых + 6 whoami + 4 shop rarity +
-    6 анимированных + 24 коллекционных.
+    73 статических + 4 анимированных. Emoji Registry 2.0.
     """
-    assert len(emojis.RZ_EMOJI_SPECS) == 104
+    assert len(emojis.RZ_EMOJI_SPECS) == 77
     from collections import Counter
 
     counts = Counter(s.category for s in emojis.RZ_EMOJI_SPECS.values())
     assert counts == {
-        "decorative": 9,
-        "social": 9,
-        "gaming": 11,
-        "economy": 11,
-        "system": 14,
-        "rank": 10,
+        "identity": 5,
+        "social": 8,
+        "economy": 10,
+        "competitive": 7,
+        "system": 10,
+        "hof": 8,
+        "hof_badge": 5,
         "whoami": 6,
         "shop_rarity": 4,
-        "animated": 6,
-        "collection": 24,
+        "rank": 10,
+        "animated": 4,
     }
-    main = sum(
-        counts[c]
-        for c in ("decorative", "social", "gaming", "economy", "system")
-    )
-    assert main == 54
+    static = sum(v for k, v in counts.items() if k != "animated")
+    assert static == 73
     for spec in emojis.RZ_EMOJI_SPECS.values():
         assert spec.discord_name == f"rz_{spec.key}"
         assert spec.provisional is False
+
+
+def test_rz_registry_hof_and_badge_groups():
+    specs = emojis.RZ_EMOJI_SPECS
+    assert {s.key for s in specs.values()
+            if s.category == "hof"} == {
+        "podium_gold", "podium_silver", "podium_bronze",
+        "trend_up", "trend_down", "weekly", "achievement", "whoami",
+    }
+    assert {s.key for s in specs.values()
+            if s.category == "hof_badge"} == {
+        "hof_elo", "hof_ultimatum", "hof_economy",
+        "hof_rep", "hof_xp",
+    }
 
 
 def test_rz_registry_rank_and_rarity_groups():
@@ -120,13 +131,13 @@ def test_rz_registry_rank_and_rarity_groups():
             if s.category == "shop_rarity"} == {
         "shop_basic", "shop_premium", "shop_elite", "shop_special",
     }
-    # 6 анимированных — все animated=True
+    # 4 анимированных — все animated=True
     anim = [s for s in specs.values() if s.category == "animated"]
-    assert len(anim) == 6
+    assert len(anim) == 4
+    assert {s.key for s in anim} == {
+        "confetti", "anim_mythic", "anim_wedding", "anim_case",
+    }
     assert all(s.animated for s in anim)
-    # 24 коллекционных
-    assert sum(1 for s in specs.values()
-               if s.category == "collection") == 24
 
 
 def test_rz_registry_name_collisions_rejected():
@@ -150,17 +161,36 @@ def test_rz_registry_name_collisions_rejected():
 def test_rz_keys_aliases_and_fallbacks():
     assert emojis.rz_em("rz_heart") == "❤️"
     assert emojis.rz_em("heart") == "❤️"
-    assert emojis.rz_em("favorite") == "❤️"  # legacy alias -> heart
+    assert emojis.rz_em("favorite") == "❤️"  # compat -> heart
     assert emojis.rz_em("profile") == "👤"
-    assert emojis.rz_em("team") == "👥"
-    assert emojis.rz_em("comment") == "💬"
-    assert emojis.rz_em("money") == "🪙"
+    assert emojis.rz_em("team") == "🧑‍🤝‍🧑"  # compat -> friends
+    assert emojis.rz_em("comment") == "💬"  # compat -> chat
+    assert emojis.rz_em("money") == "🪙"  # compat -> coin
     assert emojis.rz_em("bank") == "🏦"  # bank — самостоятельный ключ
     assert emojis.rz_em("wallet") == "👛"
-    assert emojis.rz_em("winner") == "👑"
-    assert emojis.rz_em("fire") == "🔥"
-    assert emojis.rz_em("cloud") == ""       # decorative может отсутствовать
+    assert emojis.rz_em("winner") == "👑"  # compat -> crown
+    assert emojis.rz_em("fire") == "🔥"  # compat -> streak
+    assert emojis.rz_em("cloud") == "✨"  # compat -> sparkle
+    assert emojis.rz_em("hof_elo") == "🥇"
+    assert emojis.rz_em("badge_mvp") == "🥇"  # compat -> podium_gold
     assert emojis.resolve_emoji("heart").source == "fallback"
+
+
+def test_rz_compat_retired_keys_not_canonical():
+    """Снятые ключи каталога 104 — compat-перенаправления, не члены реестра."""
+    retired = (
+        "cloud", "clover", "balloon", "party", "online", "kill",
+        "dice", "slots", "target", "controller", "gem", "chest",
+        "eye", "pin", "question", "link", "filter", "fireworks",
+        "rocket", "tada", "disco", "jackpot", "badge_duelist",
+        "badge_legend",
+    )
+    for key in retired:
+        assert key not in emojis.RZ_EMOJI_SPECS
+        assert key in emojis._RZ_COMPAT
+    # Каждый compat-target — реальный канонический ключ.
+    for target in emojis._RZ_COMPAT.values():
+        assert target in emojis.RZ_EMOJI_SPECS
 
 
 def test_em_rz_prefix_delegates_to_registry():
@@ -368,9 +398,9 @@ def test_emoji_component_unicode_and_empty():
     assert emojis.emoji_component("check") == "✅"
     assert emojis.emoji_component("info") == "ℹ️"
     assert emojis.emoji_component("rz_heart") == "❤️"
-    assert emojis.emoji_component("cloud") is None
-    # "game" — alias rz_controller в финальном каталоге → 🎮
-    assert emojis.emoji_component("game") == "🎮"
+    assert emojis.emoji_component("cloud") == "✨"  # compat -> sparkle
+    # "game" — compat -> blackjack в каноническом каталоге 77 → 🃏
+    assert emojis.emoji_component("game") == "🃏"
     # legacy decorative-ключ без rz-alias по-прежнему пуст:
     assert emojis.emoji_component("grow") is None
     assert emojis.emoji_component("definitely_unknown_key") is None
@@ -397,7 +427,7 @@ def test_button_and_select_option_emoji_helpers():
     opt = option("Info", "info", emoji=emoji_component("info"))
     assert getattr(opt.emoji, "name", opt.emoji) == "ℹ️"
 
-    no_emoji = option("Cloud", "cloud", emoji=emoji_component("cloud"))
+    no_emoji = option("Grow", "grow", emoji=emoji_component("grow"))
     assert no_emoji.emoji is None
 
 
