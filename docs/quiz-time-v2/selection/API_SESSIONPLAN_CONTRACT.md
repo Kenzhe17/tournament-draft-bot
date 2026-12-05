@@ -20,22 +20,25 @@ async def load_candidates(
 ) -> CandidatePool
 ```
 
-- Для каждого pack: `latest_revision`/`get_revision` →
-  `ir_package_from_dict` → `iter_questions`.
+- Для каждого pack: `get_revision` (explicit pins) /
+  `latest_revision` → **P0.1 validation**: `revision.pack_id ==
+  requested pack_id` ОБЯЗАТЕЛЬНО (иначе `SelectionRepositoryError`)
+  + approved-pack guild scope (`guild_id IS NULL`=shared или
+  `= guild_id`, `status='approved'`) → `ir_package_from_dict` →
+  `iter_questions`. Foreign-revision подстановка между паками/
+  гильдиями отклоняется до admission.
 - Topic match — тот же `_topic_match`-контракт, что host
   (round_name/theme_name substring, case-insensitive).
 - Admission: `preflight.admission_report(pkg, manifest,
   revision_id=…, config=…, prepared_dir=…)` — canonical gate;
   `verdict.playable` → eligible; остальные → `unsupported_reason`
   (стабильный `AdmissionStatus`/R_* код).
-- Asset readiness: обязательные `media_asset_keys` + item asset_keys
-  обязаны иметь manifest entry со `status=stored` — иначе
-  `unsupported` (`asset_not_ready`). Store-check через
-  `v2store.list_assets`/`set_asset_status` данные, не filesystem.
-- Guild scoping: pack-level — `quiz_packs.guild_id IS NULL OR =
-  guild_id` + `status='approved'` (V1 `candidate_questions`
-  contract). Caller передаёт уже approved pack_ids; repository
-  дополнительно проверяет scope через `quiz_time_store.get_pack`.
+- Asset readiness: revision-scoped asset identities —
+  обязательные `media_asset_keys` + item asset_keys обязаны иметь
+  manifest entry со `status=stored` И принадлежать этой ревизии
+  (asset_key namespace revision'а) — иначе `unsupported`
+  (`asset_not_ready`). Store-check через `v2store.list_assets`/
+  `set_asset_status` данные, не filesystem.
 - Возвращает `CandidatePool{candidates: tuple[Candidate,...],
   per_pack_reports: ...}` — БЕЗ ответов, БЕЗ контента (только
   identity + theme/round names + counts).
@@ -78,44 +81,81 @@ Async PG store, собственный `_ensure_ddl` (additive
 
 ```python
 class QuizTimeV2SelectionStore:
+    async def ensure_schema(self, conn=None) -> None
+        # explicit DDL init — ЕДИНСТВЕННОЕ место создания таблиц;
+        # read-пути её НЕ вызывают (preview = no mutations, P1).
+
+    # Plan reservation (P0.2): immutable plan identity.
     async def reserve_plan(self, *, guild_id, session_id, plan_id,
         items: Sequence[ReservationItem], lease_owner="",
         lease_ttl_seconds=300, history_days=30,
         allow_history_override=False, max_attempts=3
         ) -> ReservationReceipt
-    async def confirm_publication(self, *, reservation_id|…, 
-        fencing_token, publication_seq=0, published_at, 
-        publication_ref="") -> PublicationRecord
-    async def mark_uncertain(self, *, …, reason) -> int
-    async def release_plan(self, *, session_id, plan_id=None,
-        reason, states=("reserved",)) -> int
-    async def resolve_uncertain(self, *, reservation_id,
-        outcome: "published"|"never_published", evidence: dict,
-        fencing_token=None) -> None
-    async def reconcile_session_reservations(self, session_id
-        ) -> ReconcileReport
-    # read-only (Agent 08 seam):
-    async def history_status(self, *, guild_id, fingerprints
-        ) -> dict[str, HistoryHit]
-    async def active_reservations(self, *, guild_id
-        ) -> list[dict]
-    async def duplicate_groups(self, *, guild_id
-        ) -> list[dict]           # fingerprint registry groups
-    async def pool_counts(self, *, guild_id, history_days=30
-        ) -> dict                  # eligible/blocked counts preview
+    async def reserve_plan_tx(self, conn, *, ...) -> ReservationReceipt
+        # tx-aware: Agent 00 компонует с session/publish writes.
+
+    # Publication intent (P0.3): ДО Discord send, CAS
+    # reserved -> publishing + publish_ref (publish_events
+    # idempotency_key). Композится в одной tx с intent-записью.
+    async def record_publish_intent[_tx](self, *, reservation_id|
+        session_id+seq, fencing_token, publish_ref) -> int
+
+    async def confirm_publication[_tx](self, *, reservation_id|
+        session_id+seq, fencing_token, publication_seq=0,
+        published_at, publication_ref="") -> PublicationRecord
+        # reservation -> published + history (idempotent) +
+        # registry upsert — атомарно в caller's tx.
+
+    async def mark_uncertain[_tx](self, *, reservation_id|
+        session_id+seq, fencing_token, reason) -> int
+
+    # release ТОЛЬКО state='reserved' (P0.4); fencing_token
+    # проверяется по каждой строке; published/publishing/uncertain
+    # НИКОГДА не release'ятся этим методом.
+    async def release_plan[_tx](self, *, session_id, plan_id=None,
+        reason, fencing_token) -> int
+
+    # uncertain|publishing -> published|released ТОЛЬКО по
+    # verified evidence против durable quiz_v2_publish_events
+    # (state + session_id + question_key match). Голый dict /
+    # unknown/sending/partial → reject.
+    async def resolve_uncertain[_tx](self, *, reservation_id|
+        session_id+seq, fencing_token, outcome:
+        "published"|"never_published", evidence: dict,
+        published_at=None, publication_ref="") -> None
+
+    async def reconcile_session_reservations[_tx](self,
+        session_id) -> ReconcileReport
+        # terminal/missing session: reserved -> released;
+        # publishing/uncertain ВСЕГДА сохраняются (P0.3/P0.4).
+
+    # read-only (Agent 08 seam) — без DDL, без writes:
+    async def history_status(self, *, guild_id, fingerprints)
+        -> dict[str, HistoryHit]
+    async def active_reservations(self, *, guild_id)
+        -> list[dict]
+    async def duplicate_groups(self, *, guild_id)
+        -> list[dict]
+    async def pool_counts(self, *, guild_id, history_days=30)
+        -> dict
 ```
 
 Ошибки: `SelectionReservationError` (blocked plan —
-all-or-nothing, `blocked` details), `ReservationConflict`
-(fencing/state violation), `StalePreview` (snapshot digest
-mismatch на revalidate).
+all-or-nothing; `plan_error`: `conflicting_retry` /
+`session_has_other_plan` / `plan_released_or_empty`, `blocked`
+details), `ReservationConflict` (fencing/state/evidence
+violation), `StalePreview` (snapshot digest mismatch на
+revalidate), `SelectionRepositoryError` (P0.1 ownership/scope
+violation).
 
 ## 4. Preview vs start
 
 - **Preview** (`/quiz preview` future / Library UI):
   `load_candidates` + `select` + read-only store queries
   (`history_status`, `active_reservations`). Никаких writes,
-  никаких reservations. Advisory: counts + plan digest.
+  никаких reservations, НИКАКОГО DDL — store читает существующую
+  схему; `ensure_schema` вызывается только из startup/migration
+  init (P1). Advisory: counts + plan digest.
 - **Start**: пересборка candidates → `select` →
   `reserve_plan` (atomic, revalidates eligibility под lock) →
   только потом session wiring. Если digest snapshot'а preview ≠
@@ -157,7 +197,24 @@ receipt = await sel_store.reserve_plan(... items=selection_items)
 
 Порядок `build_session_plan` = порядок `selection_items`
 (seq). `question_pins` — из item (pack_id, revision_id).
-Reservations ключуются по `(session_id, seq)` где seq =
-QuestionPlan.seq — прямое соответствие. `confirm_publication`
-вызывается из publish-confirm пути engine'а (seam с
-`record_publish_receipt`/reconcile) — Agent 00 wiring.
+Publish-confirm path (Agent 00 wiring, P0.3):
+
+```
+# ДО Discord send, в одной tx с quiz_v2_publish_events intent:
+sel_store.record_publish_intent_tx(conn, reservation_id=…,
+    fencing_token=…, publish_ref=event.idempotency_key)
+# … send … receipt/reconciliation …
+# atomic confirm (та же tx что publish_journal/receipts writes):
+sel_store.confirm_publication_tx(conn, reservation_id=…,
+    fencing_token=…, publication_seq=…,
+    published_at=receipt.published_at, publication_ref=…)
+# ambiguous outcome:
+sel_store.mark_uncertain_tx(conn, …, reason="send_outcome_unknown")
+# recovery resolve по durable publish_events evidence:
+sel_store.resolve_uncertain_tx(conn, …, outcome=…,
+    evidence={"idempotency_key": event.idempotency_key, …})
+```
+
+`confirm_publication` вызывается из publish-confirm пути engine'а
+(рядом с `record_publish_receipts`/reconcile) — Agent 00 wiring;
+здесь только tx-aware API и тесты на standalone соединениях.

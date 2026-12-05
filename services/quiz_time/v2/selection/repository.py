@@ -1,17 +1,25 @@
-"""Candidate pool assembly — read-only (Agent 09).
+"""Candidate pool assembly — read-only (Agent 09, hardened).
 
 Composes EXISTING seams without modifying them:
 
 - ``QuizTimeV2Store.latest_revision/get_revision`` — immutable
-  revision pins (same as ``host.load_revision_plan``);
+  revision pins (same as ``host.load_revision_plan``), WITH
+  explicit ``revision.pack_id == requested pack_id`` validation
+  (P0.1: no revision substitution across packs);
 - ``preflight.admission_report`` — canonical playable gate;
 - ``quiz_time_store.get_pack`` — guild scope + approved status
-  (V1 ``candidate_questions`` contract);
-- ``AssetManifestEntry.sha256`` — media content digests for
-  fingerprints.
+  (V1 ``candidate_questions`` contract: ``guild_id IS NULL`` =
+  globally shared pack, explicitly supported by the existing
+  application contract);
+- ``AssetManifestEntry.sha256`` — revision-scoped media content
+  digests for fingerprints.
+
+Asset identities are REVISION-SCOPED: ``CandidatePool.assets`` is
+``{revision_id: {asset_key: entry}}``, never a flat cross-pack map
+(asset_key is only unique inside its revision).
 
 Returns ``CandidatePool`` — identity fields only, never answers
-or content. Preview-safe: performs no writes.
+or content. Preview-safe: performs NO writes and NO schema DDL.
 """
 from __future__ import annotations
 
@@ -44,7 +52,8 @@ class PackPoolReport:
 class CandidatePool:
     candidates: tuple[SC.Candidate, ...]
     reports: tuple[PackPoolReport, ...] = ()
-    assets: Mapping[str, C.AssetManifestEntry] = field(
+    # revision_id -> {asset_key: AssetManifestEntry} — scoped.
+    assets: Mapping[int, Mapping[str, C.AssetManifestEntry]] = field(
         default_factory=dict)
 
 
@@ -87,7 +96,8 @@ async def _check_pack_scope(store: Any, guild_id: int,
     """Approved + guild-scoped check via quiz_time_store.get_pack.
 
     Contract mirrors ``candidate_questions``: pack.status must be
-    'approved'; pack.guild_id NULL (shared) or == guild_id.
+    'approved'; pack.guild_id NULL (shared/global pack — existing
+    application contract) or == guild_id.
     """
     pack = await store.get_pack(pack_id)
     if pack is None:
@@ -98,6 +108,26 @@ async def _check_pack_scope(store: Any, guild_id: int,
     if pg is not None and int(pg) != int(guild_id):
         return False, "pack_other_guild"
     return True, ""
+
+
+async def _resolve_revision(v2store: Any, pack_id: int,
+                            revision_ids: Mapping[int, int] | None
+                            ) -> tuple[dict[str, Any] | None, str]:
+    """Resolve the pinned revision for ``pack_id`` and PROVE the
+    association ``revision.pack_id == pack_id``.
+
+    Returns ``(revision_row, error)``. A revision_id supplied for a
+    different pack (substitution/IDOR attempt) yields
+    ``revision_pack_mismatch`` — the foreign revision's metadata is
+    never exposed to the caller beyond the error code."""
+    rid = (revision_ids or {}).get(pack_id)
+    rev = (await v2store.get_revision(int(rid)) if rid
+           else await v2store.latest_revision(pack_id))
+    if rev is None:
+        return None, "no_v2_revision"
+    if int(rev.get("pack_id") or 0) != int(pack_id):
+        return None, "revision_pack_mismatch"
+    return rev, ""
 
 
 async def load_candidates(
@@ -114,6 +144,10 @@ async def load_candidates(
     include_unsupported: bool = True,
 ) -> CandidatePool:
     """Assemble the candidate pool for one guild.
+
+    Association enforced end-to-end (P0.1):
+    ``guild -> approved+scoped pack -> pinned revision (pack_id
+    proven) -> question -> revision-scoped assets``.
 
     ``v2store`` — ``QuizTimeV2Store`` (or compatible); lazily
     imported when None. ``quiz_store`` — ``QuizTimeStore`` for
@@ -138,7 +172,7 @@ async def load_candidates(
 
     candidates: list[SC.Candidate] = []
     reports: list[PackPoolReport] = []
-    assets: dict[str, C.AssetManifestEntry] = {}
+    assets: dict[int, dict[str, C.AssetManifestEntry]] = {}
 
     for pid in [int(p) for p in pack_ids]:
         ok, why = await _check_pack_scope(quiz_store, guild_id, pid)
@@ -148,23 +182,20 @@ async def load_candidates(
                 questions_total=0, eligible=0, unsupported=0,
                 error=why))
             continue
-        rid = (revision_ids or {}).get(pid)
-        rev = (await v2store.get_revision(int(rid)) if rid
-               else await v2store.latest_revision(pid))
+        rev, why = await _resolve_revision(v2store, pid, revision_ids)
         if rev is None:
             reports.append(PackPoolReport(
                 pack_id=pid, revision_id=None, revision=None,
                 questions_total=0, eligible=0, unsupported=0,
-                error="no_v2_revision"))
+                error=why))
             continue
         ir_raw = rev.get("ir") or {}
         pkg = C.ir_package_from_dict(ir_raw)
         manifest = [C.AssetManifestEntry.from_dict(a)
                     for a in (rev.get("asset_manifest") or [])]
-        amap = {e.key: e for e in manifest}
-        for e in manifest:
-            assets[e.key] = e
         rev_id = int(rev.get("id") or 0)
+        amap = {e.key: e for e in manifest}
+        assets[rev_id] = dict(amap)
 
         adm = PF.admission_report(
             pkg, manifest, revision_id=rev_id, config=cfg,
@@ -184,7 +215,8 @@ async def load_candidates(
                 (verdict.status if verdict is not None else "pending")
                 if verdict is not None else "pending")
             # Asset readiness: every required key must be a stored
-            # manifest entry — canonical asset_not_ready gate.
+            # manifest entry of THIS revision — canonical
+            # asset_not_ready gate. Assets stay revision-scoped.
             if playable:
                 for key in _required_asset_keys(q):
                     entry = amap.get(key)

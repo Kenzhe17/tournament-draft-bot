@@ -1,98 +1,126 @@
-# Reservation & History Lifecycle (Agent 09)
+# Reservation & History Lifecycle (Agent 09, hardened)
 
-## Состояния
+## States
 
 ### Reservation (`quiz_v2_question_reservations.state`)
 
-| State | Значение | Блокирует выбор? |
-|---|---|---|
-| `reserved` | план зарезервирован на старте, публикация не подтверждена | да (active) |
-| `uncertain` | исход публикации неизвестен (timeout/crash посреди publish) | да (active) — до reconcile |
-| `published` | подтверждённый publish, history row записана атомарно | нет (блокирует history) |
-| `released` | резерв снят безопасно (cancel до publish / recovery доказал non-publish) | нет |
+| State | Значение | Блокирует выбор? | Выходы |
+|---|---|---|---|
+| `reserved` | план зарезервирован, публикация не начата | да | → `publishing` (intent), → `released` (cancel), → `uncertain` |
+| `publishing` | pre-send intent записан, исход send неизвестен | да | → `published` (receipt), → `uncertain`, → `released` (только verified never-published) |
+| `uncertain` | исход публикации неизвестен | да | → `published` / `released` ТОЛЬКО через `resolve_uncertain` с verified evidence |
+| `published` | подтверждённая публикация, history row записана атомарно | нет (блокирует history) | terminal |
+| `released` | безопасно снят (cancel до send / verified never-published / terminal-session reconcile для `reserved`) | нет | terminal |
+
+`ACTIVE_RESERVATION_STATES = (reserved, publishing, uncertain)` —
+partial unique index `(guild_id, fingerprint_version,
+question_fingerprint) WHERE state IN (…)` — defense-in-depth.
 
 Lease: `lease_owner` + `lease_expires_at` + `fencing_token`
-(один token на весь plan — `reserve_plan`). Lease expiry САМ ПО
-СЕБЕ ничего не освобождает: stale ownership recovery требует
-явного reconcile (см. ниже). Fencing token передаётся в
-publish- seam; операции с чужим/протухшим token отклоняются.
+(один token на план, `quiz_v2_fence_seq`). Fencing token
+ОБЯЗАТЕЛЕН для всех lifecycle-мутаций (`confirm_publication`,
+`record_publish_intent`, `mark_uncertain`, `release_plan`,
+`resolve_uncertain`) — stale-writer protection; mismatch →
+`ReservationConflict`. Lease expiry сам по себе НИЧЕГО не
+освобождает.
+
+### Plan identity (`quiz_v2_selection_plans`)
+
+`PRIMARY KEY (session_id, plan_id)` + `plan_digest` +
+`policy_digest` + `fencing_token`. `plan_digest` = sha256
+canonical JSON упорядоченных items (seq, question_key, pack_id,
+revision_id, fingerprint_version, fingerprint) + policy
+(history_days, allow_history_override). Immutable: одинаковый
+retry → original receipt; ЛЮБОЕ расхождение →
+`SelectionReservationError(plan_error="conflicting_retry")`.
+Released/частично released план → `plan_released_or_empty`.
 
 ### Publication → History (`quiz_v2_question_history`)
 
-History row создаётся ТОЛЬКО по подтверждённой публикации
-(question-phase publish receipt / reconcile publish_events →
-`published`). Никогда: selected, prepared, failed, aborted до
-publish. "Published then aborted" — остаётся в history
-(publication fact состоялся).
+Только подтверждённые публикации. "Published then aborted"
+остаётся в history. `published_at` — UTC confirmed
+(`PublishReceipt.published_at_ms` / publish_events confirmed), не
+record-time.
 
-`published_at` — UTC confirmed publication timestamp
-(`PublishReceipt.published_at_ms` / `publish_events` confirmed
-timestamp), не record-time.
+Publication identity: `UNIQUE (session_id, pack_id, revision_id,
+question_key, publication_seq)` — два пакета с одинаковым
+question_key и две ревизии одного пакета НЕ коллидируют (P0.5).
+`publication_seq` различает повторные публикации того же вопроса
+в сессии (repost = новая строка, publish_count=2). `publication_ref`
+хранится; retry с тем же identity но ДРУГИМ ref →
+`ReservationConflict("conflicting_publication_ref")`, оригинальная
+строка и timestamp сохраняются.
 
-## Атомарные seam'ы (требуют wiring Agent 00 — НЕ активировано)
+## Atomic seams (tx-aware, Agent 00 wiring — НЕ активировано)
 
-1. **`reserve_plan`** — на start, внутри одной tx:
-   - `pg_advisory_xact_lock(hashtextextended('qt2sel:{guild_id}',0))`
-     — per-guild serialization; consistent single lock → deadlock-
-     free (нет второй блокировки в другом порядке; кросс-гильдия
-     независима).
-   - Проверка всех fingerprints против active reservations +
-     history window + duplicates → all-or-nothing: либо все rows
-     `reserved`, либо ни одной + явный `blocked` отчёт.
-   - Bounded retry (3) на serialization/unique violations.
-   - Резервируется ДО create_session/публикаций; preview —
-     read-only, без reservations.
-2. **`confirm_publication`** — внутри существующей tx
-   подтверждения publish (seam с `quiz_v2_publish_events`
-   reconciliation / `record_publish_receipt`):
-   `reservation → published` + INSERT history
-   (`ON CONFLICT DO NOTHING` по `(session_id, question_key,
-   publication_seq)`) + upsert fingerprint registry — атомарно.
-   Caller обязан передать fencing token reservation'а.
-3. **`release_plan` / `reconcile_session`** — cancel/recovery:
-   - `release`: только `state='reserved'` (и опционально
-     `uncertain` по explicit resolve). Никогда не трогает
-     `published`.
-   - `resolve_uncertain(reservation_id, outcome, evidence)`:
-     outcome=`published` → confirm_publication path;
-     outcome=`never_published` → release с audit reason.
-     Evidence обязателен (message id / journal state /
-     session terminal state).
-   - `reconcile_session_reservations(session_id)`: читает
-     `quiz_sessions.state`; terminal (finished/cancelled/failed)
-     → `reserved` rows → `released`; `uncertain` rows → остаются
-     до explicit resolve. Никогда не release по timeout alone.
+Все lifecycle-методы имеют `*_tx(conn, …)` варианты, принимающие
+существующий asyncpg connection внутри `conn.transaction()` —
+Agent 00 компонует reservation-transition + publish-journal +
+history в ОДНОЙ транзакции (P0.3). Публичные обёртки открывают
+собственную транзакцию для standalone/test использования.
 
-## Идемпотентность
+1. `reserve_plan[_tx]` — на start: advisory xact lock
+   `hashtextextended('qt2sel:{guild}',0)` → plan-identity check →
+   blocking context → all-or-nothing insert. Bounded retry (3).
+   Preview — read-only, без reservations.
+2. `record_publish_intent[_tx]` — ДО Discord send: CAS
+   `reserved → publishing` + `publish_ref` (idempotency_key
+   publish_events). Композится в одной tx с
+   `quiz_v2_publish_events` intent — send защищён durable intent'ом.
+3. `confirm_publication[_tx]` — по receipt/reconciliation:
+   reservation → `published` + history insert (idempotent) +
+   registry upsert — атомарно с caller's journal writes.
+4. `mark_uncertain[_tx]` — reserved|publishing → uncertain.
+5. `resolve_uncertain[_tx]` — uncertain|publishing → published |
+   released по VERIFIED evidence.
+6. `release_plan[_tx]` — ТОЛЬКО `reserved` → released; fence
+   проверяется по каждой строке. Никогда не трогает
+   published/publishing/uncertain.
+7. `reconcile_session_reservations[_tx]` — terminal/missing
+   session → `reserved` released; `publishing`/`uncertain` ВСЕГДА
+   сохраняются до evidence-based resolve.
 
-- History: `UNIQUE (session_id, question_key, publication_seq)`;
-  повторный confirm того же publication → no-op (`recorded=False`).
-- Reservation: `UNIQUE (session_id, seq)`; повторный reserve_plan с
-  тем же `plan_id` → возвращает существующий receipt (idempotent
-  start-retry), не дублирует rows.
-- `publication_seq` — порядковый номер публикации вопроса в
-  сессии (обычно 0; retry/repost может дать >0 — каждый confirmed
-  publish = отдельная history row, что корректно: вопрос
-  публиковался N раз).
+## Evidence contract (P0.3/P0.4)
+
+`resolve_uncertain` требует `evidence` НЕПУСТОЙ и проверяемый:
+
+- `never_published`: `evidence.idempotency_key` → durable
+  `quiz_v2_publish_events` row, `session_id`+`question_key`
+  обязаны совпадать с reservation, `state ∈ {failed, cancelled}`
+  (доказуемо не отправлено). `unknown`/`sending`/`intent`/
+  `partial`/`published` → reject, остаётся blocked.
+- `published`: event `state='published'` (тогда `published_at` из
+  `updated_at`) ИЛИБО явный `published_at` + `publication_ref`.
+  `partial` → reject (частичная публикация = вопрос публиковался).
+- Голый dict без проверяемого event → `ReservationConflict`.
+- Terminal/missing `quiz_sessions.state` — НЕ доказательство
+  never-published: reconcile не release'ит inflight states.
+
+## Crash boundaries (tested)
+
+1. **Before intent** — `reserved`; terminal session → reconcile release.
+2. **After intent, before send** — `publishing`; blocks; terminal
+   reconcile НЕ release'ит; resolve требует event evidence.
+3. **After send, before receipt** — event `unknown`/`sending` →
+   blocked; never_published rejected.
+4. **After receipt, before confirm** — event `published` →
+   resolve published → history exactly once.
+5. **After atomic confirm** — history + published; idempotent retry.
+6. **Concurrent cancel vs confirm** — CAS/row-lock: ровно один
+   исход (release→released+no history ИЛИ published+history),
+   без torn state.
 
 ## Окно history
 
-Per-guild, rolling `history_days` (default 30), `published_at >
-now() - interval`. Не глобально: fingerprint блокируется только
-в guild, где публиковался. Разные каналы/паки внутри guild —
-одна история. Отдельные guilds — полностью независимы
-(и reservations, и history).
+Per-guild rolling `history_days` (default 30) по UTC
+`published_at`. Не глобально; каналы/паки guild'а — одна история;
+guilds независимы.
 
-## Гонки (гарантии)
+## Идемпотентность
 
-- Два `reserve_plan` в одном guild (даже из разных процессов):
-  advisory xact lock сериализует; второй видит reservations
-  первого → blocked либо ждёт до commit. Unique partial index
-  `(guild_id, fingerprint_version, question_fingerprint) WHERE
-  state IN ('reserved','uncertain')` — defense-in-depth.
-- `confirm_publication` vs `release_plan`: reservation row lock
-  (`SELECT … FOR UPDATE`) внутри tx; переходы state валидируются —
-  нельзя released→published без evidence.
-- Crash между Discord publish и confirm: publish_events state
-  `unknown` → reservation `uncertain` → блокирует до reconcile.
-  Никогда не reselect по таймауту.
+- Plan: `(session_id, plan_id)` + digest — см. выше.
+- History: publication identity unique; conflicting ref → error;
+  original timestamp never rewritten.
+- Reservation: `UNIQUE(session_id, seq)`; один план на сессию.
+- `confirm` retry после crash: state='published' + existing
+  history → `already_recorded=True`.

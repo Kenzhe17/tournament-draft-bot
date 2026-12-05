@@ -33,7 +33,8 @@ fallback. Seed без mode=`seeded` → `SelectionError` (seed игнориро�
 5. **History**: `question_fingerprint` не публиковался в этом guild
    за `history_days` (default 30, UTC `published_at`).
 6. **Reservations**: fingerprint не занят active reservation
-   (`reserved`/`uncertain`) в этом guild. Никогда не override.
+   (`reserved`/`publishing`/`uncertain`) в этом guild. Никогда не
+   override.
 7. **Duplicates within plan**: fingerprint уникален внутри плана —
    повтор того же fingerprint (другой question_key/revision) →
    `duplicate` count, не выбирается.

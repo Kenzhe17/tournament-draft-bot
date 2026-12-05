@@ -1,137 +1,97 @@
-# Question Fingerprint Specification — `qt2-fp/1` (Agent 09)
+# Question Fingerprint Specification — `qt2-fp/2` (Agent 09, hardened)
 
 ## Цель
 
-Стабильная идентичность *содержимого* вопроса для history/dedup:
-один и тот же фактический вопрос, переимпортированный в другом пакете
-или под другой revision, получает один fingerprint; разные вопросы —
-разные. Консервативно: лучше false-split (вопрос считается новым),
-чем false-merge (два разных вопроса считаются одним → несправедливый
-блок history).
+Стабильная идентичность *показываемого контента* вопроса для
+history/dedup (anti-repeat identity). Отделена от content/revision
+integrity: fingerprint отвечает на вопрос «игрок уже видел ЭТОТ
+вопрос?» — а не «идентичен ли IR байт-в-байт».
 
-## Версия
+## Версии
 
-`FINGERPRINT_VERSION = "qt2-fp/1"`. Версия — часть ключа
-`(guild_id, fingerprint_version, fingerprint)` во всех таблицах.
-Смена спеки = новая версия; старые записи НЕ переписываются —
-backfill/mapping описан в `MIGRATION_RECOVERY.md`.
+- `qt2-fp/2` — активная (`FINGERPRINT_VERSION`). Все новые
+  reservations/history/registry пишут её.
+- `qt2-fp/1` — legacy, сохранена как `fingerprint_question_v1()`
+  ТОЛЬКО для audit/backfill mapping. v1 включала нормализованный
+  AnswerSpec и casefold; v2 её supersedes. Новые записи v1 не
+  создаются; история под v1 не блокирует v2-кандидатов
+  (versioned contour — см. MIGRATION_RECOVERY.md).
 
-## Алгоритм (`fingerprint_question`)
+## `qt2-fp/2` алгоритм (`fingerprint_question`)
 
 sha256 от canonical JSON:
 
 ```json
-{
-  "v": "qt2-fp/1",
-  "q": [ {"kind": "question", "items": [...]},
-         {"kind": "answer",   "items": [...]} ,
-         {"kind": "explanation", "items": [...]} ],
-  "answer": {"kind": "aliases", "aliases": ["..."], "composite": [...]},
-  "media": [ {"asset_key": "...", "kind": "image", "sha256": "..."} ]
-}
+{"v": "qt2-fp/2",
+ "q": [ {"k": "question", "items": [...]},
+        {"k": "answer",   "items": [...]},
+        {"k": "explanation", "items": [...]} ]}
 ```
 
-### Нормализация текста (`_norm_text`)
+### Что ВХОДИТ (presented content)
 
-- `unicodedata.normalize("NFKC", s)`
-- `casefold()`
-- collapse всех whitespace в один пробел, `strip()`
-- Unicode punctuation/symbols НЕ удаляются (консервативно: разный
-  текст = разный fingerprint; опечатки не склеиваются — никакого
-  fuzzy dedupe на этом этапе)
+- Все `QuestionIR.phases` в каноническом порядке
+  (`PHASE_ORDER`); внутри фазы — исходный порядок items.
+- Item-level: `kind`, текст (`normalize_text`), media content
+  digest, `duration_ms`, `placement`, `wait_for_finish`,
+  канонизированный `parallel_group`, `options`.
+- `phase.options`/`phase.extra` НЕ входят (несемантичные поля).
 
-### Фазы
+### Что НЕ ВХОДИТ (P1 identity continuity)
 
-Все `QuestionIR.phases` в каноническом порядке
-(`PHASE_ORDER` = question, answer, explanation; внутри фазы —
-исходный порядок items). Для каждой фазы:
+- **`AnswerSpec` целиком** — kind, aliases (состав и порядок),
+  composite, choices, numeric, case_sensitive. Безобидное
+  редактирование алиасов (добавление/удаление/переупорядочивание)
+  и Smart Answers recompilation НЕ сбрасывают history — игроку
+  показывается тот же вопрос. Два вопроса, различающиеся ТОЛЬКО
+  answers, — одна anti-repeat identity (осознанно).
+- `question_key`, `ordinal`, `cost`, `authors`, `sources`,
+  `comments`, `showman_comments`, `round_name`, `theme_name`,
+  `status`, `diagnostics`, `scenario_atoms`, метаданные ревизии.
 
-- `kind`;
-- `items` — упорядоченно; для каждого item:
-  - `TEXT`: `{"t": norm(value)}`;
-  - media (`IMAGE/AUDIO/VIDEO/HTML`): `{"m": kind, "a": asset_key,
-    "d": <content digest>}` — см. ниже;
-  - `duration_ms`, `placement`, `wait_for_finish`,
-    `parallel_group` включаются (семантика показа влияет на вопрос);
-  - `options`/`extra` НЕ включаются (несемантичные/непредсказуемые
-    поля; `extra` может содержать произвольные данные пакета).
+### Нормализация текста (v2)
 
-### Media content digests
+`unicodedata.normalize("NFKC")` + whitespace collapse. **Case
+PRESERVED** — v1 делала casefold; v2 не склеивает вопросы,
+различающиеся только регистром (консервативно: false-split лучше
+false-merge). Опечатки не склеиваются — никакого fuzzy/AI dedupe.
 
-- Источник digest — `AssetManifestEntry.sha256` (sha256
-  распакованного оригинала, пишет importer/asset pipeline). НЕ
-  `archive_path`/`storage_path`/filename — имена файлов не являются
-  идентичностью (переносы/переименования не должны менять fingerprint;
-  одинаковое имя у разного контента — недопустимый merge).
-- Если `sha256` пуст (старые ревизии, asset не загружен): fallback
-  `{"a": asset_key, "d": "", "k": kind}` — asset_key стабилен внутри
-  ревизии, но может отличаться между ревизиями одного пакета
-  (внимание: это source-bound digest, задокументированное
-  ограничение — false-split возможен, false-merge нет).
-- Порядок media items значим: reordered media → другой fingerprint
-  (изменение порядка показа = другой вопрос).
-- **Media-only вопросы** (пустой question-text, только картинка):
-  fingerprint определяется digest'ом контента — два вопроса с
-  одинаковым текстом но разными картинками → разные fingerprints;
-  два media-only с разными картинками → разные. Два вопроса,
-  различающиеся ТОЛЬКО отсутствием/наличием media при том же тексте,
-  → разные (media-массив входит в хэш).
+### Media
 
-### Answer semantics
+- С `AssetManifestEntry.sha256` → content-addressed `{"d": sha256}`:
+  одинаковые байты = одинаковая identity независимо от
+  asset_key/имени/пакета.
+- Без sha256 → source-bound fallback `{"a": asset_key,
+  "q": question_key}`: question_key содержит package_key, поэтому
+  fallback НЕ может коллидировать между unrelated packs; стабилен
+  между ревизиями одного пакета. Документированный false-split
+  при reimport в другой пакет — никогда false-merge.
+- Порядок media значим; media-only вопросы различаются по
+  контенту; наличие/отсутствие media меняет fingerprint.
 
-Включаются `answer.kind`, нормализованные `aliases`, `composite`
-(упорядоченно), `case_sensitive`. `choices`/`numeric` — через свои
-канонические поля (`choices`: id/text/correct; `numeric`:
-min/max/step/tolerance/unit). **Правильность ответа не является
-единственной идентичностью**: два вопроса с одинаковым правильным
-ответом, но разным вопросным текстом → разные fingerprints.
-Обратное тоже верно: вопрос, у которого поменялись только
-wrong-answers/неигровые метаданные → тот же fingerprint (wrong
-answers не входят в IR answer spec для playable aliases — это
-сознательно: wrong_answers не влияют на показываемый контент
-вопроса; ограничение задокументировано).
+### Parallel groups
 
-НЕ включается: `question_key` (source-bound, не content),
-`ordinal`, `cost`, `authors`, `sources`, `comments`,
-`showman_comments`, `round_name`, `theme_name`, `status`,
-`diagnostics`, `scenario_atoms` (raw markup — консервативно:
-siq4/scenario-вопросы fingerprint'ятся по фазам; два разных
-scenario, дающих одинаковые фазы, склеятся — осознанное
-ограничение false-merge, редкий кейс, задокументирован).
+Метки `parallel_group` канонизируются ПО СТРУКТУРЕ внутри фазы:
+уникальные метки → `__pg0, __pg1, …` по порядку первого вхождения.
+Переименование label'ов в reimport не меняет fingerprint; иное
+структурное группирование — меняет.
 
 ## Source identity vs content identity
 
-- `question_fingerprint` = content identity (выше) — ключ
-  history/dedup.
+- `question_fingerprint` = anti-repeat identity (ключ
+  history/dedup/reservation blocking).
 - `source_identity` = `{package_key, question_key, ordinal,
-  round_name, theme_name, revision_id, pack_id}` — диагностический
-  контекст, хранится рядом, НЕ участвует в equality. Используется
-  для "exact vs near-duplicate" отчётности и отладки reimport.
+  round_name, theme_name, pack_id, revision_id}` — диагностический
+  контекст рядом, НЕ участвует в equality.
 
-## Exact vs near-duplicate — задокументированные ограничения
+## Exact vs near-duplicate — ограничения
 
-- Exact (одинаковый fingerprint): байт-в-байт одинаковый
-  нормализованный контент фаз + media digests + answer semantics.
-- Near-duplicate (НЕ сливаются): отличается один символ в тексте,
-  регистр до casefold'а не различается (casefold — часть norm,
-  значит регистр НЕ различается — это осознанно: "Париж"/"париж"
-  один вопрос), перестановка media, другой asset_key при том же
-  sha256 (asset_key не входит в digest-запись → НЕ различаются;
-  но asset_key входит в item-level `a` поле… — см. примечание).
-
-Примечание: в item-записи media используется `asset_key` +
-content digest; для вопросов внутри одной ревизии asset_key
-стабилен. При reimport в другой пакет asset_key может
-отличаться → false-split (новый fingerprint). Это консервативно
-и задокументировано; устранение — отдельная версия fingerprint
-с нормализацией asset_key (замена на digest-only) — Agent 00.
-
-- Никакого fuzzy/AI dedupe: опечатки, переводы, перефразировки —
-  разные fingerprints.
-
-## Answer-only equality
-
-Fingerprint не сводится к ответу: `answer` — один из блоков хэша
-наряду с вопросным контентом. Два вопроса с одинаковым правильным
-ответом и разным вопросом — разные fingerprints → оба могут быть
-опубликованы (корректно: это разные вопросы).
+- Exact: идентичный presented content (см. выше).
+- Near-duplicate НЕ сливаются: отличия в тексте/медиа/порядке/
+  explanation, регистре.
+- Сознательный merge: alias-only различия, case_sensitive флаг,
+  answer kind, метаданные, comment/showman текст, scenario_atoms
+  raw markup (две siq4-сценария с одинаковыми фазами склеятся —
+  редкий кейс, false-merge принят осознанно и задокументирован).
+- Reimport в другой пакет БЕЗ sha256 у media → false-split
+  (новый fingerprint) — консервативно, не блокирует.

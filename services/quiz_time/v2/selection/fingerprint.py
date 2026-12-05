@@ -1,17 +1,34 @@
-"""Versioned question content fingerprint — ``qt2-fp/1`` (Agent 09).
+"""Versioned question content fingerprint — ``qt2-fp/2`` (Agent 09).
 
 Spec: ``docs/quiz-time-v2/selection/FINGERPRINT.md``.
 
-Content-addressed identity for history/dedup: the same actual
-question reimported under another pack/revision yields the same
-fingerprint; different questions yield different ones. Answers are
-part of the hash (answer-only equality is NOT identity — two
-questions sharing a correct answer but differing in question
-content still differ). No filenames: media is identified by
-content sha256 from ``AssetManifestEntry`` when available.
+``qt2-fp/2`` separates CONTENT/REVISION integrity from ANTI-REPEAT
+identity:
 
-Conservative by design: false-split is acceptable, false-merge is
-not. No fuzzy/AI dedupe.
+- The hash covers the question's PRESENTED content — all phases
+  (question/answer/explanation) items in canonical order, media
+  content digests, durations/placement/wait flags — and NOTHING
+  else. ``AnswerSpec`` (aliases, composite parts, choices, numeric
+  rules, case sensitivity) is EXCLUDED: a harmless alias
+  addition/removal/reorder or Smart Answers recompilation must not
+  reset question history. Two questions differing ONLY in answer
+  aliases are the same anti-repeat identity — players see the same
+  question.
+- Materially different question content (text, media, order,
+  explanation) still produces a different fingerprint.
+- Text normalization is NFKC + whitespace collapse, CASE-SENSITIVE
+  (``qt2-fp/1`` casefolded; v2 does not merge questions that differ
+  only by letter case — conservative direction: false-split over
+  false-merge).
+- Media without a content sha256 falls back to a SOURCE-BOUND
+  digest ``(asset_key, question_key)`` — cannot collide between
+  unrelated packs because question_key embeds package_key.
+- ``parallel_group`` labels are canonicalized BY STRUCTURE within
+  each phase (first-appearance order), so renaming a group label in
+  a reimport does not change the fingerprint.
+
+No filenames as identity, no fuzzy/AI dedupe. Conservative by
+design: false-split acceptable, false-merge is not.
 """
 from __future__ import annotations
 
@@ -22,7 +39,7 @@ from typing import Any, Iterable, Mapping
 
 from services.quiz_time.v2 import contracts as C
 
-FINGERPRINT_VERSION = "qt2-fp/1"
+FINGERPRINT_VERSION = "qt2-fp/2"
 
 
 def fingerprint_version() -> str:
@@ -32,47 +49,11 @@ def fingerprint_version() -> str:
 
 
 def normalize_text(s: str) -> str:
-    """Conservative text normalization (see FINGERPRINT.md):
-    NFKC + casefold + whitespace collapse. Punctuation preserved —
-    typos never merge."""
+    """``qt2-fp/2`` text normalization: NFKC + whitespace collapse.
+    Case is PRESERVED — distinct casing is distinct content
+    (conservative: never merge on case alone)."""
     return " ".join(
-        unicodedata.normalize("NFKC", str(s or "")).casefold().split())
-
-
-def _norm_items(items: Iterable[C.ContentItem],
-                assets: Mapping[str, C.AssetManifestEntry]
-                ) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for it in items:
-        rec: dict[str, Any] = {"k": it.kind.value}
-        if it.kind is C.ItemKind.TEXT or it.kind is C.ItemKind.HTML:
-            # HTML is never executed but IS shown content/diagnostics;
-            # its text value participates like text (conservative).
-            rec["t"] = normalize_text(it.value)
-        else:
-            entry = assets.get(it.asset_key or "")
-            digest = (entry.sha256 or "") if entry is not None else ""
-            if digest:
-                # Content-addressed: same bytes -> same identity even
-                # if asset_key/archive path differs across revisions.
-                rec["d"] = digest
-            else:
-                # Fallback: source-bound key (documented false-split
-                # risk across reimports, never false-merge).
-                rec["a"] = it.asset_key or ""
-                rec["d"] = ""
-        if it.duration_ms is not None:
-            rec["ms"] = int(it.duration_ms)
-        if it.placement is not C.Placement.SCREEN:
-            rec["pl"] = it.placement.value
-        if not it.wait_for_finish:
-            rec["wff"] = False
-        if it.parallel_group:
-            rec["pg"] = it.parallel_group
-        if it.options:
-            rec["op"] = _canon(it.options)
-        out.append(rec)
-    return out
+        unicodedata.normalize("NFKC", str(s or "")).split())
 
 
 def _canon(value: Any) -> Any:
@@ -85,50 +66,150 @@ def _canon(value: Any) -> Any:
     return value
 
 
-def _answer_block(spec: C.AnswerSpec) -> dict[str, Any]:
-    block: dict[str, Any] = {"k": spec.kind.value}
-    if spec.aliases:
-        block["a"] = [normalize_text(x) for x in spec.aliases]
-    if spec.composite:
-        block["c"] = [normalize_text(x) for x in spec.composite]
-    if spec.case_sensitive:
-        block["cs"] = True
-    if spec.choices:
-        block["ch"] = [
-            {"i": normalize_text(ch.id), "t": normalize_text(ch.text),
-             "ok": bool(ch.correct)}
-            for ch in spec.choices]
-    if spec.numeric is not None:
-        n = spec.numeric
-        block["n"] = {
-            "min": n.minimum, "max": n.maximum, "step": n.step,
-            "tol": n.tolerance, "unit": normalize_text(n.unit)}
-    return block
+def _pg_canonicalizer(items: Iterable[C.ContentItem]
+                      ) -> dict[str, str]:
+    """Map arbitrary parallel_group labels -> structural ids by
+    first-appearance order within the phase. Two phases with the
+    same grouping STRUCTURE but different label strings produce the
+    same canonical ids."""
+    mapping: dict[str, str] = {}
+    for it in items:
+        g = it.parallel_group
+        if g and g not in mapping:
+            mapping[g] = f"__pg{len(mapping)}"
+    return mapping
+
+
+def _norm_items(items: Iterable[C.ContentItem],
+                assets: Mapping[str, C.AssetManifestEntry],
+                question_key: str) -> list[dict[str, Any]]:
+    item_list = list(items)
+    pg_map = _pg_canonicalizer(item_list)
+    out: list[dict[str, Any]] = []
+    for it in item_list:
+        rec: dict[str, Any] = {"k": it.kind.value}
+        if it.kind is C.ItemKind.TEXT or it.kind is C.ItemKind.HTML:
+            # HTML is never executed but IS presented content;
+            # its text value participates like text (conservative).
+            rec["t"] = normalize_text(it.value)
+        else:
+            entry = assets.get(it.asset_key or "")
+            digest = (entry.sha256 or "") if entry is not None else ""
+            if digest:
+                # Content-addressed: same bytes -> same identity even
+                # if asset_key/archive path differs across revisions
+                # or packs.
+                rec["d"] = digest
+            else:
+                # Source-bound fallback: asset_key + question_key
+                # (which embeds package_key) — stable across
+                # revisions of the same pack, cannot collide
+                # between unrelated packs. Documented false-split
+                # risk across reimports, never false-merge.
+                rec["a"] = it.asset_key or ""
+                rec["q"] = question_key
+                rec["d"] = ""
+        if it.duration_ms is not None:
+            rec["ms"] = int(it.duration_ms)
+        if it.placement is not C.Placement.SCREEN:
+            rec["pl"] = it.placement.value
+        if not it.wait_for_finish:
+            rec["wff"] = False
+        if it.parallel_group:
+            rec["pg"] = pg_map[it.parallel_group]
+        if it.options:
+            rec["op"] = _canon(it.options)
+        out.append(rec)
+    return out
 
 
 def fingerprint_question(
     question: C.QuestionIR,
     assets: Mapping[str, C.AssetManifestEntry] | None = None,
 ) -> str:
-    """Compute ``qt2-fp/1`` fingerprint for a QuestionIR.
+    """Compute ``qt2-fp/2`` anti-repeat fingerprint for a QuestionIR.
 
-    ``assets`` — manifest entries of the pinned revision
+    ``assets`` — manifest entries of the PINNED REVISION
     (asset_key -> AssetManifestEntry) used for media content
     digests. Without it every media item degrades to the
-    source-bound fallback (documented false-split, never
-    false-merge).
+    source-bound fallback.
+
+    Anti-repeat identity = presented content only. AnswerSpec is
+    deliberately excluded (see module docstring / FINGERPRINT.md).
     """
     amap = dict(assets or {})
     phases = []
     for phase in sorted(question.phases, key=lambda p: p.sort_key()):
         phases.append({
             "k": phase.kind.value,
-            "items": _norm_items(phase.items, amap),
+            "items": _norm_items(phase.items, amap,
+                                 question.question_key or ""),
         })
     payload = {
         "v": FINGERPRINT_VERSION,
         "q": phases,
-        "answer": _answer_block(question.answer),
+    }
+    blob = json.dumps(_canon(payload), ensure_ascii=False,
+                      separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def fingerprint_question_v1(
+    question: C.QuestionIR,
+    assets: Mapping[str, C.AssetManifestEntry] | None = None,
+) -> str:
+    """Legacy ``qt2-fp/1`` fingerprint — kept for audit/backfill
+    mapping only. v1 included normalized AnswerSpec and casefolded
+    text; v2 supersedes it for all new writes. DO NOT use for new
+    reservations/history."""
+    amap = dict(assets or {})
+
+    def norm_v1(s: str) -> str:
+        return " ".join(
+            unicodedata.normalize("NFKC", str(s or ""))
+            .casefold().split())
+
+    def items_v1(items: Iterable[C.ContentItem]) -> list[dict[str, Any]]:
+        out = []
+        for it in items:
+            rec: dict[str, Any] = {"k": it.kind.value}
+            if it.kind in (C.ItemKind.TEXT, C.ItemKind.HTML):
+                rec["t"] = norm_v1(it.value)
+            else:
+                entry = amap.get(it.asset_key or "")
+                digest = (entry.sha256 or "") if entry is not None else ""
+                if digest:
+                    rec["d"] = digest
+                else:
+                    rec["a"] = it.asset_key or ""
+                    rec["d"] = ""
+            if it.duration_ms is not None:
+                rec["ms"] = int(it.duration_ms)
+            if it.placement is not C.Placement.SCREEN:
+                rec["pl"] = it.placement.value
+            if not it.wait_for_finish:
+                rec["wff"] = False
+            if it.parallel_group:
+                rec["pg"] = it.parallel_group
+            if it.options:
+                rec["op"] = _canon(it.options)
+            out.append(rec)
+        return out
+
+    spec = question.answer
+    phases = [{
+        "k": p.kind.value,
+        "items": items_v1(p.items),
+    } for p in sorted(question.phases, key=lambda p: p.sort_key())]
+    payload = {
+        "v": "qt2-fp/1",
+        "q": phases,
+        "answer": {
+            "k": spec.kind.value,
+            "a": [norm_v1(x) for x in spec.aliases],
+            "c": [norm_v1(x) for x in spec.composite],
+            "cs": bool(spec.case_sensitive),
+        },
     }
     blob = json.dumps(_canon(payload), ensure_ascii=False,
                       separators=(",", ":"), sort_keys=True)

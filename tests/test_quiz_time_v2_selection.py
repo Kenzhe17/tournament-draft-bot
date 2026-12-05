@@ -43,7 +43,8 @@ def asset(key: str, sha: str = "") -> C.AssetManifestEntry:
 
 def cand(key: str, *, pack: int = 1, rev: int = 10, ordinal: int = 1,
          theme: str = "Math", rnd: str = "R1", fp: str = "",
-         fpv: str = "qt2-fp/1", unsupported: str | None = None,
+         fpv: str = FP.FINGERPRINT_VERSION,
+         unsupported: str | None = None,
          question: C.QuestionIR | None = None,
          assets: dict | None = None) -> SC.Candidate:
     question = question or q(key, ordinal=ordinal, theme=theme, rnd=rnd)
@@ -67,24 +68,47 @@ class TestFingerprint:
         a = FP.fingerprint_question(q("p#1"))
         b = FP.fingerprint_question(q("p#1"))
         assert a == b and len(a) == 64
-        assert FP.FINGERPRINT_VERSION == "qt2-fp/1"
+        assert FP.FINGERPRINT_VERSION == "qt2-fp/2"
 
-    def test_text_normalization(self):
+    def test_text_normalization_case_sensitive(self):
+        # qt2-fp/2 preserves case: "Paris"/"paris" are DISTINCT
+        # content (conservative — never merge on case alone).
         a = FP.fingerprint_question(q("p#1", text="  Paris\n\t"))
-        b = FP.fingerprint_question(q("p#1", text="paris"))
-        assert a == b  # NFKC+casefold+ws collapse
-        c = FP.fingerprint_question(q("p#1", text="pariss"))
-        assert a != c  # no fuzzy merge
+        b = FP.fingerprint_question(q("p#1", text="Paris"))
+        assert a == b  # NFKC + whitespace collapse only
+        c = FP.fingerprint_question(q("p#1", text="paris"))
+        assert a != c
+        d = FP.fingerprint_question(q("p#1", text="pariss"))
+        assert a != d  # no fuzzy merge
 
-    def test_answer_semantics_in_hash(self):
-        a = FP.fingerprint_question(q("p#1", aliases=("4",)))
-        b = FP.fingerprint_question(q("p#1", aliases=("five",)))
-        assert a != b
+    def test_alias_edit_does_not_reset_identity(self):
+        # P1: harmless alias addition/removal/reorder must NOT
+        # change the anti-repeat fingerprint.
+        base = FP.fingerprint_question(q("p#1", aliases=("4", "four")))
+        added = FP.fingerprint_question(
+            q("p#1", aliases=("4", "four", "IV")))
+        removed = FP.fingerprint_question(q("p#1", aliases=("4",)))
+        reordered = FP.fingerprint_question(
+            q("p#1", aliases=("four", "4")))
+        assert base == added == removed == reordered
+
+    def test_answer_kind_change_same_identity(self):
+        # AnswerSpec is fully excluded from qt2-fp/2 — even the
+        # answer kind does not affect anti-repeat identity.
+        a = FP.fingerprint_question(q("p#1"))
+        b = FP.fingerprint_question(
+            q("p#1", answer_kind=C.AnswerKind.COMPOSITE))
+        assert a == b
 
     def test_same_answer_different_question(self):
         # Same correct answer, different question text -> different fp.
         a = FP.fingerprint_question(q("p#1", text="2+2?", aliases=("4",)))
         b = FP.fingerprint_question(q("p#2", text="3+1?", aliases=("4",)))
+        assert a != b
+
+    def test_materially_different_content_distinguishable(self):
+        a = FP.fingerprint_question(q("p#1", text="2+2?"))
+        b = FP.fingerprint_question(q("p#1", text="2+3?"))
         assert a != b
 
     def test_media_content_digest(self):
@@ -129,6 +153,54 @@ class TestFingerprint:
         a = FP.fingerprint_question(q("p#1", phases_extra=extra))
         b = FP.fingerprint_question(q("p#1"))
         assert a != b
+
+    def test_parallel_group_canonicalized_by_structure(self):
+        # Same grouping structure, different arbitrary labels ->
+        # same fingerprint (labels are not identity).
+        def mk(label: str) -> C.QuestionIR:
+            return C.QuestionIR(
+                question_key="p#1", ordinal=1,
+                phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+                    C.ContentItem(kind=C.ItemKind.TEXT, value="a",
+                                  parallel_group=label),
+                    C.ContentItem(kind=C.ItemKind.TEXT, value="b",
+                                  parallel_group=label),
+                    C.ContentItem(kind=C.ItemKind.TEXT, value="c"),
+                )),),
+                answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES,
+                                    aliases=("x",)),
+                status="active")
+        assert FP.fingerprint_question(mk("grp-A")) == \
+            FP.fingerprint_question(mk("zzz-renamed"))
+        # Different structure -> different fingerprint.
+        other = C.QuestionIR(
+            question_key="p#1", ordinal=1,
+            phases=(C.Phase(kind=C.PhaseKind.QUESTION, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="a",
+                              parallel_group="g1"),
+                C.ContentItem(kind=C.ItemKind.TEXT, value="b",
+                              parallel_group="g2"),
+                C.ContentItem(kind=C.ItemKind.TEXT, value="c"),
+            )),),
+            answer=C.AnswerSpec(kind=C.AnswerKind.ALIASES,
+                                aliases=("x",)),
+            status="active")
+        assert FP.fingerprint_question(mk("g")) != \
+            FP.fingerprint_question(other)
+
+    def test_media_fallback_bound_to_question_key(self):
+        # Missing sha256 -> source-bound fallback includes
+        # question_key: same asset_key under DIFFERENT questions
+        # cannot collide across unrelated packs.
+        a = FP.fingerprint_question(q("packA#1", media=(img("m/1"),)),
+                                    {})
+        b = FP.fingerprint_question(q("packB#1", media=(img("m/1"),)),
+                                    {})
+        assert a != b
+        # Same question, same fallback -> stable.
+        c = FP.fingerprint_question(q("packA#1", media=(img("m/1"),)),
+                                    {})
+        assert a == c
 
     def test_source_identity_not_in_fp(self):
         # question_key/ordinal/theme don't change content identity.
@@ -425,3 +497,136 @@ class TestSnapshot:
         blob = str(d)
         assert "answer" not in blob.lower()
         assert "4" not in [it["question_key"] for it in d["items"]]
+
+
+# ------------------------------------------------- repository (P0.1)
+
+from services.quiz_time.v2.selection import repository as REPO
+
+
+def _ir_dict(package_key: str = "pkgA", ordinal: int = 1) -> dict:
+    return {
+        "package_key": package_key, "siq_version": 5,
+        "rounds": [{
+            "round_key": f"{package_key}/r1", "name": "R",
+            "themes": [{
+                "theme_key": f"{package_key}/r1/t1", "name": "T",
+                "questions": [{
+                    "question_key": f"{package_key}#{ordinal}",
+                    "ordinal": ordinal,
+                    "phases": [{"kind": "question", "items": [
+                        {"kind": "text", "value": "2+2?"}]}],
+                    "answer": {"kind": "aliases", "aliases": ["4"]},
+                }],
+            }],
+        }],
+    }
+
+
+def _rev(pack_id: int, rev_id: int, package_key: str = "pkgA",
+         manifest: list | None = None) -> dict:
+    return {"id": rev_id, "pack_id": pack_id, "revision": 1,
+            "ir": _ir_dict(package_key), "asset_manifest": manifest or [],
+            "compat_status": "supported"}
+
+
+class _FakeV2Store:
+    def __init__(self, revisions: dict[int, dict]):
+        self._revs = revisions  # revision_id -> row
+        self._latest = {}       # pack_id -> revision_id
+
+    async def get_revision(self, rid: int):
+        return self._revs.get(int(rid))
+
+    async def latest_revision(self, pack_id: int):
+        rid = self._latest.get(int(pack_id))
+        return self._revs.get(rid) if rid else None
+
+
+class _FakeQuizStore:
+    def __init__(self, packs: dict[int, dict]):
+        self._packs = packs
+
+    async def get_pack(self, pack_id: int):
+        return self._packs.get(int(pack_id))
+
+
+def _approved(guild_id: int | None) -> dict:
+    return {"status": "approved", "guild_id": guild_id}
+
+
+@pytest.mark.asyncio
+async def test_p01_revision_substitution_rejected():
+    """Explicit revision_ids pointing at ANOTHER pack's revision
+    must not leak foreign questions/metadata (P0.1)."""
+    v2 = _FakeV2Store({
+        11: _rev(pack_id=1, rev_id=11, package_key="pkgA"),
+        22: _rev(pack_id=2, rev_id=22, package_key="pkgB"),
+    })
+    v2._latest = {1: 11, 2: 22}
+    qs = _FakeQuizStore({1: _approved(1), 2: _approved(1)})
+    pool = await REPO.load_candidates(
+        guild_id=1, pack_ids=[1], revision_ids={1: 22},
+        v2store=v2, quiz_store=qs)
+    assert pool.candidates == ()
+    assert pool.reports[0].error == "revision_pack_mismatch"
+
+
+@pytest.mark.asyncio
+async def test_p01_guild_scope_enforced():
+    v2 = _FakeV2Store({11: _rev(pack_id=1, rev_id=11)})
+    v2._latest = {1: 11}
+    qs = _FakeQuizStore({1: {"status": "approved", "guild_id": 999}})
+    pool = await REPO.load_candidates(
+        guild_id=1, pack_ids=[1], v2store=v2, quiz_store=qs)
+    assert pool.candidates == ()
+    assert pool.reports[0].error == "pack_other_guild"
+
+
+@pytest.mark.asyncio
+async def test_p01_unapproved_and_missing_pack():
+    v2 = _FakeV2Store({})
+    qs = _FakeQuizStore({
+        1: {"status": "imported", "guild_id": 1},
+        2: _approved(1)})
+    pool = await REPO.load_candidates(
+        guild_id=1, pack_ids=[1, 3], v2store=v2, quiz_store=qs)
+    errs = {r.pack_id: r.error for r in pool.reports}
+    assert errs[1] == "pack_not_approved"
+    assert errs[3] == "pack_not_found"
+
+
+@pytest.mark.asyncio
+async def test_p01_shared_pack_guild_null_allowed():
+    """guild_id NULL = globally shared pack — existing app
+    contract, explicitly supported."""
+    v2 = _FakeV2Store({11: _rev(pack_id=1, rev_id=11)})
+    v2._latest = {1: 11}
+    qs = _FakeQuizStore({1: _approved(None)})
+    pool = await REPO.load_candidates(
+        guild_id=42, pack_ids=[1], v2store=v2, quiz_store=qs)
+    assert len(pool.candidates) == 1
+    assert pool.reports[0].error == ""
+
+
+@pytest.mark.asyncio
+async def test_p01_assets_revision_scoped():
+    """Same asset_key in two revisions with different sha256 must
+    not collide — fingerprints stay revision-scoped (P0.1/P1)."""
+    m1 = [{"key": "k1", "kind": "image", "sha256": "aa",
+           "status": "stored"}]
+    m2 = [{"key": "k1", "kind": "image", "sha256": "bb",
+           "status": "stored"}]
+    v2 = _FakeV2Store({
+        11: _rev(pack_id=1, rev_id=11, package_key="pkgA",
+                 manifest=m1),
+        22: _rev(pack_id=2, rev_id=22, package_key="pkgB",
+                 manifest=m2),
+    })
+    v2._latest = {1: 11, 2: 22}
+    qs = _FakeQuizStore({1: _approved(1), 2: _approved(1)})
+    pool = await REPO.load_candidates(
+        guild_id=1, pack_ids=[1, 2], v2store=v2, quiz_store=qs)
+    assert set(pool.assets.keys()) == {11, 22}
+    assert pool.assets[11]["k1"].sha256 == "aa"
+    assert pool.assets[22]["k1"].sha256 == "bb"

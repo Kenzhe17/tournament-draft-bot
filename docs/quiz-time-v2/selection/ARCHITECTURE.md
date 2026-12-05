@@ -1,6 +1,7 @@
 # Quiz Time V2 — Selection & History (Agent 09)
 
-Статус: **isolated core + contract docs**. Ветка
+Статус: **isolated core + contract docs, hardened per acceptance
+review** (P0.1–P0.5 blockers, P1 items). Ветка
 `feat/qt2-09-selection-history`, worktree
 `tournament-draft-bot-qt2-09`. Ничего не мёржится, deploy не
 выполняется, runtime wiring и миграции НЕ активированы — требуется
@@ -46,7 +47,7 @@ Agent 08 UI/Library.
 
 - `ARCHITECTURE.md` — компоненты, потоки данных, границы.
 - `SELECTION_POLICY.md` — режимы, фильтры, counts, insufficient pool.
-- `FINGERPRINT.md` — спецификация `qt2-fp/1`.
+- `FINGERPRINT.md` — спецификация `qt2-fp/2` (+ legacy v1 audit).
 - `RESERVATION_HISTORY.md` — жизненный цикл reservation/history.
 - `API_SESSIONPLAN_CONTRACT.md` — seam для host start/preview и Agent 08.
 - `MIGRATION_RECOVERY.md` — additive DDL, backfill, recovery.
