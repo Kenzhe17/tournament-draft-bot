@@ -377,6 +377,209 @@ def test_admission_report_counts():
     assert rep.counts.get(preflight_mod.AdmissionStatus.UNSUPPORTED) == 1
 
 
+# --------------------------------- composition fail-closed admission
+
+
+def _adm_audio_question(group="__au1"):
+    """Вопрос с одиночным audio в parallel_group — требует
+    cover-MP4 композиции по CV2-mandate."""
+    return _adm_question(
+        question_key="t#9",
+        phases=(
+            C.Phase(kind=C.PhaseKind.QUESTION, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),
+                C.ContentItem(kind=C.ItemKind.AUDIO, value="a",
+                              asset_key="t#9/media/1",
+                              parallel_group=group),)),
+            C.Phase(kind=C.PhaseKind.ANSWER, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="A"),))))
+
+
+def _stored_audio_entry():
+    return C.AssetManifestEntry(
+        key="t#9/media/1", kind=C.ItemKind.AUDIO,
+        status=C.AssetStatus.STORED, prepared_path="a.mp3",
+        storage_path="m/a.mp3")
+
+
+def _comp_entry(group="__au1", phase="question", policy=None):
+    pol = assets_mod.COMPOSITION_POLICY_VERSION if policy is None \
+        else policy
+    return C.AssetManifestEntry.from_dict({
+        "key": f"av:t#9:{phase}:{group}", "kind": "video",
+        "prepared_path": "c.mp4", "status": "stored",
+        "extra": {"qt2_comp": {
+            "policy": pol, "question_key": "t#9",
+            "phase": phase, "group": group}}})
+
+
+def test_admission_missing_composition_unsupported():
+    """Fail-closed (owner mandate): обязательная композиция без
+    manifest-записи -> unsupported_playback, вопрос НЕ playable.
+    Live E2E pack6/rev5: ffmpeg_failed на всех __au/__seq/g1 —
+    без этой проверки вопросы ушли в игру с raw MP3."""
+    q = _adm_audio_question()
+    aud = _stored_audio_entry()
+    v = preflight_mod.classify_admission(q, {aud.key: aud})
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert v.primary_reason.startswith(C.R_UNSUPPORTED_PLAYBACK)
+    assert "composition_missing" in v.primary_reason
+    assert "__au1" in v.primary_reason
+
+
+def test_admission_composition_present_not_blocked():
+    q = _adm_audio_question()
+    aud = _stored_audio_entry()
+    comp = _comp_entry()
+    v = preflight_mod.classify_admission(
+        q, {aud.key: aud, comp.key: comp})
+    assert "composition_missing" not in (v.primary_reason or "")
+
+
+def test_admission_stale_composition_policy_rejected():
+    """Устаревшая composition policy не засчитывается."""
+    q = _adm_audio_question()
+    aud = _stored_audio_entry()
+    comp = _comp_entry(policy=assets_mod.COMPOSITION_POLICY_VERSION - 1)
+    v = preflight_mod.classify_admission(
+        q, {aud.key: aud, comp.key: comp})
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert "composition_missing" in v.primary_reason
+
+
+def test_admission_non_required_group_needs_no_composition():
+    """Custom group из 2 image (не image+audio) — native gallery,
+    композиция не требуется."""
+    q = _adm_question(
+        phases=(
+            C.Phase(kind=C.PhaseKind.QUESTION, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),
+                C.ContentItem(kind=C.ItemKind.IMAGE, value="i1",
+                              asset_key="t#9/media/1",
+                              parallel_group="g1"),
+                C.ContentItem(kind=C.ItemKind.IMAGE, value="i2",
+                              asset_key="t#9/media/2",
+                              parallel_group="g1"),)),
+            C.Phase(kind=C.PhaseKind.ANSWER, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="A"),))))
+    e1 = C.AssetManifestEntry(
+        key="t#9/media/1", kind=C.ItemKind.IMAGE,
+        status=C.AssetStatus.STORED, prepared_path="1.png")
+    e2 = C.AssetManifestEntry(
+        key="t#9/media/2", kind=C.ItemKind.IMAGE,
+        status=C.AssetStatus.STORED, prepared_path="2.png")
+    v = preflight_mod.classify_admission(
+        q, {e1.key: e1, e2.key: e2})
+    assert "composition_missing" not in (v.primary_reason or "")
+
+
+def test_admission_seq_group_requires_composition():
+    """__seq images без композиции -> unsupported (порядок нельзя
+    терять flatten'ом в одновременные картинки)."""
+    q = _adm_question(
+        phases=(
+            C.Phase(kind=C.PhaseKind.QUESTION, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="Q?"),
+                C.ContentItem(kind=C.ItemKind.IMAGE, value="i1",
+                              asset_key="t#9/media/1",
+                              parallel_group="__seq1"),
+                C.ContentItem(kind=C.ItemKind.IMAGE, value="i2",
+                              asset_key="t#9/media/2",
+                              parallel_group="__seq1"),)),
+            C.Phase(kind=C.PhaseKind.ANSWER, items=(
+                C.ContentItem(kind=C.ItemKind.TEXT, value="A"),))))
+    e1 = C.AssetManifestEntry(
+        key="t#9/media/1", kind=C.ItemKind.IMAGE,
+        status=C.AssetStatus.STORED, prepared_path="1.png")
+    e2 = C.AssetManifestEntry(
+        key="t#9/media/2", kind=C.ItemKind.IMAGE,
+        status=C.AssetStatus.STORED, prepared_path="2.png")
+    v = preflight_mod.classify_admission(
+        q, {e1.key: e1, e2.key: e2})
+    assert v.status == preflight_mod.AdmissionStatus.UNSUPPORTED
+    assert "composition_missing" in v.primary_reason
+    assert "__seq1" in v.primary_reason
+
+
+# --------------------------------- real fixture composition E2E
+
+
+_FFMPEG = __import__("shutil").which("ffmpeg")
+_FFPROBE = __import__("shutil").which("ffprobe")
+
+
+@pytest.mark.skipif(not (_FFMPEG and _FFPROBE),
+                    reason="ffmpeg/ffprobe not available")
+def test_targeted_e2e_fixture_compositions(tmp_path):
+    """Integration (owner mandate): SIQ import -> durable prepare
+    (real ffmpeg) -> persisted manifest entries -> fresh-store
+    composition rebuild -> admission playable.
+
+    TargetedE2E.siq: T1/T2 __au cover-MP4, T3 image+audio av-MP4,
+    T4 __seq slideshow-MP4 — все 4 обязаны композироваться."""
+    from pathlib import Path
+
+    from services.quiz_time.v2 import importer as _imp
+    from services.quiz_time.v2 import preflight as _pf
+
+    siq = Path(__file__).parent / "fixtures" / "TargetedE2E.siq"
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    res = _imp.import_siq_v2_file(siq, media_dir=media_dir,
+                                  source_name="TargetedE2E.siq")
+    store = assets_mod.AssetStore(tmp_path / "store")
+    tools = assets_mod.MediaTools(
+        ffmpeg_path=_FFMPEG, ffprobe_path=_FFPROBE)
+    pipe = assets_mod.AssetPipeline(store, tools=tools)
+    prep = pipe.prepare_package(
+        res.package, list(res.assets or ()), media_dir)
+
+    # 4 обязательные композиции: q1 __au, q2 __au, q3 g1 av, q4 __seq.
+    assert len(prep.compositions) == 4, (
+        f"expected 4 compositions, got {list(prep.compositions)}; "
+        f"issues={prep.issues}")
+    for ck, att in prep.compositions.items():
+        assert att.kind == "video" and att.mime == "video/mp4"
+        assert att.storage_path, ck
+        info = tools.probe(Path(att.path))
+        assert info is not None and info.has_video, ck
+    # Три композиции со звуком (au×2 + av); seq-slideshow — без audio.
+    seq_key = A_composition_key_seq(prep)
+    for ck, att in prep.compositions.items():
+        if ck == seq_key:
+            continue
+        info = tools.probe(Path(att.path))
+        assert info.has_audio, ck
+
+    # Persisted manifest entries -> rebuild на «fresh» store.
+    man_dicts = assets_mod.composition_manifest_entries(
+        prep.compositions, prep.composition_groups)
+    assert len(man_dicts) == 4
+    man_entries = [C.AssetManifestEntry.from_dict(d) for d in man_dicts]
+    assert all(e.extra.get("qt2_comp", {}).get("policy")
+               == assets_mod.COMPOSITION_POLICY_VERSION
+               for e in man_entries)
+    full_manifest = list(prep.entries) + man_entries
+    groups2, comps2 = assets_mod.compositions_from_entries(
+        store, full_manifest)
+    assert len(groups2) == 4 and len(comps2) == 4
+
+    # Admission на persisted manifest: все 6 playable, ни одного
+    # composition_missing.
+    rep = _pf.admission_report(res.package, full_manifest)
+    missing = [q for q in rep.questions
+               if "composition_missing" in (q.primary_reason or "")]
+    assert not missing, f"composition_missing: {missing}"
+    assert rep.counts.get(_pf.AdmissionStatus.PLAYABLE, 0) == 6
+
+
+def A_composition_key_seq(prep):
+    for (qk, ph, g), ck in prep.composition_groups.items():
+        if g.startswith("__seq"):
+            return ck
+    raise AssertionError("no __seq composition")
+
+
 host_mod = pytest.importorskip("services.quiz_time.v2.host")
 
 

@@ -541,6 +541,72 @@ def _ux_playback_eval(q: C.QuestionIR) -> tuple[str, str]:
             else "native_playable"), ""
 
 
+def _composition_requirements(
+        q: C.QuestionIR) -> list[tuple[str, str]]:
+    """(phase_kind, parallel_group) композиции, обязательных для
+    вопроса — зеркало ``AssetPipeline._prepare_compositions``:
+
+    - ``__au*`` — одиночное аудио -> cover-MP4;
+    - ``__seq*`` — последовательные media -> единый файл
+      (без композиции порядок теряется -> unsupported);
+    - custom group ровно 1 image + 1 audio -> av-MP4.
+    Прочие группы native-совместимы и композиции не требуют.
+    """
+    req: list[tuple[str, str]] = []
+    for phase in q.phases:
+        groups: dict[str, list[C.ContentItem]] = {}
+        for it in phase.items:
+            if (it.parallel_group and it.asset_key
+                    and it.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                                    C.ItemKind.VIDEO)):
+                groups.setdefault(it.parallel_group, []).append(it)
+        for g, items in groups.items():
+            if g.startswith(("__au", "__seq")):
+                req.append((phase.kind.value, g))
+                continue
+            media = [i for i in items
+                     if i.kind in (C.ItemKind.IMAGE, C.ItemKind.AUDIO,
+                                   C.ItemKind.VIDEO)]
+            kinds = sorted(i.kind for i in media)
+            if kinds == sorted([C.ItemKind.IMAGE, C.ItemKind.AUDIO]):
+                req.append((phase.kind.value, g))
+    return req
+
+
+def _missing_compositions(
+        q: C.QuestionIR,
+        assets: Mapping[str, C.AssetManifestEntry],
+) -> list[str]:
+    """Обязательные композиции без свежей manifest-записи.
+
+    Запись валидна только при ``extra.qt2_comp.policy ==
+    COMPOSITION_POLICY_VERSION`` — устаревшие/чужие политики не
+    засчитываются (owner mandate: versioned composition policy).
+    """
+    req = _composition_requirements(q)
+    if not req:
+        return []
+    try:
+        from services.quiz_time.v2 import assets as _A
+        policy = _A.COMPOSITION_POLICY_VERSION
+    except Exception:  # noqa: BLE001 — fail closed: нет константы —
+        policy = -1     # ни одна запись не совпадёт -> unsupported
+    have: set[tuple[str, str, str]] = set()
+    for e in assets.values():
+        extra = getattr(e, "extra", None) or {}
+        comp = extra.get("qt2_comp") if isinstance(extra, dict) else None
+        if not isinstance(comp, dict):
+            continue
+        if comp.get("policy") != policy:
+            continue
+        have.add((str(comp.get("question_key") or ""),
+                  str(comp.get("phase") or ""),
+                  str(comp.get("group") or "")))
+    missing = [f"{ph}:{g}" for ph, g in req
+               if (q.question_key, ph, g) not in have]
+    return missing
+
+
 def _question_media_kinds(q: C.QuestionIR) -> tuple[str, ...]:
     kinds = {C.ItemKind.TEXT.value}
     for p in q.phases:
@@ -675,7 +741,15 @@ def classify_admission(
         elif tech_reason:
             technical = LevelResult("technical", False, tech_reason, "media")
         else:
-            technical = LevelResult("technical", True, "", "media")
+            comp_missing = _missing_compositions(q, amap)
+            if comp_missing:
+                tech_reason = (
+                    f"{C.R_UNSUPPORTED_PLAYBACK}:composition_missing:"
+                    f"{comp_missing[0]}")
+                technical = LevelResult(
+                    "technical", False, tech_reason, "media")
+            else:
+                technical = LevelResult("technical", True, "", "media")
 
     # --- timeline validation (window) -------------------------------
     playback = _playback_ms(q)

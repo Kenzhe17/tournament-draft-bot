@@ -153,7 +153,11 @@ SUBPROCESS_ERR_HARD_CAP = 1024 * 1024      # stderr kill threshold
 # graceful-ошибки — лимит превращает kill в обычный nonzero rc
 # (asset -> rejected), не трогая процесс бота. 0/отрицательное —
 # выключено. Windows игнорирует (preexec_fn недоступен).
-FFMPEG_RLIMIT_AS_MB = _env_int("QUIZ_V2_FFMPEG_RLIMIT_AS_MB", 1280)
+# Live E2E (pack 6/rev 5): 1280MB VA cap ломал libx264 init на
+# Debian ffmpeg 7.1 — «Error while opening encoder» rc=187,
+# все композиции падали ffmpeg_failed. 4GB VA достаточно для
+# x264 1080p; RSS всё равно ограничен контейнером + -max_alloc.
+FFMPEG_RLIMIT_AS_MB = _env_int("QUIZ_V2_FFMPEG_RLIMIT_AS_MB", 4096)
 MAX_IMAGE_FRAMES = _env_int("QUIZ_V2_MAX_IMAGE_FRAMES", 500)
 MAX_TOTAL_PIXELS = _env_int(
     "QUIZ_V2_MAX_TOTAL_PIXELS", 150_000_000)
@@ -3050,14 +3054,17 @@ class AssetPipeline:
         prepared = self.prepare_manifest(entries, media_root, cancel=cancel)
         compositions: dict[str, PreparedAttachment] = {}
         comp_groups: dict[tuple[str, str, str], str] = {}
+        issues: list[str] = []
         if self.compose_av and self.tools.av_available:
             compositions, comp_groups = self._prepare_compositions(
-                ir, prepared, cancel=cancel)
+                ir, prepared, cancel=cancel, issues=issues)
+        elif not self.tools.av_available:
+            issues.append("compose_unavailable:ffmpeg/ffprobe missing")
         return PreparedPackage(
             entries=tuple(prepared),
             compositions=compositions,
             composition_groups=comp_groups,
-            issues=(),
+            issues=tuple(issues),
         )
 
     def _prepare_compositions(
@@ -3066,11 +3073,18 @@ class AssetPipeline:
         entries: Sequence[C.AssetManifestEntry],
         *,
         cancel,
+        issues: list[str] | None = None,
     ) -> tuple[dict[str, PreparedAttachment],
                dict[tuple[str, str, str], str]]:
         by_key = {e.key: e for e in entries}
         out: dict[str, PreparedAttachment] = {}
         groups_map: dict[tuple[str, str, str], str] = {}
+
+        def _rej(ck: str, e: AssetPrepareError) -> None:
+            detail = f"{ck}: {e.reason} {str(e)[:160]}".strip()
+            logger.info("quiz_v2 compose rejected %s", detail)
+            if issues is not None:
+                issues.append(detail)
         for q in ir.iter_questions():
             for phase in q.phases:
                 # Media-элементы фазы по parallel_group.
@@ -3108,8 +3122,7 @@ class AssetPipeline:
                         except AssetPrepareCancelled:
                             raise
                         except AssetPrepareError as e:
-                            logger.info("quiz_v2 au-compose rejected "
-                                        "%s: %s", ck, e.reason)
+                            _rej(ck, e)
                             att = None
                         if att is not None:
                             out[ck] = att
@@ -3130,8 +3143,7 @@ class AssetPipeline:
                         except AssetPrepareCancelled:
                             raise
                         except AssetPrepareError as e:
-                            logger.info("quiz_v2 seq-compose rejected "
-                                        "%s: %s", ck, e.reason)
+                            _rej(ck, e)
                             continue
                         if att is not None:
                             out[ck] = att
@@ -3156,8 +3168,7 @@ class AssetPipeline:
                     except AssetPrepareCancelled:
                         raise
                     except AssetPrepareError as e:
-                        logger.info("quiz_v2 av-compose rejected %s: %s",
-                                    ck, e.reason)
+                        _rej(ck, e)
                         continue
                     if att is not None:
                         out[ck] = att
