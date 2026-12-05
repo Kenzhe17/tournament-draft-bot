@@ -49,9 +49,11 @@ def _jsonable(v: Any) -> Any:
 
 
 def _preflight_summary(pkg: C.PackageIR, manifest: list[C.AssetManifestEntry],
-                       revision_id: int) -> dict[str, Any]:
+                       revision_id: int,
+                       prepared_dir: Any = None) -> dict[str, Any]:
     """Сводный admission-отчёт без per-question payload в job result."""
-    adm = PF.admission_report(pkg, manifest, revision_id=revision_id)
+    adm = PF.admission_report(pkg, manifest, revision_id=revision_id,
+                              prepared_dir=prepared_dir)
     data = adm.to_dict()
     return {
         "status": data.get("status"),
@@ -137,7 +139,7 @@ async def migrate_prepared(
                         for a in (rev.get("asset_manifest") or [])]
     preflight = await asyncio.to_thread(
         _preflight_summary, pkg, manifest_entries,
-        int(rev.get("id") or 0))
+        int(rev.get("id") or 0), asset_store.prepared_dir)
 
     statuses = Counter(
         getattr(e.status, "value", str(e.status)) for e in prep.entries)

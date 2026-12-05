@@ -573,16 +573,56 @@ def _composition_requirements(
     return req
 
 
+def _comp_file_integrity(entry: C.AssetManifestEntry,
+                         prepared_dir: Any) -> bool:
+    """Файл композиции реально существует и соответствует manifest.
+
+    Manifest-запись сама по себе не доказательство: LRU мог удалить
+    prepared-файл или запись могла указывать на corrupt/missing
+    blob. Проверяем flat-name контракт AssetStore.prepared_path +
+    size + sha256 (когда заявлены)."""
+    import hashlib
+    from pathlib import Path
+
+    rel = str(getattr(entry, "prepared_path", "") or "")
+    if not rel:
+        return False
+    if ("/" in rel or "\\" in rel or rel.startswith(".")
+            or ".tmp-" in rel):
+        return False
+    p = Path(prepared_dir) / rel
+    try:
+        if not p.is_file():
+            return False
+        size = int(getattr(entry, "size", 0) or 0)
+        if size and p.stat().st_size != size:
+            return False
+        sha = str(getattr(entry, "sha256", "") or "").lower()
+        if sha:
+            h = hashlib.sha256()
+            with p.open("rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            if h.hexdigest() != sha:
+                return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def _missing_compositions(
         q: C.QuestionIR,
         assets: Mapping[str, C.AssetManifestEntry],
+        prepared_dir: Any = None,
 ) -> list[str]:
     """Обязательные композиции без свежей manifest-записи.
 
     Запись валидна только при ``extra.qt2_comp.policy ==
     COMPOSITION_POLICY_VERSION`` — устаревшие/чужие политики не
     засчитываются (owner mandate: versioned composition policy).
-    """
+    При переданном ``prepared_dir`` файл композиции обязан
+    существовать и совпадать по size/sha256 — голый manifest
+    entry недостаточен (owner mandate: fail closed)."""
     req = _composition_requirements(q)
     if not req:
         return []
@@ -591,7 +631,7 @@ def _missing_compositions(
         policy = _A.COMPOSITION_POLICY_VERSION
     except Exception:  # noqa: BLE001 — fail closed: нет константы —
         policy = -1     # ни одна запись не совпадёт -> unsupported
-    have: set[tuple[str, str, str]] = set()
+    have: dict[tuple[str, str, str], C.AssetManifestEntry] = {}
     for e in assets.values():
         extra = getattr(e, "extra", None) or {}
         comp = extra.get("qt2_comp") if isinstance(extra, dict) else None
@@ -599,11 +639,19 @@ def _missing_compositions(
             continue
         if comp.get("policy") != policy:
             continue
-        have.add((str(comp.get("question_key") or ""),
-                  str(comp.get("phase") or ""),
-                  str(comp.get("group") or "")))
-    missing = [f"{ph}:{g}" for ph, g in req
-               if (q.question_key, ph, g) not in have]
+        have[(str(comp.get("question_key") or ""),
+              str(comp.get("phase") or ""),
+              str(comp.get("group") or ""))] = e
+    missing: list[str] = []
+    for ph, g in req:
+        key = (q.question_key, ph, g)
+        entry = have.get(key)
+        if entry is None:
+            missing.append(f"{ph}:{g}")
+            continue
+        if prepared_dir is not None \
+                and not _comp_file_integrity(entry, prepared_dir):
+            missing.append(f"{ph}:{g}")
     return missing
 
 
@@ -633,6 +681,7 @@ def classify_admission(
     media_buffer_ms: int = BUFFER_AFTER_MEDIA_MS,
     max_window_ms: int = DEFAULT_MAX_WINDOW_MS,
     config: Any = None,
+    prepared_dir: Any = None,
 ) -> QuestionAdmission:
     """Canonical admission gate для одного QuestionIR (§12).
 
@@ -741,7 +790,7 @@ def classify_admission(
         elif tech_reason:
             technical = LevelResult("technical", False, tech_reason, "media")
         else:
-            comp_missing = _missing_compositions(q, amap)
+            comp_missing = _missing_compositions(q, amap, prepared_dir)
             if comp_missing:
                 tech_reason = (
                     f"{C.R_UNSUPPORTED_PLAYBACK}:composition_missing:"
@@ -847,6 +896,7 @@ def admission_report(
     media_buffer_ms: int = BUFFER_AFTER_MEDIA_MS,
     max_window_ms: int = DEFAULT_MAX_WINDOW_MS,
     config: Any = None,
+    prepared_dir: Any = None,
 ) -> AdmissionReport:
     """Canonical admission gate для всего пакета/IR ревизии.
 
@@ -867,7 +917,8 @@ def admission_report(
         classify_admission(
             q, assets if asset_manifest is not None else None,
             question_ms=question_ms, media_buffer_ms=media_buffer_ms,
-            max_window_ms=max_window_ms, config=config)
+            max_window_ms=max_window_ms, config=config,
+            prepared_dir=prepared_dir)
         for q in questions)
     counts: dict[str, int] = {}
     for v in verdicts:

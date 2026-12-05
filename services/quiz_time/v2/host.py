@@ -418,7 +418,8 @@ class QuizTimeV2Host:
             # playable-допуска (PLAYABLE_ANSWER_KINDS, R_* reasons).
             adm = PF.admission_report(
                 pkg, manifest,
-                revision_id=int(rev.get("id") or 0), config=config)
+                revision_id=int(rev.get("id") or 0), config=config,
+                prepared_dir=Path(self._asset_root()) / "prepared")
             playable_keys = {
                 v.question_key for v in adm.questions if v.playable}
             supported_keys = {

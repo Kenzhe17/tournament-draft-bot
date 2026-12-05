@@ -655,8 +655,13 @@ class MediaTools:
         fs_limit: int | None = None,
     ) -> None:
         """Статичная картинка + аудио -> MP4. Длительность = длине аудио;
-        картинка не обрезается (scale только до чётных размеров для
-        yuv420p). Вызывается только для неанимированных изображений."""
+        картинка не обрезается. Вызывается только для неанимированных
+        изображений.
+
+        Resolution bounded 1280x720 (AR preserved, even dims):
+        Railway container cgroup ≈ 953MB — полный 4K re-encode
+        libx264OOM-killed контейнер (live probe). Декодирование
+        ограничено ffmpeg-входом, энкод — этим scale."""
         self._run(
             self._ffmpeg_base()
             + ["-loop", "1", "-i", str(image), "-i", str(audio),
@@ -665,7 +670,9 @@ class MediaTools:
                "-c:v", "libx264", "-preset", FFMPEG_PRESET,
                "-tune", "stillimage", "-crf", "23",
                "-pix_fmt", "yuv420p",
-               "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+               "-vf", ("scale=w='min(iw\\,1280)':h='min(ih\\,720)'"
+                       ":force_original_aspect_ratio=decrease"
+                       ":force_divisible_by=2"),
                "-c:a", "aac", "-b:a", "128k",
                *self._fs_args(fs_limit),
                "-shortest", "-movflags", "+faststart",
