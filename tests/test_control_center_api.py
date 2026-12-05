@@ -286,7 +286,7 @@ def test_audit_scoped_to_user_guild(client, backend):
     c = auth_as(client, user)
     r = c.get("/api/audit")
     assert r.status_code == 200
-    assert all(i["guild_id"] == 555 for i in r.json()["items"])
+    assert all(i["guild_id"] == "555" for i in r.json()["items"])
     # явный запрос чужого guild → 403
     r = c.get("/api/audit", params={"guild_id": 999})
     assert r.status_code == 403
@@ -336,3 +336,31 @@ def test_dashboard_shape(client, backend):
     assert r.status_code == 200
     body = r.json()
     assert "services" in body and "bot" in body and "counts" in body
+
+
+def test_ser_ids_snowflake_roundtrip():
+    """19-digit Discord IDs must survive serialization as strings."""
+    from control_center.serial import ser_ids
+    uid = 1032544122600423427  # > 2**53 — unsafe as JS number
+    gid = 1196165488565289012
+    out = ser_ids({
+        "user_id": uid, "guild_id": gid, "actor_id": uid,
+        "nested": {"items": [{"target_id": uid, "count": 3,
+                              "flag": True, "ratio": 1.5}]},
+        "plain_id": 42, "match_id": "m-1",
+    })
+    assert out["user_id"] == str(uid)
+    assert out["guild_id"] == str(gid)
+    assert out["actor_id"] == str(uid)
+    assert out["nested"]["items"][0]["target_id"] == str(uid)
+    assert out["nested"]["items"][0]["count"] == 3
+    assert out["nested"]["items"][0]["flag"] is True
+    assert out["nested"]["items"][0]["ratio"] == 1.5
+    # small ints under _id keys are still strings (stable contract)
+    assert out["plain_id"] == "42"
+    # non-int ids untouched
+    assert out["match_id"] == "m-1"
+    # >2**53 under ANY key stringified (safety net)
+    assert ser_ids({"weird": uid})["weird"] == str(uid)
+    # bools never stringified
+    assert ser_ids({"user_id": True})["user_id"] is True

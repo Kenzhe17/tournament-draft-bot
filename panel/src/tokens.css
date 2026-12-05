@@ -1,0 +1,34 @@
+/* Control Center 2.0 — design tokens (Soft Dark Social Gaming) */
+:root {
+  color-scheme: dark;
+  /* surfaces */
+  --bg: #0d1017;
+  --surface: #141926;
+  --surface-2: #1a2130;
+  --surface-3: #232c40;
+  --border: #28324a;
+  --border-strong: #34406155;
+  /* text */
+  --text: #e8eaf2;
+  --text-2: #aab2c5;
+  --muted: #7d879c;
+  /* accent — muted purple */
+  --accent: #8b7cf6;
+  --accent-hover: #7b6ce8;
+  --accent-soft: rgba(139, 124, 246, 0.12);
+  --accent-text: #c3b8ff;
+  /* semantic */
+  --ok: #46c07a;   --ok-soft: rgba(70, 192, 122, 0.12);
+  --warn: #f0b44c; --warn-soft: rgba(240, 180, 76, 0.12);
+  --err: #f0655f;  --err-soft: rgba(240, 101, 95, 0.12);
+  --info: #6aa9f0; --info-soft: rgba(106, 169, 240, 0.12);
+  /* geometry */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+  --shadow-1: 0 8px 28px rgba(0, 0, 0, 0.45);
+  /* type */
+  --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  /* layout */
+  --sidebar-w: 232px;
+  --topbar-h: 56px;
+}

@@ -1,3 +1,4 @@
+# ruff: noqa: B008
 """API каталога магазина: CRUD товаров в PostgreSQL.
 
 Панель — единственный редактор каталога. Записи идут в
@@ -16,8 +17,12 @@ from pydantic import BaseModel, Field
 
 from control_center import rbac
 from control_center.auth import (
-    PanelUser, current_user, require_perm, verify_csrf,
+    PanelUser,
+    current_user,
+    require_perm,
+    verify_csrf,
 )
+from control_center.serial import ser_ids
 from storage import shop_catalog
 
 router = APIRouter(prefix="/api/shop", tags=["shop"])
@@ -81,7 +86,7 @@ def _validate(body: ItemBody) -> None:
 
 
 def _ser(r: dict[str, Any]) -> dict[str, Any]:
-    return {
+    return ser_ids({
         "id": r["id"], "name": r["name"],
         "description": r["description"], "price": r["price"],
         "category": r["category"], "rarity": r["rarity"],
@@ -93,7 +98,7 @@ def _ser(r: dict[str, Any]) -> dict[str, Any]:
         "available_until": r.get("available_until"),
         "bundle": r.get("bundle"),
         "rep_price": r.get("rep_price"),
-    }
+    })
 
 
 async def require_shop_owner(user: PanelUser = Depends(current_user)

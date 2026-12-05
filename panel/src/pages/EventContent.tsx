@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  api, eventContentApi,
+import { eventContentApi,
   type ContentEntry, type ContentGameStat,
 } from "../api";
+import {
+  Badge, ConfirmDialog, DataTable, Drawer, EmptyState,
+  IdText, PageHeader, Pagination, SearchInput,
+  SectionCard, Select, Tabs, Toast,
+} from "../components/ui";
 
 const GAMES = [
   { id: "word", label: "Перепутанное слово" },
@@ -31,7 +35,10 @@ export default function EventContent() {
   const [editing, setEditing] = useState<EditState | null>(null);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
   const [importReport, setImportReport] = useState<Record<string, unknown> | null>(null);
+  const [confirmDel, setConfirmDel] = useState<ContentEntry | null>(null);
+  const [confirmImport, setConfirmImport] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const stat = games.find(g => g.game === game);
@@ -57,8 +64,8 @@ export default function EventContent() {
     [game, qApplied, difficulty, category, showDisabled, offset]);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
-    setErr(""); setMsg("");
-    try { await fn(); setMsg(ok); load(); loadGames(); }
+    setErr(""); setMsg(""); setToast(null);
+    try { await fn(); setMsg(ok); setToast(ok); load(); loadGames(); }
     catch (e) { setErr(String(e)); }
   };
 
@@ -87,9 +94,7 @@ export default function EventContent() {
         ? editing.accepted : [editing.answer];
     }
     if (!editing.isNew && editing.id) {
-      // PATCH контентных полей
-      run(() => eventContentApi.patch(game, editing.id!, body),
-          "Обновлено");
+      run(() => eventContentApi.patch(game, editing.id!, body), "Обновлено");
     } else {
       run(() => eventContentApi.upsert(game, body), "Создано");
     }
@@ -140,220 +145,194 @@ export default function EventContent() {
     } catch (e) { setErr(String(e)); }
   };
 
+  const page = Math.floor(offset / PAGE);
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+
   return (
     <>
-      <div className="topbar"><h2 style={{ margin: 0 }}>Event Content — каталоги заданий</h2></div>
+      <PageHeader title="Контент событий"
+        subtitle="Каталоги заданий для ивентов — редактирование, валидация, импорт/экспорт" />
       {err && <div className="error-box">{err}</div>}
       {msg && <div className="notice">{msg}</div>}
 
-      <div className="card">
-        <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-          {GAMES.map(g => {
-            const s = games.find(x => x.game === g.id);
-            return (
-              <button key={g.id}
-                className={`btn ${game === g.id ? "" : "secondary"}`}
-                onClick={() => setGame(g.id)}>
-                {g.label}
-                {s && <span className="muted"> — {s.enabled}/{s.total} активно</span>}
-              </button>
-            );
-          })}
-        </div>
+      <SectionCard>
+        <Tabs
+          tabs={GAMES.map(g => ({
+            id: g.id,
+            label: `${g.label}${(() => {
+              const s = games.find(x => x.game === g.id);
+              return s ? ` — ${s.enabled}/${s.total}` : "";
+            })()}`,
+          }))}
+          active={game} onChange={setGame} />
         {stat && (
-          <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
+          <div className="cc-muted cc-small" style={{ marginTop: 10 }}>
             версия: {stat.content_version || "—"} ({stat.source || "—"}) ·
-            bundled: {stat.bundled_entries} записей v{stat.bundled_version} ·
-            {" "}{Object.entries(stat.by_difficulty).map(([d, c]) =>
-              `${d}: ${c.enabled}/${c.total}`).join(" · ")}
+            bundled: {stat.bundled_entries} записей v{stat.bundled_version} ·{" "}
+            {Object.entries(stat.by_difficulty).map(([dd, c]) =>
+              `${dd}: ${c.enabled}/${c.total}`).join(" · ")}
           </div>
         )}
-      </div>
+      </SectionCard>
 
-      <div className="card">
-        <div className="row" style={{ gap: 8, flexWrap: "wrap",
-          alignItems: "center" }}>
-          <input placeholder="Поиск…" value={q}
-            onChange={e => setQ(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && setQApplied(q)}
-            style={{ width: 200 }} />
-          <button className="btn secondary" style={{ fontSize: 12 }}
-            onClick={() => setQApplied(q)}>Найти</button>
-          <select value={difficulty}
-            onChange={e => setDifficulty(e.target.value)}>
-            <option value="">все сложности</option>
-            {DIFFS.map(d => <option key={d} value={d}>{d}</option>)}
-          </select>
-          <select value={category}
-            onChange={e => setCategory(e.target.value)}>
-            <option value="">все категории</option>
-            {categories.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <label className="muted"><input type="checkbox"
-            checked={showDisabled}
-            onChange={e => setShowDisabled(e.target.checked)} />
-            показать отключённые</label>
-          <span className="muted">{total} записей</span>
-          <div style={{ flex: 1 }} />
-          <button className="btn secondary" style={{ fontSize: 12 }}
-            onClick={doExport}>Экспорт JSON</button>
-          <button className="btn" style={{ fontSize: 12 }}
-            onClick={() => setEditing({ isNew: true,
-              enabled: true, difficulty: "easy", category: "" })}>
-            + Запись</button>
+      <SectionCard title="Каталог" actions={
+        <div className="cc-row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <button className="btn secondary" onClick={doExport}>Экспорт JSON</button>
+          <button className="btn" onClick={() => setEditing({
+            isNew: true, enabled: true, difficulty: "easy", category: "",
+          })}>+ Запись</button>
+        </div>}>
+        <div className="cc-explorer-filters" style={{ marginBottom: 12 }}>
+          <SearchInput value={q} onChange={setQ} placeholder="Поиск…"
+            onEnter={() => setQApplied(q)} />
+          <Select value={difficulty} onChange={setDifficulty}
+            placeholder="Сложность"
+            options={DIFFS.map(d => ({ value: d, label: d }))} />
+          <Select value={category} onChange={setCategory}
+            placeholder="Категория"
+            options={categories.map(c => ({ value: c, label: c }))} />
+          <label className="cc-muted cc-small">
+            <input type="checkbox" checked={showDisabled}
+              onChange={e => setShowDisabled(e.target.checked)} />
+            {" "}показать отключённые</label>
+          <span className="cc-muted cc-small">{total} записей</span>
         </div>
-        <div className="row" style={{ gap: 8, marginTop: 8 }}>
-          <input ref={fileRef} type="file" accept=".json"
-            style={{ fontSize: 12 }} />
-          <button className="btn secondary" style={{ fontSize: 12 }}
-            onClick={() => doImport(true)}>Проверить импорт</button>
-          <button className="btn secondary" style={{ fontSize: 12 }}
-            onClick={() => { if (confirm("Заменить каталог импортом?")) doImport(false); }}>
-            Импортировать</button>
+        <div className="cc-row" style={{ gap: 8, marginBottom: 8 }}>
+          <input ref={fileRef} type="file" accept=".json" className="cc-input" style={{ width: "auto" }} />
+          <button className="btn secondary" onClick={() => doImport(true)}>Проверить импорт</button>
+          <button className="btn secondary" onClick={() => setConfirmImport(true)}>Импортировать</button>
         </div>
         {importReport && (
-          <pre className="muted" style={{ fontSize: 11, maxHeight: 160,
-            overflow: "auto", whiteSpace: "pre-wrap" }}>
-            {JSON.stringify(importReport, null, 1).slice(0, 4000)}
-          </pre>
+          <details className="cc-details">
+            <summary className="cc-muted cc-small">Отчёт валидации импорта</summary>
+            <pre className="mono cc-pre">
+              {JSON.stringify(importReport, null, 1).slice(0, 4000)}
+            </pre>
+          </details>
         )}
-      </div>
+      </SectionCard>
 
-      <div className="card">
-        <table>
-          <thead><tr>
-            <th>ID</th><th>{game === "word" ? "Слово" : game === "history_kz" ? "Вопрос" : "Ответ"}</th>
-            <th>{game === "krokodil" ? "Подсказка" : game === "history_kz" ? "Ответ" : "—"}</th>
-            <th>Категория</th><th>Сложность</th><th>Статус</th><th></th>
-          </tr></thead>
-          <tbody>
-            {items.map(it => (
-              <tr key={it.id}>
-                <td className="mono" style={{ fontSize: 11 }}>{it.id}</td>
-                <td>{game === "word" ? it.word
-                  : game === "history_kz" ? it.question : it.answer}
-                  {(game === "krokodil" || game === "history_kz") && it.accepted && it.accepted.length > 1 &&
-                    <div className="muted" style={{ fontSize: 11 }}>
-                      алиасы: {it.accepted.slice(1).join(", ")}</div>}</td>
-                <td className="muted" style={{ fontSize: 11,
-                  maxWidth: 320 }}>
-                  {game === "krokodil" ? it.clue?.slice(0, 90)
-                    : game === "history_kz" ? it.answer : ""}</td>
-                <td>{it.category}</td>
-                <td>{it.difficulty}</td>
-                <td>{it.enabled
-                  ? <span className="badge ok">on</span>
-                  : <span className="badge muted">off</span>}</td>
-                <td className="row">
-                  <button className="btn secondary" style={{ fontSize: 11,
-                    padding: "3px 8px" }}
-                    onClick={() => setEditing({ ...it, isNew: false })}>
-                    Изм.</button>
-                  <button className="btn secondary" style={{ fontSize: 11,
-                    padding: "3px 8px" }}
-                    onClick={() => run(() => eventContentApi.toggle(game, it.id),
-                      it.enabled ? "Отключено" : "Включено")}>
-                    {it.enabled ? "Выкл" : "Вкл"}</button>
-                  <button className="btn danger" style={{ fontSize: 11,
-                    padding: "3px 8px" }}
-                    onClick={() => confirm(`Удалить ${it.id}?`) &&
-                      run(() => eventContentApi.remove(game, it.id),
-                        "Удалено")}>
-                    ✕</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn secondary" style={{ fontSize: 12 }}
-            disabled={offset <= 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-            ← Назад</button>
-          <span className="muted">{offset + 1}–{Math.min(offset + PAGE, total)} / {total}</span>
-          <button className="btn secondary" style={{ fontSize: 12 }}
-            disabled={offset + PAGE >= total}
-            onClick={() => setOffset(offset + PAGE)}>
-            Вперёд →</button>
-        </div>
-      </div>
+      <SectionCard padded={false}>
+        <DataTable rows={items} keyOf={it => String(it.id)} dense
+          empty={<EmptyState title="Нет записей"
+            hint="Измените фильтры или добавьте новую запись." />}
+          columns={[
+            { key: "id", label: "ID", render: it => <IdText value={it.id} /> },
+            { key: "main", label: game === "word" ? "Слово"
+                : game === "history_kz" ? "Вопрос" : "Ответ",
+              render: it => <>
+                <div>{game === "word" ? it.word
+                  : game === "history_kz" ? it.question : it.answer}</div>
+                {(game === "krokodil" || game === "history_kz")
+                  && it.accepted && it.accepted.length > 1 && (
+                  <div className="cc-muted cc-small">
+                    алиасы: {it.accepted.slice(1).join(", ")}</div>)}
+              </> },
+            { key: "sub", label: game === "krokodil" ? "Подсказка"
+                : game === "history_kz" ? "Ответ" : "—",
+              render: it => <span className="cc-muted cc-small">
+                {game === "krokodil" ? it.clue?.slice(0, 90)
+                  : game === "history_kz" ? it.answer : ""}</span> },
+            { key: "category", label: "Категория" },
+            { key: "difficulty", label: "Сложность",
+              render: it => <Badge tone="info">{it.difficulty}</Badge> },
+            { key: "enabled", label: "Статус",
+              render: it => it.enabled
+                ? <Badge tone="ok">вкл</Badge>
+                : <Badge tone="muted">выкл</Badge> },
+            { key: "actions", label: "", render: it => (
+              <span className="cc-row" style={{ gap: 4 }} onClick={e => e.stopPropagation()}>
+                <button className="btn secondary sm"
+                  onClick={() => setEditing({ ...it, isNew: false })}>Изм.</button>
+                <button className="btn secondary sm"
+                  onClick={() => run(() => eventContentApi.toggle(game, it.id),
+                    it.enabled ? "Отключено" : "Включено")}>
+                  {it.enabled ? "Выкл" : "Вкл"}</button>
+                <button className="btn secondary sm"
+                  onClick={() => setConfirmDel(it)}>✕</button>
+              </span>) },
+          ]} />
+        <Pagination page={page} pages={pages} total={total}
+          onPage={p => setOffset(p * PAGE)} />
+      </SectionCard>
 
-      {editing && (
-        <div className="card">
-          <h3>{editing.isNew ? "Новая запись" : `Запись: ${editing.id}`}</h3>
-          <div className="grid">
+      <Drawer open={!!editing} onClose={() => setEditing(null)}
+        title={editing?.isNew ? "Новая запись" : `Запись: ${editing?.id}`}>
+        {editing && (
+          <div className="cc-form-grid">
             {game === "word" ? (
-              <label>Слово<br /><input style={{ width: "100%" }}
-                value={editing.word ?? ""}
-                onChange={e => setEditing({ ...editing,
-                  word: e.target.value })} /></label>
+              <label className="cc-field">Слово
+                <input className="cc-input" value={editing.word ?? ""}
+                  onChange={e => setEditing({ ...editing, word: e.target.value })} /></label>
             ) : game === "history_kz" ? (
               <>
-                <label>Вопрос<br /><input style={{ width: "100%" }}
-                  value={editing.question ?? ""}
-                  onChange={e => setEditing({ ...editing,
-                    question: e.target.value })} /></label>
-                <label>Ответ<br /><input style={{ width: "100%" }}
-                  value={editing.answer ?? ""}
-                  onChange={e => setEditing({ ...editing,
-                    answer: e.target.value })} /></label>
-                <label>Алиасы (через запятую)<br />
-                  <input style={{ width: "100%" }}
-                    value={(editing.accepted ?? []).join(", ")}
+                <label className="cc-field">Вопрос
+                  <input className="cc-input" value={editing.question ?? ""}
+                    onChange={e => setEditing({ ...editing, question: e.target.value })} /></label>
+                <label className="cc-field">Ответ
+                  <input className="cc-input" value={editing.answer ?? ""}
+                    onChange={e => setEditing({ ...editing, answer: e.target.value })} /></label>
+                <label className="cc-field">Алиасы (через запятую)
+                  <input className="cc-input" value={(editing.accepted ?? []).join(", ")}
                     onChange={e => setEditing({ ...editing,
-                      accepted: e.target.value.split(",")
-                        .map(s => s.trim()).filter(Boolean) })} /></label>
-                <label>Объяснение (после ответа, необязательно)<br />
-                  <input style={{ width: "100%" }}
-                    value={editing.explanation ?? ""}
+                      accepted: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} /></label>
+                <label className="cc-field">Объяснение (после ответа, необязательно)
+                  <input className="cc-input" value={editing.explanation ?? ""}
+                    onChange={e => setEditing({ ...editing, explanation: e.target.value })} /></label>
+                <label className="cc-field">Источники (через запятую)
+                  <input className="cc-input" value={(editing.source_refs ?? []).join(", ")}
                     onChange={e => setEditing({ ...editing,
-                      explanation: e.target.value })} /></label>
-                <label>Источники (через запятую)<br />
-                  <input style={{ width: "100%" }}
-                    value={(editing.source_refs ?? []).join(", ")}
-                    onChange={e => setEditing({ ...editing,
-                      source_refs: e.target.value.split(",")
-                        .map(s => s.trim()).filter(Boolean) })} /></label>
+                      source_refs: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} /></label>
               </>
             ) : (
               <>
-                <label>Ответ<br /><input style={{ width: "100%" }}
-                  value={editing.answer ?? ""}
-                  onChange={e => setEditing({ ...editing,
-                    answer: e.target.value })} /></label>
-                <label>Подсказка (без ответа!)<br />
-                  <input style={{ width: "100%" }} value={editing.clue ?? ""}
+                <label className="cc-field">Ответ
+                  <input className="cc-input" value={editing.answer ?? ""}
+                    onChange={e => setEditing({ ...editing, answer: e.target.value })} /></label>
+                <label className="cc-field">Подсказка (без ответа!)
+                  <input className="cc-input" value={editing.clue ?? ""}
+                    onChange={e => setEditing({ ...editing, clue: e.target.value })} /></label>
+                <label className="cc-field">Алиасы (через запятую)
+                  <input className="cc-input" value={(editing.accepted ?? []).join(", ")}
                     onChange={e => setEditing({ ...editing,
-                      clue: e.target.value })} /></label>
-                <label>Алиасы (через запятую)<br />
-                  <input style={{ width: "100%" }}
-                    value={(editing.accepted ?? []).join(", ")}
-                    onChange={e => setEditing({ ...editing,
-                      accepted: e.target.value.split(",")
-                        .map(s => s.trim()).filter(Boolean) })} /></label>
+                      accepted: e.target.value.split(",").map(s => s.trim()).filter(Boolean) })} /></label>
               </>
             )}
-            <label>Категория<br /><input style={{ width: "100%" }}
-              value={editing.category ?? ""}
-              onChange={e => setEditing({ ...editing,
-                category: e.target.value })} /></label>
-            <label>Сложность<br /><select value={editing.difficulty}
-              onChange={e => setEditing({ ...editing,
-                difficulty: e.target.value })}>
-              {DIFFS.map(d => <option key={d} value={d}>{d}</option>)}
-            </select></label>
-            <label className="muted"><input type="checkbox"
-              checked={!!editing.enabled}
-              onChange={e => setEditing({ ...editing,
-                enabled: e.target.checked })} /> включена</label>
+            <label className="cc-field">Категория
+              <input className="cc-input" value={editing.category ?? ""}
+                onChange={e => setEditing({ ...editing, category: e.target.value })} /></label>
+            <label className="cc-field">Сложность
+              <select className="cc-input" value={editing.difficulty}
+                onChange={e => setEditing({ ...editing, difficulty: e.target.value })}>
+                {DIFFS.map(d => <option key={d} value={d}>{d}</option>)}
+              </select></label>
+            <label className="cc-field">
+              <input type="checkbox" checked={!!editing.enabled}
+                onChange={e => setEditing({ ...editing, enabled: e.target.checked })} />
+              {" "}включена</label>
           </div>
-          <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn" onClick={save}>Сохранить</button>
-            <button className="btn secondary"
-              onClick={() => setEditing(null)}>Отмена</button>
-          </div>
+        )}
+        <div className="cc-row" style={{ marginTop: 12, gap: 8 }}>
+          <button className="btn" onClick={save}>Сохранить</button>
+          <button className="btn secondary" onClick={() => setEditing(null)}>Отмена</button>
         </div>
-      )}
+      </Drawer>
+
+      {confirmDel && (
+        <ConfirmDialog open title={`Удалить запись ${confirmDel.id}?`}
+          danger confirmLabel="Удалить"
+          onConfirm={() => {
+            const it = confirmDel; setConfirmDel(null);
+            run(() => eventContentApi.remove(game, it.id), "Удалено");
+          }}
+          onClose={() => setConfirmDel(null)} />)}
+      {confirmImport && (
+        <ConfirmDialog open title="Заменить каталог импортом?"
+          message="Все текущие записи будут заменены содержимым файла."
+          confirmLabel="Импортировать"
+          onConfirm={() => { setConfirmImport(false); doImport(false); }}
+          onClose={() => setConfirmImport(false)} />)}
+      <Toast message={toast} onDone={() => setToast(null)} />
     </>
   );
 }

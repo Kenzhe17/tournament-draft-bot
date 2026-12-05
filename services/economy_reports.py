@@ -351,32 +351,51 @@ _EXPLORER_FILTERS = {
 
 
 def _explorer_where(guild_id: int, f: dict) -> tuple[str, list]:
-    where = ["guild_id=$1"]
+    # Columns are table-qualified: explorer queries LEFT JOIN
+    # player_stats for display names, which shares user_id/guild_id.
+    where = ["economy_ledger.guild_id=$1"]
     args: list = [guild_id]
     for key, col in _EXPLORER_FILTERS.items():
         v = f.get(key)
         if v not in (None, ""):
             args.append(v)
-            where.append(f"{col}=${len(args)}")
+            where.append(f"economy_ledger.{col}=${len(args)}")
     for key, col in (("operation_id", "operation_id"),
                      ("tx_id", "tx_id"), ("entity_id", "entity_id")):
         v = f.get(key)
         if v not in (None, ""):
             args.append(str(v))
-            where.append(f"{col}=${len(args)}")
+            where.append(f"economy_ledger.{col}=${len(args)}")
     if f.get("from"):
         args.append(f["from"])
-        where.append(f"created_at >= ${len(args)}")
+        where.append(f"economy_ledger.created_at >= ${len(args)}")
     if f.get("to"):
         args.append(f["to"])
-        where.append(f"created_at <= ${len(args)}")
+        where.append(f"economy_ledger.created_at <= ${len(args)}")
     if f.get("amount_min") is not None:
         args.append(int(f["amount_min"]))
-        where.append(f"amount >= ${len(args)}")
+        where.append(f"economy_ledger.amount >= ${len(args)}")
     if f.get("amount_max") is not None:
         args.append(int(f["amount_max"]))
-        where.append(f"amount <= ${len(args)}")
+        where.append(f"economy_ledger.amount <= ${len(args)}")
     return " AND ".join(where), args
+
+
+async def _names_join(conn) -> tuple[str, str]:
+    """Optional LEFT JOIN to player_stats for display names.
+
+    player_stats is a core table but may be absent in minimal test
+    schemas — degrade to NULL names rather than failing the report.
+    """
+    exists = await conn.fetchval(
+        "SELECT to_regclass('player_stats') IS NOT NULL")
+    if not exists:
+        return "", ", NULL AS display_name"
+    return (
+        (" LEFT JOIN player_stats ps"
+         " ON ps.guild_id = economy_ledger.guild_id"
+         " AND ps.user_id = economy_ledger.user_id"),
+        ", ps.name AS display_name")
 
 
 async def explorer(
@@ -390,18 +409,25 @@ async def explorer(
     f = dict(filters or {})
     limit = max(1, min(int(limit), 200))
     where, args = _explorer_where(guild_id, f)
+    join, name_col = await _names_join(conn)
     if cursor is not None:
         args.append(int(cursor))
-        where += f" AND entry_id < ${len(args)}"
+        where += f" AND economy_ledger.entry_id < ${len(args)}"
     args.append(limit + 1)
     rows = await conn.fetch(
         f"""
-        SELECT entry_id, operation_id, tx_id, user_id, account,
-               amount, balance_before, balance_after, op_type, source,
-               entity_id, actor_id, reason, metadata, created_at
-        FROM economy_ledger
-        WHERE {where} AND guild_id NOT IN ({_excl_sql()})
-        ORDER BY entry_id DESC LIMIT ${len(args)}
+        SELECT economy_ledger.entry_id, economy_ledger.operation_id,
+               economy_ledger.tx_id, economy_ledger.user_id,
+               economy_ledger.account,
+               economy_ledger.amount, economy_ledger.balance_before,
+               economy_ledger.balance_after, economy_ledger.op_type,
+               economy_ledger.source,
+               economy_ledger.entity_id, economy_ledger.actor_id,
+               economy_ledger.reason, economy_ledger.metadata,
+               economy_ledger.created_at{name_col}
+        FROM economy_ledger{join}
+        WHERE {where} AND economy_ledger.guild_id NOT IN ({_excl_sql()})
+        ORDER BY economy_ledger.entry_id DESC LIMIT ${len(args)}
         """,
         *args)
     items = [_row(r) for r in rows[:limit]]
@@ -418,27 +444,35 @@ async def explorer_csv(conn, *, guild_id: int,
     f = dict(filters or {})
     f.pop("limit", None)
     where, args = _explorer_where(guild_id, f)
+    join, name_col = await _names_join(conn)
     args.append(max_rows)
     rows = await conn.fetch(
         f"""
-        SELECT entry_id, operation_id, tx_id, user_id, account,
-               amount, balance_before, balance_after, op_type, source,
-               entity_id, actor_id, reason, created_at
-        FROM economy_ledger
-        WHERE {where} AND guild_id NOT IN ({_excl_sql()})
-        ORDER BY entry_id DESC LIMIT ${len(args)}
+        SELECT economy_ledger.entry_id, economy_ledger.operation_id,
+               economy_ledger.tx_id, economy_ledger.user_id,
+               economy_ledger.account,
+               economy_ledger.amount, economy_ledger.balance_before,
+               economy_ledger.balance_after, economy_ledger.op_type,
+               economy_ledger.source,
+               economy_ledger.entity_id, economy_ledger.actor_id,
+               economy_ledger.reason, economy_ledger.created_at{name_col}
+        FROM economy_ledger{join}
+        WHERE {where} AND economy_ledger.guild_id NOT IN ({_excl_sql()})
+        ORDER BY economy_ledger.entry_id DESC LIMIT ${len(args)}
         """,
         *args)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["entry_id", "operation_id", "tx_id", "user_id",
-                "account", "amount", "balance_before", "balance_after",
+                "display_name", "account", "amount", "balance_before",
+                "balance_after",
                 "op_type", "source", "entity_id", "actor_id", "reason",
                 "created_at"])
     for r in rows:
         w.writerow([_csv_safe(r["entry_id"]),
                     _csv_safe(r["operation_id"]), _csv_safe(r["tx_id"]),
-                    _csv_safe(r["user_id"]), _csv_safe(r["account"]),
+                    _csv_safe(r["user_id"]), _csv_safe(r["display_name"]),
+                    _csv_safe(r["account"]),
                     _csv_safe(r["amount"]),
                     _csv_safe(r["balance_before"]),
                     _csv_safe(r["balance_after"]),
@@ -599,6 +633,14 @@ async def player_finance(conn, *, guild_id: int, user_id: int) -> dict:
             """,
             guild_id, user_id)
 
+        pname = None
+        if await tx.fetchval(
+                "SELECT to_regclass('player_stats') IS NOT NULL"):
+            pname = await tx.fetchval(
+                "SELECT name FROM player_stats"
+                " WHERE guild_id=$1 AND user_id=$2",
+                guild_id, user_id)
+
         recon_wallet = await _account_recon(
             tx, guild_id=guild_id, user_id=user_id,
             account="wallet", table="user_balance", bal_col="balance")
@@ -663,6 +705,7 @@ async def player_finance(conn, *, guild_id: int, user_id: int) -> dict:
         "guild_id": guild_id,
         "user_id": user_id,
         "player_found": player_found,
+        "player_name": pname,
         "balances": {
             "wallet": int(wallet["balance"]) if wallet else 0,
             "bank": int(bank["bank_balance"]) if bank else 0,
@@ -739,23 +782,37 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
 
         # Wealth concentration — wallet+bank AGGREGATED per unique
         # player, not per account.
+        # Aggregate first, then resolve display names — a correlated
+        # subquery inside the grouped SELECT would reference non-grouped
+        # columns (w.guild_id/b.guild_id) and fail.
+        has_names = await tx.fetchval(
+            "SELECT to_regclass('player_stats') IS NOT NULL")
+        name_join = (" LEFT JOIN player_stats ps"
+                     " ON ps.guild_id = $1 AND ps.user_id = t.user_id"
+                     if has_names else "")
+        name_col = "ps.name" if has_names else "NULL AS name"
         players = await tx.fetch(
             f"""
-            SELECT COALESCE(w.user_id, b.user_id) AS user_id,
-                   COALESCE(SUM(w.balance),0)
-                 + COALESCE(SUM(b.bank_balance),0) AS total
-            FROM user_balance w
-            FULL OUTER JOIN user_bank b
-              ON b.guild_id = w.guild_id AND b.user_id = w.user_id
-            WHERE COALESCE(w.guild_id, b.guild_id) = $1
-              AND COALESCE(w.guild_id, b.guild_id)
-                  NOT IN ({_excl_sql()})
-            GROUP BY COALESCE(w.user_id, b.user_id)
-            ORDER BY total DESC LIMIT 50
+            SELECT t.user_id, t.total, {name_col}
+            FROM (
+                SELECT COALESCE(w.user_id, b.user_id) AS user_id,
+                       COALESCE(SUM(w.balance),0)
+                     + COALESCE(SUM(b.bank_balance),0) AS total
+                FROM user_balance w
+                FULL OUTER JOIN user_bank b
+                  ON b.guild_id = w.guild_id AND b.user_id = w.user_id
+                WHERE COALESCE(w.guild_id, b.guild_id) = $1
+                  AND COALESCE(w.guild_id, b.guild_id)
+                      NOT IN ({_excl_sql()})
+                GROUP BY COALESCE(w.user_id, b.user_id)
+                ORDER BY total DESC LIMIT 50
+            ) t{name_join}
+            ORDER BY t.total DESC
             """,
             guild_id)
         total = bal["circulating"] or 1
         ranked = [{"user_id": int(r["user_id"]),
+                   "name": r["name"],
                    "total": int(r["total"])} for r in players]
         concentration = {}
         for n in (1, 5, 10, 20):

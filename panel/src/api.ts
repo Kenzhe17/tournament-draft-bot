@@ -42,13 +42,23 @@ const del = <T>(p: string) => req<T>(p, { method: "DELETE" });
 // ---------- types ----------
 export interface Me {
   id: string; username: string; avatar: string | null;
-  guild_id: number | null; role: string; permissions: string[];
+  guild_id: string | null; role: string; permissions: string[];
 }
-export interface Health { service: string; status: string; database: string }
+export interface Health {
+  service: string; status: string; database: string;
+  config?: string;
+}
+export interface ServiceStatus {
+  service: string; version_info?: Record<string, unknown>;
+  extra?: Record<string, unknown>; last_seen?: string | null;
+  stale: boolean;
+}
 export interface Dashboard {
-  services: { name: string; status: string; extra?: Record<string, unknown> }[];
-  counts?: Record<string, number>;
-  [k: string]: unknown;
+  database: string;
+  services: ServiceStatus[];
+  bot: { online: boolean; last_seen?: string | null;
+         version_info?: Record<string, unknown> };
+  counts: Record<string, number>;
 }
 export interface SettingDef {
   key: string; type: string; module: string; description: string;
@@ -65,7 +75,7 @@ export interface SettingDetail extends SettingDef {
   updated_at: string | null; updated_by: number | null;
 }
 export interface AuditRow {
-  id: number; guild_id: number; actor_id: number; action: string;
+  id: number; guild_id: string; actor_id: string; action: string;
   object_type: string | null; object_id: string | null;
   old_value: unknown; new_value: unknown; result: string;
   created_at: string;
@@ -81,8 +91,15 @@ export interface Minigame {
   category: string; difficulty: string; min_bet: number; max_bet: number;
   multiplier: number; is_pvp: boolean; is_pve: boolean; is_active: boolean;
 }
+export interface PlayerDetail {
+  player: Record<string, unknown> & { user_id?: string; name?: string };
+  elo_history: {
+    match_id: string; played_at: string; elo_change: number | null;
+    result: string | null; opponent_elo: number | null;
+  }[];
+}
 export interface PlayerRow {
-  user_id: number; name: string; elo: number | null; wins: number | null;
+  user_id: string; name: string; elo: number | null; wins: number | null;
   finals: number | null; games: number | null; level: number | null;
   xp: number | null; total_earnings: number | null; reputation: number | null;
 }
@@ -133,7 +150,7 @@ export const api = {
       `/api/players/search?q=${encodeURIComponent(q)}`),
   playersLeaderboard: () =>
     get<{ items: PlayerRow[]; count: number }>("/api/players/leaderboard?limit=50"),
-  playerDetail: (id: number) => get<Record<string, unknown>>(`/api/players/${id}`),
+  playerDetail: (id: string | number) => get<PlayerDetail>(`/api/players/${id}`),
 
   actions: (action: string, parameters: Record<string, unknown> = {}, idempotency_key?: string) =>
     post<{ deduplicated: boolean; action: Record<string, unknown> }>("/api/actions", {
@@ -205,15 +222,15 @@ export interface BotSnapshot {
   guilds?: Record<string, GuildResources>;
 }
 export interface TournamentSnap {
-  id: string; channel_id: number; size: string; phase: string;
-  registration: string; formation_mode: string; organizer_id: number;
+  id: string; channel_id: string; size: string; phase: string;
+  registration: string; formation_mode: string; organizer_id: string;
   is_test: boolean; created_at: string;
   players: Record<string, number>;
 }
 export interface MMQueueSnap {
-  channel_id: number; format: string; state: string; players: number;
+  channel_id: string; format: string; state: string; players: number;
   player_names: string[]; required: number | null; timer_started: boolean;
-  tournament_channel_id: number; match_num: number;
+  tournament_channel_id: string; match_num: number;
 }
 export interface GuildResources {
   name: string;
@@ -221,29 +238,29 @@ export interface GuildResources {
   roles: { id: string; name: string }[];
 }
 export interface VacRow {
-  user_id: number; guild_id: number; reason?: string;
+  user_id: string; guild_id: string; reason?: string;
   expires_at?: string; issued_at?: string; level?: number;
-  revoked_at?: string; revoked_by?: number; duration?: string;
+  revoked_at?: string; revoked_by?: string; duration?: string;
   [k: string]: unknown;
 }
 export interface EconomyPlayer {
-  user_id: number; guild_id: number; balance: number | null;
+  user_id: string; guild_id: string; balance: number | null;
   recent_grants: { match_id: string; amount: number; granted_at: string }[];
 }
 export interface GrantRow {
-  match_id: string; user_id: number; amount: number; granted_at: string;
+  match_id: string; user_id: string; amount: number; granted_at: string;
 }
 export interface TemplateRow {
-  guild_id: number; key: string; payload: Record<string, unknown>;
-  version: number; updated_by: number; updated_at: string;
+  guild_id: string; key: string; payload: Record<string, unknown>;
+  version: number; updated_by: string; updated_at: string;
 }
 
 export const adminApi = {
   snapshot: () => get<BotSnapshot>("/api/admin/snapshot"),
-  economyPlayer: (uid: number) => get<EconomyPlayer>(`/api/admin/economy/player/${uid}`),
+  economyPlayer: (uid: string | number) => get<EconomyPlayer>(`/api/admin/economy/player/${uid}`),
   economyGrants: () => get<{ items: GrantRow[] }>("/api/admin/economy/grants?limit=100"),
   vacActive: () => get<{ items: VacRow[] }>("/api/admin/moderation/vac/active"),
-  vacHistory: (uid?: number) =>
+  vacHistory: (uid?: string | number) =>
     get<{ items: VacRow[] }>(`/api/admin/moderation/vac/history${uid ? `?user_id=${uid}` : ""}`),
   templates: () => get<{ items: TemplateRow[] }>("/api/admin/templates"),
   template: (key: string) => get<TemplateRow>(`/api/admin/templates/${encodeURIComponent(key)}`),
@@ -276,6 +293,7 @@ export interface EconEntry {
   balance_before: number; balance_after: number; op_type: string;
   source: string; entity_id: string | null; actor_id: string | null;
   reason: string; created_at: string;
+  display_name?: string | null;
 }
 export interface EconAlert {
   fingerprint: string; rule_id: string; kind: string;

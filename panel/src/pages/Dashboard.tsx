@@ -1,65 +1,98 @@
 import { useEffect, useState } from "react";
 import { api, type Dashboard as Dash, type Health } from "../api";
+import {
+  Badge, EmptyState, ErrorState, LoadingState, PageHeader,
+  SectionCard, StatCard,
+} from "../components/ui";
+import { t } from "../i18n/ru";
+
+const COUNT_LABELS: Record<string, string> = {
+  players: "Игроки (player_stats)",
+  balances: "Балансы (user_balance)",
+  mm_queues: "Открытые очереди MM",
+  pending_actions: "Действия в очереди",
+  audit_events: "События аудита",
+};
+
+const ts = (v?: string | null) => v ? String(v).slice(0, 19).replace("T", " ") : "—";
 
 export default function Dashboard() {
   const [dash, setDash] = useState<Dash | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [err, setErr] = useState("");
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    api.dashboard().then(setDash).catch(e => setErr(String(e)));
-    api.health().then(setHealth).catch(() => setHealth(null));
-    const t = setInterval(() => {
-      api.dashboard().then(setDash).catch(() => {});
-      api.health().then(setHealth).catch(() => {});
-    }, 15000);
-    return () => clearInterval(t);
-  }, []);
+    let alive = true;
+    const load = () => {
+      api.dashboard().then(d => alive && setDash(d)).catch(e => alive && setErr(String(e)));
+      api.health().then(h => alive && setHealth(h)).catch(() => alive && setHealth(null));
+    };
+    load();
+    const id = setInterval(load, 30_000); // bounded refresh
+    return () => { alive = false; clearInterval(id); };
+  }, [tick]);
 
-  if (err) return <div className="error-box">{err}</div>;
-  if (!dash) return <div className="muted">Загрузка…</div>;
+  if (err && !dash) return <ErrorState message={err} onRetry={() => { setErr(""); setTick(t => t + 1); }} />;
+  if (!dash) return <LoadingState />;
 
-  const services = (dash.services || []) as { name: string; status: string; extra?: Record<string, unknown> }[];
-  const counts = (dash.counts || {}) as Record<string, number>;
+  const counts = Object.entries(dash.counts ?? {});
 
   return (
     <>
-      <h2>Dashboard</h2>
-      <div className="grid">
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Сервис панели</h3>
-          <p>API: <span className={`badge ${health?.status === "ok" ? "ok" : "err"}`}>
-            {health?.status ?? "…"}</span></p>
-          <p className="muted">БД: {health?.database ?? "…"}</p>
-        </div>
-        {services.map(s => (
-          <div className="card" key={s.name}>
-            <h3 style={{ marginTop: 0 }}>{s.name}</h3>
-            <span className={`badge ${s.status === "up" || s.status === "ok" ? "ok" : s.status === "degraded" ? "warn" : "err"}`}>
-              {s.status}
-            </span>
-            {s.extra && Object.keys(s.extra).length > 0 && (
-              <pre className="mono muted" style={{ fontSize: 11, marginTop: 8, whiteSpace: "pre-wrap" }}>
-                {JSON.stringify(s.extra, null, 1)}
-              </pre>
-            )}
-          </div>
-        ))}
+      <PageHeader title={t("nav.dashboard")}
+        subtitle="Состояние сервисов и данных панели" />
+
+      <div className="cc-stats">
+        <StatCard label="Discord-бот"
+          value={dash.bot?.online ? "online" : "offline"}
+          tone={dash.bot?.online ? "ok" : "err"}
+          hint={dash.bot?.last_seen ? `heartbeat ${ts(dash.bot.last_seen)}` : undefined} />
+        <StatCard label="API панели"
+          value={health?.status ?? t("common.unavailable")}
+          tone={health?.status === "ok" ? "ok" : health ? "warn" : undefined} />
+        <StatCard label="База данных"
+          value={dash.database ?? health?.database ?? t("common.unavailable")}
+          tone={dash.database === "up" ? "ok" : "err"} />
+        <StatCard label="Сервисов в статусе"
+          value={dash.services?.length ?? t("common.unavailable")} />
       </div>
-      {Object.keys(counts).length > 0 && (
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Данные PostgreSQL</h3>
-          <table><tbody>
-            {Object.entries(counts).map(([k, v]) => (
-              <tr key={k}><td>{k}</td><td className="mono">{v}</td></tr>
+
+      <SectionCard title="Сервисы"
+        subtitle="Heartbeat из admin_service_status">
+        {!dash.services?.length ? <EmptyState title="Нет данных о сервисах"
+          hint="Бот ещё не публиковал статус." /> : (
+          <div className="cc-table-wrap">
+            <table className="cc-table cc-table-dense">
+              <thead><tr><th>Сервис</th><th>Статус</th><th>Heartbeat</th><th>Версия</th></tr></thead>
+              <tbody>
+                {dash.services.map(s => (
+                  <tr key={s.service}>
+                    <td className="mono cc-small">{s.service}</td>
+                    <td>{s.stale
+                      ? <Badge tone="warn">stale</Badge>
+                      : <Badge tone="ok">fresh</Badge>}</td>
+                    <td className="cc-muted cc-small">{ts(s.last_seen)}</td>
+                    <td className="cc-muted cc-small">
+                      {s.version_info && Object.keys(s.version_info).length
+                        ? JSON.stringify(s.version_info) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
+
+      {counts.length > 0 && (
+        <SectionCard title="Данные PostgreSQL">
+          <div className="cc-stats">
+            {counts.map(([k, v]) => (
+              <StatCard key={k} label={COUNT_LABELS[k] ?? k} value={v} />
             ))}
-          </tbody></table>
-        </div>
+          </div>
+        </SectionCard>
       )}
-      <p className="muted" style={{ fontSize: 12 }}>
-        Статус бота обновляется через heartbeat (admin_service_status).
-        Активные турниры и очереди MM живут в Discord-командах.
-      </p>
     </>
   );
 }

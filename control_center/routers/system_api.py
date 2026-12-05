@@ -74,7 +74,7 @@ async def me(user: PanelUser = Depends(current_user)) -> dict[str, Any]:
         "id": str(user.id),
         "username": user.username,
         "avatar": user.avatar,
-        "guild_id": user.guild_id,
+        "guild_id": str(user.guild_id) if user.guild_id else None,
         "role": user.role,
         "permissions": sorted(user.permissions),
     }
