@@ -292,3 +292,116 @@ def test_release_persist_failure_resyncs_durable(
     ok = store.release_card_repair(1, 2, tok)
     assert ok is True
     assert store.get_card_repair(1, 2) is None
+
+
+# ------------------------------------------------------------------
+# SESSION 20A P0.1: durable claim MUST precede send
+# ------------------------------------------------------------------
+
+def _make_store2(tmp_path, monkeypatch, mode="single"):
+    return _make_store(tmp_path, monkeypatch, mode=mode)
+
+
+@pytest.mark.parametrize("mode", ["single", "sharded"])
+def test_begin_claim_committed_after_lost_response(
+        tmp_path, monkeypatch, mode):
+    """Replace прошёл, ответ потерян, durable reread подтверждает
+    claim → token возвращается (send авторизован)."""
+    store, _ = _make_store2(tmp_path, monkeypatch, mode)
+    real = store._persist_repair_target
+    calls = {"n": 0}
+
+    def flaky(t):
+        calls["n"] += 1
+        real(t)
+        raise OSError("lost response after successful write")
+
+    monkeypatch.setattr(store, "_persist_repair_target", flaky)
+    tok = store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig")
+    assert tok is not None
+    rep = store.get_card_repair(1, 2)
+    assert rep["token"] == tok and rep["state"] == "claimed"
+
+
+def test_begin_claim_write_fails_before_replace(
+        tmp_path, monkeypatch):
+    """Запись упала ДО replace → durable доказанно без claim →
+    память откачена, исключение проброшено, send не авторизован."""
+    store, _ = _make_store(tmp_path, monkeypatch)
+
+    def dead(t):
+        raise OSError("disk full before replace")
+
+    monkeypatch.setattr(store, "_persist_repair_target", dead)
+    with pytest.raises(OSError):
+        store.begin_card_repair(
+            1, 2, expected_message_id=100, payload_sig="sig")
+    assert store.get_card_repair(1, 2) is None
+
+
+@pytest.mark.parametrize("mode", ["single", "sharded"])
+def test_begin_claim_unknown_blocks_send_but_preserves_state(
+        tmp_path, monkeypatch, mode):
+    """Durable reread недоступен → token НЕ возвращается (ноль
+    Discord sends), in-memory uncertain claim сохранён для
+    reconciliation и блокирует дубли."""
+    store, _ = _make_store(tmp_path, monkeypatch, mode)
+
+    def dead(t):
+        raise OSError("write failed")
+
+    monkeypatch.setattr(store, "_persist_repair_target", dead)
+    real_load = store.load
+    monkeypatch.setattr(
+        store, "load",
+        lambda *a, **k: (_ for _ in ()).throw(OSError("reread down")))
+    tok = store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig")
+    assert tok is None  # send НЕ авторизован
+    # Uncertain in-memory claim сохранён — reconcile может
+    # работать по нему, дублирующий claim заблокирован.
+    rep = store.get_card_repair(1, 2)
+    assert rep is not None and rep.get("token")
+    assert store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig2") is None
+
+
+def test_begin_claim_restart_after_ambiguous_persistence(
+        tmp_path, monkeypatch):
+    """Restart после ambiguous persistence: durable —
+    единственный источник истины. Claim, не доехавший до диска,
+    не воскрешается; доехавший — виден как claimed."""
+    import storage.json_store as js_mod
+    from models.tournament import Tournament
+
+    monkeypatch.setattr(js_mod, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(js_mod, "DATA_FILE",
+                        tmp_path / "tournaments.json")
+    store = js_mod.JsonStore()
+    store._tournaments[(1, 2)] = Tournament(
+        guild_id=1, channel_id=2, message_id=100)
+    store.save()
+
+    # Ambiguous: запись прошла, ответ потерян И reread упал —
+    # durable содержит claim.
+    real_persist = store._persist_repair_target
+    real_load = store.load
+
+    def flaky(t):
+        real_persist(t)
+        raise OSError("lost response")
+
+    def no_load(*a, **k):
+        raise OSError("reread down")
+
+    monkeypatch.setattr(store, "_persist_repair_target", flaky)
+    monkeypatch.setattr(store, "load", no_load)
+    assert store.begin_card_repair(
+        1, 2, expected_message_id=100, payload_sig="sig") is None
+    monkeypatch.setattr(store, "load", real_load)
+
+    # «Restart»: новый экземпляр читает durable.
+    store2 = js_mod.JsonStore()
+    rep = store2.get_card_repair(1, 2)
+    assert rep is not None and rep.get("state") == "claimed"

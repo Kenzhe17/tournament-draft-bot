@@ -384,13 +384,15 @@ class UltimatumStore:
         claimed_at: float,
         attempts: int = 1,
         created_at: Optional[float] = None,
+        marker: Optional[str] = None,
     ) -> bool:
         """Зарезервировать repair до send. False — intent занят или
-        binding сменился (CAS)."""
+        binding сменился (CAS). ``marker`` — R1 attempt-маркер,
+        отрендеренный в сообщение (durable identity)."""
         import json as _json
         pool = await get_pool()
         async with pool.acquire() as conn:
-            state = _json.dumps({
+            rep = {
                 "state": "claimed",
                 "token": token,
                 "expected_message_id": int(expected_message_id),
@@ -402,7 +404,10 @@ class UltimatumStore:
                 "updated_at": claimed_at,
                 "payload_sig": payload_sig,
                 "attempts": attempts,
-            })
+            }
+            if marker:
+                rep["marker"] = marker
+            state = _json.dumps(rep)
             row = await conn.fetchrow(
                 """
                 UPDATE ult2_tournaments

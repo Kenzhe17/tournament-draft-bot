@@ -557,7 +557,9 @@ async def test_unknown_intent_not_found_republishes(pg_pool,
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
     # Операторская сверка снимает intent → публикация разрешена.
-    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
+    assert await svc._PUBLISHER.operator_clear_intent(
+        G, CH, expected_nonce="nope", actor="test",
+        reason="manual review", evidence="channel inspected") == "cleared"
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None
     assert ch.send_calls == 1
@@ -662,7 +664,10 @@ async def test_reconcile_copied_nonce_foreign_message(
     await _age_recovery(G)
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
-    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
+    assert await svc._PUBLISHER.operator_clear_intent(
+        G, CH, expected_nonce=nonce, actor="test",
+        reason="manual review", evidence="channel inspected") \
+        == "cleared"
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None and int(msg.id) != 9200
     assert ch.send_calls == 1
@@ -693,7 +698,10 @@ async def test_reconcile_wrong_guild_message_rejected(
     await _age_recovery(G)
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
-    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
+    assert await svc._PUBLISHER.operator_clear_intent(
+        G, CH, expected_nonce=nonce, actor="test",
+        reason="manual review", evidence="channel inspected") \
+        == "cleared"
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None and int(msg.id) != 9300
     assert ch.send_calls == 1
@@ -1050,7 +1058,10 @@ async def test_recovery_gate_blocks_while_publisher_active(
     assert await svc.ensure_hub_card(bot, guild) is None
     assert ch.send_calls == 0
     # Операторская сверка → publish разрешён.
-    assert await svc._PUBLISHER.operator_clear_intent(G, CH)
+    assert await svc._PUBLISHER.operator_clear_intent(
+        G, CH, expected_nonce="slowpub", actor="test",
+        reason="manual review", evidence="channel inspected") \
+        == "cleared"
     msg = await svc.ensure_hub_card(bot, guild)
     assert msg is not None
     assert ch.send_calls == 1

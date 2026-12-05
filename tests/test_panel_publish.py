@@ -297,17 +297,137 @@ async def test_operator_clear_intent_releases_review_slot(bindings):
                  "created_at": time.time() - 100,
                  "updated_at": time.time() - 100},
         expected_version=0)
-    assert await pub.operator_clear_intent(guild.id, ch.id) is True
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="cafebabe00",
+        actor="op1", reason="reviewed", evidence="history checked") \
+        == "cleared"
     assert pp.find_intent(
         await bindings.get(guild.id, "test_kind"), ch.id) is None
     # Published-binding операторский clear не трогает.
     await bindings.upsert(
         guild.id, "test_kind", ch.id, 42,
         payload={"state": "published"}, expected_version=None)
-    assert await pub.operator_clear_intent(guild.id, ch.id) is True
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="cafebabe00") == "absent"
     published, _i = pp.split_items(
         await bindings.get(guild.id, "test_kind"))
     assert published is not None
+
+
+@pytest.mark.asyncio
+async def test_operator_clear_intent_wrong_nonce_denied(bindings):
+    """Чужой/неверный nonce → conflict, intent НЕ снят."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "unknown", "nonce": "realnonce01",
+                 "ts": time.time() - 100},
+        expected_version=0)
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="wrongnonce") == "conflict"
+    assert pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_operator_clear_intent_state_version_fencing(
+        bindings):
+    """Expected state/version, не совпавшие с inspected
+    snapshot → conflict; intent жив."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "unknown", "nonce": "n0nce0001",
+                 "ts": time.time() - 100},
+        expected_version=0)
+    items = await bindings.get(guild.id, "test_kind")
+    version = int(items[0]["version"])
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="n0nce0001",
+        expected_version=version + 99) == "conflict"
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="n0nce0001",
+        expected_state="pending") == "conflict"
+    # Корректная связка version+state → cleared.
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="n0nce0001",
+        expected_version=version, expected_state="unknown") \
+        == "cleared"
+
+
+@pytest.mark.asyncio
+async def test_operator_clear_intent_new_intent_after_inspection(
+        bindings):
+    """Новый intent установлен между инспекцией и clear →
+    nonce-mismatch → conflict, чужой intent НЕ тронут."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "unknown", "nonce": "oldnonce01",
+                 "ts": time.time() - 100},
+        expected_version=0)
+    # «Инспекция» зафиксировала oldnonce; затем слот перехвачен
+    # другим издателем (remove+upsert без expected_version).
+    await bindings.remove(guild.id, "test_kind", ch.id, 0,
+                          expected_version=None)
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "unknown", "nonce": "newnonce99",
+                 "ts": time.time() - 50},
+        expected_version=None)
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="oldnonce01") == "conflict"
+    intent = pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id)
+    assert intent is not None
+    assert intent["payload"]["nonce"] == "newnonce99"
+
+
+@pytest.mark.asyncio
+async def test_operator_clear_intent_active_publisher_denied(
+        bindings):
+    """Свежий pending intent — возможно живой publisher:
+    clear отклонён (quiescence, никакого timeout-only
+    force-clear)."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "pending", "nonce": "livepub01",
+                 "ts": time.time(), "created_at": time.time()},
+        expected_version=0)
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="livepub01",
+        expected_state="pending") == "denied"
+    assert pp.find_intent(
+        await bindings.get(guild.id, "test_kind"), ch.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_operator_clear_intent_stale_pending_allowed(
+        bindings):
+    """Stale pending (quiescence по intent_ttl) можно снять
+    с exact identity — crash-between-send случай."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()  # intent_ttl=0.01
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 0,
+        payload={"state": "pending", "nonce": "stalepub1",
+                 "ts": time.time() - 60,
+                 "created_at": time.time() - 60},
+        expected_version=0)
+    await asyncio.sleep(0.02)
+    assert await pub.operator_clear_intent(
+        guild.id, ch.id, expected_nonce="stalepub1",
+        expected_state="pending") == "cleared"
 
 
 @pytest.mark.asyncio
@@ -565,3 +685,89 @@ async def _seed_intent_last(bindings, guild):
                   default=0)
     _p, intent = pp.split_items(items)
     return intent, version
+
+
+@pytest.mark.asyncio
+async def test_reconcile_match_plus_parse_failure_is_unknown(
+        bindings, monkeypatch):
+    """Один readable nonce-match + одно нечитаемое сообщение →
+    unknown: unreadable мог быть вторым match, уникальность не
+    доказана."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    ch._history.extend([
+        FakeMessage(801, 42, text="card · deadbeef01",
+                    channel_id=ch.id),
+        FakeMessage(802, 42, text="unreadable",
+                    channel_id=ch.id),
+    ])
+    intent, version = await _seed_intent(bindings, guild, ch)
+    real = pp.message_texts
+
+    async def flaky(m):
+        if m.id == 802:
+            raise RuntimeError("components decode failed")
+        return await real(m)
+
+    monkeypatch.setattr(pp, "message_texts", flaky)
+    status, _ = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=None)
+    assert status == "unknown"
+    # Binding НЕ создан — fail closed.
+    published, _i = pp.split_items(
+        await bindings.get(guild.id, "test_kind"))
+    assert published is None
+
+
+@pytest.mark.asyncio
+async def test_reconcile_orphan_delete_revalidates_binding(
+        bindings, monkeypatch):
+    """Перед удалением presumed orphan published-binding
+    перепроверяется: если он сменился — кандидат НЕ удаляется."""
+    ch = FakeChannel()
+    guild = FakeGuild(channels={ch.id: ch})
+    pub = _publisher()
+    nonce = "deadbeef01"
+    intent, version = await _seed_intent(
+        bindings, guild, ch, nonce=nonce,
+        extra={"ts": time.time() - 100,
+               "created_at": time.time() - 100})
+    # Published binding на сообщение 555 (после intent).
+    await bindings.upsert(
+        guild.id, "test_kind", ch.id, 555,
+        payload={"state": "published"}, expected_version=None)
+    # Найденный nonce-match — другой id (дубль).
+    dup = FakeMessage(900, 42, text=f"card · {nonce}",
+                      channel_id=ch.id)
+    ch._history.append(dup)
+    items = await bindings.get(guild.id, "test_kind")
+    version = max(int(i.get("version") or 0) for i in items)
+    published, _i = pp.split_items(items)
+    assert published is not None
+    # Между snapshot и delete binding «сменился»: подменяем
+    # published message_id через прямую запись в fake store.
+    real_snapshot = pub.snapshot
+    swapped = {"done": False}
+
+    async def snapshot_then_swap(gid):
+        if not swapped["done"]:
+            swapped["done"] = True
+            d = bindings._d(gid)
+            for k in list(d["items"]):
+                if k.endswith(":555"):
+                    d["items"].pop(k)
+            await bindings.upsert(
+                gid, "test_kind", ch.id, 556,
+                payload={"state": "published"},
+                expected_version=None)
+        return await real_snapshot(gid)
+
+    monkeypatch.setattr(pub, "snapshot", snapshot_then_swap)
+    status, _ = await pub.reconcile_intent(
+        guild, intent, FakeBot(), expected_version=version,
+        published=published)
+    # Binding сменился → conflict, дубль НЕ удалён.
+    assert status == "conflict"
+    assert not dup.deleted

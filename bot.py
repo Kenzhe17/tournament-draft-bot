@@ -8,6 +8,7 @@ import logging
 import sys
 import os
 import time
+import uuid
 
 import discord
 from discord.ext import commands
@@ -933,7 +934,8 @@ class TournamentBot(commands.Bot):
                     # authoritative binding и различаем исходы.
                     return await _reconcile_cas_outcome(
                         guild.id, tournament.channel_id, int(known_id))
-                # 2) History-scan по текстовому дампу payload.
+                # 2) History-scan: R1 marker (attempt token)
+                # — первичная identity; payload hash вторичен.
                 status, msg = await mrep.find_replacement_message(
                     channel,
                     after_id=int(rep.get("expected_message_id") or 0),
@@ -941,6 +943,7 @@ class TournamentBot(commands.Bot):
                     bot_user=self.user,
                     exclude_ids={int(tournament.message_id or 0)},
                     guild_id=guild.id,
+                    expected_marker=str(rep.get("token") or ""),
                 )
                 if status == "found" and msg is not None:
                     try:
@@ -1044,6 +1047,12 @@ class TournamentBot(commands.Bot):
                     # "released" — intent снят, продолжаем новый claim.
 
                 # 1) Claim ДО send — один authoritative владелец.
+                # R1: уникальный attempt-token одновременно
+                # durable intent identity и marker, отрендеренный
+                # в само сообщение — reconciliation доказывает
+                # владение по marker'у, hash лишь вторичен.
+                token = uuid.uuid4().hex
+                mrep.append_repair_marker(payload, token)
                 try:
                     token = _tstore.begin_card_repair(
                         guild.id, tournament.channel_id,
@@ -1051,6 +1060,8 @@ class TournamentBot(commands.Bot):
                         or int(tournament.message_id or 0),
                         payload_sig=mrep.dump_hash(
                             mrep.payload_text_dump(payload)),
+                        token=token,
+                        marker=mrep.repair_marker_line(token),
                     )
                 except Exception as exc:
                     logger.warning(
@@ -1058,7 +1069,8 @@ class TournamentBot(commands.Bot):
                         tournament.id, exc)
                     return False
                 if token is None:
-                    # Binding сменился или intent занят — не send.
+                    # Binding сменился, intent занят или durable
+                    # claim не доказан — send НЕ авторизован.
                     return False
 
                 # 2) Discord send.

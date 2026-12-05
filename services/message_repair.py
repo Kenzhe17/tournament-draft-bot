@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from typing import Any, Optional
 
 import discord
@@ -101,6 +102,51 @@ def dump_hash(dump: str) -> str:
     return hashlib.sha1(dump.encode("utf-8")).hexdigest()
 
 
+# ------------------------------------------------------------------
+# R1: durable attempt identity (marker)
+# ------------------------------------------------------------------
+#
+# Каждый repair-attempt получает уникальный token (uuid), который
+# хранится в durable intent И рендерится в само Discord-сообщение
+# как muted-строка ``-# rz3 repair · <token>``. Reconciliation
+# доказывает владение по marker'у (exact match), а payload hash —
+# только вторичное integrity-доказательство: hash-only matching
+# остаётся для legacy intent'ов без marker'а.
+
+MARKER_PREFIX = "rz3 repair · "
+
+
+def repair_marker_line(token: str) -> str:
+    """Muted-строка маркера для встраивания в карточку."""
+    return f"-# {MARKER_PREFIX}{token}"
+
+
+def append_repair_marker(payload: Any, token: str) -> bool:
+    """Добавить marker-строку в карточку (top-level TextDisplay).
+
+    Top-level LayoutView-компонент — ActionRow'ы остаются
+    последними внутри Container, порядок компонентов Discord
+    не нарушается. Одна muted-строка, без redesign карточки.
+    """
+    try:
+        payload.add_item(discord.ui.TextDisplay(
+            content=repair_marker_line(token)))
+        return True
+    except Exception:
+        return False
+
+
+def marker_in_texts(texts: str, token: str) -> bool:
+    """Точный маркер attempt'а: token — hex-идентификатор, не
+    substring (вхождение внутри более длинной hex-строки не
+    засчитывается)."""
+    if not token:
+        return False
+    return re.search(
+        rf"(?<![0-9A-Za-z]){re.escape(token)}(?![0-9A-Za-z])",
+        texts) is not None
+
+
 async def find_replacement_message(
     channel,
     *,
@@ -110,18 +156,30 @@ async def find_replacement_message(
     exclude_ids: Optional[set[int]] = None,
     guild_id: Optional[int] = None,
     scan_limit: int = RECONCILE_SCAN_LIMIT,
+    expected_marker: Optional[str] = None,
 ) -> tuple[str, Optional[discord.Message]]:
     """Найти отправленную нами замену карточки в истории канала.
 
     Возвращает ("found", msg) | ("absent", None) | ("ambiguous", None).
 
     - found: РОВНО ОДНО сообщение бота в канале/guild после after_id,
-      чей текстовый дамп совпадает с ожидаемым payload. Несколько
-      совпадений — ambiguous (неоднозначная идентичность).
-    - absent: скан ЗАВЕРШЁН (выборка не уперлась в лимит) и
-      совпадений нет — send точно не состоялся, retry безопасен.
+      проходящее identity-проверку. Несколько совпадений —
+      ambiguous (неоднозначная идентичность).
+    - absent: скан ЗАВЕРШЁН (выборка не уперлась в лимит), все
+      сообщения идентифицированы и совпадений нет — send точно
+      не состоялся.
     - ambiguous: скан неполный (упёрся в лимит), совпадений
-      несколько, или история недоступна — fail closed.
+      несколько, identity parse failure, marker найден но hash
+      разошёлся, или история недоступна — fail closed.
+
+    R1 identity: при ``expected_marker`` (attempt token из
+    durable intent) совпадение требует И marker, И payload hash —
+    marker доказывает попытку, hash — целостность контента.
+    Marker без hash-match → ambiguous (integrity-конфликт, не
+    auto-adoption). Hash без marker → НЕ совпадение: одинаковый
+    контент без нашего attempt-маркера не усыновляется.
+    Без ``expected_marker`` (legacy intent) — hash-only matching,
+    консервативно как раньше.
 
     Bounded scan никогда не трактуется как доказанное отсутствие.
     """
@@ -129,6 +187,8 @@ async def find_replacement_message(
     exclude.add(after_id)
     bot_id = getattr(bot_user, "id", bot_user)
     matches: list[discord.Message] = []
+    marker_conflicts = 0
+    parse_failed = False
     scanned = 0
     try:
         async for msg in channel.history(
@@ -144,10 +204,28 @@ async def find_replacement_message(
                 continue
             if msg.id in exclude:
                 continue
-            if dump_hash(message_text_dump(msg)) == expected_hash:
+            try:
+                texts = message_text_dump(msg)
+            except Exception:
+                # Идентичность сообщения не проверена — не
+                # «совпадения нет».
+                parse_failed = True
+                continue
+            hash_hit = dump_hash(texts) == expected_hash
+            if expected_marker:
+                if marker_in_texts(texts, expected_marker):
+                    if hash_hit:
+                        matches.append(msg)
+                    else:
+                        # Наш attempt-маркер есть, контент
+                        # разошёлся — integrity-конфликт.
+                        marker_conflicts += 1
+                # hash_hit без marker — чужое/legacy сообщение,
+                # не наш attempt: не считаем.
+            elif hash_hit:
                 matches.append(msg)
-                if len(matches) > 1:
-                    return "ambiguous", None
+            if len(matches) > 1:
+                return "ambiguous", None
     except discord.HTTPException:
         return "ambiguous", None
     except Exception:
@@ -156,6 +234,12 @@ async def find_replacement_message(
         # Скан упёрся в лимит — за окном могли быть ещё сообщения.
         # Неполный скан ≠ доказанное отсутствие И не доказанная
         # уникальность: даже единственный match не принимается.
+        return "ambiguous", None
+    if marker_conflicts:
+        return "ambiguous", None
+    if parse_failed:
+        # Хотя бы одно сообщение не удалось идентифицировать —
+        # отсутствие/уникальность НЕ доказаны.
         return "ambiguous", None
     if len(matches) == 1:
         return "found", matches[0]

@@ -134,3 +134,104 @@ async def test_foreign_author_never_matches():
         ch, after_id=0, expected_hash=_sig(target),
         bot_user=FakeBot(), scan_limit=100)
     assert status == "absent"
+
+
+# ------------------------------------------------------------------
+# SESSION 20A R1: durable attempt marker identity
+# ------------------------------------------------------------------
+
+def test_marker_line_and_exact_match():
+    token = "a1b2c3d4e5f6"
+    line = mrep.repair_marker_line(token)
+    assert line.startswith("-# ") and token in line
+    assert mrep.marker_in_texts(f"card body\n{line}", token)
+    # token внутри более длинной hex-строки — не marker.
+    assert not mrep.marker_in_texts(f"xx{token}yy", token)
+    assert not mrep.marker_in_texts("no marker", token)
+    assert not mrep.marker_in_texts("anything", "")
+
+
+@pytest.mark.asyncio
+async def test_marker_plus_hash_match_is_found():
+    token = "deadbeefcafe"
+    body = "карточка турнира"
+    marker_line = mrep.repair_marker_line(token)
+    msg_text = f"{body}\n{marker_line}"
+    # expected_hash считается по тому же дампу, что и сообщение.
+    sig = mrep.dump_hash(msg_text)
+    msgs = [FakeMsg(101, "noise"), FakeMsg(102, msg_text)]
+    ch = FakeChannel(msgs)
+    status, found = await mrep.find_replacement_message(
+        ch, after_id=50, expected_hash=sig,
+        bot_user=FakeBot(), guild_id=1, expected_marker=token)
+    assert status == "found" and found.id == 102
+
+
+@pytest.mark.asyncio
+async def test_hash_match_without_marker_is_not_adopted():
+    """Одинаковый контент без attempt-маркера — НЕ наш repair:
+    auto-adoption запрещён."""
+    token = "deadbeefcafe"
+    body = "карточка турнира"
+    sig = mrep.dump_hash(body)
+    msgs = [FakeMsg(101, body)]  # hash совпадает, marker нет
+    ch = FakeChannel(msgs)
+    status, _ = await mrep.find_replacement_message(
+        ch, after_id=50, expected_hash=sig,
+        bot_user=FakeBot(), guild_id=1, expected_marker=token)
+    assert status == "absent"
+
+
+@pytest.mark.asyncio
+async def test_marker_without_hash_match_is_ambiguous():
+    """Наш marker есть, но контент разошёлся — integrity-
+    конфликт: ambiguous, не auto-adoption."""
+    token = "deadbeefcafe"
+    sig = mrep.dump_hash("expected body")
+    msgs = [FakeMsg(101, f"edited body\n{mrep.repair_marker_line(token)}")]
+    ch = FakeChannel(msgs)
+    status, _ = await mrep.find_replacement_message(
+        ch, after_id=50, expected_hash=sig,
+        bot_user=FakeBot(), guild_id=1, expected_marker=token)
+    assert status == "ambiguous"
+
+
+@pytest.mark.asyncio
+async def test_legacy_hash_only_still_matches_without_marker():
+    """Legacy intent без marker → hash-only matching (консервативно,
+    как раньше)."""
+    body = "карточка турнира"
+    sig = mrep.dump_hash(body)
+    msgs = [FakeMsg(101, body)]
+    ch = FakeChannel(msgs)
+    status, found = await mrep.find_replacement_message(
+        ch, after_id=50, expected_hash=sig,
+        bot_user=FakeBot(), guild_id=1)
+    assert status == "found" and found.id == 101
+
+
+@pytest.mark.asyncio
+async def test_parse_failure_makes_scan_ambiguous():
+    """Нечитаемое сообщение в скане → ambiguous (fail closed),
+    даже при наличии полного match."""
+    token = "deadbeefcafe"
+    body = "карточка"
+    sig = mrep.dump_hash(f"{body}\n{mrep.repair_marker_line(token)}")
+
+    class BadMsg(FakeMsg):
+        @property
+        def content(self):
+            raise RuntimeError("decode failed")
+
+        @content.setter
+        def content(self, v):
+            pass
+
+    good = FakeMsg(101, f"{body}\n{mrep.repair_marker_line(token)}")
+    bad = BadMsg(102, "x")
+    msgs = [good, bad]
+    ch = FakeChannel(msgs)
+    status, _ = await mrep.find_replacement_message(
+        ch, after_id=50, expected_hash=sig,
+        bot_user=FakeBot(), guild_id=1, expected_marker=token)
+    assert status == "ambiguous"

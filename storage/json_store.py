@@ -1026,8 +1026,20 @@ class JsonStore:
         expected_message_id: int,
         payload_sig: str,
         token: str | None = None,
+        marker: str | None = None,
     ) -> str | None:
-        """Зарезервировать repair до Discord send. None — занято/нельзя."""
+        """Зарезервировать repair до Discord send. None — занято/нельзя.
+
+        Durable-claim обязан быть доказан ДО send:
+        - durable подтверждает claim → возвращаем token (send
+          авторизован);
+        - durable доказанно иной → память откачена, исключение;
+        - durable неизвестен → token НЕ возвращается (send
+          запрещён), при этом in-memory claim сохраняется как
+          uncertain state для reconciliation — он не считается
+          authoritative durable state, но блокирует дублирующие
+          claim'ы до разрешения.
+        """
         import time
         import uuid
 
@@ -1068,18 +1080,30 @@ class JsonStore:
                 "attempts": int((rep or {}).get("attempts", 0)) + 1
                 if isinstance(rep, dict) else 1,
             }
+            if marker:
+                stored.card_repair["marker"] = marker
         try:
             self._persist_repair_target(stored)
         except Exception:
             # §3.5: исключение ≠ доказанный отказ записи. Перечитываем
-            # durable-состояние: если claim уже на диске — принимаем.
+            # durable-состояние: только подтверждённый claim
+            # авторизует Discord send.
             resync = self._repair_persist_resync(
                 (guild_id, channel_id), expect="claim", token=tok)
-            if resync in ("committed", "unknown"):
-                # unknown — durable мог уже содержать claim;
-                # память НЕ откатываем, иначе поздний save()
-                # перезапишет потенциально зафиксированную запись.
+            if resync == "committed":
                 return tok
+            if resync == "unknown":
+                # Durable состояние не доказано: send НЕ
+                # авторизуем. In-memory claim НЕ откатываем —
+                # durable мог уже содержать его; uncertain state
+                # сохраняется для reconciliation и блокирует
+                # дублирующие claim'ы. Поздний save() может
+                # дофиксировать claim — это безопасно: claim
+                # остаётся нашим и reconcile-able.
+                logger.warning(
+                    "card_repair begin persist unknown %s:%s — "
+                    "send не авторизован", guild_id, channel_id)
+                return None
             with self._save_lock:
                 if self._tournaments.get((guild_id, channel_id)) \
                         is stored:
@@ -1135,10 +1159,12 @@ class JsonStore:
     ) -> bool:
         """CAS-подтверждение binding: token + expected_message_id.
 
-        True — binding зафиксирован. False — CAS проигран (кто-то
-        уже перепривязал) — вызывающий НЕ должен трогать чужое
-        сообщение массово. StoreUnavailableError — durable запись
-        не подтверждена, память откачена.
+        True — durable commit подтверждён. False — CAS проигран
+        ЛИБО durable исход неизвестен (память при этом сохраняет
+        мутацию: binding мог зафиксироваться — caller обязан
+        перечитать authoritative state, а не считать False
+        доказательством отката). StoreUnavailableError — durable
+        запись доказанно не состоялась, память откачена.
         """
         self._ensure_writable()
         key = (guild_id, channel_id)
@@ -1165,8 +1191,17 @@ class JsonStore:
             resync = self._repair_persist_resync(
                 key, expect="commit", token=token,
                 new_message_id=int(new_message_id))
-            if resync in ("committed", "unknown"):
+            if resync == "committed":
                 return True
+            if resync == "unknown":
+                # Durable commit НЕ доказан: True было бы ложным
+                # подтверждением. Память НЕ откатываем (binding
+                # мог зафиксироваться) — caller перечитает
+                # authoritative state и сойдётся через re-read.
+                logger.warning(
+                    "card_repair commit persist unknown %s:%s",
+                    guild_id, channel_id)
+                return False
             with self._save_lock:
                 if self._tournaments.get(key) is stored:
                     stored.message_id = prev_mid
@@ -1197,8 +1232,16 @@ class JsonStore:
             # могло уже сохраниться.
             resync = self._repair_persist_resync(
                 key, expect="release", token=token)
-            if resync in ("committed", "unknown"):
+            if resync == "committed":
                 return True
+            if resync == "unknown":
+                # Снятие intent'а не доказано durable — False
+                # (не подтверждённый release); память сохраняет
+                # снятое состояние, durable рассудит reconcile.
+                logger.warning(
+                    "card_repair release persist unknown %s:%s",
+                    guild_id, channel_id)
+                return False
             with self._save_lock:
                 if self._tournaments.get(key) is stored:
                     stored.card_repair = prev

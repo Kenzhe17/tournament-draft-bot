@@ -250,6 +250,7 @@ async def _reconcile_main_repair(bot, channel, t: UltTournament) -> str:
         bot_user=bot.user,
         exclude_ids={int(t.message_id or 0)},
         guild_id=t.guild_id,
+        expected_marker=str(rep.get("token") or ""),
     )
     if status == "found" and msg is not None:
         ok = await ultimatum_store.commit_main_repair(
@@ -332,12 +333,16 @@ async def _repair_main_card_ult(
     expected = int(t.message_id or 0)
     token = uuid.uuid4().hex
     attempts = int((rep or {}).get("attempts", 0)) + 1 if rep else 1
+    # R1: attempt token — durable identity И marker в сообщении.
+    # Маркер встраивается ДО вычисления payload_sig и send.
+    mrep.append_repair_marker(view, token)
     try:
         claimed = await ultimatum_store.begin_main_repair(
             t.id,
             expected_message_id=expected,
             payload_sig=mrep.dump_hash(mrep.payload_text_dump(view)),
             token=token,
+            marker=mrep.repair_marker_line(token),
             claimed_at=time.time(),
             attempts=attempts,
             created_at=(

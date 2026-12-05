@@ -14,6 +14,8 @@ Callbacks проверяют authoritative binding на каждое нажат�
 from __future__ import annotations
 
 import logging
+import secrets
+import time as _time
 
 import discord
 from discord import app_commands
@@ -29,6 +31,11 @@ from views.admin_hub_view import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Quiescence-окно для чужого in-flight relocation: свежий
+# relocation_id чужой операции не перехватывается; протухший —
+# считается брошенным и может быть усыновлён.
+_RELOCATION_STALE_S = 600.0
 
 
 class AdminHubCog(commands.Cog):
@@ -129,7 +136,8 @@ class AdminHubCog(commands.Cog):
         return False
 
     async def _retire_published(self, guild_id: int,
-                                published: dict
+                                published: dict,
+                                relocation_id: str
                                 ) -> tuple[bool, int | None]:
         """CAS-перевести published-запись в state="relocated".
 
@@ -137,8 +145,13 @@ class AdminHubCog(commands.Cog):
         published-запись и вернул 'duplicate' (наше сообщение
         удалилось бы как «дубль»). 'relocated' ≠ 'published' —
         split_items её игнорирует, callbacks уже отклоняются
-        binding-проверкой. Возвращает (ok, new_kind_version)."""
-        import time as _time
+        binding-проверкой.
+
+        ``relocation_id`` — durable идентичность операции
+        переноса: пишется в payload записи и фехтует все
+        последующие restore/cleanup — чужая relocation-запись
+        никогда не откатывается и не удаляется этой операцией.
+        Возвращает (ok, new_kind_version)."""
         from storage.ui_bindings_store import (
             BindingsConflictError, ui_bindings_store)
         pub = self._publisher()
@@ -158,14 +171,42 @@ class AdminHubCog(commands.Cog):
             cur_payload = dict(cur.get("payload") or {})
             cur_state = cur_payload.get("state", "published")
             if cur_state == "relocated":
-                # Crash между retire и publish предыдущей
-                # попытки: запись уже не authoritative —
-                # relocation можно продолжить идемпотентно.
-                return True, version
+                cur_rid = str(cur_payload.get("relocation_id") or "")
+                if cur_rid == relocation_id:
+                    # Crash между retire и publish ТОЙ ЖЕ
+                    # операции: запись уже не authoritative —
+                    # relocation продолжается идемпотентно.
+                    return True, version
+                age = _time.time() - float(
+                    cur_payload.get("relocated_at") or 0)
+                if cur_rid and age < _RELOCATION_STALE_S:
+                    # Чужая in-flight relocation — не
+                    # перехватываем.
+                    return False, version
+                # Брошенная/legacy relocated-запись (без rid или
+                # старше quiescence): усыновляем под своим
+                # relocation_id — запись не authoritative,
+                # владение безопасно передать.
+                payload = {**cur_payload,
+                           "relocation_id": relocation_id,
+                           "relocated_at": _time.time()}
+                try:
+                    new_version = await ui_bindings_store.upsert(
+                        guild_id, admin_hub.PANEL_KIND, p_ch,
+                        p_msg, payload=payload,
+                        expected_version=version)
+                    return True, new_version
+                except BindingsConflictError:
+                    continue
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "admin_hub retire adopt failed: %s", exc)
+                    return False, None
             if cur_state != "published":
                 return False, version  # уже изменена другим
             payload = {**cur_payload, "state": "relocated",
-                       "relocated_at": _time.time()}
+                       "relocated_at": _time.time(),
+                       "relocation_id": relocation_id}
             try:
                 new_version = await ui_bindings_store.upsert(
                     guild_id, admin_hub.PANEL_KIND, p_ch, p_msg,
@@ -179,20 +220,81 @@ class AdminHubCog(commands.Cog):
         return False, None
 
     async def _restore_published(self, guild_id: int,
-                                 published: dict) -> bool:
+                                 published: dict,
+                                 relocation_id: str) -> str:
         """Откат relocate: вернуть записи state="published".
 
-        Best-effort CAS — если запись уже изменена/удалена
-        другим писателем, откат пропускаем (ей владеет кто-то
-        ещё)."""
+        Ownership fencing: запись восстанавливается ТОЛЬКО если
+        она всё ещё state="relocated" И принадлежит ЭТОМУ
+        relocation_id, И в bindings нет другой authoritative
+        published-записи — иначе откат воскресил бы вторую
+        authoritative карточку поверх уже committed binding'а
+        (ambiguous publish / чужой издатель).
+
+        Возвращает: "restored" | "published_exists" | "foreign" |
+        "failed" | "unknown"."""
         from storage.ui_bindings_store import (
             BindingsConflictError, ui_bindings_store)
         pub = self._publisher()
         p_ch = int(published["channel_id"])
         p_msg = int(published["message_id"])
         orig_payload = dict(published.get("payload") or {})
-        orig_payload.pop("state", None)
-        orig_payload.pop("relocated_at", None)
+        for k in ("state", "relocated_at", "relocation_id"):
+            orig_payload.pop(k, None)
+        for _ in range(3):
+            snap = await pub.snapshot(guild_id)
+            if snap is None:
+                return "unknown"
+            items, version = snap
+            cur = next(
+                (it for it in items
+                 if int(it.get("message_id") or 0) == p_msg
+                 and int(it.get("channel_id") or 0) == p_ch), None)
+            if cur is None:
+                return "foreign"  # запись уже снята другим
+            cur_payload = dict(cur.get("payload") or {})
+            # Восстанавливаем ТОЛЬКО если запись всё ещё в
+            # 'relocated' И принадлежит этой операции — никогда
+            # не перезаписываем состояние другого издателя.
+            if cur_payload.get("state") != "relocated":
+                return "foreign"
+            if str(cur_payload.get("relocation_id") or "") \
+                    != relocation_id:
+                return "foreign"
+            # Ни одной другой authoritative published-записи
+            # быть не должно: новая карточка могла committed'нуться
+            # ambiguous-путём — тогда старую НЕ воскрешаем.
+            other_published = any(
+                int(it.get("message_id") or 0) > 0
+                and it is not cur
+                and str((it.get("payload") or {})
+                        .get("state", "published"))
+                == "published"
+                for it in items)
+            if other_published:
+                return "published_exists"
+            try:
+                await ui_bindings_store.upsert(
+                    guild_id, admin_hub.PANEL_KIND, p_ch, p_msg,
+                    payload=orig_payload, expected_version=version)
+                return "restored"
+            except BindingsConflictError:
+                continue
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("admin_hub restore failed: %s", exc)
+                return "failed"
+        return "failed"
+
+    async def _remove_binding_owned(self, guild_id: int,
+                                    channel_id: int,
+                                    message_id: int,
+                                    relocation_id: str) -> bool:
+        """Снять relocated-запись ТОЛЬКО если она принадлежит
+        данному relocation_id — никогда не удаляем записи
+        другой операции."""
+        from storage.ui_bindings_store import (
+            BindingsConflictError, ui_bindings_store)
+        pub = self._publisher()
         for _ in range(3):
             snap = await pub.snapshot(guild_id)
             if snap is None:
@@ -200,35 +302,44 @@ class AdminHubCog(commands.Cog):
             items, version = snap
             cur = next(
                 (it for it in items
-                 if int(it.get("message_id") or 0) == p_msg
-                 and int(it.get("channel_id") or 0) == p_ch), None)
+                 if int(it.get("message_id") or 0) == message_id
+                 and int(it.get("channel_id") or 0) == channel_id),
+                None)
             if cur is None:
-                return False
-            # Восстанавливаем ТОЛЬКО если запись всё ещё в
-            # 'relocated' — никогда не перезаписываем состояние,
-            # изменённое другим издателем.
-            if (cur.get("payload") or {}).get("state") \
-                    != "relocated":
-                return False
+                return True  # уже снята — желаемое состояние
+            cur_payload = dict(cur.get("payload") or {})
+            if cur_payload.get("state") != "relocated" \
+                    or str(cur_payload.get("relocation_id") or "") \
+                    != relocation_id:
+                return False  # чужая/изменённая запись — не трогаем
             try:
-                await ui_bindings_store.upsert(
-                    guild_id, admin_hub.PANEL_KIND, p_ch, p_msg,
-                    payload=orig_payload, expected_version=version)
+                await ui_bindings_store.remove(
+                    guild_id, admin_hub.PANEL_KIND, channel_id,
+                    message_id, expected_version=version)
                 return True
             except BindingsConflictError:
                 continue
             except Exception as exc:  # noqa: BLE001
-                logger.warning("admin_hub restore failed: %s", exc)
+                logger.warning(
+                    "admin_hub owned binding remove: %s", exc)
                 return False
         return False
 
     async def _cleanup_relocated(self, guild: discord.Guild,
-                                 old_binding: dict) -> str:
+                                 old_binding: dict,
+                                 relocation_id: str) -> str:
         """После подтверждённой relocation: удалить старое
-        сообщение и снять его binding. Возвращает суффикс
+        сообщение и снять его binding — только если запись всё
+        ещё принадлежит ЭТОМУ relocation_id. Возвращает суффикс
         для честного отчёта."""
         old_ch_id = int(old_binding["channel_id"])
         old_msg_id = int(old_binding["message_id"])
+        removed = await self._remove_binding_owned(
+            int(guild.id), old_ch_id, old_msg_id, relocation_id)
+        if not removed:
+            return ("ВНИМАНИЕ: запись старой карточки изменена "
+                    "другим издателем — автоматическая очистка "
+                    "отменена, проверьте вручную")
         deleted = False
         ch_state, ch = await self._publisher().resolve_channel(
             guild, old_ch_id)
@@ -241,16 +352,11 @@ class AdminHubCog(commands.Cog):
                 deleted = True  # уже удалено — желаемое состояние
             except Exception as exc:  # noqa: BLE001
                 logger.info("admin_hub old card delete: %s", exc)
-        removed = await self._remove_binding(
-            int(guild.id), old_ch_id, old_msg_id)
-        if deleted and removed:
+        if deleted:
             return "старая карточка удалена"
-        if removed:
-            return ("старая привязка снята; старое сообщение "
-                    "не удалось удалить — оно больше не "
-                    "авторитетно")
-        return ("ВНИМАНИЕ: старая привязка не снята — проверьте "
-                "карточки вручную")
+        return ("старая привязка снята; старое сообщение "
+                "не удалось удалить — оно больше не "
+                "авторитетно")
 
     async def _publish_fresh(self, guild: discord.Guild,
                              channel: discord.TextChannel,
@@ -281,6 +387,10 @@ class AdminHubCog(commands.Cog):
         gid = int(guild.id)
         target_ch = int(channel.id)
         pub = self._publisher()
+        # Durable идентичность relocation-операции: retire /
+        # restore / cleanup фехтуются ей — чужая relocation
+        # никогда не откатывается и не удаляется.
+        relocation_id = secrets.token_hex(8)
 
         for _attempt in range(3):
             snap = await pub.snapshot(gid)
@@ -388,7 +498,7 @@ class AdminHubCog(commands.Cog):
             # НОВУЮ карточку (intent-first); только после 'bound'
             # убираем старую. При сбое — откат в 'published'.
             ok, new_version = await self._retire_published(
-                gid, published)
+                gid, published, relocation_id)
             if not ok:
                 await self._audit_pub(
                     interaction, "admin_hub.relocate_failed",
@@ -399,19 +509,33 @@ class AdminHubCog(commands.Cog):
                 guild, channel, new_version)
             if outcome == "bound":
                 suffix = await self._cleanup_relocated(
-                    guild, published)
+                    guild, published, relocation_id)
                 await self._audit_pub(
                     interaction, "admin_hub.relocate",
                     "ok",
                     object_id=f"{p_msg}->{msg.id}")
                 return (f"панель перемещена в этот канал "
                         f"(#{msg.id}); {suffix}")
-            # Перенос не подтверждён — возвращаем старой записи
-            # authoritative-состояние (best-effort).
-            restored = await self._restore_published(gid, published)
+            # Перенос не подтверждён. Сначала проверяем, не
+            # committed'нулась ли новая карточка ambiguous-путём:
+            # если authoritative published-binding уже есть,
+            # старую НЕ воскрешаем — relocation фактически
+            # завершён, чистим старое.
+            rstatus = await self._restore_published(
+                gid, published, relocation_id)
+            if rstatus == "published_exists":
+                suffix = await self._cleanup_relocated(
+                    guild, published, relocation_id)
+                await self._audit_pub(
+                    interaction, "admin_hub.relocate",
+                    "ambiguous_committed",
+                    object_id=f"{p_msg}?->?")
+                return ("карточка фактически опубликована в "
+                        f"целевом канале ({outcome}); {suffix}")
+            restored = rstatus == "restored"
             await self._audit_pub(
                 interaction, "admin_hub.relocate_failed",
-                f"{outcome}:restored={restored}")
+                f"{outcome}:restore={rstatus}")
             if outcome == "duplicate":
                 return ("обнаружена другая авторитетная "
                         "карточка — повторите позже")

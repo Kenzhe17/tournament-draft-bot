@@ -373,35 +373,98 @@ class PanelPublisher:
             return "unknown", None
         return "absent", None
 
-    async def operator_clear_intent(self, guild_id: int,
-                                    channel_id: int) -> bool:
-        """Авторизованная операторская сверка: снять intent-слот
-        (message_id == 0) независимо от state — включая
-        recovery/unknown, которые reconcile доказанно не может
-        завершить без потери целостности.
+    async def operator_clear_intent(
+            self, guild_id: int, channel_id: int, *,
+            expected_nonce: str,
+            expected_version: int | None = None,
+            expected_state: str | None = None,
+            actor: str = "",
+            reason: str = "",
+            evidence: str = "",
+    ) -> str:
+        """Авторизованная операторская сверка intent-слота.
 
-        Вызывается только из административного контура после
-        ручной проверки канала (есть ли реальная карточка).
-        Published-binding НЕ трогает. True — слот снят."""
+        Fail-closed maintenance-процедура: вызывается только из
+        административного контура (owner/operator) ПОСЛЕ ручной
+        проверки канала. Требует точную идентичность intent'а —
+        ``expected_nonce`` обязателен; ``expected_version`` и
+        ``expected_state`` дополнительно фехтуют операцию против
+        состояния, которое оператор реально инспектировал.
+
+        Запрещено:
+        - clearing активного publisher'а: state="pending" свежее
+          ``intent_ttl`` отклоняется (quiescence: исходный send
+          мог ещё завершиться — timeout-only force-clear
+          недопустим);
+        - retry против ДРУГОГО intent'а: каждый CAS- конфликт
+          приводит к re-read и повторной проверке nonce/state —
+          чужой intent никогда не снимается;
+        - любая мутация published-binding.
+
+        Аудит: actor/reason/evidence/outcome пишутся в лог
+        (structured warning) — вызывающий контур должен также
+        записать свой audit trail.
+
+        Возвращает: "cleared" | "absent" | "conflict" |
+        "denied" | "unknown" | "failed"."""
+        gid = int(guild_id)
+        ch_id = int(channel_id)
+        outcome = "failed"
         for _ in range(CONFIRM_ATTEMPTS):
-            snap = await self.snapshot(guild_id)
+            snap = await self.snapshot(gid)
             if snap is None:
-                return False
+                outcome = "unknown"
+                break
             items, version = snap
-            if find_intent(items, channel_id) is None:
-                return True
+            intent = find_intent(items, ch_id)
+            if intent is None:
+                outcome = "absent"
+                break
+            payload = intent.get("payload") or {}
+            actual_nonce = str(payload.get("nonce") or "")
+            actual_state = str(payload.get("state") or "")
+            # Точная идентичность: nonce обязателен и должен
+            # совпасть; version/state — если оператор их указал.
+            if not expected_nonce or actual_nonce != expected_nonce:
+                outcome = "conflict"
+                break
+            if (expected_version is not None
+                    and int(intent.get("version") or 0)
+                    != int(expected_version)):
+                outcome = "conflict"
+                break
+            if (expected_state is not None
+                    and actual_state != expected_state):
+                outcome = "conflict"
+                break
+            # Quiescence: свежий pending — возможно живой
+            # publisher (send в полёте). Снимать нельзя.
+            if actual_state == "pending":
+                age = time.time() - intent_ts(intent)
+                if age < self.intent_ttl:
+                    outcome = "denied"
+                    break
             try:
                 await ui_bindings_store.remove(
-                    guild_id, self.kind, int(channel_id), 0,
+                    gid, self.kind, ch_id, 0,
                     expected_version=version)
-                return True
+                outcome = "cleared"
+                break
             except BindingsConflictError:
+                # Snapshot устарел — re-read и ПОВТОРНАЯ проверка
+                # идентичности: никогда не retry против чужого
+                # intent'а.
                 continue
             except Exception as exc:
                 logger.warning("%s operator intent clear failed: %s",
                                self.kind, exc)
-                return False
-        return False
+                outcome = "failed"
+                break
+        logger.warning(
+            "panel_publish operator_clear kind=%s guild=%s "
+            "channel=%s actor=%r reason=%r evidence=%r outcome=%s",
+            self.kind, gid, ch_id, actor, reason, evidence, outcome)
+        return outcome
 
     async def _upsert_intent_slot(
             self, gid: int, channel_id: int, payload: dict,
@@ -566,14 +629,38 @@ class PanelPublisher:
                 logger.warning("%s intent reconcile: %d nonce "
                                "matches", self.kind, len(matches))
                 return "ambiguous", None
-            if not matches and parse_failed:
-                # Полный скан, но часть сообщений не удалось
-                # идентифицировать — отсутствие НЕ доказано.
+            if parse_failed:
+                # Полный скан, но хотя бы одно сообщение не
+                # удалось идентифицировать — оно МОГЛО быть
+                # вторым nonce-match: отсутствие И уникальность
+                # не доказаны даже при одном readable match.
                 return "unknown", None
             found = matches[0] if matches else None
 
         if found is not None:
             if published is not None:
+                # Прежде чем удалять presumed orphan —
+                # перепроверяем authoritative binding: пока шёл
+                # скан, published-запись могла смениться (другой
+                # издатель, relocation). Удаляем только если
+                # binding всё ещё тот же и по-прежнему published.
+                snap2 = await self.snapshot(gid)
+                if snap2 is None:
+                    return "unknown", None
+                items2, _v2 = snap2
+                pub2, _i2 = split_items(items2)
+                still_authoritative = (
+                    pub2 is not None
+                    and int(pub2.get("channel_id") or 0) == ch_id
+                    and int(pub2.get("message_id") or 0)
+                    == int(published["message_id"])
+                    and str(((pub2.get("payload") or {})
+                             .get("state")) or "published")
+                    == "published")
+                if not still_authoritative:
+                    # Binding изменился — found может быть
+                    # authoritative новым владельцем: НЕ удаляем.
+                    return "conflict", None
                 # Авторитетная карточка уже привязана: найденное
                 # сообщение — либо она сама, либо доказанный дубль.
                 # Дубль удаляем, intent снимаем в любом случае.
