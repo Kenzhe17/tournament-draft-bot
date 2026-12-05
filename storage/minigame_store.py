@@ -398,14 +398,14 @@ async def _refund_minigame_bet(
         # create() даёт status='reserved' — charge() не нужен:
         # refund() работает по price напрямую. Переводим в charged,
         # чтобы операция не выглядела «не списанной» для audit.
-        await purchase_ops_store.set_status(op_id, "charged")
+        await purchase_ops_store.set_status_verified(op_id, "charged")
     res = await purchase_ops_store.refund(op_id, gid, uid, int(amount))
     rep_pending = int(res.get("rep_pending") or 0)
     pending0 = int(res.get("pending") or 0)
     if pending0 or rep_pending:
         # Фиксируем долг ДО settle: settle читает refund_pending
         # из payload и досчитывает shoprefp:{op_id}:n.
-        await purchase_ops_store.set_status(
+        await purchase_ops_store.set_status_verified(
             op_id, "unknown",
             payload={"refund_pending": pending0,
                      "rep_pending": rep_pending},
@@ -420,7 +420,7 @@ async def _refund_minigame_bet(
     )
     left = pending + rep_pending
     if left:
-        await purchase_ops_store.set_status(
+        await purchase_ops_store.set_status_verified(
             op_id, "unknown",
             payload={"refund_pending": pending,
                      "rep_pending": rep_pending},
@@ -428,7 +428,7 @@ async def _refund_minigame_bet(
     else:
         # Долг погашен — терминальный статус, чтобы recover_pending
         # не крутил операцию как unknown-kind charged.
-        await purchase_ops_store.set_status(
+        await purchase_ops_store.set_status_verified(
             op_id, "refunded",
             payload={"refund_done": True},
         )
