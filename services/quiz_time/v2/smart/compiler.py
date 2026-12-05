@@ -225,11 +225,11 @@ def _smart_flex_body(surface: str) -> str | None:
             pieces.append("[её]")
         else:
             pieces.append(re.escape(ch))
-    # Separator class covers ALL dash punctuation (\p{Pd}: hyphen,
-    # non-breaking, figure/en/em dashes, minus…) — norm/1 folds them
-    # all to '-', so the engine accepts «ROCKET — LUV» and the
-    # pattern must too. Rust regex (Discord) supports \p{Pd}.
-    return r"[\s\p{Pd}]*".join(pieces)
+    # Separator class: \p{Pd} plus U+2212 minus (norm/1 folds it to
+    # '-' but it is category Sm, not Pd). Documented minor over-accept:
+    # Pd chars OUTSIDE norm/1's fold set (e.g. U+301C) also match —
+    # sentence-class answers only; strict bodies use _DASH_EXACT.
+    return r"[\s−\p{Pd}]*".join(pieces)
 
 
 # Char-flex body budget: wrapped pattern must stay <=260 chars;
@@ -256,7 +256,59 @@ def _word_flex_body(surface: str) -> str | None:
             if t]
     if not toks:
         return None
-    return r"[\s\p{Pd}]*".join(toks)
+    # Rebuild each token char-wise so «е»/«ё» keep the [её] class —
+    # (?i) alone does NOT fold ё->е («Унесённые» must match
+    # «унесенные»).
+    fused = []
+    for tok in toks:
+        fused.append("".join(
+            "[её]" if ch in "её" else ch for ch in tok))
+    return r"[\s−\p{Pd}]*".join(fused)
+
+
+def _strict_literal_body(surface: str) -> str | None:
+    """Literal body for strict classes that still tolerates the dash
+    variants norm/1 folds («-», «–», «—», NBSP-dash… -> ``-``).
+
+    - whitespace runs            -> ``\\s+``
+    - standalone dash tokens     -> ``[\\s\\p{Pd}]+`` (covers «a - b»,
+      «a-b», «a–b»; the engine folds all of them identically)
+    - intra-token dashes         -> ``[\\p{Pd}]+`` (dash REQUIRED but
+      whitespace NOT allowed: «е-95» accepts «е–95», rejects «е 95»
+      which the engine also rejects)
+    """
+    dash_set = getattr(N, "_DASHES", "-") + "-"
+    # Exact class of the chars norm/1 folds to '-' — NOT \p{Pd},
+    # which also matches dashes the engine does NOT fold (over-block).
+    dash_cls = "[-" + re.escape(dash_set) + "]"
+    toks = [t for t in surface.split(" ") if t]
+    if not toks:
+        return None
+    dash_re = dash_cls + "+"
+    is_dash = [all(c in dash_set for c in t) for t in toks]
+
+    def _esc_tok(tok: str) -> str:
+        # Leading sign is SIGNIFICANT («-42» != «42»): a leading dash
+        # run becomes a required dash class, never dropped.
+        lead = ""
+        m = re.match(dash_re, tok)
+        if m:
+            lead = dash_cls
+            tok = tok[m.end():]
+        subs = [re.escape(s) for s in re.split(dash_re, tok) if s]
+        # Interior dashes: required dash char, NO whitespace allowed
+        # («е-95» accepts «е–95», rejects «е 95» like the engine).
+        return lead + (dash_cls + "+").join(subs)
+
+    body = ""
+    for i, tok in enumerate(toks):
+        if is_dash[i]:
+            body += r"[\s" + dash_set + r"]+"
+            continue
+        if body and not is_dash[i - 1]:
+            body += r"\s+"
+        body += _esc_tok(tok)
+    return body or None
 
 
 def _alias_coverage_parts(text: str, *, case_sensitive: bool,
@@ -288,10 +340,9 @@ def _alias_coverage_parts(text: str, *, case_sensitive: bool,
     # collapses whitespace, so the engine accepts any whitespace
     # run), interior punctuation escaped verbatim.
     if not case_sensitive and edge == "strict":
-        toks = [re.escape(tok) for tok in surface.split(" ") if tok]
-        if not toks:
+        body = _strict_literal_body(surface)
+        if not body:
             return [], [], edge, ""
-        body = r"\s+".join(toks)
         bodies = [body]
         # dot->comma decimal variant ONLY for unambiguous single-
         # separator numerics («4.2» hides «4,2»; «1,000» must NOT
