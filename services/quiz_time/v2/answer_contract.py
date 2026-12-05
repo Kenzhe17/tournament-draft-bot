@@ -58,9 +58,12 @@ from services.quiz_time.v2.automod import (
 
 CONTRACT_VERSION = "answer-contract/wm-1"
 
-# Punctuation candidates for protection — meaningful only when
-# embedded in an alphanumeric run containing a digit.
-_PROT_PUNCT = ".,:;/\\_+-&#"
+# Punctuation is *meaningful* only between two digits — decimals,
+# versions, times, dates, ranges (``2.0``, ``10:30``, ``1/2``).
+# Letter<->digit hyphens stay soft separators: «50-Cent» ==
+# «50 cent» == «50cent», «Dota-2» == «Dota 2» — matching how users
+# actually write identifiers and how the legacy engine behaved.
+_PROT_PUNCT = frozenset(".,:;/\\_+-&#")
 _DASH_FAMILY = "‐‑‒–—―−-－"
 _PUNCT_CANON = {c: "-" for c in _DASH_FAMILY}
 _PUNCT_CANON.update({"．": ".", "，": ",", "：": ":", "／": "/",
@@ -68,16 +71,11 @@ _PUNCT_CANON.update({"．": ".", "，": ",", "：": ":", "／": "/",
 
 _ALNUM_LAT = "0-9a-z"
 _ALNUM_NATIVE = "0-9a-zа-яёқғұүңіә"
-# Protected span: alnum run joined by single punct chars. The match
-# must contain a digit — letters-only hyphenation («санкт-петербург»)
-# stays soft, only digit-bearing identifiers keep punctuation.
-_PROT_RE_LAT = re.compile(r"[0-9a-z]+(?:[.,:/\\_+\-][0-9a-z]+)+")
-_PROT_RE_NATIVE = re.compile(
-    r"[0-9a-zа-яёқғұүңіә]+(?:[.,:/\\_+\-]"
-    r"[0-9a-zа-яёқғұүңіә]+)+")
 
 _WS_LAT = re.compile(r"[^0-9a-z\x00]+")
 _WS_NATIVE = re.compile(r"[^0-9a-zа-яёқғұүңіә\x00]+")
+_WS_LAT_CH = re.compile(r"[^0-9a-z\x00]")
+_WS_NATIVE_CH = re.compile(r"[^0-9a-zа-яёқғұүңіә\x00]")
 
 # Inverse transliteration: canonical (post-translit) char -> set of
 # raw chars the engine maps to it. Latin/digit chars map to
@@ -99,27 +97,46 @@ for _c, _chars in _INV_SRC.items():
 
 def _protect_spans(s: str, *, native: bool
                    ) -> tuple[str, list[str]]:
-    """Replace digit-bearing punctuated spans with ``\\x00<i>\\x00``
-    index placeholders (digits+NUL survive the alnum strip); returns
-    the rewritten string and the canonical span list."""
-    rx = _PROT_RE_NATIVE if native else _PROT_RE_LAT
+    """Mark punct chars with a digit on BOTH sides, then replace each
+    maximal run of ``alnum | marked-punct`` containing >=1 marked
+    punct with a ``\\x00<i>\\x00`` index placeholder (digits+NUL
+    survive the alnum strip). Returns ``(rewritten, canonical_spans)``.
+    """
+    ws_ch = _WS_NATIVE_CH if native else _WS_LAT_CH
+
+    def _allowed(ch: str) -> bool:
+        return ch != "\x00" and ws_ch.match(ch) is None
+
+    n = len(s)
+    marked = [False] * n
+    for i, ch in enumerate(s):
+        if (ch in _PROT_PUNCT and 0 < i < n - 1
+                and "0" <= s[i - 1] <= "9"
+                and "0" <= s[i + 1] <= "9"):
+            marked[i] = True
     spans: list[str] = []
     out: list[str] = []
     pos = 0
-    for m in rx.finditer(s):
-        span = m.group(0)
-        # Meaningful punctuation = inside digit-bearing identifiers:
-        # >=2 digits keeps «2.0», «10:30», «covid-19», «F-16» rigid
-        # while «dota-2»/«postal-2» (single digit) stay soft separators
-        # — «Dota-2» == «Dota 2» == «dota2» as users expect.
-        if sum(c.isdigit() for c in span) < 2:
+    i = 0
+    while i < n:
+        if not (_allowed(s[i]) or marked[i]):
+            i += 1
             continue
-        canon = "".join(_canon_punct(c) if not c.isalnum() else c
-                        for c in span)
-        out.append(s[pos:m.start()])
-        out.append(f"\x00{len(spans)}\x00")
-        spans.append(canon)
-        pos = m.end()
+        j = i
+        has_mark = False
+        while j < n and (_allowed(s[j]) or marked[j]):
+            has_mark = has_mark or marked[j]
+            j += 1
+        if has_mark:
+            run = s[i:j]
+            canon = "".join(
+                _canon_punct(c) if c in _PROT_PUNCT else c
+                for c in run)
+            out.append(s[pos:i])
+            out.append(f"\x00{len(spans)}\x00")
+            spans.append(canon)
+            pos = j
+        i = j
     out.append(s[pos:])
     return "".join(out), spans
 
