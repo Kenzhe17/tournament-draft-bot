@@ -113,6 +113,12 @@ async def migrate_prepared(
     if verdicts is None:
         verdicts = getattr(report, "verdicts", None)
     manifest = [_jsonable(e) for e in prep.entries]
+    # Durable compositions: seq/av-скомпонованные файлы уже лежат в
+    # prepared/-сторе — сохраняем manifest-записи, чтобы runtime
+    # восстановил composition_groups/compositions при старте сессии
+    # (live E2E caa66049: без этого Q11 отдавал два image вместо MP4).
+    manifest += A.composition_manifest_entries(
+        prep.compositions or {}, prep.composition_groups or {})
     result = await reimport_revision(
         v2, pack_id=pack_id, ir=C.ir_package_to_dict(pkg),
         asset_manifest=manifest,

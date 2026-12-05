@@ -1878,9 +1878,10 @@ def _assign_seq_groups_to_phase(phase: C.Phase) -> C.Phase:
     out: list[C.ContentItem] = []
     run: list[C.ContentItem] = []
     run_no = 0
+    au_no = 0
 
     def flush() -> None:
-        nonlocal run, run_no
+        nonlocal run, run_no, au_no
         if len(run) >= 2:
             run_no += 1
             g = f"__seq{run_no}"
@@ -1888,6 +1889,15 @@ def _assign_seq_groups_to_phase(phase: C.Phase) -> C.Phase:
                 out.append(replace(
                     m, parallel_group=g,
                     extra={**m.extra, "qt2_seq": True}))
+        elif len(run) == 1 and run[0].kind == C.ItemKind.AUDIO:
+            # Одиночное аудио -> ``__auN``: AssetPipeline компонует
+            # его в MP4 с нейтральной обложкой (CV2 unified renderer —
+            # audio никогда не идёт внешним attachment над карточкой).
+            au_no += 1
+            m = run[0]
+            out.append(replace(
+                m, parallel_group=f"__au{au_no}",
+                extra={**m.extra, "qt2_au_cover": True}))
         else:
             out.extend(run)
         run = []

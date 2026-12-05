@@ -259,6 +259,17 @@ class DiscordPhaseRenderer:
             text = str(getattr(request, "text", "") or "")
             if not text.strip():
                 return None
+            # Soft Dark visual identity: announcement/leaderboard/
+            # result — единые embed-карточки продукта (accent GAME
+            # purple); notice остаётся компактным plain-текстом.
+            if kind != "notice":
+                embed = discord.Embed(
+                    description=text[:2000], color=0x8E6FF0)
+                try:
+                    return await channel.send(embed=embed)
+                except Exception:
+                    logger.exception("qt2 styled send failed kind=%s",
+                                     kind)
             return await channel.send(
                 text[:2000], allowed_mentions=discord.AllowedMentions.none())
         if kind in {"phase", "hint"}:
@@ -553,11 +564,15 @@ class QuizTimeV2Host:
         # Media: AssetResolver по stored entries (native attachments;
         # MP4-композиции — best-effort, если PreparedPackage доступен).
         asset_store = A.AssetStore(self._asset_root())
-        asset_resolver = A.AssetResolver(asset_store, assets_map.values())
+        # Durable compositions из asset_manifest ревизии (persisted
+        # prepare-time; policy-versioned — чужая версия игнорируется).
+        comp_groups, comps = A.compositions_from_entries(
+            asset_store, assets_map.values())
+        asset_resolver = A.AssetResolver(
+            asset_store, assets_map.values(),
+            compositions=comps, composition_groups=comp_groups)
         media = _PlanMediaResolver(
-            asset_resolver,
-            getattr(self, "_composition_groups", None),
-            getattr(self, "_compositions", None))
+            asset_resolver, comp_groups, comps)
 
         renderer_inner = R.QuizTimeRenderer()
         engine_box: dict[str, Any] = {}
@@ -648,6 +663,27 @@ class QuizTimeV2Host:
             received_wall=time.time(),
             received_mono=time.monotonic())
         return True
+
+    def shadow_check_answer(self, guild_id: int, user_id: int,
+                            message: Any) -> None:
+        """Diagnostic shadow matcher: on_message доставляет только
+        НЕзаблокированные AutoMod сообщения. Если engine считает
+        контент верным ответом в открытом окне — логируем
+        ``automod_coverage_miss``. Не скорит, не меняет политику."""
+        found = self._engine_of(guild_id)
+        if found is None:
+            return
+        _, engine = found
+        try:
+            created = getattr(message, "created_at", None)
+            rw = (created.timestamp() if created is not None
+                  else time.time())
+            engine.diagnose_unblocked_answer(
+                int(user_id), getattr(message, "content", "") or "",
+                message_id=int(getattr(message, "id", 0) or 0),
+                received_wall=rw)
+        except Exception:
+            logger.exception("qt2 shadow check failed")
 
     def submit_answer(self, guild_id: int, user_id: int, content: str,
                       *, source: str = "message",

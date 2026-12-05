@@ -2516,6 +2516,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     if not isinstance(member, discord.Member):
                         return
                     if not qm_automod.is_admin_or_guild_manager(member):
+                        # Diagnostic shadow matcher: сообщение дошло —
+                        # AutoMod его НЕ заблокировал. Если это верный
+                        # ответ открытого вопроса — coverage miss.
+                        v2.shadow_check_answer(
+                            message.guild.id, member.id, message)
                         return
                     v2.submit_answer(
                         message.guild.id, member.id, message.content,
@@ -2791,6 +2796,59 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 cfg = {}
         return str((cfg or {}).get("engine") or "")
 
+    async def _v2_session_ids(self, states: list[dict]) -> set[str]:
+        """session_id'ы V2-сессий среди automod_state строк.
+
+        V1-контур НЕ управляет V2-правилами: V2 хранит свои runtime'ы в
+        ``_v2_host`` (не в ``self.runtimes``), поэтому без этой проверки
+        watchdog считает живые V2-правила сиротами и удаляет их
+        посреди раунда (P0: правильные ответы оставались видимыми и не
+        засчитывались)."""
+        out: set[str] = set()
+        for st in states:
+            sid = str(st.get("session_id") or "")
+            if not sid or sid in out:
+                continue
+            s = await quiz_time_store.get_session(sid)
+            if s is not None and self._session_engine(s) == "quiz_time_v2":
+                out.add(sid)
+        return out
+
+    def _live_v2_session_ids(self, sessions: list[dict]) -> set[str]:
+        """session_id'ы ЖИВЫХ V2-сессий из quiz_sessions-строк.
+
+        V2 gate держит slowmode=0 + ``slowmode_original`` на время
+        вопроса — V1 watchdog не должен восстанавливать slowmode
+        посреди живого V2-раунда. Мёртвые/завершённые V2-сессии
+        с незакрытым обязательством V1 восстанавливает как общий
+        fallback (recover_session мог не добежать)."""
+        runtimes = getattr(getattr(self, "_v2_host", None),
+                           "runtimes", None) or {}
+        out: set[str] = set()
+        for s in sessions:
+            sid = str(s.get("id") or s.get("session_id") or "")
+            if not sid or sid in out:
+                continue
+            if self._session_engine(s) != "quiz_time_v2":
+                continue
+            rt = runtimes.get(sid)
+            if rt is not None and not getattr(rt, "stopped", True):
+                out.add(sid)
+        return out
+
+    def _live_v2_runtime_ids(self) -> set[str]:
+        """session_id'ы V2-runtime'ов, реально живых в памяти.
+
+        V1 защищает от sweep только ЖИВЫЕ V2-сессии. V2-строки
+        мёртвых сессий (crash/abort без рестарта) — бесхозные
+        обязательства: их правила/overwrites/slowmode V1 добивает
+        как обычные orphans, иначе они остались бы навсегда
+        (guard_recovery не подключён к runtime-циклу)."""
+        runtimes = getattr(getattr(self, "_v2_host", None),
+                           "runtimes", None) or {}
+        return {sid for sid, rt in runtimes.items()
+                if not getattr(rt, "stopped", False)}
+
     async def _recover_on_start(self) -> None:
         try:
             sessions = await quiz_time_store.list_unfinished_sessions()
@@ -2855,6 +2913,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         try:
             rows = await quiz_time_store.pending_release_restrictions()
             guild_rows = [r for r in rows if int(r["guild_id"]) == guild_id]
+            # V2-ownership: V1 emergency cleanup не снимает overwrites
+            # ЖИВЫХ V2-сессий (round-scoped release делает V2 gate).
+            # Строки мёртвых V2-сессий — бесхозные обязательства,
+            # V1 закрывает их как orphan fallback.
+            v2_r_sids = (await self._v2_session_ids(
+                [{"session_id": r.get("session_id")} for r in guild_rows])
+                & self._live_v2_runtime_ids())
+            guild_rows = [r for r in guild_rows
+                          if str(r.get("session_id") or "")
+                          not in v2_r_sids]
             stats["restrictions"] = len(guild_rows)
             if channel_id:
                 channel = await self._channel(guild_id, channel_id)
@@ -2871,8 +2939,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 states = await quiz_time_store.active_automod_states(guild_id)
                 states += await quiz_time_store.creating_automod_states(
                     older_than_seconds=0, guild_id=guild_id)
+                # V2-правилами ЖИВЫХ сессий управляет V2 gate —
+                # emergency cleanup одного контура не должен сносить
+                # чужие live-правила. Правила мёртвых V2-сессий —
+                # бесхозные: снимаем как orphan fallback.
+                v2_sids = (await self._v2_session_ids(states)
+                           & self._live_v2_runtime_ids())
                 stats["automod"] = len(states)
                 for st in states:
+                    if str(st.get("session_id") or "") in v2_sids:
+                        continue
                     rid = st.get("rule_id")
                     res = "error"
                     if rid and channel_id:
@@ -2899,6 +2975,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         try:
             sessions = await quiz_time_store.sessions_with_slowmode_original(
                 guild_id)
+            live_v2 = self._live_v2_session_ids(sessions)
+            sessions = [s for s in sessions
+                        if str(s.get("id") or "") not in live_v2]
             stats["slowmode_pending"] = len(sessions)
             for s in sessions:
                 orig = s.get("slowmode_original")
@@ -2934,10 +3013,21 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                         states = await quiz_time_store.active_automod_states()
                         creating = await quiz_time_store.creating_automod_states(
                             older_than_seconds=0)
+                        # V2-сессии обслуживает собственный gate —
+                        # V1 не имеет их runtime'ов и не должен трогать
+                        # их правила/ledger-строки. Защищаем только
+                        # ЖИВЫЕ V2-runtime'ы: строки мёртвых V2-сессий
+                        # (crash без рестарта) — бесхозные orphan
+                        # obligations, иначе они утекли бы навсегда.
+                        v2_sids = (await self._v2_session_ids(
+                            states + creating)
+                            & self._live_v2_runtime_ids())
                         # Зависшие create-intent'ы: сессия не жива —
                         # помечаем failed (правило при наличии снимет sweep).
                         for st in creating:
                             sid = str(st.get("session_id") or "")
+                            if sid in v2_sids:
+                                continue
                             rt = self.runtimes.get(sid)
                             if rt is not None and rt.state in {
                                     "preparing", "question_open",
@@ -2951,6 +3041,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                                     int(st["id"]), status="failed")
                         for st in states:
                             sid = str(st.get("session_id") or "")
+                            if sid in v2_sids:
+                                continue
                             rt = self.runtimes.get(sid)
                             # Правило живой сессии в активной фазе (включая
                             # PREPARING, где rt.current ещё не установлен) —
@@ -3046,7 +3138,11 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 # сессиям независимо от terminal state. Изменения
                 # модераторов не перезаписываем.
                 try:
-                    for s in await quiz_time_store.sessions_with_slowmode_original():
+                    slow_sessions = await quiz_time_store.sessions_with_slowmode_original()
+                    live_v2 = self._live_v2_session_ids(slow_sessions)
+                    for s in slow_sessions:
+                        if str(s.get("id") or "") in live_v2:
+                            continue
                         orig = s.get("slowmode_original")
                         if orig is None:
                             continue

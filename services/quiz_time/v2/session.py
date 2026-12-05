@@ -91,6 +91,7 @@ from services.quiz_time import engine as qm_engine
 from services.quiz_time.v2 import contracts as c
 from storage.quiz_time_store import quiz_time_store
 from storage.quiz_time_v2_store import QuizTimeV2Store
+from utils.design.emojis import em
 
 logger = logging.getLogger(__name__)
 
@@ -1051,6 +1052,9 @@ class V2SessionEngine:
         # всего списка вопросов (live E2E: generation=0 ломал КАЖДЫЙ
         # publish, цикл молча прожигал все 10 вопросов).
         self._publish_fail_streak = 0
+        # Diagnostic shadow matcher: (round_id, user_id) уже залогированных
+        # automod_coverage_miss — один лог на игрока за раунд.
+        self._miss_logged: set[tuple[str, int]] = set()
 
     # ------------------------------------------------------------ events
 
@@ -1080,6 +1084,59 @@ class V2SessionEngine:
         self._emit("answer_submitted", user_id=sub.user_id,
                    source=sub.source)
         self._wake.set()
+
+    def diagnose_unblocked_answer(self, user_id: int, content: str,
+                                  *, message_id: int = 0,
+                                  received_wall: float | None = None
+                                  ) -> None:
+        """Diagnostic shadow matcher (P0 live E2E caa66049).
+
+        ``on_message`` доставляет ТОЛЬКО сообщения, которые AutoMod не
+        заблокировал. Если Answer Engine считает контент верным ответом
+        внутри открытого окна — покрытие AutoMod пропустило блок
+        (``automod_coverage_miss``: удалённое/недоехавшее правило,
+        регекс-промах, exemptions). Фиксируем session/question/
+        generation/message_id/time-to-deadline.
+
+        Ответ НЕ начисляется (scoring policy не меняется), содержимое
+        правильного ответа в логи не пишется — только факт промаха.
+        """
+        try:
+            rw = self._wall() if received_wall is None else received_wall
+            for rq in self.current:
+                if rq.closed or not rq.published or not rq.deadline_wall:
+                    continue
+                t0 = rq.accept_wall or rq.publish_wall
+                if not (t0 <= rw <= rq.deadline_wall):
+                    continue
+                matched = match_answer_spec(
+                    rq.plan.question.answer, content or "")
+                if matched is None:
+                    continue
+                rid = str(getattr(rq.plan, "round_id", "") or "")
+                mkey = (rid or rq.key, int(user_id))
+                if mkey in self._miss_logged:
+                    return
+                self._miss_logged.add(mkey)
+                gen = None
+                if rq.gate is not None:
+                    gen = (rq.gate.meta or {}).get("generation")
+                tt_deadline_ms = max(
+                    0, int((rq.deadline_wall - rw) * 1000))
+                logger.info(
+                    "automod_coverage_miss session=%s round=%s "
+                    "question=%s generation=%s user=%s message_id=%s "
+                    "tt_deadline_ms=%d",
+                    self.session_id, rid, rq.key, gen, int(user_id),
+                    int(message_id or 0), tt_deadline_ms)
+                self._emit("automod_coverage_miss",
+                           round_id=rid, question_key=rq.key,
+                           generation=gen, user_id=int(user_id),
+                           message_id=int(message_id or 0),
+                           tt_deadline_ms=tt_deadline_ms)
+                return
+        except Exception:
+            logger.exception("v2 diagnose_unblocked_answer failed")
 
     def request_pause(self) -> None:
         self.pause_event.clear()
@@ -2359,7 +2416,8 @@ class V2SessionEngine:
             # скрытное начисление, без уведомлений.
             if sub.source != "admin":
                 self.notifications.append(
-                    f"⚡ <@{sub.user_id}> угадал! **+{score} очков**")
+                    f"{em('sparkle')} <@{sub.user_id}> угадал! "
+                    f"**+{score} очков**")
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -2712,7 +2770,7 @@ class V2SessionEngine:
         try:
             await self.renderer.render(RenderRequest(
                 kind="leaderboard",
-                text=f"🏆 **{title}**\n" + "\n".join(lines),
+                text=f"{em('trophy')} **{title}**\n" + "\n".join(lines),
                 info={"rows": [dict(r) for r in rows[:50]]}))
         except Exception:
             logger.exception("v2 leaderboard render failed")
@@ -2763,7 +2821,8 @@ class V2SessionEngine:
             try:
                 await self.renderer.render(RenderRequest(
                     kind="leaderboard",
-                    text="🏁 **Quiz Time — финальный рейтинг**\n"
+                    text=f"{em('trophy')} **Quiz Time — финальный "
+                         f"рейтинг**\n"
                          + "\n".join(lines)
                          + (f"\nПризовой фонд: `{prize}`"
                             if prize > 0 else ""),

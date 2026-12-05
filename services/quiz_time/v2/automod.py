@@ -390,11 +390,36 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
     patterns: list[str] = []
     by_answer: dict[str, list[str]] = {}
     rejected: list[RejectedAnswer] = []
+    _seen_pats: set[str] = set()
+
+    def _pat_key(p: str) -> str:
+        # (?i)-паттерны регистронезависимы: «С…» и «с…» — один и тот же
+        # фильтр, дубликаты только раздувают правило (seq13 live E2E).
+        return p.casefold() if p.startswith("(?i)") else p
 
     def _add_patterns(pats: Iterable[str]) -> None:
         for p in pats:
-            if p not in patterns:
+            k = _pat_key(p)
+            if k not in _seen_pats:
+                _seen_pats.add(k)
                 patterns.append(p)
+
+    def _alias_dedup(aliases: Iterable[str]) -> list[str]:
+        """Уникальные aliases по нормализованному ключу — SIQ может
+        содержать «Сорокдва»/«сорокдва»/«сорок два», что без дедупликации
+        даёт дублирующие regex одной семантики."""
+        out: list[str] = []
+        seen: set[str] = set()
+        for a in aliases:
+            a = str(a).strip()
+            if not a:
+                continue
+            k = a.casefold() if not case_sensitive else a
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append(a)
+        return out
 
     if spec is None:
         rejected.append(RejectedAnswer("<spec>", "missing_answer_spec"))
@@ -408,7 +433,7 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
         # Aliases — канонические строки ответов: engine принимает их
         # наравне с NumericRule, значит их тоже надо скрывать.
         alias_pats: list[str] = []
-        for alias in spec.aliases:
+        for alias in _alias_dedup(spec.aliases):
             if not str(alias).strip():
                 continue
             ap, reason = _candidate_patterns(alias,
@@ -422,7 +447,7 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
         # Ключи: numeric-канон + aliases; numeric-паттерн общий для
         # числового ключа, alias-паттерны привязаны к своему ключу.
         num_key = numeric_canonical_key(spec.numeric)
-        alias_keys = [a for a in spec.aliases if str(a).strip()]
+        alias_keys = _alias_dedup(spec.aliases)
         by_answer = {}
         for k in keys:
             kp: list[str] = []
@@ -516,7 +541,7 @@ def build_answer_coverage(spec: AnswerSpec) -> AnswerCoverageV2:
                                 rejected=rejected)
 
     # ALIASES (default)
-    aliases = [a for a in spec.aliases if str(a).strip()]
+    aliases = _alias_dedup(spec.aliases)
     if not aliases:
         rejected.append(RejectedAnswer("<aliases>", "empty_answer"))
         return AnswerCoverageV2(patterns=[], by_answer={}, rejected=rejected)

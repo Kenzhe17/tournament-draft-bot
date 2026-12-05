@@ -1673,3 +1673,74 @@ def test_subtitle_stream_stripped_real(tmp_path):
     info = _tools().probe(dst)
     assert info is not None and info.non_av_streams == 0
     assert b"SECRET_SUBTITLE" not in dst.read_bytes()
+
+
+@needs_av
+def test_composition_manifest_roundtrip(tmp_path):
+    """Durable persistence: prepare-time compositions -> manifest
+    entries -> compositions_from_entries восстанавливает maps для
+    runtime (live E2E caa66049: comps терялись после prepare)."""
+    media = tmp_path / "media_src"
+    (media / "Images").mkdir(parents=True)
+    (media / "Audio").mkdir(parents=True)
+    _png(media / "Images" / "i.png", size=(64, 64))
+    _wav(media / "Audio" / "a.wav", seconds=0.6)
+    store = _store(tmp_path)
+    pipe = _pipeline(store, tools=_tools())
+    ir = C.PackageIR(
+        package_key="pkg", name="p", siq_version=5,
+        rounds=(C.RoundIR(round_key="r", name="r", themes=(
+            C.ThemeIR(theme_key="t", name="t",
+                      questions=(_question_with_media(),)),),),),
+    )
+    entries = [
+        _entry(key="pkg#3/media/1", archive_path="Images/i.png"),
+        _entry(key="pkg#3/media/2", kind=C.ItemKind.AUDIO,
+               archive_path="Audio/a.wav"),
+    ]
+    result = pipe.prepare_package(ir, entries, media, cancel=None)
+    comp_key = A.composition_key("pkg#3", C.PhaseKind.QUESTION, "g1")
+    assert comp_key in result.compositions
+
+    # Persist: manifest dicts -> from_dict -> rebuild.
+    manifest = [_jsonable_local(e) for e in result.entries]
+    manifest += A.composition_manifest_entries(
+        result.compositions, result.composition_groups)
+    rebuilt_entries = [C.AssetManifestEntry.from_dict(d) for d in manifest]
+    comp_groups, comps = A.compositions_from_entries(
+        store, rebuilt_entries)
+    assert comp_groups == {
+        ("pkg#3", C.PhaseKind.QUESTION.value, "g1"): comp_key}
+    assert comp_key in comps
+    att = comps[comp_key]
+    assert att.kind == "video" and att.member_keys == (
+        "pkg#3/media/1", "pkg#3/media/2")
+    assert att.path.is_file()
+
+    # Resolver на восстановленных maps отдаёт тот же MP4.
+    resolver = A.AssetResolver(
+        store, rebuilt_entries, compositions=comps,
+        composition_groups=comp_groups)
+    atts = resolver.attachments_for_phase(
+        _question_with_media(), C.PhaseKind.QUESTION)
+    assert len(atts) == 1 and atts[0].asset_key == comp_key
+
+    # Чужая policy-версия не переиспользуется.
+    for d in manifest:
+        meta = (d.get("extra") or {}).get("qt2_comp")
+        if meta:
+            meta["policy"] = A.COMPOSITION_POLICY_VERSION + 1
+    _, comps2 = A.compositions_from_entries(
+        store, [C.AssetManifestEntry.from_dict(d) for d in manifest])
+    assert comps2 == {}
+
+
+def _jsonable_local(v):
+    from dataclasses import asdict, is_dataclass
+    if is_dataclass(v) and not isinstance(v, type):
+        return _jsonable_local(asdict(v))
+    if isinstance(v, dict):
+        return {str(k): _jsonable_local(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_jsonable_local(x) for x in v]
+    return getattr(v, "value", v)

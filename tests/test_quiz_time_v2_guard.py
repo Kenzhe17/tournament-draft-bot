@@ -1621,3 +1621,18 @@ async def test_gate_open_uses_fresh_surfaces_not_stale():
                   for o in (rule.exempt_channel_ids or [])]
     assert 42 not in [int(getattr(o, "id", o))
                       for o in (rule.exempt_channel_ids or [])]
+
+
+def test_alias_dedupe_case_variant_patterns():
+    """P0 live E2E seq13: aliases «Сорокдва»/«сорокдва» давали два
+    regex, различающихся только регистром первой буквы — семантический
+    дубликат раздувал правило. Dedup по casefold-ключу (?i)-паттернов
+    + dedup aliases по нормализованному ключу."""
+    cov = am.build_answer_coverage(
+        _aliases_spec("Сорокдва", "сорокдва", "СОРОКДВА", "сорок два"))
+    assert cov.playable and not cov.rejected
+    keys = [p.casefold() for p in cov.patterns]
+    assert len(keys) == len(set(keys))
+    # Все варианты матчатся скрытием.
+    for text in ("сорокдва", "Сорокдва", "сорок два", "С О Р О К-Д В А"):
+        assert am.match_hidden_answer(text, cov) is not None

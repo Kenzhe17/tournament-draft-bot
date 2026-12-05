@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1377,3 +1378,57 @@ async def test_publish_circuit_breaker_stops_session(env):
     assert len(env["store"].rounds) == sm.PUBLISH_FAIL_BREAKER
     # Channel control восстановлен (slowmode не остался на 0).
     assert env["cc"].restore_calls >= 1
+
+
+@pytest.mark.asyncio
+async def test_diagnose_unblocked_answer_logs_coverage_miss(env, caplog):
+    """Shadow matcher: on_message доставляет только НЕзаблокированные
+    сообщения. Верный ответ в открытом окне -> automod_coverage_miss
+    (без контента ответа, без начисления)."""
+    import logging as _logging
+
+    q = make_question(aliases=("Нота Ля", "nota lia"))
+    eng = make_engine(env, [q])
+    qp = eng.plan.questions[0]
+    await eng.store.create_round(
+        round_id=qp.round_id, session_id=SID, seq=qp.seq,
+        question_id=None)
+    rq = sm.RuntimeQuestion(plan=qp)
+    rq.publish_wall = env["clock"].wall
+    rq.publish_mono = env["clock"].mono
+    rq.open_wall = rq.publish_wall
+    rq.open_mono = rq.publish_mono
+    rq.accept_wall = rq.publish_wall
+    rq.accept_mono = rq.publish_mono
+    rq.deadline_wall = rq.publish_wall + 30.0
+    rq.deadline_mono = rq.publish_mono + 30.0
+    rq.published = rq.db_open = True
+    rq.gate = SimpleNamespace(meta={"generation": 1})
+    eng.current = [rq]
+
+    with caplog.at_level(_logging.INFO, logger="services.quiz_time.v2.session"):
+        # Верный ответ внутри окна -> miss логируется.
+        eng.diagnose_unblocked_answer(
+            42, "нота ля", message_id=111,
+            received_wall=rq.publish_wall + 5.0)
+        # Тот же user/round повторно — не дублируем.
+        eng.diagnose_unblocked_answer(
+            42, "НОТА-ЛЯ", message_id=112,
+            received_wall=rq.publish_wall + 6.0)
+        # Неверный ответ и ответ вне окна — молчим.
+        eng.diagnose_unblocked_answer(
+            43, "что-то другое", message_id=113,
+            received_wall=rq.publish_wall + 7.0)
+        eng.diagnose_unblocked_answer(
+            44, "нота ля", message_id=114,
+            received_wall=rq.deadline_wall + 5.0)
+    misses = [r for r in caplog.records
+              if "automod_coverage_miss" in r.getMessage()]
+    assert len(misses) == 1
+    msg = misses[0].getMessage()
+    assert "session=" in msg and "question=" in msg
+    assert "generation=1" in msg and "message_id=111" in msg
+    assert "нота" not in msg.lower() or "Нота" not in msg  # без контента
+    # Начислений не было.
+    assert not any(e.kind == "answer_accepted" for e in eng.event_log)
+    assert any(e.kind == "automod_coverage_miss" for e in eng.event_log)
