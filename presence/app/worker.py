@@ -1,0 +1,127 @@
+"""Фоновый worker: heartbeat сессий, рефреш токенов, invite-статистика."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+
+from . import db, discord_api, presence
+from .config import SETTINGS
+
+logger = logging.getLogger(__name__)
+
+TICK_SECONDS = 60
+INVITE_POLL_SECONDS = 300
+
+_task: asyncio.Task | None = None
+_stop = asyncio.Event()
+
+
+async def _refresh_invite_link() -> str | None:
+    """Определить актуальную ссылку-приглашение: settings → vanity → env."""
+    saved = await db.kv_get("invite_url")
+    if saved:
+        return str(saved)
+    vanity = await discord_api.guild_vanity(SETTINGS.guild_id)
+    if vanity:
+        await db.kv_set("invite_url", vanity)
+        return vanity
+    return SETTINGS.invite_url or None
+
+
+async def _poll_invite_uses() -> None:
+    """Отслеживать uses инвайта для метрики конверсии."""
+    invite_url = await _refresh_invite_link()
+    if not invite_url:
+        return
+    code = invite_url.rstrip("/").rsplit("/", 1)[-1]
+    uses = await discord_api.invite_uses(code)
+    if uses is None:
+        return
+    prev = await db.kv_get("invite_uses")
+    prev_uses = int((prev or {}).get("uses", uses))
+    joins = max(0, uses - prev_uses)
+    await db.kv_set("invite_uses", {"uses": uses, "code": code})
+    if joins:
+        # кумулятивный счётчик вступлений по инвайт-ссылке (оценка, не per-user)
+        total = await db.kv_get("invite_joins_total", 0)
+        await db.kv_set("invite_joins_total", int(total) + joins)
+
+
+async def _tick() -> None:
+    await db.kv_set("worker_last_tick", {"at": time.time()})
+    if SETTINGS.kill_switch or await db.kv_get("kill_switch", False):
+        return
+    # гигиена: просроченные oauth-состояния
+    try:
+        await db.execute(
+            "DELETE FROM presence.oauth_states WHERE expires_at < now() - interval '1 hour'"
+        )
+        await db.execute(
+            "DELETE FROM presence.link_sessions WHERE expires_at < now() - interval '1 hour'"
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    now = time.time()
+    rows = await db.fetch_all(
+        """SELECT * FROM presence.users
+           WHERE enabled = true
+             AND status <> 'disabled'
+             AND (session_at IS NULL
+                  OR session_at < now() - interval '14 minutes'
+                  OR token_expires_at < now() + interval '10 minutes'
+                  OR next_retry_at < now())
+           ORDER BY session_at NULLS FIRST
+           LIMIT 200"""
+    )
+    sem = asyncio.Semaphore(8)
+
+    async def _one(row) -> None:
+        async with sem:
+            try:
+                await presence.publish_user(
+                    dict(row), SETTINGS.public_url, record=False,
+                    invite_url=await _refresh_invite_link(),
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("publish failed for %s", row["discord_id"])
+
+    await asyncio.gather(*(_one(r) for r in rows))
+
+
+async def _loop() -> None:
+    last_invite = 0.0
+    while not _stop.is_set():
+        try:
+            await _tick()
+        except Exception:  # noqa: BLE001
+            logger.exception("worker tick failed")
+        if time.time() - last_invite > INVITE_POLL_SECONDS:
+            last_invite = time.time()
+            try:
+                await _poll_invite_uses()
+            except Exception:  # noqa: BLE001
+                logger.exception("invite poll failed")
+        try:
+            await asyncio.wait_for(_stop.wait(), timeout=TICK_SECONDS)
+        except asyncio.TimeoutError:
+            pass
+
+
+def start() -> None:
+    global _task
+    if _task is None or _task.done():
+        _stop.clear()
+        _task = asyncio.create_task(_loop())
+        logger.info("presence worker started")
+
+
+async def stop() -> None:
+    _stop.set()
+    if _task is not None:
+        _task.cancel()
+        try:
+            await _task
+        except asyncio.CancelledError:
+            pass

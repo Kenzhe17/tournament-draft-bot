@@ -38,6 +38,25 @@ _hits: dict[str, list[float]] = {}
 # Mirrors config.MAX_BALANCE — winnings are clamped, never destroyed
 # silently: the clamped remainder is reported back as `overflow`.
 _MAX_BALANCE = 100_000
+
+
+def _max_balance() -> int:
+    """Dynamic cap from Control Center (economy.max_balance).
+
+    Эффективный потолок ограничен SAFE_BALANCE_CAP — тот же
+    инвариант, что и в user_balance_store._max_balance:
+    не-гарантированный кредит ≤ SAFE_CAP гарантирует, что
+    blackjack settlement-выплата (≤2×BET_MAX) всегда помещается
+    в HARD_BALANCE_LIMIT. Значения выше SAFE_CAP ранее упирались
+    бы в CHECK-ограничение user_balance — теперь это clamp.
+    """
+    try:
+        from services.settings_service import settings_service
+        from storage.user_balance_store import SAFE_BALANCE_CAP
+        return min(int(settings_service.peek(None, "economy.max_balance")),
+                   SAFE_BALANCE_CAP)
+    except Exception:  # noqa: BLE001 — fallback на константу без PG
+        return min(_MAX_BALANCE, 2_000_000_000)
 _MAX_STAKE = 1_000_000
 _MAX_STAKES = 6
 
@@ -234,11 +253,12 @@ async def escrow(request: web.Request) -> web.Response:
                     return web.json_response({"ok": existing["state"] == "reserved", "op_id": op_id, "state": existing["state"], "replayed": True})
                 # Wallets are created lazily with the bot's default balance of
                 # 100, exactly like the first wallet operation in the bot.
+                # _ensure_row journals the mint 0->100 for new accounts.
+                from storage.user_balance_store import user_balance_store
                 for stake in stakes:
-                    await conn.execute(
-                        "INSERT INTO user_balance (guild_id, user_id, balance) VALUES ($1, $2, 100) ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, stake["user_id"],
-                    )
+                    await user_balance_store._ensure_row(
+                        conn, guild_id, stake["user_id"])
+                from storage import economy_ledger as el
                 for stake in stakes:
                     updated = await conn.execute(
         "UPDATE user_balance SET balance = balance - $3 WHERE guild_id = $1 AND user_id = $2 AND balance >= $3",
@@ -250,10 +270,21 @@ async def escrow(request: web.Request) -> web.Response:
                         "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2",
                         guild_id, stake["user_id"],
                     )
+                    after = int(row["balance"]) if row else 0
                     await conn.execute(
                         "INSERT INTO arcade_ledger (op_id, guild_id, user_id, kind, amount, balance_after) VALUES ($1,$2,$3,'hold',$4,$5)",
-                        op_id, guild_id, stake["user_id"], -stake["amount"], int(row["balance"]) if row else None,
+                        op_id, guild_id, stake["user_id"], -stake["amount"], after,
                     )
+                    await el.record(
+                        conn,
+                        operation_id=f"arcade:{op_id}:hold:{stake['user_id']}",
+                        tx_id=f"tx:arcade:{op_id}", guild_id=guild_id,
+                        user_id=stake["user_id"], account="wallet",
+                        amount=-stake["amount"],
+                        balance_before=after + stake["amount"],
+                        balance_after=after, op_type="wager",
+                        source="services.economy_bridge.escrow",
+                        entity_id=op_id)
                 await conn.execute(
                     "INSERT INTO arcade_escrow (op_id, guild_id, entries, state) VALUES ($1,$2,$3::jsonb,'reserved')",
                     op_id, guild_id, json.dumps(sorted(stakes, key=lambda s: s["user_id"])),
@@ -337,11 +368,11 @@ async def settle(request: web.Request) -> web.Response:
                 if paid != held or not payout_users <= participants:
                     return web.json_response({"error": "invalid_distribution"}, status=400)
                 results: list[dict] = []
+                from storage import economy_ledger as el
+                from storage.user_balance_store import user_balance_store
                 for payout in clean:
-                    await conn.execute(
-                        "INSERT INTO user_balance (guild_id, user_id, balance) VALUES ($1, $2, 100) ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, payout["user_id"],
-                    )
+                    await user_balance_store._ensure_row(
+                        conn, guild_id, payout["user_id"])
                     before_row = await conn.fetchrow(
                         "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                         guild_id, payout["user_id"],
@@ -349,12 +380,35 @@ async def settle(request: web.Request) -> web.Response:
                     before = int(before_row["balance"])
                     # Winnings are clamped at MAX_BALANCE; the clamped remainder
                     # is ledgered as payout_overflow — reported, never destroyed.
-                    after = min(before + payout["amount"], _MAX_BALANCE)
+                    # Headroom-clamp: a balance already above the cap
+                    # (cap-exempt) must never be reduced by a positive payout.
+                    after = before + min(
+                        payout["amount"],
+                        max(0, _max_balance() - before))
                     await conn.execute(
                         "UPDATE user_balance SET balance = $3 WHERE guild_id = $1 AND user_id = $2",
                         guild_id, payout["user_id"], after,
                     )
                     actual = max(0, after - before)
+                    if actual:
+                        # Только фактически зачисленное — overflow
+                        # остаётся nominal до claim_pending.
+                        await el.record(
+                            conn,
+                            operation_id=(
+                                f"arcade:{op_id}:payout:"
+                                f"{payout['user_id']}"),
+                            tx_id=f"tx:arcade:{op_id}",
+                            guild_id=guild_id,
+                            user_id=payout["user_id"],
+                            account="wallet", amount=actual,
+                            balance_before=before, balance_after=after,
+                            op_type="payout",
+                            source="services.economy_bridge.settle",
+                            entity_id=op_id,
+                            metadata={"requested": payout["amount"],
+                                      "overflow": payout["amount"]
+                                      - actual})
                     overflow = payout["amount"] - actual
                     await conn.execute(
                         "INSERT INTO arcade_ledger (op_id, guild_id, user_id, kind, amount, balance_after) VALUES ($1,$2,$3,'payout',$4,$5)",
@@ -410,28 +464,60 @@ async def refund(request: web.Request) -> web.Response:
                     return web.json_response({"ok": True, "op_id": op_id, "state": "refunded", "replayed": True})
                 if escrow_row["state"] != "reserved":
                     return web.json_response({"error": "conflict", "state": escrow_row["state"]}, status=409)
+                from storage.user_balance_store import user_balance_store
+                from storage import economy_ledger as el
                 for entry in json.loads(escrow_row["entries"]):
                     user_id, amount = int(entry["user_id"]), int(entry["amount"])
-                    await conn.execute(
-                        "INSERT INTO user_balance (guild_id, user_id, balance) VALUES ($1, $2, 100) ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, user_id,
-                    )
+                    await user_balance_store._ensure_row(
+                        conn, guild_id, user_id)
                     before_row = await conn.fetchrow(
                         "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                         guild_id, user_id,
                     )
                     before = int(before_row["balance"])
-                    # Refunds are restitution, not winnings: the full held
-                    # amount is always recoverable, even at the balance cap.
-                    after = before + amount
+                    # Refunds are restitution: the held amount is always
+                    # recoverable. Часть, не помещающаяся в гарантию
+                    # blackjack-выплаты (balance + obligation ≤
+                    # HARD_BALANCE_LIMIT), уходит в arcade_pending_credit
+                    # и дозачисляется claim_pending — реституция не
+                    # теряется и не обрезается молча.
+                    from storage.user_balance_store import (
+                        HARD_BALANCE_LIMIT as _HARD_LIMIT,
+                    )
+                    from storage.user_balance_store import (
+                        _payout_obligation as _obligation,
+                    )
+                    obligation = await _obligation(conn, guild_id, user_id)
+                    headroom = max(
+                        0, _HARD_LIMIT - obligation - before)
+                    credited = min(amount, headroom)
+                    after = before + credited
+                    remainder = amount - credited
                     await conn.execute(
                         "UPDATE user_balance SET balance = $3 WHERE guild_id = $1 AND user_id = $2",
                         guild_id, user_id, after,
                     )
                     await conn.execute(
                         "INSERT INTO arcade_ledger (op_id, guild_id, user_id, kind, amount, balance_after) VALUES ($1,$2,$3,'refund',$4,$5)",
-                        op_id, guild_id, user_id, amount, after,
+                        op_id, guild_id, user_id, credited, after,
                     )
+                    if credited:
+                        await el.record(
+                            conn,
+                            operation_id=f"arcade:{op_id}:refund:{user_id}",
+                            tx_id=f"tx:arcade:{op_id}", guild_id=guild_id,
+                            user_id=user_id, account="wallet",
+                            amount=credited, balance_before=before,
+                            balance_after=after, op_type="refund",
+                            source="services.economy_bridge.refund",
+                            entity_id=op_id,
+                            metadata={"requested": amount,
+                                      "pending": remainder})
+                    if remainder > 0:
+                        await conn.execute(
+                            "INSERT INTO arcade_pending_credit (op_id, guild_id, user_id, amount) VALUES ($1,$2,$3,$4)",
+                            op_id, guild_id, user_id, remainder,
+                        )
                 await conn.execute("UPDATE arcade_escrow SET state = 'refunded', settled_at = now() WHERE op_id = $1", op_id)
         except Exception:
             logger.exception("Arcade refund failed for op %s", op_id)
@@ -486,18 +572,20 @@ async def claim_pending(request: web.Request) -> web.Response:
                     "SELECT id, user_id, amount FROM arcade_pending_credit WHERE op_id = $1 AND guild_id = $2 ORDER BY id FOR UPDATE",
                     op_id, guild_id,
                 )
+                from storage.user_balance_store import user_balance_store
+                from storage import economy_ledger as el
                 for credit in credits:
-                    user_id, amount = int(credit["user_id"]), int(credit["amount"])
-                    await conn.execute(
-                        "INSERT INTO user_balance (guild_id, user_id, balance) VALUES ($1, $2, 100) ON CONFLICT (guild_id, user_id) DO NOTHING",
-                        guild_id, user_id,
-                    )
+                    user_id, pending_at_start = (
+                        int(credit["user_id"]), int(credit["amount"]))
+                    amount = pending_at_start
+                    await user_balance_store._ensure_row(
+                        conn, guild_id, user_id)
                     before_row = await conn.fetchrow(
                         "SELECT balance FROM user_balance WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                         guild_id, user_id,
                     )
                     before = int(before_row["balance"])
-                    credited = min(amount, max(0, _MAX_BALANCE - before))
+                    credited = min(amount, max(0, _max_balance() - before))
                     if credited <= 0:
                         claimed.append({"user_id": str(user_id), "credited": 0, "remaining": amount})
                         continue
@@ -506,6 +594,21 @@ async def claim_pending(request: web.Request) -> web.Response:
                         "UPDATE user_balance SET balance = $3 WHERE guild_id = $1 AND user_id = $2",
                         guild_id, user_id, after,
                     )
+                    # op_id включает pending-сумму на старте claim —
+                    # каждый частичный claim уникален (сумма строго
+                    # убывает), replay не может дать divergent reuse.
+                    await el.record(
+                        conn,
+                        operation_id=(
+                            f"arcade:claim:{op_id}:{int(credit['id'])}:"
+                            f"{pending_at_start}"),
+                        tx_id=f"tx:arcade:{op_id}", guild_id=guild_id,
+                        user_id=user_id, account="wallet",
+                        amount=credited, balance_before=before,
+                        balance_after=after, op_type="payout",
+                        source="services.economy_bridge.claim_pending",
+                        entity_id=op_id,
+                        metadata={"pending_row": int(credit["id"])})
                     remaining = amount - credited
                     if remaining > 0:
                         await conn.execute(

@@ -1,2 +1,2 @@
 [start]
-cmd = "python bot.py"
+cmd = "sh start.sh"

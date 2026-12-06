@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "game": "geo_guess",
+  "assets": {
+    "geo_ph_9538ad65fc74e52e": {
+      "file": "dc1e46e6dc7adcbb.jpg",
+      "mime": "image/jpeg",
+      "bytes": 147994,
+      "sha256": "dc1e46e6dc7adcbb1a3231f32d9c787a38b915f6d74b9b7624e26f2040483f6f",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:MSM_sunset_02.JPG",
+        "license": "CC BY 2.5",
+        "credit": "Benh LIEU SONG",
+        "title": "File:MSM sunset 02.JPG",
+        "query": "Mont Saint-Michel"
+      }
+    },
+    "geo_ph_337459d30cffd0a0": {
+      "file": "6e170c04e241653b.jpg",
+      "mime": "image/jpeg",
+      "bytes": 241107,
+      "sha256": "6e170c04e241653b9ec590c9b26f251cb90ded313a2fd19a813442bb686b69d4",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg",
+        "license": "Public domain",
+        "credit": "Benh LIEU SONG",
+        "title": "File:Tour Eiffel Wikimedia Commons.jpg",
+        "query": "Eiffel Tower Paris"
+      }
+    },
+    "geo_ph_b72fe681bdec438b": {
+      "file": "5e9b275e05a1dcaa.jpg",
+      "mime": "image/jpeg",
+      "bytes": 321461,
+      "sha256": "5e9b275e05a1dcaa169d4f0bd8f805f9da3a26aa20e9d4020c4735e1b5236dd4",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_2024-02.jpg",
+        "license": "CC0",
+        "credit": "Wilfredor",
+        "title": "File:Neuschwanstein Castle 2024-02.jpg",
+        "query": "Neuschwanstein Castle"
+      }
+    },
+    "geo_ph_13f8e972f1343879": {
+      "file": "585c841d7b6e890f.jpg",
+      "mime": "image/jpeg",
+      "bytes": 448165,
+      "sha256": "585c841d7b6e890fb4f3460bad57961748963788fdd4e1da694b74eee38ebe79",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Berliner_Dom_von_Humboldt-Box.jpg",
+        "license": "CC BY-SA 3.0 de",
+        "credit": "Thomas Wolf , www.foto-tw.de",
+        "title": "File:Berliner Dom von Humboldt-Box.jpg",
+        "query": "Berlin Cathedral"
+      }
+    },
+    "geo_ph_47b884eb8df0f255": {
+      "file": "0832619b2b2ebfbc.jpg",
+      "mime": "image/jpeg",
+      "bytes": 236140,
+      "sha256": "0832619b2b2ebfbc16b4d2075ab5e72d267d3b7ec9375f6e1dcecdd068088f10",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Panorama_of_Canal_Grande_and_Ponte_di_Rialto,_Venice_-_September_2017.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Martin Falbisoner",
+        "title": "File:Panorama of Canal Grande and Ponte di Rialto, Venice - September 2017.jpg",
+        "query": "Venice Grand Canal"
+      }
+    },
+    "geo_ph_6036f6e22e1768ca": {
+      "file": "db3122c79976cbca.jpg",
+      "mime": "image/jpeg",
+      "bytes": 327771,
+      "sha256": "db3122c79976cbca7d8702c897e0dc7636b99906b617996650dadbce312eab85",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Colosseum_of_Rome,_Italy.jpg",
+        "license": "CC0",
+        "credit": "Wilfredor",
+        "title": "File:Colosseum of Rome, Italy.jpg",
+        "query": "Colosseum Rome"
+      }
+    },
+    "geo_ph_811e2f89ef8adbc0": {
+      "file": "8495c66607cb30e4.jpg",
+      "mime": "image/jpeg",
+      "bytes": 104672,
+      "sha256": "8495c66607cb30e4e10394d9404453e516af6b2074c3b62dcdaaeb4030039a1e",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Alhambra_evening_panorama_Mirador_San_Nicolas_sRGB-1.jpg",
+        "license": "CC BY-SA 3.0",
+        "credit": "Slaunger",
+        "title": "File:Alhambra evening panorama Mirador San Nicolas sRGB-1.jpg",
+        "query": "Alhambra Granada"
+      }
+    },
+    "geo_ph_9e471d7276467d8f": {
+      "file": "ba3e174ecebcd0c5.jpg",
+      "mime": "image/jpeg",
+      "bytes": 195946,
+      "sha256": "ba3e174ecebcd0c57d7951dad0be0d578030d39ab27f8fef57453ba2081c83b2",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:(Barcelona)_Bastidors_d%27espelmes_votives_-_dissenyat_per_Antoni_Gaud%C3%AD_-_Sagrada_Familia.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Didier Descouens",
+        "title": "File:(Barcelona) Bastidors d'espelmes votives - dissenyat per Antoni Gaudí - Sagrada Familia.jpg",
+        "query": "Sagrada Familia Barcelona"
+      }
+    },
+    "geo_ph_49da53893885b4ec": {
+      "file": "c80779125886d4a1.jpg",
+      "mime": "image/jpeg",
+      "bytes": 190995,
+      "sha256": "c80779125886d4a1767e00588bf6371db0fa1f98b934482ba4a8f7c1db63da2c",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Stonehenge,_Condado_de_Wiltshire,_Inglaterra,_2014-08-12,_DD_12.JPG",
+        "license": "CC BY-SA 4.0",
+        "credit": "Diego Delso",
+        "title": "File:Stonehenge, Condado de Wiltshire, Inglaterra, 2014-08-12, DD 12.JPG",
+        "query": "Stonehenge"
+      }
+    },
+    "geo_ph_f8f06730cf280758": {
+      "file": "1fc95d503174e977.jpg",
+      "mime": "image/jpeg",
+      "bytes": 457532,
+      "sha256": "1fc95d503174e97778d1539120c4871174bdc729441bfc7253caf8347a867e4b",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Elizabeth_Tower_2014-09-21_205MP.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Colin",
+        "title": "File:Elizabeth Tower 2014-09-21 205MP.jpg",
+        "query": "Big Ben London"
+      }
+    },
+    "geo_ph_9dd31eafa1198cfb": {
+      "file": "b6d229ca4a8fee0e.jpg",
+      "mime": "image/jpeg",
+      "bytes": 153806,
+      "sha256": "b6d229ca4a8fee0ec1dd9a366bf1a26366ec0fca1ca445d13c7e35ad3044a412",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Keukenhof_2018_DSC_0059.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Atamari",
+        "title": "File:Keukenhof 2018 DSC 0059.jpg",
+        "query": "Keukenhof"
+      }
+    },
+    "geo_ph_4688bdb1c3e9aed5": {
+      "file": "c4d257b0a0459432.jpg",
+      "mime": "image/jpeg",
+      "bytes": 376673,
+      "sha256": "c4d257b0a0459432a678356490e4bc38d1be095d03caa17164842d60f69eb95e",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Water_reflection_of_canal_houses_at_blue_hour_in_Damrak_Amsterdam_the_Netherlands.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Basile Morin",
+        "title": "File:Water reflection of canal houses at blue hour in Damrak Amsterdam the Netherlands.jpg",
+        "query": "Amsterdam canals"
+      }
+    },
+    "geo_ph_70213393fbedd5fd": {
+      "file": "068de1b31b6917bc.jpg",
+      "mime": "image/jpeg",
+      "bytes": 339726,
+      "sha256": "068de1b31b6917bc19f4c4423fc2d51387d718a2dc987f6b8ad851c1309c35c9",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:View_of_%C4%8Cesk%C3%BD_Krumlov_from_the_castle,_20250504_1305_8880.jpg",
+        "license": "CC BY 4.0",
+        "credit": "Jakub Hałun",
+        "title": "File:View of Český Krumlov from the castle, 20250504 1305 8880.jpg",
+        "query": "Cesky Krumlov"
+      }
+    },
+    "geo_ph_c7af1f17f0a072cd": {
+      "file": "4cbf8217f41055e9.jpg",
+      "mime": "image/jpeg",
+      "bytes": 247134,
+      "sha256": "4cbf8217f41055e9e6ddc3a976512857da2a77294832c3ad88e5f0aa58b54100",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:North_view_of_Charles_Bridge_from_M%C3%A1nes%C5%AFv_most,_Prague_20160808_1.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "DXR",
+        "title": "File:North view of Charles Bridge from Mánesův most, Prague 20160808 1.jpg",
+        "query": "Charles Bridge Prague"
+      }
+    },
+    "geo_ph_1516651a08f1b634": {
+      "file": "7bb33456e7d17d1f.jpg",
+      "mime": "image/jpeg",
+      "bytes": 286134,
+      "sha256": "7bb33456e7d17d1fddce2455366fa79b274def8dcb4de30c6dbc430ef2aaf873",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:1000_Three_domes_of_Oia_in_Santorini_Photo_by_Giles_Laurent.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Giles Laurent",
+        "title": "File:1000 Three domes of Oia in Santorini Photo by Giles Laurent.jpg",
+        "query": "Santorini"
+      }
+    },
+    "geo_ph_8c965bbd88a92837": {
+      "file": "61d16714e89ca956.jpg",
+      "mime": "image/jpeg",
+      "bytes": 265682,
+      "sha256": "61d16714e89ca95632c51cee073577891b69f95bc8a76fb263bac9ae6d3a1585",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:1029_Acropolis_of_Athens_in_Greece_at_night_Photo_by_Giles_Laurent.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Giles Laurent",
+        "title": "File:1029 Acropolis of Athens in Greece at night Photo by Giles Laurent.jpg",
+        "query": "Acropolis Athens"
+      }
+    },
+    "geo_ph_103302140a3dd4e7": {
+      "file": "e55c4f40800a5cf4.jpg",
+      "mime": "image/jpeg",
+      "bytes": 101579,
+      "sha256": "e55c4f40800a5cf41e07cf6bd8819039d97a3d9fcf549c866ae447adbb23e6dd",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg",
+        "license": "CC0",
+        "credit": "Romain Guy from San Francisco, USA",
+        "title": "File:Mount Fuji at sunset, March 2025.jpg",
+        "query": "Mount Fuji"
+      }
+    },
+    "geo_ph_1151551ec1ca333e": {
+      "file": "188ed462fede7c7e.jpg",
+      "mime": "image/jpeg",
+      "bytes": 480875,
+      "sha256": "188ed462fede7c7e649faf2ef12cb8819f27e9fb8b71c404815eb6864c111030",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:X-shaped_pedestrian_Sakura_bridge_over_Sumida_river,_linking_Tait%C5%8D_and_Sumida_wards,_view_from_Tokyo_Skytree,_Japan.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Basile Morin",
+        "title": "File:X-shaped pedestrian Sakura bridge over Sumida river, linking Taitō and Sumida wards, view from Tokyo Skytree, Japan.jpg",
+        "query": "Tokyo Skytree"
+      }
+    },
+    "geo_ph_01dac2469487a757": {
+      "file": "12656ab4a4f0ddb3.jpg",
+      "mime": "image/jpeg",
+      "bytes": 368786,
+      "sha256": "12656ab4a4f0ddb3d465aca849cb94d80b16c5e2e88612e15ca74079ea16e2e2",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Badaling_China_Great-Wall-of-China-07.jpg",
+        "license": "CC BY-SA 3.0",
+        "credit": "CEphoto, Uwe Aranas",
+        "title": "File:Badaling China Great-Wall-of-China-07.jpg",
+        "query": "Great Wall of China"
+      }
+    },
+    "geo_ph_e4d131d87f2de3a3": {
+      "file": "74e89784cd5a921c.jpg",
+      "mime": "image/jpeg",
+      "bytes": 131353,
+      "sha256": "74e89784cd5a921ce9ac7e997e51e5eb0fe4df80f9df95a290facc56f9a1fc7b",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:The_Forbidden_City_-_View_from_Coal_Hill.jpg",
+        "license": "CC BY-SA 3.0",
+        "credit": "Pixelflake",
+        "title": "File:The Forbidden City - View from Coal Hill.jpg",
+        "query": "Forbidden City Beijing"
+      }
+    },
+    "geo_ph_84bb47e28637e677": {
+      "file": "9bff8613eada3516.jpg",
+      "mime": "image/jpeg",
+      "bytes": 418299,
+      "sha256": "9bff8613eada35168dce308b18ca6a4d01e6c09ec5275c822031df90b487e630",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Mount_Rushmore_detail_view.jpg",
+        "license": "CC BY-SA 3.0",
+        "credit": "Thomas Wolf , www.foto-tw.de",
+        "title": "File:Mount Rushmore detail view.jpg",
+        "query": "Mount Rushmore"
+      }
+    },
+    "geo_ph_ae494ce3a6c626fe": {
+      "file": "a611797eed513cdb.jpg",
+      "mime": "image/jpeg",
+      "bytes": 72247,
+      "sha256": "a611797eed513cdb4ccc5e2c0661c8951bf4b4c18968a19c9b371b2e61950b32",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty_Annular_Solar_Eclipse_(51239095574).jpg",
+        "license": "CC BY 2.0",
+        "credit": "Anthony Quintano from Mount Laurel, United States",
+        "title": "File:Statue of Liberty Annular Solar Eclipse (51239095574).jpg",
+        "query": "Statue of Liberty New York"
+      }
+    },
+    "geo_ph_65de683df4e6e005": {
+      "file": "8c05b63494801307.jpg",
+      "mime": "image/jpeg",
+      "bytes": 305441,
+      "sha256": "8c05b63494801307c423edb17a2172c3b4a8e45eef983fae55a39c951b641d87",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Petermann_Ranges_(AU),_Uluru-Kata_Tjuta_National_Park,_Uluru,_Kuniya_Walk_--_2019_--_3636.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Dietmar Rabich",
+        "title": "File:Petermann Ranges (AU), Uluru-Kata Tjuta National Park, Uluru, Kuniya Walk -- 2019 -- 3636.jpg",
+        "query": "Uluru"
+      }
+    },
+    "geo_ph_eff2dfe664fb9f74": {
+      "file": "272515a0cce8564c.jpg",
+      "mime": "image/jpeg",
+      "bytes": 124559,
+      "sha256": "272515a0cce8564ce8a1b8e6753a0f11faf8798fbf97150e7cdfeb4668924a85",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_and_Harbour_Bridge_Dusk_(3)_2019-06-21.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Benh LIEU SONG ( Flickr )",
+        "title": "File:Sydney Opera House and Harbour Bridge Dusk (3) 2019-06-21.jpg",
+        "query": "Sydney Opera House"
+      }
+    },
+    "geo_ph_3fc0a74eae6ecfc5": {
+      "file": "1d789dc8c312596e.jpg",
+      "mime": "image/jpeg",
+      "bytes": 403439,
+      "sha256": "1d789dc8c312596e143bc3dffe19e714bab24792fe5a3cf7ba75d7af253c84f5",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Charyn_Canyon,_Kazakhstan_01.jpg",
+        "license": "CC0",
+        "credit": "Bgag",
+        "title": "File:Charyn Canyon, Kazakhstan 01.jpg",
+        "query": "Charyn Canyon"
+      }
+    },
+    "geo_ph_30f2923c5f1417cb": {
+      "file": "2306a306c1222b93.jpg",
+      "mime": "image/jpeg",
+      "bytes": 283899,
+      "sha256": "2306a306c1222b937cf61fa1e47f63daace2adf5976960be0eb4ce195550ec9f",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Interior_of_Bayterek_Tower_01.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Davide Mauro",
+        "title": "File:Interior of Bayterek Tower 01.jpg",
+        "query": "Baiterek tower Astana"
+      }
+    },
+    "geo_ph_ee4e576aa8b45748": {
+      "file": "ec4246fcb5a984aa.jpg",
+      "mime": "image/jpeg",
+      "bytes": 209577,
+      "sha256": "ec4246fcb5a984aa03c72aa2ce4d54ce7845000b1280232e889056e39c6420d3",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:KizhiIsland_008_1125.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Ludvig14",
+        "title": "File:KizhiIsland 008 1125.jpg",
+        "query": "Kizhi Pogost"
+      }
+    },
+    "geo_ph_7b74af9a4fcad027": {
+      "file": "b1068fbcf26afb3a.jpg",
+      "mime": "image/jpeg",
+      "bytes": 395174,
+      "sha256": "b1068fbcf26afb3aba5dc590385b179f8f4d00d0f4c4c75500efe2f93f9b9278",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Moscow_-_2025_-_Daytime_view_of_St._Basil%27s_Cathedral_from_Vasilyevsky_Spusk.jpg",
+        "license": "CC BY 4.0",
+        "credit": "Юрий Д.К.",
+        "title": "File:Moscow - 2025 - Daytime view of St. Basil's Cathedral from Vasilyevsky Spusk.jpg",
+        "query": "Saint Basil's Cathedral Moscow"
+      }
+    },
+    "geo_ph_fcde2dc5afc7348a": {
+      "file": "8d84fab29604de6d.jpg",
+      "mime": "image/jpeg",
+      "bytes": 36705,
+      "sha256": "8d84fab29604de6d1ad9e6c5e8c2b8e7d6a61e5b88e529fb421da2ac6672a3de",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Kazbeg_Panorama.jpg",
+        "license": "CC BY 3.0",
+        "credit": "Philipp Weigell",
+        "title": "File:Kazbeg Panorama.jpg",
+        "query": "Gergeti Trinity Church"
+      }
+    },
+    "geo_ph_039c2af234681f88": {
+      "file": "c8f442c059835e9c.jpg",
+      "mime": "image/jpeg",
+      "bytes": 304812,
+      "sha256": "c8f442c059835e9cf0873148f917427c779e66711ad60cb6badf6e75efbd7bca",
+      "rights": {
+        "source": "https://commons.wikimedia.org/wiki/File:Narikala,_Tiflis,_Georgia,_2016-09-29,_DD_91.jpg",
+        "license": "CC BY-SA 4.0",
+        "credit": "Diego Delso",
+        "title": "File:Narikala, Tiflis, Georgia, 2016-09-29, DD 91.jpg",
+        "query": "Narikala Fortress Tbilisi"
+      }
+    }
+  }
+}

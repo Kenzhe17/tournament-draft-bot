@@ -87,19 +87,32 @@ class FakeConn:
             db.balances.setdefault((params[0], params[1]), 100)
         elif s.startswith("UPDATE user_balance SET balance = $1"):
             db.balances[(params[1], params[2])] = params[0]
+        elif s.startswith("UPDATE user_balance SET balance=$3"):
+            # bet settlement credited leg: (g, u, after)
+            db.balances[(params[0], params[1])] = params[2]
         elif "DELETE FROM bets" in s:
             db.bets.pop((params[0], params[1]), None)
         elif "INSERT INTO bet_settlements" in s:
             db.settlements[params[0]] = {
                 "guild_id": params[1], "payouts": json.loads(params[6]),
             }
+        elif "economy_ledger" in s:
+            return "OK"
         else:
             raise AssertionError(f"unexpected execute: {s[:100]}")
         return "OK"
 
+    async def fetchval(self, sql, *args):
+        return 1
+
     async def fetchrow(self, sql: str, *params):
         db = self._db
         s = " ".join(sql.split())
+        if "INSERT INTO user_balance" in s:
+            # _ensure_row (RETURNING): fake treats row as existing —
+            # no mint journal in fake mode.
+            db.balances.setdefault((params[0], params[1]), 100)
+            return None
         if "FROM user_balance" in s:
             key = (params[0], params[1])
             if key not in db.balances:
@@ -111,6 +124,8 @@ class FakeConn:
             return None
         if "FROM match_odds" in s:
             return db.odds.get(params[0])
+        if "economy_ledger" in s:
+            return {"entry_id": 1}
         raise AssertionError(f"unexpected fetchrow: {s[:100]}")
 
     async def fetch(self, sql: str, *params):

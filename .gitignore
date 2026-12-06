@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+logs/
+backups/
+.pgtest/
+
+# smoke harness runtime artifacts
+tools/cc_smoke/uvicorn.log

@@ -108,6 +108,18 @@ async def clean_tables(pg_pool):
         for table in ("bets", "bet_settlements", "match_odds",
                       "user_balance", "betting_stats"):
             await conn.execute(f"DELETE FROM {table}")
+        # Ledger tables are append-only (DELETE/TRUNCATE forbidden by
+        # trigger) and persist across tests in this module-scoped PG
+        # instance. Deterministic operation_ids (e.g. betsettle:...) are
+        # reused across tests, so stale rows cause divergent-collision
+        # failures. Drop them, then reinstall the COMPLETE schema
+        # (tables + append-only guards) — never rely on partial
+        # self-heal.
+        for table in ("economy_ledger", "economy_ops",
+                      "economy_cutover_epochs"):
+            await conn.execute(f"DROP TABLE IF EXISTS {table} CASCADE")
+        from storage import economy_ledger as _el
+        await _el.ensure_schema(conn)
     yield
 
 
@@ -394,6 +406,34 @@ class TestBetSettlementRealPG:
         assert payouts[U] == 2000  # расчётная выплата
         # Но баланс ограничен MAX_BALANCE
         assert await _get_balance(pg_pool, G, U) == MAX_BALANCE
+
+    @pytest.mark.asyncio
+    async def test_payout_never_reduces_balance_at_or_above_cap(
+            self, pg_pool, bet_store, balance_store):
+        """Credit conservation: a positive payout must never reduce an
+        existing wallet balance — below/equal/above MAX_BALANCE."""
+        from config import MAX_BALANCE
+        await _set_odds(pg_pool, MID, 2.0, 1.8)
+
+        # Below cap: partial credit up to headroom (уже покрыто выше,
+        # здесь — контрольная точка «равен cap»).
+        await _set_balance(pg_pool, G, U, MAX_BALANCE)
+        await _insert_bet(pg_pool, amount=100, team="Team A")
+        payouts, _ = await bet_store.resolve_match_bets(
+            G, TID, MID, "Team A", 0)
+        assert payouts[U] == 200
+        assert await _get_balance(pg_pool, G, U) == MAX_BALANCE
+
+        # Above cap (cap-exempt): payout credits 0, balance preserved.
+        # Другой match_id — settlement_key уникален на расчёт.
+        mid2 = "tourn1_final_1"
+        await _set_odds(pg_pool, mid2, 2.0, 1.8)
+        await _set_balance(pg_pool, G, U, MAX_BALANCE + 5000)
+        await _insert_bet(pg_pool, amount=100, team="Team A", mid=mid2)
+        payouts, _ = await bet_store.resolve_match_bets(
+            G, TID, mid2, "Team A", 0)
+        assert payouts[U] == 200  # nominal payout reported
+        assert await _get_balance(pg_pool, G, U) == MAX_BALANCE + 5000
 
 
 # ---------------------------------------------------------------------------

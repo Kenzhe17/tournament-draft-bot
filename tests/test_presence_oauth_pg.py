@@ -1,0 +1,331 @@
+"""Real-PostgreSQL regression tests: Presence OAuth hotfix.
+
+Покрывает первый/повторный OAuth callback, account mismatch,
+replay state, publish после явного выбора шаблона и kill-switch —
+настоящий PostgreSQL через pgserver, без моков БД.
+Discord API (exchange_code/get_user/headless_session) замокан.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime, timedelta
+
+import pytest
+import pytest_asyncio
+
+# env до импорта presence-модулей (config/crypto читают при импорте)
+os.environ.setdefault(
+    "TOKEN_ENCRYPTION_KEY",
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",  # валидный Fernet-ключ (тестовый)
+)
+os.environ.setdefault("DATABASE_URL", "postgresql://unused:unused@localhost/unused")
+os.environ.setdefault("PRESENCE_INTERNAL_TOKEN", "test-internal-token")
+os.environ.setdefault("PRESENCE_PUBLIC_URL", "http://test.local/status")
+
+pgserver = pytest.importorskip("pgserver")
+asyncpg = pytest.importorskip("asyncpg")
+
+from presence.app import db as pdb  # noqa: E402
+from presence.app import crypto, discord_api  # noqa: E402
+from presence.app.config import SETTINGS as CFG  # noqa: E402
+import presence.app.config as pconfig  # noqa: E402
+from presence.app.routers import auth as auth_router  # noqa: E402
+from presence.app.routers import internal as internal_router  # noqa: E402
+from presence.app.routers.internal import (  # noqa: E402
+    LinkFinishBody,
+    LinkStartBody,
+    PublishBody,
+    ToggleBody,
+)
+
+pytestmark = pytest.mark.asyncio
+
+DID_A = "111111111111111111"
+DID_B = "222222222222222222"
+
+
+@pytest.fixture(scope="module")
+def pg_uri(tmp_path_factory):
+    pgdata = tmp_path_factory.mktemp("pgdata_presence_oauth")
+    srv = pgserver.get_server(str(pgdata))
+    return srv.get_uri()
+
+
+@pytest.fixture(scope="module")
+def patched_settings(pg_uri):
+    import dataclasses
+
+    mp = pytest.MonkeyPatch()
+    new = dataclasses.replace(
+        CFG,
+        database_url=pg_uri,
+        token_encryption_key=os.environ["TOKEN_ENCRYPTION_KEY"],
+        internal_token="test-internal-token",
+        public_url="http://test.local/status",
+    )
+    mp.setattr(pdb, "SETTINGS", new)
+    mp.setattr(pconfig, "SETTINGS", new)
+    mp.setattr(discord_api, "SETTINGS", new)
+    mp.setattr(crypto, "SETTINGS", new)
+    mp.setattr(auth_router, "SETTINGS", new)
+    mp.setattr(internal_router, "SETTINGS", new)
+    yield new
+    mp.undo()
+
+
+@pytest_asyncio.fixture()
+async def pg(patched_settings):
+    await pdb.init()
+    yield pdb
+    await pdb.close()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean(pg):
+    for t in ("users", "link_sessions", "events", "kv", "oauth_states"):
+        await pdb.execute(f"DELETE FROM presence.{t}")
+    yield
+
+
+# ---------------------------------------------------------------- helpers
+
+
+async def _mk_link(discord_id: str = DID_A, state: str = "state-" + DID_A) -> str:
+    await pdb.execute(
+        """INSERT INTO presence.link_sessions
+             (link_id, discord_id, state, code_verifier, expires_at)
+           VALUES ($1, $2, $3, 'verifier', now() + interval '15 minutes')""",
+        state,
+        discord_id,
+        state,
+    )
+    return state
+
+
+def _mock_discord(monkeypatch, oauth_id: str, calls: dict | None = None):
+    async def fake_exchange(code, verifier, redirect_uri):
+        if calls is not None:
+            calls["exchange"] = calls.get("exchange", 0) + 1
+        return discord_api.TokenSet(
+            access_token="at-" + oauth_id,
+            refresh_token="rt-" + oauth_id,
+            expires_in=3600,
+            scope="openid sdk.social_layer_presence",
+        )
+
+    async def fake_user(access_token):
+        return {"id": oauth_id, "username": "user" + oauth_id[-2:], "avatar": None}
+
+    async def fake_headless(access, activity, session_token):
+        if calls is not None:
+            calls["headless"] = calls.get("headless", 0) + 1
+        return discord_api.HeadlessResult(ok=True, session_token="sess-1", status=200)
+
+    monkeypatch.setattr(discord_api, "exchange_code", fake_exchange)
+    monkeypatch.setattr(discord_api, "get_user", fake_user)
+    monkeypatch.setattr(discord_api, "headless_session", fake_headless)
+
+
+# ---------------------------------------------------------------- tests
+
+
+async def test_first_auth_creates_pending_user_without_publish(pg, monkeypatch):
+    """Первое подключение: аккаунт создан, enabled=false, template NULL,
+    headless publish НЕ вызывался."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_A, calls)
+    state = await _mk_link(DID_A)
+
+    resp = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert resp.status_code == 200
+
+    row = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", DID_A
+    )
+    assert row is not None
+    assert row["enabled"] is False
+    assert row["template_id"] is None
+    assert row["status"] == "pending"
+    assert row["session_token"] is None
+    assert calls.get("headless", 0) == 0  # нет публикации до выбора шаблона
+
+    link = await pdb.fetch_one(
+        "SELECT status, oauth_discord_id FROM presence.link_sessions WHERE state = $1",
+        state,
+    )
+    assert link["status"] == "authorized"
+    assert link["oauth_discord_id"] == DID_A
+
+
+async def test_reauth_preserves_disabled_status(pg, monkeypatch):
+    """Повторная авторизация отключённого аккаунта не реактивирует его."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_A, calls)
+    # заранее «отключённый» пользователь с выбранным шаблоном
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, refresh_token, token_expires_at,
+              scope, template_id, enabled, status)
+           VALUES ($1, 'old', 'enc-old', 'enc-rt', now() + interval '1 day',
+                   'scope', 'only_you', false, 'disabled')""",
+        DID_A,
+    )
+    state = await _mk_link(DID_A, "state-reauth")
+
+    resp = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert resp.status_code == 200
+
+    row = await pdb.fetch_one(
+        "SELECT enabled, status, template_id, session_token FROM presence.users WHERE discord_id = $1",
+        DID_A,
+    )
+    assert row["enabled"] is False
+    assert row["status"] == "disabled"
+    assert row["template_id"] == "only_you"
+    assert row["session_token"] is None
+    assert calls.get("headless", 0) == 0
+
+
+async def test_reauth_enabled_user_republishes(pg, monkeypatch):
+    """Повторная авторизация включённого пользователя обновляет сессию."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_A, calls)
+    await pdb.execute(
+        """INSERT INTO presence.users
+             (discord_id, username, access_token, refresh_token, token_expires_at,
+              scope, template_id, enabled, status)
+           VALUES ($1, 'old', 'enc', 'enc', now() + interval '1 day',
+                   'scope', 'only_you', true, 'active')""",
+        DID_A,
+    )
+    state = await _mk_link(DID_A, "state-enabled")
+    resp = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert resp.status_code == 200
+    assert calls.get("headless", 0) >= 1
+
+
+async def test_account_mismatch_no_token_storage(pg, monkeypatch):
+    """OAuth под чужим аккаунтом: токены НЕ сохраняются, link failed."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_B, calls)  # OAuth вернёт DID_B
+    state = await _mk_link(DID_A, "state-mismatch")
+
+    resp = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert resp.status_code == 400
+
+    row_b = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", DID_B
+    )
+    row_a = await pdb.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", DID_A
+    )
+    assert row_b is None  # чужие токены не сохранены
+    assert row_a is None
+
+    link = await pdb.fetch_one(
+        "SELECT status FROM presence.link_sessions WHERE state = $1", state
+    )
+    assert link["status"] == "failed"
+
+
+async def test_state_replay_rejected(pg, monkeypatch):
+    """Повторный callback с тем же state отклоняется (одноразовость)."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_A, calls)
+    state = await _mk_link(DID_A, "state-replay")
+
+    r1 = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert r1.status_code == 200
+    exchanges = calls.get("exchange", 0)
+
+    r2 = await auth_router.auth_callback(code="c", state=state, error=None)
+    assert r2.status_code == 400  # «ссылка устарела»
+    assert calls.get("exchange", 0) == exchanges  # обмен не повторялся
+
+
+async def test_link_finish_account_mismatch(pg, monkeypatch):
+    """finish с чужим discord_id → 409, сессия не выдаётся."""
+    state = await _mk_link(DID_A, "state-finish")
+    await pdb.execute(
+        "UPDATE presence.link_sessions SET status='authorized', oauth_discord_id=$2 WHERE state=$1",
+        state, DID_A,
+    )
+    await pdb.execute(
+        """INSERT INTO presence.users (discord_id, username, access_token, template_id, enabled, status)
+           VALUES ($1, 'u', 'enc', NULL, false, 'pending')""",
+        DID_A,
+    )
+    with pytest.raises(Exception) as ei:
+        await internal_router.link_finish(
+            LinkFinishBody(link_id=state, discord_id=DID_B)
+        )
+    assert getattr(ei.value, "status_code", None) == 409
+
+    ok = await internal_router.link_finish(
+        LinkFinishBody(link_id=state, discord_id=DID_A)
+    )
+    # linked=true, connected=false (ещё не установлена активность)
+    assert ok["linked"] is True and ok["connected"] is False
+
+
+async def test_publish_enables_and_sets_template(pg, monkeypatch):
+    """Явная установка шаблона: template_id + enabled=true + publish."""
+    calls: dict = {}
+    _mock_discord(monkeypatch, DID_A, calls)
+    await pdb.execute(
+        """INSERT INTO presence.users (discord_id, username, access_token, template_id, enabled, status)
+           VALUES ($1, 'u', $2, NULL, false, 'pending')""",
+        DID_A,
+        crypto.encrypt("at-publish"),
+    )
+    res = await internal_router.publish(
+        PublishBody(discord_id=DID_A, template_id="only_you")
+    )
+    assert res["ok"] is True
+    row = await pdb.fetch_one(
+        "SELECT enabled, template_id, status, session_token FROM presence.users WHERE discord_id=$1",
+        DID_A,
+    )
+    assert row["enabled"] is True
+    assert row["template_id"] == "only_you"
+    assert row["status"] == "active"
+    assert row["session_token"] is not None
+
+
+async def test_toggle_enable_requires_template(pg):
+    """toggle enabled=true без шаблона → 409 no_template."""
+    await pdb.execute(
+        """INSERT INTO presence.users (discord_id, username, access_token, template_id, enabled, status)
+           VALUES ($1, 'u', 'enc', NULL, false, 'pending')""",
+        DID_A,
+    )
+    with pytest.raises(Exception) as ei:
+        await internal_router.toggle(ToggleBody(discord_id=DID_A, enabled=True))
+    assert getattr(ei.value, "status_code", None) == 409
+
+
+async def test_kill_switch_blocks_link_and_publish(pg):
+    """kill_switch=true: link/start и publish → 503; false → работают."""
+    await pdb.kv_set("kill_switch", True)
+    try:
+        with pytest.raises(Exception) as ei1:
+            await internal_router.link_start(LinkStartBody(discord_id=DID_A))
+        assert getattr(ei1.value, "status_code", None) == 503
+
+        await pdb.execute(
+            """INSERT INTO presence.users (discord_id, username, access_token, template_id, enabled, status)
+               VALUES ($1, 'u', 'enc', 'only_you', true, 'active')""",
+            DID_A,
+        )
+        with pytest.raises(Exception) as ei2:
+            await internal_router.publish(
+                PublishBody(discord_id=DID_A, template_id="only_you")
+            )
+        assert getattr(ei2.value, "status_code", None) == 503
+    finally:
+        await pdb.kv_set("kill_switch", False)
+
+    # после снятия — link/start работает
+    res = await internal_router.link_start(LinkStartBody(discord_id=DID_A))
+    assert res["link_id"] and "oauth2/authorize" in res["url"]
