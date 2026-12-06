@@ -509,6 +509,8 @@ class QuizTimeV2Host:
         topic_filter: list[str], revision_ids: dict[int, int] | None = None,
         config: Any = None,
         selection: dict[str, Any] | None = None,
+        categories: list[str] | None = None,
+        collection_texts: set[str] | None = None,
     ) -> tuple[Any, dict[int, int], dict[str, Any], list[dict[str, Any]]]:
         """Собрать SessionPlan из canonical V2-ревизий пакетов.
 
@@ -558,6 +560,33 @@ class QuizTimeV2Host:
             questions = [
                 q for q in pkg.iter_questions()
                 if self._topic_match(q, topic_filter)]
+            # ---- question-level category / collection filter ----
+            qcat: dict[str, tuple[set[str], str, str | None]] = {}
+            cats_req = set(categories or [])
+            col_set = collection_texts or set()
+            if cats_req or col_set:
+                from services.quiz_categories import _norm as _qcn
+                from services.quiz_categories import pack_tags_of as _qpt
+                from services.quiz_categories import question_categories as _qcc
+                from services.quiz_library import flatten_ir_questions as _qflat
+                ptag = _qpt(ir_raw)
+                for f in _qflat(ir_raw):
+                    c = _qcc(f, ptag)
+                    qcat[f["question_key"]] = (
+                        set(c["cats"]),
+                        _qcn(str(f.get("text") or "")),
+                        c.get("primary"))
+
+                def _qok(qk: str, _qcat=qcat, _cats=cats_req,
+                         _cols=col_set) -> bool:
+                    info = _qcat.get(qk)
+                    if info is None:
+                        return False
+                    cs, nt, _pr = info
+                    if _cats and not (cs & _cats):
+                        return False
+                    return not (_cols and nt not in _cols)
+                questions = [q for q in questions if _qok(q.question_key)]
             rep = PF.preflight_package(
                 pkg, manifest,
                 revision_id=int(rev.get("id") or 0),
@@ -614,6 +643,10 @@ class QuizTimeV2Host:
                                 playable = False
                                 reason = C.R_ASSET_NOT_READY
                                 break
+                    _ci = qcat.get(q.question_key, (set(), "", None))
+                    _grp = (_ci[2] if _ci[2] in cats_req else
+                            next(iter(sorted(_ci[0] & cats_req)), "")
+                            or (_ci[2] or ""))
                     sel_candidates.append(_SC.Candidate(
                         question_key=q.question_key, pack_id=int(pid),
                         revision_id=rev_id,
@@ -623,7 +656,8 @@ class QuizTimeV2Host:
                         fingerprint=_FP.fingerprint_question(q, amap),
                         fingerprint_version=_FP.FINGERPRINT_VERSION,
                         source_index=int(q.ordinal or 0),
-                        unsupported_reason=reason))
+                        unsupported_reason=reason,
+                        group=_grp))
                     sel_qmap[(int(pid), rev_id, q.question_key)] = q
 
         # ---- selection ordering + reservation (flagged) ---------
@@ -665,7 +699,8 @@ class QuizTimeV2Host:
                 sel_candidates, policy=sel_policy,
                 guild_id=int(sel_ctx["guild_id"]),
                 plan_id=f"qt2sel-{sel_ctx['session_id']}",
-                history=history, reservations=reservations)
+                history=history, reservations=reservations,
+                balance_groups=len(cats_req) > 1)
             sel_report = {
                 "mode": result.plan.mode,
                 "snapshot_digest": result.plan.snapshot_digest,
@@ -789,6 +824,8 @@ class QuizTimeV2Host:
         topic_filter: list[str] | None = None,
         revision_ids: dict[int, int] | None = None,
         announcement_seconds: int = 60,
+        categories: list[str] | None = None,
+        collection_names: list[str] | None = None,
     ) -> tuple[V2Runtime, dict[str, Any]]:
         """Запустить V2-сессию. Возвращает (runtime, report).
 
@@ -819,10 +856,20 @@ class QuizTimeV2Host:
         if sel_cfg is not None:
             sel_ctx = {"config": sel_cfg, "guild_id": int(guild_id),
                        "session_id": session_id, "out": {}}
+        col_texts: set[str] | None = None
+        if collection_names:
+            from services.quiz_categories import collection_texts as _ct
+            col_texts = await _ct(guild_id=int(guild_id),
+                                  collection_names=list(collection_names))
+            if not col_texts:
+                raise C.PreflightFailed(
+                    "collection_pool_empty:" + ",".join(
+                        str(n) for n in collection_names))
         plan, pins, assets_map, reports = await self.load_revision_plan(
             pack_ids=pack_ids, count=count, topic_filter=topics,
             revision_ids=revision_ids, config=cfg,
-            selection=sel_ctx)
+            selection=sel_ctx, categories=list(categories or []),
+            collection_texts=col_texts)
         sel_runtime = (sel_ctx or {}).get("out", {}).get("selection")
         sel_report = (sel_ctx or {}).get("out", {}).get(
             "selection_report") or {}
