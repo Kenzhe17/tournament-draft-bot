@@ -21,3 +21,7 @@ docker-compose.yml
 fly.toml
 render.yaml
 railway.toml
+
+qt2-curate/
+*.b64
+.review_token
