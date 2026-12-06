@@ -25,6 +25,7 @@ pgserver = pytest.importorskip("pgserver")
 asyncpg = pytest.importorskip("asyncpg")
 pytest_asyncio = pytest.importorskip("pytest_asyncio")
 
+from storage import db as _dbmod  # noqa: E402
 from storage import event_store as es  # noqa: E402
 from storage import event_reward_store as ers  # noqa: E402
 from storage import player_stats_store as pss  # noqa: E402
@@ -66,8 +67,8 @@ async def pg_pool(pg_uri, monkeypatch):
                 await conn.execute(f"DELETE FROM {t}")
             except Exception:
                 pass
-    monkeypatch.setattr(es.event_store, "_ddl_done", False)
-    monkeypatch.setattr(ers.event_reward_store, "_ddl_done", False)
+    monkeypatch.setattr(es.event_store, "_ddl_done", set())
+    monkeypatch.setattr(ers.event_reward_store, "_ddl_done", set())
     try:
         yield pool
     finally:
@@ -163,7 +164,7 @@ async def test_event_store_cooldown_persists(pg_pool):
     assert await store.last_event_type(3, 300) == "speed"
     # «Рестарт»: новый инстанс на той же БД видит кулдаун.
     fresh = es.EventStore()
-    fresh._ddl_done = True
+    fresh._ddl_done = {_dbmod.DATABASE_URL or "default"}
     # cooldown_active идёт через self-методы — используем тот же
     # pool; новый инстанс просто не имеет _ddl_done-кэша.
     assert await fresh.cooldown_active(3, 300) is True

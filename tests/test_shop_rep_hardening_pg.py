@@ -168,9 +168,9 @@ def env(monkeypatch, tmp_path, pg_pool):
     monkeypatch.setattr(
         ubs_mod.decay_tracker, "mark_processed", lambda g, u: None
     )
-    rep_balance_store._ddl_done = False
+    rep_balance_store._ddl_done = set()
     purchase_ops_store._use_db = True
-    purchase_ops_store._ddl_done = False
+    purchase_ops_store._ddl_done = set()
     user_balance_store._use_db = True
 
     shop = ShopStore()

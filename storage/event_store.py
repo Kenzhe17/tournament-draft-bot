@@ -98,14 +98,16 @@ ADD COLUMN IF NOT EXISTS result_message_id BIGINT
 
 class EventStore:
     def __init__(self) -> None:
-        self._ddl_done = False
+        self._ddl_done: set[str] = set()
 
     async def _pool(self):
         from storage.db import get_pool
         return await get_pool()
 
     async def _ensure_ddl(self, conn) -> None:
-        if not self._ddl_done:
+        from storage import db as _dbmod
+        _key = _dbmod.DATABASE_URL or "default"
+        if _key not in self._ddl_done:
             # Advisory lock сериализует DDL между процессами:
             # DROP+CREATE UNIQUE INDEX иначе может гоняться
             # и оставить канал без защиты от двойных active.
@@ -118,7 +120,7 @@ class EventStore:
                 await conn.execute(EVENT_ALTER_DDL)
             finally:
                 await conn.execute("SELECT pg_advisory_unlock(727001)")
-            self._ddl_done = True
+            self._ddl_done.add(_key)
 
     # ---------------------------------------------------------- события
 

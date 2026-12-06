@@ -145,7 +145,7 @@ def env(monkeypatch, tmp_path, pg_pool):
     monkeypatch.setattr(svc, "shop_ops_store", ops)
     # purchase_ops_store — реальный PG-синглтон (не патчим)
     purchase_ops_store._use_db = True
-    purchase_ops_store._ddl_done = False
+    purchase_ops_store._ddl_done = set()
     user_balance_store._use_db = True
 
     item = ShopItem(

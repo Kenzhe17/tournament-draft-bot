@@ -61,7 +61,7 @@ PENDING_STATUSES = ("reserved", "charged", "unknown")
 class ShopPurchaseOpsStore:
     def __init__(self) -> None:
         self._use_db = True
-        self._ddl_done = False
+        self._ddl_done: set[str] = set()
         self._json_ops: dict[str, dict[str, Any]] = {}
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         self._load_json()
@@ -90,10 +90,12 @@ class ShopPurchaseOpsStore:
     # ------------------------------------------------------------------ db
 
     async def _ensure_ddl(self, conn) -> None:
-        if not self._ddl_done:
+        from storage import db as _dbmod
+        _key = _dbmod.DATABASE_URL or "default"
+        if _key not in self._ddl_done:
             await conn.execute(DDL)
             await conn.execute(INDEX_DDL)
-            self._ddl_done = True
+            self._ddl_done.add(_key)
 
     async def _pool(self):
         from storage.db import get_pool

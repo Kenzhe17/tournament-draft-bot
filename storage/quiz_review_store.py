@@ -129,7 +129,8 @@ class QuizReviewStore:
     """Async store; DDL идемпотентна + advisory lock (как V2 store)."""
 
     async def _ensure_ddl(self, conn) -> None:
-        key = "default"
+        from storage import db as _dbmod
+        key = _dbmod.DATABASE_URL or "default"
         guard = _ddl_guard.get(key)
         if guard is None:
             guard = [asyncio.Lock(), False]

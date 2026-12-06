@@ -259,10 +259,12 @@ CREATE INDEX IF NOT EXISTS quiz_automod_state_round_idx
 
 class QuizTimeStore:
     def __init__(self) -> None:
-        self._ddl_done = False
+        self._ddl_done: set[str] = set()
 
     async def _ensure_ddl(self, conn) -> None:
-        if not self._ddl_done:
+        from storage import db as _dbmod
+        _key = _dbmod.DATABASE_URL or "default"
+        if _key not in self._ddl_done:
             await conn.execute(DDL)
             # Миграции для существующих БД (CREATE TABLE IF NOT EXISTS
             # не добавляет колонки в уже созданные таблицы).
@@ -276,7 +278,7 @@ class QuizTimeStore:
             await conn.execute(
                 "ALTER TABLE quiz_automod_state "
                 "ADD COLUMN IF NOT EXISTS contract_version TEXT")
-            self._ddl_done = True
+            self._ddl_done.add(_key)
 
     # ------------------------------------------------ packs/questions
 

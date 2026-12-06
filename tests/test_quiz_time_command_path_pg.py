@@ -26,8 +26,9 @@ discord = pytest.importorskip("discord")
 import storage.db as dbmod
 import config as _config
 from cogs.quiz_time import QuizTimeCog
+from storage import event_store as _event_store_mod
 from storage.event_store import event_store
-from storage.quiz_review_store import quiz_review_store
+from storage.quiz_review_store import REVIEW_DDL, quiz_review_store
 from storage.quiz_time_store import DDL as LEGACY_DDL
 from storage.quiz_time_store import QuizTimeStore, quiz_time_store
 from storage.quiz_time_v2_store import V2_DDL, QuizTimeV2Store
@@ -324,6 +325,14 @@ async def env(pg_uri):
     async with pool.acquire() as conn:
         await conn.execute(LEGACY_DDL)
         await conn.execute(V2_DDL)
+        # DDL в обход singleton-гардов (_ddl_done/_ddl_guard глобальны
+        # на процесс, а pgserver-БД у каждого модуля своя — в полном
+        # прогоне guard уже "сработал" на чужой БД).
+        for stmt in (_event_store_mod.DDL, _event_store_mod.INDEX_DDL,
+                     _event_store_mod.CHANNEL_DDL,
+                     _event_store_mod.CHANNEL_ALTER_DDL,
+                     _event_store_mod.EVENT_ALTER_DDL, REVIEW_DDL):
+            await conn.execute(stmt)
     try:
         yield {"pool": pool}
     finally:
