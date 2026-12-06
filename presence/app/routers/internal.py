@@ -1,13 +1,25 @@
-"""Внутренние эндпоинты для основного бота и Control Center."""
+"""Внутренние эндпоинты для бота (/status) и Control Center.
+
+Все требуют заголовок X-Internal-Token. Никаких пользовательских токенов здесь нет.
+"""
 
 from __future__ import annotations
 
+import logging
+import secrets
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
 
-from .. import db
+from .. import catalog, db, discord_api, presence
 from ..config import SETTINGS
+from ..worker import _refresh_invite_link
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/internal")
+
+LINK_TTL = timedelta(minutes=15)
 
 
 async def require_internal(x_internal_token: str | None = Header(default=None)) -> None:
@@ -15,16 +27,34 @@ async def require_internal(x_internal_token: str | None = Header(default=None)) 
         raise HTTPException(status_code=403, detail="forbidden")
 
 
-@router.get("/status/{discord_id}", dependencies=[Depends(require_internal)])
-async def user_status(discord_id: str) -> dict:
-    """Статус presence-подключения пользователя для команды /status в боте."""
-    row = await db.fetch_one(
-        """SELECT template_id, enabled, status, session_at
-           FROM presence.users WHERE discord_id = $1""",
-        discord_id,
-    )
-    if row is None:
-        return {"connected": False}
+class LinkStartBody(BaseModel):
+    discord_id: str = Field(min_length=5, max_length=30)
+
+
+class LinkFinishBody(BaseModel):
+    link_id: str = Field(min_length=10, max_length=100)
+    discord_id: str = Field(min_length=5, max_length=30)
+
+
+class PublishBody(BaseModel):
+    discord_id: str = Field(min_length=5, max_length=30)
+    template_id: str = Field(min_length=1, max_length=60)
+
+
+class ToggleBody(BaseModel):
+    discord_id: str = Field(min_length=5, max_length=30)
+    enabled: bool
+
+
+class IdBody(BaseModel):
+    discord_id: str = Field(min_length=5, max_length=30)
+
+
+class KillBody(BaseModel):
+    enabled: bool
+
+
+def _user_state(row) -> dict:
     connected = bool(
         row["enabled"] and row["status"] == "active" and row["session_at"] is not None
     )
@@ -34,3 +64,111 @@ async def user_status(discord_id: str) -> dict:
         "enabled": bool(row["enabled"]),
         "status": row["status"],
     }
+
+
+@router.get("/catalog", dependencies=[Depends(require_internal)])
+async def get_catalog() -> dict:
+    return {
+        "templates": catalog.public_list(SETTINGS.public_url),
+        "invite_url": await _refresh_invite_link(),
+        "kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch),
+    }
+
+
+@router.get("/status/{discord_id}", dependencies=[Depends(require_internal)])
+async def user_status(discord_id: str) -> dict:
+    row = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
+    )
+    if row is None:
+        return {"connected": False}
+    return _user_state(row)
+
+
+@router.post("/link/start", dependencies=[Depends(require_internal)])
+async def link_start(body: LinkStartBody) -> dict:
+    """Создать одноразовую OAuth-связку для Discord-пользователя."""
+    verifier, challenge = discord_api.pkce_pair()
+    link_id = secrets.token_urlsafe(24)
+    await db.execute(
+        """INSERT INTO presence.link_sessions
+             (link_id, discord_id, state, code_verifier, expires_at)
+           VALUES ($1, $2, $3, $4, $5)""",
+        link_id,
+        body.discord_id,
+        link_id,  # state == link_id: неугадываемый одноразовый идентификатор
+        verifier,
+        datetime.now(UTC) + LINK_TTL,
+    )
+    redirect_uri = f"{SETTINGS.public_url}/api/auth/callback"
+    return {"link_id": link_id, "url": discord_api.authorize_url(link_id, challenge, redirect_uri)}
+
+
+@router.post("/link/finish", dependencies=[Depends(require_internal)])
+async def link_finish(body: LinkFinishBody) -> dict:
+    """Завершить привязку: проверить, что OAuth прошёл тем же Discord-аккаунтом."""
+    link = await db.fetch_one(
+        """UPDATE presence.link_sessions SET consumed = true
+           WHERE link_id = $1 AND consumed = false AND expires_at > now()
+             AND status = 'authorized'
+           RETURNING discord_id, oauth_discord_id""",
+        body.link_id,
+    )
+    if link is None:
+        raise HTTPException(status_code=409, detail="link_not_ready")
+    if link["oauth_discord_id"] != body.discord_id:
+        raise HTTPException(status_code=409, detail="account_mismatch")
+    row = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+    )
+    if row is None:
+        raise HTTPException(status_code=409, detail="not_connected")
+    return _user_state(row)
+
+
+@router.post("/publish", dependencies=[Depends(require_internal)])
+async def publish(body: PublishBody) -> dict:
+    if not catalog.exists(body.template_id):
+        raise HTTPException(status_code=400, detail="unknown_template")
+    row = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+    )
+    if row is None:
+        raise HTTPException(status_code=409, detail="not_connected")
+    await db.execute(
+        "UPDATE presence.users SET template_id = $2, updated_at = now() WHERE discord_id = $1",
+        body.discord_id,
+        body.template_id,
+    )
+    user = dict(await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+    ))
+    result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
+    return {"ok": result["ok"], "error": result["error"]}
+
+
+@router.post("/toggle", dependencies=[Depends(require_internal)])
+async def toggle(body: ToggleBody) -> dict:
+    row = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+    )
+    if row is None:
+        raise HTTPException(status_code=409, detail="not_connected")
+    if body.enabled:
+        user = dict(row)
+        result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
+        return {"ok": result["ok"], "error": result["error"]}
+    await presence.disable_user(body.discord_id)
+    return {"ok": True}
+
+
+@router.post("/revoke", dependencies=[Depends(require_internal)])
+async def revoke(body: IdBody) -> dict:
+    await presence.delete_user_data(body.discord_id)
+    return {"ok": True}
+
+
+@router.post("/kill-switch", dependencies=[Depends(require_internal)])
+async def kill_switch(body: KillBody) -> dict:
+    await db.kv_set("kill_switch", body.enabled)
+    return {"kill_switch": body.enabled}

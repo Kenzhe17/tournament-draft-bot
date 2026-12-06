@@ -16,30 +16,30 @@ HEARTBEAT_EVERY = 14 * 60
 TOKEN_REFRESH_MARGIN = 300  # обновлять access token за 5 минут до истечения
 
 
-def build_activity(user: Any, public_url: str) -> dict[str, Any]:
+def build_activity(user: Any, public_url: str, invite_url: str) -> dict[str, Any]:
     tpl = catalog.get(user["template_id"])
     discord_id = user["discord_id"]
-    details = (user["details_override"] or "").strip() or tpl.details
-    state = (user["state_override"] or "").strip() or tpl.state
-    details = details[:128]
-    state = state[:128]
     go = f"{public_url}/go/{tpl.id}?u={discord_id}"
-    return {
-        "name": "r!z3",
+    activity: dict[str, Any] = {
+        "name": tpl.activity_name[:128],
         "type": 0,  # PLAYING
         "application_id": "",
         "platform": "desktop",
-        "details": details,
-        "state": state,
+        "details": tpl.details[:128],
         "details_url": go,
-        "state_url": go,
         "assets": {
-            "large_image": f"{public_url}/assets/{tpl.id}_large.png",
-            "large_text": tpl.large_text,
-            "small_image": f"{public_url}/assets/{tpl.id}_small.png",
-            "small_text": tpl.small_text,
+            "large_image": f"{public_url}/assets/{tpl.image_key}.png",
+            "large_text": tpl.image_text[:128],
         },
+        "buttons": [tpl.button_label[:32]] if tpl.button_label else [],
+        "metadata": {"button_urls": [invite_url or go]},
     }
+    if tpl.state:
+        activity["state"] = tpl.state[:128]
+        activity["state_url"] = go
+    if tpl.timer == "elapsed":
+        activity["timestamps"] = {"start": int(time.time() * 1000)}
+    return activity
 
 
 def _with_app_id(activity: dict[str, Any]) -> dict[str, Any]:
@@ -89,7 +89,7 @@ async def ensure_fresh_token(user: dict[str, Any]) -> str | None:
     return tokens.access_token
 
 
-async def publish_user(user: dict[str, Any], public_url: str, record: bool = True) -> dict[str, Any]:
+async def publish_user(user: dict[str, Any], public_url: str, record: bool = True, invite_url: str | None = None) -> dict[str, Any]:
     """Создать/обновить headless-сессию пользователя.
 
     Возвращает {'ok': bool, 'error': str|None, 'retry_after': float}.
@@ -107,7 +107,7 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
         except RuntimeError:
             session_token = None
 
-    activity = _with_app_id(build_activity(user, public_url))
+    activity = _with_app_id(build_activity(user, public_url, invite_url))
 
     refreshed = False
     recreated = False

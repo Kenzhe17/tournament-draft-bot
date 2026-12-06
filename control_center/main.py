@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -33,12 +34,44 @@ from control_center.routers import (
 logger = logging.getLogger(__name__)
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    # r!z3 Presence: изолированный модуль (своя схема presence.*).
+    # Ошибки не должны влиять на Control Center.
+    presence_started = False
+    try:
+        from presence.app import db as presence_db
+        from presence.app import worker as presence_worker
+        from presence.app.config import SETTINGS as PRESENCE_SETTINGS
+
+        if PRESENCE_SETTINGS.database_url:
+            await presence_db.init()
+            presence_worker.start()
+            presence_started = True
+            logger.info("presence module started")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("presence module init failed: %s", exc)
+    try:
+        yield
+    finally:
+        if presence_started:
+            try:
+                from presence.app import db as presence_db
+                from presence.app import worker as presence_worker
+
+                await presence_worker.stop()
+                await presence_db.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="r!z3 Control Center API",
         version="0.1.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
+        lifespan=_lifespan,
     )
 
     # Панель и API могут быть на разных origin (Vite dev / Railway).
@@ -71,6 +104,17 @@ def create_app() -> FastAPI:
         )
     else:
         logger.info("Control Center: все обязательные переменные заданы")
+
+    # r!z3 Presence: публичный сервис на /status/* (OAuth callback,
+    # privacy, assets, internal API). Монтируется ДО статики панели,
+    # т.к. "/" catch-all иначе перехватит пути.
+    try:
+        from presence.app.main import app as presence_app
+
+        app.mount("/status", presence_app, name="presence")
+        logger.info("presence mounted at /status")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("presence mount failed: %s", exc)
 
     # React-сборка панели (panel/dist). Если каталог отсутствует
     # (dev-окружение без frontend build), API продолжает работать —

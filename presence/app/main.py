@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, discord_api, worker
 from .config import SETTINGS
-from .routers import admin, auth, internal, public, user
+from .routers import auth, internal, public
 
 logging.basicConfig(
     level=logging.INFO,
@@ -37,8 +37,6 @@ app = FastAPI(title="r!z3 Presence", lifespan=lifespan, docs_url=None, redoc_url
 
 app.include_router(public.router)
 app.include_router(auth.router)
-app.include_router(user.router)
-app.include_router(admin.router)
 app.include_router(internal.router)
 
 
@@ -74,12 +72,7 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
 @app.get("/{full_path:path}", include_in_schema=False)
-async def spa(full_path: str):
-    if full_path.startswith("api/"):
-        from fastapi.responses import JSONResponse
+async def not_found(full_path: str):
+    from fastapi.responses import JSONResponse
 
-        return JSONResponse({"detail": "not_found"}, status_code=404)
-    candidate = WEB_DIR / full_path
-    if full_path and candidate.is_file() and WEB_DIR in candidate.resolve().parents:
-        return FileResponse(candidate)
-    return FileResponse(WEB_DIR / "index.html")
+    return JSONResponse({"detail": "not_found"}, status_code=404)

@@ -58,6 +58,9 @@ async def _tick() -> None:
         await db.execute(
             "DELETE FROM presence.oauth_states WHERE expires_at < now() - interval '1 hour'"
         )
+        await db.execute(
+            "DELETE FROM presence.link_sessions WHERE expires_at < now() - interval '1 hour'"
+        )
     except Exception:  # noqa: BLE001
         pass
     now = time.time()
@@ -77,7 +80,10 @@ async def _tick() -> None:
     async def _one(row) -> None:
         async with sem:
             try:
-                await presence.publish_user(dict(row), SETTINGS.public_url, record=False)
+                await presence.publish_user(
+                    dict(row), SETTINGS.public_url, record=False,
+                    invite_url=await _refresh_invite_link(),
+                )
             except Exception:  # noqa: BLE001
                 logger.exception("publish failed for %s", row["discord_id"])
 

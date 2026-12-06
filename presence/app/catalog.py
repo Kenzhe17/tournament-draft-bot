@@ -1,88 +1,56 @@
-"""Каталог из шести фирменных шаблонов Rich Presence."""
+"""Каталог шаблонов Rich Presence — из утверждённого templates.json."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+_TEMPLATES_JSON = Path(__file__).resolve().parent.parent / "templates.json"
 
 
 @dataclass(frozen=True)
 class Template:
     id: str
-    title: str
-    tagline: str
+    order: int
+    display_name: str
+    activity_name: str
     details: str
-    state: str
-    accent: str  # css-цвет для UI
-    large_text: str
-    small_text: str
+    state: str | None
+    image_key: str
+    image_text: str
+    timer: str  # "elapsed" | "none"
+    button_label: str
 
 
-TEMPLATES: tuple[Template, ...] = (
-    Template(
-        id="closer",
-        title="Немного ближе",
-        tagline="Мягкий лиловый",
-        details="немного ближе ♡",
-        state="маленькая вселенная",
-        accent="#C9A8E8",
-        large_text="Немного ближе",
-        small_text="r!z3",
-    ),
-    Template(
-        id="midnight",
-        title="После полуночи",
-        tagline="Тёмный сине-серый",
-        details="после полуночи",
-        state="на своей волне",
-        accent="#8FA3BF",
-        large_text="После полуночи",
-        small_text="r!z3",
-    ),
-    Template(
-        id="ownpeople",
-        title="Свои люди",
-        tagline="Шалфейный",
-        details="в хорошей компании",
-        state="среди своих",
-        accent="#A8C6A2",
-        large_text="Свои люди",
-        small_text="r!z3",
-    ),
-    Template(
-        id="together",
-        title="Вместе",
-        tagline="Пыльно-розовый",
-        details="два сердца",
-        state="одна маленькая вселенная",
-        accent="#D8A7B1",
-        large_text="Вместе",
-        small_text="r!z3",
-    ),
-    Template(
-        id="calm",
-        title="Вне суеты",
-        tagline="Серебристый, графит",
-        details="вне суеты",
-        state="здесь спокойно",
-        accent="#C9CED6",
-        large_text="Вне суеты",
-        small_text="r!z3",
-    ),
-    Template(
-        id="ingame",
-        title="В игре",
-        tagline="Тёплый песочный",
-        details="ещё одну катку?",
-        state="играем вместе",
-        accent="#D9B98C",
-        large_text="В игре",
-        small_text="r!z3",
-    ),
-)
+@lru_cache(maxsize=1)
+def _load() -> tuple[Template, ...]:
+    data = json.loads(_TEMPLATES_JSON.read_text(encoding="utf-8"))
+    out = []
+    for t in sorted(data["templates"], key=lambda x: x["order"]):
+        btn = (t.get("buttons") or [{}])[0]
+        out.append(
+            Template(
+                id=t["id"],
+                order=t["order"],
+                display_name=t["display_name"],
+                activity_name=t["activity_name"],
+                details=t["details"],
+                state=t.get("state"),
+                image_key=t["large_image_asset_key"],
+                image_text=t["large_image_text"],
+                timer=t.get("timer", "none"),
+                button_label=btn.get("label", ""),
+            )
+        )
+    return tuple(out)
 
+
+TEMPLATES: tuple[Template, ...] = _load()
 _BY_ID = {t.id: t for t in TEMPLATES}
-
-DEFAULT_TEMPLATE = "closer"
+DEFAULT_TEMPLATE = TEMPLATES[0].id
+PAGE_SIZE = 5
 
 
 def get(template_id: str | None) -> Template:
@@ -97,15 +65,15 @@ def public_list(public_url: str) -> list[dict]:
     return [
         {
             "id": t.id,
-            "title": t.title,
-            "tagline": t.tagline,
+            "order": t.order,
+            "display_name": t.display_name,
+            "activity_name": t.activity_name,
             "details": t.details,
             "state": t.state,
-            "accent": t.accent,
-            "large_text": t.large_text,
-            "small_text": t.small_text,
-            "large_image": f"{public_url}/assets/{t.id}_large.png",
-            "small_image": f"{public_url}/assets/{t.id}_small.png",
+            "image": f"{public_url}/assets/{t.image_key}.png",
+            "image_text": t.image_text,
+            "timer": t.timer,
+            "button_label": t.button_label,
         }
         for t in TEMPLATES
     ]
