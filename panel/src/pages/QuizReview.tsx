@@ -11,6 +11,15 @@ const STATUS_RU: Record<string, string> = {
   pending: "Ожидает", approved: "Одобрено", rejected: "Отклонено",
   favorite: "Избранное", later: "Позже", excluded: "Исключено",
 };
+const VIEW_RU: Record<string, string> = {
+  all: "Все вопросы", unique_playable: "Уникальные играбельные",
+  first_batch: "Рекомендуемый batch", anime: "Аниме/манхва",
+  memes: "Мемы и интернет", games: "Игры",
+  mobile: "Мобильные игры", music: "Музыка",
+  kz: "Казахстан и СНГ", flagged: "Флаги на проверку",
+  unsupported: "Неподдерживаемые", awaiting: "Ожидают ревью",
+  rejected: "Отклонённые",
+};
 const PLAY_RU: Record<string, string> = {
   playable: "✅ Играбельный", supported: "🟡 Поддерживается",
   unsupported: "❌ Не поддерживается", invalid: "⛔ Невалидный",
@@ -128,6 +137,10 @@ export default function QuizReview() {
   const [media, setMedia] = useState("");
   const [dup, setDup] = useState("");
   const [collId, setCollId] = useState(0);
+  const [view, setView] = useState("all");
+  const [viewCounts, setViewCounts] = useState<Record<string,
+    { questions: number; playable: number }>>({});
+  const [imported, setImported] = useState("");
   const [offset, setOffset] = useState(0);
   const [selIds, setSelIds] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -137,6 +150,8 @@ export default function QuizReview() {
     quizReviewApi.packs().then(r => setPacks(r.packs)).catch(() => {});
     quizReviewApi.collections().then(r =>
       setCollections(r.collections)).catch(() => {});
+    quizReviewApi.views().then(r =>
+      setViewCounts(r.views)).catch(() => {});
   }, []);
 
   const loadQ = useCallback((off: number) => {
@@ -147,11 +162,13 @@ export default function QuizReview() {
       playable: playable || undefined, media: media || undefined,
       is_duplicate: dup === "" ? undefined : dup === "1",
       collection_id: collId || undefined,
+      view: view === "all" ? undefined : view,
+      imported: imported || undefined,
     };
     quizReviewApi.questions(p).then(r => {
       setItems(r.items); setTotal(r.total); setOffset(off);
     }).catch(() => {}).finally(() => setBusy(false));
-  }, [q, packId, status, playable, media, dup, collId]);
+  }, [q, packId, status, playable, media, dup, collId, view, imported]);
 
   useEffect(loadPacks, [loadPacks]);
   useEffect(() => { loadQ(0); }, [loadQ]);
@@ -264,6 +281,19 @@ export default function QuizReview() {
           </div>
         </div>
         <div className="qr-sec">
+          <div className="qr-sec-t">Вид каталога</div>
+          <div className="qr-filters">
+            <select value={view} onChange={e => setView(e.target.value)}>
+              {Object.keys(VIEW_RU).map(v => (
+                <option key={v} value={v}>
+                  {VIEW_RU[v]}
+                  {viewCounts[v] ?
+                    ` (${viewCounts[v].questions})` : ""}
+                </option>))}
+            </select>
+          </div>
+        </div>
+        <div className="qr-sec">
           <div className="qr-sec-t">Фильтры</div>
           <div className="qr-filters">
             <select value={status} onChange={e => setStatus(e.target.value)}>
@@ -285,6 +315,12 @@ export default function QuizReview() {
               <option value="audio">Аудио</option>
               <option value="video">Видео</option>
               <option value="none">Без медиа</option>
+            </select>
+            <select value={imported}
+              onChange={e => setImported(e.target.value)}>
+              <option value="">Импорт: все</option>
+              <option value="yes">Только импортированные</option>
+              <option value="no">Только discovered</option>
             </select>
             <select value={dup}
               onChange={e => setDup(e.target.value)}>

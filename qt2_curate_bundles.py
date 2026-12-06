@@ -60,6 +60,10 @@ async def build_one(rec: dict, bundle_root: Path,
                                  source_name=siq.name)
     pkg = res.package
     ir = C.ir_package_to_dict(pkg)
+    # enum round-trip: ItemKind.X str-enum ломает kind-матчинг в
+    # flatten (str(ItemKind.IMAGE) != "image"); JSON dump даёт
+    # чистые строки — как в проде (IR всегда идёт через JSON/DB).
+    ir = json.loads(json.dumps(ir, ensure_ascii=False))
     (bdir / "ir.json").write_text(
         json.dumps(ir, ensure_ascii=False), encoding="utf-8")
 

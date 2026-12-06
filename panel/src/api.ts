@@ -601,6 +601,10 @@ const qrParams = (p: Record<string, string | number | boolean | undefined>) => {
   return sp.toString();
 };
 export const quizReviewApi = {
+  views: () =>
+    get<{ views: Record<string, { questions: number;
+      playable: number; packs?: number }> }>(
+      "/api/quiz-review/views"),
   packs: (q = "", status = "", sourceKind = "") =>
     get<{ packs: QRPack[]; total: number }>(
       `/api/quiz-review/packs?${qrParams({ q, status, source_kind: sourceKind })}`),

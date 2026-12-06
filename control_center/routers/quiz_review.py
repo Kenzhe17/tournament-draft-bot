@@ -119,6 +119,8 @@ async def list_questions(
     media: str = "",
     is_duplicate: bool | None = None,
     collection_id: int | None = None,
+    view: str = "",
+    imported: str = "",
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Response = Depends(_no_store),
@@ -132,13 +134,29 @@ async def list_questions(
             gid, int(collection_id), q=q, limit=limit, offset=offset)
         return {"items": items, "total": total,
                 "limit": limit, "offset": offset}
+    if view == "first_batch":
+        pack_key = ",".join(_first_batch_keys())
+        view = ""
     rows, total = await quiz_review_store.list_questions(
         guild_id=gid, pack_row_id=pack_id, pack_key=pack_key, q=q,
         review_status=review_status, playable=playable, media=media,
-        is_duplicate=is_duplicate, limit=limit, offset=offset)
+        is_duplicate=is_duplicate, view=view, imported=imported,
+        limit=limit, offset=offset)
     items = [_q_brief(r) for r in rows]
     return {"items": items, "total": total,
             "limit": limit, "offset": offset}
+
+
+def _first_batch_keys() -> list[str]:
+    try:
+        from services.quiz_review_index import bundles_root
+        fbp = bundles_root() / "_first_batch.json"
+        if fbp.is_file():
+            return [f"bundle:{b}" for b in json.loads(
+                fbp.read_text(encoding="utf-8")).get("bundle_ids") or []]
+    except Exception:  # noqa: BLE001, S110
+        pass
+    return []
 
 
 async def _collection_questions(gid: int, collection_id: int, *,
@@ -173,6 +191,15 @@ async def _pool():
     return await get_pool()
 
 
+def _jlist(v: Any) -> list[Any]:
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            return []
+    return list(v) if isinstance(v, list) else []
+
+
 def _q_brief(r: dict[str, Any]) -> dict[str, Any]:
     payload = r.get("payload") or {}
     if isinstance(payload, str):
@@ -192,8 +219,8 @@ def _q_brief(r: dict[str, Any]) -> dict[str, Any]:
         "text_preview": r["text_preview"],
         "answer_kind": r["answer_kind"],
         "answer_display": r["answer_display"],
-        "aliases": r.get("aliases") or [],
-        "media_kinds": r.get("media_kinds") or [],
+        "aliases": _jlist(r.get("aliases")),
+        "media_kinds": _jlist(r.get("media_kinds")),
         "has_media": bool(r["has_media"]),
         "playable": bool(r["playable"]),
         "admission_status": r["admission_status"],

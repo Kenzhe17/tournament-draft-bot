@@ -108,6 +108,23 @@ _ddl_guard: dict[str, list] = {}
 _DDL_LOCK_KEY = 0x51545256  # 'QTRV'
 
 
+VIEW_SQL: dict[str, str] = {
+    "all": "",
+    "unique_playable": "qq.playable AND NOT qq.is_duplicate",
+    "first_batch": "",  # resolved via pack_key list in router
+    "anime": "p.meta::text ILIKE '%Аниме%'",
+    "memes": "p.meta::text ILIKE '%Мемы%'",
+    "games": "(p.meta::text ILIKE '%Игры%' OR p.meta::text ILIKE '%Counter%' OR p.meta::text ILIKE '%Dota%')",
+    "mobile": "(p.meta::text ILIKE '%Мобильн%' OR p.meta::text ILIKE '%Mobile%' OR p.meta::text ILIKE '%Free Fire%')",
+    "music": "p.meta::text ILIKE '%Музык%'",
+    "kz": "(p.meta::text ILIKE '%Казахстан%' OR p.meta::text ILIKE '%Қазақ%' OR p.meta::text ILIKE '%Казах%')",
+    "flagged": "p.meta::text ILIKE '%flagged%'",
+    "unsupported": "NOT qq.playable",
+    "awaiting": "qq.review_status='pending'",
+    "rejected": "qq.review_status='rejected'",
+}
+
+
 class QuizReviewStore:
     """Async store; DDL идемпотентна + advisory lock (как V2 store)."""
 
@@ -245,26 +262,18 @@ class QuizReviewStore:
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
             async with conn.transaction():
+                prev = await conn.fetch(
+                    "SELECT question_key, review_status FROM "
+                    "quiz_review_questions WHERE pack_row_id=$1 "
+                    "AND guild_id=$2", int(pack_row_id), int(guild_id))
+                prev_status = {str(r["question_key"]):
+                               str(r["review_status"]) for r in prev}
                 await conn.execute(
                     "DELETE FROM quiz_review_questions "
                     "WHERE pack_row_id=$1 AND guild_id=$2",
                     int(pack_row_id), int(guild_id))
-                for q in questions:
-                    await conn.execute(
-                        """
-                        INSERT INTO quiz_review_questions
-                            (guild_id, pack_row_id, content_ref,
-                             question_key, ordinal, round_name,
-                             theme_name, question_type, text,
-                             text_preview, answer_kind, answer_display,
-                             aliases, search_text, media_kinds, has_media,
-                             playable, admission_status, primary_reason,
-                             is_duplicate, review_status, payload)
-                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
-                                $13,$14,$15,$16,$17,$18,$19,$20,'pending',$21)
-                        ON CONFLICT (guild_id, content_ref, question_key)
-                        DO NOTHING
-                        """,
+                rows = [
+                    (
                         int(guild_id), int(pack_row_id), content_ref,
                         str(q.get("question_key") or ""),
                         int(q.get("ordinal") or 0),
@@ -286,7 +295,29 @@ class QuizReviewStore:
                         str((q.get("admission") or {})
                             .get("primary_reason") or "")[:300],
                         bool(q.get("is_duplicate")),
-                        json.dumps(q, ensure_ascii=False, default=str))
+                        prev_status.get(
+                            str(q.get("question_key") or ""),
+                            "pending"),
+                        json.dumps(q, ensure_ascii=False, default=str),
+                    )
+                    for q in questions
+                ]
+                if rows:
+                    await conn.executemany(
+                        """
+                        INSERT INTO quiz_review_questions
+                            (guild_id, pack_row_id, content_ref,
+                             question_key, ordinal, round_name,
+                             theme_name, question_type, text,
+                             text_preview, answer_kind, answer_display,
+                             aliases, search_text, media_kinds, has_media,
+                             playable, admission_status, primary_reason,
+                             is_duplicate, review_status, payload)
+                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
+                                $13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+                        ON CONFLICT (guild_id, content_ref, question_key)
+                        DO NOTHING
+                        """, rows)
         return len(questions)
 
     async def list_questions(self, *, guild_id: int,
@@ -295,6 +326,8 @@ class QuizReviewStore:
                              playable: str = "", media: str = "",
                              is_duplicate: bool | None = None,
                              pack_key: str = "",
+                             view: str = "",
+                             imported: str = "",
                              limit: int = 50, offset: int = 0
                              ) -> tuple[list[dict[str, Any]], int]:
         pool = await get_pool()
@@ -306,8 +339,13 @@ class QuizReviewStore:
                 a.append(int(pack_row_id))
                 conds.append(f"qq.pack_row_id=${len(a)}")
             if pack_key:
-                a.append(pack_key)
-                conds.append(f"p.pack_key=${len(a)}")
+                keys = [k.strip() for k in pack_key.split(",") if k.strip()]
+                if len(keys) == 1:
+                    a.append(keys[0])
+                    conds.append(f"p.pack_key=${len(a)}")
+                elif keys:
+                    a.append(keys)
+                    conds.append(f"p.pack_key = ANY(${len(a)})")
             if q.strip():
                 a.append(f"%{q.strip()}%")
                 conds.append(f"qq.search_text ILIKE ${len(a)}")
@@ -337,7 +375,13 @@ class QuizReviewStore:
                 conds.append(
                     "qq.is_duplicate" if is_duplicate
                     else "NOT qq.is_duplicate")
-            w = " AND ".join(conds)
+            vsql = VIEW_SQL.get(view, "")
+            w_view = f" AND {vsql}" if vsql else ""
+            if imported == "yes":
+                w_view += " AND qq.content_ref LIKE 'prod:%'"
+            elif imported == "no":
+                w_view += " AND qq.content_ref NOT LIKE 'prod:%'"
+            w = " AND ".join(conds) + w_view
             join = "JOIN quiz_review_packs p ON p.id=qq.pack_row_id"
             total = int(await conn.fetchval(
                 f"SELECT count(*) FROM quiz_review_questions qq {join} "
