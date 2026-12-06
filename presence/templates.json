@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "invite_url_env": "RIZ3_SERVER_INVITE_URL",
+  "templates": [
+    {
+      "id": "only_you",
+      "order": 1,
+      "category": "romance",
+      "display_name": "only you ♡",
+      "activity_name": "only you ♡",
+      "activity_type": "playing",
+      "details": "in every universe",
+      "state": "just you and me",
+      "large_image_asset_key": "only_you",
+      "large_image_file": "assets/only_you.png",
+      "large_image_text": "only you ♡",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "♡ together",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "somewhere_with_you",
+      "order": 2,
+      "category": "romance",
+      "display_name": "somewhere with you",
+      "activity_name": "somewhere with you",
+      "activity_type": "playing",
+      "details": "君と一緒に",
+      "state": "wherever you are",
+      "large_image_asset_key": "somewhere_with_you",
+      "large_image_file": "assets/somewhere_with_you.png",
+      "large_image_text": "somewhere with you",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "our little world",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "love_endlessly",
+      "order": 3,
+      "category": "romance",
+      "display_name": "love, endlessly",
+      "activity_name": "love, endlessly",
+      "activity_type": "playing",
+      "details": "∞",
+      "state": "always yours",
+      "large_image_asset_key": "love_endlessly",
+      "large_image_file": "assets/love_endlessly.png",
+      "large_image_text": "love, endlessly",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "come closer",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "daydream",
+      "order": 4,
+      "category": "anime",
+      "display_name": "夢 · daydream",
+      "activity_name": "夢 · daydream",
+      "activity_type": "playing",
+      "details": "between dreams and reality",
+      "state": null,
+      "large_image_asset_key": "daydream",
+      "large_image_file": "assets/daydream.png",
+      "large_image_text": "夢 · daydream",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "enter my world",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "fallen_angel",
+      "order": 5,
+      "category": "anime",
+      "display_name": "fallen angel",
+      "activity_name": "fallen angel",
+      "activity_type": "playing",
+      "details": "໒꒱ ‧₊˚",
+      "state": "heaven can wait",
+      "large_image_asset_key": "fallen_angel",
+      "large_image_file": "assets/fallen_angel.png",
+      "large_image_text": "fallen angel",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "໒꒱",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "after_midnight",
+      "order": 6,
+      "category": "anime",
+      "display_name": "after midnight",
+      "activity_name": "after midnight",
+      "activity_type": "playing",
+      "details": "夜の静けさ",
+      "state": "the world is asleep",
+      "large_image_asset_key": "after_midnight",
+      "large_image_file": "assets/after_midnight.png",
+      "large_image_text": "after midnight",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "somewhere",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "under_the_same_sky",
+      "order": 7,
+      "category": "anime",
+      "display_name": "君の名は。",
+      "activity_name": "君の名は。",
+      "activity_type": "playing",
+      "details": "under the same sky",
+      "state": null,
+      "large_image_asset_key": "under_the_same_sky",
+      "large_image_file": "assets/under_the_same_sky.png",
+      "large_image_text": "君の名は。",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "find me",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "nothing",
+      "order": 8,
+      "category": "minimal",
+      "display_name": "nothing.",
+      "activity_name": "nothing.",
+      "activity_type": "playing",
+      "details": "just existing",
+      "state": null,
+      "large_image_asset_key": "nothing",
+      "large_image_file": "assets/nothing.png",
+      "large_image_text": "nothing.",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "somewhere quiet",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "lost_in_stars",
+      "order": 9,
+      "category": "minimal",
+      "display_name": "⋆｡°✩",
+      "activity_name": "⋆｡°✩",
+      "activity_type": "playing",
+      "details": "lost in the stars",
+      "state": null,
+      "large_image_asset_key": "lost_in_stars",
+      "large_image_file": "assets/lost_in_stars.png",
+      "large_image_text": "⋆｡°✩",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "little universe",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "in_silence",
+      "order": 10,
+      "category": "minimal",
+      "display_name": "in silence",
+      "activity_name": "in silence",
+      "activity_type": "playing",
+      "details": "less is more",
+      "state": null,
+      "large_image_asset_key": "in_silence",
+      "large_image_file": "assets/in_silence.png",
+      "large_image_text": "in silence",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "stay awhile",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    }
+  ]
+}

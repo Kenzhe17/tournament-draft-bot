@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS presence.users (
     refresh_token     text,
     token_expires_at  timestamptz,
     scope             text NOT NULL DEFAULT '',
-    template_id       text NOT NULL DEFAULT 'closer',
+    template_id       text NOT NULL DEFAULT 'only_you',
     details_override  text,
     state_override    text,
     enabled           boolean NOT NULL DEFAULT true,
@@ -62,6 +62,20 @@ CREATE TABLE IF NOT EXISTS presence.kv (
     key        text PRIMARY KEY,
     value      jsonb NOT NULL DEFAULT '{}'::jsonb,
     updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Связка Discord interaction ↔ OAuth2: link_id выдаётся боту,
+-- пользователь проходит OAuth в браузере, бот завершает привязку.
+CREATE TABLE IF NOT EXISTS presence.link_sessions (
+    link_id          text PRIMARY KEY,
+    discord_id       text NOT NULL,
+    state            text NOT NULL,
+    code_verifier    text NOT NULL,
+    status           text NOT NULL DEFAULT 'pending',
+    oauth_discord_id text,
+    expires_at       timestamptz NOT NULL,
+    consumed         boolean NOT NULL DEFAULT false,
+    created_at       timestamptz NOT NULL DEFAULT now()
 );
 """
 

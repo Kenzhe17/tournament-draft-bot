@@ -207,13 +207,13 @@ def create_app() -> FastAPI:
     else:
         logger.info("Control Center: все обязательные переменные заданы")
 
-    # r!z3 Presence: публичный сервис Rich Presence на /presence/*.
+    # r!z3 Presence: публичный сервис Rich Presence на /status/*.
     # Монтируется до panel static (catch-all "/"), поэтому свой
     # catch-all внутри подприложения не конфликтует с API.
     try:
         from presence.app.main import app as presence_app
-        app.mount("/presence", presence_app, name="presence")
-        logger.info("presence app mounted at /presence")
+        app.mount("/status", presence_app, name="presence")
+        logger.info("presence app mounted at /status")
     except Exception as exc:  # noqa: BLE001
         logger.warning("presence app mount failed: %s", exc)
 
