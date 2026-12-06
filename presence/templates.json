@@ -18,7 +18,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "♡ together",
+          "label": "♡ find your person",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -39,7 +39,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "our little world",
+          "label": "our little world ↗",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -60,7 +60,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "come closer",
+          "label": "come closer ♡",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -81,7 +81,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "enter my world",
+          "label": "enter my world ↗",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -102,7 +102,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "໒꒱",
+          "label": "໒꒱ find your angels",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -123,7 +123,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "somewhere",
+          "label": "join the night ☾",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -144,7 +144,7 @@
       "timer": "elapsed",
       "buttons": [
         {
-          "label": "find me",
+          "label": "meet me here ♡",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -165,7 +165,7 @@
       "timer": "none",
       "buttons": [
         {
-          "label": "somewhere quiet",
+          "label": "somewhere quiet ↗",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -186,7 +186,7 @@
       "timer": "none",
       "buttons": [
         {
-          "label": "little universe",
+          "label": "explore our universe",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
@@ -207,7 +207,7 @@
       "timer": "none",
       "buttons": [
         {
-          "label": "stay awhile",
+          "label": "stay awhile ♡",
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]

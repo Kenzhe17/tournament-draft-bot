@@ -16,30 +16,36 @@ HEARTBEAT_EVERY = 14 * 60
 TOKEN_REFRESH_MARGIN = 300  # обновлять access token за 5 минут до истечения
 
 
-def build_activity(user: Any, public_url: str, invite_url: str) -> dict[str, Any]:
+def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[str, Any]:
+    """Rich Presence активность.
+
+    Все ссылки ведут напрямую на инвайт сервера — без /go-редиректов,
+    click-tracking и Discord ID пользователя в URL.
+    """
     tpl = catalog.get(user["template_id"])
-    discord_id = user["discord_id"]
-    go = f"{public_url}/go/{tpl.id}?u={discord_id}"
+    link = invite_url or None
     activity: dict[str, Any] = {
         "name": tpl.activity_name[:128],
         "type": 0,  # PLAYING
         "application_id": "",
         "platform": "desktop",
         "details": tpl.details[:128],
-        "details_url": go,
         "assets": {
             "large_image": f"{public_url}/assets/{tpl.image_key}.png",
             "large_text": tpl.image_text[:128],
         },
-        # buttons — массив объектов {label, url} как в рабочем POC
-        # (studio-activity), metadata.button_urls не требуется.
-        "buttons": [{"label": tpl.button_label[:32], "url": invite_url or go}]
-        if tpl.button_label
-        else [],
+        # Документированный формат Rich Presence кнопок:
+        # buttons — array[string] (max 2 лейбла), URL — в metadata.button_urls.
+        "buttons": [tpl.button_label[:32]] if tpl.button_label and link else [],
     }
+    if tpl.button_label and link:
+        activity["metadata"] = {"button_urls": [link]}
+    if link:
+        activity["details_url"] = link
     if tpl.state:
         activity["state"] = tpl.state[:128]
-        activity["state_url"] = go
+        if link:
+            activity["state_url"] = link
     if tpl.timer == "elapsed":
         # POC шлёт start строкой миллисекунд — Discord валидирует тип
         activity["timestamps"] = {"start": str(int(time.time() * 1000))}

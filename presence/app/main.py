@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, discord_api, worker
 from .config import SETTINGS
-from .routers import auth, internal, public
+from .routers import auth, internal
 
 logging.basicConfig(
     level=logging.INFO,
@@ -35,7 +35,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="r!z3 Presence", lifespan=lifespan, docs_url=None, redoc_url=None)
 
-app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(internal.router)
 

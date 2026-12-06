@@ -57,7 +57,6 @@
 - `GET /api/me` — состояние пользователя (cookie)
 - `GET /api/auth/start?template=<id>` → OAuth → `/api/auth/callback`
 - `POST /api/user/template|text|toggle|revoke`
-- `GET /go/<template>?u=<id>` — клик-редирект на инвайт
 - `GET /healthz`
 - `GET /api/admin/stats`, `POST /api/admin/kill-switch`,
   `PUT /api/admin/invite-url` (header `X-Admin-Token`)
