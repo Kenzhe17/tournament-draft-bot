@@ -93,6 +93,10 @@ async def _tick() -> None:
 
 async def _loop() -> None:
     last_invite = 0.0
+    try:
+        await _restore_400_users()
+    except Exception:  # noqa: BLE001
+        logger.exception("restore_400_users failed")
     while not _stop.is_set():
         try:
             await _tick()
@@ -108,6 +112,28 @@ async def _loop() -> None:
             await asyncio.wait_for(_stop.wait(), timeout=TICK_SECONDS)
         except asyncio.TimeoutError:
             pass
+
+
+async def _restore_400_users() -> None:
+    """Снять 24ч-блокировку у пользователей, отклонённых Discord 400.
+
+    400 были вызваны багом payload на нашей стороне — после исправления
+    payload публикация должна восстановиться автоматически, без повторной
+    авторизации. Только enabled=true (согласие сохранено) и с выбранным
+    шаблоном. При повторном 400 пользователь снова паркуется на сутки.
+    """
+    res = await db.execute(
+        """UPDATE presence.users
+           SET status = 'pending', fail_count = 0, next_retry_at = NULL,
+               updated_at = now()
+           WHERE enabled = true
+             AND status = 'error'
+             AND template_id IS NOT NULL
+             AND last_error LIKE 'http\\_400%'""",
+    )
+    if res == "UPDATE 0":
+        return
+    logger.info("presence worker: restored %s user(s) parked by http_400", res)
 
 
 def start() -> None:

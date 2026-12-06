@@ -218,18 +218,44 @@ async def headless_session(access_token: str, activity: dict, session_token: str
 
 
 def _summarize_error(body: Any) -> str:
-    """Извлечь безопасную диагностику из ошибки Discord (без секретов)."""
+    """Извлечь безопасную диагностику из ошибки Discord (без секретов).
+
+    Рекурсивно обходит errors/_errors, собирая полные пути полей
+    вида activities.0.buttons._errors.0.
+    """
     if not isinstance(body, dict):
         return str(body)[:300]
     parts = []
     for key in ("code", "message", "error"):
         if body.get(key) is not None:
             parts.append(f"{key}={body[key]}")
-    errs = body.get("errors")
-    if isinstance(errs, dict):
-        paths = list(errs.keys())[:10]
-        parts.append("fields=" + ",".join(str(p) for p in paths))
-    return "; ".join(parts)[:400] or str(body)[:300]
+    paths: list[str] = []
+
+    def walk(node: Any, path: str, depth: int) -> None:
+        if depth > 6 or len(paths) >= 15:
+            return
+        if isinstance(node, dict):
+            for k, v in node.items():
+                p = f"{path}.{k}" if path else str(k)
+                if k in ("_errors", "errors") and isinstance(v, list):
+                    for i, item in enumerate(v[:5]):
+                        if isinstance(item, dict):
+                            msg = item.get("message") or item.get("code") or item
+                            paths.append(f"{p}[{i}]={str(msg)[:120]}")
+                        else:
+                            paths.append(f"{p}[{i}]={str(item)[:120]}")
+                elif k in ("code", "message") and isinstance(v, (str, int)):
+                    paths.append(f"{p}={v}")
+                else:
+                    walk(v, p, depth + 1)
+        elif isinstance(node, list):
+            for i, item in enumerate(node[:10]):
+                walk(item, f"{path}[{i}]", depth + 1)
+
+    walk(body.get("errors"), "errors", 0)
+    if paths:
+        parts.append("fields=" + "; ".join(paths))
+    return "; ".join(parts)[:900] or str(body)[:300]
 
 
 async def headless_delete(access_token: str, session_token: str) -> bool:
