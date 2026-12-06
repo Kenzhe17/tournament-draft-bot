@@ -65,7 +65,7 @@ async function renderGallery() {
       ? `<button class="btn ${isCurrent ? "btn-ghost" : "btn-primary"}" data-install="${t.id}" ${isCurrent ? "disabled" : ""}>
            ${isCurrent ? "Текущее оформление" : "Установить"}
          </button>`
-      : `<a class="btn btn-primary" href="${BASE}/api/auth/start?template=${t.id}&next_path=%2F%23%2Fmanage">Установить</a>`;
+      : `<a class="btn btn-primary" href="${BASE}/api/auth/start?template=${t.id}&next_path=%2F%23%2F%3Fconnected%3D1">Установить</a>`;
     return `
     <article class="card ${isCurrent ? "active" : ""}">
       <div class="card-art">
