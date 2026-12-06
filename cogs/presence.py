@@ -345,7 +345,10 @@ class StatusView(discord.ui.LayoutView):
             selected=self.selected,
             **kwargs,
         )
-        await interaction.response.edit_message(view=view)
+        if interaction.response.is_done():
+            await interaction.edit_original_response(view=view)
+        else:
+            await interaction.response.edit_message(view=view)
 
     async def _on_select(self, interaction: discord.Interaction) -> None:
         values = interaction.data.get("values") or []
@@ -370,6 +373,7 @@ class StatusView(discord.ui.LayoutView):
         await self._rerender(interaction)
 
     async def _on_install(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
         tpl_id = interaction.data["custom_id"].rsplit(":", 1)[1]
         res = await _api(
             "POST", "/publish", {"discord_id": str(self.discord_id), "template_id": tpl_id}
@@ -392,9 +396,14 @@ class StatusView(discord.ui.LayoutView):
             await self._auth_start(interaction)
         else:
             err = (data or {}).get("detail") or (data or {}).get("error") or "error"
-            await self._rerender(interaction, notice=f"Не удалось установить активность ({err}).")
+            err_short = str(err)[:160]
+            await self._rerender(
+                interaction,
+                notice=f"Discord отклонил активность: {err_short}. Попробуй другой шаблон или позже.",
+            )
 
     async def _on_disable(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
         res = await _api(
             "POST", "/toggle", {"discord_id": str(self.discord_id), "enabled": False}
         )
@@ -409,6 +418,7 @@ class StatusView(discord.ui.LayoutView):
         await self._rerender(interaction, confirm_revoke=True)
 
     async def _on_revoke_confirm(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
         res = await _api("POST", "/revoke", {"discord_id": str(self.discord_id)})
         _invalidate(self.discord_id)
         self.user = {"connected": False}
@@ -420,6 +430,7 @@ class StatusView(discord.ui.LayoutView):
         )
 
     async def _auth_start(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
         res = await _api("POST", "/link/start", {"discord_id": str(self.discord_id)})
         if res is None or res[0] != 200:
             await self._rerender(interaction, notice="Сервис временно недоступен — попробуй позже.")
@@ -434,6 +445,7 @@ class StatusView(discord.ui.LayoutView):
         )
 
     async def _auth_finish(self, interaction: discord.Interaction) -> None:
+        await interaction.response.defer()
         link_id = (interaction.data.get("custom_id") or "").rsplit(":", 1)[-1]
         res = await _api(
             "POST",

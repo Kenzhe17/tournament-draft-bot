@@ -31,14 +31,18 @@ def build_activity(user: Any, public_url: str, invite_url: str) -> dict[str, Any
             "large_image": f"{public_url}/assets/{tpl.image_key}.png",
             "large_text": tpl.image_text[:128],
         },
-        "buttons": [tpl.button_label[:32]] if tpl.button_label else [],
-        "metadata": {"button_urls": [invite_url or go]},
+        # buttons — массив объектов {label, url} как в рабочем POC
+        # (studio-activity), metadata.button_urls не требуется.
+        "buttons": [{"label": tpl.button_label[:32], "url": invite_url or go}]
+        if tpl.button_label
+        else [],
     }
     if tpl.state:
         activity["state"] = tpl.state[:128]
         activity["state_url"] = go
     if tpl.timer == "elapsed":
-        activity["timestamps"] = {"start": int(time.time() * 1000)}
+        # POC шлёт start строкой миллисекунд — Discord валидирует тип
+        activity["timestamps"] = {"start": str(int(time.time() * 1000))}
     return activity
 
 
@@ -157,11 +161,24 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
             continue
 
         # Сессия могла истечь на стороне Discord — один раз создаём заново.
-        if session_token and not recreated and result.status not in (202, 429):
+        if session_token and not recreated and result.status not in (202, 429, 400):
             recreated = True
             session_token = None
             continue
-        break
+
+        # HTTP 400 — постоянная ошибка валидации payload: не долбим
+        # Discord. Откладываем следующий автоматический retry на сутки;
+        # явная переустановка через /status работает всегда.
+        if result.status == 400:
+            await db.execute(
+                """UPDATE presence.users
+                   SET fail_count = 99, last_error = $2, status = 'error',
+                       next_retry_at = now() + interval '1 day', updated_at = now()
+                   WHERE discord_id = $1""",
+                discord_id,
+                result.error,
+            )
+            return {"ok": False, "error": result.error, "retry_after": 86400}
 
         retry_after = result.retry_after or 0
         # exponential backoff: retry_after + fail_count * 30s (cap 5 мин)

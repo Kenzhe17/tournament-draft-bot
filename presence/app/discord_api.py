@@ -199,7 +199,37 @@ async def headless_session(access_token: str, activity: dict, session_token: str
         return HeadlessResult(ok=False, status=429, error="rate_limited", retry_after=retry)
     if resp.status_code == 401:
         return HeadlessResult(ok=False, status=401, error="unauthorized", unauthorized=True)
-    return HeadlessResult(ok=False, status=resp.status_code, error=f"http_{resp.status_code}")
+    # Диагностика: код/сообщение/пути полей из тела ошибки Discord.
+    # Тело не содержит токенов — логируем усечённо.
+    detail = ""
+    try:
+        body = resp.json()
+        detail = _summarize_error(body)
+    except Exception:  # noqa: BLE001
+        detail = (resp.text or "")[:300]
+    logger.warning(
+        "headless-session rejected: status=%s detail=%s", resp.status_code, detail
+    )
+    return HeadlessResult(
+        ok=False,
+        status=resp.status_code,
+        error=f"http_{resp.status_code}: {detail}"[:400],
+    )
+
+
+def _summarize_error(body: Any) -> str:
+    """Извлечь безопасную диагностику из ошибки Discord (без секретов)."""
+    if not isinstance(body, dict):
+        return str(body)[:300]
+    parts = []
+    for key in ("code", "message", "error"):
+        if body.get(key) is not None:
+            parts.append(f"{key}={body[key]}")
+    errs = body.get("errors")
+    if isinstance(errs, dict):
+        paths = list(errs.keys())[:10]
+        parts.append("fields=" + ",".join(str(p) for p in paths))
+    return "; ".join(parts)[:400] or str(body)[:300]
 
 
 async def headless_delete(access_token: str, session_token: str) -> bool:

@@ -68,6 +68,7 @@ async def _tick() -> None:
         """SELECT * FROM presence.users
            WHERE enabled = true
              AND status <> 'disabled'
+             AND (status <> 'error' OR next_retry_at < now())
              AND (session_at IS NULL
                   OR session_at < now() - interval '14 minutes'
                   OR token_expires_at < now() + interval '10 minutes'
