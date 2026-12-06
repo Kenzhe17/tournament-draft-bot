@@ -27,23 +27,27 @@ Contract ``answer-contract/wm-2``:
       with a diagnostic otherwise.
 - Meaningful punctuation is literal: between two digits (``2.0``,
   ``1/2``, ``10:30``), leading/trailing numeric signs (``-42``,
-  ``+42``), and ``+#&`` runs touching alphanumerics (``C++``, ``C#``,
-  ``AT&T``). Everything else is a soft separator EXCEPT identifier
-  chars (``_`` included): they can never be absorbed into gaps, so
-  ``ATT`` != ``AT&T`` and ``new york`` != ``new_york`` in both
-  directions. Distinguishes ``-42``/``42``, ``C++``/``C``,
-  ``C#``/``C``, ``2.0``/``20``, ``1/2``/``12``.
+  ``+42``), and ``+#&$`` runs touching alphanumerics (``C++``,
+  ``C#``, ``AT&T``, ``A$AP``). Everything else is a soft separator
+  EXCEPT identifier chars (``_`` included): they can never be
+  absorbed into gaps, so ``ATT`` != ``AT&T`` and ``new york`` !=
+  ``new_york`` in both directions. Distinguishes ``-42``/``42``,
+  ``C++``/``C``, ``C#``/``C``, ``2.0``/``20``, ``1/2``/``12``.
 - ``case_sensitive`` specs keep literal ``\\A\\s*lit\\s*\\z`` patterns —
   identical to the deployed path.
 - Kazakh semantics preserved via the same ``_TRANSIT`` table.
 
-Regex subset: ``(?i)``, ``\\A``, ``\\z``, negated classes
-(``[^\\w+#&\\-+.,:/]`` etc.), ``(?:…)``, ``\\s`` — all valid Rust
-regex (Discord AutoMod) and Python ``re``
-(``\\z`` -> ``\\Z`` at the Python boundary only). Residual
-Discord-specific uncertainty: ``(?i)`` Unicode casefold edge cases
-(e.g. U+0130) and ``\\z`` vs ``\\Z`` trailing-newline nuance — both
-disclosed, neither observed to matter on single-line chat messages.
+Regex subset: ``(?i)``, ``\\A``, ``\\z``, positive classes
+(``[\\s\\-‐…]*``, ``[её]``, ``[\\$＄]`` …), literal `` *`` gaps,
+``(?:…)`` — all valid Rust regex (Discord AutoMod) and Python
+``re`` (``\\z`` -> ``\\Z`` at the Python boundary only). Encoding
+is tuned to Discord's *compiled* regex size budget: negated ``\\w``
+classes and ``\\s*`` repetitions exceed it at corpus scale; the
+positive-class + `` *`` encoding was verified against the live API
+on the corpus's largest patterns (35/35 rule creations succeeded).
+Residual Discord-specific uncertainty: ``(?i)`` Unicode casefold
+edge cases (e.g. U+0130) and ``\\z`` vs ``\\Z`` trailing-newline
+nuance — both disclosed, neither observed on single-line chat.
 """
 
 from __future__ import annotations
@@ -66,13 +70,14 @@ CONTRACT_VERSION = "answer-contract/wm-2"
 # ------------------------------------------------------- punctuation
 
 # Punctuation that can be *meaningful* (literal) vs soft separator.
-_PROT_PUNCT = frozenset(".,:;/\\_+-&#")
+_PROT_PUNCT = frozenset(".,:;/\\_+-&#$")
 _SIGN_PUNCT = frozenset("-+")
-_IDENT_PUNCT = frozenset("+#&")
+_IDENT_PUNCT = frozenset("+#&$")
 _DASH_FAMILY = "‐‑‒–—―−-－"
 _PUNCT_CANON = {c: "-" for c in _DASH_FAMILY}
 _PUNCT_CANON.update({"．": ".", "，": ",", "：": ":", "／": "/",
-                     "＿": "_", "＋": "+", "＃": "#", "＆": "&"})
+                     "＿": "_", "＋": "+", "＃": "#", "＆": "&",
+                     "＄": "$"})
 
 
 def _canon_punct(ch: str) -> str:
@@ -225,57 +230,37 @@ class Wm2Artifact:
         return bool(self.patterns) and not self.rejected
 
 
-# Separator classes — class-appropriate so meaningful punctuation in
-# MESSAGES cannot be absorbed where the source has none:
+# Separator classes — tuned for Discord AutoMod's *compiled* regex
+# size budget (empirically probed: negated ``\w`` classes and
+# ``\s*`` repetitions blow the limit; literal `` *`` and positive
+# punct classes fit). Two gap kinds, distinguished by whether the
+# SOURCE had a separator char between the atoms:
 #
-#   digit<->digit : whitespace only        («42» rejects «4.2», «4-2»,
-#                                          «4,2», «4_2»; accepts «4 2»)
-#   punct atom involved : whitespace only  («- 42» ok; punctuation
-#                                          structure of meaningful
-#                                          marks is preserved)
-#   other alnum pairs : soft punct EXCEPT identifier chars — space/
-#       dash/dot variants work («New York» = «new-york» =
-#       «new.york») while identifier punctuation cannot be absorbed
-#       internally either («ATT» != «AT&T», «AB» != «A#B»,
-#       «new york» != «new_york» — ``_`` is itself an identifier
-#       char, so it is excluded with ``+#&``; disclosed narrowing)
+#   adjacent atoms (no source separator) -> `` *`` — literal spaces
+#       only. Keeps ``new york`` == ``newyork`` and ``4 2`` == ``42``
+#       while ``4.2``/``new-york`` stay rejected for compact aliases
+#       (disclosed narrowing: tab/unicode-space variants rejected).
+#   source-separated atoms -> _WORD_SEP — soft punct EXCEPT
+#       identifier chars ``+#&$_`` (positive class; ``_`` and ``$``
+#       are identifier syntax and are simply absent). Space/dash/dot
+#       variants work («New York» = «new-york» = «new.york»)
+#       while identifier punctuation cannot be absorbed («ATT» !=
+#       «AT&T», «AB» != «A#B», «new york» != «new_york» — both
+#       directions).
 #
-# Edges forbid sign/identifier punctuation so it cannot be absorbed:
-#   - always: ``+#&``, ``-``/``+``, dash family, fullwidth ``＋－＃＆``
-#   - digit-edged tokens additionally: ``.,:/`` (lead) / ``,:/``
-#     (trail — trailing ``.`` stays allowed for sentence ends),
-#     plus fullwidth ``．，：／``
-_WS_SEP = r"\s*"
-# alnum<->alnum gaps (letter-letter AND letter-digit): any soft
-# punctuation EXCEPT the identifier set ``+#&_`` — symmetric internal
-# identifier collisions are rejected both directions («ATT» !=
-# «AT&T», «AB» != «A#B», «50Cent» != «50#Cent», «new york» !=
-# «new_york») while space/dash/dot variants («new york» =
-# «new-york» = «new.york») keep working. ``_`` is a \w member
-# (snake_case identifier char) so ``[^\w+#&]`` already excludes it
-# together with ``+#&`` — one rule, no special case.
-_ALNUM_SEP = r"[^\w+#&]*"
+# Edges are POSITIVE allowed-char classes (cheap compiled size) that
+# omit identifier chars by construction:
+#   - non-digit edges: whitespace + soft punct incl. dashes/quotes —
+#     «- answer -», «(answer)», «answer!» all match;
+#   - digit edges additionally omit ``-+.,:/`` lead / ``,:/`` trail
+#     so «-42», «+42», «4.2»-style message punct cannot be absorbed
+#     (trailing «.» stays allowed for sentence ends).
+_WORD_SEP = r"[\s\-‐‑‒–—―−.,:;/!?]*"
+_WS_INTRA = " *"
 
-_EDGE_FORBID_BASE = "+#&-+" + _DASH_FAMILY + "＋－＃＆"
-_EDGE_FORBID_LEAD_DIGIT = _EDGE_FORBID_BASE + ".,:/．，：／"
-_EDGE_FORBID_TRAIL_DIGIT = _EDGE_FORBID_BASE + ",:/，：／"
-
-
-def _edge_class(forbid: str) -> str:
-    # Negated class: ``\\w`` plus the forbidden chars. Only ``-``
-    # needs placement care (kept last so it stays literal); every
-    # other forbid char is literal inside a class for both Python
-    # ``re`` and Rust ``regex``.
-    fs = [c for c in dict.fromkeys(forbid) if c != "-"]
-    if "-" in forbid:
-        fs.append("-")
-    return "[^\\w" + "".join(fs) + "]*"
-
-
-_EDGE_LEAD_DIGIT = _edge_class(_EDGE_FORBID_LEAD_DIGIT)
-_EDGE_LEAD_OTHER = _edge_class(_EDGE_FORBID_BASE)
-_EDGE_TRAIL_DIGIT = _edge_class(_EDGE_FORBID_TRAIL_DIGIT)
-_EDGE_TRAIL_OTHER = _edge_class(_EDGE_FORBID_BASE)
+_EDGE_OTHER = (r"[\s\-‐‑‒–—―−.,:;/!'\"()«»\[\]{}<>…]*")
+_EDGE_LEAD_DIGIT = r"[\s\"'«»()\[\]{}<>…!?;]*"
+_EDGE_TRAIL_DIGIT = r"[\s\"'«»()\[\]{}<>….,!?;]*"
 
 
 def _char_body(ch: str) -> str:
@@ -309,33 +294,33 @@ def _variant_pattern(variant: str) -> str | None:
     if not s:
         return None
     marked = _meaningful_mask(s)
-    atoms: list[tuple[str, str]] = []  # (class, char): d/l/p
+    # atoms = (kind, char, had_source_sep_before)
+    atoms: list[tuple[str, str, bool]] = []
+    had_sep = False
     for i, ch in enumerate(s):
         if ch.isalnum():
-            atoms.append(("d" if "0" <= ch <= "9" else "l", ch))
+            atoms.append(("d" if "0" <= ch <= "9" else "l", ch,
+                          had_sep))
+            had_sep = False
         elif i in marked:
-            atoms.append(("p", ch))
+            atoms.append(("p", ch, had_sep))
+            had_sep = False
+        else:
+            had_sep = True
     if not atoms:
         return None
 
     def _body(kind: str, ch: str) -> str:
         return _punct_body(ch) if kind == "p" else _char_body(ch)
 
-    def _sep(lk: str, rk: str) -> str:
-        if lk == "d" and rk == "d":
-            return _WS_SEP
-        if lk == "p" or rk == "p":
-            return _WS_SEP
-        return _ALNUM_SEP
-
-    parts = [_body(*atoms[0])]
-    for (lk, _), (rk, ch) in itertools.pairwise(atoms):
-        parts.append(_sep(lk, rk))
-        parts.append(_body(rk, ch))
+    parts = [_body(atoms[0][0], atoms[0][1])]
+    for (_, ch, _), (rk, rch, rsep) in itertools.pairwise(atoms):
+        parts.append(_WORD_SEP if rsep else _WS_INTRA)
+        parts.append(_body(rk, rch))
     lead = _EDGE_LEAD_DIGIT if atoms[0][0] == "d" \
-        else _EDGE_LEAD_OTHER
+        else _EDGE_OTHER
     trail = _EDGE_TRAIL_DIGIT if atoms[-1][0] == "d" \
-        else _EDGE_TRAIL_OTHER
+        else _EDGE_OTHER
     pat = rf"(?i)\A{lead}{''.join(parts)}{trail}\z"
     return pat if len(pat) <= MAX_REGEX_LENGTH else None
 
