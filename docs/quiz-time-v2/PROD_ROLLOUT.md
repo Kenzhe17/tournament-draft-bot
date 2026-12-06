@@ -102,11 +102,29 @@ Safe V2 shutdown:
   (`quiz_v2_prepare_jobs` lease/retry); cancelling = set jobs
   `cancelled` or simply leave — they are content-prep only.
 
-## 5. Staging panel
+## 5. Staging panel — status and blocker
 
-`hopeful-purpose` has no panel service. For visual acceptance either:
-(a) set `SERVICE_ROLE=combined` + `CONTROL_CENTER_*` vars on the
-staging bot service (panel child binds `$PORT`, existing public URL
-serves it — rollback = unset `SERVICE_ROLE`), or (b) add a dedicated
-`SERVICE_ROLE=panel` service. Option (a) is reversible and used for
-staging only.
+`hopeful-purpose` has no panel service and the free plan rejects a
+third service (`railway add` → resource limit). Attempted
+`SERVICE_ROLE=combined` on the bot service: vars are set
+(`CONTROL_CENTER_*` incl. copied OAuth client id/secret, staging
+guild/owner ids, public URL) but the service has a **start-command
+override** (`python bot.py`) that bypasses both Dockerfile CMD and
+`nixpacks.toml` — PID1 stayed `python bot.py`; `SERVICE_ROLE` was
+reverted to unset (bot-only restored, deploy `737df7b3`).
+
+To enable the staging panel, owner action in Railway dashboard:
+Service `tournament-draft-bot-bot` → Settings → Deploy → clear the
+custom start command (or set it to the Dockerfile CMD), then set
+`SERVICE_ROLE=combined` and redeploy. Panel then serves at
+`https://tournament-draft-bot-bot-production.up.railway.app`.
+
+OAuth caveat: Discord app `1282609823367823392` must whitelist
+`https://tournament-draft-bot-bot-production.up.railway.app/auth/callback`
+as a redirect URI (Discord Developer Portal) or login fails at the
+Discord step. API wiring is already verified: `/api/quiz-library/packs`
+exists in the deployed code (401 without session = auth gate working).
+
+Note: `nixpacks.toml` now delegates to `start.sh`, which mirrors the
+Dockerfile CMD — any future nixpacks-built service respects
+`SERVICE_ROLE` (panel/combined/bot) identically to the image.
