@@ -35,6 +35,7 @@ async function load() {
     [s.invite_uses ? s.invite_uses.uses : "—", "использований инвайта"],
     [s.invite_joins_total || 0, "новых вступлений (оценка)"],
     [s.clicks ? Object.values(s.clicks).reduce((a,b)=>a+b,0) : 0, "кликов на сервер"],
+    [s.worker && s.worker.last_tick ? Math.max(0, Math.round(Date.now()/1000 - s.worker.last_tick.at)) + "s назад" : "—", "worker tick"],
     [s.kill_switch ? "ВКЛ" : "выкл", "kill-switch"],
   ].map(([n,l]) => `<div class="stat"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join("");
 

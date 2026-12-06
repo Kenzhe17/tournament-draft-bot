@@ -50,8 +50,16 @@ async def _poll_invite_uses() -> None:
 
 
 async def _tick() -> None:
+    await db.kv_set("worker_last_tick", {"at": time.time()})
     if SETTINGS.kill_switch or await db.kv_get("kill_switch", False):
         return
+    # гигиена: просроченные oauth-состояния
+    try:
+        await db.execute(
+            "DELETE FROM presence.oauth_states WHERE expires_at < now() - interval '1 hour'"
+        )
+    except Exception:  # noqa: BLE001
+        pass
     now = time.time()
     rows = await db.fetch_all(
         """SELECT * FROM presence.users

@@ -55,7 +55,10 @@ async def stats() -> dict[str, Any]:
         "invite_url": await db.kv_get("invite_url"),
         "invite_uses": await db.kv_get("invite_uses"),
         "invite_joins_total": await db.kv_get("invite_joins_total", 0),
-        "worker": {"kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch)},
+        "worker": {
+            "kill_switch": await db.kv_get("kill_switch", SETTINGS.kill_switch),
+            "last_tick": await db.kv_get("worker_last_tick"),
+        },
     }
 
 
