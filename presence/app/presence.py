@@ -34,12 +34,14 @@ def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[s
             "large_image": f"{public_url}/assets/{tpl.image_key}.png",
             "large_text": tpl.image_text[:128],
         },
-        # Документированный формат Rich Presence кнопок:
-        # buttons — array[string] (max 2 лейбла), URL — в metadata.button_urls.
-        "buttons": [tpl.button_label[:32]] if tpl.button_label and link else [],
+        # buttons — массив объектов {label,url}: единственный формат,
+        # который Discord headless-sessions реально принимает (200 OK
+        # в проде). Документированные array[string]+metadata.button_urls
+        # отклоняются с 50035 Invalid Form Body (fields=activities).
+        "buttons": [{"label": tpl.button_label[:32], "url": link}]
+        if tpl.button_label and link
+        else [],
     }
-    if tpl.button_label and link:
-        activity["metadata"] = {"button_urls": [link]}
     if link:
         activity["details_url"] = link
     if tpl.state:
