@@ -142,6 +142,8 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
             continue
 
         retry_after = result.retry_after or 0
+        # exponential backoff: retry_after + fail_count * 30s (cap 5 мин)
+        backoff = min(retry_after + int(user.get("fail_count") or 0) * 30, 300)
         await db.execute(
             """UPDATE presence.users
                SET fail_count = fail_count + 1, last_error = $2,
@@ -151,9 +153,9 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                WHERE discord_id = $1""",
             discord_id,
             result.error,
-            str(retry_after),
+            str(backoff),
         )
-        return {"ok": False, "error": result.error, "retry_after": retry_after}
+        return {"ok": False, "error": result.error, "retry_after": backoff}
 
     return {"ok": False, "error": "unknown", "retry_after": 0}
 

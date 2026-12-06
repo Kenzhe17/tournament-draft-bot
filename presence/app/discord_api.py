@@ -187,6 +187,9 @@ async def headless_session(access_token: str, activity: dict, session_token: str
             retry = float(resp.json().get("retry_after", 5))
         except Exception:  # noqa: BLE001
             retry = 5.0
+        # application_not_cached возвращает retry_after в миллисекундах
+        if retry > 300:
+            retry /= 1000.0
         return HeadlessResult(ok=False, status=202, error="application_not_cached", retry_after=retry)
     if resp.status_code == 429:
         try:
