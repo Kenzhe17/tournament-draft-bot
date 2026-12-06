@@ -113,3 +113,31 @@ later | excluded`. Approve/reject — ТОЛЬКО review-слой; prod import
 isolation (404), status/bulk/collections, no-prod-import invariant,
 media (200/206/404/traversal/no-store). **10/10 passed.**
 Роутер импортируется чисто; `tsc -b` + `vite build` — clean.
+
+## Curation Handoff (2026-12-06, update)
+
+- **Все 11 549 вопросов** доступны (включая unsupported/invalid —
+  `NOT playable` фильтр), не только unique playable.
+- **Views**: `GET /api/quiz-review/views` — счётчики по представлениям:
+  all / unique_playable / first_batch (10 паков из
+  `qt2-curate/first_batch.json` → `_first_batch.json` bundle map) /
+  anime / memes / games / mobile / music / kz / flagged /
+  unsupported / awaiting / rejected. Категории — по pack meta tags.
+- **Reserve catalog**: невалидированные кандидаты остаются в
+  `qt2-curate/catalog.json` + `results.jsonl` — отдельно от review
+  bundles (labels: только metadata, без вопросов/media).
+- **Duplicate groups**: `is_duplicate` флаг на вопросе (cross-pack
+  text dedup при билде бандлов); групповой просмотр — через фильтр
+  `is_duplicate=1`.
+- **Import planning**: `POST /api/quiz-review/import-plan`
+  `{question_ids}` → per-pack разбивка, unique media files после
+  shared dedup по storage_path, originals bytes + оценка
+  prepared-derivatives (~+10–30% для A/V). prod-rev вопросы → 0
+  нового storage (assets уже на volume). Импорт НЕ выполняется.
+- **Local review**: бандлы + media локально в
+  `data/quiz_review_bundles/` (~4.5 GB); prod volume (~66 MB free)
+  не трогаем — review-env независим от бота. Запуск: локальный
+  uvicorn control_center с локальным Postgres + `POST
+  /api/quiz-review/sync-bundles` + `/sync-prod`.
+- **Screenshots**: НЕ сделаны (нет живого инстанса с сессией) —
+  TODO при первом локальном запуске.

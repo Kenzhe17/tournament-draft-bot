@@ -625,3 +625,171 @@ async def index_bundle_endpoint(
                                   bundle_id=bundle_id)
     except KeyError as e:
         raise HTTPException(404, f"bundle {e}") from None
+
+
+# ------------------------------------------------------------- views
+
+_VIEWS = {
+    "all": "",
+    "unique_playable": "AND qq.playable AND NOT qq.is_duplicate",
+    "first_batch": "AND p.pack_key LIKE 'bundle:%'",
+    "anime": "AND p.meta::text ILIKE '%Аниме%'",
+    "memes": "AND p.meta::text ILIKE '%Мемы%'",
+    "games": "AND (p.meta::text ILIKE '%Игры%' OR p.meta::text ILIKE '%Counter%' OR p.meta::text ILIKE '%Dota%')",
+    "mobile": "AND (p.meta::text ILIKE '%Мобильн%' OR p.meta::text ILIKE '%Mobile%' OR p.meta::text ILIKE '%Free Fire%')",
+    "music": "AND p.meta::text ILIKE '%Музык%'",
+    "kz": "AND (p.meta::text ILIKE '%Казахстан%' OR p.meta::text ILIKE '%Қазақ%' OR p.meta::text ILIKE '%Казах%')",
+    "flagged": "AND p.meta::text ILIKE '%flagged%'",
+    "unsupported": "AND NOT qq.playable",
+    "awaiting": "AND qq.review_status='pending'",
+    "rejected": "AND qq.review_status='rejected'",
+}
+
+
+@router.get("/views")
+async def catalog_views(
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Счётчики по каталожным представлениям (server-side)."""
+    gid = _gid(user)
+    pool = await _pool()
+    fb_bids: set[str] = set()
+    try:
+        from services.quiz_review_index import bundles_root
+        fbp = bundles_root() / "_first_batch.json"
+        if fbp.is_file():
+            fb_bids = set(json.loads(
+                fbp.read_text(encoding="utf-8")).get("bundle_ids") or [])
+    except Exception:  # noqa: BLE001, S110
+        pass
+    out: dict[str, Any] = {}
+    async with pool.acquire() as conn:
+        for name, extra in _VIEWS.items():
+            if name == "first_batch":
+                # first_batch — отдельный подсчёт по bundle_ids
+                if not fb_bids:
+                    out[name] = {"questions": 0, "playable": 0}
+                    continue
+                rows = await conn.fetch(
+                    "SELECT qq.playable, count(*) c FROM "
+                    "quiz_review_questions qq JOIN quiz_review_packs p "
+                    "ON p.id=qq.pack_row_id WHERE qq.guild_id=$1 "
+                    "AND p.pack_key = ANY($2) GROUP BY qq.playable",
+                    gid, [f"bundle:{b}" for b in fb_bids])
+                tot = sum(int(r["c"]) for r in rows)
+                play = sum(int(r["c"]) for r in rows if r["playable"])
+                out[name] = {"questions": tot, "playable": play,
+                             "packs": len(fb_bids)}
+                continue
+            row = await conn.fetchrow(
+                "SELECT count(*) total, "
+                "count(*) FILTER (WHERE qq.playable) playable "
+                "FROM quiz_review_questions qq "
+                "JOIN quiz_review_packs p ON p.id=qq.pack_row_id "
+                f"WHERE qq.guild_id=$1 {extra}", gid)
+            out[name] = {"questions": int(row["total"] or 0),
+                         "playable": int(row["playable"] or 0)}
+    return {"views": out}
+
+
+# --------------------------------------------------------- import plan
+
+class ImportPlanIn(BaseModel):
+    question_ids: list[int]
+
+
+@router.post("/import-plan")
+async def import_plan(
+    body: ImportPlanIn,
+    _: Response = Depends(_no_store),
+    user: PanelUser = Depends(_viewer),
+) -> dict[str, Any]:
+    """Оценка storage для выбранных вопросов: уникальные media
+    (shared dedup по storage_path внутри bundle manifest) +
+    prepared-derivatives estimate. Ничего не импортирует."""
+    gid = _gid(user)
+    ids = [int(i) for i in body.question_ids[:5000]]
+    if not ids:
+        raise HTTPException(400, "question_ids required")
+    pool = await _pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT id, content_ref, payload FROM quiz_review_questions "
+            "WHERE guild_id=$1 AND id = ANY($2)", gid, ids)
+    from services.quiz_review_index import bundles_root
+    root = bundles_root()
+    manifests: dict[str, dict[str, dict[str, Any]]] = {}
+
+    def _manifest(bundle_id: str) -> dict[str, dict[str, Any]]:
+        if bundle_id not in manifests:
+            mp = root / bundle_id / "manifest.json"
+            m: dict[str, dict[str, Any]] = {}
+            if mp.is_file():
+                try:
+                    for e in json.loads(mp.read_text(
+                            encoding="utf-8")):
+                        if isinstance(e, dict):
+                            m[str(e.get("key") or "")] = e
+                except (OSError, ValueError):
+                    pass
+            manifests[bundle_id] = m
+        return manifests[bundle_id]
+
+    per_pack: dict[str, dict[str, Any]] = {}
+    seen_paths: set[str] = set()
+    total_orig = 0
+    missing_media = 0
+    for r in rows:
+        ref = str(r["content_ref"])
+        kind, _, bid = ref.partition(":")
+        payload = r["payload"]
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        keys = list(payload.get("media_asset_keys") or [])
+        for sect in ("question_media", "answer_media",
+                     "explanation_items"):
+            for it in (payload.get(sect) or []):
+                if isinstance(it, dict) and it.get("asset_key"):
+                    keys.append(str(it["asset_key"]))
+        pk = per_pack.setdefault(ref, {
+            "content_ref": ref, "questions": 0,
+            "media_files": 0, "media_bytes": 0})
+        pk["questions"] += 1
+        if kind != "ext":
+            continue  # prod assets уже на prod volume — 0 нового
+        man = _manifest(bid)
+        pack_paths: set[str] = set()
+        for k in dict.fromkeys(keys):
+            e = man.get(k)
+            if not e:
+                missing_media += 1
+                continue
+            sp = str(e.get("storage_path") or "")
+            if not sp:
+                continue
+            pack_paths.add(sp)
+        for sp in pack_paths:
+            if sp in seen_paths:
+                continue
+            seen_paths.add(sp)
+            e = next((man.get(k) for k in keys
+                      if str((man.get(k) or {}).get("storage_path"))
+                      == sp), {})
+            size = int((e or {}).get("size") or 0)
+            pk["media_files"] += 1
+            pk["media_bytes"] += size
+            total_orig += size
+    packs_out = sorted(per_pack.values(),
+                       key=lambda x: -x["media_bytes"])
+    return {
+        "questions": len(rows),
+        "packs": packs_out,
+        "unique_media_files": len(seen_paths),
+        "originals_bytes": total_orig,
+        "originals_mb": round(total_orig / 1e6, 1),
+        "missing_media_refs": missing_media,
+        "note": ("originals only; prepared derivatives (transcode/"
+                 "composition) добавят ~10-30% для A/V; prod-rev "
+                 "вопросы уже имеют assets на prod volume"),
+    }
