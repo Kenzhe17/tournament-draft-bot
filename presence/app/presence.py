@@ -126,7 +126,9 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
         await db.execute(
             """UPDATE presence.users
                SET fail_count = fail_count + 1, last_error = 'no_access_token',
-                   next_retry_at = now() + interval '10 minutes',
+                   next_retry_at = CASE WHEN fail_count + 1 >= 10
+                                        THEN now() + interval '1 day'
+                                        ELSE now() + interval '10 minutes' END,
                    status = CASE WHEN fail_count + 1 >= 10 THEN 'error' ELSE status END,
                    updated_at = now()
                WHERE discord_id = $1""",
