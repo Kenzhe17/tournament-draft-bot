@@ -40,7 +40,7 @@ def load() -> Settings:
         internal_token=_env("PRESENCE_INTERNAL_TOKEN"),
         admin_token=_env("PRESENCE_ADMIN_TOKEN"),
         session_secret=_env("PRESENCE_SESSION_SECRET") or _env("TOKEN_ENCRYPTION_KEY"),
-        bot_token=_env("DISCORD_BOT_TOKEN"),
+        bot_token=_env("DISCORD_BOT_TOKEN") or _env("DISCORD_TOKEN"),
         invite_url=_env("DISCORD_INVITE_URL"),
         invite_code=_env("DISCORD_INVITE_CODE"),
         guild_id=_env("DISCORD_GUILD_ID", "1196165488565289012"),
