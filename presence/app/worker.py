@@ -50,6 +50,7 @@ async def _poll_invite_uses() -> None:
 
 
 async def _tick() -> None:
+    await db.kv_set("worker_last_tick", {"at": time.time()})
     if SETTINGS.kill_switch or await db.kv_get("kill_switch", False):
         return
     # гигиена: просроченные oauth-состояния
