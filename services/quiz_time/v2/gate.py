@@ -35,6 +35,7 @@ P0-инварианты:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from collections import deque
@@ -290,6 +291,7 @@ class DiscordAnswerGate:
                     # не считаем claim'ом — создаём правило новой
                     # генерации.
                     continue
+                self._verify_state_pin(ctx, st, coverage)
                 if st.get("status") == "active" and st.get("rule_id"):
                     handle = await self._adopt_active(
                         ctx, st, coverage, channel)
@@ -326,6 +328,35 @@ class DiscordAnswerGate:
             logger.info("qt2 gate open round=%s gen=%s rule=%s",
                         ctx.round_id, ctx.generation, res["rule_id"])
             return handle
+
+    @staticmethod
+    def _verify_state_pin(ctx: Any, st: dict[str, Any],
+                          coverage: AnswerCoverageV2) -> None:
+        """Fail closed, если сохранённый pin правила расходится с
+        только что скомпилированным coverage.
+
+        Персистентный pin — ``quiz_automod_state.patterns`` (точный
+        артефакт, ушедший в Discord) + ``contract_version``. После
+        рестарта coverage пересобирается из spec'а; при смене
+        answer-contract кода/флага посреди сессии recompile может
+        отличаться от уже созданного правила — тогда scoring-gate
+        (by_answer) разошёлся бы с реальным AutoMod-фильтром.
+        """
+        stored = st.get("patterns") or []
+        if isinstance(stored, str):
+            try:
+                stored = json.loads(stored)
+            except Exception:
+                stored = []
+        if stored and list(stored) != list(coverage.patterns):
+            raise c.PreflightFailed(
+                f"automod_pin_mismatch:{ctx.question_key}:patterns")
+        sv = st.get("contract_version") or ""
+        cv = coverage.contract_version or ""
+        if sv and cv and sv != cv:
+            raise c.PreflightFailed(
+                f"automod_pin_mismatch:{ctx.question_key}:"
+                f"contract_version:{sv}!={cv}")
 
     def _coverage_for(self, question_key: str,
                       spec: c.AnswerSpec) -> AnswerCoverageV2:

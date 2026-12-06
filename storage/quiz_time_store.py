@@ -247,6 +247,7 @@ CREATE TABLE IF NOT EXISTS quiz_automod_state (
     rule_id BIGINT,
     generation INTEGER NOT NULL DEFAULT 0,
     patterns JSONB NOT NULL DEFAULT '[]'::jsonb,
+    contract_version TEXT,
     status TEXT NOT NULL DEFAULT 'active',  -- active|disabled|deleted|failed
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -272,6 +273,9 @@ class QuizTimeStore:
                 "ALTER TABLE quiz_sessions "
                 "ADD COLUMN IF NOT EXISTS stats_applied BOOLEAN "
                 "NOT NULL DEFAULT FALSE")
+            await conn.execute(
+                "ALTER TABLE quiz_automod_state "
+                "ADD COLUMN IF NOT EXISTS contract_version TEXT")
             self._ddl_done = True
 
     # ------------------------------------------------ packs/questions
@@ -1112,7 +1116,8 @@ class QuizTimeStore:
     async def upsert_automod_state(self, *, session_id: str, round_id: str | None,
                                    guild_id: int, channel_id: int,
                                    rule_id: int | None, generation: int,
-                                   patterns: list[str], status: str) -> int:
+                                   patterns: list[str], status: str,
+                                   contract_version: str | None = None) -> int:
         pool = await get_pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
@@ -1120,17 +1125,19 @@ class QuizTimeStore:
                 """
                 INSERT INTO quiz_automod_state
                     (session_id, round_id, guild_id, channel_id, rule_id,
-                     generation, patterns, status)
-                VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8)
+                     generation, patterns, contract_version, status)
+                VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9)
                 RETURNING id
                 """,
                 session_id, round_id, guild_id, channel_id, rule_id,
-                generation, json.dumps(patterns), status,
+                generation, json.dumps(patterns), contract_version,
+                status,
             )
             return int(row["id"])
 
     async def update_automod_state(self, state_id: int, **fields: Any) -> None:
-        allowed = {"rule_id", "generation", "patterns", "status"}
+        allowed = {"rule_id", "generation", "patterns", "status",
+                   "contract_version"}
         sets = []
         vals: list[Any] = []
         for k, v in fields.items():

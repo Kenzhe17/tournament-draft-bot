@@ -192,7 +192,9 @@ async def reconcile_automod_states(
                     pats = _json.loads(pats)
                 except Exception:
                     pats = []
-            cov = _am.AnswerCoverageV2(patterns=list(pats or []))
+            cov = _am.AnswerCoverageV2(
+                patterns=list(pats or []),
+                contract_version=str(st.get("contract_version") or ""))
             try:
                 adopted = await guard.adopt_orphaned_rule(
                     guild=guild, channel=ch, coverage=cov,

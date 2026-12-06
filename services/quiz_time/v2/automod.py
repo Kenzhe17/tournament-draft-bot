@@ -1025,7 +1025,8 @@ class AutoModGuard:
                 session_id=session_id, round_id=round_id,
                 guild_id=int(guild.id), channel_id=int(channel.id),
                 rule_id=None, generation=int(generation),
-                patterns=list(coverage.patterns), status="creating")
+                patterns=list(coverage.patterns), status="creating",
+                contract_version=coverage.contract_version or None)
             try:
                 rule = await guild.create_automod_rule(
                     name=rule_name(session_id, generation, round_id),
@@ -1119,7 +1120,8 @@ class AutoModGuard:
                     session_id=session_id, round_id=round_id,
                     guild_id=int(guild.id), channel_id=int(channel.id),
                     rule_id=None, generation=int(generation),
-                    patterns=list(coverage.patterns), status="creating")
+                    patterns=list(coverage.patterns), status="creating",
+                    contract_version=coverage.contract_version or None)
             try:
                 await self.store.update_automod_state(
                     int(sid), rule_id=int(rule.id), status="active")
