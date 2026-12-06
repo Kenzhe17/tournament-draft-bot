@@ -30,6 +30,7 @@ from control_center.routers import (
     ops_api,
     players_api,
     quiz_library,
+    quiz_review,
     settings_api,
     shop_api,
     system_api,
@@ -145,6 +146,7 @@ def create_app() -> FastAPI:
     app.include_router(event_content_api.router)
     app.include_router(economy_api.router)
     app.include_router(quiz_library.router)
+    app.include_router(quiz_review.router)
 
     @app.middleware("http")
     async def economy_cc_audit(request, call_next):

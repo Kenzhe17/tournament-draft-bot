@@ -549,3 +549,84 @@ export const quizLibraryApi = {
     get<QLCompareResult>(
       `/api/quiz-library/packs/${packId}/revisions/compare?a=${a}&b=${b}`),
 };
+
+// ---------- Quiz Review Center ----------
+export interface QRPack {
+  id: number; content_ref: string; pack_key: string; name: string;
+  author: string; source_url: string; source_kind: string;
+  status: string; questions_total: number; indexed_questions: number;
+  playable: number; unsupported: number; duplicate: number;
+  rejected: number; compat_pct: number | null; size_bytes: number;
+  relevance: number; meta: Record<string, unknown>;
+  indexed_at: string;
+}
+export interface QRQuestionItem {
+  id: number; pack_row_id: number; content_ref: string;
+  question_key: string; ordinal: number; round_name: string;
+  theme_name: string; question_type: string; text_preview: string;
+  answer_kind: string; answer_display: string; aliases: string[];
+  media_kinds: string[]; has_media: boolean; playable: boolean;
+  admission_status: string; primary_reason: string;
+  is_duplicate: boolean; review_status: string;
+  pack_name: string | null; pack_source_url: string | null;
+  pack_author: string | null;
+}
+export interface QRMediaItem {
+  key: string; kind: string; value: string; url: string;
+  servable: boolean; source: string;
+}
+export interface QRQuestionDetail extends QRQuestionItem {
+  text: string;
+  question: Array<Record<string, unknown>>;
+  answer_phase: Array<Record<string, unknown>>;
+  explanation: unknown;
+  explanation_text: string;
+  answer: { kind: string | null; display: string | null;
+    aliases: string[]; composite: unknown; choices: unknown;
+    original: boolean };
+  wm2_variants: { generated: Array<{ alias: string; variants: string[] }>;
+    original_aliases: string[] };
+  media: Record<string, QRMediaItem>;
+  admission: { status: string; primary_reason: string };
+  pack: { name: string | null; author: string | null;
+    source_url: string | null; content_ref: string };
+}
+export interface QRCollection {
+  id: number; name: string; slug: string; items: number;
+}
+const qrParams = (p: Record<string, string | number | boolean | undefined>) => {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(p))
+    if (v !== undefined && v !== "" && v !== null) sp.set(k, String(v));
+  return sp.toString();
+};
+export const quizReviewApi = {
+  packs: (q = "", status = "", sourceKind = "") =>
+    get<{ packs: QRPack[]; total: number }>(
+      `/api/quiz-review/packs?${qrParams({ q, status, source_kind: sourceKind })}`),
+  questions: (p: Record<string, string | number | boolean | undefined>) =>
+    get<{ items: QRQuestionItem[]; total: number; limit: number;
+      offset: number }>(`/api/quiz-review/questions?${qrParams(p)}`),
+  question: (id: number) =>
+    get<QRQuestionDetail>(`/api/quiz-review/questions/${id}`),
+  setStatus: (ids: number[], status: string) =>
+    post<{ updated: number }>("/api/quiz-review/questions/status",
+      { ids, status }),
+  setStatusBulk: (body: Record<string, unknown>) =>
+    post<{ updated: number }>("/api/quiz-review/questions/status-bulk", body),
+  collections: () =>
+    get<{ collections: QRCollection[] }>("/api/quiz-review/collections"),
+  createCollection: (name: string, slug = "") =>
+    post<QRCollection>("/api/quiz-review/collections", { name, slug }),
+  deleteCollection: (id: number) =>
+    del<{ deleted: boolean }>(`/api/quiz-review/collections/${id}`),
+  setCollectionItems: (id: number, questionIds: number[], mode = "add") =>
+    put<{ items: number }>(`/api/quiz-review/collections/${id}/items`,
+      { question_ids: questionIds, mode }),
+  syncProd: () =>
+    post<{ indexed: string[]; errors: unknown[] }>(
+      "/api/quiz-review/sync-prod"),
+  indexBundle: (bundleId: string) =>
+    post<{ pack_row_id: number; questions: number }>(
+      `/api/quiz-review/index-bundle/${bundleId}`),
+};

@@ -24,6 +24,7 @@ import DiscordSettings from "./pages/DiscordSettings";
 import Design from "./pages/Design";
 import EventContent from "./pages/EventContent";
 import QuizLibrary from "./pages/QuizLibrary";
+import QuizReview from "./pages/QuizReview";
 import "./tokens.css";
 import "./style.css";
 
@@ -134,6 +135,7 @@ export default function App() {
       case "shop": return <Shop />;
       case "event-content": return <EventContent />;
       case "quiz-library": return <QuizLibrary />;
+      case "quiz-review": return <QuizReview />;
       case "games": return <Games />;
       case "settings": return <Settings module={null} />;
       case "feature-flags": return <Settings module="feature" />;
