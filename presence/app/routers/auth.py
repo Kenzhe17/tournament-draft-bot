@@ -115,7 +115,8 @@ async def auth_callback(
         except Exception:  # noqa: BLE001
             logger.exception("initial publish failed for %s", discord_id)
 
-    resp = RedirectResponse(url="/#/manage?connected=1", status_code=302)
+    next_path = row["next_path"] or "/#/manage"
+    resp = RedirectResponse(url=next_path if next_path.startswith("/") else "/#/manage", status_code=302)
     resp.set_cookie(
         session.COOKIE_NAME,
         session.make_cookie_value(discord_id),
