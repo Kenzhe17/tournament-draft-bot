@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Presence Admin — r!z3</title>
+<link rel="stylesheet" href="static/styles.css">
+<style>
+  .admin-wrap { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 12px; margin: 20px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .stat .num { font-size: 26px; font-weight: 800; }
+  .stat .lbl { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  input[type=text], input[type=password] {
+    padding: 10px 12px; border-radius: 10px; background: var(--bg-soft);
+    border: 1px solid var(--line); color: var(--text); font: inherit;
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+<header class="topbar">
+  <span class="logo">r<span class="logo-accent">!</span>z3 <span class="logo-sub">presence admin</span></span>
+</header>
+<main class="admin-wrap">
+  <div id="login">
+    <div class="section">
+      <h2>Доступ администратора</h2>
+      <div class="row">
+        <input type="password" id="tok" placeholder="Admin token" size="40">
+        <button class="btn btn-primary btn-small" id="login-btn">Войти</button>
+      </div>
+      <p class="muted" id="login-err" style="color:var(--err)"></p>
+    </div>
+  </div>
+  <div id="panel" hidden>
+    <div class="section">
+      <h2>Presence — обзор</h2>
+      <div class="stat-grid" id="stats"></div>
+    </div>
+    <div class="section">
+      <h3 style="font-size:15px;color:var(--muted);margin-bottom:10px">Шаблоны</h3>
+      <table id="tpl-table"></table>
+    </div>
+    <div class="section">
+      <h3 style="font-size:15px;color:var(--muted);margin-bottom:10px">Клики по «Заглянуть в r!z3»</h3>
+      <table id="click-table"></table>
+    </div>
+    <div class="section">
+      <h3 style="font-size:15px;color:var(--muted);margin-bottom:10px">Ошибки публикации</h3>
+      <table id="err-table"></table>
+    </div>
+    <div class="section">
+      <h3 style="font-size:15px;color:var(--muted);margin-bottom:10px">Управление</h3>
+      <div class="row">
+        <input type="text" id="invite" placeholder="https://discord.gg/..." size="50">
+        <button class="btn btn-ghost btn-small" id="save-invite">Сохранить ссылку</button>
+        <button class="btn btn-danger btn-small" id="kill">Kill-switch</button>
+      </div>
+      <p class="muted" style="font-size:13px">Kill-switch останавливает heartbeat — активность исчезнет в течение ~20 минут.</p>
+      <p class="muted" id="saved" style="color:var(--ok)"></p>
+    </div>
+  </div>
+</main>
+<script src="static/admin.js" defer></script>
+</body>
+</html>
