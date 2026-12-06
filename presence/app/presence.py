@@ -1,0 +1,233 @@
+"""Публикация Rich Presence через headless sessions."""
+
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any
+
+from . import catalog, crypto, db, discord_api
+
+logger = logging.getLogger(__name__)
+
+# Heartbeat: сессия живёт 20 минут, обновляем каждые ~14.
+SESSION_TTL_SECONDS = 20 * 60
+HEARTBEAT_EVERY = 14 * 60
+TOKEN_REFRESH_MARGIN = 300  # обновлять access token за 5 минут до истечения
+
+
+def build_activity(user: Any, public_url: str) -> dict[str, Any]:
+    tpl = catalog.get(user["template_id"])
+    discord_id = user["discord_id"]
+    details = (user["details_override"] or "").strip() or tpl.details
+    state = (user["state_override"] or "").strip() or tpl.state
+    details = details[:128]
+    state = state[:128]
+    go = f"{public_url}/go/{tpl.id}?u={discord_id}"
+    return {
+        "name": "r!z3",
+        "type": 0,  # PLAYING
+        "application_id": "",
+        "platform": "desktop",
+        "details": details,
+        "state": state,
+        "details_url": go,
+        "state_url": go,
+        "assets": {
+            "large_image": f"{public_url}/assets/{tpl.id}_large.png",
+            "large_text": tpl.large_text,
+            "small_image": f"{public_url}/assets/{tpl.id}_small.png",
+            "small_text": tpl.small_text,
+        },
+    }
+
+
+def _with_app_id(activity: dict[str, Any]) -> dict[str, Any]:
+    from .config import SETTINGS
+
+    activity["application_id"] = SETTINGS.discord_client_id
+    return activity
+
+
+async def ensure_fresh_token(user: dict[str, Any]) -> str | None:
+    """Вернуть валидный access token, при необходимости обновив его."""
+    expires_at = user.get("token_expires_at")
+    exp_ts = expires_at.timestamp() if expires_at else 0
+    access_enc = user.get("access_token") or ""
+    refresh_enc = user.get("refresh_token") or ""
+
+    if access_enc and exp_ts - time.time() > TOKEN_REFRESH_MARGIN:
+        try:
+            return crypto.decrypt(access_enc)
+        except RuntimeError:
+            pass
+
+    if not refresh_enc:
+        return crypto.decrypt(access_enc) if access_enc else None
+
+    try:
+        refresh_token = crypto.decrypt(refresh_enc)
+        tokens = await discord_api.refresh(refresh_token)
+    except discord_api.DiscordAuthError as exc:
+        logger.warning("token refresh failed for %s: %s", user["discord_id"], exc.error)
+        await _mark_error(user["discord_id"], f"refresh: {exc.error}")
+        return None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("token refresh error for %s: %s", user["discord_id"], exc)
+        return None
+
+    await db.execute(
+        """UPDATE presence.users
+           SET access_token = $2, refresh_token = COALESCE($3, refresh_token),
+               token_expires_at = to_timestamp($4), updated_at = now()
+           WHERE discord_id = $1""",
+        user["discord_id"],
+        crypto.encrypt(tokens.access_token),
+        crypto.encrypt(tokens.refresh_token) if tokens.refresh_token else None,
+        tokens.expires_at,
+    )
+    return tokens.access_token
+
+
+async def publish_user(user: dict[str, Any], public_url: str, record: bool = True) -> dict[str, Any]:
+    """Создать/обновить headless-сессию пользователя.
+
+    Возвращает {'ok': bool, 'error': str|None, 'retry_after': float}.
+    """
+    discord_id = user["discord_id"]
+    access = await ensure_fresh_token(user)
+    if not access:
+        return {"ok": False, "error": "no_access_token", "retry_after": 0}
+
+    session_enc = user.get("session_token") or ""
+    session_token = None
+    if session_enc:
+        try:
+            session_token = crypto.decrypt(session_enc)
+        except RuntimeError:
+            session_token = None
+
+    activity = _with_app_id(build_activity(user, public_url))
+
+    for attempt in range(2):
+        result = await discord_api.headless_session(access, activity, session_token)
+        if result.ok:
+            await db.execute(
+                """UPDATE presence.users
+                   SET session_token = $2, session_at = now(), fail_count = 0,
+                       last_error = NULL, status = 'active',
+                       next_retry_at = NULL, updated_at = now()
+                   WHERE discord_id = $1""",
+                discord_id,
+                crypto.encrypt(result.session_token or session_token or ""),
+            )
+            if record:
+                await _event(discord_id, user["template_id"], "publish")
+            return {"ok": True, "error": None, "retry_after": 0}
+
+        if result.unauthorized and attempt == 0:
+            # access token мог протухнуть между проверкой и запросом — форс-рефреш
+            await db.execute(
+                "UPDATE presence.users SET token_expires_at = now() - interval '1 hour' WHERE discord_id = $1",
+                discord_id,
+            )
+            fresh = await db.fetch_one(
+                "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
+            )
+            if fresh:
+                user = dict(fresh)
+                access = await ensure_fresh_token(user)
+                if not access:
+                    return {"ok": False, "error": "no_access_token", "retry_after": 0}
+            continue
+
+        retry_after = result.retry_after or 0
+        await db.execute(
+            """UPDATE presence.users
+               SET fail_count = fail_count + 1, last_error = $2,
+                   next_retry_at = CASE WHEN $3 > 0 THEN now() + ($3 || ' seconds')::interval ELSE next_retry_at END,
+                   status = CASE WHEN fail_count + 1 >= 5 THEN 'error' ELSE status END,
+                   updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+            result.error,
+            str(retry_after),
+        )
+        return {"ok": False, "error": result.error, "retry_after": retry_after}
+
+    return {"ok": False, "error": "unknown", "retry_after": 0}
+
+
+async def disable_user(discord_id: str) -> None:
+    """Отключить активность: удалить headless-сессию, оставить токены."""
+    user = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
+    )
+    if user is None:
+        return
+    session_enc = user["session_token"] or ""
+    if session_enc:
+        try:
+            session_token = crypto.decrypt(session_enc)
+            access = await ensure_fresh_token(dict(user))
+            if access and session_token:
+                await discord_api.headless_delete(access, session_token)
+        except Exception:  # noqa: BLE001
+            logger.warning("session delete failed for %s", discord_id)
+    await db.execute(
+        """UPDATE presence.users
+           SET enabled = false, session_token = NULL, session_at = NULL,
+               status = 'disabled', updated_at = now()
+           WHERE discord_id = $1""",
+        discord_id,
+    )
+    await _event(discord_id, user["template_id"], "disable")
+
+
+async def delete_user_data(discord_id: str) -> None:
+    """Полное удаление: revoke токенов + удаление сессии + удаление записи."""
+    user = await db.fetch_one(
+        "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
+    )
+    if user is not None:
+        session_enc = user["session_token"] or ""
+        if session_enc:
+            try:
+                session_token = crypto.decrypt(session_enc)
+                access = await ensure_fresh_token(dict(user))
+                if access and session_token:
+                    await discord_api.headless_delete(access, session_token)
+            except Exception:  # noqa: BLE001
+                pass
+        for enc_field, hint in (("refresh_token", "refresh_token"), ("access_token", "access_token")):
+            enc = user[enc_field] or ""
+            if enc:
+                try:
+                    await discord_api.revoke(crypto.decrypt(enc), hint)
+                except Exception:  # noqa: BLE001
+                    pass
+        await _event(discord_id, user["template_id"], "revoke")
+    await db.execute("DELETE FROM presence.users WHERE discord_id = $1", discord_id)
+    await db.execute("DELETE FROM presence.events WHERE discord_id = $1", discord_id)
+
+
+async def _mark_error(discord_id: str, error: str) -> None:
+    await db.execute(
+        """UPDATE presence.users SET last_error = $2, fail_count = fail_count + 1,
+           status = CASE WHEN fail_count + 1 >= 5 THEN 'error' ELSE status END,
+           updated_at = now() WHERE discord_id = $1""",
+        discord_id,
+        error,
+    )
+
+
+async def _event(discord_id: str | None, template_id: str | None, kind: str) -> None:
+    try:
+        await db.execute(
+            "INSERT INTO presence.events (discord_id, template_id, kind) VALUES ($1, $2, $3)",
+            discord_id,
+            template_id,
+            kind,
+        )
+    except Exception:  # noqa: BLE001
+        logger.warning("event insert failed")

@@ -29,7 +29,8 @@ RUN apt-get update \
 
 COPY requirements.txt ./
 COPY control_center/requirements.txt ./control_center/requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt -r control_center/requirements.txt
+COPY presence/requirements.txt ./presence/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt -r control_center/requirements.txt -r presence/requirements.txt
 
 COPY bot.py config.py combined.py ./
 COPY cogs/ cogs/
@@ -41,6 +42,7 @@ COPY utils/ utils/
 COPY views/ views/
 COPY ultimatum/ ultimatum/
 COPY control_center/ control_center/
+COPY presence/ presence/
 COPY assets/ assets/
 COPY assets_ds_server/ assets_ds_server/
 COPY content/ content/

@@ -1,0 +1,131 @@
+"""PostgreSQL: пул соединений и схема presence (изолированная схема)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import asyncpg
+
+from .config import SETTINGS
+
+logger = logging.getLogger(__name__)
+
+_pool: asyncpg.Pool | None = None
+
+SCHEMA_SQL = """
+CREATE SCHEMA IF NOT EXISTS presence;
+
+CREATE TABLE IF NOT EXISTS presence.users (
+    discord_id        text PRIMARY KEY,
+    username          text NOT NULL DEFAULT '',
+    avatar            text,
+    access_token      text NOT NULL,
+    refresh_token     text,
+    token_expires_at  timestamptz,
+    scope             text NOT NULL DEFAULT '',
+    template_id       text NOT NULL DEFAULT 'closer',
+    details_override  text,
+    state_override    text,
+    enabled           boolean NOT NULL DEFAULT true,
+    session_token     text,
+    session_at        timestamptz,
+    next_retry_at     timestamptz,
+    fail_count        integer NOT NULL DEFAULT 0,
+    last_error        text,
+    status            text NOT NULL DEFAULT 'active',
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS presence.oauth_states (
+    state           text PRIMARY KEY,
+    code_verifier   text NOT NULL,
+    template_id     text,
+    next_path       text,
+    expires_at      timestamptz NOT NULL,
+    used            boolean NOT NULL DEFAULT false,
+    created_at      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS presence.events (
+    id          bigserial PRIMARY KEY,
+    discord_id  text,
+    template_id text,
+    kind        text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_events_kind_idx ON presence.events (kind, created_at);
+CREATE INDEX IF NOT EXISTS presence_events_template_idx ON presence.events (template_id);
+
+CREATE TABLE IF NOT EXISTS presence.kv (
+    key        text PRIMARY KEY,
+    value      jsonb NOT NULL DEFAULT '{}'::jsonb,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+"""
+
+
+async def init() -> None:
+    global _pool
+    if not SETTINGS.database_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+    _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=1, max_size=5)
+    async with _pool.acquire() as conn:
+        await conn.execute(SCHEMA_SQL)
+    logger.info("presence db schema ready")
+
+
+async def close() -> None:
+    global _pool
+    if _pool is not None:
+        await _pool.close()
+        _pool = None
+
+
+def pool() -> asyncpg.Pool:
+    if _pool is None:
+        raise RuntimeError("db pool is not initialized")
+    return _pool
+
+
+async def fetch_all(query: str, *args: Any) -> list[asyncpg.Record]:
+    async with pool().acquire() as conn:
+        return await conn.fetch(query, *args)
+
+
+async def fetch_one(query: str, *args: Any) -> asyncpg.Record | None:
+    async with pool().acquire() as conn:
+        return await conn.fetchrow(query, *args)
+
+
+async def fetch_val(query: str, *args: Any) -> Any:
+    async with pool().acquire() as conn:
+        return await conn.fetchval(query, *args)
+
+
+async def execute(query: str, *args: Any) -> str:
+    async with pool().acquire() as conn:
+        return await conn.execute(query, *args)
+
+
+async def kv_get(key: str, default: Any = None) -> Any:
+    import json
+
+    raw = await fetch_val("SELECT value FROM presence.kv WHERE key = $1", key)
+    if raw is None:
+        return default
+    if isinstance(raw, str):
+        return json.loads(raw)
+    return raw
+
+
+async def kv_set(key: str, value: Any) -> None:
+    import json
+
+    await execute(
+        """INSERT INTO presence.kv (key, value, updated_at) VALUES ($1, $2::jsonb, now())
+           ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = now()""",
+        key,
+        json.dumps(value),
+    )
