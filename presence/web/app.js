@@ -1,6 +1,11 @@
 /* r!z3 Presence — SPA */
 "use strict";
 
+const BASE = location.pathname.replace(/\/$/, "").endsWith("/presence")
+  ? "/presence"
+  : location.pathname.startsWith("/presence/")
+    ? "/presence"
+    : "";
 const app = document.getElementById("app");
 const navManage = document.getElementById("nav-manage");
 const navServer = document.getElementById("nav-server");
@@ -9,7 +14,7 @@ let CATALOG = null;
 let ME = null;
 
 async function api(path, options = {}) {
-  const res = await fetch(path, {
+  const res = await fetch(BASE + path, {
     credentials: "same-origin",
     headers: options.body ? { "Content-Type": "application/json" } : {},
     ...options,
@@ -60,7 +65,7 @@ async function renderGallery() {
       ? `<button class="btn ${isCurrent ? "btn-ghost" : "btn-primary"}" data-install="${t.id}" ${isCurrent ? "disabled" : ""}>
            ${isCurrent ? "Текущее оформление" : "Установить"}
          </button>`
-      : `<a class="btn btn-primary" href="/api/auth/start?template=${t.id}&next_path=%2F%23%2Fmanage">Установить</a>`;
+      : `<a class="btn btn-primary" href="${BASE}/api/auth/start?template=${t.id}&next_path=%2F%23%2Fmanage">Установить</a>`;
     return `
     <article class="card ${isCurrent ? "active" : ""}">
       <div class="card-art">
@@ -118,7 +123,7 @@ async function renderManage() {
         <div class="empty">
           <h2>Войдите через Discord</h2>
           <p class="muted" style="margin-bottom:20px">Управление активностью доступно после авторизации — это займёт один клик.</p>
-          <a class="btn btn-primary" style="max-width:280px;margin:0 auto" href="/api/auth/start?next_path=%2F%23%2Fmanage">Войти через Discord</a>
+          <a class="btn btn-primary" style="max-width:280px;margin:0 auto" href="${BASE}/api/auth/start?next_path=%2F%23%2Fmanage">Войти через Discord</a>
         </div>
       </section>`;
     navManage.hidden = true;
