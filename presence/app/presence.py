@@ -26,7 +26,7 @@ def build_activity(user: Any, public_url: str, invite_url: str | None) -> dict[s
     link = invite_url or None
     activity: dict[str, Any] = {
         "name": tpl.activity_name[:128],
-        "type": 0,  # PLAYING
+        "type": tpl.activity_type,
         "application_id": "",
         "platform": "desktop",
         "details": tpl.details[:128],

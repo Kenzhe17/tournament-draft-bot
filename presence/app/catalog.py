@@ -10,12 +10,17 @@ from pathlib import Path
 _TEMPLATES_JSON = Path(__file__).resolve().parent.parent / "templates.json"
 
 
+# Discord activity types: 0=Playing, 2=Listening, 3=Watching, 5=Competing
+_ACTIVITY_TYPES = {"playing": 0, "listening": 2, "watching": 3, "competing": 5}
+
+
 @dataclass(frozen=True)
 class Template:
     id: str
     order: int
     display_name: str
     activity_name: str
+    activity_type: int
     details: str
     state: str | None
     image_key: str
@@ -36,6 +41,7 @@ def _load() -> tuple[Template, ...]:
                 order=t["order"],
                 display_name=t["display_name"],
                 activity_name=t["activity_name"],
+                activity_type=_ACTIVITY_TYPES.get(t.get("activity_type", "playing"), 0),
                 details=t["details"],
                 state=t.get("state"),
                 image_key=t["large_image_asset_key"],
@@ -68,6 +74,7 @@ def public_list(public_url: str) -> list[dict]:
             "order": t.order,
             "display_name": t.display_name,
             "activity_name": t.activity_name,
+            "activity_type": t.activity_type,
             "details": t.details,
             "state": t.state,
             "image": f"{public_url}/assets/{t.image_key}.png",
