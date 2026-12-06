@@ -102,29 +102,77 @@ Safe V2 shutdown:
   (`quiz_v2_prepare_jobs` lease/retry); cancelling = set jobs
   `cancelled` or simply leave — they are content-prep only.
 
-## 5. Staging panel — status and blocker
+## 5. Staging panel — owner actions required
 
 `hopeful-purpose` has no panel service and the free plan rejects a
-third service (`railway add` → resource limit). Attempted
-`SERVICE_ROLE=combined` on the bot service: vars are set
-(`CONTROL_CENTER_*` incl. copied OAuth client id/secret, staging
-guild/owner ids, public URL) but the service has a **start-command
-override** (`python bot.py`) that bypasses both Dockerfile CMD and
-`nixpacks.toml` — PID1 stayed `python bot.py`; `SERVICE_ROLE` was
-reverted to unset (bot-only restored, deploy `737df7b3`).
+third service (`railway add` → resource limit). The bot service has a
+**start-command override** (`python bot.py`) that bypasses both the
+Dockerfile CMD and `nixpacks.toml` — verified: PID1 stayed
+`python bot.py` with `SERVICE_ROLE=combined` set. `SERVICE_ROLE` and
+all `CONTROL_CENTER_*` vars were removed from staging (OAuth
+credentials isolated from production — no prod secrets remain on
+staging).
 
-To enable the staging panel, owner action in Railway dashboard:
-Service `tournament-draft-bot-bot` → Settings → Deploy → clear the
-custom start command (or set it to the Dockerfile CMD), then set
-`SERVICE_ROLE=combined` and redeploy. Panel then serves at
-`https://tournament-draft-bot-bot-production.up.railway.app`.
+### Owner actions (dashboard — not available via CLI)
 
-OAuth caveat: Discord app `1282609823367823392` must whitelist
-`https://tournament-draft-bot-bot-production.up.railway.app/auth/callback`
-as a redirect URI (Discord Developer Portal) or login fails at the
-Discord step. API wiring is already verified: `/api/quiz-library/packs`
-exists in the deployed code (401 without session = auth gate working).
+1. Railway → project `hopeful-purpose` → service
+   `tournament-draft-bot-bot` → **Settings → Deploy** → clear the
+   custom start command (or set it to the Dockerfile CMD), then set
+   variable `SERVICE_ROLE=combined` and redeploy.
+   The panel child then binds `$PORT` and serves at
+   `https://tournament-draft-bot-bot-production.up.railway.app`.
+2. Discord Developer Portal → application for staging (SEPARATE from
+   the production OAuth app — do not reuse prod client id/secret) →
+   OAuth2 → add redirect:
+   `https://tournament-draft-bot-bot-production.up.railway.app/auth/callback`
+3. Set on the staging service (values for the STAGING app only):
+   `CONTROL_CENTER_DISCORD_CLIENT_ID`,
+   `CONTROL_CENTER_DISCORD_CLIENT_SECRET`,
+   `CONTROL_CENTER_SESSION_SECRET` (random ≥32 chars),
+   `CONTROL_CENTER_GUILD_ID=1568311292329074798`,
+   `CONTROL_CENTER_OWNER_IDS=<owner discord id>`,
+   `CONTROL_CENTER_PUBLIC_URL=https://tournament-draft-bot-bot-production.up.railway.app`,
+   `CONTROL_CENTER_COOKIE_SECURE=true`.
 
-Note: `nixpacks.toml` now delegates to `start.sh`, which mirrors the
-Dockerfile CMD — any future nixpacks-built service respects
-`SERVICE_ROLE` (panel/combined/bot) identically to the image.
+### Verify after owner actions
+
+- `GET /` → 200 panel HTML; `GET /api/quiz-library/packs` → 401
+  unauthenticated; OAuth login → Quiz Library in Content nav group
+  (perm `quiz.library`: admin/organizer/owner); pack browsing +
+  media preview playback.
+
+Note: `nixpacks.toml` delegates to `start.sh`, mirroring the Dockerfile
+CMD — future nixpacks builds respect `SERVICE_ROLE` identically.
+
+## 6. Final release checklist
+
+Pre-merge (all verified on `1f0d04cf`):
+- [x] PR #107 open → `feat/classic-riz3-cv2`; CI green
+- [x] Prod HEAD unchanged (`e5ecafcd`)
+- [x] Staging deploy = GitHub HEAD = runtime SHA
+- [x] Playable counts: pack1 223/256, pack3 109/144 (wm-2)
+- [x] V1 exposure: commands inert without packs; only owner can start
+
+Merge & deploy (OWNER APPROVAL REQUIRED):
+- [ ] Merge PR #107 → `feat/classic-riz3-cv2`
+- [ ] Confirm `core` service auto-deploys merge SHA; verify
+      `RAILWAY_GIT_COMMIT_SHA` = startup `commit=`
+- [ ] Quiz Library appears in prod panel (Content group,
+      perm `quiz.library`)
+
+Content import (§2, idempotent):
+- [ ] Transfer `.siq` files (checksums in §2) to prod volume or upload
+      via `/quiz import` in guild `1196165488565289012`
+- [ ] `/quiz approve` each pack; `/quiz packs` shows V1 questions
+- [ ] `/quiz v2_prepare <pack_id>` per pack → revisions appear in
+      Quiz Library with matching admission counts
+
+Activation (§1 env vars — set LAST, triggers redeploy):
+- [ ] `QUIZ_TIME_V2_ENABLED=1`, `QUIZ_TIME_V2_ALLOW_PROD=1`,
+      `QT2_ANSWER_CONTRACT=wm-2`, `QT2_SELECTION_MODE=random`,
+      `QT2_SELECTION_HISTORY_DAYS=30`; NO seed/override/Smart Answers
+- [ ] Smoke: `/quiz packs` → V2 revision pins visible; one native
+      `/quiz start` with count=1 in a test channel
+
+Rollback (§4): unset `QUIZ_TIME_V2_ENABLED` → V1; or redeploy
+`e5ecafcd` → quiz removed entirely.
