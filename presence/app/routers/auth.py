@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import RedirectResponse
 
 from .. import catalog, crypto, db, discord_api, presence, session
-from ..config import SETTINGS
+from ..config import SETTINGS, base_path
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -46,8 +46,9 @@ async def auth_callback(
     state: str | None = None,
     error: str | None = None,
 ) -> RedirectResponse:
+    base = base_path()
     if error or not code or not state:
-        return RedirectResponse(url="/#/error?reason=denied", status_code=302)
+        return RedirectResponse(url=f"{base}/#/error?reason=denied", status_code=302)
 
     row = await db.fetch_one(
         """UPDATE presence.oauth_states SET used = true
@@ -56,7 +57,7 @@ async def auth_callback(
         state,
     )
     if row is None:
-        return RedirectResponse(url="/#/error?reason=state", status_code=302)
+        return RedirectResponse(url=f"{base}/#/error?reason=state", status_code=302)
 
     redirect_uri = f"{SETTINGS.public_url}/api/auth/callback"
     try:
@@ -64,10 +65,10 @@ async def auth_callback(
         user_info = await discord_api.get_user(tokens.access_token)
     except discord_api.DiscordAuthError as exc:
         logger.warning("oauth exchange failed: %s %s", exc.error, exc.description)
-        return RedirectResponse(url="/#/error?reason=exchange", status_code=302)
+        return RedirectResponse(url=f"{base}/#/error?reason=exchange", status_code=302)
     except Exception:  # noqa: BLE001
         logger.exception("oauth callback failed")
-        return RedirectResponse(url="/#/error?reason=exchange", status_code=302)
+        return RedirectResponse(url=f"{base}/#/error?reason=exchange", status_code=302)
 
     discord_id = str(user_info["id"])
     username = user_info.get("global_name") or user_info.get("username", "")
@@ -116,7 +117,9 @@ async def auth_callback(
             logger.exception("initial publish failed for %s", discord_id)
 
     next_path = row["next_path"] or "/#/manage"
-    resp = RedirectResponse(url=next_path if next_path.startswith("/") else "/#/manage", status_code=302)
+    if not next_path.startswith("/"):
+        next_path = "/#/manage"
+    resp = RedirectResponse(url=f"{base}{next_path}", status_code=302)
     resp.set_cookie(
         session.COOKIE_NAME,
         session.make_cookie_value(discord_id),
@@ -124,5 +127,6 @@ async def auth_callback(
         httponly=True,
         samesite="lax",
         secure=SETTINGS.public_url.startswith("https"),
+        path=base_path() or "/",
     )
     return resp

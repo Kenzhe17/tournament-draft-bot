@@ -50,4 +50,11 @@ def load() -> Settings:
     )
 
 
+def base_path() -> str:
+    """Префикс монтирования (/presence в проде, '' для standalone)."""
+    from urllib.parse import urlparse
+
+    return urlparse(SETTINGS.public_url).path.rstrip("/")
+
+
 SETTINGS = load()
