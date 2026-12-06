@@ -28,9 +28,11 @@ Contract ``answer-contract/wm-2``:
 - Meaningful punctuation is literal: between two digits (``2.0``,
   ``1/2``, ``10:30``), leading/trailing numeric signs (``-42``,
   ``+42``), and ``+#&`` runs touching alphanumerics (``C++``, ``C#``,
-  ``AT&T``). Everything else is a soft separator. Distinguishes
-  ``-42``/``42``, ``C++``/``C``, ``C#``/``C``, ``2.0``/``20``,
-  ``1/2``/``12``.
+  ``AT&T``). Everything else is a soft separator EXCEPT identifier
+  chars (``_`` included): they can never be absorbed into gaps, so
+  ``ATT`` != ``AT&T`` and ``new york`` != ``new_york`` in both
+  directions. Distinguishes ``-42``/``42``, ``C++``/``C``,
+  ``C#``/``C``, ``2.0``/``20``, ``1/2``/``12``.
 - ``case_sensitive`` specs keep literal ``\\A\\s*lit\\s*\\z`` patterns —
   identical to the deployed path.
 - Kazakh semantics preserved via the same ``_TRANSIT`` table.
@@ -231,10 +233,12 @@ class Wm2Artifact:
 #   punct atom involved : whitespace only  («- 42» ok; punctuation
 #                                          structure of meaningful
 #                                          marks is preserved)
-#   other alnum pairs : soft punct EXCEPT ``+#&`` — space/dash/
-#       underscore/dot variants work («New York» = «new-york» =
-#       «new_york») while identifier punct cannot be absorbed
-#       internally either («ATT» != «AT&T», «AB» != «A#B»)
+#   other alnum pairs : soft punct EXCEPT identifier chars — space/
+#       dash/dot variants work («New York» = «new-york» =
+#       «new.york») while identifier punctuation cannot be absorbed
+#       internally either («ATT» != «AT&T», «AB» != «A#B»,
+#       «new york» != «new_york» — ``_`` is itself an identifier
+#       char, so it is excluded with ``+#&``; disclosed narrowing)
 #
 # Edges forbid sign/identifier punctuation so it cannot be absorbed:
 #   - always: ``+#&``, ``-``/``+``, dash family, fullwidth ``＋－＃＆``
@@ -243,13 +247,14 @@ class Wm2Artifact:
 #     plus fullwidth ``．，：／``
 _WS_SEP = r"\s*"
 # alnum<->alnum gaps (letter-letter AND letter-digit): any soft
-# punctuation EXCEPT the identifier set ``+#&`` — symmetric internal
+# punctuation EXCEPT the identifier set ``+#&_`` — symmetric internal
 # identifier collisions are rejected both directions («ATT» !=
-# «AT&T», «AB» != «A#B», «50Cent» != «50#Cent») while space/dash/
-# underscore/dot variants («new york» = «new-york» = «new_york» =
-# «new.york») keep working. ``_`` is \w so it needs the explicit
-# alternative.
-_ALNUM_SEP = r"(?:[^\w+#&]|_)*"
+# «AT&T», «AB» != «A#B», «50Cent» != «50#Cent», «new york» !=
+# «new_york») while space/dash/dot variants («new york» =
+# «new-york» = «new.york») keep working. ``_`` is a \w member
+# (snake_case identifier char) so ``[^\w+#&]`` already excludes it
+# together with ``+#&`` — one rule, no special case.
+_ALNUM_SEP = r"[^\w+#&]*"
 
 _EDGE_FORBID_BASE = "+#&-+" + _DASH_FAMILY + "＋－＃＆"
 _EDGE_FORBID_LEAD_DIGIT = _EDGE_FORBID_BASE + ".,:/．，：／"
