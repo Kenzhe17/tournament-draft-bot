@@ -59,8 +59,26 @@ Guild-wide взаимоисключение между Quiz Time (V1 и V2) и
 
 ## Тесты
 
-`tests/test_activity_exclusion_pg.py` (реальный PG, 6 тестов):
-event→quiz block, quiz→event block, cancel releases both ways,
-cross-channel events coexist, finish releases, channel UNIQUE.
+`tests/test_activity_exclusion_pg.py` (реальный PG, 10 тестов):
+
+- event→quiz block, quiz→event block;
+- **concurrent races**: два независимых соединения, quiz-tx держит
+  advisory lock с незакоммиченным insert → `event_store.create`
+  блокируется и после commit quiz отклоняется `GuildBusyError`;
+  зеркальный сценарий event-wins→quiz-loses через реальный
+  `create_session`. В обоих: у проигравшего **ноль DB-следов**
+  (spontaneous_events/event_channel_state/quiz_sessions/
+  quiz_restrictions/quiz_player_stats пусты по guild) — Discord
+  карточка, AutoMod, slowmode и выплаты находятся downstream от
+  успешного create и поэтому не создаются;
+- cancel/failed/finished освобождают блокировку в обе стороны;
+- «рестарт» (новые соединения) — блокировка читается из durable-
+  строк; события в разных каналах сосуществуют; channel UNIQUE.
+
+Category-фильтр (`/quiz start categories=...`) интегрирован в тот
+же gate: exclusion живёт в `create_session_tx`, через который
+проходит любой V2-запуск (включая selection-tx) — тест
+`test_category_quiz_still_excluded` подтверждает.
+
 Регрессия: events2 (105), qt2_selection_runtime (16),
-quiz_time pg (9) — зелёные.
+quiz_time pg (9), quiz_categories (11) — зелёные.

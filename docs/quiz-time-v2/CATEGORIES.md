@@ -45,6 +45,15 @@ cross-pack fingerprint dedup — без изменений.
 WM-2 answer contract, scoring, AutoMod, session lifecycle, V1 engine.
 Smart Answers OFF.
 
+## Mutual exclusion
+
+Тематические запуски подчиняются guild-wide exclusion Quiz Time ×
+spontaneous events (`docs/quiz-time-v2/EXCLUSION.md`): активное
+событие → `/quiz start` отклоняется ephemeral; квиз (любой,
+включая categories/collections) блокирует события на всём
+жизненном цикле. Проверка — в `create_session_tx`, покрывает
+selection-tx путь.
+
 ## Тестовый subset
 
 `qt2_test_subset.py` → `qt2-curate/test_subset.json`: 105 вопросов
