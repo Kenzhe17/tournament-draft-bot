@@ -59,6 +59,7 @@ def _user_state(row) -> dict:
         row["enabled"] and row["status"] == "active" and row["session_at"] is not None
     )
     return {
+        "linked": True,  # аккаунт подключён (токены есть), даже без активности
         "connected": connected,
         "template_id": row["template_id"],
         "enabled": bool(row["enabled"]),
@@ -81,7 +82,7 @@ async def user_status(discord_id: str) -> dict:
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
     if row is None:
-        return {"connected": False}
+        return {"connected": False, "linked": False}
     return _user_state(row)
 
 
@@ -114,17 +115,31 @@ async def link_start(body: LinkStartBody) -> dict:
 async def link_finish(body: LinkFinishBody) -> dict:
     """Завершить привязку: проверить, что OAuth прошёл тем же Discord-аккаунтом."""
     await _ensure_not_killed()
+    # Поглощаем link только при совпадении аккаунта — попытка finish
+    # чужим Discord ID не сжигает привязку инициатора.
     link = await db.fetch_one(
         """UPDATE presence.link_sessions SET consumed = true
            WHERE link_id = $1 AND consumed = false AND expires_at > now()
-             AND status = 'authorized'
-           RETURNING discord_id, oauth_discord_id""",
+             AND status = 'authorized' AND oauth_discord_id = $2
+           RETURNING discord_id""",
         body.link_id,
+        body.discord_id,
     )
     if link is None:
+        probe = await db.fetch_one(
+            """SELECT status, oauth_discord_id, consumed, expires_at
+               FROM presence.link_sessions WHERE link_id = $1""",
+            body.link_id,
+        )
+        if (
+            probe is not None
+            and probe["status"] == "authorized"
+            and not probe["consumed"]
+            and probe["expires_at"] > datetime.now(UTC)
+            and probe["oauth_discord_id"] != body.discord_id
+        ):
+            raise HTTPException(status_code=409, detail="account_mismatch")
         raise HTTPException(status_code=409, detail="link_not_ready")
-    if link["oauth_discord_id"] != body.discord_id:
-        raise HTTPException(status_code=409, detail="account_mismatch")
     row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
     )
@@ -143,8 +158,9 @@ async def publish(body: PublishBody) -> dict:
     )
     if row is None:
         raise HTTPException(status_code=409, detail="not_connected")
+    # Явная установка шаблона = включение активности.
     await db.execute(
-        "UPDATE presence.users SET template_id = $2, updated_at = now() WHERE discord_id = $1",
+        "UPDATE presence.users SET template_id = $2, enabled = true, updated_at = now() WHERE discord_id = $1",
         body.discord_id,
         body.template_id,
     )
@@ -164,7 +180,19 @@ async def toggle(body: ToggleBody) -> dict:
         raise HTTPException(status_code=409, detail="not_connected")
     if body.enabled:
         await _ensure_not_killed()
-        user = dict(row)
+        # Повторное включение: enabled=true + шаблон должен быть выбран.
+        row = await db.fetch_one(
+            "SELECT template_id FROM presence.users WHERE discord_id = $1", body.discord_id
+        )
+        if row is None or not row["template_id"]:
+            raise HTTPException(status_code=409, detail="no_template")
+        await db.execute(
+            "UPDATE presence.users SET enabled = true, updated_at = now() WHERE discord_id = $1",
+            body.discord_id,
+        )
+        user = dict(await db.fetch_one(
+            "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
+        ))
         result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
         return {"ok": result["ok"], "error": result["error"]}
     await presence.disable_user(body.discord_id)

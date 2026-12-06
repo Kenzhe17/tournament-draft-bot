@@ -135,10 +135,10 @@ class StatusView(discord.ui.LayoutView):
         if self.notice:
             container.add_item(discord.ui.TextDisplay(content=f"-# {self.notice}"))
 
-        connected = bool(self.user.get("connected"))
+        linked = bool(self.user.get("linked"))
         kill = bool(self.catalog.get("kill_switch"))
 
-        if not connected and not self.connecting:
+        if not linked and not self.connecting:
             container.add_item(discord.ui.Separator(spacing=discord.SeparatorSpacing.small))
             container.add_item(
                 discord.ui.TextDisplay(
@@ -207,7 +207,7 @@ class StatusView(discord.ui.LayoutView):
 
         # статус текущей активности
         status_line = "-# Активность не установлена."
-        if connected:
+        if linked:
             cur = _by_id(self.catalog, self.user.get("template_id"))
             cur_name = cur["display_name"] if cur else self.user.get("template_id", "—")
             state_txt = "включена" if self.user.get("enabled") else "выключена"
@@ -446,7 +446,7 @@ class StatusView(discord.ui.LayoutView):
         status, _data = res
         if status == 200:
             _invalidate(self.discord_id)
-            self.user = await _status(self.discord_id) or {"connected": True}
+            self.user = await _status(self.discord_id) or {"linked": True, "connected": False}
             await self._rerender(interaction, notice="Аккаунт подключён — выбери оформление ниже.")
         elif status == 409 and (_data or {}).get("detail") == "account_mismatch":
             await self._rerender(
