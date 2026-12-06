@@ -352,6 +352,98 @@ class V2Runtime:
     stopped: bool = False
 
 
+def _empty_plan_diagnostics(
+    *,
+    reports: list[dict[str, Any]] | None,
+    sel_report: dict[str, Any] | None,
+    topics: list[str],
+    count: int,
+) -> str:
+    """Compact cause breakdown appended to ``empty_playable_plan``.
+
+    Distinguishes the real failure classes instead of a bare reason:
+    ``empty_topic_match`` (topic filter removed every question),
+    ``pack_unusable`` (no V2 revision / pack-level error for all
+    packs — incl. guild-scope/approval gaps upstream),
+    ``selection_blocked`` (flagged selection admitted zero eligible
+    candidates — history exhaustion, active reservations, unsupported
+    or filtered pool, dominant blocker named), ``unsupported_only``
+    (no playable/supported admission without selection) and
+    ``plan_empty`` fallback. Counts and R_* reason codes only —
+    never answer content."""
+    rep_bits: list[str] = []
+    pack_errors: list[str] = []
+    topic_matched = 0
+    playable = supported = 0
+    top_reasons: dict[str, int] = {}
+    for rep in reports or []:
+        pid = rep.get("pack_id")
+        err = rep.get("error")
+        if err:
+            pack_errors.append(f"{pid}:{err}")
+            rep_bits.append(f"p{pid}=err:{err}")
+            continue
+        topic_matched += int(rep.get("topic_matched") or 0)
+        adm = rep.get("admission") or {}
+        counts = adm.get("counts") or {}
+        playable += int(counts.get("playable") or 0)
+        supported += int(counts.get("supported") or 0)
+        for code, n in (adm.get("reason_counts") or {}).items():
+            top_reasons[code] = top_reasons.get(code, 0) + int(n)
+        rep_bits.append(
+            f"p{pid}:tot={adm.get('questions_total', 0)}"
+            f",play={counts.get('playable', 0)}"
+            f",sup={counts.get('supported', 0)}"
+            f",unsup={counts.get('unsupported', 0)}"
+            f",inv={counts.get('invalid', 0)}")
+
+    sel_counts = (sel_report or {}).get("counts") or {}
+    sel_bits = ""
+    if sel_counts:
+        keys = ("eligible", "blocked_history", "blocked_reservation",
+                "unsupported", "filtered_out", "duplicate",
+                "selected", "shortage")
+        sel_bits = "sel=" + ",".join(
+            f"{k}={int(sel_counts.get(k) or 0)}" for k in keys)
+
+    if topics and topic_matched == 0:
+        cause = "empty_topic_match"
+    elif pack_errors and playable == 0 and supported == 0 \
+            and topic_matched == 0:
+        cause = "pack_unusable"
+    elif sel_counts and int(sel_counts.get("selected") or 0) == 0:
+        # Dominant blocker among rejection buckets.
+        blockers = {
+            "history": int(sel_counts.get("blocked_history") or 0),
+            "reservation": int(
+                sel_counts.get("blocked_reservation") or 0),
+            "unsupported": int(sel_counts.get("unsupported") or 0),
+            "filtered_out": int(sel_counts.get("filtered_out") or 0),
+            "duplicate": int(sel_counts.get("duplicate") or 0),
+        }
+        dominant = max(blockers.items(), key=lambda kv: kv[1])
+        suffix = (f":{dominant[0]}={dominant[1]}"
+                  if dominant[1] > 0 else "")
+        cause = f"selection_blocked{suffix}"
+    elif playable == 0 and supported == 0:
+        cause = "unsupported_only"
+    else:
+        cause = "plan_empty"
+
+    reason_top = sorted(top_reasons.items(),
+                        key=lambda kv: (-kv[1], kv[0]))[:4]
+    bits = [f"cause={cause}", f"count={int(count)}"]
+    if topics:
+        bits.append("topics=" + ",".join(str(t) for t in topics))
+    bits.append("packs=[" + ";".join(rep_bits) + "]")
+    if sel_bits:
+        bits.append(sel_bits)
+    if reason_top:
+        bits.append("reasons=" + ",".join(
+            f"{k}:{v}" for k, v in reason_top))
+    return ";".join(bits)
+
+
 class QuizTimeV2Host:
     """Реестр V2-сессий + оркестрация start/stop для Cog.
 
@@ -488,6 +580,7 @@ class QuizTimeV2Host:
                             "revision_id": int(rev.get("id") or 0),
                             "revision": int(rev.get("revision") or 0),
                             "compat_status": rev.get("compat_status"),
+                            "topic_matched": len(questions),
                             "preflight": rep.to_dict(),
                             "admission": adm.to_dict()})
             pins[int(pid)] = int(rev["id"])
@@ -744,7 +837,11 @@ class QuizTimeV2Host:
                 except Exception:
                     logger.exception("qt2 selection finalize on "
                                      "abort failed")
-            raise C.PreflightFailed("empty_playable_plan")
+            raise C.PreflightFailed(
+                "empty_playable_plan:"
+                + _empty_plan_diagnostics(
+                    reports=reports, sel_report=sel_report,
+                    topics=topics, count=int(count)))
         config = {
             "engine": "quiz_time_v2",
             "question_seconds": int(duration),

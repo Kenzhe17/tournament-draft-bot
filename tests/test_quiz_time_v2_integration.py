@@ -821,3 +821,90 @@ def test_ux_playback_eval_classes():
             for ph in q.phases))
     _ux2, viol2 = pf._ux_playback_eval(long_q)
     assert viol2 == C.R_UNSUPPORTED_PLAYBACK
+
+
+# ------------------------------------------- empty_playable_plan diagnostics
+
+
+def _adm(total=0, playable=0, supported=0, unsupported=0, invalid=0,
+         reasons=None):
+    counts = {"playable": playable, "supported": supported,
+              "unsupported": unsupported, "invalid": invalid}
+    return {"questions_total": total, "counts": counts,
+            "reason_counts": reasons or {}}
+
+
+def _pack_ok(total=10, playable=5, supported=0, unsupported=5,
+             invalid=0, topic_matched=None, reasons=None):
+    return {"pack_id": 1, "revision_id": 2,
+            "topic_matched": total if topic_matched is None
+            else topic_matched,
+            "admission": _adm(total, playable, supported,
+                              unsupported, invalid, reasons)}
+
+
+def test_empty_plan_diag_topic_match():
+    """Topics заданы, но ни один вопрос не совпал по topic —
+    причина empty_topic_match, а не generic failure."""
+    out = host_mod._empty_plan_diagnostics(
+        reports=[_pack_ok(total=200, playable=150, unsupported=50,
+                          topic_matched=0)],
+        sel_report=None, topics=["no-such-topic"], count=3)
+    assert "cause=empty_topic_match" in out
+    assert "topics=no-such-topic" in out
+
+
+def test_empty_plan_diag_pack_unusable():
+    """Все пакеты без V2-ревизии (scope/approval gap) —
+    pack_unusable с per-pack ошибкой."""
+    out = host_mod._empty_plan_diagnostics(
+        reports=[{"pack_id": 1, "error": "no_v2_revision"},
+                 {"pack_id": 6, "error": "no_v2_revision"}],
+        sel_report=None, topics=[], count=3)
+    assert "cause=pack_unusable" in out
+    assert "p1=err:no_v2_revision" in out
+
+
+def test_empty_plan_diag_selection_history():
+    """Selection принял 0 — доминирует blocked_history."""
+    sel = {"counts": {"eligible": 0, "blocked_history": 240,
+                      "blocked_reservation": 0, "unsupported": 63,
+                      "filtered_out": 0, "duplicate": 0,
+                      "selected": 0, "shortage": 3}}
+    out = host_mod._empty_plan_diagnostics(
+        reports=[_pack_ok()], sel_report=sel, topics=[], count=3)
+    assert "cause=selection_blocked:history=240" in out
+    assert "blocked_history=240" in out
+
+
+def test_empty_plan_diag_selection_reservation():
+    """Доминирующая блокировка — активные резервации."""
+    sel = {"counts": {"eligible": 0, "blocked_history": 5,
+                      "blocked_reservation": 300, "unsupported": 0,
+                      "filtered_out": 0, "duplicate": 0,
+                      "selected": 0, "shortage": 3}}
+    out = host_mod._empty_plan_diagnostics(
+        reports=[_pack_ok()], sel_report=sel, topics=[], count=3)
+    assert "cause=selection_blocked:reservation=300" in out
+
+
+def test_empty_plan_diag_unsupported_only():
+    """Без selection: admission не дал ни playable, ни supported."""
+    out = host_mod._empty_plan_diagnostics(
+        reports=[_pack_ok(total=50, playable=0, supported=0,
+                          unsupported=40, invalid=10,
+                          reasons={"R_UNSUPPORTED_MECHANIC": 40})],
+        sel_report=None, topics=[], count=3)
+    assert "cause=unsupported_only" in out
+    assert "R_UNSUPPORTED_MECHANIC:40" in out
+
+
+def test_empty_plan_diag_fallback_and_no_content():
+    """Fallback cause=plan_empty; вывод не содержит ответов/контента."""
+    out = host_mod._empty_plan_diagnostics(
+        reports=[_pack_ok(total=10, playable=5, unsupported=5)],
+        sel_report=None, topics=[], count=3)
+    assert "cause=plan_empty" in out
+    # Диагностика — только счётчики и коды причин.
+    for banned in ("answer", "alias", "text", "question_text"):
+        assert banned not in out
