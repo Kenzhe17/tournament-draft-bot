@@ -372,9 +372,14 @@ class EventContentStore:
         внутри write-транзакции до commit. ValueError →
         откат всех изменений."""
         from services import event_content
+        bundled = event_content.bundled_catalog(game) or {}
         pseudo = {"schema_version": 1, "content_version": "final",
                   "locale": event_content.catalog_locale(game),
-                  "game": game, "entries": entries}
+                  "game": game, "entries": entries,
+                  "provenance": bundled.get("provenance") or {
+                      "source": "control_center",
+                      "license": "internal",
+                      "attribution": "r!z3"}}
         errors = event_content.validate_catalog(pseudo, game)
         if errors:
             raise CatalogValidationError(errors)

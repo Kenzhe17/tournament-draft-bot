@@ -100,6 +100,24 @@ async def test_seed_bundled_no_overwrite(store):
     assert stats["content_version"] == "v1"
 
 
+@pytest.mark.asyncio
+async def test_word_chain_seed_bundled(store):
+    """Регрессия: word_chain.validate_catalog требует корневой
+    provenance — pseudo-каталог _validate_final обязан его
+    пробрасывать, иначе seed_bundled всегда падал с
+    CatalogValidationError('provenance must be object') и тип
+    word_chain оставался без контента."""
+    from services import event_types, event_content
+    event_types.discover()
+    entries = event_content.bundled_entries("word_chain")
+    assert len(entries) >= 3000
+    res = await store.seed_bundled("word_chain", entries, "wc-v1")
+    assert res["inserted"] == len(entries)
+    stats = await store.catalog_stats("word_chain")
+    assert stats["total"] == len(entries)
+    assert stats["enabled"] == len(entries)
+
+
 # ------------------------------------------------------------- pick
 
 @pytest.mark.asyncio
