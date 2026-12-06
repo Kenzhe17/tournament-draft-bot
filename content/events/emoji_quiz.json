@@ -1,0 +1,4786 @@
+{
+ "schema_version": 1,
+ "content_version": "1.1.0",
+ "locale": "ru",
+ "game": "emoji_quiz",
+ "source_note": "Original emoji rebuses authored for r!z3; no external media or copied puzzle text.",
+ "entries": [
+  {
+   "id": "emoji_b7183d0748b5",
+   "puzzle": "🚢🧊💔",
+   "answer": "Титаник",
+   "accepted": [
+    "Титаник",
+    "Titanic"
+   ],
+   "explanation": "Корабль, лёд и разбитое сердце — «Титаник».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6e67105705b9",
+   "puzzle": "🌳👽💙",
+   "answer": "Аватар",
+   "accepted": [
+    "Аватар",
+    "Avatar"
+   ],
+   "explanation": "Дерево, инопланетянин и синяя жидкость — «Аватар».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_630343e88590",
+   "puzzle": "⭐⚔️🚀",
+   "answer": "Звёздные войны",
+   "accepted": [
+    "Звёздные войны",
+    "Star Wars"
+   ],
+   "explanation": "Звезда, меч и корабль — «Звёздные войны».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4b650a30f1b8",
+   "puzzle": "🦈🌊😱",
+   "answer": "Челюсти",
+   "accepted": [
+    "Челюсти",
+    "Jaws"
+   ],
+   "explanation": "Акула в волнах пугает купальщика — «Челюсти».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_39ed74672bbe",
+   "puzzle": "🧸📖⭐",
+   "answer": "История игрушек",
+   "accepted": [
+    "История игрушек",
+    "Toy Story"
+   ],
+   "explanation": "Игрушки, книга и звезда — «История игрушек».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1653d79f0f64",
+   "puzzle": "❄️👸⛄",
+   "answer": "Холодное сердце",
+   "accepted": [
+    "Холодное сердце",
+    "Frozen"
+   ],
+   "explanation": "Лёд, принцесса и снеговик — «Холодное сердце».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f25ed62bbc1e",
+   "puzzle": "🦁👑🌅",
+   "answer": "Король Лев",
+   "accepted": [
+    "Король Лев",
+    "The Lion King"
+   ],
+   "explanation": "Лев, корона и саванна — «Король Лев».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0eecbcd5f070",
+   "puzzle": "🐠🔍🌊",
+   "answer": "В поисках Немо",
+   "accepted": [
+    "В поисках Немо",
+    "Finding Nemo"
+   ],
+   "explanation": "Рыба, лупа и океан — «В поисках Немо».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cf7f81a346c2",
+   "puzzle": "🎈🏠🌈",
+   "answer": "Вверх",
+   "accepted": [
+    "Вверх",
+    "Up"
+   ],
+   "explanation": "Шар, дом и радуга — «Вверх».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6154554a7909",
+   "puzzle": "🎸💀🌺",
+   "answer": "Тайна Коко",
+   "accepted": [
+    "Тайна Коко",
+    "Coco"
+   ],
+   "explanation": "Гитара, череп и цветок — «Тайна Коко».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8cb784965001",
+   "puzzle": "🌊🛶🐷",
+   "answer": "Моана",
+   "accepted": [
+    "Моана",
+    "Moana"
+   ],
+   "explanation": "Океан, лодка и свинья — «Моана».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3f557f67903c",
+   "puzzle": "😊😢😠",
+   "answer": "Головоломка",
+   "accepted": [
+    "Головоломка",
+    "Inside Out"
+   ],
+   "explanation": "Радость, грусть и злость — «Головоломка».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_665ca99511f9",
+   "puzzle": "🦖🦕🌴",
+   "answer": "Парк юрского периода",
+   "accepted": [
+    "Парк юрского периода",
+    "Jurassic Park"
+   ],
+   "explanation": "Динозавры в парке — «Парк юрского периода».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_23278567b45e",
+   "puzzle": "🐼🥋🏯",
+   "answer": "Кунг-фу панда",
+   "accepted": [
+    "Кунг-фу панда",
+    "Kung Fu Panda"
+   ],
+   "explanation": "Панда, кунг-фу и храм — «Кунг-фу панда».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_dc5f46579a9b",
+   "puzzle": "🧅👹🐴",
+   "answer": "Шрек",
+   "accepted": [
+    "Шрек",
+    "Shrek"
+   ],
+   "explanation": "Лук, огр и осёл — «Шрек».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a86d0a3d8969",
+   "puzzle": "🦁🦓🦒🚢",
+   "answer": "Мадагаскар",
+   "accepted": [
+    "Мадагаскар",
+    "Madagascar"
+   ],
+   "explanation": "Лев, зебра, жираф и корабль — «Мадагаскар».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_477ae42daa3e",
+   "puzzle": "🧊🦣🐯",
+   "answer": "Ледниковый период",
+   "accepted": [
+    "Ледниковый период",
+    "Ice Age"
+   ],
+   "explanation": "Лёд, мамонт и тигр — «Ледниковый период».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f96150a68cbb",
+   "puzzle": "🦜🌴🎶",
+   "answer": "Рио",
+   "accepted": [
+    "Рио",
+    "Rio"
+   ],
+   "explanation": "Попугай, пальма и музыка — «Рио».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6b8a101afbe8",
+   "puzzle": "🐰🦊🏙️",
+   "answer": "Зверополис",
+   "accepted": [
+    "Зверополис",
+    "Zootopia"
+   ],
+   "explanation": "Заяц, лиса и город — «Зверополис».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4a3054d61116",
+   "puzzle": "🤖❤️🏥",
+   "answer": "Город героев",
+   "accepted": [
+    "Город героев",
+    "Big Hero 6"
+   ],
+   "explanation": "Робот, сердце и медицина — «Город героев».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_838d53741b53",
+   "puzzle": "🚗👾💔",
+   "answer": "Ральф против интернета",
+   "accepted": [
+    "Ральф против интернета",
+    "Wreck-It Ralph"
+   ],
+   "explanation": "Гонщик, монстр и разбитое сердце — «Ральф против интернета».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1eb2b31ea6e7",
+   "puzzle": "🏠✨🧙",
+   "answer": "Энканто",
+   "accepted": [
+    "Энканто",
+    "Encanto"
+   ],
+   "explanation": "Дом, магия и волшебство — «Энканто».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_7df28c299658",
+   "puzzle": "🐼🎸❤️",
+   "answer": "Я краснею",
+   "accepted": [
+    "Я краснею",
+    "Turning Red"
+   ],
+   "explanation": "Панда, гитара и любовь — «Я краснею».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_94a5c2d09a4a",
+   "puzzle": "🐟🌊🚲",
+   "answer": "Лука",
+   "accepted": [
+    "Лука",
+    "Luca"
+   ],
+   "explanation": "Рыба, море и велосипед — «Лука».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b8b4b08dec77",
+   "puzzle": "🎷👻☁️",
+   "answer": "Душа",
+   "accepted": [
+    "Душа",
+    "Soul"
+   ],
+   "explanation": "Саксофон, призрак и облако — «Душа».",
+   "category": "Кино",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_2260e095c8f4",
+   "puzzle": "🕶️💊🐇",
+   "answer": "Матрица",
+   "accepted": [
+    "Матрица",
+    "The Matrix"
+   ],
+   "explanation": "Очки, таблетка и кролик — «Матрица».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_c84ae049eb67",
+   "puzzle": "⚡🧙🧹",
+   "answer": "Гарри Поттер",
+   "accepted": [
+    "Гарри Поттер",
+    "Harry Potter"
+   ],
+   "explanation": "Молния, волшебник и метла — «Гарри Поттер».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_57be1c94da88",
+   "puzzle": "💍🧙⚔️",
+   "answer": "Властелин колец",
+   "accepted": [
+    "Властелин колец",
+    "The Lord of the Rings"
+   ],
+   "explanation": "Кольцо, маг и меч — «Властелин колец».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b7f6924ef9be",
+   "puzzle": "🦇🌃🃏",
+   "answer": "Тёмный рыцарь",
+   "accepted": [
+    "Тёмный рыцарь",
+    "The Dark Knight"
+   ],
+   "explanation": "Летучая мышь, город и джокер — «Тёмный рыцарь».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0435f6200a4d",
+   "puzzle": "🦾🤖🥩",
+   "answer": "Железный человек",
+   "accepted": [
+    "Железный человек",
+    "Iron Man"
+   ],
+   "explanation": "Рука-робот и мясо намекают на Тони Старка — «Железный человек».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_35699dcf0daa",
+   "puzzle": "🦸‍♂️🦸‍♀️⚔️",
+   "answer": "Мстители",
+   "accepted": [
+    "Мстители",
+    "The Avengers"
+   ],
+   "explanation": "Два супергероя и битва — «Мстители».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_bb31e4d69d55",
+   "puzzle": "🕷️🧍‍♂️🕸️",
+   "answer": "Человек-паук",
+   "accepted": [
+    "Человек-паук",
+    "Spider-Man"
+   ],
+   "explanation": "Паук, человек и паутина — «Человек-паук».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9dc82065d272",
+   "puzzle": "🦇🌃🚗",
+   "answer": "Бэтмен",
+   "accepted": [
+    "Бэтмен",
+    "Batman"
+   ],
+   "explanation": "Летучая мышь, ночной город и машина — «Бэтмен».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5fe3c0704a11",
+   "puzzle": "🦸‍♂️🔴🟡🔵",
+   "answer": "Супермен",
+   "accepted": [
+    "Супермен",
+    "Superman"
+   ],
+   "explanation": "Герой и цвета костюма — «Супермен».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a8949f20bced",
+   "puzzle": "🦸‍♀️⚔️💪",
+   "answer": "Чудо-женщина",
+   "accepted": [
+    "Чудо-женщина",
+    "Wonder Woman"
+   ],
+   "explanation": "Женщина-герой, меч и сила — «Чудо-женщина».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8bc5b4e1867d",
+   "puzzle": "🦸‍♂️🔫🩸",
+   "answer": "Дэдпул",
+   "accepted": [
+    "Дэдпул",
+    "Deadpool"
+   ],
+   "explanation": "Супергерой с оружием и кровью — «Дэдпул».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9ca7012b9102",
+   "puzzle": "🃏😈🤡",
+   "answer": "Джокер",
+   "accepted": [
+    "Джокер",
+    "Joker"
+   ],
+   "explanation": "Карта, злодейство и клоун — «Джокер».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a38b3bb23fa5",
+   "puzzle": "👽🛸🩸",
+   "answer": "Чужой",
+   "accepted": [
+    "Чужой",
+    "Alien"
+   ],
+   "explanation": "Инопланетянин, НЛО и кровь — «Чужой».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ccd5ec75b63a",
+   "puzzle": "🤖⏰🔥",
+   "answer": "Терминатор",
+   "accepted": [
+    "Терминатор",
+    "Terminator"
+   ],
+   "explanation": "Робот, время и пламя — «Терминатор».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cde1fae2a480",
+   "puzzle": "🕵️⚠️💣",
+   "answer": "Миссия невыполнима",
+   "accepted": [
+    "Миссия невыполнима",
+    "Mission Impossible"
+   ],
+   "explanation": "Агент, опасность и бомба — «Миссия невыполнима».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_20bcd524e6ce",
+   "puzzle": "🏎️🔥💨",
+   "answer": "Форсаж",
+   "accepted": [
+    "Форсаж",
+    "Fast & Furious"
+   ],
+   "explanation": "Машина, огонь и скорость — «Форсаж».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_49b5a5fb6563",
+   "puzzle": "✈️🏆🕶️",
+   "answer": "Топ Ган",
+   "accepted": [
+    "Топ Ган",
+    "Top Gun"
+   ],
+   "explanation": "Самолёт, награда и очки пилота — «Топ Ган».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_584c46cce414",
+   "puzzle": "🥊🏆🪨",
+   "answer": "Рокки",
+   "accepted": [
+    "Рокки",
+    "Rocky"
+   ],
+   "explanation": "Бокс, трофей и камень — «Рокки».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_2692c098ca70",
+   "puzzle": "🏜️🦂🛸",
+   "answer": "Дюна",
+   "accepted": [
+    "Дюна",
+    "Dune"
+   ],
+   "explanation": "Пустыня, скорпион и корабль — «Дюна».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6cff3ab59377",
+   "puzzle": "🌌⏳🚀",
+   "answer": "Интерстеллар",
+   "accepted": [
+    "Интерстеллар",
+    "Interstellar"
+   ],
+   "explanation": "Космос, время и корабль — «Интерстеллар».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_dd789285ed63",
+   "puzzle": "⚛️💥📜",
+   "answer": "Оппенгеймер",
+   "accepted": [
+    "Оппенгеймер",
+    "Oppenheimer"
+   ],
+   "explanation": "Атом, взрыв и учёный — «Оппенгеймер».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_933d31e78eee",
+   "puzzle": "🏃🪖🍫",
+   "answer": "Форрест Гамп",
+   "accepted": [
+    "Форрест Гамп",
+    "Forrest Gump"
+   ],
+   "explanation": "Бег, армия и шоколад — «Форрест Гамп».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_244681286d93",
+   "puzzle": "📺🌴😶",
+   "answer": "Трумэн Шоу",
+   "accepted": [
+    "Трумэн Шоу",
+    "The Truman Show"
+   ],
+   "explanation": "Телевизор, остров и наблюдение — «Трумэн Шоу».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9e8d5017c756",
+   "puzzle": "🏝️🏐📦",
+   "answer": "Изгой",
+   "accepted": [
+    "Изгой",
+    "Cast Away"
+   ],
+   "explanation": "Остров, волейбол и посылка — «Изгой».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_645aff586406",
+   "puzzle": "🌍🛰️😰",
+   "answer": "Гравитация",
+   "accepted": [
+    "Гравитация",
+    "Gravity"
+   ],
+   "explanation": "Земля, спутник и страх — «Гравитация».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3d6d311d64f6",
+   "puzzle": "🚀🥔🪐",
+   "answer": "Марсианин",
+   "accepted": [
+    "Марсианин",
+    "The Martian"
+   ],
+   "explanation": "Ракета, картофель и Марс — «Марсианин».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4c3d196e7e12",
+   "puzzle": "🎹❤️🌃",
+   "answer": "Ла-Ла Ленд",
+   "accepted": [
+    "Ла-Ла Ленд",
+    "La La Land"
+   ],
+   "explanation": "Пианино, любовь и город — «Ла-Ла Ленд».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ebb6c64b7f27",
+   "puzzle": "🥁😤🎵",
+   "answer": "Отрыв",
+   "accepted": [
+    "Отрыв",
+    "Whiplash"
+   ],
+   "explanation": "Барабаны, напряжение и музыка — «Отрыв».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d8129c0f2b00",
+   "puzzle": "🐀👨‍🍳🍲",
+   "answer": "Рататуй",
+   "accepted": [
+    "Рататуй",
+    "Ratatouille"
+   ],
+   "explanation": "Крыса, повар и блюдо — «Рататуй».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_dea6eab0a9bc",
+   "puzzle": "🤖🌍🗑️",
+   "answer": "ВАЛЛ-И",
+   "accepted": [
+    "ВАЛЛ-И",
+    "WALL-E"
+   ],
+   "explanation": "Робот, Земля и мусор — «ВАЛЛ-И».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e710e7b9985f",
+   "puzzle": "🐉📚🧑‍🏫",
+   "answer": "Как приручить дракона",
+   "accepted": [
+    "Как приручить дракона",
+    "How to Train Your Dragon"
+   ],
+   "explanation": "Дракон, книга и учитель — «Как приручить дракона».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cc5d9c4eb61a",
+   "puzzle": "🦴👨‍👩‍👧‍👦🏠",
+   "answer": "Семейка Крудс",
+   "accepted": [
+    "Семейка Крудс",
+    "The Croods"
+   ],
+   "explanation": "Кости, семья и пещера — «Семейка Крудс».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_615c5e7ed778",
+   "puzzle": "😈👨‍👩‍👧‍👦🍌",
+   "answer": "Гадкий я",
+   "accepted": [
+    "Гадкий я",
+    "Despicable Me"
+   ],
+   "explanation": "Злодей, семья и банан — «Гадкий я».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_551e43332b81",
+   "puzzle": "🍌👶😜🤖",
+   "answer": "Миньоны",
+   "accepted": [
+    "Миньоны",
+    "Minions"
+   ],
+   "explanation": "Бананы, малыши и роботы — «Миньоны».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b7fde04e0401",
+   "puzzle": "🧝‍♂️🚗🧙",
+   "answer": "Вперёд",
+   "accepted": [
+    "Вперёд",
+    "Onward"
+   ],
+   "explanation": "Эльф, машина и магия — «Вперёд».",
+   "category": "Кино",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_51d2c0cbb6ea",
+   "puzzle": "⛓️🏢🚪",
+   "answer": "Побег из Шоушенка",
+   "accepted": [
+    "Побег из Шоушенка",
+    "The Shawshank Redemption"
+   ],
+   "explanation": "Кандалы, тюрьма и дверь — «Побег из Шоушенка».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ed0fbb4e72cd",
+   "puzzle": "🥊🏠👥",
+   "answer": "Бойцовский клуб",
+   "accepted": [
+    "Бойцовский клуб",
+    "Fight Club"
+   ],
+   "explanation": "Драка, дом и двое героев — «Бойцовский клуб».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a62c1f2e1565",
+   "puzzle": "🐑🔇🍽️",
+   "answer": "Молчание ягнят",
+   "accepted": [
+    "Молчание ягнят",
+    "The Silence of the Lambs"
+   ],
+   "explanation": "Ягнёнок, тишина и каннибализм — «Молчание ягнят».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b4893401a9e4",
+   "puzzle": "🚿🔪🛁",
+   "answer": "Психо",
+   "accepted": [
+    "Психо",
+    "Psycho"
+   ],
+   "explanation": "Душ, нож и ванна — «Психо».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d335b49683fa",
+   "puzzle": "👩‍💻🧮🚀",
+   "answer": "Скрытые фигуры",
+   "accepted": [
+    "Скрытые фигуры",
+    "Hidden Figures"
+   ],
+   "explanation": "Женщины, компьютеры и космос — «Скрытые фигуры».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_632f96303279",
+   "puzzle": "🧠🔐⚙️",
+   "answer": "Игра в имитацию",
+   "accepted": [
+    "Игра в имитацию",
+    "The Imitation Game"
+   ],
+   "explanation": "Мозг, шифр и машина — «Игра в имитацию».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1ea57d40c110",
+   "puzzle": "🚀🔧❤️",
+   "answer": "Аполлон-13",
+   "accepted": [
+    "Аполлон-13",
+    "Apollo 13"
+   ],
+   "explanation": "Космический корабль, поломка и выживание — «Аполлон-13».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ebfaef07b1b3",
+   "puzzle": "💼🕺💀",
+   "answer": "Криминальное чтиво",
+   "accepted": [
+    "Криминальное чтиво",
+    "Pulp Fiction"
+   ],
+   "explanation": "Чемодан, танец и смерть — «Криминальное чтиво».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3d9c8e653fc1",
+   "puzzle": "😈🔪7️⃣",
+   "answer": "Семь",
+   "accepted": [
+    "Семь",
+    "Se7en"
+   ],
+   "explanation": "Злодейство, нож и цифра семь — «Семь».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1ecea59e0126",
+   "puzzle": "🍝🔫💰",
+   "answer": "Славные парни",
+   "accepted": [
+    "Славные парни",
+    "Goodfellas"
+   ],
+   "explanation": "Паста, пистолет и деньги — «Славные парни».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6c2cec87b017",
+   "puzzle": "🐺💰📈",
+   "answer": "Волк с Уолл-стрит",
+   "accepted": [
+    "Волк с Уолл-стрит",
+    "The Wolf of Wall Street"
+   ],
+   "explanation": "Волк, деньги и график — «Волк с Уолл-стрит».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b4fc3694df45",
+   "puzzle": "🟩🚶‍♂️⛓️",
+   "answer": "Зелёная миля",
+   "accepted": [
+    "Зелёная миля",
+    "The Green Mile"
+   ],
+   "explanation": "Зелёный цвет, путь и кандалы — «Зелёная миля».",
+   "category": "Кино",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f74d02848824",
+   "puzzle": "🍥🥷🌀",
+   "answer": "Наруто",
+   "accepted": [
+    "Наруто",
+    "Naruto"
+   ],
+   "explanation": "Рамен, ниндзя и вихрь — «Наруто».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6bf9a8df395b",
+   "puzzle": "🍖⚔️🗺️",
+   "answer": "Ван Пис",
+   "accepted": [
+    "Ван Пис",
+    "One Piece"
+   ],
+   "explanation": "Мясо, меч и карта — «Ван Пис».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5f3f493743c8",
+   "puzzle": "🐉⚡🔥",
+   "answer": "Жемчуг дракона Z",
+   "accepted": [
+    "Жемчуг дракона Z",
+    "Dragon Ball Z",
+    "DBZ"
+   ],
+   "explanation": "Дракон, молния и огонь — «Жемчуг дракона Z».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a1e6664b2706",
+   "puzzle": "🌙💫🧚",
+   "answer": "Сейлор Мун",
+   "accepted": [
+    "Сейлор Мун",
+    "Sailor Moon"
+   ],
+   "explanation": "Луна, звезда и фея — «Сейлор Мун».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_eb3ff0783058",
+   "puzzle": "🧱⚔️🦅",
+   "answer": "Атака титанов",
+   "accepted": [
+    "Атака титанов",
+    "Attack on Titan",
+    "Shingeki no Kyojin"
+   ],
+   "explanation": "Стена, меч и орёл — «Атака титанов».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_817863d7354f",
+   "puzzle": "📓☠️✍️",
+   "answer": "Тетрадь смерти",
+   "accepted": [
+    "Тетрадь смерти",
+    "Death Note"
+   ],
+   "explanation": "Тетрадь, смерть и письмо — «Тетрадь смерти».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d735a7585f6d",
+   "puzzle": "🗡️👹🔥",
+   "answer": "Клинок, рассекающий демонов",
+   "accepted": [
+    "Клинок, рассекающий демонов",
+    "Demon Slayer",
+    "Kimetsu no Yaiba"
+   ],
+   "explanation": "Клинок, демон и огонь — «Клинок, рассекающий демонов».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_39a6be00d76c",
+   "puzzle": "🦸‍♂️🏫📚",
+   "answer": "Моя геройская академия",
+   "accepted": [
+    "Моя геройская академия",
+    "My Hero Academia",
+    "Boku no Hero Academia"
+   ],
+   "explanation": "Герой, школа и книги — «Моя геройская академия».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_58a975c1f0c7",
+   "puzzle": "🏐🏆🧢",
+   "answer": "Хайку!!",
+   "accepted": [
+    "Хайку!!",
+    "Haikyu!!",
+    "Haikyuu"
+   ],
+   "explanation": "Волейбол, кубок и кепка — «Хайку!!».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f512ae55925a",
+   "puzzle": "🍎👹🩸",
+   "answer": "Токийский гул",
+   "accepted": [
+    "Токийский гул",
+    "Tokyo Ghoul"
+   ],
+   "explanation": "Яблоко, монстр и кровь — «Токийский гул».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ac467b2f4954",
+   "puzzle": "🏍️⏪📞",
+   "answer": "Токийские мстители",
+   "accepted": [
+    "Токийские мстители",
+    "Tokyo Revengers"
+   ],
+   "explanation": "Мотоцикл, перемотка и звонок — «Токийские мстители».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8e8f53ac8636",
+   "puzzle": "🪚🤖🔪",
+   "answer": "Человек-бензопила",
+   "accepted": [
+    "Человек-бензопила",
+    "Chainsaw Man"
+   ],
+   "explanation": "Пила, робот и нож — «Человек-бензопила».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0a61deb582d6",
+   "puzzle": "🧙‍♀️🌲✨",
+   "answer": "Фрирен",
+   "accepted": [
+    "Фрирен",
+    "Frieren"
+   ],
+   "explanation": "Маг, лес и магия — «Фрирен».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_70df8a48e222",
+   "puzzle": "🗡️⬆️📊",
+   "answer": "Соло Левелинг",
+   "accepted": [
+    "Соло Левелинг",
+    "Solo Leveling"
+   ],
+   "explanation": "Меч, рост и статистика — «Соло Левелинг».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_fdff497f1f65",
+   "puzzle": "⚽🧤🥅",
+   "answer": "Блю Лок",
+   "accepted": [
+    "Блю Лок",
+    "Blue Lock"
+   ],
+   "explanation": "Футбол, перчатки и ворота — «Блю Лок».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_aafffb33363a",
+   "puzzle": "🐦🏹🃏",
+   "answer": "Хантер х Хантер",
+   "accepted": [
+    "Хантер х Хантер",
+    "Hunter x Hunter"
+   ],
+   "explanation": "Птица, лук и карты — «Хантер х Хантер».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_335ce0ea5e5f",
+   "puzzle": "👊🦸‍♂️💥",
+   "answer": "Ванпанчмен",
+   "accepted": [
+    "Ванпанчмен",
+    "One Punch Man"
+   ],
+   "explanation": "Кулак, герой и один удар — «Ванпанчмен».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_af5517f19c73",
+   "puzzle": "⚗️⚙️❤️",
+   "answer": "Стальной алхимик",
+   "accepted": [
+    "Стальной алхимик",
+    "Fullmetal Alchemist"
+   ],
+   "explanation": "Колба, механизм и сердце — «Стальной алхимик».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d850fc2802cd",
+   "puzzle": "🚀🤠🌌",
+   "answer": "Ковбой Бибоп",
+   "accepted": [
+    "Ковбой Бибоп",
+    "Cowboy Bebop"
+   ],
+   "explanation": "Корабль, ковбой и космос — «Ковбой Бибоп».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cba84e1c85f8",
+   "puzzle": "🎮⚔️🗡️",
+   "answer": "Мастера меча онлайн",
+   "accepted": [
+    "Мастера меча онлайн",
+    "Sword Art Online"
+   ],
+   "explanation": "Игра, меч и клинок — «Мастера меча онлайн».",
+   "category": "Аниме",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cd9ac9a92f98",
+   "puzzle": "👻🌀⚔️",
+   "answer": "Магическая битва",
+   "accepted": [
+    "Магическая битва",
+    "Jujutsu Kaisen"
+   ],
+   "explanation": "Призрак, вихрь и бой — «Магическая битва».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0b1234665e2b",
+   "puzzle": "🕵️👨‍👩‍👧‍👦🐱",
+   "answer": "Шпион х Семья",
+   "accepted": [
+    "Шпион х Семья",
+    "Spy x Family"
+   ],
+   "explanation": "Агент, семья и кот — «Шпион х Семья».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b7fd1c9c937d",
+   "puzzle": "🕐🔄👧",
+   "answer": "Перерождение безработного",
+   "accepted": [
+    "Перерождение безработного",
+    "Re:Zero",
+    "Re:Zero kara Hajimeru Isekai Seikatsu"
+   ],
+   "explanation": "Часы, цикл и девочка — «Перерождение безработного».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3a97fee668b4",
+   "puzzle": "🤣🎮🗡️",
+   "answer": "Коносуба",
+   "accepted": [
+    "Коносуба",
+    "KonoSuba",
+    "KonoSuba: God's Blessing on This Wonderful World!"
+   ],
+   "explanation": "Смех, игра и меч — «Коносуба».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_dd3cf93c13dc",
+   "puzzle": "👑🧙‍♂️🗡️",
+   "answer": "Надзиратель",
+   "accepted": [
+    "Надзиратель",
+    "Overlord"
+   ],
+   "explanation": "Корона, маг и меч — «Надзиратель».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_c9db13058e9c",
+   "puzzle": "⚔️🏹⛵",
+   "answer": "Винланд Сага",
+   "accepted": [
+    "Винланд Сага",
+    "Vinland Saga"
+   ],
+   "explanation": "Меч, лук и корабль — «Винланд Сага».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_76f1eeef0c77",
+   "puzzle": "🧪🪨📐",
+   "answer": "Доктор Стоун",
+   "accepted": [
+    "Доктор Стоун",
+    "Dr. Stone"
+   ],
+   "explanation": "Химия, камень и наука — «Доктор Стоун».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_bb36d8ce01a6",
+   "puzzle": "🖤🍀⚔️",
+   "answer": "Чёрный клевер",
+   "accepted": [
+    "Чёрный клевер",
+    "Black Clover"
+   ],
+   "explanation": "Чёрный цвет, клевер и магия — «Чёрный клевер».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_537d3e7e0f0f",
+   "puzzle": "🧚‍♀️🐱⚔️",
+   "answer": "Сказка о хвосте феи",
+   "accepted": [
+    "Сказка о хвосте феи",
+    "Fairy Tail"
+   ],
+   "explanation": "Фея, кот и магия — «Сказка о хвосте феи».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_16c779003e0c",
+   "puzzle": "📖👺⚔️",
+   "answer": "Норагами",
+   "accepted": [
+    "Норагами",
+    "Noragami"
+   ],
+   "explanation": "Книга, ёкай и бог — «Норагами».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d112c41c9c03",
+   "puzzle": "🗡️👻⚡",
+   "answer": "Блич",
+   "accepted": [
+    "Блич",
+    "Bleach"
+   ],
+   "explanation": "Клинок, призрак и молния — «Блич».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_751618b31182",
+   "puzzle": "🐺🌕🗡️",
+   "answer": "Инуяша",
+   "accepted": [
+    "Инуяша",
+    "Inuyasha"
+   ],
+   "explanation": "Волк, луна и меч — «Инуяша».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_7fc90ea6abd8",
+   "puzzle": "🐼🥊❓",
+   "answer": "Ранма ½",
+   "accepted": [
+    "Ранма ½",
+    "Ranma 1/2",
+    "Ranma"
+   ],
+   "explanation": "Панда, драка и вопрос — «Ранма ½».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ffb3864a48cf",
+   "puzzle": "👻⚔️📖",
+   "answer": "Юйю Хакусё",
+   "accepted": [
+    "Юйю Хакусё",
+    "Yu Yu Hakusho"
+   ],
+   "explanation": "Призрак, бой и книга — «Юйю Хакусё».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9f58f302802d",
+   "puzzle": "🃏🌸🧹",
+   "answer": "Карточная ловушка Сакуры",
+   "accepted": [
+    "Карточная ловушка Сакуры",
+    "Cardcaptor Sakura"
+   ],
+   "explanation": "Карта, цветок и захват — «Карточная ловушка Сакуры».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_35135efe1397",
+   "puzzle": "🐉💻📟",
+   "answer": "Дигимоны",
+   "accepted": [
+    "Дигимоны",
+    "Digimon"
+   ],
+   "explanation": "Дракон, компьютер и устройство — «Дигимоны».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_30c704c11732",
+   "puzzle": "🌀⚔️🎮",
+   "answer": "Бейблейд",
+   "accepted": [
+    "Бейблейд",
+    "Beyblade"
+   ],
+   "explanation": "Волчок, бой и игра — «Бейблейд».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d43b5d301062",
+   "puzzle": "🥚⚡🔮",
+   "answer": "Бакуган",
+   "accepted": [
+    "Бакуган",
+    "Bakugan"
+   ],
+   "explanation": "Яйцо, молния и магия — «Бакуган».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ae63ecc3f2b7",
+   "puzzle": "🩷⭐🧚",
+   "answer": "Прекьюр",
+   "accepted": [
+    "Прекьюр",
+    "Pretty Cure",
+    "Precure"
+   ],
+   "explanation": "Сердце, звезда и фея — «Прекьюр».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_897a425e581b",
+   "puzzle": "🍶🐱⚔️",
+   "answer": "Гинтама",
+   "accepted": [
+    "Гинтама",
+    "Gintama"
+   ],
+   "explanation": "Саке, кот и битва — «Гинтама».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d474354fafae",
+   "puzzle": "🐈‍⬛🔫📚",
+   "answer": "Класс убийц",
+   "accepted": [
+    "Класс убийц",
+    "Assassination Classroom"
+   ],
+   "explanation": "Кот, оружие и школа — «Класс убийц».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_24fdfef0f090",
+   "puzzle": "👦‍🦱💥📊",
+   "answer": "Моб Психо 100",
+   "accepted": [
+    "Моб Психо 100",
+    "Mob Psycho 100"
+   ],
+   "explanation": "Парень, сила и психокинез — «Моб Психо 100».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0e3899e661e2",
+   "puzzle": "🚒🔥👨‍🚒",
+   "answer": "Пожарная команда 8-й",
+   "accepted": [
+    "Пожарная команда 8-й",
+    "Fire Force"
+   ],
+   "explanation": "Пожарная машина, огонь и команда — «Пожарная команда 8-й».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_aebbbb74cc0d",
+   "puzzle": "🐈‍⬛🕴️📜",
+   "answer": "Тёмный дворецкий",
+   "accepted": [
+    "Тёмный дворецкий",
+    "Black Butler"
+   ],
+   "explanation": "Чёрный кот, дворецкий и контракт — «Тёмный дворецкий».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1473ec9a10c9",
+   "puzzle": "🖤⏳💔",
+   "answer": "Сердца Пандоры",
+   "accepted": [
+    "Сердца Пандоры",
+    "Pandora Hearts"
+   ],
+   "explanation": "Чёрное сердце, время и боль — «Сердца Пандоры».",
+   "category": "Аниме",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_58effd3eaab7",
+   "puzzle": "🦾👧🌆",
+   "answer": "Евангелион",
+   "accepted": [
+    "Евангелион",
+    "Neon Genesis Evangelion",
+    "NGE"
+   ],
+   "explanation": "Робот, девочка и мегаполис — «Евангелион».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4d1fafe13944",
+   "puzzle": "🎲💀🎴",
+   "answer": "Парад смерти",
+   "accepted": [
+    "Парад смерти",
+    "Death Parade"
+   ],
+   "explanation": "Кубики, смерть и карты — «Парад смерти».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1088ed068c58",
+   "puzzle": "⏰💻📠",
+   "answer": "Шаг в другой мир: от Сюдзи к тебе",
+   "accepted": [
+    "Шаг в другой мир: от Сюдзи к тебе",
+    "Steins;Gate"
+   ],
+   "explanation": "Часы, компьютер и послание — «Шаг в другой мир».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_17a141ffa725",
+   "puzzle": "👑🤖📜",
+   "answer": "Код Гиас",
+   "accepted": [
+    "Код Гиас",
+    "Code Geass"
+   ],
+   "explanation": "Корона, робот и приказ — «Код Гиас».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3e0f0e6daeaf",
+   "puzzle": "🌧️👧💫",
+   "answer": "Твоё имя",
+   "accepted": [
+    "Твоё имя",
+    "Your Name",
+    "Kimi no Na wa"
+   ],
+   "explanation": "Дождь, девочка и звезда — «Твоё имя».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f838abee2892",
+   "puzzle": "🌂👧☀️",
+   "answer": "Дождь в твоём городе",
+   "accepted": [
+    "Дождь в твоём городе",
+    "Weathering with You"
+   ],
+   "explanation": "Зонт, девочка и солнце — «Дождь в твоём городе».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1d278550fc1e",
+   "puzzle": "🦻👧🏫",
+   "answer": "Голос тишины",
+   "accepted": [
+    "Голос тишины",
+    "A Silent Voice",
+    "Koe no Katachi"
+   ],
+   "explanation": "Слуховой аппарат, девочка и школа — «Голос тишины».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d5bb31c30989",
+   "puzzle": "🍽️🩸😢",
+   "answer": "Я хочу съесть твою поджелудочную",
+   "accepted": [
+    "Я хочу съесть твою поджелудочную",
+    "I Want to Eat Your Pancreas"
+   ],
+   "explanation": "Еда, кровь и грусть — «Я хочу съесть твою поджелудочную».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0baccb1825c4",
+   "puzzle": "⏰👧🌸",
+   "answer": "Девочка, прыгавшая во времени",
+   "accepted": [
+    "Девочка, прыгавшая во времени",
+    "The Girl Who Leapt Through Time"
+   ],
+   "explanation": "Часы, девочка и цветок — «Девочка, прыгавшая во времени».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ed775967a211",
+   "puzzle": "🏖️👨‍👩‍👧‍👦🏆",
+   "answer": "Летние войны",
+   "accepted": [
+    "Летние войны",
+    "Summer Wars"
+   ],
+   "explanation": "Пляж, семья и соревнование — «Летние войны».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_73727d55b762",
+   "puzzle": "🐺👶🌲",
+   "answer": "Волчьи дети",
+   "accepted": [
+    "Волчьи дети",
+    "Wolf Children"
+   ],
+   "explanation": "Волк, младенец и лес — «Волчьи дети».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f414c532dc7a",
+   "puzzle": "🐟🌊👧",
+   "answer": "Восход Луны",
+   "accepted": [
+    "Восход Луны",
+    "Ponyo"
+   ],
+   "explanation": "Рыба, море и девочка — «Восход Луны».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e76ab67fceac",
+   "puzzle": "🏰🚚🧙",
+   "answer": "Ходячий замок",
+   "accepted": [
+    "Ходячий замок",
+    "Howl's Moving Castle"
+   ],
+   "explanation": "Замок, движение и маг — «Ходячий замок».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_39db95aafa21",
+   "puzzle": "🌳👧📻",
+   "answer": "Шёпот сердца",
+   "accepted": [
+    "Шёпот сердца",
+    "Whisper of the Heart"
+   ],
+   "explanation": "Дерево, девочка и радио — «Шёпот сердца».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6f8a48a07ee8",
+   "puzzle": "🧹👧🌙",
+   "answer": "Ведьмина служба доставки",
+   "accepted": [
+    "Ведьмина служба доставки",
+    "Kiki's Delivery Service"
+   ],
+   "explanation": "Метла, девочка и луна — «Ведьмина служба доставки».",
+   "category": "Аниме",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f87826540072",
+   "puzzle": "🐭👨‍🎨🎩",
+   "answer": "Микки Маус",
+   "accepted": [
+    "Микки Маус",
+    "Mickey Mouse"
+   ],
+   "explanation": "Мышь, художник и шляпа — «Микки Маус».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_45fc2099b59e",
+   "puzzle": "🦆🔨🎩",
+   "answer": "Дональд Дак",
+   "accepted": [
+    "Дональд Дак",
+    "Donald Duck"
+   ],
+   "explanation": "Утка, молоток и шляпа — «Дональд Дак».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e4332dd858a1",
+   "puzzle": "🐰🥕🎩",
+   "answer": "Багз Банни",
+   "accepted": [
+    "Багз Банни",
+    "Bugs Bunny"
+   ],
+   "explanation": "Кролик, морковь и шляпа — «Багз Банни».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_08191e96058e",
+   "puzzle": "🐶🔍👻",
+   "answer": "Скуби-Ду",
+   "accepted": [
+    "Скуби-Ду",
+    "Scooby-Doo"
+   ],
+   "explanation": "Пёс, лупа и призрак — «Скуби-Ду».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1bee521ad178",
+   "puzzle": "🐱🐭🏃",
+   "answer": "Том и Джерри",
+   "accepted": [
+    "Том и Джерри",
+    "Tom and Jerry"
+   ],
+   "explanation": "Кот, мышь и погоня — «Том и Джерри».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_26afd956655f",
+   "puzzle": "🧽👖🍍",
+   "answer": "Губка Боб Квадратные Штаны",
+   "accepted": [
+    "Губка Боб Квадратные Штаны",
+    "SpongeBob SquarePants"
+   ],
+   "explanation": "Губка, штаны и ананас — «Губка Боб».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4d4a8f97a5c7",
+   "puzzle": "⭐🦀🩳",
+   "answer": "Патрик Стар",
+   "accepted": [
+    "Патрик Стар",
+    "Patrick Star"
+   ],
+   "explanation": "Звезда, краб и шорты — «Патрик Стар».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d6a44ff0afbc",
+   "puzzle": "🐙🎷🟦",
+   "answer": "Сквидвард",
+   "accepted": [
+    "Сквидвард",
+    "Squidward"
+   ],
+   "explanation": "Осьминог, саксофон и синий цвет — «Сквидвард».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_39cb56aa9392",
+   "puzzle": "🍩😴🚗",
+   "answer": "Гомер Симпсон",
+   "accepted": [
+    "Гомер Симпсон",
+    "Homer Simpson"
+   ],
+   "explanation": "Пончик, сон и машина — «Гомер Симпсон».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e57350502fc4",
+   "puzzle": "🍿😈🚀",
+   "answer": "Барт Симпсон",
+   "accepted": [
+    "Барт Симпсон",
+    "Bart Simpson"
+   ],
+   "explanation": "Попкорн, шалость и скейтборд — «Барт Симпсон».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cd09ad1096f4",
+   "puzzle": "🐔🍺📺",
+   "answer": "Гриффины",
+   "accepted": [
+    "Гриффины",
+    "Family Guy"
+   ],
+   "explanation": "Курица, пиво и телевизор — «Гриффины».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8214ca2a0786",
+   "puzzle": "🧒❄️🧢",
+   "answer": "Южный парк",
+   "accepted": [
+    "Южный парк",
+    "South Park"
+   ],
+   "explanation": "Мальчик, снег и шапка — «Южный парк».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f15074e47572",
+   "puzzle": "🧪🧒🌀",
+   "answer": "Рик и Морти",
+   "accepted": [
+    "Рик и Морти",
+    "Rick and Morty"
+   ],
+   "explanation": "Химия, дед и внук в портале — «Рик и Морти».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_db8b4dcdd885",
+   "puzzle": "🍔🚀👨‍🚀",
+   "answer": "Футурама",
+   "accepted": [
+    "Футурама",
+    "Futurama"
+   ],
+   "explanation": "Бургер, космос и пилот — «Футурама».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_743e1d39c972",
+   "puzzle": "🐰👑🍞",
+   "answer": "Время приключений",
+   "accepted": [
+    "Время приключений",
+    "Adventure Time"
+   ],
+   "explanation": "Кролик, корона и хлеб — «Время приключений».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5c8badf39c3a",
+   "puzzle": "🐦🐻📺",
+   "answer": "Обычный шоу",
+   "accepted": [
+    "Обычный шоу",
+    "Regular Show"
+   ],
+   "explanation": "Птица, медведь и шоу — «Обычный шоу».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e4553709dd2f",
+   "puzzle": "🏚️👦📖",
+   "answer": "Гравити Фолз",
+   "accepted": [
+    "Гравити Фолз",
+    "Gravity Falls"
+   ],
+   "explanation": "Дом, мальчик и книга тайн — «Гравити Фолз».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_87f214fdf8ec",
+   "puzzle": "👧👧👧💥",
+   "answer": "Суперкрошки",
+   "accepted": [
+    "Суперкрошки",
+    "The Powerpuff Girls"
+   ],
+   "explanation": "Три девочки и сила — «Суперкрошки».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a3a62e9289bb",
+   "puzzle": "🐶😨🏚️",
+   "answer": "Угрюмый пёс",
+   "accepted": [
+    "Угрюмый пёс",
+    "Courage the Cowardly Dog"
+   ],
+   "explanation": "Пёс, страх и старый дом — «Угрюмый пёс».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_082623aeba87",
+   "puzzle": "🧪🔬👦",
+   "answer": "Лаборатория Декстера",
+   "accepted": [
+    "Лаборатория Декстера",
+    "Dexter's Laboratory"
+   ],
+   "explanation": "Химия, лаборатория и мальчик — «Лаборатория Декстера».",
+   "category": "Мультфильмы",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_76b5d15bba77",
+   "puzzle": "🕵️👧🦹",
+   "answer": "Ким Пять с минусом",
+   "accepted": [
+    "Ким Пять с минусом",
+    "Kim Possible"
+   ],
+   "explanation": "Агент, девушка и злодей — «Ким Пять с минусом».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_792fd2165ae8",
+   "puzzle": "🧠👦⚡",
+   "answer": "Джимми Нейтрон",
+   "accepted": [
+    "Джимми Нейтрон",
+    "Jimmy Neutron"
+   ],
+   "explanation": "Мозг, мальчик и наука — «Джимми Нейтрон».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0287423fe7cb",
+   "puzzle": "👻🦸‍♂️🎒",
+   "answer": "Дэнни-призрак",
+   "accepted": [
+    "Дэнни-призрак",
+    "Danny Phantom"
+   ],
+   "explanation": "Призрак, герой и рюкзак — «Дэнни-призрак».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f1aec75d6c97",
+   "puzzle": "🌀💨🧙",
+   "answer": "Аватар: Легенда об Аанге",
+   "accepted": [
+    "Аватар: Легенда об Аанге",
+    "Avatar: The Last Airbender"
+   ],
+   "explanation": "Вихрь, воздух и маг — «Аватар: Легенда об Аанге».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f969423e1f39",
+   "puzzle": "🦸‍♂️🦸‍♀️💥",
+   "answer": "Юные титаны",
+   "accepted": [
+    "Юные титаны",
+    "Teen Titans"
+   ],
+   "explanation": "Команда героев и битва — «Юные титаны».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b5a8b62397a3",
+   "puzzle": "🦸‍♂️🦸‍♀️🏙️",
+   "answer": "Лига справедливости",
+   "accepted": [
+    "Лига справедливости",
+    "Justice League"
+   ],
+   "explanation": "Герои и город — «Лига справедливости».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_bf92e0847644",
+   "puzzle": "⌚👦🦸",
+   "answer": "Бен 10",
+   "accepted": [
+    "Бен 10",
+    "Ben 10"
+   ],
+   "explanation": "Часы, мальчик и омнитрикс — «Бен 10».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f681e0ca9660",
+   "puzzle": "🦴🏠🦴",
+   "answer": "Флинтстоуны",
+   "accepted": [
+    "Флинтстоуны",
+    "The Flintstones"
+   ],
+   "explanation": "Кости, дом и семья — «Флинтстоуны».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cb95ea77fde6",
+   "puzzle": "🚀🌆👨‍👩‍👧‍👦",
+   "answer": "Джетсоны",
+   "accepted": [
+    "Джетсоны",
+    "The Jetsons"
+   ],
+   "explanation": "Космос, город и семья будущего — «Джетсоны».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_c14097fef5b4",
+   "puzzle": "🍩🟡🏠",
+   "answer": "Симпсоны",
+   "accepted": [
+    "Симпсоны",
+    "The Simpsons"
+   ],
+   "explanation": "Пончик, жёлтый цвет и дом — «Симпсоны».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e755ec41cd44",
+   "puzzle": "👶🍼👶",
+   "answer": "Малыши",
+   "accepted": [
+    "Малыши",
+    "Rugrats"
+   ],
+   "explanation": "Младенцы и бутылочка — «Малыши».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6e5c598eef5a",
+   "puzzle": "🧢👦🏫",
+   "answer": "Эй, Арнольд!",
+   "accepted": [
+    "Эй, Арнольд!",
+    "Hey Arnold!"
+   ],
+   "explanation": "Шапка, мальчик и школа — «Эй, Арнольд!».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_18c87658ad9f",
+   "puzzle": "🐕📺🛋️",
+   "answer": "Приключения Рокко",
+   "accepted": [
+    "Приключения Рокко",
+    "Rocko's Modern Life"
+   ],
+   "explanation": "Пёс, телевизор и диван — «Приключения Рокко».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5c13f8eca6d5",
+   "puzzle": "🦫😠🦫",
+   "answer": "Злые бобры",
+   "accepted": [
+    "Злые бобры",
+    "Angry Beavers"
+   ],
+   "explanation": "Два бобра и злость — «Злые бобры».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_39fd4421b8c3",
+   "puzzle": "🐱🐶🦴",
+   "answer": "Кэтдог",
+   "accepted": [
+    "Кэтдог",
+    "CatDog"
+   ],
+   "explanation": "Кот, пёс и кость — «Кэтдог».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b665109687bf",
+   "puzzle": "🧠🟦🟨",
+   "answer": "Эд, Эдд и Эдди",
+   "accepted": [
+    "Эд, Эдд и Эдди",
+    "Ed, Edd n Eddy"
+   ],
+   "explanation": "Три головы и цвета — «Эд, Эдд и Эдди».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a566ca2cd984",
+   "puzzle": "👦🧛‍♀️👻",
+   "answer": "Билли и Мэнди",
+   "accepted": [
+    "Билли и Мэнди",
+    "Billy and Mandy"
+   ],
+   "explanation": "Мальчик, вампирша и призрак — «Билли и Мэнди».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_7367bef18c6c",
+   "puzzle": "🏠🧸👦",
+   "answer": "Дом для воображаемых друзей",
+   "accepted": [
+    "Дом для воображаемых друзей",
+    "Foster's Home for Imaginary Friends"
+   ],
+   "explanation": "Дом, игрушки и мальчик — «Дом для воображаемых друзей».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_15493f85b28f",
+   "puzzle": "🐱🔑🚪",
+   "answer": "Кодовое имя: Дети из соседнего двора",
+   "accepted": [
+    "Кодовое имя: Дети из соседнего двора",
+    "Codename: Kids Next Door"
+   ],
+   "explanation": "Кот, ключ и дверь — «Дети из соседнего двора».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_c2ef32c1e5e8",
+   "puzzle": "🐈🔵💙📺",
+   "answer": "Удивительный мир Гамбола",
+   "accepted": [
+    "Удивительный мир Гамбола",
+    "The Amazing World of Gumball"
+   ],
+   "explanation": "Синий кот и телевизор — «Удивительный мир Гамбола».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b1a2cab8b13b",
+   "puzzle": "🌟👦🛡️",
+   "answer": "Стивен Юниверс",
+   "accepted": [
+    "Стивен Юниверс",
+    "Steven Universe"
+   ],
+   "explanation": "Звезда, мальчик и щит — «Стивен Юниверс».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_63aee5aca127",
+   "puzzle": "🐻🐻🐻🍯",
+   "answer": "Мы обычные медведи",
+   "accepted": [
+    "Мы обычные медведи",
+    "We Bare Bears"
+   ],
+   "explanation": "Три медведя и мёд — «Мы обычные медведи».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cdb86162218b",
+   "puzzle": "👦🦖🛋️",
+   "answer": "Кларенс",
+   "accepted": [
+    "Кларенс",
+    "Clarence"
+   ],
+   "explanation": "Мальчик, динозавр и диван — «Кларенс».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_867643cec65e",
+   "puzzle": "👴‍♂️🧙‍♂️👓",
+   "answer": "Дядя Грандпа",
+   "accepted": [
+    "Дядя Грандпа",
+    "Uncle Grandpa"
+   ],
+   "explanation": "Дед, маг и очки — «Дядя Грандпа».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_01e25023fa6e",
+   "puzzle": "🏠👦📢",
+   "answer": "Громогласный дом",
+   "accepted": [
+    "Громогласный дом",
+    "The Loud House"
+   ],
+   "explanation": "Дом, мальчик и громкость — «Громогласный дом».",
+   "category": "Мультфильмы",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b702a84b7dd8",
+   "puzzle": "🍔👨‍🍳🐧",
+   "answer": "Бургеры Боба",
+   "accepted": [
+    "Бургеры Боба",
+    "Bob's Burgers"
+   ],
+   "explanation": "Бургер, повар и пингвин — «Бургеры Боба».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9f859f70bac1",
+   "puzzle": "🏹😎🕴️",
+   "answer": "Стрелок",
+   "accepted": [
+    "Стрелок",
+    "Archer"
+   ],
+   "explanation": "Лук, стиль и шпион — «Стрелок».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_319b553a1940",
+   "puzzle": "🐴🎩🍸",
+   "answer": "Боджек Хорсмен",
+   "accepted": [
+    "Боджек Хорсмен",
+    "BoJack Horseman"
+   ],
+   "explanation": "Лошадь, шляпа и коктейль — «Боджек Хорсмен».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8d55e60e733a",
+   "puzzle": "🧒👄🔥",
+   "answer": "Большой рот",
+   "accepted": [
+    "Большой рот",
+    "Big Mouth"
+   ],
+   "explanation": "Рот, подросток и юмор — «Большой рот».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_62ef87379499",
+   "puzzle": "🧢👧😒",
+   "answer": "Дарья",
+   "accepted": [
+    "Дарья",
+    "Daria"
+   ],
+   "explanation": "Шапка, девушка и сарказм — «Дарья».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0c8bfe32ffa2",
+   "puzzle": "🐕👦🌲",
+   "answer": "Дуг",
+   "accepted": [
+    "Дуг",
+    "Doug"
+   ],
+   "explanation": "Пёс, мальчик и парк — «Дуг».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_571e5d0e3802",
+   "puzzle": "🏫👦🛝",
+   "answer": "Перемена",
+   "accepted": [
+    "Перемена",
+    "Recess"
+   ],
+   "explanation": "Школа, мальчик и перемена — «Перемена».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9b95ca91eb55",
+   "puzzle": "👦🚒🚨",
+   "answer": "Филлмор",
+   "accepted": [
+    "Филлмор",
+    "Fillmore"
+   ],
+   "explanation": "Мальчик, пожарная машина и сирена — «Филлмор».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_96e8c75a4c96",
+   "puzzle": "🦴👧🧡",
+   "answer": "Как сказано Джинджер",
+   "accepted": [
+    "Как сказано Джинджер",
+    "As Told by Ginger"
+   ],
+   "explanation": "Кость, рыжая девочка и тепло — «Как сказано Джинджер».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0e1049f3445f",
+   "puzzle": "🧠🧠📺",
+   "answer": "Бивис и Баттхед",
+   "accepted": [
+    "Бивис и Баттхед",
+    "Beavis and Butt-Head"
+   ],
+   "explanation": "Две головы и телевизор — «Бивис и Баттхед».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_fbf641dbfb10",
+   "puzzle": "👻🧛‍♀️🕸️",
+   "answer": "Жуткие приключения Билли и Мэнди",
+   "accepted": [
+    "Жуткие приключения Билли и Мэнди",
+    "The Grim Adventures of Billy and Mandy"
+   ],
+   "explanation": "Призрак, вампирша и паутина — «Жуткие приключения Билли и Мэнди».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_fd970ed29488",
+   "puzzle": "👽🦖🛸",
+   "answer": "Инвейдер Зим",
+   "accepted": [
+    "Инвейдер Зим",
+    "Invader Zim"
+   ],
+   "explanation": "Инопланетянин, ящер и корабль — «Инвейдер Зим».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3d9477c0c87e",
+   "puzzle": "👹🧟👾",
+   "answer": "А, реальные монстры!",
+   "accepted": [
+    "А, реальные монстры!",
+    "Aaahh!!! Real Monsters"
+   ],
+   "explanation": "Монстры и город — «А, реальные монстры!».",
+   "category": "Мультфильмы",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_816c9696cb43",
+   "puzzle": "⛏️🧱🌲",
+   "answer": "Minecraft",
+   "accepted": [
+    "Minecraft",
+    "майнкрафт"
+   ],
+   "explanation": "Кирка, блоки и лес — Minecraft.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_0c7495644a31",
+   "puzzle": "🏗️🔫👹",
+   "answer": "Fortnite",
+   "accepted": [
+    "Fortnite",
+    "фортнайт"
+   ],
+   "explanation": "Стройка, оружие и монстры — Fortnite.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_07965a13aa1f",
+   "puzzle": "🚀🧍‍♂️🔍",
+   "answer": "Among Us",
+   "accepted": [
+    "Among Us",
+    "амонг ас"
+   ],
+   "explanation": "Корабль, игрок и поиск предателя — Among Us.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_00da081be3e7",
+   "puzzle": "🧱👾🎮",
+   "answer": "Roblox",
+   "accepted": [
+    "Roblox",
+    "роблокс"
+   ],
+   "explanation": "Блоки, робот и игра — Roblox.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_696e035284cc",
+   "puzzle": "🍄🔧🕹️",
+   "answer": "Super Mario Bros",
+   "accepted": [
+    "Super Mario Bros",
+    "Супер Марио",
+    "Mario"
+   ],
+   "explanation": "Гриб, инструмент и консоль — Super Mario Bros.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_97daddc7692b",
+   "puzzle": "🗡️🛡️👑",
+   "answer": "The Legend of Zelda",
+   "accepted": [
+    "The Legend of Zelda",
+    "Зельда",
+    "Зельда легенда"
+   ],
+   "explanation": "Меч, щит и принц — The Legend of Zelda.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8a68ecf706b6",
+   "puzzle": "🔴⚪🔵",
+   "answer": "Pokémon",
+   "accepted": [
+    "Pokémon",
+    "Покемоны",
+    "Покемон"
+   ],
+   "explanation": "Цвета покебола и ловля — Pokémon.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b49c2d479c7d",
+   "puzzle": "🧱🟦🟨🟩",
+   "answer": "Tetris",
+   "accepted": [
+    "Tetris",
+    "Тетрис"
+   ],
+   "explanation": "Падающие блоки — Tetris.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_53fa97c3aadd",
+   "puzzle": "🟡👻🏃",
+   "answer": "Pac-Man",
+   "accepted": [
+    "Pac-Man",
+    "Пакман"
+   ],
+   "explanation": "Жёлтый круг, призраки и лабиринт — Pac-Man.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_89c84107545e",
+   "puzzle": "👾🛸🌌",
+   "answer": "Space Invaders",
+   "accepted": [
+    "Space Invaders",
+    "Космические захватчики"
+   ],
+   "explanation": "Монстры, НЛО и космос — Space Invaders.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_db1adb68fbf3",
+   "puzzle": "🥊🥋🔥",
+   "answer": "Street Fighter",
+   "accepted": [
+    "Street Fighter",
+    "Уличный боец"
+   ],
+   "explanation": "Кулаки, карате и огонь — Street Fighter.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_252a09c9e717",
+   "puzzle": "💀🥊🩸",
+   "answer": "Mortal Kombat",
+   "accepted": [
+    "Mortal Kombat",
+    "Смертельная битва"
+   ],
+   "explanation": "Череп, бой и кровь — Mortal Kombat.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_45ebb7bf9b2a",
+   "puzzle": "🚗💰🔫",
+   "answer": "Grand Theft Auto",
+   "accepted": [
+    "Grand Theft Auto",
+    "GTA",
+    "Гранд Тефт Авто"
+   ],
+   "explanation": "Машина, деньги и оружие — Grand Theft Auto.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b15e52fcd927",
+   "puzzle": "🔫🪖🎯",
+   "answer": "Call of Duty",
+   "accepted": [
+    "Call of Duty",
+    "CoD",
+    "Колл оф Дьюти"
+   ],
+   "explanation": "Оружие, солдат и прицел — Call of Duty.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d85f6ce3303c",
+   "puzzle": "🔫💣🎯",
+   "answer": "Counter-Strike",
+   "accepted": [
+    "Counter-Strike",
+    "CS",
+    "Контр-страйк"
+   ],
+   "explanation": "Стрельба, бомба и тактика — Counter-Strike.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5034261f4bb9",
+   "puzzle": "🏰⚔️👑",
+   "answer": "League of Legends",
+   "accepted": [
+    "League of Legends",
+    "LoL",
+    "Лига легенд"
+   ],
+   "explanation": "Замок, битва и корона — League of Legends.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_af6da7a9e7fc",
+   "puzzle": "🗡️🛡️🧙",
+   "answer": "Dota 2",
+   "accepted": [
+    "Dota 2",
+    "Дота 2"
+   ],
+   "explanation": "Клинок, щит и маг — Dota 2.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_83ec3a5ba043",
+   "puzzle": "🦸‍♂️🔫🛡️",
+   "answer": "Overwatch",
+   "accepted": [
+    "Overwatch",
+    "Овервотч"
+   ],
+   "explanation": "Герои, оружие и командная битва — Overwatch.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ee2b6b0fcef9",
+   "puzzle": "🎯🔫👁️",
+   "answer": "Valorant",
+   "accepted": [
+    "Valorant",
+    "Валорант"
+   ],
+   "explanation": "Прицел, пистолет и тактика — Valorant.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_194b3e236089",
+   "puzzle": "🦅🏹🛡️",
+   "answer": "Apex Legends",
+   "accepted": [
+    "Apex Legends",
+    "Эйпекс Легенд"
+   ],
+   "explanation": "Орёл, лук и выживание — Apex Legends.",
+   "category": "Игры",
+   "difficulty": "easy",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_a73671a19cbc",
+   "puzzle": "🚗⚽🏆",
+   "answer": "Rocket League",
+   "accepted": [
+    "Rocket League",
+    "Рокет лига"
+   ],
+   "explanation": "Машина, футбол и кубок — Rocket League.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_6a3bca999ac1",
+   "puzzle": "⚽🏆🟨",
+   "answer": "FIFA",
+   "accepted": [
+    "FIFA",
+    "ФИФА"
+   ],
+   "explanation": "Футбол и золотой кубок — FIFA.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5e222b7e5947",
+   "puzzle": "🏀🏆👟",
+   "answer": "NBA 2K",
+   "accepted": [
+    "NBA 2K",
+    "НБА 2К"
+   ],
+   "explanation": "Баскетбол, кубок и кроссовки — NBA 2K.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_597370a80d3e",
+   "puzzle": "🏈🏆🪖",
+   "answer": "Madden NFL",
+   "accepted": [
+    "Madden NFL",
+    "Мэдден НФЛ"
+   ],
+   "explanation": "Футбол, кубок и шлем — Madden NFL.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_9dab2104325f",
+   "puzzle": "🐉❄️⚔️",
+   "answer": "Skyrim",
+   "accepted": [
+    "Skyrim",
+    "Скайрим"
+   ],
+   "explanation": "Дракон, снег и меч — Skyrim.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4e40e95be46a",
+   "puzzle": "🧙‍♂️🐺⚔️",
+   "answer": "The Witcher 3",
+   "accepted": [
+    "The Witcher 3",
+    "Ведьмак 3",
+    "The Witcher"
+   ],
+   "explanation": "Ведьмак, волк и клинок — The Witcher 3.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e5ea5222aabf",
+   "puzzle": "💀⚔️🔥",
+   "answer": "Dark Souls",
+   "accepted": [
+    "Dark Souls",
+    "Тёмные души"
+   ],
+   "explanation": "Смерть, меч и пламя — Dark Souls.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_c04f0e01103e",
+   "puzzle": "💍⚔️🌋",
+   "answer": "Elden Ring",
+   "accepted": [
+    "Elden Ring",
+    "Элден Ринг"
+   ],
+   "explanation": "Кольцо, меч и вулкан — Elden Ring.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e50b957c2fdc",
+   "puzzle": "😈🔥🗡️",
+   "answer": "Diablo",
+   "accepted": [
+    "Diablo",
+    "Диабло"
+   ],
+   "explanation": "Демон, огонь и клинок — Diablo.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cb1825a823e5",
+   "puzzle": "🐉⚔️🏰",
+   "answer": "World of Warcraft",
+   "accepted": [
+    "World of Warcraft",
+    "WoW",
+    "Варкрафт"
+   ],
+   "explanation": "Дракон, битва и замок — World of Warcraft.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_338f47572866",
+   "puzzle": "⚔️✨🐉",
+   "answer": "Final Fantasy",
+   "accepted": [
+    "Final Fantasy",
+    "FF",
+    "Финал Фэнтези"
+   ],
+   "explanation": "Клинок, магия и дракон — Final Fantasy.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_5486031e0239",
+   "puzzle": "🧟🧪🔫",
+   "answer": "Resident Evil",
+   "accepted": [
+    "Resident Evil",
+    "RE",
+    "Обитель зла"
+   ],
+   "explanation": "Зомби, вирус и оружие — Resident Evil.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_80b5741b07a8",
+   "puzzle": "🔔👻🌫️",
+   "answer": "Silent Hill",
+   "accepted": [
+    "Silent Hill",
+    "Сайлент Хилл"
+   ],
+   "explanation": "Колокол, призрак и туман — Silent Hill.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_2f70eda70da5",
+   "puzzle": "🥷⚙️🔫",
+   "answer": "Metal Gear Solid",
+   "accepted": [
+    "Metal Gear Solid",
+    "MGS",
+    "Метал гир"
+   ],
+   "explanation": "Ниндзя, механизм и оружие — Metal Gear Solid.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f34a0b19ad5d",
+   "puzzle": "👑🔫🛸",
+   "answer": "Halo",
+   "accepted": [
+    "Halo",
+    "Хейло"
+   ],
+   "explanation": "Кольцо, пушка и корабль — Halo.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_59a37d9b52a0",
+   "puzzle": "⚙️🔫🩸",
+   "answer": "Gears of War",
+   "accepted": [
+    "Gears of War",
+    "Шестерни войны"
+   ],
+   "explanation": "Шестерни, война и кровь — Gears of War.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_cc5b009e51db",
+   "puzzle": "🚀🌌👽",
+   "answer": "Mass Effect",
+   "accepted": [
+    "Mass Effect",
+    "Масс эффект"
+   ],
+   "explanation": "Корабль, космос и пришельцы — Mass Effect.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_06b6eb4ee86b",
+   "puzzle": "🤖🌃⚡",
+   "answer": "Cyberpunk 2077",
+   "accepted": [
+    "Cyberpunk 2077",
+    "Киберпанк",
+    "Cyberpunk"
+   ],
+   "explanation": "Робот, неон и технологии — Cyberpunk 2077.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d081addc978d",
+   "puzzle": "☢️🏚️💀",
+   "answer": "Fallout",
+   "accepted": [
+    "Fallout",
+    "Фаллоут"
+   ],
+   "explanation": "Радиация, руины и смерть — Fallout.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_4813588bcbe6",
+   "puzzle": "🔫🧪👾",
+   "answer": "Half-Life",
+   "accepted": [
+    "Half-Life",
+    "Халф-Лайф"
+   ],
+   "explanation": "Оружие, наука и пришельцы — Half-Life.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_91a778be7f79",
+   "puzzle": "🌀🚪🧪",
+   "answer": "Portal",
+   "accepted": [
+    "Portal",
+    "Портал"
+   ],
+   "explanation": "Врата, дверь и наука — Portal.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_897ecd34fb10",
+   "puzzle": "🧟🧟🧟🔫",
+   "answer": "Left 4 Dead",
+   "accepted": [
+    "Left 4 Dead",
+    "Лефт 4 Дед"
+   ],
+   "explanation": "Четыре зомби и выживание — Left 4 Dead.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_44d04a6a3650",
+   "puzzle": "🔪🕯️🧟",
+   "answer": "Dead by Daylight",
+   "accepted": [
+    "Dead by Daylight",
+    "Мёртвые от дневного света"
+   ],
+   "explanation": "Нож, свет и охота — Dead by Daylight.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1d9dc4b8a7ff",
+   "puzzle": "⛏️🏕️💀",
+   "answer": "Terraria",
+   "accepted": [
+    "Terraria",
+    "Террария"
+   ],
+   "explanation": "Кирка, лагерь и опасность — Terraria.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_44d7b2b47cf2",
+   "puzzle": "🌾🏠🐄",
+   "answer": "Stardew Valley",
+   "accepted": [
+    "Stardew Valley",
+    "Стардью Велли"
+   ],
+   "explanation": "Пшеница, ферма и корова — Stardew Valley.",
+   "category": "Игры",
+   "difficulty": "medium",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_3645ef4de175",
+   "puzzle": "🐛⚔️🗡️",
+   "answer": "Hollow Knight",
+   "accepted": [
+    "Hollow Knight",
+    "Полый рыцарь"
+   ],
+   "explanation": "Насекомое, меч и подземелье — Hollow Knight.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_264e42df6290",
+   "puzzle": "⛰️🧗‍♀️✨",
+   "answer": "Celeste",
+   "accepted": [
+    "Celeste",
+    "Селеста"
+   ],
+   "explanation": "Гора, восхождение и упорство — Celeste.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_04bd00fca8b9",
+   "puzzle": "🔥⚔️👹",
+   "answer": "Hades",
+   "accepted": [
+    "Hades",
+    "Аид"
+   ],
+   "explanation": "Ад, огонь и битва — Hades.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_b6ac4b7364a5",
+   "puzzle": "💀❤️🦴",
+   "answer": "Undertale",
+   "accepted": [
+    "Undertale",
+    "Андертейл"
+   ],
+   "explanation": "Череп, сердце и кость — Undertale.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_70d84cedea72",
+   "puzzle": "🐻🔪🌙",
+   "answer": "Five Nights at Freddy's",
+   "accepted": [
+    "Five Nights at Freddy's",
+    "FNAF",
+    "Пять ночей с Фредди"
+   ],
+   "explanation": "Медведь, нож и ночь — Five Nights at Freddy's.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_e273076ce1c1",
+   "puzzle": "🗡️🃏🗼",
+   "answer": "Slay the Spire",
+   "accepted": [
+    "Slay the Spire",
+    "Слей зе Спайр"
+   ],
+   "explanation": "Клинок, карты и башня — Slay the Spire.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_95aa99aa8bd9",
+   "puzzle": "🃏🔥🏰",
+   "answer": "Hearthstone",
+   "accepted": [
+    "Hearthstone",
+    "Хертстоун"
+   ],
+   "explanation": "Карты, огонь и замок — Hearthstone.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_691b18ab679e",
+   "puzzle": "👷🔫🎩",
+   "answer": "Team Fortress 2",
+   "accepted": [
+    "Team Fortress 2",
+    "TF2",
+    "Тим фортис 2"
+   ],
+   "explanation": "Инженер, оружие и шляпа — Team Fortress 2.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_1fe394e2d819",
+   "puzzle": "🌊🏙️🧠",
+   "answer": "BioShock",
+   "accepted": [
+    "BioShock",
+    "Биошок"
+   ],
+   "explanation": "Океан, город и разум — BioShock.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_f58fa42991f0",
+   "puzzle": "🗡️🌧️👤",
+   "answer": "Dishonored",
+   "accepted": [
+    "Dishonored",
+    "Дизонорд"
+   ],
+   "explanation": "Клинок, дождь и убийца — Dishonored.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_8f257bc577f1",
+   "puzzle": "👽🛸🧠",
+   "answer": "Prey",
+   "accepted": [
+    "Prey",
+    "Прей"
+   ],
+   "explanation": "Пришелец, корабль и разум — Prey.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_793b8c66fe81",
+   "puzzle": "🏢📺🧠",
+   "answer": "Control",
+   "accepted": [
+    "Control",
+    "Контроль"
+   ],
+   "explanation": "Здание, телевизор и психика — Control.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_7cb34d92a327",
+   "puzzle": "🗡️🧫🦴",
+   "answer": "Dead Cells",
+   "accepted": [
+    "Dead Cells",
+    "Мёртвые клетки"
+   ],
+   "explanation": "Клинок, клетки и кости — Dead Cells.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_d17b81b719ee",
+   "puzzle": "🐶☕👹",
+   "answer": "Cuphead",
+   "accepted": [
+    "Cuphead",
+    "Капхед"
+   ],
+   "explanation": "Пёс, кофе и босс — Cuphead.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  },
+  {
+   "id": "emoji_ca2c835ce5ef",
+   "puzzle": "⛏️⚔️🛡️",
+   "answer": "Shovel Knight",
+   "accepted": [
+    "Shovel Knight",
+    "Лопатоносец"
+   ],
+   "explanation": "Лопата, рыцарь и щит — Shovel Knight.",
+   "category": "Игры",
+   "difficulty": "hard",
+   "enabled": true,
+   "source_refs": [
+    "original_rebus",
+    "editorial_v1"
+   ],
+   "origin": "original_rebus",
+   "review_status": "editorial_reviewed"
+  }
+ ]
+}

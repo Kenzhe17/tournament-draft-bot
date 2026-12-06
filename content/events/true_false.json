@@ -1,0 +1,3737 @@
+{
+  "schema_version": 1,
+  "content_version": "1.0.0",
+  "game": "true_false",
+  "locale": "ru",
+  "source_note": "Original editorial statements for the 'Правда или ложь' event. Every entry is an original formulation checked against the listed public references; it is not a copy of any published quiz. References are thematic anchors for editors, not per-fact guarantees — independent audit pending before production.",
+  "sources": {
+    "britannica": "Encyclopaedia Britannica — https://www.britannica.com",
+    "nasa": "NASA — https://www.nasa.gov",
+    "noaa": "NOAA / National Weather Service — https://www.noaa.gov",
+    "who": "World Health Organization — https://www.who.int",
+    "olympic": "Olympics.com / IOC — https://www.olympics.com",
+    "mathworld": "Wolfram MathWorld — https://mathworld.wolfram.com",
+    "cia": "CIA World Factbook — https://www.cia.gov/the-world-factbook",
+    "guinness": "Guinness World Records — https://www.guinnessworldrecords.com",
+    "unesco": "UNESCO — https://whc.unesco.org / https://www.unesco.org",
+    "iupac": "IUPAC Periodic Table of the Elements — https://iupac.org/what-we-do/periodic-table-of-elements",
+    "loc": "Library of Congress — https://www.loc.gov",
+    "smithsonian": "Smithsonian Institution — https://www.si.edu",
+    "bbc": "BBC — https://www.bbc.com",
+    "met": "The Metropolitan Museum of Art — https://www.metmuseum.org",
+    "britishmuseum": "British Museum — https://www.britishmuseum.org",
+    "nationalgeographic": "National Geographic — https://www.nationalgeographic.com",
+    "un_population": "UN DESA World Population Prospects — https://population.un.org",
+    "nobel": "Nobel Prize official site — https://www.nobelprize.org",
+    "iaa": "International Astronomical Union — https://www.iau.org"
+  },
+  "entries": [
+    {
+      "id": "tf_e5740edbabab2e9c",
+      "statement": "Вода при нормальном атмосферном давлении замерзает при 0 °C.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "При стандартном атмосферном давлении температура плавления/замерзания чистой воды — 0 °C.",
+      "source_refs": [
+        "britannica",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6c8e241660a3dca1",
+      "statement": "Свет в вакууме распространяется со скоростью около 300 000 км/с.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Скорость света c ≈ 299 792 км/с — максимальная скорость распространения света в вакууме.",
+      "source_refs": [
+        "nasa",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_741819e26b3ef1e3",
+      "statement": "ДНК имеет структуру двойной спирали.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Модель двойной спирали ДНК предложена Уотсоном и Криком на основе данных Франклин и Уилкинса.",
+      "source_refs": [
+        "britannica",
+        "nobel"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7e20e31207fc7fab",
+      "statement": "Клетка — элементарная единица строения и жизнедеятельности всех живых организмов.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Клеточная теория: все организмы состоят из одной или нескольких клеток.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d081af6e13e0bfb0",
+      "statement": "Гравитация — самое слабое из четырёх фундаментальных взаимодействий.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "По силе гравитационное взаимодействие на порядки слабее электромагнитного, сильного и слабого.",
+      "source_refs": [
+        "nasa",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0184fca36455b7a7",
+      "statement": "Химический символ золота — Au.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Au — от латинского aurum («золото»).",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_48d26dd8f8bd364c",
+      "statement": "Олимп — крупнейший известный щитовой вулкан Солнечной системы.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Олимп на Марсе имеет высоту ~21–22 км и основание ~600 км в поперечнике.",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c6fae5fa74b39d4c",
+      "statement": "Большинство атомов во Вселенной — это атомы водорода.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Водород составляет около 75% всех атомов видимой материи Вселенной.",
+      "source_refs": [
+        "nasa",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_4e87be02e350a087",
+      "statement": "Пингвины не умеют летать.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Крылья пингвинов эволюционировали в ласты для плавания; полёт для них невозможен.",
+      "source_refs": [
+        "smithsonian",
+        "nationalgeographic"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_598744731d3fe684",
+      "statement": "Земная ось наклонена к плоскости её орбиты примерно на 23,5°.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Наклон оси ~23,44° вызывает смену времён года.",
+      "source_refs": [
+        "nasa",
+        "noaa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_feb6e6a5dda24365",
+      "statement": "Митохондрия вырабатывает АТФ — основную энергетическую «валюту» клетки.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "В митохондриях идёт клеточное дыхание с образованием аденозинтрифосфата.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_01d6afb9ad83c2c5",
+      "statement": "Антитела вырабатывают B-лимфоциты (плазматические клетки) иммунной системы.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "B-клетки дифференцируются в плазматические клетки, секретирующие специфические антитела.",
+      "source_refs": [
+        "britannica",
+        "who"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_bec40db9ab4e7941",
+      "statement": "Северное сияние — результат взаимодействия частиц солнечного ветра с магнитосферой Земли.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Заряженные частицы ионизируют атомы верхних слоёв атмосферы в полярных широтах.",
+      "source_refs": [
+        "noaa",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_74c1fed56c566b8b",
+      "statement": "У пауков восемь ног.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Пауки — паукообразные с четырьмя парами ходильных ног (всего 8).",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_dad108e373369f7e",
+      "statement": "Период полураспада радиоактивного изотопа — время, за которое распадается половина его ядер.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Статистическое определение: через каждый период полураспада остаётся 50% исходных ядер.",
+      "source_refs": [
+        "britannica",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f4adf7c73752ad94",
+      "statement": "Хлорофилл придаёт растениям зелёный цвет, поглощая преимущественно красный и синий свет.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Отражаемый зелёный спектр даёт характерную окраску листьев.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9b93dcd1acdadb8e",
+      "statement": "Фотосинтез — процесс, при котором растения превращают световую энергию в химическую, синтезируя глюкозу из воды и углекислого газа.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Суммарно: 6CO₂ + 6H₂O + свет → C₆H₁₂O₆ + 6O₂.",
+      "source_refs": [
+        "britannica",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_589b3c3a8a1d7314",
+      "statement": "Сердце здорового взрослого человека совершает порядка 100 000 ударов в сутки.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "При пульсе ~70 уд/мин получается ~100 800 ударов в день.",
+      "source_refs": [
+        "who",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b10a67b926c7649d",
+      "statement": "Венера обращается вокруг Солнца за ~225 земных суток — быстрее, чем Земля за год.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Сидерический период Венеры ≈ 224,7 суток.",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a38a5bc80fa7c0e5",
+      "statement": "На Луне сила тяжести примерно в 6 раз меньше земной.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Ускорение свободного падения на Луне ≈ 1,62 м/с² против ~9,8 м/с² на Земле.",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ad08762aa77814a3",
+      "statement": "Водород — самый лёгкий химический элемент.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Атомная масса водорода ~1,008 — минимальная среди элементов.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e2009fec116e7664",
+      "statement": "Скорость звука в воздухе при 20 °C — около 343 м/с.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Зависит от температуры и среды; при 20 °C в сухом воздухе ≈ 343 м/с.",
+      "source_refs": [
+        "britannica",
+        "noaa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_049ce19290d03de2",
+      "statement": "Большинство металлов при комнатной температуре находятся в твёрдом состоянии.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Исключения — ртуть (жидкая) и галлий, плавящийся при ~29,8 °C.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9ee7f0b63d5b0f6b",
+      "statement": "Орбитальный период Юпитера вокруг Солнца составляет около 12 земных лет.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Сидерический период Юпитера ≈ 11,86 года.",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_89dbe49b7c01395a",
+      "statement": "Звук может свободно распространяться в вакууме.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Звуку нужна среда (газ, жидкость, твёрдое тело); в вакууме распространяться ему нечем.",
+      "source_refs": [
+        "nasa",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_11fbc3e60816e30c",
+      "statement": "У взрослого человека 10 пар рёбер.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "У человека 12 пар рёбер (24 кости).",
+      "source_refs": [
+        "britannica",
+        "who"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d9fc3ae5e48b581c",
+      "statement": "Золото — самый тяжёлый из известных металлов.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Самый плотный металл — осмий (~22,6 г/см³), золото лишь ~19,3 г/см³.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_84560323cd00d0d4",
+      "statement": "Кислород — самый лёгкий газ.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Самый лёгкий газ — водород (H₂); гелий — второй.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_26e1f2f4edbcba75",
+      "statement": "Электроны имеют положительный электрический заряд.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Электроны заряжены отрицательно; положительные частицы атома — протоны.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_61bccab210dec0c8",
+      "statement": "Большинство людей используют все 100% возможностей своего мозга.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Распространённый миф: не существует подтверждённых данных, что люди задействуют лишь малую долю мозга, но и «все 100% одновременно» — неверно.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_25007533685dcb9a",
+      "statement": "У пауков шесть ног.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "У пауков четыре пары ног — всего восемь; насекомые имеют шесть.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f442b78e4c91b6ff",
+      "statement": "Сахароза (сахар) состоит из углерода, водорода и азота.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сахароза — C₁₂H₂₂O₁₁: только углерод, водород и кислород.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_62044206bfaaa443",
+      "statement": "Гром — это видимая вспышка света при грозе.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Гром — звуковая волна от расширения воздуха при молнии; световая вспышка называется молнией.",
+      "source_refs": [
+        "noaa",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_65193f07a625c224",
+      "statement": "Эволюция всегда ведёт к усложнению и совершенствованию организмов.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Эволюция не направлена к «прогрессу»: виды приспосабливаются к среде, упрощение тоже возможно.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6b49471b9607b2d9",
+      "statement": "У всех людей одинаковая группа крови.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Существуют группы крови I–IV по системе AB0 и резус-фактор.",
+      "source_refs": [
+        "who",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_59f9a0f403a14d0d",
+      "statement": "Температура тела здорового человека всегда ровно 36,6 °C.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Нормальная температура колеблется примерно в диапазоне 36,1–37,2 °C в зависимости от времени суток и человека.",
+      "source_refs": [
+        "who",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_8dccdf557cd76eeb",
+      "statement": "Большие звёзды живут дольше маленьких.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Массивные звёзды сжигают топливо гораздо быстрее и живут меньше (миллионы лет против миллиардов у малых).",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0d41aef6ab7cd0eb",
+      "statement": "Молния существует только как разряд между облаком и землёй.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Молнии бывают межоблачными, внутриоблачными и из облака в землю.",
+      "source_refs": [
+        "noaa",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7d6520c5bbdba483",
+      "statement": "Геномы человека и шимпанзе полностью идентичны.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Сходство ДНК человека и шимпанзе ~98–99%, но геномы не идентичны.",
+      "source_refs": [
+        "smithsonian",
+        "nationalgeographic"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_4862fa454603d05e",
+      "statement": "ДНК хранит наследственную информацию в виде белков.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Информация записана последовательностью нуклеотидов; белки — продукты считывания этой информации.",
+      "source_refs": [
+        "britannica",
+        "nobel"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a82d76a6febdf36d",
+      "statement": "Сила тяжести на Луне вдвое больше земной.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "На Луне g ≈ 1,62 м/с² — примерно в 6 раз меньше земного.",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0ba12a849bcbb7cd",
+      "statement": "Парацетамол — это антибиотик.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Парацетамол — анальгетик и жаропонижающее; антибиотики действуют на бактерии.",
+      "source_refs": [
+        "who",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_857976d9ea7393fc",
+      "statement": "В Солнечной системе девять планет.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "С 2006 года Плутон классифицирован как карликовая планета; планет восемь.",
+      "source_refs": [
+        "nasa",
+        "iaa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_090a53fcc2905082",
+      "statement": "Большая часть воды на Земле находится в реках и озёрах.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Около 97% воды Земли — солёная вода океанов; пресная вода в основном в ледниках и полярных шапках.",
+      "source_refs": [
+        "noaa",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_96ec17ab7252a942",
+      "statement": "Атомы — самые мелкие неделимые частицы материи.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Атомы делимы: состоят из ядра (протоны, нейтроны) и электронов.",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d04be31133c12b2e",
+      "statement": "Год на Венере длиннее земного.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Венерианский год ≈ 224,7 суток — короче земного (365,25); длиннее земных суток именно венерианские сутки (~117 земных).",
+      "source_refs": [
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6fd83871b7bdcdda",
+      "statement": "Хлор — металл.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Хлор — химически активный неметалл (газ зелёно-жёлтого цвета).",
+      "source_refs": [
+        "iupac",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_57a12c5ff91795b0",
+      "statement": "Пчёлы — млекопитающие животные.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Пчёлы — насекомые; млекопитающие вынашивают детёнышей и выкармливают их молоком.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b829fdb830c0ddab",
+      "statement": "Свет не может распространяться в воде.",
+      "answer": "false",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Свет распространяется в воде, хотя и с изменением скорости, направления (рефракция) и ослаблением.",
+      "source_refs": [
+        "britannica",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d2c64d8745a1a4ea",
+      "statement": "Атмосфера Земли состоит в основном из азота и кислорода.",
+      "answer": "true",
+      "category": "science",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Азот — около 78% объёма сухого воздуха, кислород — около 21%.",
+      "source_refs": [
+        "noaa",
+        "nasa"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_bce09870118bde94",
+      "statement": "Столица Франции — Париж.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Париж — столица и крупнейший город Франции.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_807c8ca4be4d3007",
+      "statement": "Амазонка — крупнейшая река мира по расходу воды.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Расход Амазонки ~209 000 м³/с — больше, чем у следующих семи крупнейших рек вместе взятых.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3c251e951f7846d3",
+      "statement": "Сахара — крупнейшая жаркая пустыня мира.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Площадь Сахары ~9,2 млн км² — почти как США.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7721cb79ab18c74b",
+      "statement": "Токио — столица Японии.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Токио — крупнейший мегаполис мира и резиденция японского правительства.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_eea9fe3dcc0f432f",
+      "statement": "Тихий океан — крупнейший океан Земли по площади и объёму воды.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Площадь ~165 млн км² — около трети поверхности планеты.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2530a25474ac50be",
+      "statement": "Канберра — столица Австралии.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сидней и Мельбурн лишь претендовали на статус столицы; в 1908 году выбран Канберра.",
+      "source_refs": [
+        "cia",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9d854f7850a69663",
+      "statement": "Оттава — столица Канады.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Оттава — резиденция парламента и правительства Канады.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2fdc76d67ee5921d",
+      "statement": "Эверест — высочайшая вершина Земли над уровнем моря: 8848,86 м.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Высота уточнена в 2020 году совместной китайско-непальской экспедицией.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_393d5c0e4b573888",
+      "statement": "Индия и Китай — две самые населённые страны мира.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "По оценкам ООН Индия с 2023 года — самая населённая страна, Китай — второй.",
+      "source_refs": [
+        "un_population",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e9a253d7a1dae583",
+      "statement": "Каир — столица Египта.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Каир — крупнейший город арабского мира.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e67c149876f2e380",
+      "statement": "Россия — крупнейшая страна мира по площади.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Площадь ~17,1 млн км² — около 11% суши.",
+      "source_refs": [
+        "cia",
+        "nationalgeographic"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_76ca86dd006389f9",
+      "statement": "Рим — столица Италии.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Рим — «вечный город», столица объединённой Италии.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3c097c891649d553",
+      "statement": "Великая Китайская стена — самое длинное оборонительное сооружение в истории.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Совокупная протяжённость всех линий стены оценивается примерно в 21 тыс. км.",
+      "source_refs": [
+        "guinness",
+        "unesco"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0806d1f24bb3186e",
+      "statement": "Бразилиа — столица Бразилии.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столицу перенесли из Рио-де-Жанейро в специально построенный город в 1960 году.",
+      "source_refs": [
+        "cia",
+        "unesco"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_21cb0f3b7981365a",
+      "statement": "Водопад Виктория находится на реке Замбези между Замбией и Зимбабве.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ширина водопада ~1,7 км, высота ~108 м.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_fc1ecc0b0ac2cdb3",
+      "statement": "Анкара — столица Турции.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Стамбул — крупнейший город, но столица с 1923 года — Анкара.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ffac5393b445e6b9",
+      "statement": "Гималаи — высочайшая горная система Земли.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "В Гималаях находится Эверест и ещё 13 вершин высотой более 8000 м.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_27a0613b645cfbf6",
+      "statement": "Буэнос-Айрес — столица Аргентины.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Крупнейший город и федеральная столица Аргентины.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f6936d6345dbcd9c",
+      "statement": "Килиманджаро — высочайшая вершина Африки: 5895 м.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Спящий вулкан в Танзании — высшая точка континента.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2b66499f86b6644e",
+      "statement": "Мадрид — столица Испании.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Мадрид — центр испанской культуры и правления.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e4106fb94022ca7c",
+      "statement": "ЮАР — страна с тремя столицами; одна из них — Претория.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Исполнительная власть — в Претории, законодательная — в Кейптауне, судебная — в Блумфонтейне.",
+      "source_refs": [
+        "cia",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f9f705c6147b51fb",
+      "statement": "Волга — самая длинная река Европы.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Длина Волги ~3530 км.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_98c51f6a9549e656",
+      "statement": "Осло — столица Норвегии.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Осло — резиденция норвежского парламента (стортинга) и короля.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0c85d3807c76e94a",
+      "statement": "Озеро Байкал — самое глубокое озеро мира: ~1642 м.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Байкал содержит ~20% всей пресной поверхностной воды планеты.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e843828d5fbb3efc",
+      "statement": "Мачу-Пикчу расположен в Перу.",
+      "answer": "true",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Древний город инков в перуанских Андах.",
+      "source_refs": [
+        "unesco",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2c151676127fa7a2",
+      "statement": "Сидней — столица Австралии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Австралии — Канберра; Сидней — крупнейший город страны.",
+      "source_refs": [
+        "cia",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_cc16d56f9167291c",
+      "statement": "Торонто — столица Канады.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Канады — Оттава; Торонто — крупнейший город.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a5a1e1bac1f7e6bd",
+      "statement": "Стамбул — столица Турции.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Стамбул — крупнейший город Турции, но столица — Анкара.",
+      "source_refs": [
+        "cia",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a87e4d83777d34b1",
+      "statement": "Рио-де-Жанейро — столица Бразилии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столица Бразилии — Бразилиа; Рио — второй по величине город.",
+      "source_refs": [
+        "cia",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_043283bed18f1b8a",
+      "statement": "Монблан — высочайшая вершина Европы.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Высочайшая точка Европы — Эльбрус (5642 м) на Кавказе.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_14df65b349726506",
+      "statement": "Сахара — самая большая пустыня мира, включая холодные.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Самая большая пустыня мира — Антарктида (~14 млн км²); Сахара — крупнейшая жаркая.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c21af2fc3fcb95a9",
+      "statement": "Пингвины живут в Северном полушарии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Все виды пингвинов обитают только в Южном полушарии.",
+      "source_refs": [
+        "smithsonian",
+        "nationalgeographic"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_97259f0ad626aa48",
+      "statement": "Цюрих — столица Швейцарии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столица Швейцарии — Берн; Цюрих — крупнейший город.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a2a8a4ea6f2ddcb2",
+      "statement": "Мёртвое море находится на территории Египта.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Мёртвое море лежит на границе Израиля, Палестины и Иордании.",
+      "source_refs": [
+        "cia",
+        "nationalgeographic"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_87f20b5b9fe537c7",
+      "statement": "Окленд — столица Новой Зеландии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столица Новой Зеландии — Веллингтон.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_adb6d60c8e100d6c",
+      "statement": "Гибралтарский пролив соединяет Средиземное море с Чёрным.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Гибралтар соединяет Средиземное море с Атлантическим океаном.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ee0c427e3e11bf0d",
+      "statement": "Пусан — столица Южной Кореи.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Южной Кореи — Сеул; Пусан — крупный портовый город.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f05d94ecfd61797f",
+      "statement": "Хошимин — столица Вьетнама.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столица Вьетнама — Ханой; Хошимин (Сайгон) — крупнейший город.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9eff4446c05fa241",
+      "statement": "Фьорды — глубокие долины, прорезанные реками в пустынях.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Фьорды — узкие морские заливы ледникового происхождения (Норвегия, Чили, Новая Зеландия).",
+      "source_refs": [
+        "nationalgeographic",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3b7bd85349f441d2",
+      "statement": "Орхус — столица Дании.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Дании — Копенгаген.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_68b933865ee47686",
+      "statement": "Озеро Байкал — крупнейшее пресноводное озеро мира по площади.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "По площади Байкал уступает Верхнему и Виктория; он крупнейший по объёму и глубочайший.",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_96eb41b0ebf9b60a",
+      "statement": "Африка — самый большой континент мира по площади.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Крупнейший континент — Азия (~44 млн км²); Африка — второй.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ba7979a500b2e76b",
+      "statement": "Гора Фудзи находится на территории Китая.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Фудзи — высочайшая вершина Японии (3776 м).",
+      "source_refs": [
+        "nationalgeographic",
+        "guinness"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3227c9c0604775f7",
+      "statement": "Гвадалахара — столица Мексики.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Мексики — Мехико.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_80f65c15d4a95431",
+      "statement": "Пустыня Гоби находится на территории Африки.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Гоби — пустыня в Монголии и Китае (Азия).",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c5f717d4480c911c",
+      "statement": "Лагос — столица Нигерии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столица Нигерии — Абуджа; Лагос — крупнейший город.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_cfcec97fb50cc3c7",
+      "statement": "Порту — столица Португалии.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Столица Португалии — Лиссабон; Порту — второй по величине город.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_15260df916e15dcb",
+      "statement": "Экватор проходит через территорию Европы.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Экватор пересекает Африку, Южную Америку и острова Океании, но не Европу.",
+      "source_refs": [
+        "nationalgeographic",
+        "cia"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c1be7a7f60e75643",
+      "statement": "Пхукет — столица Таиланда.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Таиланда — Бангкок; Пхукет — курортный остров.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_1b6362b3fc546767",
+      "statement": "Краков — столица Польши.",
+      "answer": "false",
+      "category": "geography",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Столица Польши — Варшава; Краков — историческая столица.",
+      "source_refs": [
+        "cia",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f824fdf2ec047bf7",
+      "statement": "Первым человеком в космосе был Юрий Гагарин — полёт состоялся 12 апреля 1961 года.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Гагарин совершил один виток вокруг Земли на корабле «Восток-1».",
+      "source_refs": [
+        "nasa",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f6f7ebb7628388f0",
+      "statement": "Великая Отечественная война началась 22 июня 1941 года.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "В этот день нацистская Германия напала на СССР.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_51dc4a77aced1830",
+      "statement": "Древний Рим был одной из крупнейших цивилизаций античности со столицей в Риме.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Римская империя контролировала земли от Британии до Месопотамии.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ce478916d6727608",
+      "statement": "Пирамиды Гизы в Египте строились как гробницы фараонов.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Великая пирамида Хеопса — гробница фараона Хуфу (~2560 г. до н.э.).",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6e8cf9d263e307e5",
+      "statement": "Христофор Колумб достиг Америки в 1492 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Экспедиция Колумба при поддержке Испании достигла островов Карибского моря.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_14131fbc137666ba",
+      "statement": "По традиционной дате Западная Римская империя пала в 476 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Смещение последнего императора Ромула Августула — общепринятая дата конца античности.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_283b44cf610bfbf2",
+      "statement": "Холодная война — геополитическое противостояние СССР и США после Второй мировой войны.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Противостояние без прямой открытой войны между сверхдержавами и их блоками.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e522404823d795cf",
+      "statement": "Берлинская стена пала в 1989 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "9 ноября 1989 года граница между Восточным и Западным Берлином была открыта.",
+      "source_refs": [
+        "loc",
+        "bbc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c05f670d093c6c28",
+      "statement": "Промышленная революция началась в Великобритании в XVIII веке.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Переход к машинному производству и фабричной системе начался в текстильной промышленности.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_19b1d0a6d5ecd24a",
+      "statement": "Вторая мировая война началась в 1939 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "1 сентября 1939 года Германия напала на Польшу; 3 сентября началась с союзниками.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b859ee51d13890fd",
+      "statement": "Великая хартия вольностей подписана в 1215 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Документ ограничивал произвол королевской власти в Англии.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_113ae6848b33df23",
+      "statement": "Наполеон Бонапарт короновался императором французов в 1804 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Коронация прошла в соборе Парижской Богоматери.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_eb40bdbd620dccd1",
+      "statement": "Османская империя просуществовала более 600 лет — с конца XIII до начала XX века.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Основана около 1299 года, распалась в 1922 году.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_39a74b8f8af0d32e",
+      "statement": "Месопотамия между Тигром и Евфратом — один из древнейших центров цивилизации.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Здесь возникли шумерская, вавилонская и ассирийская культуры.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_26b0187b79947198",
+      "statement": "Ленинградская блокада длилась 872 дня — с сентября 1941 по январь 1944 года.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Одна из самых продолжительных осад в истории войн.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_aa55039f75e0cc5f",
+      "statement": "Древний Египет использовал иероглифическое письмо.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Иероглифы — система письма из рисунков-знаков; расшифрованы по Розеттскому камню.",
+      "source_refs": [
+        "britishmuseum",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6a860ea52d1f9df4",
+      "statement": "Французская революция началась в 1789 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Штурм Бастилии 14 июля 1789 года — символ начала революции.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_1350c67ce5c7d48a",
+      "statement": "Первая мировая война началась в 1914 году.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Убийство эрцгерцога Франца Фердинанда 28 июня 1914 года запустило цепь событий.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7d832c6e5d0f5510",
+      "statement": "Троянская война описана в поэме Гомера «Илиада».",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "«Илиада» — эпос о Троянской войне и гневе Ахилла.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b5eddfebf886b493",
+      "statement": "Римляне называли Средиземное море Mare Nostrum — «Наше море».",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Термин отражал господство Рима над Средиземноморьем.",
+      "source_refs": [
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ea5f87f10ab5a8e6",
+      "statement": "Древний Рим был республикой до установления империи.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Римская республика существовала примерно с 509 до н.э. до установления империи Августом.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_31513e9702ce3be9",
+      "statement": "Викинги совершали морские походы в IX–XI веках.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Скандинавские воины и торговцы действовали от Северной Америки до Средиземноморья.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3cf6c052735331a9",
+      "statement": "Золотая Орда — монгольское государство, включавшее земли Руси.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Орда образовалась в составе улуса Джучи после раздела империи Чингисхана.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_081204ef8f83772c",
+      "statement": "Столетняя война между Англией и Францией длилась около 116 лет — с 1337 по 1453 год.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Несмотря на название, конфликт шёл с перерывами более века.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_be477d11c36de462",
+      "statement": "Первым человеком в космосе был Алан Шепард.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Первым был Юрий Гагарин (12.04.1961); Шепард стал первым американцем в космосе позже, в 1961 году.",
+      "source_refs": [
+        "nasa",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2216817b9bffaffc",
+      "statement": "Великая Отечественная война началась 1 сентября 1939 года.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "1 сентября 1939 года началась Вторая мировая война; на СССР Германия напала 22 июня 1941 года.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6f0baf7be137ba4c",
+      "statement": "Христофор Колумб открыл Америку в 1776 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Плавание Колумба состоялось в 1492 году; 1776 год — принятие Декларации независимости США.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_68d93740f762cd27",
+      "statement": "Берлинская стена пала в 1991 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Стена пала 9 ноября 1989 года; 1991 год — распад СССР.",
+      "source_refs": [
+        "loc",
+        "bbc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e973d5640ca71531",
+      "statement": "Пирамида Хеопса была построена для фараона Рамсеса II.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Великая пирамида Гизы — гробница фараона Хуфу (Хеопса), правившего около 2580–2560 гг. до н.э.",
+      "source_refs": [
+        "britishmuseum",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e43184324e7cda87",
+      "statement": "Французская революция произошла в 1689 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Великая французская революция началась в 1789 году; Славная революция в Англии — 1688–1689.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0cfdee50449667cc",
+      "statement": "Столетняя война длилась ровно сто лет.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Конфликт шёл с 1337 по 1453 год — 116 лет.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_13dab68d009da52b",
+      "statement": "Великий пожар в Лондоне произошёл в 1866 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Великий пожар уничтожил значительную часть Лондона в сентябре 1666 года.",
+      "source_refs": [
+        "loc",
+        "bbc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_76b14fc0c325b5ce",
+      "statement": "Древний Рим был основан в I веке нашей эры.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Традиционная дата основания Рима — 753 год до н.э.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_350bf7c795b1faa6",
+      "statement": "Османская империя просуществовала около 100 лет.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Империя существовала примерно 623 года (1299–1922).",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f15c65a8f08b903f",
+      "statement": "Гай Юлий Цезарь правил Римом в I веке нашей эры.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Цезарь жил в I веке до н.э. и был убит в 44 г. до н.э.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_acb4978ee508a619",
+      "statement": "Клеопатра была современницей Гомера.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Клеопатра VII правила в I веке до н.э.; Гомер, по традиции, жил в VIII веке до н.э.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a15cc06aff34cc0e",
+      "statement": "Великая хартия вольностей подписана в 1415 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Хартия подписана 15 июня 1215 года в Раннимиде.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ffac05d0bbd4b517",
+      "statement": "Константинополь был основан как город Рим.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Город основан Константином I в 330 г. как Новый Рим (позже — Константинополь, ранее Византий).",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c090b47032e5fb5d",
+      "statement": "Наполеон Бонапарт был императором Франции при Людовике XVI.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Наполеон сам стал императором в 1804 году, после казни Людовика XVI в 1793 году.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_33ba22b767a24396",
+      "statement": "Первая мировая война закончилась в 1920 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Война завершилась в ноябре 1918 года Компьенским перемирием.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_206aa6d01f0a741d",
+      "statement": "Древние майя строили пирамиды в Египте.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Майя — цивилизация Центральной Америки и юга Мексики; пирамиды Египта построены в Африке.",
+      "source_refs": [
+        "britannica",
+        "unesco"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_28ae70efc35325e6",
+      "statement": "Викинги никогда не достигали Америки.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Лейф Эриксон и его люди достигли Ньюфаундленда около 1000 года н.э.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_99cbcb03dceaf93e",
+      "statement": "Битва при Гастингсе произошла в 1166 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Битва при Гастингсе — 14 октября 1066 года, нормандское завоевание Англии.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_1eb7779fdee3550f",
+      "statement": "Средневековая инквизиция действовала только во Франции.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Инквизиция действовала в Испании, Португалии, Италии и других странах Европы.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d8d906d24aedb17a",
+      "statement": "Холодная война — это период прямых военных действий между СССР и США.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сверхдержавы не воевали напрямую; конфронтация шла через блоки, гонку вооружений и прокси-войны.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_32024154541ffbc5",
+      "statement": "Древний Вавилон находился на территории современного Египта.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Вавилон расположен на территории современного Ирака, в Междуречье.",
+      "source_refs": [
+        "britannica",
+        "smithsonian"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0bbdca643f37a456",
+      "statement": "Эпидемия чумы 1347–1351 годов (Чёрная смерть) затронула только Азию.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Чёрная смерть опустошила Европу, Ближний Восток и Северную Африку.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_485228d67331bb67",
+      "statement": "476 год — это год основания Древнего Рима.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "476 год — традиционная дата падения Западной Римской империи; основание Рима датируется 753 г. до н.э.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_56ee0a3d7c1ba5d3",
+      "statement": "Уинстон Черчилль был премьер-министром Великобритании во время Второй мировой войны.",
+      "answer": "true",
+      "category": "history",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Черчилль возглавлял британское правительство с мая 1940 по июль 1945 года.",
+      "source_refs": [
+        "bbc",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e5ab5a39a1654c67",
+      "statement": "Битва при Ватерлоо произошла в 1805 году.",
+      "answer": "false",
+      "category": "history",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Битва при Ватерлоо — 18 июня 1815 года; 1805 год — сражения при Аустерлице и Трафальгаре.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7557527d0e25d6da",
+      "statement": "Вильям Шекспир — английский драматург и поэт эпохи Возрождения.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Автор «Гамлета», «Отелло», «Макбета» и 154 сонетов.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_eefbc70786cd5d3a",
+      "statement": "Лев Толстой написал романы «Война и мир» и «Анна Каренина».",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "«Война и мир» (1865–1869) — один из самых длинных романов в истории.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ac5d8540eb0f4d7a",
+      "statement": "Фламенко — традиционный танец и музыка Испании.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Стиль с сильным ритмическим компонентом, исполняется под гитару и пение.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e81a3d0d31b4bd86",
+      "statement": "Сумо — национальный вид спорта Японии.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Борьба сумо имеет многовековую историю и религиозное значение.",
+      "source_refs": [
+        "olympic",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f85ff39cfff1bfae",
+      "statement": "Кацусика Хокусай — японский художник, автор серии гравюр «36 видов Фудзи».",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Серия включает знаменитую «Большую волну у Канагавы».",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_87295ecb3c97e1eb",
+      "statement": "Гамлет — главный герой одноимённой трагедии Шекспира.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Принц датский, колеблющийся между местью и сомнением.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f7c7a86fc7f24faa",
+      "statement": "Пабло Пикассо — испанский художник, сооснователь кубизма.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Вместе с Жоржем Браком разработал кубистскую манеру начала XX века.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0241241f5a07bf64",
+      "statement": "«Дон Кихот» написал Мигель де Сервантес.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Первый современный европейский роман, опубликован в 1605 году.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_41fdadf6f42db1f7",
+      "statement": "Современные Олимпийские игры впервые прошли в 1896 году в Афинах.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Возрождённые Игр по инициативе Пьера де Кубертена.",
+      "source_refs": [
+        "olympic",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_16a3671220a981a6",
+      "statement": "Сальвадор Дали — испанский художник-сюрреалист.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Автор «Постоянства памяти» с тающими часами.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_149e36eee4d1d223",
+      "statement": "Бетховен — немецкий композитор, автор Девятой симфонии.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Девятая симфония включает «Оду к радости» на слова Шиллера.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_29bc0cc533491ca9",
+      "statement": "Баухаус — немецкая школа дизайна и архитектуры XX века.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Основана в Веймаре в 1919 году; соединяла искусство и ремесло.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_28ada2cee118061f",
+      "statement": "Мачу-Пикчу — древний город инков в Перу.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Объект Всемирного наследия ЮНЕСКО в Андах.",
+      "source_refs": [
+        "unesco",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2521780b1260c033",
+      "statement": "Сальса — музыкальный и танцевальный стиль с карибскими корнями.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сформировалась на Кубе и в Нью-Йорке в XX веке.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_71c402accdeb51eb",
+      "statement": "«Алиса в Стране чудес» написана Льюисом Кэрроллом.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Книга опубликована в 1865 году; автор — Чарльз Доджсон.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e3a2d883c6136ece",
+      "statement": "Джузеппе Верди — итальянский композитор XIX века.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Автор опер «Аида», «Травиата», «Риголетто».",
+      "source_refs": [
+        "britannica",
+        "met"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b2977b2046371f8b",
+      "statement": "«Титаник» Джеймса Кэмерона вышел в 1997 году.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Фильм о гибели лайнера «Титаник» в 1912 году.",
+      "source_refs": [
+        "met",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9f6d675513a03c8b",
+      "statement": "Оригами — японское искусство складывания фигурок из бумаги.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Традиция, восходящая к церемониальной бумаге в Японии.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_42b2da1c3b9236b4",
+      "statement": "Чайная церемония — ключевая традиция японской культуры.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ритуал приготовления и подачи матча с особым этикетом.",
+      "source_refs": [
+        "met",
+        "unesco"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_8c55476f19d74da5",
+      "statement": "Готика — архитектурный стиль средневековой Европы XII–XVI веков.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Характерны стрельчатые арки, высокие своды и витражи.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6e3fbf22cc1d28d0",
+      "statement": "«Звёздные войны» — киносага Джорджа Лукаса.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Премьера первого фильма — 1977 год.",
+      "source_refs": [
+        "met",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_af102112e24087ed",
+      "statement": "Рождество в западной традиции отмечается 25 декабря.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Дата приурочена к предполагаемому дню рождения Иисуса Христа.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_51d9438fd787654e",
+      "statement": "Триумфальная арка в Париже — монумент, возведённый по заказу Наполеона.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Арка на площади Шарля де Голля завершена в 1836 году.",
+      "source_refs": [
+        "britishmuseum",
+        "met"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3a0b25e19271ca19",
+      "statement": "«Герника» — знаменитая картина Пабло Пикассо.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Написана в 1937 году в знак протеста против бомбардировки города.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_a00d53f4cea59416",
+      "statement": "«Анна Каренина» — роман Льва Толстого.",
+      "answer": "true",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Опубликован в 1875–1877 годах; считается одним из величайших романсов XIX века.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_103e3428d4e570b9",
+      "statement": "«Гамлета» Шекспир написал на русском языке.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Шекспир писал на английском; оригинальное название — «The Tragedy of Hamlet, Prince of Denmark».",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_bf69effbb7321ff7",
+      "statement": "Пикассо родился в Париже.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Пабло Пикассо родился в Малаге (Испания) в 1881 году.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_8763d7582a22e9a9",
+      "statement": "«Войну и мир» написал Фёдор Достоевский.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "«Война и мир» — роман Льва Толстого; Достоевский писал, например, «Преступление и наказание».",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_01dbbc596117cd4a",
+      "statement": "Современные Олимпийские игры впервые прошли в 1896 году в Париже.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Первые современные Игр прошли в Афинах; Париж принимал их позже — в 1900 году.",
+      "source_refs": [
+        "olympic",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_901e7bc3711aea00",
+      "statement": "Сумо — традиционный вид спорта Индии.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Сумо — национальный спорт Японии.",
+      "source_refs": [
+        "olympic",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e9d6bbb5bda5727c",
+      "statement": "Мачу-Пикчу находится на территории Мексики.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Мачу-Пикчу — в Перу, в Андах.",
+      "source_refs": [
+        "unesco",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_39fc33e70d9d45e7",
+      "statement": "Бетховен полностью восстановил слух к моменту создания Девятой симфонии.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Композитор глох к премьере Девятой в 1824 году; первая часть исполнялась без его дирижирования.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ae1af023daf41f3d",
+      "statement": "«Алису в Стране чудес» написал Марк Твен.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Автор — Льюис Кэрролл (Чарльз Доджсон); Марк Твен — американский писатель, автор «Тома Сойера».",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_44a6f275e45d4f1d",
+      "statement": "Мачу-Пикчу построили древние ацтеки.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Мачу-Пикчу построено инками, а не ацтеками — другой культурой Мезоамерики.",
+      "source_refs": [
+        "unesco",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_daf08fbeda5f5e33",
+      "statement": "Баухаус был основан в Берлине в 1919 году.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Баухаус основан в Веймаре; в Берлин он переехал лишь в 1932 году.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_1eff52dd076168f7",
+      "statement": "Фламенко — традиционный танец Финляндии.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Фламенко — испанское искусство; финская народная культура связана с сауной и калевалой.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b7617fcebee38310",
+      "statement": "«Титаник» Джеймса Кэмерона вышел в 1992 году.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Премьера «Титаника» Кэмерона — декабрь 1997 года.",
+      "source_refs": [
+        "met",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_091b5978fb10ad04",
+      "statement": "Готические соборы покрывались плоскими крышами без сводов.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Готика известна стрельчатыми арками, ребристыми сводами и стремлением к высоте.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_85eeea3dc2e83dd1",
+      "statement": "Оригами зародилось в Древнем Риме.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Оригами — японское искусство; в Европе аналогичная техника сложилась позже и иначе.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_dbe2011949b545ef",
+      "statement": "«Мону Лизу» написал Рафаэль.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "«Мону Лизу» написал Леонардо да Винчи.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c43124d9508c03c8",
+      "statement": "Рафаэль — представитель импрессионизма.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Рафаэль — мастер эпохи Возрождения (XVI век); импрессионизм возник в XIX веке.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_889d936919edd2f1",
+      "statement": "«Дон Кихот» Сервантеса написан на португальском языке.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Сервантес писал на испанском языке.",
+      "source_refs": [
+        "loc",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_198505d402d63cd4",
+      "statement": "Оперу «Турандот» написал Джузеппе Верди.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "«Турандот» — опера Джакомо Пуччини; Верди умер, не завершив её написание.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7f4c055c9fc1da8a",
+      "statement": "Футбольный клуб «Реал Мадрид» базируется в Барселоне.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "«Реал Мадрид» — мадридский клуб; барселонский — «Барселона» (FC Barcelona).",
+      "source_refs": [
+        "olympic",
+        "met"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_65483c3695b8c2b1",
+      "statement": "Картину «Гернику» создал Сальвадор Дали.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "«Герника» — работа Пабло Пикассо; Дали написал, например, «Постоянство памяти».",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e8265e2918491452",
+      "statement": "Кимоно — традиционная одежда Кореи.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Кимоно — японская традиционная одежда; в Корее — ханбок.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_67e937afffaeb09f",
+      "statement": "Бетховен родился в Вене.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Людвиг ван Бетховен родился в Бонне (ныне Германия) и лишь позже обосновался в Вене.",
+      "source_refs": [
+        "britannica",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_cb624f5cc5b9f5ca",
+      "statement": "Сальса зародилась в Аргентине.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сальса сформировалась на Кубе и в нью-йоркском районе Эл-Баррио.",
+      "source_refs": [
+        "met",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_99dfd58f1c72bdb8",
+      "statement": "Мачу-Пикчу открыли испанские конкистадоры в XVI веке.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Город был заброшен до 1911 года, когда его «открыл для мира» Хайрам Бингем.",
+      "source_refs": [
+        "unesco",
+        "loc"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_092c193f615e2365",
+      "statement": "Фреску «Тайную вечерю» написал Микеланджело.",
+      "answer": "false",
+      "category": "culture",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "«Тайную вечерю» создал Леонардо да Винчи; Микеланджело писал, например, росписи Сикстинской капеллы.",
+      "source_refs": [
+        "met",
+        "britishmuseum"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_cc91f52e01b100e1",
+      "statement": "Сумма внутренних углов треугольника равна 180°.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Теорема о сумме углов треугольника — следствие параллельности прямых.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_23ff099340024da5",
+      "statement": "В прямоугольном треугольнике квадрат гипотенузы равен сумме квадратов катетов.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Теорема Пифагора: c² = a² + b².",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_509193ddc8364d6a",
+      "statement": "Число π — иррациональное число, примерно равное 3,14159…",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "π — отношение длины окружности к её диаметру; десятичная запись бесконечна и непериодична.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_5f27c72c81cbd5dc",
+      "statement": "Пифагор — древнегреческий математик и философ VI века до н.э.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Основатель пифагорейской школы; его имя связано с теоремой о прямоугольном треугольнике.",
+      "source_refs": [
+        "britannica",
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e6e44291ec51ab15",
+      "statement": "Сумма внутренних углов четырёхугольника равна 360°.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Любой четырёхугольник делится диагональю на два треугольника: 2 × 180° = 360°.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9212b2141fe1986b",
+      "statement": "7 × 8 = 56.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Таблица умножения.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c89525038f382687",
+      "statement": "Каждое следующее число Фибоначчи равно сумме двух предыдущих.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Ряд: 1, 1, 2, 3, 5, 8, 13, 21, …",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c5278a2f78b04c14",
+      "statement": "Окружность — множество точек плоскости, равноудалённых от её центра.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Расстояние от центра до любой точки окружности — радиус.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d20cbca7654142b5",
+      "statement": "10! (десять факториал) равно 3 628 800.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "10! = 1×2×3×…×10 = 3 628 800.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6829b85757b2a165",
+      "statement": "Чётное число делится на 2 без остатка.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Определение чётности.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_588084548f6b53cb",
+      "statement": "Квадратный корень из 144 равен 12.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "12 × 12 = 144.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0c6586cf9758e06c",
+      "statement": "Отрезок, соединяющий центр окружности с точкой на ней, называется радиусом.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Диаметр же проходит через центр и соединяет две точки окружности.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_4fa25d06875bd637",
+      "statement": "В математике натуральные числа начинаются с 1.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "В русской и международной школьной традиции N = {1, 2, 3, …}.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f20659cfb0861856",
+      "statement": "Прямая на плоскости не имеет начала и конца.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Определение прямой в евклидовой геометрии.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e057fd1440fd684c",
+      "statement": "2¹⁰ (два в десятой степени) равно 1024.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "2¹⁰ = 1024 — основа двоичной системы счисления.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3898b0a60e13cf33",
+      "statement": "Среднее арифметическое чисел 3 и 7 равно 5.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "(3 + 7) / 2 = 5.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_cd2d60fea8e048b2",
+      "statement": "Великую теорему Ферма доказал Эндрю Уайлс в 1995 году.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Доказательство представлено в 1993–1994 годах, опубликовано в 1995 году.",
+      "source_refs": [
+        "britannica",
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_175e5cd3e6872171",
+      "statement": "Число e ≈ 2,71828 — основание натурального логарифма.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "e — трансцендентная константа, связанная с ростом и процентами.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ad4740714c51763b",
+      "statement": "Сумма внутренних углов пятиугольника равна 540°.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Формула: (n − 2) × 180° = (5 − 2) × 180° = 540°.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_d46c7732a8f69a3a",
+      "statement": "Гипотеза Гольдбаха до сих пор не доказана.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Утверждение: каждое чётное число больше 2 — сумма двух простых; проверена для огромных чисел, но доказательства нет.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ed46669e8f481ae8",
+      "statement": "Число 1 не является простым.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Простое число имеет ровно два делителя: 1 и себя; у единицы делитель только один.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_c38096482ba559ff",
+      "statement": "Площадь круга радиуса r равна πr².",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Классическая формула планиметрии.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_67f9aa9b2042524e",
+      "statement": "Прямой угол равен 90°.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Угол между перпендикулярными прямыми.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_9b69a821b934b153",
+      "statement": "Сумма двух нечётных чисел — всегда чётное число.",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Нечётное + нечётное = чётное (например, 3 + 5 = 8).",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_80792880b9518ffd",
+      "statement": "Тройка чисел 3, 4, 5 — пифагорова тройка: 3² + 4² = 5².",
+      "answer": "true",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Пифагоровы тройки — натуральные числа a, b, c, для которых a² + b² = c².",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_7c037fa37212e216",
+      "statement": "Сумма внутренних углов треугольника равна 200°.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Сумма углов любого треугольника равна 180°.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_3f32df0a64cc39ee",
+      "statement": "Теорема Пифагора верна для любого треугольника.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "c² = a² + b² выполняется только для прямоугольных треугольников.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e72f1129a707957d",
+      "statement": "7 × 8 = 54.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "7 × 8 = 56.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_6a029842791ac26d",
+      "statement": "Число π в точности равно дроби 22/7.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "22/7 ≈ 3,142857 — лишь приближение π ≈ 3,14159; π иррационально и не равно никакой дроби.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_e638c44555b32933",
+      "statement": "Все чётные числа являются простыми.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Чётные числа больше 2 делятся на 2, значит составные; простое чётное число только 2.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_357ad38181da32e6",
+      "statement": "Число 1 — простое число.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "У единицы один делитель; простое число должно иметь два различных делителя.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_85440ad01c7952fe",
+      "statement": "Квадрат суммы двух чисел равен сумме их квадратов.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "(a + b)² = a² + 2ab + b² — есть ещё удвоенное произведение.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_fffdde57e43ec608",
+      "statement": "Сумма внутренних углов пятиугольника равна 500°.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Сумма углов n-угольника: (n − 2) × 180°; для пятиугольника — 540°.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_4d020fade712e605",
+      "statement": "Отрезок от центра окружности до её точки называется хордой.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Это радиус; хорда соединяет две точки окружности и не обязательно проходит через центр.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_acb556f9cafdf07e",
+      "statement": "2¹⁰ (два в десятой степени) равно 512.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "2¹⁰ = 1024; 512 = 2⁹.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f24b7dd08fbe3c2b",
+      "statement": "Сумма внутренних углов четырёхугольника равна 180°.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Четырёхугольник делится на два треугольника: сумма углов равна 360°.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2f6496b0e30222a1",
+      "statement": "Факториал числа 5, то есть 5!, равен 100.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "5! = 1×2×3×4×5 = 120.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_8f503676ce1cce75",
+      "statement": "Число e примерно равно 3,14.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "e ≈ 2,71828; 3,14 — приближение числа π.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_baf68278e510fec9",
+      "statement": "Число, оканчивающееся на 0, всегда делится на 3.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Делимость на 3 определяется суммой цифр, а не последним знаком; например, 10 не делится на 3.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_edaa1bb816adf794",
+      "statement": "Великую теорему Ферма доказал Пифагор.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Теорема сформулирована Пьером Ферма в XVII веке; доказана Эндрю Уайлсом в 1995 году.",
+      "source_refs": [
+        "britannica",
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_1aa230b1a09d8a30",
+      "statement": "Среднее арифметическое чисел 3 и 7 равно 4.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "(3 + 7) / 2 = 5.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_727c80334198ed86",
+      "statement": "Прямая имеет два конца.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Прямая бесконечна в обе стороны и не имеет концов.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_1e9b4946e674512d",
+      "statement": "Диаметр окружности равен её радиусу.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "Диаметр вдвое больше радиуса.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_446858aebead31d6",
+      "statement": "Сумма углов шестиугольника равна 540°.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "(6 − 2) × 180° = 720°.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_b89e51befe808bc8",
+      "statement": "Квадратный корень из 169 равен 11.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "13 × 13 = 169, значит √169 = 13.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_f4edf56b9bfadd85",
+      "statement": "Площадь квадрата со стороной 7 равна 42.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "7 × 7 = 49.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_2fe6a1cc1aa0a179",
+      "statement": "Параллельные прямые на плоскости пересекаются в одной точке.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "easy",
+      "enabled": true,
+      "explanation": "По определению параллельные прямые не пересекаются.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_0519edbc6805f7f0",
+      "statement": "Число 0 является простым числом.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Простые числа по определению натуральные и больше 1; ноль не подходит.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_ab66cb3092057283",
+      "statement": "Гипотеза Гольдбаха была доказана в 2020 году.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "hard",
+      "enabled": true,
+      "explanation": "Гипотеза остаётся недоказанной и по состоянию на 2026 год.",
+      "source_refs": [
+        "mathworld",
+        "britannica"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    },
+    {
+      "id": "tf_8d36da9113af3ce5",
+      "statement": "В выпуклом пятиугольнике можно провести 10 диагоналей.",
+      "answer": "false",
+      "category": "math",
+      "difficulty": "medium",
+      "enabled": true,
+      "explanation": "Число диагоналей n-угольника: n(n − 3)/2; для пятиугольника — 5.",
+      "source_refs": [
+        "mathworld"
+      ],
+      "origin": "editorial",
+      "review_status": "editorial_reviewed"
+    }
+  ]
+}

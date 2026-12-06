@@ -266,6 +266,41 @@ CASHCUP_TEST_ENABLED = os.getenv("CASHCUP_TEST_ENABLED", "0").strip().lower() in
     "1", "true", "yes", "on",
 )
 
+# QUIZ_TIME_V2_ENABLED=0 (по умолчанию) — Quiz Time работает на V1.
+# При включении slash-команды /quiz * маршрутизируются на V2-движок
+# (services/quiz_time/v2) для пакетов с canonical V2-ревизиями;
+# legacy quiz_* данные и V1-сессии не затрагиваются. Включать только
+# на staging (hopeful-purpose): production-имя окружения отклоняет
+# флаг, если явно не задан QUIZ_TIME_V2_ALLOW_PROD=1 (только для
+# контролируемого rollout, НЕ для тестов).
+QUIZ_TIME_V2_ENABLED = os.getenv("QUIZ_TIME_V2_ENABLED", "0").strip().lower() in (
+    "1", "true", "yes", "on",
+)
+QUIZ_TIME_V2_ALLOW_PROD = os.getenv(
+    "QUIZ_TIME_V2_ALLOW_PROD", "0").strip().lower() in (
+    "1", "true", "yes", "on",
+)
+_QUIZ_V2_ENV_NAME = (
+    os.getenv("RAILWAY_ENVIRONMENT_NAME")
+    or os.getenv("APP_ENV") or ""
+).strip().lower()
+
+
+def quiz_time_v2_enabled() -> bool:
+    """Feature-flag routing V1<->V2 (Agent 07 seam).
+
+    True только когда QUIZ_TIME_V2_ENABLED=1 И окружение не является
+    production (RAILWAY_ENVIRONMENT_NAME/APP_ENV содержит 'prod'),
+    либо явно разрешён QUIZ_TIME_V2_ALLOW_PROD=1. Локальные окружения
+    (env не задан) флаг honoured — это staging/test контур.
+    """
+    if not QUIZ_TIME_V2_ENABLED:
+        return False
+    if "prod" in _QUIZ_V2_ENV_NAME and not QUIZ_TIME_V2_ALLOW_PROD:
+        return False
+    return True
+
+
 # Публичные публикации CASH CUP: отдельные каналы для сетки турнира
 # и карточек матчей. 0 (по умолчанию) — публикации выключены, турнир
 # работает как раньше. ID НЕ зашиты в код: каждый контур (staging/

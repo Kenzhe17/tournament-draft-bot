@@ -82,6 +82,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: "shop", labelKey: "nav.shop" },
       { id: "event-content", labelKey: "nav.eventContent" },
+      { id: "quiz-library", labelKey: "nav.quizLibrary", perm: "quiz.library" },
       { id: "games", labelKey: "nav.games", perm: "settings.view" },
     ],
   },

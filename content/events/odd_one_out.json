@@ -1,0 +1,5999 @@
+{
+ "schema_version": 1,
+ "content_version": "1.0.0",
+ "locale": "ru",
+ "game": "odd_one_out",
+ "entries": [
+  {
+   "id": "ooo_0001",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "способ передвижения",
+   "items": [
+    "кошка",
+    "собака",
+    "корова",
+    "орёл"
+   ],
+   "answer_index": 3,
+   "answer": "орёл",
+   "accepted": [
+    "орёл"
+   ],
+   "explanation": "Кошка, собака и корова передвигаются по суше, орёл — по воздуху.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0002",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "принадлежность к рыбам",
+   "items": [
+    "акула",
+    "скат",
+    "сельдь",
+    "пингвин"
+   ],
+   "answer_index": 3,
+   "answer": "пингвин",
+   "accepted": [
+    "пингвин"
+   ],
+   "explanation": "Акула, скат и сельдь — рыбы, пингвин — птица.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0003",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "тип небесного тела",
+   "items": [
+    "Марс",
+    "Венера",
+    "Юпитер",
+    "Луна"
+   ],
+   "answer_index": 3,
+   "answer": "Луна",
+   "accepted": [
+    "Луна"
+   ],
+   "explanation": "Марс, Венера и Юпитер — планеты, Луна — спутник Земли.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0004",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "агрегатное состояние",
+   "items": [
+    "лёд",
+    "вода",
+    "пар",
+    "камень"
+   ],
+   "answer_index": 3,
+   "answer": "камень",
+   "accepted": [
+    "камень"
+   ],
+   "explanation": "Лёд, вода и пар — состояния воды, камень — твёрдое вещество.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0005",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "органы пищеварения",
+   "items": [
+    "желудок",
+    "кишечник",
+    "печень",
+    "лёгкое"
+   ],
+   "answer_index": 3,
+   "answer": "лёгкое",
+   "accepted": [
+    "лёгкое"
+   ],
+   "explanation": "Желудок, кишечник и печень относятся к пищеварению, лёгкое — к дыханию.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0006",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "органы чувств",
+   "items": [
+    "глаз",
+    "ухо",
+    "нос",
+    "рука"
+   ],
+   "answer_index": 3,
+   "answer": "рука",
+   "accepted": [
+    "рука"
+   ],
+   "explanation": "Глаз, ухо и нос — органы чувств, рука — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0007",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "возобновляемость источника энергии",
+   "items": [
+    "солнце",
+    "ветер",
+    "уголь",
+    "река"
+   ],
+   "answer_index": 2,
+   "answer": "уголь",
+   "accepted": [
+    "уголь"
+   ],
+   "explanation": "Уголь — невозобновляемое ископаемое топливо, остальные источники возобновляемы.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0008",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "физическая величина vs сила",
+   "items": [
+    "гравитация",
+    "магнетизм",
+    "трение",
+    "скорость"
+   ],
+   "answer_index": 3,
+   "answer": "скорость",
+   "accepted": [
+    "скорость"
+   ],
+   "explanation": "Гравитация, магнетизм и трение — силы, скорость — не сила.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0009",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "простые механизмы",
+   "items": [
+    "рычаг",
+    "блок",
+    "наклонная плоскость",
+    "батарейка"
+   ],
+   "answer_index": 3,
+   "answer": "батарейка",
+   "accepted": [
+    "батарейка"
+   ],
+   "explanation": "Рычаг, блок и наклонная плоскость — простые механизмы, батарейка — источник тока.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0010",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "позвоночные vs беспозвоночные",
+   "items": [
+    "змея",
+    "лягушка",
+    "рыба",
+    "паук"
+   ],
+   "answer_index": 3,
+   "answer": "паук",
+   "accepted": [
+    "паук"
+   ],
+   "explanation": "Змея, лягушка и рыба — позвоночные, паук — членистоногое без позвоночника.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0011",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "млекопитающие",
+   "items": [
+    "кит",
+    "летучая мышь",
+    "дельфин",
+    "пингвин"
+   ],
+   "answer_index": 3,
+   "answer": "пингвин",
+   "accepted": [
+    "пингвин"
+   ],
+   "explanation": "Кит, летучая мышь и дельфин — млекопитающие, пингвин — птица.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0012",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "птицы",
+   "items": [
+    "ворона",
+    "воробей",
+    "страус",
+    "летучая мышь"
+   ],
+   "answer_index": 3,
+   "answer": "летучая мышь",
+   "accepted": [
+    "летучая мышь"
+   ],
+   "explanation": "Ворона, воробей и страус — птицы, летучая мышь — млекопитающее.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0013",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "хищные животные",
+   "items": [
+    "лев",
+    "тигр",
+    "волк",
+    "олень"
+   ],
+   "answer_index": 3,
+   "answer": "олень",
+   "accepted": [
+    "олень"
+   ],
+   "explanation": "Лев, тигр и волк — хищники, олень — травоядное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0014",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "насекомые",
+   "items": [
+    "пчела",
+    "муравей",
+    "бабочка",
+    "паук"
+   ],
+   "answer_index": 3,
+   "answer": "паук",
+   "accepted": [
+    "паук"
+   ],
+   "explanation": "Пчела, муравей и бабочка — насекомые, паук — паукообразное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0015",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "статус планеты",
+   "items": [
+    "Меркурий",
+    "Венера",
+    "Земля",
+    "Плутон"
+   ],
+   "answer_index": 3,
+   "answer": "Плутон",
+   "accepted": [
+    "Плутон"
+   ],
+   "explanation": "Меркурий, Венера и Земля — планеты, Плутон — карликовая планета.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0016",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "химические элементы",
+   "items": [
+    "кислород",
+    "водород",
+    "азот",
+    "соль"
+   ],
+   "answer_index": 3,
+   "answer": "соль",
+   "accepted": [
+    "соль"
+   ],
+   "explanation": "Кислород, водород и азот — химические элементы, соль — соединение.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0017",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "основные единицы СИ",
+   "items": [
+    "метр",
+    "килограмм",
+    "секунда",
+    "литр"
+   ],
+   "answer_index": 3,
+   "answer": "литр",
+   "accepted": [
+    "литр"
+   ],
+   "explanation": "Метр, килограмм и секунда — основные единицы СИ, литр — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0018",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "чётность",
+   "items": [
+    "4",
+    "6",
+    "8",
+    "9"
+   ],
+   "answer_index": 3,
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "4, 6 и 8 — чётные, 9 — нечётное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0019",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "осадки",
+   "items": [
+    "дождь",
+    "снег",
+    "град",
+    "туман"
+   ],
+   "answer_index": 3,
+   "answer": "туман",
+   "accepted": [
+    "туман"
+   ],
+   "explanation": "Дождь, снег и град — осадки, туман — не осадок.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0020",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "ядовитые грибы",
+   "items": [
+    "мухомор",
+    "бледная поганка",
+    "опёнок",
+    "шампиньон"
+   ],
+   "answer_index": 3,
+   "answer": "шампиньон",
+   "accepted": [
+    "шампиньон"
+   ],
+   "explanation": "Мухомор, бледная поганка и опёнок ядовиты, шампиньон — съедобный.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0021",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "физические явления",
+   "items": [
+    "электричество",
+    "магнетизм",
+    "гравитация",
+    "фотосинтез"
+   ],
+   "answer_index": 3,
+   "answer": "фотосинтез",
+   "accepted": [
+    "фотосинтез"
+   ],
+   "explanation": "Электричество, магнетизм и гравитация — физические явления, фотосинтез — биологический процесс.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0022",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "части атома",
+   "items": [
+    "протон",
+    "нейтрон",
+    "электрон",
+    "молекула"
+   ],
+   "answer_index": 3,
+   "answer": "молекула",
+   "accepted": [
+    "молекула"
+   ],
+   "explanation": "Протон, нейтрон и электрон — частицы атома, молекула — частица вещества.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0023",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "внутренние органы",
+   "items": [
+    "сердце",
+    "лёгкое",
+    "печень",
+    "глаз"
+   ],
+   "answer_index": 3,
+   "answer": "глаз",
+   "accepted": [
+    "глаз"
+   ],
+   "explanation": "Сердце, лёгкое и печень — внутренние органы, глаз — наружный орган чувств.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0024",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "части цветка",
+   "items": [
+    "лепесток",
+    "тычинка",
+    "пестик",
+    "корень"
+   ],
+   "answer_index": 3,
+   "answer": "корень",
+   "accepted": [
+    "корень"
+   ],
+   "explanation": "Лепесток, тычинка и пестик — части цветка, корень — часть растения под землёй.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0025",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "неживое vs живое",
+   "items": [
+    "камень",
+    "ветер",
+    "огонь",
+    "мох"
+   ],
+   "answer_index": 3,
+   "answer": "мох",
+   "accepted": [
+    "мох"
+   ],
+   "explanation": "Камень, ветер и огонь — неживые, мох — живой организм.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0026",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "состояния вещества",
+   "items": [
+    "плазма",
+    "газ",
+    "жидкость",
+    "твёрдое тело",
+    "кристалл"
+   ],
+   "answer_index": 4,
+   "answer": "кристалл",
+   "accepted": [
+    "кристалл"
+   ],
+   "explanation": "Плазма, газ, жидкость и твёрдое тело — агрегатные состояния, кристалл — форма твёрдого тела.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0027",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "типы тканей",
+   "items": [
+    "мышечная",
+    "нервная",
+    "эпителиальная",
+    "костная"
+   ],
+   "answer_index": 3,
+   "answer": "костная",
+   "accepted": [
+    "костная"
+   ],
+   "explanation": "Мышечная, нервная и эпителиальная — типы тканей, костная — разновидность соединительной.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0028",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "простые вещества",
+   "items": [
+    "кислород",
+    "азот",
+    "водород",
+    "вода"
+   ],
+   "answer_index": 3,
+   "answer": "вода",
+   "accepted": [
+    "вода"
+   ],
+   "explanation": "Кислород, азот и водород — простые вещества, вода — сложное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0029",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "планеты земной группы",
+   "items": [
+    "Марс",
+    "Венера",
+    "Меркурий",
+    "Юпитер"
+   ],
+   "answer_index": 3,
+   "answer": "Юпитер",
+   "accepted": [
+    "Юпитер"
+   ],
+   "explanation": "Марс, Венера и Меркурий — планеты земной группы, Юпитер — газовый гигант.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0030",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "органеллы клетки",
+   "items": [
+    "ядро",
+    "митохондрия",
+    "хлоропласт",
+    "клеточная стенка"
+   ],
+   "answer_index": 3,
+   "answer": "клеточная стенка",
+   "accepted": [
+    "клеточная стенка"
+   ],
+   "explanation": "Ядро, митохондрия и хлоропласт — органеллы, клеточная стенка — часть оболочки.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0031",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "явления оптики",
+   "items": [
+    "отражение",
+    "преломление",
+    "дифракция",
+    "испарение"
+   ],
+   "answer_index": 3,
+   "answer": "испарение",
+   "accepted": [
+    "испарение"
+   ],
+   "explanation": "Отражение, преломление и дифракция — оптические явления, испарение — тепловое.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0032",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "группа крови",
+   "items": [
+    "I",
+    "II",
+    "III",
+    "IV",
+    "0"
+   ],
+   "answer_index": 4,
+   "answer": "0",
+   "accepted": [
+    "0",
+    "ноль"
+   ],
+   "explanation": "Группы крови — I, II, III и IV, «0» — старое обозначение группы I.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0033",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "питание растений",
+   "items": [
+    "фотосинтез",
+    "корни",
+    "хлорофилл",
+    "дыхание"
+   ],
+   "answer_index": 3,
+   "answer": "дыхание",
+   "accepted": [
+    "дыхание"
+   ],
+   "explanation": "Фотосинтез, корни и хлорофилл связаны с питанием растений, дыхание — общий процесс.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0034",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "сезонные явления",
+   "items": [
+    "листопад",
+    "цветение",
+    "снегопад",
+    "извержение вулкана"
+   ],
+   "answer_index": 3,
+   "answer": "извержение вулкана",
+   "accepted": [
+    "извержение вулкана"
+   ],
+   "explanation": "Листопад, цветение и снегопад — сезонные явления, извержение — геологическое.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0035",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "уровни организации",
+   "items": [
+    "клетка",
+    "ткань",
+    "орган",
+    "популяция"
+   ],
+   "answer_index": 3,
+   "answer": "популяция",
+   "accepted": [
+    "популяция"
+   ],
+   "explanation": "Клетка, ткань и орган — уровни организма, популяция — надорганизменный уровень.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0036",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "металлы",
+   "items": [
+    "железо",
+    "сталь",
+    "алюминий",
+    "дерево"
+   ],
+   "answer_index": 3,
+   "answer": "дерево",
+   "accepted": [
+    "дерево"
+   ],
+   "explanation": "Железо, сталь и алюминий — металлы, дерево — не металл.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0037",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "природные катастрофы",
+   "items": [
+    "цунами",
+    "землетрясение",
+    "извержение",
+    "метель"
+   ],
+   "answer_index": 3,
+   "answer": "метель",
+   "accepted": [
+    "метель"
+   ],
+   "explanation": "Цунами, землетрясение и извержение — геологические катастрофы, метель — погодное явление.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0038",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "домашние животные",
+   "items": [
+    "корова",
+    "свинья",
+    "овца",
+    "кенгуру"
+   ],
+   "answer_index": 3,
+   "answer": "кенгуру",
+   "accepted": [
+    "кенгуру"
+   ],
+   "explanation": "Корова, свинья и овца — обычные домашние животные, кенгуру — дикий сумчатый.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0039",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "газы в воздухе",
+   "items": [
+    "азот",
+    "кислород",
+    "углекислый газ",
+    "водород"
+   ],
+   "answer_index": 3,
+   "answer": "водород",
+   "accepted": [
+    "водород"
+   ],
+   "explanation": "Азот, кислород и углекислый газ — основные газы воздуха, водорода в воздухе почти нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0040",
+   "category": "science",
+   "difficulty": "hard",
+   "criterion": "классификация элементов",
+   "items": [
+    "натрий",
+    "калий",
+    "хлор",
+    "вода"
+   ],
+   "answer_index": 3,
+   "answer": "вода",
+   "accepted": [
+    "вода"
+   ],
+   "explanation": "Натрий, калий и хлор — химические элементы, вода — соединение.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0041",
+   "category": "science",
+   "difficulty": "hard",
+   "criterion": "число хромосом",
+   "items": [
+    "человек — 46",
+    "шимпанзе — 48",
+    "собака — 78",
+    "картофель — 24"
+   ],
+   "answer_index": 3,
+   "answer": "картофель — 24",
+   "accepted": [
+    "картофель — 24"
+   ],
+   "explanation": "У человека 46 хромосом, у шимпанзе 48, у собаки 78; у картофеля 48, а не 24.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0042",
+   "category": "science",
+   "difficulty": "hard",
+   "criterion": "температура кипения",
+   "items": [
+    "вода — 100 °C",
+    "этиловый спирт — 78 °C",
+    "азот — −196 °C",
+    "ртуть — 1000 °C"
+   ],
+   "answer_index": 3,
+   "answer": "ртуть — 1000 °C",
+   "accepted": [
+    "ртуть — 1000 °C"
+   ],
+   "explanation": "Вода кипит при 100 °C, спирт при 78 °C, азот при −196 °C; ртуть кипит при 357 °C, а не при 1000 °C.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0043",
+   "category": "science",
+   "difficulty": "hard",
+   "criterion": "органеллы и функции",
+   "items": [
+    "рибосома — синтез белка",
+    "лизосома — переваривание",
+    "хлоропласт — фотосинтез",
+    "ядро — выработка энергии"
+   ],
+   "answer_index": 3,
+   "answer": "ядро — выработка энергии",
+   "accepted": [
+    "ядро — выработка энергии"
+   ],
+   "explanation": "Рибосома, лизосома и хлоропласт соотнесены верно; ядро хранит наследственную информацию, энергию вырабатывают митохондрии.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0044",
+   "category": "science",
+   "difficulty": "hard",
+   "criterion": "физические константы",
+   "items": [
+    "скорость света — 300 000 км/с",
+    "ускорение свободного падения — 9,8 м/с²",
+    "абсолютный нуль — −273 °C",
+    "число Авогадро — 6·10⁵"
+   ],
+   "answer_index": 3,
+   "answer": "число Авогадро — 6·10⁵",
+   "accepted": [
+    "число Авогадро — 6·10⁵"
+   ],
+   "explanation": "Скорость света ≈300 000 км/с, g ≈9,8 м/с², абсолютный нуль = −273 °C; число Авогадро ≈6·10²³, а не 6·10⁵.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0045",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "часть речи",
+   "items": [
+    "бежать",
+    "прыгать",
+    "летать",
+    "стол"
+   ],
+   "answer_index": 3,
+   "answer": "стол",
+   "accepted": [
+    "стол"
+   ],
+   "explanation": "Бежать, прыгать и летать — глаголы, стол — существительное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0046",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "часть речи",
+   "items": [
+    "красивый",
+    "быстрый",
+    "умный",
+    "громко"
+   ],
+   "answer_index": 3,
+   "answer": "громко",
+   "accepted": [
+    "громко"
+   ],
+   "explanation": "Красивый, быстрый и умный — прилагательные, громко — наречие.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0047",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "часть речи",
+   "items": [
+    "быстро",
+    "громко",
+    "тихо",
+    "дом"
+   ],
+   "answer_index": 3,
+   "answer": "дом",
+   "accepted": [
+    "дом"
+   ],
+   "explanation": "Быстро, громко и тихо — наречия, дом — существительное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0048",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "часть речи",
+   "items": [
+    "идти",
+    "читать",
+    "спать",
+    "синий"
+   ],
+   "answer_index": 3,
+   "answer": "синий",
+   "accepted": [
+    "синий"
+   ],
+   "explanation": "Идти, читать и спать — глаголы, синий — прилагательное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0049",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "часть речи",
+   "items": [
+    "кот",
+    "собака",
+    "птица",
+    "бежать"
+   ],
+   "answer_index": 3,
+   "answer": "бежать",
+   "accepted": [
+    "бежать"
+   ],
+   "explanation": "Кот, собака и птица — существительные, бежать — глагол.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0050",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "еда vs прочее",
+   "items": [
+    "молоко",
+    "кефир",
+    "ряженка",
+    "хлеб"
+   ],
+   "answer_index": 3,
+   "answer": "хлеб",
+   "accepted": [
+    "хлеб"
+   ],
+   "explanation": "Молоко, кефир и ряженка — молочные продукты, хлеб — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0051",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "деревья vs цветы",
+   "items": [
+    "берёза",
+    "дуб",
+    "сосна",
+    "ромашка"
+   ],
+   "answer_index": 3,
+   "answer": "ромашка",
+   "accepted": [
+    "ромашка"
+   ],
+   "explanation": "Берёза, дуб и сосна — деревья, ромашка — цветок.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0052",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "одежда",
+   "items": [
+    "пальто",
+    "шапка",
+    "варежки",
+    "молоток"
+   ],
+   "answer_index": 3,
+   "answer": "молоток",
+   "accepted": [
+    "молоток"
+   ],
+   "explanation": "Пальто, шапка и варежки — одежда, молоток — инструмент.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0053",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "профессия vs предмет",
+   "items": [
+    "врач",
+    "учитель",
+    "повар",
+    "яблоко"
+   ],
+   "answer_index": 3,
+   "answer": "яблоко",
+   "accepted": [
+    "яблоко"
+   ],
+   "explanation": "Врач, учитель и повар — профессии, яблоко — фрукт.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0054",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "однокоренные слова",
+   "items": [
+    "лес",
+    "лесник",
+    "лесной",
+    "больница"
+   ],
+   "answer_index": 3,
+   "answer": "больница",
+   "accepted": [
+    "больница"
+   ],
+   "explanation": "Лес, лесник и лесной — однокоренные, больница — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0055",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "антонимы",
+   "items": [
+    "большой",
+    "огромный",
+    "гигантский",
+    "крошечный"
+   ],
+   "answer_index": 3,
+   "answer": "крошечный",
+   "accepted": [
+    "крошечный"
+   ],
+   "explanation": "Большой, огромный и гигантский — синонимичный ряд, крошечный — антоним.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0056",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "антонимы",
+   "items": [
+    "весёлый",
+    "радостный",
+    "счастливый",
+    "грустный"
+   ],
+   "answer_index": 3,
+   "answer": "грустный",
+   "accepted": [
+    "грустный"
+   ],
+   "explanation": "Весёлый, радостный и счастливый близки по смыслу, грустный — противоположность.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0057",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "род существительных",
+   "items": [
+    "дом",
+    "стол",
+    "стул",
+    "лампа"
+   ],
+   "answer_index": 3,
+   "answer": "лампа",
+   "accepted": [
+    "лампа"
+   ],
+   "explanation": "Дом, стол и стул — мужского рода, лампа — женского.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0058",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "заимствованные слова",
+   "items": [
+    "кофе",
+    "пальто",
+    "такси",
+    "стол"
+   ],
+   "answer_index": 3,
+   "answer": "стол",
+   "accepted": [
+    "стол"
+   ],
+   "explanation": "Кофе, пальто и такси — заимствования, стол — исконно русское слово.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0059",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "части слова",
+   "items": [
+    "корень",
+    "приставка",
+    "суффикс",
+    "предложение"
+   ],
+   "answer_index": 3,
+   "answer": "предложение",
+   "accepted": [
+    "предложение"
+   ],
+   "explanation": "Корень, приставка и суффикс — морфемы, предложение — синтаксическая единица.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0060",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "часть речи",
+   "items": [
+    "красный",
+    "синий",
+    "зелёный",
+    "быстро"
+   ],
+   "answer_index": 3,
+   "answer": "быстро",
+   "accepted": [
+    "быстро"
+   ],
+   "explanation": "Красный, синий и зелёный — прилагательные, быстро — наречие.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0061",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "род существительных",
+   "items": [
+    "окно",
+    "поле",
+    "здание",
+    "тетрадь"
+   ],
+   "answer_index": 3,
+   "answer": "тетрадь",
+   "accepted": [
+    "тетрадь"
+   ],
+   "explanation": "Окно, поле и здание — среднего рода, тетрадь — женского.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0062",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "антонимы",
+   "items": [
+    "горячий",
+    "тёплый",
+    "жаркий",
+    "холодный"
+   ],
+   "answer_index": 3,
+   "answer": "холодный",
+   "accepted": [
+    "холодный"
+   ],
+   "explanation": "Горячий, тёплый и жаркий — синонимичный ряд, холодный — антоним.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0063",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "части речи",
+   "items": [
+    "красивый",
+    "красота",
+    "красиво",
+    "украшать"
+   ],
+   "answer_index": 3,
+   "answer": "украшать",
+   "accepted": [
+    "украшать"
+   ],
+   "explanation": "Красивый, красота и красиво — один корень «красив-», украшать — другой корень.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0064",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "сложные слова",
+   "items": [
+    "теплоход",
+    "паровоз",
+    "самолёт",
+    "дождь"
+   ],
+   "answer_index": 3,
+   "answer": "дождь",
+   "accepted": [
+    "дождь"
+   ],
+   "explanation": "Теплоход, паровоз и самолёт — сложные существительные-транспорт, дождь — простое слово.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0065",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "падежные формы",
+   "items": [
+    "книга",
+    "книги",
+    "книге",
+    "карандаш"
+   ],
+   "answer_index": 3,
+   "answer": "карандаш",
+   "accepted": [
+    "карандаш"
+   ],
+   "explanation": "Книга, книги и книге — формы одного слова, карандаш — другое слово.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0066",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "антонимы",
+   "items": [
+    "свет",
+    "тень",
+    "день",
+    "луна"
+   ],
+   "answer_index": 1,
+   "answer": "тень",
+   "accepted": [
+    "тень"
+   ],
+   "explanation": "Свет и тень — антонимы; день и луна — не образуют такой пары с остальными.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0067",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "части речи",
+   "items": [
+    "идти",
+    "бежать",
+    "прыгать",
+    "весело"
+   ],
+   "answer_index": 3,
+   "answer": "весело",
+   "accepted": [
+    "весело"
+   ],
+   "explanation": "Идти, бежать и прыгать — глаголы, весело — наречие.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0068",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "синонимы",
+   "items": [
+    "врач",
+    "доктор",
+    "лекарь",
+    "медсестра"
+   ],
+   "answer_index": 3,
+   "answer": "медсестра",
+   "accepted": [
+    "медсестра"
+   ],
+   "explanation": "Врач, доктор и лекарь — синонимы, медсестра — другая профессия.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0069",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "число",
+   "items": [
+    "стол",
+    "столы",
+    "стулья",
+    "столом"
+   ],
+   "answer_index": 2,
+   "answer": "стулья",
+   "accepted": [
+    "стулья"
+   ],
+   "explanation": "Стол, столы и столом — формы слова «стол», стулья — другое слово (хотя родственно по значению — нет).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0070",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "часть речи",
+   "items": [
+    "быстро",
+    "громко",
+    "тихо",
+    "красный"
+   ],
+   "answer_index": 3,
+   "answer": "красный",
+   "accepted": [
+    "красный"
+   ],
+   "explanation": "Быстро, громко и тихо — наречия, красный — прилагательное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0071",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "морфемика",
+   "items": [
+    "пере-читать",
+    "за-писать",
+    "о-ткрыть",
+    "книга"
+   ],
+   "answer_index": 3,
+   "answer": "книга",
+   "accepted": [
+    "книга"
+   ],
+   "explanation": "Пере-, за- и о- — приставки, книга — корень без приставки.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0072",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "антонимы",
+   "items": [
+    "аренда",
+    "покупка",
+    "продажа",
+    "арендатор"
+   ],
+   "answer_index": 3,
+   "answer": "арендатор",
+   "accepted": [
+    "арендатор"
+   ],
+   "explanation": "Аренда и продажа — виды сделки, покупка — действие покупателя, арендатор — участник сделки.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0073",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "раздел языкознания",
+   "items": [
+    "синтаксис",
+    "морфология",
+    "лексика",
+    "морфема"
+   ],
+   "answer_index": 3,
+   "answer": "морфема",
+   "accepted": [
+    "морфема"
+   ],
+   "explanation": "Синтаксис, морфология и лексика — разделы языкознания, морфема — минимальная единица слова, а не раздел.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0074",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "род существительных",
+   "items": [
+    "путь",
+    "день",
+    "тюль",
+    "кофе"
+   ],
+   "answer_index": 3,
+   "answer": "кофе",
+   "accepted": [
+    "кофе"
+   ],
+   "explanation": "Путь, день и тюль — мужского рода с мягким знаком/исключением, кофе — средний род (допустимо мужской).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0075",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "заимствования",
+   "items": [
+    "алфавит",
+    "библиотека",
+    "вокзал",
+    "самовар"
+   ],
+   "answer_index": 3,
+   "answer": "самовар",
+   "accepted": [
+    "самовар"
+   ],
+   "explanation": "Алфавит, библиотека и вокзал — заимствованные слова, самовар — исконно русское.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0076",
+   "category": "language",
+   "difficulty": "hard",
+   "criterion": "антонимы",
+   "items": [
+    "подъём",
+    "спуск",
+    "восхождение",
+    "спускаться"
+   ],
+   "answer_index": 2,
+   "answer": "восхождение",
+   "accepted": [
+    "восхождение"
+   ],
+   "explanation": "Подъём и спуск — антонимичная пара существительных; восхождение и спускаться — не пара (разные части речи).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0077",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "последовательность чисел",
+   "items": [
+    "2",
+    "4",
+    "6",
+    "7"
+   ],
+   "answer_index": 3,
+   "answer": "7",
+   "accepted": [
+    "7"
+   ],
+   "explanation": "2, 4, 6 — чётные числа подряд, 7 — нечётное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0078",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "последовательность чисел",
+   "items": [
+    "3",
+    "6",
+    "12",
+    "24",
+    "25"
+   ],
+   "answer_index": 4,
+   "answer": "25",
+   "accepted": [
+    "25"
+   ],
+   "explanation": "Каждое следующее число удваивается: 3→6→12→24, дальше должно быть 48, а не 25.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0079",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "последовательность чисел",
+   "items": [
+    "5",
+    "10",
+    "20",
+    "40",
+    "41"
+   ],
+   "answer_index": 4,
+   "answer": "41",
+   "accepted": [
+    "41"
+   ],
+   "explanation": "Каждое число удваивается: 5→10→20→40, следующее — 80, а не 41.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0080",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "арифметика",
+   "items": [
+    "2 + 2 = 4",
+    "3 + 3 = 6",
+    "5 + 5 = 10",
+    "4 + 4 = 9"
+   ],
+   "answer_index": 3,
+   "answer": "4 + 4 = 9",
+   "accepted": [
+    "4 + 4 = 9"
+   ],
+   "explanation": "2+2=4, 3+3=6, 5+5=10 верны, 4+4=8, а не 9.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0081",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "арифметика",
+   "items": [
+    "15 − 7 = 8",
+    "12 − 5 = 7",
+    "20 − 9 = 11",
+    "18 − 6 = 13"
+   ],
+   "answer_index": 3,
+   "answer": "18 − 6 = 13",
+   "accepted": [
+    "18 − 6 = 13"
+   ],
+   "explanation": "15−7=8, 12−5=7 и 20−9=11 верны, 18−6=12, а не 13.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0082",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "последовательность чисел",
+   "items": [
+    "100",
+    "90",
+    "80",
+    "65"
+   ],
+   "answer_index": 3,
+   "answer": "65",
+   "accepted": [
+    "65"
+   ],
+   "explanation": "100→90→80 убывают на 10, следующее должно быть 70, а не 65.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0083",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "фигуры",
+   "items": [
+    "круг",
+    "квадрат",
+    "треугольник",
+    "куб"
+   ],
+   "answer_index": 3,
+   "answer": "куб",
+   "accepted": [
+    "куб"
+   ],
+   "explanation": "Круг, квадрат и треугольник — плоские фигуры, куб — объёмная.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0084",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "фигуры",
+   "items": [
+    "квадрат",
+    "прямоугольник",
+    "треугольник",
+    "круг"
+   ],
+   "answer_index": 3,
+   "answer": "круг",
+   "accepted": [
+    "круг"
+   ],
+   "explanation": "У квадрата, прямоугольника и треугольника есть углы, у круга — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0085",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "римские цифры",
+   "items": [
+    "X",
+    "V",
+    "L",
+    "Z"
+   ],
+   "answer_index": 3,
+   "answer": "Z",
+   "accepted": [
+    "Z"
+   ],
+   "explanation": "X=10, V=5, L=50 — римские цифры, Z — не римская цифра.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0086",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "чётность",
+   "items": [
+    "1",
+    "3",
+    "5",
+    "8"
+   ],
+   "answer_index": 3,
+   "answer": "8",
+   "accepted": [
+    "8"
+   ],
+   "explanation": "1, 3 и 5 — нечётные, 8 — чётное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0087",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "чётность",
+   "items": [
+    "2",
+    "4",
+    "6",
+    "9"
+   ],
+   "answer_index": 3,
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "2, 4 и 6 — чётные, 9 — нечётное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0088",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "простые числа",
+   "items": [
+    "2",
+    "3",
+    "5",
+    "9"
+   ],
+   "answer_index": 3,
+   "answer": "9",
+   "accepted": [
+    "9"
+   ],
+   "explanation": "2, 3 и 5 — простые, 9 = 3×3 — составное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0089",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "простые числа",
+   "items": [
+    "7",
+    "11",
+    "13",
+    "15"
+   ],
+   "answer_index": 3,
+   "answer": "15",
+   "accepted": [
+    "15"
+   ],
+   "explanation": "7, 11 и 13 — простые, 15 = 3×5 — составное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0090",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "двоичная запись",
+   "items": [
+    "101",
+    "110",
+    "111",
+    "112"
+   ],
+   "answer_index": 3,
+   "answer": "112",
+   "accepted": [
+    "112"
+   ],
+   "explanation": "101, 110 и 111 — двоичные числа, 112 содержит цифру 2 — не двоичное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0091",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "дроби",
+   "items": [
+    "1/2",
+    "1/3",
+    "1/4",
+    "2/3"
+   ],
+   "answer_index": 3,
+   "answer": "2/3",
+   "accepted": [
+    "2/3"
+   ],
+   "explanation": "1/2, 1/3 и 1/4 — единичные дроби, 2/3 — нет.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0092",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "цвета vs фигуры",
+   "items": [
+    "красный",
+    "синий",
+    "зелёный",
+    "круг"
+   ],
+   "answer_index": 3,
+   "answer": "круг",
+   "accepted": [
+    "круг"
+   ],
+   "explanation": "Красный, синий и зелёный — цвета, круг — фигура.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0093",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "части суток",
+   "items": [
+    "утро",
+    "день",
+    "вечер",
+    "понедельник"
+   ],
+   "answer_index": 3,
+   "answer": "понедельник",
+   "accepted": [
+    "понедельник"
+   ],
+   "explanation": "Утро, день и вечер — части суток, понедельник — день недели.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0094",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "времена года",
+   "items": [
+    "зима",
+    "весна",
+    "осень",
+    "январь"
+   ],
+   "answer_index": 3,
+   "answer": "январь",
+   "accepted": [
+    "январь"
+   ],
+   "explanation": "Зима, весна и осень — времена года, январь — месяц.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0095",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "арифметика",
+   "items": [
+    "9 × 9 = 81",
+    "8 × 7 = 56",
+    "6 × 6 = 36",
+    "7 × 8 = 54"
+   ],
+   "answer_index": 3,
+   "answer": "7 × 8 = 54",
+   "accepted": [
+    "7 × 8 = 54"
+   ],
+   "explanation": "9×9=81, 8×7=56 и 6×6=36 верны, 7×8=56, а не 54.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0096",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "арифметика",
+   "items": [
+    "144 / 12 = 12",
+    "100 / 4 = 25",
+    "81 / 9 = 9",
+    "64 / 8 = 9"
+   ],
+   "answer_index": 3,
+   "answer": "64 / 8 = 9",
+   "accepted": [
+    "64 / 8 = 9"
+   ],
+   "explanation": "144/12=12, 100/4=25 и 81/9=9 верны, 64/8=8, а не 9.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0097",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "последовательность",
+   "items": [
+    "2",
+    "4",
+    "8",
+    "16",
+    "15"
+   ],
+   "answer_index": 4,
+   "answer": "15",
+   "accepted": [
+    "15"
+   ],
+   "explanation": "Каждое число удваивается: после 16 должно быть 32, а не 15.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0098",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "последовательность",
+   "items": [
+    "1",
+    "4",
+    "9",
+    "16",
+    "20"
+   ],
+   "answer_index": 4,
+   "answer": "20",
+   "accepted": [
+    "20"
+   ],
+   "explanation": "Это квадраты: 1, 4, 9, 16, 25 — вместо 20 должно быть 25.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0099",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "последовательность",
+   "items": [
+    "10",
+    "20",
+    "40",
+    "80",
+    "130"
+   ],
+   "answer_index": 4,
+   "answer": "130",
+   "accepted": [
+    "130"
+   ],
+   "explanation": "Каждое число удваивается: после 80 должно быть 160, а не 130.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0100",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "последовательность",
+   "items": [
+    "2",
+    "3",
+    "5",
+    "8",
+    "11"
+   ],
+   "answer_index": 4,
+   "answer": "11",
+   "accepted": [
+    "11"
+   ],
+   "explanation": "Числа Фибоначчи: каждое — сумма двух предыдущих, после 8 должно быть 13, а не 11.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0101",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "арифметика",
+   "items": [
+    "50% — это половина",
+    "25% — это четверть",
+    "75% — это три четверти",
+    "20% — это половина"
+   ],
+   "answer_index": 3,
+   "answer": "20% — это половина",
+   "accepted": [
+    "20% — это половина"
+   ],
+   "explanation": "50%, 25% и 75% описаны верно, 20% — это одна пятая, а не половина.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0102",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "перевод единиц",
+   "items": [
+    "1 км = 1000 м",
+    "1 м = 100 см",
+    "1 кг = 1000 г",
+    "1 л = 100 мл"
+   ],
+   "answer_index": 3,
+   "answer": "1 л = 100 мл",
+   "accepted": [
+    "1 л = 100 мл"
+   ],
+   "explanation": "1 км = 1000 м, 1 м = 100 см и 1 кг = 1000 г верны, 1 л = 1000 мл.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0103",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "квадраты",
+   "items": [
+    "4",
+    "16",
+    "36",
+    "50"
+   ],
+   "answer_index": 3,
+   "answer": "50",
+   "accepted": [
+    "50"
+   ],
+   "explanation": "4=2², 16=4², 36=6² — квадраты чётных чисел, 50 — не квадрат.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0104",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "делимость",
+   "items": [
+    "12",
+    "18",
+    "21",
+    "25"
+   ],
+   "answer_index": 3,
+   "answer": "25",
+   "accepted": [
+    "25"
+   ],
+   "explanation": "12, 18 и 21 делятся на 3, 25 — не делится.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0105",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "логические утверждения",
+   "items": [
+    "Все квадраты — прямоугольники",
+    "Все прямоугольники — четырёхугольники",
+    "Все четырёхугольники — квадраты",
+    "Все ромбы — четырёхугольники"
+   ],
+   "answer_index": 2,
+   "answer": "Все четырёхугольники — квадраты",
+   "accepted": [
+    "Все четырёхугольники — квадраты"
+   ],
+   "explanation": "Первые два и четвёртое утверждения верны; не все четырёхугольники — квадраты.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0106",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "логические утверждения",
+   "items": [
+    "Все кошки — животные",
+    "Все тигры — кошки",
+    "Все тигры — животные",
+    "Все собаки — кошки"
+   ],
+   "answer_index": 3,
+   "answer": "Все собаки — кошки",
+   "accepted": [
+    "Все собаки — кошки"
+   ],
+   "explanation": "Все кошки — животные, все тигры — кошки и животные — верно; собаки не кошки.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0107",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "игральная кость",
+   "items": [
+    "1 противоположна 6",
+    "2 противоположна 5",
+    "3 противоположна 4",
+    "4 противоположна 5"
+   ],
+   "answer_index": 3,
+   "answer": "4 противоположна 5",
+   "accepted": [
+    "4 противоположна 5"
+   ],
+   "explanation": "На стандартной кости противоположны 1–6, 2–5 и 3–4; 4 и 5 не противоположны.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0108",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "римские цифры",
+   "items": [
+    "II = 2",
+    "IV = 4",
+    "IX = 9",
+    "IL = 49"
+   ],
+   "answer_index": 3,
+   "answer": "IL = 49",
+   "accepted": [
+    "IL = 49"
+   ],
+   "explanation": "II=2, IV=4, IX=9 верны; IL не является корректной римской записью (49 = XLIX).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0109",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "степени двойки",
+   "items": [
+    "2¹ = 2",
+    "2² = 4",
+    "2³ = 8",
+    "2⁴ = 15"
+   ],
+   "answer_index": 3,
+   "answer": "2⁴ = 15",
+   "accepted": [
+    "2⁴ = 15"
+   ],
+   "explanation": "2¹=2, 2²=4, 2³=8 верны, 2⁴=16, а не 15.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0110",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "делители",
+   "items": [
+    "6 делится на 2",
+    "9 делится на 3",
+    "12 делится на 4",
+    "15 делится на 6"
+   ],
+   "answer_index": 3,
+   "answer": "15 делится на 6",
+   "accepted": [
+    "15 делится на 6"
+   ],
+   "explanation": "6/2, 9/3 и 12/4 — целые, 15/6 = 2,5 — не целое.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0111",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "последовательность",
+   "items": [
+    "2",
+    "4",
+    "8",
+    "16",
+    "31"
+   ],
+   "answer_index": 4,
+   "answer": "31",
+   "accepted": [
+    "31"
+   ],
+   "explanation": "Каждое число удваивается: после 16 должно быть 32, а не 31.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0112",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "последовательность",
+   "items": [
+    "3",
+    "5",
+    "7",
+    "11",
+    "14"
+   ],
+   "answer_index": 4,
+   "answer": "14",
+   "accepted": [
+    "14"
+   ],
+   "explanation": "Это простые числа: после 11 должно быть 13, а не 14.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0113",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "последовательность",
+   "items": [
+    "3",
+    "6",
+    "10",
+    "15",
+    "20"
+   ],
+   "answer_index": 4,
+   "answer": "20",
+   "accepted": [
+    "20"
+   ],
+   "explanation": "Треугольные числа: 3, 6, 10, 15, 21 — вместо 20 должно быть 21.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0114",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "логика",
+   "items": [
+    "Если идёт дождь, улица мокрая",
+    "Если улица мокрая, идёт дождь",
+    "Все студенты сдают экзамен",
+    "Некоторые студенты не сдают экзамен"
+   ],
+   "answer_index": 1,
+   "answer": "Если улица мокрая, идёт дождь",
+   "accepted": [
+    "Если улица мокрая, идёт дождь"
+   ],
+   "explanation": "«Если улица мокрая, идёт дождь» — необратимая импликация (мокрой улица может быть от поливалки).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0115",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "логика",
+   "items": [
+    "Все А являются Б",
+    "Некоторые Б являются А",
+    "Ни один А не является Б",
+    "Все Б являются А"
+   ],
+   "answer_index": 2,
+   "answer": "Ни один А не является Б",
+   "accepted": [
+    "Ни один А не является Б"
+   ],
+   "explanation": "«Ни один А не является Б» противоречит «Все А являются Б» — лишнее утверждение.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0116",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "комбинаторика",
+   "items": [
+    "2³ = 8",
+    "3² = 9",
+    "4² = 16",
+    "5² = 20"
+   ],
+   "answer_index": 3,
+   "answer": "5² = 20",
+   "accepted": [
+    "5² = 20"
+   ],
+   "explanation": "2³=8, 3²=9 и 4²=16 верны, 5²=25, а не 20.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0117",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "числа",
+   "items": [
+    "13 — простое",
+    "15 — простое",
+    "17 — простое",
+    "19 — простое"
+   ],
+   "answer_index": 1,
+   "answer": "15 — простое",
+   "accepted": [
+    "15 — простое"
+   ],
+   "explanation": "13, 17 и 19 — простые, 15 = 3×5 — составное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0118",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "простые числа",
+   "items": [
+    "91 — составное",
+    "97 — простое",
+    "101 — простое",
+    "89 — простое"
+   ],
+   "answer_index": 0,
+   "answer": "91 — составное",
+   "accepted": [
+    "91 — составное"
+   ],
+   "explanation": "97, 101 и 89 — простые, а 91 = 7×13 — составное.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0119",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "последовательность",
+   "items": [
+    "34",
+    "55",
+    "89",
+    "144",
+    "200"
+   ],
+   "answer_index": 4,
+   "answer": "200",
+   "accepted": [
+    "200"
+   ],
+   "explanation": "Числа Фибоначчи: после 144 должно быть 233, а не 200.",
+   "numbered": false,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0120",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "логика",
+   "items": [
+    "Все квадраты — прямоугольники",
+    "Все прямоугольники — параллелограммы",
+    "Все параллелограммы — четырёхугольники",
+    "Все четырёхугольники — прямоугольники"
+   ],
+   "answer_index": 3,
+   "answer": "Все четырёхугольники — прямоугольники",
+   "accepted": [
+    "Все четырёхугольники — прямоугольники"
+   ],
+   "explanation": "Первые три верны; не все четырёхугольники — прямоугольники.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0121",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "делимость",
+   "items": [
+    "100 делится на 4",
+    "1000 делится на 8",
+    "100 делится на 6",
+    "10 000 делится на 16"
+   ],
+   "answer_index": 2,
+   "answer": "100 делится на 6",
+   "accepted": [
+    "100 делится на 6"
+   ],
+   "explanation": "100/4=25, 1000/8=125 и 10000/16=625 верны, 100/6 не целое.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0122",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "тип объекта",
+   "items": [
+    "Азия",
+    "Африка",
+    "Европа",
+    "Сахара"
+   ],
+   "answer_index": 3,
+   "answer": "Сахара",
+   "accepted": [
+    "Сахара"
+   ],
+   "explanation": "Азия, Африка и Европа — континенты, Сахара — пустыня.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0123",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "тип водоёма",
+   "items": [
+    "Тихий",
+    "Атлантический",
+    "Индийский",
+    "Средиземное"
+   ],
+   "answer_index": 3,
+   "answer": "Средиземное",
+   "accepted": [
+    "Средиземное"
+   ],
+   "explanation": "Тихий, Атлантический и Индийский — океаны, Средиземное — море.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0124",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "страна по континенту",
+   "items": [
+    "Франция",
+    "Германия",
+    "Италия",
+    "Бразилия"
+   ],
+   "answer_index": 3,
+   "answer": "Бразилия",
+   "accepted": [
+    "Бразилия"
+   ],
+   "explanation": "Франция, Германия и Италия — в Европе, Бразилия — в Южной Америке.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0125",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "тип водоёма",
+   "items": [
+    "Нил",
+    "Амазонка",
+    "Дунай",
+    "Байкал"
+   ],
+   "answer_index": 3,
+   "answer": "Байкал",
+   "accepted": [
+    "Байкал"
+   ],
+   "explanation": "Нил, Амазонка и Дунай — реки, Байкал — озеро.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0126",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "вершина vs система",
+   "items": [
+    "Эльбрус",
+    "Монблан",
+    "Фудзи",
+    "Гималаи"
+   ],
+   "answer_index": 3,
+   "answer": "Гималаи",
+   "accepted": [
+    "Гималаи"
+   ],
+   "explanation": "Эльбрус, Монблан и Фудзи — отдельные вершины, Гималаи — горная система.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0127",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "столица и страна",
+   "items": [
+    "Париж — Франция",
+    "Берлин — Германия",
+    "Рим — Италия",
+    "Мадрид — Португалия"
+   ],
+   "answer_index": 3,
+   "answer": "Мадрид — Португалия",
+   "accepted": [
+    "Мадрид — Португалия"
+   ],
+   "explanation": "Париж — Франция, Берлин — Германия, Рим — Италия верно; Мадрид — столица Испании, а не Португалии.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0128",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "валюта и страна",
+   "items": [
+    "иена — Япония",
+    "вон — Корея",
+    "франк — Швейцария",
+    "рубль — Казахстан"
+   ],
+   "answer_index": 3,
+   "answer": "рубль — Казахстан",
+   "accepted": [
+    "рубль — Казахстан"
+   ],
+   "explanation": "Иена — Япония, вон — Корея, франк — Швейцария верно; валюта Казахстана — тенге.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0129",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "ландшафт",
+   "items": [
+    "Сахара",
+    "Гоби",
+    "Калахари",
+    "Амазония"
+   ],
+   "answer_index": 3,
+   "answer": "Амазония",
+   "accepted": [
+    "Амазония"
+   ],
+   "explanation": "Сахара, Гоби и Калахари — пустыни, Амазония — влажный лес.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0130",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "континент",
+   "items": [
+    "Австралия",
+    "Гренландия",
+    "Исландия",
+    "Великобритания"
+   ],
+   "answer_index": 0,
+   "answer": "Австралия",
+   "accepted": [
+    "Австралия"
+   ],
+   "explanation": "Австралия — континент, остальные — острова.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0131",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "тип водоёма",
+   "items": [
+    "Байкал",
+    "Ладожское",
+    "Виктория",
+    "Волга"
+   ],
+   "answer_index": 3,
+   "answer": "Волга",
+   "accepted": [
+    "Волга"
+   ],
+   "explanation": "Байкал, Ладожское и Виктория — озёра, Волга — река.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0132",
+   "category": "geography",
+   "difficulty": "easy",
+   "criterion": "тип водоёма",
+   "items": [
+    "Северный Ледовитый",
+    "Тихий",
+    "Атлантический",
+    "Карибское"
+   ],
+   "answer_index": 3,
+   "answer": "Карибское",
+   "accepted": [
+    "Карибское"
+   ],
+   "explanation": "Северный Ледовитый, Тихий и Атлантический — океаны, Карибское — море.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0133",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "страна по континенту",
+   "items": [
+    "Италия",
+    "Испания",
+    "Греция",
+    "Марокко"
+   ],
+   "answer_index": 3,
+   "answer": "Марокко",
+   "accepted": [
+    "Марокко"
+   ],
+   "explanation": "Италия, Испания и Греция — в Европе, Марокко — в Африке.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0134",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "страна по континенту",
+   "items": [
+    "Казахстан",
+    "Монголия",
+    "Кыргызстан",
+    "Польша"
+   ],
+   "answer_index": 3,
+   "answer": "Польша",
+   "accepted": [
+    "Польша"
+   ],
+   "explanation": "Казахстан, Монголия и Кыргызстан — в Азии, Польша — в Европе.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0135",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "страна по континенту",
+   "items": [
+    "Перу",
+    "Чили",
+    "Аргентина",
+    "Египет"
+   ],
+   "answer_index": 3,
+   "answer": "Египет",
+   "accepted": [
+    "Египет"
+   ],
+   "explanation": "Перу, Чили и Аргентина — в Южной Америке, Египет — в Африке.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0136",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "граничит с Россией",
+   "items": [
+    "Казахстан",
+    "Монголия",
+    "Китай",
+    "Германия"
+   ],
+   "answer_index": 3,
+   "answer": "Германия",
+   "accepted": [
+    "Германия"
+   ],
+   "explanation": "Казахстан, Монголия и Китай граничат с Россией, Германия — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0137",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "полушарие",
+   "items": [
+    "Бразилия",
+    "Австралия",
+    "Индия",
+    "Франция"
+   ],
+   "answer_index": 3,
+   "answer": "Франция",
+   "accepted": [
+    "Франция"
+   ],
+   "explanation": "Бразилия, Австралия и Индия — в южном полушарии, Франция — в северном.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0138",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "полушарие",
+   "items": [
+    "Норвегия",
+    "Япония",
+    "Германия",
+    "Кения"
+   ],
+   "answer_index": 3,
+   "answer": "Кения",
+   "accepted": [
+    "Кения"
+   ],
+   "explanation": "Норвегия, Япония и Германия — в северном полушарии, Кения — у экватора/в южном.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0139",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "полушарие",
+   "items": [
+    "Москва",
+    "Пекин",
+    "Дели",
+    "Сидней"
+   ],
+   "answer_index": 3,
+   "answer": "Сидней",
+   "accepted": [
+    "Сидней"
+   ],
+   "explanation": "Москва, Пекин и Дели — в северном полушарии, Сидней — в южном.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0140",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "тип водоёма",
+   "items": [
+    "Босфор",
+    "Гибралтар",
+    "Малаккский",
+    "Суэцкий"
+   ],
+   "answer_index": 3,
+   "answer": "Суэцкий",
+   "accepted": [
+    "Суэцкий"
+   ],
+   "explanation": "Босфор, Гибралтар и Малаккский — проливы, Суэцкий — канал.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0141",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "тип водоёма",
+   "items": [
+    "Босфор",
+    "Дарданеллы",
+    "Гибралтар",
+    "Панама"
+   ],
+   "answer_index": 3,
+   "answer": "Панама",
+   "accepted": [
+    "Панама"
+   ],
+   "explanation": "Босфор, Дарданеллы и Гибралтар — проливы, Панама — канал.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0142",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "тип водоёма",
+   "items": [
+    "Чёрное",
+    "Балтийское",
+    "Северное",
+    "Каспийское"
+   ],
+   "answer_index": 3,
+   "answer": "Каспийское",
+   "accepted": [
+    "Каспийское"
+   ],
+   "explanation": "Чёрное, Балтийское и Северное — моря, Каспийское — озеро (крупнейшее).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0143",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "страна Скандинавии",
+   "items": [
+    "Исландия",
+    "Дания",
+    "Норвегия",
+    "Швеция"
+   ],
+   "answer_index": 0,
+   "answer": "Исландия",
+   "accepted": [
+    "Исландия"
+   ],
+   "explanation": "Исландия — островное государство, не входит в Скандинавию.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0144",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "столица",
+   "items": [
+    "Вена — Австрия",
+    "Будапешт — Венгрия",
+    "Прага — Чехия",
+    "Краков — Польша"
+   ],
+   "answer_index": 3,
+   "answer": "Краков — Польша",
+   "accepted": [
+    "Краков — Польша"
+   ],
+   "explanation": "Вена, Будапешт и Прага — столицы, Краков — не столица Польши (столица — Варшава).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0145",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "столица",
+   "items": [
+    "Стокгольм — Швеция",
+    "Осло — Норвегия",
+    "Хельсинки — Финляндия",
+    "Гётеборг — Швеция"
+   ],
+   "answer_index": 3,
+   "answer": "Гётеборг — Швеция",
+   "accepted": [
+    "Гётеборг — Швеция"
+   ],
+   "explanation": "Стокгольм, Осло и Хельсинки — столицы, Гётеборг — второй город Швеции.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0146",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "достопримечательность и город",
+   "items": [
+    "Эйфелева башня — Париж",
+    "Колизей — Рим",
+    "Кремль — Москва",
+    "Биг-Бен — Берлин"
+   ],
+   "answer_index": 3,
+   "answer": "Биг-Бен — Берлин",
+   "accepted": [
+    "Биг-Бен — Берлин"
+   ],
+   "explanation": "Эйфелева башня — Париж, Колизей — Рим, Кремль — Москва верно; Биг-Бен — в Лондоне.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0147",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "страна по реке",
+   "items": [
+    "Волга — Россия",
+    "Нил — Египет",
+    "Амазонка — Бразилия",
+    "Дунай — Швейцария"
+   ],
+   "answer_index": 3,
+   "answer": "Дунай — Швейцария",
+   "accepted": [
+    "Дунай — Швейцария"
+   ],
+   "explanation": "Волга — Россия, Нил — Египет, Амазонка — Бразилия верно; Дунай не протекает по Швейцарии.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0148",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "пустыня",
+   "items": [
+    "Сахара",
+    "Гоби",
+    "Атакама",
+    "Амазония"
+   ],
+   "answer_index": 3,
+   "answer": "Амазония",
+   "accepted": [
+    "Амазония"
+   ],
+   "explanation": "Сахара, Гоби и Атакама — пустыни, Амазония — тропический лес.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0149",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "размер страны",
+   "items": [
+    "Россия",
+    "Канада",
+    "Китай",
+    "Казахстан"
+   ],
+   "answer_index": 3,
+   "answer": "Казахстан",
+   "accepted": [
+    "Казахстан"
+   ],
+   "explanation": "Россия, Канада и Китай — три крупнейшие страны, Казахстан — девятый.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0150",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "тип водоёма",
+   "items": [
+    "Байкал",
+    "Ладожское",
+    "Виктория",
+    "Днепр"
+   ],
+   "answer_index": 3,
+   "answer": "Днепр",
+   "accepted": [
+    "Днепр"
+   ],
+   "explanation": "Байкал, Ладожское и Виктория — озёра, Днепр — река.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0151",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "глубина/высота",
+   "items": [
+    "Марианская впадина — глубочайшая точка",
+    "Эверест — высочайшая вершина",
+    "Байкал — глубочайшее озеро",
+    "Сахара — самая маленькая пустыня"
+   ],
+   "answer_index": 3,
+   "answer": "Сахара — самая маленькая пустыня",
+   "accepted": [
+    "Сахара — самая маленькая пустыня"
+   ],
+   "explanation": "Первые три — верные рекорды; Сахара — крупнейшая жаркая пустыня, а не самая маленькая.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0152",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "страна по континенту",
+   "items": [
+    "Кения",
+    "Нигерия",
+    "Эфиопия",
+    "Италия",
+    "Тунис"
+   ],
+   "answer_index": 3,
+   "answer": "Италия",
+   "accepted": [
+    "Италия"
+   ],
+   "explanation": "Кения, Нигерия, Эфиопия и Тунис — в Африке, Италия — в Европе.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0153",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "столица",
+   "items": [
+    "Канберра — Австралия",
+    "Оттава — Канада",
+    "Бразилиа — Бразилия",
+    "Сидней — Австралия"
+   ],
+   "answer_index": 3,
+   "answer": "Сидней — Австралия",
+   "accepted": [
+    "Сидней — Австралия"
+   ],
+   "explanation": "Канберра — столица Австралии, Оттава — Канады, Бразилиа — Бразилии; Сидней — крупнейший город, но не столица.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0154",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "столица",
+   "items": [
+    "Астана — Казахстан",
+    "Ташкент — Узбекистан",
+    "Бишкек — Киргизия",
+    "Алматы — Казахстан"
+   ],
+   "answer_index": 3,
+   "answer": "Алматы — Казахстан",
+   "accepted": [
+    "Алматы — Казахстан"
+   ],
+   "explanation": "Астана — столица Казахстана, Ташкент — Узбекистана, Бишкек — Киргизии; Алматы — крупнейший город, но не столица.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0155",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "валюта",
+   "items": [
+    "тенге — Казахстан",
+    "сом — Киргизия",
+    "сум — Узбекистан",
+    "доллар — Япония"
+   ],
+   "answer_index": 3,
+   "answer": "доллар — Япония",
+   "accepted": [
+    "доллар — Япония"
+   ],
+   "explanation": "Тенге — Казахстан, сом — Киргизия, сум — Узбекистан верно; валюта Японии — иена, а не доллар.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0156",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "координаты",
+   "items": [
+    "экватор — 0° широты",
+    "Северный полюс — 90° северной широты",
+    "Южный полюс — 90° южной широты",
+    "Гринвич — 180° долготы"
+   ],
+   "answer_index": 3,
+   "answer": "Гринвич — 180° долготы",
+   "accepted": [
+    "Гринвич — 180° долготы"
+   ],
+   "explanation": "Экватор — 0° широты, полюса — ±90°, Гринвич — 0° долготы; утверждение про 180° неверно (180° — линия перемены дат).",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0157",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "река и страна",
+   "items": [
+    "Обь — Россия",
+    "Енисей — Россия",
+    "Лена — Россия",
+    "Амур — Япония"
+   ],
+   "answer_index": 3,
+   "answer": "Амур — Япония",
+   "accepted": [
+    "Амур — Япония"
+   ],
+   "explanation": "Обь, Енисей и Лена — реки России; Амур протекает по России и Китаю, но не по Японии.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0158",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "остров",
+   "items": [
+    "Гренландия — самый большой остров",
+    "Мадагаскар — крупнейший остров Африки",
+    "Борнео — третий по величине остров",
+    "Австралия — самый большой остров"
+   ],
+   "answer_index": 3,
+   "answer": "Австралия — самый большой остров",
+   "accepted": [
+    "Австралия — самый большой остров"
+   ],
+   "explanation": "Гренландия — крупнейший остров, Мадагаскар — Африки, Борнео — третий в мире; Австралия — континент, а не остров.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0159",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "пустыня",
+   "items": [
+    "Сахара — крупнейшая жаркая пустыня",
+    "Гоби — пустыня в Азии",
+    "Атакама — самая сухая",
+    "Амазония — пустыня"
+   ],
+   "answer_index": 3,
+   "answer": "Амазония — пустыня",
+   "accepted": [
+    "Амазония — пустыня"
+   ],
+   "explanation": "Сахара, Гоби и Атакама — пустыни; Амазония — влажный тропический лес.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0160",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "страна по языку",
+   "items": [
+    "Бразилия — португальский",
+    "Аргентина — испанский",
+    "Канада — английский и французский",
+    "Мексика — португальский"
+   ],
+   "answer_index": 3,
+   "answer": "Мексика — португальский",
+   "accepted": [
+    "Мексика — португальский"
+   ],
+   "explanation": "Бразилия — португальский, Аргентина — испанский, Канада — английский/французский верно; в Мексике говорят по-испански.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0161",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "страна по континенту",
+   "items": [
+    "Египет",
+    "Саудовская Аравия",
+    "Иран",
+    "Ирак",
+    "Италия"
+   ],
+   "answer_index": 4,
+   "answer": "Италия",
+   "accepted": [
+    "Италия"
+   ],
+   "explanation": "Египет (в осн. Африка), Саудовская Аравия, Иран и Ирак — Азия/Африка Ближнего Востока; Италия — Европа.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0162",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "река и страна",
+   "items": [
+    "Сена — Франция",
+    "Темза — Великобритания",
+    "Рейн — Германия",
+    "Волга — Казахстан"
+   ],
+   "answer_index": 3,
+   "answer": "Волга — Казахстан",
+   "accepted": [
+    "Волга — Казахстан"
+   ],
+   "explanation": "Сена — Франция, Темза — Великобритания, Рейн — Германия верно; Волга — Россия, а не Казахстан.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0163",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "море и страна",
+   "items": [
+    "Балтийское — Швеция",
+    "Средиземное — Испания",
+    "Северное — Норвегия",
+    "Чёрное — Казахстан"
+   ],
+   "answer_index": 3,
+   "answer": "Чёрное — Казахстан",
+   "accepted": [
+    "Чёрное — Казахстан"
+   ],
+   "explanation": "Балтийское, Средиземное и Северное моря омывают Швецию/Испанию/Норвегию; Чёрное море не омывает Казахстан.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0164",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "остров и страна",
+   "items": [
+    "Сицилия — Италия",
+    "Сардиния — Италия",
+    "Корсика — Франция",
+    "Сицилия — Греция"
+   ],
+   "answer_index": 3,
+   "answer": "Сицилия — Греция",
+   "accepted": [
+    "Сицилия — Греция"
+   ],
+   "explanation": "Сицилия и Сардиния — Италия, Корсика — Франция; «Сицилия — Греция» неверно.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0165",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "горы и страна",
+   "items": [
+    "Альпы — Швейцария",
+    "Пиренеи — Франция/Испания",
+    "Карпаты — Польша/Украина",
+    "Анды — Казахстан"
+   ],
+   "answer_index": 3,
+   "answer": "Анды — Казахстан",
+   "accepted": [
+    "Анды — Казахстан"
+   ],
+   "explanation": "Альпы, Пиренеи и Карпаты — в Европе; Анды — в Южной Америке.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0166",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "климат",
+   "items": [
+    "Сибирь — резко континентальный",
+    "Сахара — жаркий пустынный",
+    "Амазония — экваториальный влажный",
+    "Антарктида — тропический"
+   ],
+   "answer_index": 3,
+   "answer": "Антарктида — тропический",
+   "accepted": [
+    "Антарктида — тропический"
+   ],
+   "explanation": "Сибирь, Сахара и Амазония имеют описанные климатические типы; Антарктида — полярный климат, а не тропический.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0167",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "река и океан",
+   "items": [
+    "Амазонка — Атлантический",
+    "Нил — Средиземное",
+    "Янцзы — Тихий",
+    "Дунай — Балтийское"
+   ],
+   "answer_index": 3,
+   "answer": "Дунай — Балтийское",
+   "accepted": [
+    "Дунай — Балтийское"
+   ],
+   "explanation": "Амазонка → Атлантический, Нил → Средиземное, Янцзы → Тихий; Дунай впадает в Чёрное море, а не в Балтийское.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0168",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "вид спорта",
+   "items": [
+    "футбол",
+    "баскетбол",
+    "волейбол",
+    "шахматы"
+   ],
+   "answer_index": 3,
+   "answer": "шахматы",
+   "accepted": [
+    "шахматы"
+   ],
+   "explanation": "Футбол, баскетбол и волейбол — командные игры с мячом, шахматы — настольная игра.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0169",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "ракеточные виды",
+   "items": [
+    "теннис",
+    "бадминтон",
+    "пинг-понг",
+    "гольф"
+   ],
+   "answer_index": 3,
+   "answer": "гольф",
+   "accepted": [
+    "гольф"
+   ],
+   "explanation": "Теннис, бадминтон и пинг-понг играются ракеткой, в гольф играют клюшкой.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0170",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "настольные игры",
+   "items": [
+    "шахматы",
+    "шашки",
+    "нарды",
+    "футбол"
+   ],
+   "answer_index": 3,
+   "answer": "футбол",
+   "accepted": [
+    "футбол"
+   ],
+   "explanation": "Шахматы, шашки и нарды — настольные игры, футбол — не настольная.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0171",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "карточные игры",
+   "items": [
+    "дурак",
+    "покер",
+    "блэкджек",
+    "футбол"
+   ],
+   "answer_index": 3,
+   "answer": "футбол",
+   "accepted": [
+    "футбол"
+   ],
+   "explanation": "Дурак, покер и блэкджек — карточные игры, футбол — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0172",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "олимпийские виды",
+   "items": [
+    "биатлон",
+    "бобслей",
+    "кёрлинг",
+    "серфинг"
+   ],
+   "answer_index": 3,
+   "answer": "серфинг",
+   "accepted": [
+    "серфинг"
+   ],
+   "explanation": "Биатлон, бобслей и кёрлинг — зимние олимпийские виды, серфинг — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0173",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "видеоигры",
+   "items": [
+    "Dota 2",
+    "CS2",
+    "League of Legends",
+    "Monopoly"
+   ],
+   "answer_index": 3,
+   "answer": "Monopoly",
+   "accepted": [
+    "Monopoly"
+   ],
+   "explanation": "Dota 2, CS2 и League of Legends — видеоигры, Monopoly — настольная игра.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0174",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "видеоигры",
+   "items": [
+    "FIFA",
+    "NBA 2K",
+    "NHL",
+    "Tetris"
+   ],
+   "answer_index": 3,
+   "answer": "Tetris",
+   "accepted": [
+    "Tetris"
+   ],
+   "explanation": "FIFA, NBA 2K и NHL — спортивные симуляторы, Tetris — головоломка.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0175",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "настольные игры",
+   "items": [
+    "Монополия",
+    "Скраббл",
+    "Эрудит",
+    "пасьянс"
+   ],
+   "answer_index": 3,
+   "answer": "пасьянс",
+   "accepted": [
+    "пасьянс"
+   ],
+   "explanation": "Монополия, Скраббл и Эрудит — игры для компании, пасьянс — одиночная игра.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0176",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "стратегические игры",
+   "items": [
+    "шахматы",
+    "шашки",
+    "го",
+    "покер"
+   ],
+   "answer_index": 3,
+   "answer": "покер",
+   "accepted": [
+    "покер"
+   ],
+   "explanation": "Шахматы, шашки и го — детерминированные стратегии, покер — азартная игра.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0177",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "вид спорта",
+   "items": [
+    "футбол",
+    "регби",
+    "крикет",
+    "бильярд"
+   ],
+   "answer_index": 3,
+   "answer": "бильярд",
+   "accepted": [
+    "бильярд"
+   ],
+   "explanation": "Футбол, регби и крикет — олимпийские командные виды, бильярд — не олимпийский.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0178",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "водные виды",
+   "items": [
+    "плавание",
+    "прыжки в воду",
+    "синхронное плавание",
+    "баскетбол"
+   ],
+   "answer_index": 3,
+   "answer": "баскетбол",
+   "accepted": [
+    "баскетбол"
+   ],
+   "explanation": "Плавание, прыжки в воду и синхронное плавание — водные виды, баскетбол — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0179",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "видеоигры",
+   "items": [
+    "Minecraft",
+    "Roblox",
+    "Fortnite",
+    "Tetris"
+   ],
+   "answer_index": 3,
+   "answer": "Tetris",
+   "accepted": [
+    "Tetris"
+   ],
+   "explanation": "Minecraft, Roblox и Fortnite — игры-песочницы/выживание, Tetris — головоломка.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0180",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "консоли",
+   "items": [
+    "PlayStation",
+    "Xbox",
+    "Nintendo Switch",
+    "iPhone"
+   ],
+   "answer_index": 3,
+   "answer": "iPhone",
+   "accepted": [
+    "iPhone"
+   ],
+   "explanation": "PlayStation, Xbox и Nintendo Switch — игровые консоли, iPhone — смартфон.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0181",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "персонажи игр",
+   "items": [
+    "Марио",
+    "Соник",
+    "Пакман",
+    "Шерлок Холмс"
+   ],
+   "answer_index": 3,
+   "answer": "Шерлок Холмс",
+   "accepted": [
+    "Шерлок Холмс"
+   ],
+   "explanation": "Марио, Соник и Пакман — персонажи видеоигр, Шерлок Холмс — литературный персонаж.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0182",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "жанр игр",
+   "items": [
+    "шутер",
+    "платформер",
+    "головоломка",
+    "футбол"
+   ],
+   "answer_index": 3,
+   "answer": "футбол",
+   "accepted": [
+    "футбол"
+   ],
+   "explanation": "Шутер, платформер и головоломка — жанры видеоигр, футбол — вид спорта.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0183",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "фэнтези-вселенные",
+   "items": [
+    "Гарри Поттер",
+    "Властелин колец",
+    "Хоббит",
+    "Форрест Гамп"
+   ],
+   "answer_index": 3,
+   "answer": "Форрест Гамп",
+   "accepted": [
+    "Форрест Гамп"
+   ],
+   "explanation": "Гарри Поттер, Властелин колец и Хоббит — фэнтези, Форрест Гамп — реалистичная драма.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0184",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "медиа-платформы",
+   "items": [
+    "Netflix",
+    "YouTube",
+    "Spotify",
+    "Discord"
+   ],
+   "answer_index": 3,
+   "answer": "Discord",
+   "accepted": [
+    "Discord"
+   ],
+   "explanation": "Netflix, YouTube и Spotify — медиаплатформы, Discord — мессенджер.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0185",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "видеоигры",
+   "items": [
+    "Dota 2",
+    "CS2",
+    "League of Legends",
+    "Minecraft"
+   ],
+   "answer_index": 3,
+   "answer": "Minecraft",
+   "accepted": [
+    "Minecraft"
+   ],
+   "explanation": "Dota 2, CS2 и League of Legends — киберспортивные игры, Minecraft — песочница.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0186",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "видеоигры",
+   "items": [
+    "Sonic",
+    "Mario",
+    "Link",
+    "Гоку"
+   ],
+   "answer_index": 3,
+   "answer": "Гоку",
+   "accepted": [
+    "Гоку"
+   ],
+   "explanation": "Соник, Марио и Линк — герои видеоигр, Гоку — герой аниме.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0187",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "видеоигры",
+   "items": [
+    "Гоку",
+    "Наруто",
+    "Лайт Ягами",
+    "Марио"
+   ],
+   "answer_index": 3,
+   "answer": "Марио",
+   "accepted": [
+    "Марио"
+   ],
+   "explanation": "Гоку, Наруто и Лайт Ягами — аниме-персонажи, Марио — игровой персонаж.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0188",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "фильмы",
+   "items": [
+    "Джеймс Бонд — Великобритания",
+    "Форсаж — США",
+    "Планета обезьян — США",
+    "Гарри Поттер — Германия"
+   ],
+   "answer_index": 3,
+   "answer": "Гарри Поттер — Германия",
+   "accepted": [
+    "Гарри Поттер — Германия"
+   ],
+   "explanation": "Бонд — британская франшиза, Форсаж и Планета обезьян — американские; Гарри Поттер — британская (Великобритания), а не немецкая.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0189",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "компании",
+   "items": [
+    "Disney",
+    "Pixar",
+    "Marvel",
+    "Nintendo"
+   ],
+   "answer_index": 3,
+   "answer": "Nintendo",
+   "accepted": [
+    "Nintendo"
+   ],
+   "explanation": "Disney, Pixar и Marvel — кинокомпании/студии, Nintendo — производитель игр.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0190",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "платформы",
+   "items": [
+    "Steam",
+    "Epic Games",
+    "PlayStation Store",
+    "Chess.com"
+   ],
+   "answer_index": 3,
+   "answer": "Chess.com",
+   "accepted": [
+    "Chess.com"
+   ],
+   "explanation": "Steam, Epic Games и PlayStation Store — цифровые платформы, Chess.com — сайт для шахмат.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0191",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "спорт",
+   "items": [
+    "хоккей",
+    "футбол",
+    "баскетбол",
+    "бокс"
+   ],
+   "answer_index": 3,
+   "answer": "бокс",
+   "accepted": [
+    "бокс"
+   ],
+   "explanation": "Хоккей, футбол и баскетбол — командные виды, бокс — индивидуальный.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0192",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "спорт",
+   "items": [
+    "гимнастика",
+    "фигурное катание",
+    "художественная гимнастика",
+    "прыжки в длину"
+   ],
+   "answer_index": 2,
+   "answer": "художественная гимнастика",
+   "accepted": [
+    "художественная гимнастика"
+   ],
+   "explanation": "Гимнастика, фигурное катание и художественная гимнастика — «эстетические» виды, прыжки в длину — лёгкая атлетика.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0193",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "игры",
+   "items": [
+    "шахматы",
+    "нарды",
+    "домино",
+    "рулетка"
+   ],
+   "answer_index": 3,
+   "answer": "рулетка",
+   "accepted": [
+    "рулетка"
+   ],
+   "explanation": "Шахматы, нарды и домино — игры с полной информацией, рулетка — азартная.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0194",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "видеоигры",
+   "items": [
+    "The Witcher 3",
+    "Cyberpunk 2077",
+    "Elden Ring",
+    "Tetris"
+   ],
+   "answer_index": 3,
+   "answer": "Tetris",
+   "accepted": [
+    "Tetris"
+   ],
+   "explanation": "The Witcher 3, Cyberpunk 2077 и Elden Ring — AAA-RPG, Tetris — головоломка.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0195",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "видеоигры",
+   "items": [
+    "Call of Duty",
+    "Battlefield",
+    "Counter-Strike",
+    "The Sims"
+   ],
+   "answer_index": 3,
+   "answer": "The Sims",
+   "accepted": [
+    "The Sims"
+   ],
+   "explanation": "Call of Duty, Battlefield и Counter-Strike — шутеры, The Sims — симулятор жизни.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0196",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "видеоигры",
+   "items": [
+    "Pac-Man",
+    "Space Invaders",
+    "Tetris",
+    "Mortal Kombat"
+   ],
+   "answer_index": 2,
+   "answer": "Tetris",
+   "accepted": [
+    "Tetris"
+   ],
+   "explanation": "Pac-Man, Space Invaders и Tetris — классические аркады, Mortal Kombat — файтинг.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0197",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "франшизы",
+   "items": [
+    "Звёздные войны",
+    "Звёздный путь",
+    "Чужой",
+    "Годзилла"
+   ],
+   "answer_index": 3,
+   "answer": "Годзилла",
+   "accepted": [
+    "Годзилла"
+   ],
+   "explanation": "Звёздные войны, Звёздный путь и Чужой — sci-fi франшизы, Годзилла — кайдзю/монстр.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0198",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "игры",
+   "items": [
+    "крокодил",
+    "мафия",
+    "шпион",
+    "монополия"
+   ],
+   "answer_index": 3,
+   "answer": "монополия",
+   "accepted": [
+    "монополия"
+   ],
+   "explanation": "Крокодил, мафия и шпион — объяснительные/социальные игры, монополия — экономическая настолка.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0199",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "мебель",
+   "items": [
+    "стул",
+    "стол",
+    "диван",
+    "лампа"
+   ],
+   "answer_index": 3,
+   "answer": "лампа",
+   "accepted": [
+    "лампа"
+   ],
+   "explanation": "Стул, стол и диван — мебель, лампа — предмет интерьера.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0200",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "аксессуары",
+   "items": [
+    "зонт",
+    "очки",
+    "часы",
+    "молоток"
+   ],
+   "answer_index": 3,
+   "answer": "молоток",
+   "accepted": [
+    "молоток"
+   ],
+   "explanation": "Зонт, очки и часы — аксессуары, молоток — инструмент.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0201",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "санузел",
+   "items": [
+    "полотенце",
+    "зубная щётка",
+    "расчёска",
+    "сковорода"
+   ],
+   "answer_index": 3,
+   "answer": "сковорода",
+   "accepted": [
+    "сковорода"
+   ],
+   "explanation": "Полотенце, зубная щётка и расчёска — предметы санузла, сковорода — кухонная утварь.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0202",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "канцелярия",
+   "items": [
+    "ручка",
+    "карандаш",
+    "линейка",
+    "окно"
+   ],
+   "answer_index": 3,
+   "answer": "окно",
+   "accepted": [
+    "окно"
+   ],
+   "explanation": "Ручка, карандаш и линейка — канцелярия, окно — часть здания.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0203",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "посуда",
+   "items": [
+    "тарелка",
+    "чашка",
+    "ложка",
+    "розетка"
+   ],
+   "answer_index": 3,
+   "answer": "розетка",
+   "accepted": [
+    "розетка"
+   ],
+   "explanation": "Тарелка, чашка и ложка — посуда, розетка — электроприбор.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0204",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "одежда",
+   "items": [
+    "носки",
+    "варежки",
+    "шарф",
+    "молоток"
+   ],
+   "answer_index": 3,
+   "answer": "молоток",
+   "accepted": [
+    "молоток"
+   ],
+   "explanation": "Носки, варежки и шарф — одежда, молоток — инструмент.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0205",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "школьные предметы",
+   "items": [
+    "учебник",
+    "тетрадь",
+    "доска",
+    "пульт"
+   ],
+   "answer_index": 3,
+   "answer": "пульт",
+   "accepted": [
+    "пульт"
+   ],
+   "explanation": "Учебник, тетрадь и доска — школьные предметы, пульт — техника.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0206",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "продукты",
+   "items": [
+    "молоко",
+    "хлеб",
+    "сыр",
+    "розетка"
+   ],
+   "answer_index": 3,
+   "answer": "розетка",
+   "accepted": [
+    "розетка"
+   ],
+   "explanation": "Молоко, хлеб и сыр — продукты, розетка — нет.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0207",
+   "category": "everyday",
+   "difficulty": "easy",
+   "criterion": "инструменты",
+   "items": [
+    "молоток",
+    "отвёртка",
+    "пассатижи",
+    "карандаш"
+   ],
+   "answer_index": 3,
+   "answer": "карандаш",
+   "accepted": [
+    "карандаш"
+   ],
+   "explanation": "Молоток, отвёртка и пассатижи — инструменты, карандаш — канцелярия.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0208",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "мебель",
+   "items": [
+    "кровать",
+    "диван",
+    "стул",
+    "холодильник"
+   ],
+   "answer_index": 3,
+   "answer": "холодильник",
+   "accepted": [
+    "холодильник"
+   ],
+   "explanation": "Кровать, диван и стул — мебель, холодильник — бытовая техника.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0209",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "музыкальные инструменты",
+   "items": [
+    "гитара",
+    "скрипка",
+    "барабан",
+    "шарф"
+   ],
+   "answer_index": 3,
+   "answer": "шарф",
+   "accepted": [
+    "шарф"
+   ],
+   "explanation": "Гитара, скрипка и барабан — инструменты, шарф — одежда.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0210",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "вещи в доме",
+   "items": [
+    "зеркало",
+    "окно",
+    "дверь",
+    "розетка"
+   ],
+   "answer_index": 3,
+   "answer": "розетка",
+   "accepted": [
+    "розетка"
+   ],
+   "explanation": "Зеркало, окно и дверь — элементы интерьера, розетка — электроустановка.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0211",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "техника",
+   "items": [
+    "телевизор",
+    "компьютер",
+    "холодильник",
+    "диван"
+   ],
+   "answer_index": 3,
+   "answer": "диван",
+   "accepted": [
+    "диван"
+   ],
+   "explanation": "Телевизор, компьютер и холодильник — техника, диван — мебель.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0212",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "одежда",
+   "items": [
+    "носки",
+    "варежки",
+    "шарф",
+    "часы"
+   ],
+   "answer_index": 3,
+   "answer": "часы",
+   "accepted": [
+    "часы"
+   ],
+   "explanation": "Носки, варежки и шарф — одежда, часы — аксессуар.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0213",
+   "category": "everyday",
+   "difficulty": "hard",
+   "criterion": "предметы",
+   "items": [
+    "ложка",
+    "вилка",
+    "тарелка",
+    "лампочка"
+   ],
+   "answer_index": 3,
+   "answer": "лампочка",
+   "accepted": [
+    "лампочка"
+   ],
+   "explanation": "Ложка, вилка и тарелка — столовые приборы/посуда, лампочка — расходник.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0214",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "emoji: фрукты vs животное",
+   "items": [
+    "🍎",
+    "🍌",
+    "🍇",
+    "🐟"
+   ],
+   "answer_index": 3,
+   "answer": "🐟",
+   "accepted": [
+    "🐟",
+    "рыба"
+   ],
+   "explanation": "🍎, 🍌 и 🍇 — фрукты, 🐟 — животное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0215",
+   "category": "science",
+   "difficulty": "easy",
+   "criterion": "emoji: животные",
+   "items": [
+    "🐱",
+    "🐶",
+    "🐰",
+    "🐦"
+   ],
+   "answer_index": 3,
+   "answer": "🐦",
+   "accepted": [
+    "🐦",
+    "птица"
+   ],
+   "explanation": "🐱, 🐶 и 🐰 — наземные животные, 🐦 — птица.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0216",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "emoji: морские vs наземные",
+   "items": [
+    "🐬",
+    "🐋",
+    "🦈",
+    "🐅"
+   ],
+   "answer_index": 3,
+   "answer": "🐅",
+   "accepted": [
+    "🐅",
+    "тигр"
+   ],
+   "explanation": "🐬, 🐋 и 🦈 — морские животные, 🐅 — наземное.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0217",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "emoji: насекомые",
+   "items": [
+    "🐝",
+    "🦋",
+    "🐜",
+    "🐶"
+   ],
+   "answer_index": 3,
+   "answer": "🐶",
+   "accepted": [
+    "🐶",
+    "собака"
+   ],
+   "explanation": "🐝, 🦋 и 🐜 — насекомые, 🐶 — млекопитающее.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0218",
+   "category": "science",
+   "difficulty": "medium",
+   "criterion": "emoji: птицы",
+   "items": [
+    "🦅",
+    "🦉",
+    "🦜",
+    "🐟"
+   ],
+   "answer_index": 3,
+   "answer": "🐟",
+   "accepted": [
+    "🐟",
+    "рыба"
+   ],
+   "explanation": "🦅, 🦉 и 🦜 — птицы, 🐟 — рыба.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0219",
+   "category": "science",
+   "difficulty": "hard",
+   "criterion": "emoji: млекопитающие",
+   "items": [
+    "🦒",
+    "🐘",
+    "🦛",
+    "🦎"
+   ],
+   "answer_index": 3,
+   "answer": "🦎",
+   "accepted": [
+    "🦎",
+    "ящерица"
+   ],
+   "explanation": "🦒, 🐘 и 🦛 — млекопитающие, 🦎 — рептилия.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0220",
+   "category": "language",
+   "difficulty": "easy",
+   "criterion": "emoji: еда",
+   "items": [
+    "🍕",
+    "🍔",
+    "🌮",
+    "🍌"
+   ],
+   "answer_index": 3,
+   "answer": "🍌",
+   "accepted": [
+    "🍌",
+    "банан"
+   ],
+   "explanation": "🍕, 🍔 и 🌮 — несладкая еда, 🍌 — фрукт.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0221",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "emoji: одежда",
+   "items": [
+    "👕",
+    "👖",
+    "🧥",
+    "📱"
+   ],
+   "answer_index": 3,
+   "answer": "📱",
+   "accepted": [
+    "📱",
+    "телефон"
+   ],
+   "explanation": "👕, 👖 и 🧥 — одежда, 📱 — техника.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0222",
+   "category": "language",
+   "difficulty": "medium",
+   "criterion": "emoji: тело",
+   "items": [
+    "👁️",
+    "👂",
+    "👃",
+    "🍽️"
+   ],
+   "answer_index": 3,
+   "answer": "🍽️",
+   "accepted": [
+    "🍽️",
+    "тарелка"
+   ],
+   "explanation": "👁️, 👂 и 👃 — органы чувств, 🍽️ — посуда.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0223",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "emoji: цвета",
+   "items": [
+    "🔴",
+    "🔵",
+    "🟢",
+    "⭐"
+   ],
+   "answer_index": 3,
+   "answer": "⭐",
+   "accepted": [
+    "⭐",
+    "звезда"
+   ],
+   "explanation": "🔴, 🔵 и 🟢 — цвета, ⭐ — символ.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0224",
+   "category": "logic",
+   "difficulty": "easy",
+   "criterion": "emoji: числа",
+   "items": [
+    "1️⃣",
+    "2️⃣",
+    "3️⃣",
+    "❓"
+   ],
+   "answer_index": 3,
+   "answer": "❓",
+   "accepted": [
+    "❓",
+    "вопрос"
+   ],
+   "explanation": "1️⃣, 2️⃣ и 3️⃣ — числа, ❓ — символ.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0225",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "emoji: погода",
+   "items": [
+    "🌧️",
+    "⛈️",
+    "❄️",
+    "🌈"
+   ],
+   "answer_index": 3,
+   "answer": "🌈",
+   "accepted": [
+    "🌈",
+    "радуга"
+   ],
+   "explanation": "🌧️, ⛈️ и ❄️ — осадки, 🌈 — оптическое явление.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0226",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "emoji: время",
+   "items": [
+    "⏰",
+    "⌚",
+    "📅",
+    "🔋"
+   ],
+   "answer_index": 3,
+   "answer": "🔋",
+   "accepted": [
+    "🔋",
+    "батарея"
+   ],
+   "explanation": "⏰, ⌚ и 📅 — время/календарь, 🔋 — батарея.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0227",
+   "category": "logic",
+   "difficulty": "medium",
+   "criterion": "emoji: музыка",
+   "items": [
+    "🎸",
+    "🎹",
+    "🥁",
+    "📷"
+   ],
+   "answer_index": 3,
+   "answer": "📷",
+   "accepted": [
+    "📷",
+    "камера"
+   ],
+   "explanation": "🎸, 🎹 и 🥁 — музыкальные инструменты, 📷 — камера.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0228",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "emoji: направления",
+   "items": [
+    "⬆️",
+    "⬇️",
+    "⬅️",
+    "➡️",
+    "🔄"
+   ],
+   "answer_index": 4,
+   "answer": "🔄",
+   "accepted": [
+    "🔄",
+    "обновить"
+   ],
+   "explanation": "⬆️, ⬇️, ⬅️ и ➡️ — направления, 🔄 — символ обновления.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0229",
+   "category": "logic",
+   "difficulty": "hard",
+   "criterion": "emoji: спорт",
+   "items": [
+    "⚽",
+    "🏀",
+    "🎾",
+    "🎰"
+   ],
+   "answer_index": 3,
+   "answer": "🎰",
+   "accepted": [
+    "🎰",
+    "слот"
+   ],
+   "explanation": "⚽, 🏀 и 🎾 — спортивный инвентарь, 🎰 — игровой автомат.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0230",
+   "category": "geography",
+   "difficulty": "medium",
+   "criterion": "emoji: транспорт",
+   "items": [
+    "🚗",
+    "🚌",
+    "🚂",
+    "✈️"
+   ],
+   "answer_index": 3,
+   "answer": "✈️",
+   "accepted": [
+    "✈️",
+    "самолёт"
+   ],
+   "explanation": "🚗, 🚌 и 🚂 — наземный транспорт, ✈️ — воздушный.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0231",
+   "category": "geography",
+   "difficulty": "hard",
+   "criterion": "emoji: транспорт",
+   "items": [
+    "🚗",
+    "🚌",
+    "🚂",
+    "🛸"
+   ],
+   "answer_index": 3,
+   "answer": "🛸",
+   "accepted": [
+    "🛸",
+    "НЛО"
+   ],
+   "explanation": "🚗, 🚌 и 🚂 — реальный транспорт, 🛸 — вымышленный.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0232",
+   "category": "games",
+   "difficulty": "easy",
+   "criterion": "emoji: мяч",
+   "items": [
+    "⚽",
+    "🏀",
+    "🎾",
+    "🏆"
+   ],
+   "answer_index": 3,
+   "answer": "🏆",
+   "accepted": [
+    "🏆",
+    "кубок"
+   ],
+   "explanation": "⚽, 🏀 и 🎾 — мячи, 🏆 — кубок.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0233",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "emoji: эмоции",
+   "items": [
+    "😊",
+    "😢",
+    "😠",
+    "🌍"
+   ],
+   "answer_index": 3,
+   "answer": "🌍",
+   "accepted": [
+    "🌍",
+    "глобус"
+   ],
+   "explanation": "😊, 😢 и 😠 — эмоции, 🌍 — планета.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0234",
+   "category": "games",
+   "difficulty": "medium",
+   "criterion": "emoji: еда vs напитки",
+   "items": [
+    "☕",
+    "🧃",
+    "🥤",
+    "🍪"
+   ],
+   "answer_index": 3,
+   "answer": "🍪",
+   "accepted": [
+    "🍪",
+    "печенье"
+   ],
+   "explanation": "☕, 🧃 и 🥤 — напитки, 🍪 — еда.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0235",
+   "category": "games",
+   "difficulty": "hard",
+   "criterion": "emoji: праздники",
+   "items": [
+    "🎉",
+    "🎂",
+    "🎁",
+    "🛠️"
+   ],
+   "answer_index": 3,
+   "answer": "🛠️",
+   "accepted": [
+    "🛠️",
+    "инструменты"
+   ],
+   "explanation": "🎉, 🎂 и 🎁 — атрибуты праздника, 🛠️ — инструменты.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0236",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "emoji: природа",
+   "items": [
+    "🌳",
+    "🌵",
+    "🍄",
+    "🏠"
+   ],
+   "answer_index": 3,
+   "answer": "🏠",
+   "accepted": [
+    "🏠",
+    "дом"
+   ],
+   "explanation": "🌳, 🌵 и 🍄 — природа, 🏠 — дом.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0237",
+   "category": "everyday",
+   "difficulty": "medium",
+   "criterion": "emoji: школа",
+   "items": [
+    "📚",
+    "✏️",
+    "📐",
+    "⚽"
+   ],
+   "answer_index": 3,
+   "answer": "⚽",
+   "accepted": [
+    "⚽",
+    "футбол"
+   ],
+   "explanation": "📚, ✏️ и 📐 — школьные принадлежности, ⚽ — спорт.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  },
+  {
+   "id": "ooo_0238",
+   "category": "everyday",
+   "difficulty": "hard",
+   "criterion": "emoji: деньги",
+   "items": [
+    "💰",
+    "💵",
+    "🪙",
+    "📈"
+   ],
+   "answer_index": 3,
+   "answer": "📈",
+   "accepted": [
+    "📈",
+    "график"
+   ],
+   "explanation": "💰, 💵 и 🪙 — деньги, 📈 — график роста.",
+   "numbered": true,
+   "enabled": true,
+   "source": "own-authored",
+   "source_refs": [
+    "original composition; general knowledge"
+   ],
+   "license": "proprietary"
+  }
+ ]
+}
