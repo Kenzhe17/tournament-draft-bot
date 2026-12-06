@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import catalog, db, presence, session
-from ..config import SETTINGS
+from ..config import SETTINGS, base_path
 from .public import require_user
 
 logger = logging.getLogger(__name__)
@@ -103,5 +103,5 @@ async def revoke(request: Request) -> dict:
     from fastapi.responses import JSONResponse
 
     resp = JSONResponse({"ok": True})
-    resp.delete_cookie(session.COOKIE_NAME)
+    resp.delete_cookie(session.COOKIE_NAME, path=base_path() or "/")
     return resp
