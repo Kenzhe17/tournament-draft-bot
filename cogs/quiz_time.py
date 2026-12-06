@@ -1152,7 +1152,10 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                              topic_list: list[str],
                              count: int, duration: int, pause: int,
                              prize: int,
-                             channel: discord.TextChannel) -> None:
+                             channel: discord.TextChannel,
+                             categories: list[str] | None = None,
+                             collections: list[str] | None = None
+                             ) -> None:
         """V2-старт: все выбранные пакеты обязаны иметь canonical
         V2-ревизию — иначе явная ошибка (нет silent V1 fallback при
         включённом флаге)."""
@@ -1181,7 +1184,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 channel_id=channel.id,
                 owner_id=interaction.user.id,
                 pack_ids=pack_ids, count=count, duration=duration,
-                pause=pause, prize=prize, topic_filter=topic_list)
+                pause=pause, prize=prize, topic_filter=topic_list,
+                categories=categories or [],
+                collection_names=collections or [])
         except Exception as e:
             reason = getattr(e, "reason", "") or str(e)
             await interaction.followup.send(
@@ -1229,6 +1234,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         pause="Пауза между вопросами, сек (V2: 5-120, default 10)",
         prize="Призовой фонд в монетах (0 = без наград)",
         channel="Канал проведения (default — текущий)",
+        categories="Категории через запятую: anime,memes,games,mobile,music,kz,movies (необязательно; несколько = сбалансированно)",
+        collections="Review-коллекции через запятую (необязательно)",
     )
     async def quiz_start(self, interaction: discord.Interaction,
                          packs: str = "approved",
@@ -1237,7 +1244,9 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                          duration: int = 30,
                          pause: int = 10,
                          prize: int = 0,
-                         channel: discord.TextChannel | None = None) -> None:
+                         channel: discord.TextChannel | None = None,
+                         categories: str = "",
+                         collections: str = "") -> None:
         if interaction.guild is None:
             await interaction.response.send_message("Только на сервере.",
                                                     ephemeral=True)
@@ -1293,6 +1302,19 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 return
 
             topic_list = [t.strip() for t in topics.split(",") if t.strip()]
+            cat_list: list[str] = []
+            col_list: list[str] = []
+            if categories.strip() or collections.strip():
+                from services.quiz_categories import resolve_categories as _resolve_cats
+                cat_list = _resolve_cats(categories)
+                col_list = [c.strip() for c in collections.split(",")
+                            if c.strip()]
+                if categories.strip() and not cat_list and not col_list:
+                    await interaction.followup.send(
+                        f"Неизвестные категории: `{categories}`. "
+                        "Доступно: anime, memes, games, mobile, "
+                        "music, kz, movies.", ephemeral=True)
+                    return
 
             # V2 routing (Agent 07): флаг включён -> все выбранные
             # пакеты обязаны иметь canonical V2-ревизию; иначе явная
@@ -1361,9 +1383,16 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 await self._quiz_start_v2(
                     interaction, [int(p) for p in pack_ids],
                     topic_list, min(count, 100), duration, pause,
-                    prize, target_channel)
+                    prize, target_channel,
+                    categories=cat_list, collections=col_list)
                 return
 
+            if cat_list or col_list:
+                await interaction.followup.send(
+                    "Категории/коллекции поддерживаются только "
+                    "движком Quiz Time V2 (включите "
+                    "QUIZ_TIME_V2_ENABLED).", ephemeral=True)
+                return
             shown = await quiz_time_store.recently_shown_question_ids(30)
             candidates = await quiz_time_store.candidate_questions(
                 interaction.guild_id, pack_ids=pack_ids,
@@ -1495,6 +1524,85 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             except ValueError:
                 return None
         return ids or None
+
+    async def _category_counts(self, guild_id: int
+                               ) -> dict[str, int]:
+        """Production-available counts per category: классификация
+        всех вопросов последних V2-ревизий approved-пакетов.
+        Кэш 120с — autocomplete не должен дёргать БД на каждый
+        символ."""
+        now = time.monotonic()
+        cached = getattr(self, "_cat_counts_cache", None)
+        if cached and now - cached[0] < 120:
+            return cached[1]
+        from services.quiz_categories import CATEGORIES as _CATS
+        from services.quiz_categories import pack_tags_of as _pt
+        from services.quiz_categories import question_categories as _qc
+        from services.quiz_library import flatten_ir_questions as _flat
+        from storage.quiz_time_v2_store import QuizTimeV2Store
+        counts: dict[str, int] = {s: 0 for s in _CATS}
+        total = 0
+        try:
+            packs = await quiz_time_store.list_packs(guild_id)
+            v2s = QuizTimeV2Store()
+            for p in packs:
+                if p["status"] != "approved":
+                    continue
+                rev = await v2s.latest_revision(int(p["id"]))
+                if not rev:
+                    continue
+                ir = rev.get("ir") or {}
+                tags = _pt(ir)
+                for f in _flat(ir):
+                    total += 1
+                    c = _qc(f, tags)
+                    for s in c["cats"]:
+                        counts[s] = counts.get(s, 0) + 1
+        except Exception:
+            logger.exception("category counts failed")
+        self._cat_counts_cache = (now, counts)
+        counts["_total"] = total
+        return counts
+
+    @app_commands.command(
+        name="categories",
+        description="Категории вопросов и доступные количества")
+    @is_bot_owner()
+    async def quiz_categories_cmd(
+            self, interaction: discord.Interaction) -> None:
+        from services.quiz_categories import CATEGORIES as _CATS
+        counts = await self._category_counts(interaction.guild_id)
+        lines = [(f"**Категории** (approved-паки, "
+                  f"вопросов в библиотеке: {counts.get('_total', 0)}):")]
+        for slug, d in _CATS.items():
+            lines.append(
+                f"• `{slug}` — {d['name']}: {counts.get(slug, 0)}")
+        lines.append("\nЗапуск: `/quiz start categories=anime,games`")
+        lines.append("(несколько категорий — сбалансированная выборка; "
+                     "пусто = все вопросы). Только playable/imported "
+                     "вопросы с медиа; 30-дневная история и "
+                     "резервации сохраняются.")
+        await interaction.response.send_message(
+            "\n".join(lines), ephemeral=True)
+
+    @quiz_start.autocomplete("categories")
+    async def _categories_autocomplete(
+            self, interaction: discord.Interaction,
+            current: str) -> list[app_commands.Choice[str]]:
+        from services.quiz_categories import CATEGORIES as _CATS
+        counts = await self._category_counts(interaction.guild_id)
+        cur = (current or "").casefold()
+        out = []
+        for slug, d in _CATS.items():
+            name = d["name"]
+            if cur and cur not in slug and cur not in name.casefold():
+                continue
+            out.append(app_commands.Choice(
+                name=f"{name} — {counts.get(slug, 0)} вопросов",
+                value=slug))
+        out.append(app_commands.Choice(
+            name="Все категории (без фильтра)", value="all"))
+        return out[:25]
 
     def _v2_runtime(self, guild_id: int) -> Any | None:
         v2 = self._v2()
