@@ -104,7 +104,7 @@ async def auth_callback(
     user_row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
-    if user_row is not None:
+    if user_row is not None and not await presence.kill_switch_enabled():
         try:
             invite_url = await _invite_url()
             await presence.publish_user(dict(user_row), SETTINGS.public_url, invite_url=invite_url)

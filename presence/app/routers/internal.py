@@ -85,9 +85,15 @@ async def user_status(discord_id: str) -> dict:
     return _user_state(row)
 
 
+async def _ensure_not_killed() -> None:
+    if await presence.kill_switch_enabled():
+        raise HTTPException(status_code=503, detail="kill_switch")
+
+
 @router.post("/link/start", dependencies=[Depends(require_internal)])
 async def link_start(body: LinkStartBody) -> dict:
     """Создать одноразовую OAuth-связку для Discord-пользователя."""
+    await _ensure_not_killed()
     verifier, challenge = discord_api.pkce_pair()
     link_id = secrets.token_urlsafe(24)
     await db.execute(
@@ -107,6 +113,7 @@ async def link_start(body: LinkStartBody) -> dict:
 @router.post("/link/finish", dependencies=[Depends(require_internal)])
 async def link_finish(body: LinkFinishBody) -> dict:
     """Завершить привязку: проверить, что OAuth прошёл тем же Discord-аккаунтом."""
+    await _ensure_not_killed()
     link = await db.fetch_one(
         """UPDATE presence.link_sessions SET consumed = true
            WHERE link_id = $1 AND consumed = false AND expires_at > now()
@@ -128,6 +135,7 @@ async def link_finish(body: LinkFinishBody) -> dict:
 
 @router.post("/publish", dependencies=[Depends(require_internal)])
 async def publish(body: PublishBody) -> dict:
+    await _ensure_not_killed()
     if not catalog.exists(body.template_id):
         raise HTTPException(status_code=400, detail="unknown_template")
     row = await db.fetch_one(
@@ -155,6 +163,7 @@ async def toggle(body: ToggleBody) -> dict:
     if row is None:
         raise HTTPException(status_code=409, detail="not_connected")
     if body.enabled:
+        await _ensure_not_killed()
         user = dict(row)
         result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
         return {"ok": result["ok"], "error": result["error"]}
