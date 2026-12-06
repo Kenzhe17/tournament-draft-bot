@@ -77,6 +77,11 @@ CREATE TABLE IF NOT EXISTS presence.link_sessions (
     consumed         boolean NOT NULL DEFAULT false,
     created_at       timestamptz NOT NULL DEFAULT now()
 );
+
+-- Hotfix: аккаунт может быть подключён без выбранного шаблона
+-- (template_id NULL = «подключён, но ничего не установлено»).
+-- Идемпотентная миграция для уже существующей БД.
+ALTER TABLE presence.users ALTER COLUMN template_id DROP NOT NULL;
 """
 
 
