@@ -22,9 +22,10 @@ BUNDLES = ROOT / "data" / "quiz_review_bundles"
 OUT = ROOT / "qt2-curate" / "test_subset.json"
 
 # сколько вопросов на категорию в тестовом подмножестве
-TARGETS = {"anime": 40, "memes": 20, "games": 20, "music": 15,
-           "kz": 10}
-MIN_TEXT = 8
+# (все поддерживаемые категории + запас для random/balanced)
+TARGETS = {"anime": 30, "memes": 20, "games": 20, "mobile": 15,
+           "music": 15, "kz": 12, "movies": 15}
+MIN_TEXT = 0  # media-вопросы могут иметь пустой текст
 
 
 def main() -> None:
@@ -58,7 +59,7 @@ def main() -> None:
             adm = q.get("admission") or {}
             if not (adm.get("playable") and q.get("has_media")):
                 continue
-            if len(str(q.get("text") or "")) < MIN_TEXT:
+            if len(str(q.get("text") or "").strip()) < MIN_TEXT:
                 continue
             fp = str(q.get("fingerprint") or "")
             if fp and fp in seen_fp:
@@ -67,32 +68,39 @@ def main() -> None:
                          theme=str(q.get("theme_name") or ""),
                          round_name=str(q.get("round_name") or ""),
                          pack_tags=ir_tags)
-            for slug in c["cats"]:
-                if slug in TARGETS and len(picked[slug]) < TARGETS[slug]:
-                    keys = list(q.get("media_asset_keys") or [])
-                    for sect in ("question_media", "answer_media",
-                                 "explanation_items"):
-                        for it in (q.get(sect) or []):
-                            if isinstance(it, dict) and it.get("asset_key"):
-                                keys.append(str(it["asset_key"]))
-                    paths = {str((manifest.get(k) or {}).get(
-                        "storage_path") or "")
-                        for k in dict.fromkeys(keys)} - {""}
-                    picked[slug].append({
-                        "bundle": bdir.name,
-                        "question_key": q["question_key"],
-                        "fingerprint": fp,
-                        "text": q.get("text"),
-                        "answer": (q.get("answer") or {}).get("display"),
-                        "aliases": (q.get("answer") or {}).get("aliases"),
-                        "media_paths": sorted(paths),
-                        "media_kinds": q.get("media_kinds") or [],
-                        "category": slug,
-                        "primary": c["primary"],
-                    })
-                    if fp:
-                        seen_fp.add(fp)
-                    break
+            want = [s for s in c["cats"]
+                    if s in TARGETS
+                    and len(picked[s]) < TARGETS[s]]
+            if not want:
+                continue
+            # Редкие категории в приоритете: вопрос, попадающий
+            # в несколько категорий, достаётся той, где пула
+            # меньше (mobile не должен «съедаться» games).
+            slug = min(want, key=lambda s: (
+                len(picked[s]) / TARGETS[s], s))
+            keys = list(q.get("media_asset_keys") or [])
+            for sect in ("question_media", "answer_media",
+                         "explanation_items"):
+                for it in (q.get(sect) or []):
+                    if isinstance(it, dict) and it.get("asset_key"):
+                        keys.append(str(it["asset_key"]))
+            paths = {str((manifest.get(k) or {}).get(
+                "storage_path") or "")
+                for k in dict.fromkeys(keys)} - {""}
+            picked[slug].append({
+                "bundle": bdir.name,
+                "question_key": q["question_key"],
+                "fingerprint": fp,
+                "text": q.get("text"),
+                "answer": (q.get("answer") or {}).get("display"),
+                "aliases": (q.get("answer") or {}).get("aliases"),
+                "media_paths": sorted(paths),
+                "media_kinds": q.get("media_kinds") or [],
+                "category": slug,
+                "primary": c["primary"],
+            })
+            if fp:
+                seen_fp.add(fp)
     # storage: уникальные media_paths -> bytes из manifest
     all_paths: dict[str, int] = {}
     per_cat_bytes: dict[str, int] = {}

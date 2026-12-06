@@ -59,15 +59,23 @@ CATEGORIES: dict[str, dict[str, Any]] = {
     "mobile": {
         "name": "Мобильные игры",
         "pack": ("мобильн", "mobile", "android", "ios", "free fire",
-                 "brawl", "бравл", "clash", "кляш", "pubg mobile",
-                 "standoff", "стандофф", "among us", "амонг",
-                 "hay day", "среди нас", "ии", "инф"),
+                 "freefire", "фри файр", "brawl", "бравл", "clash",
+                 "кляш", "pubg mobile", "pubg", "standoff",
+                 "стандофф", "among us", "амонг", "hay day",
+                 "mobile legends", "mlbb", "royal match",
+                 "toy blast", "samolet", "самолётик"),
         "theme": ("мобильн", "mobile", "android", "free fire",
-                  "бравл", "brawl", "clash", "кляш", "pubg",
-                  "стандофф", "standoff", "амонг", "among", "hay day"),
-        "text": ("бравл", "brawl", "free fire", "кляш", "clash",
+                  "freefire", "фри файр", "бравл", "brawl",
+                  "clash", "кляш", "pubg", "стандофф", "standoff",
+                  "амонг", "among", "hay day", "mlbb",
+                  "royal match", "toy blast"),
+        "text": ("бравл", "brawl", "free fire", "freefire",
+                 "фри файр", "кляш", "clash royale", "clash of",
                  "стандофф", "standoff", "амонг", "among us",
-                 "hay day", "гемы", "донат", "выживальщик"),
+                 "hay day", "гемы", "выживальщик",
+                 "mobile legends", "mlbb", "royal match",
+                 "toy blast", "pubg mobile", "самолётик",
+                 "самолетик", "зомби в", "бравл старс"),
     },
     "music": {
         "name": "Музыка",
@@ -118,6 +126,8 @@ ALIASES = {
     "dota": "games", "csgo": "games", "minecraft": "games",
     "мобильные": "mobile", "мобильные игры": "mobile",
     "mobile": "mobile", "free fire": "mobile",
+    "freefire": "mobile", "бравл": "mobile", "brawl": "mobile",
+    "pubg": "mobile", "mlbb": "mobile",
     "музыка": "music", "music": "music", "рэп": "music",
     "казахстан": "kz", "снг": "kz", "казах": "kz", "қазақ": "kz",
     "фильмы": "movies", "фильмы и мультфильмы": "movies",
@@ -164,21 +174,45 @@ def classify(*, text: str = "", theme: str = "", round_name: str = "",
     Сигналы: pack tag > theme > text. Порог — хотя бы одно вхождение
     needle (подстрока, casefold)."""
     tags = " ".join(str(t) for t in (pack_tags or ())).casefold()
+    # Солянки/смешанные паки несут ВСЕ категорийные теги — pack-
+    # сигнал для них обесценивает question-level классификацию
+    # (каждый вопрос получал бы все категории). Для mixed-паков
+    # полагаемся только на theme/text.
+    tags_flat = _norm(tags)
+    if any(k in tags_flat for k in (
+            "солянка", "смешанная", "смешанный", "mixed", "solyanka")):
+        tags = ""
     th = _norm(theme + " " + round_name)
     tx = _norm(text)[:2000]
     scores: dict[str, int] = {}
     primary: str | None = None
     best = 0
+    _short_re_cache: dict[str, Any] = {}
+
+    def _hit(nd: Any, hay: str) -> bool:
+        n = _norm(str(nd))
+        if not n:
+            return False
+        if len(n) >= 5:
+            return n in hay
+        # Короткие needle'ы ('тв','kz','gta','гта') — только как
+        # отдельное слово: 'ответ'/'тема' не должны матчить 'тв'.
+        rx = _short_re_cache.get(n)
+        if rx is None:
+            rx = re.compile(r"(?<!\w)" + re.escape(n) + r"(?!\w)")
+            _short_re_cache[n] = rx
+        return bool(rx.search(hay))
+
     for slug, d in CATEGORIES.items():
         sc = 0
         for nd in d["pack"]:
-            if _norm(str(nd)) and _norm(str(nd)) in tags:
+            if _hit(nd, tags):
                 sc += 3
         for nd in d["theme"]:
-            if _norm(str(nd)) and _norm(str(nd)) in th:
+            if _hit(nd, th):
                 sc += 2
         for nd in d["text"]:
-            if _norm(str(nd)) and _norm(str(nd)) in tx:
+            if _hit(nd, tx):
                 sc += 1
         if sc:
             scores[slug] = sc
