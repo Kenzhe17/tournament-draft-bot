@@ -25,3 +25,9 @@ railway.toml
 qt2-curate/
 *.b64
 .review_token
+prod-backups/
+qt2-content-export/
+qt2-local-data/
+qt2-local-p3-out/
+.upload_chunks/
+shot_*.png
