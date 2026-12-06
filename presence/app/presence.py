@@ -49,6 +49,18 @@ def _with_app_id(activity: dict[str, Any]) -> dict[str, Any]:
     return activity
 
 
+async def kill_switch_enabled() -> bool:
+    """Kill-switch: env PRESENCE_KILL_SWITCH или kv-флаг из admin API."""
+    from .config import SETTINGS
+
+    if SETTINGS.kill_switch:
+        return True
+    try:
+        return bool(await db.kv_get("kill_switch", False))
+    except Exception:  # noqa: BLE001
+        return SETTINGS.kill_switch
+
+
 async def ensure_fresh_token(user: dict[str, Any]) -> str | None:
     """Вернуть валидный access token, при необходимости обновив его."""
     expires_at = user.get("token_expires_at")
