@@ -109,7 +109,9 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
 
     activity = _with_app_id(build_activity(user, public_url))
 
-    for attempt in range(2):
+    refreshed = False
+    recreated = False
+    for _ in range(3):
         result = await discord_api.headless_session(access, activity, session_token)
         if result.ok:
             await db.execute(
@@ -125,8 +127,9 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                 await _event(discord_id, user["template_id"], "publish")
             return {"ok": True, "error": None, "retry_after": 0}
 
-        if result.unauthorized and attempt == 0:
+        if result.unauthorized and not refreshed:
             # access token мог протухнуть между проверкой и запросом — форс-рефреш
+            refreshed = True
             await db.execute(
                 "UPDATE presence.users SET token_expires_at = now() - interval '1 hour' WHERE discord_id = $1",
                 discord_id,
@@ -140,6 +143,13 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                 if not access:
                     return {"ok": False, "error": "no_access_token", "retry_after": 0}
             continue
+
+        # Сессия могла истечь на стороне Discord — один раз создаём заново.
+        if session_token and not recreated and result.status not in (202, 429):
+            recreated = True
+            session_token = None
+            continue
+        break
 
         retry_after = result.retry_after or 0
         # exponential backoff: retry_after + fail_count * 30s (cap 5 мин)
