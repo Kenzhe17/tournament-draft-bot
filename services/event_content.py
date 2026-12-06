@@ -30,6 +30,9 @@ GAME_FILES = {
     "krokodil": "krokodil_ru.json",
 }
 HISTORY_GAME = "history_kz"
+# Legacy-каталожные типы (12 встроенных игр минус каталоги).
+# Extension-каталоги регистрируются через services.event_types
+# (spec.catalog) — см. is_catalog_game().
 GAMES = ("word", "krokodil", HISTORY_GAME)
 DIFFICULTIES = ("easy", "medium", "hard")
 CATEGORIES_WORD = (
@@ -59,9 +62,48 @@ def _import_file(filename: str):
         return p.open("r", encoding="utf-8")
 
 
+def is_catalog_game(game: str) -> bool:
+    """Тип имеет контентный каталог: legacy GAMES или
+    зарегистрированный extension-спек с spec.catalog."""
+    if game in GAMES:
+        return True
+    try:
+        from services import event_types
+        spec = event_types.get_spec(game)
+        return spec is not None and spec.catalog is not None
+    except Exception:
+        return False
+
+
+def catalog_games() -> tuple[str, ...]:
+    """Все каталожные типы: legacy + extension (sorted)."""
+    try:
+        from services import event_types
+        event_types.discover()
+        return tuple(sorted(
+            set(GAMES) | set(event_types.catalog_game_ids())))
+    except Exception:
+        return GAMES
+
+
+def _extension_catalog(game: str):
+    """CatalogSpec extension-игры или None."""
+    try:
+        from services import event_types
+        spec = event_types.get_spec(game)
+        return spec.catalog if spec is not None else None
+    except Exception:
+        return None
+
+
 def catalog_locale(game: str) -> str:
     """Locale bundled/рабочего каталога игры (kk для истории)."""
-    return "kk" if game == HISTORY_GAME else "ru"
+    if game == HISTORY_GAME:
+        return "kk"
+    cat = _extension_catalog(game)
+    if cat is not None:
+        return str(getattr(cat, "locale", "ru") or "ru")
+    return "ru"
 
 
 def validate_catalog(data: Any, game: str) -> list[str]:
@@ -70,6 +112,15 @@ def validate_catalog(data: Any, game: str) -> list[str]:
     if game == HISTORY_GAME:
         from services import history_kz
         return history_kz.validate_catalog(data)
+    cat = _extension_catalog(game)
+    if cat is not None:
+        try:
+            errors = cat.validate(data)
+            return list(errors) if errors else []
+        except Exception:
+            logger.exception("catalog validate failed game=%s",
+                             game)
+            return ["catalog validator crashed"]
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["catalog is not an object"]
@@ -212,6 +263,22 @@ def bundled_catalog(game: str) -> dict[str, Any] | None:
                          HISTORY_GAME, errors[:10])
             return None
         return data
+    cat = _extension_catalog(game)
+    if cat is not None:
+        try:
+            data = cat.bundled()
+        except Exception:
+            logger.exception("bundled catalog %s load failed",
+                             game)
+            return None
+        if not isinstance(data, dict):
+            return None
+        errors = validate_catalog(data, game)
+        if errors:
+            logger.error("bundled catalog %s invalid: %s",
+                         game, errors[:10])
+            return None
+        return data
     if game not in GAME_FILES:
         return None
     data = _load_json_file(GAME_FILES[game])
@@ -234,6 +301,14 @@ def bundled_entries(game: str) -> list[dict[str, Any]]:
 
 
 def bundled_version(game: str) -> str:
+    cat = _extension_catalog(game)
+    if cat is not None:
+        try:
+            v = cat.bundled_version()
+            if v:
+                return str(v)
+        except Exception:
+            pass
     data = bundled_catalog(game)
     return str((data or {}).get("content_version") or "")
 

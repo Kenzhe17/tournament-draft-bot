@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 import discord
 
 from config import get_emoji
-from services import event_games, event_rewards
+from services import event_games, event_rewards, event_types
 
 if TYPE_CHECKING:
     from cogs.coin_drop import _EventSession
@@ -336,6 +336,101 @@ def _chat_mode(session: "_EventSession") -> bool:
     return _cm(session.config)
 
 
+def _ext_clip(t: str, n: int = 1500) -> str:
+    t = str(t).strip()
+    return t if len(t) <= n else t[:n - 1] + "…"
+
+
+def _extension_rows(eid: str, rows: Any) -> list:
+    """ActionRow-кнопки из payload["rows"] spec.public_payload.
+
+    Формат: [[{label, action, style}, ...], ...] — до 5 рядов
+    по 5 кнопок (лимиты Discord). custom_id — тот же
+    ``se2:{eid}:{action}``, что и у legacy."""
+    out = []
+    if not isinstance(rows, (list, tuple)):
+        return out
+    for row in rows[:5]:
+        if not isinstance(row, (list, tuple)):
+            continue
+        ar = discord.ui.ActionRow()
+        for b in row[:5]:
+            if not isinstance(b, dict):
+                continue
+            action = str(b.get("action") or "")
+            if not action:
+                continue
+            ar.add_item(discord.ui.Button(
+                label=_ext_clip(b.get("label") or "•", 80),
+                style=_BTN_STYLES.get(
+                    str(b.get("style") or "secondary"),
+                    discord.ButtonStyle.secondary),
+                custom_id=f"se2:{eid}:{action}"))
+        if ar.children:
+            out.append(ar)
+    return out
+
+
+def _extension_active_view(session: "_EventSession",
+                           spec,
+                           now: float | None = None
+                           ) -> discord.ui.LayoutView:
+    """Активная карточка extension-игры (contract v1).
+
+    Весь контент — из spec.ui + spec.public_payload(config);
+    секреты в payload не попадают по контракту."""
+    eid = session.event_id
+    payload = event_types.spec_public_payload(
+        spec, session.config or {},
+        now=now if now is not None else time.time(),
+        start_ts=session.start_ts)
+    children: list[discord.ui.Item] = [
+        discord.ui.TextDisplay(
+            content=f"## {spec.ui.icon or '🎲'} "
+                    f"{_ext_clip(spec.ui.title or spec.title, 80)}")]
+    for key in ("puzzle", "hint", "status"):
+        v = payload.get(key)
+        if v:
+            children.append(discord.ui.TextDisplay(
+                content=_ext_clip(v)))
+    rule = str(payload.get("rule") or spec.ui.rule or "")
+    if rule and not payload.get("hide_rule"):
+        children.append(discord.ui.TextDisplay(
+            content=_ext_clip(rule, 500)))
+    children.append(discord.ui.Separator())
+
+    info_parts = [_prize_text(session.prize or {}, session.game,
+                              now=now, session=session)]
+    if not spec.ui.hidden_deadline and \
+            not payload.get("hide_deadline"):
+        info_parts.append(f"⏱ <t:{int(session.deadline_ts)}:R>")
+    children.append(discord.ui.TextDisplay(
+        content=" · ".join(info_parts)))
+
+    counter = payload.get("counter")
+    if counter:
+        children.append(discord.ui.TextDisplay(
+            content=str(counter) if isinstance(counter, str)
+            else f"**{counter}**"))
+
+    if spec.input_mode == event_types.InputMode.CHAT_FIRST_CORRECT:
+        hint = spec.ui.chat_hint or "Напиши ответ в чат."
+        slow = " · slowmode 5 сек." \
+            if getattr(session, "slowmode_applied", None) else "."
+        children.append(discord.ui.TextDisplay(
+            content=f"-# {_ext_clip(hint, 300)}{slow}"))
+    elif spec.ui.chat_hint:
+        children.append(discord.ui.TextDisplay(
+            content=f"-# {_ext_clip(spec.ui.chat_hint, 300)}"))
+
+    children.append(_marker(f"se2:{eid}"))
+    children.extend(_extension_rows(eid, payload.get("rows")))
+
+    container = discord.ui.Container(
+        *children, accent_color=int(spec.ui.accent or _ACCENT_TEXT))
+    return _layout(container)
+
+
 # ------------------------------------------------------------------
 # Активная карточка
 # ------------------------------------------------------------------
@@ -344,6 +439,9 @@ def active_view(session: "_EventSession",
                 now: float | None = None) -> discord.ui.LayoutView:
     """Единая компактная карточка активного события (V2)."""
     game = session.game
+    spec = event_types.get_spec(game)
+    if spec is not None:
+        return _extension_active_view(session, spec, now)
     meta = _ui(game)
     eid = session.event_id
     children: list[discord.ui.Item] = []
@@ -564,6 +662,12 @@ def result_view(session: "_EventSession",
     if ans:
         lines.append((f"Дұрыс жауап: **{ans}**" if kk
                       else f"Ответ: **{ans}**"))
+    spec = event_types.get_spec(session.game)
+    if spec is not None:
+        rev = event_types.spec_reveal(spec,
+                                      session.config or {})
+        if rev:
+            lines.append(f"Ответ: **{_ext_clip(rev, 300)}**")
     lines.append(prize_txt if kk else f"Награда: {prize_txt}")
     children.append(discord.ui.TextDisplay(content="\n".join(lines)))
     if kk:
@@ -704,6 +808,20 @@ def final_view(session: "_EventSession",
     detail_line = _game_detail_line(session, outcome)
     if detail_line:
         children.append(discord.ui.TextDisplay(content=detail_line))
+
+    # Extension-игра: reveal (ответ/итог) и result_extra —
+    # только после завершения, секреты раскрываются здесь.
+    spec = event_types.get_spec(game)
+    if spec is not None:
+        rev = event_types.spec_reveal(spec,
+                                      session.config or {})
+        if rev:
+            children.append(discord.ui.TextDisplay(
+                content=f"Ответ: **{_ext_clip(rev, 300)}**"))
+        for line in event_types.spec_result_extra(
+                spec, session.config or {}, outcome):
+            children.append(discord.ui.TextDisplay(
+                content=_ext_clip(line, 500)))
 
     children.append(_marker(f"se2:{session.event_id}"))
 

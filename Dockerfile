@@ -20,6 +20,13 @@ ENV PYTHONUNBUFFERED=1
 ENV DATA_DIR=/app/data
 RUN mkdir -p /app/data
 
+# FFmpeg/FFprobe + codecs — обязательный multimedia-контур
+# Quiz Time 2.0 (аудио/видео вопросы, image+audio->MP4 compose).
+# Debian ffmpeg включает ffprobe, libx264, AAC, libmp3lame, libvorbis.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt ./
 COPY control_center/requirements.txt ./control_center/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt -r control_center/requirements.txt
@@ -37,6 +44,8 @@ COPY control_center/ control_center/
 COPY assets/ assets/
 COPY assets_ds_server/ assets_ds_server/
 COPY content/ content/
+COPY scripts/ffmpeg_smoke.py scripts/ffmpeg_smoke.py
+COPY scripts/quiz_time_v2_prepare_migrate.py scripts/quiz_time_v2_prepare_migrate.py
 COPY --from=panel-build /panel/dist panel/dist
 
 RUN python -c "from games.blackjack import start_blackjack"

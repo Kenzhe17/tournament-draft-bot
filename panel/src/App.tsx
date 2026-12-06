@@ -23,6 +23,7 @@ import EconomyCenter from "./pages/EconomyCenter";
 import DiscordSettings from "./pages/DiscordSettings";
 import Design from "./pages/Design";
 import EventContent from "./pages/EventContent";
+import QuizLibrary from "./pages/QuizLibrary";
 import "./tokens.css";
 import "./style.css";
 
@@ -132,6 +133,7 @@ export default function App() {
       case "economy-center": return <EconomyCenter route={route.rest} />;
       case "shop": return <Shop />;
       case "event-content": return <EventContent />;
+      case "quiz-library": return <QuizLibrary />;
       case "games": return <Games />;
       case "settings": return <Settings module={null} />;
       case "feature-flags": return <Settings module="feature" />;

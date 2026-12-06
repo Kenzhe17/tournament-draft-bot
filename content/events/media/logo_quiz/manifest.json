@@ -1,0 +1,2106 @@
+{
+ "schema_version": 1,
+ "game": "logo_quiz",
+ "assets": {
+  "logo_steam": {
+   "file": "12d8b421b5f5dcf9.png",
+   "mime": "image/png",
+   "bytes": 11638,
+   "sha256": "12d8b421b5f5dcf929e1cb2b2270059ca1ff8d7f3966044f3e59da1fa827a789",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/steam.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_steamdeck": {
+   "file": "ebfe8d06dbc2862f.png",
+   "mime": "image/png",
+   "bytes": 7721,
+   "sha256": "ebfe8d06dbc2862f8540c9a233b87c15f51756e4d4ff652d3048209bf1c7b010",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/steamdeck.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_gogdotcom": {
+   "file": "183ce489801358a5.png",
+   "mime": "image/png",
+   "bytes": 6566,
+   "sha256": "183ce489801358a56d32a03044b56ebf3469ab75744ad5c6a265eca8f1884a21",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/gogdotcom.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_itchdotio": {
+   "file": "884ead62f32dae34.png",
+   "mime": "image/png",
+   "bytes": 9589,
+   "sha256": "884ead62f32dae34c4c35986071bdf7099b8194b40ba300c2bf53a71e798833e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/itchdotio.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_humblebundle": {
+   "file": "3abbfe0c0972d13a.png",
+   "mime": "image/png",
+   "bytes": 8295,
+   "sha256": "3abbfe0c0972d13a4c6d69a177cac953c2ff24e8c224f9829bb63eedd009c204",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/humblebundle.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_origin": {
+   "file": "5df23cf6d8a57c08.png",
+   "mime": "image/png",
+   "bytes": 7431,
+   "sha256": "5df23cf6d8a57c08e249f7c7d8286f5e19694159aef1fd8390ddd4b6f114f3fa",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/origin.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_battlenet": {
+   "file": "2a16968023b755f7.png",
+   "mime": "image/png",
+   "bytes": 11730,
+   "sha256": "2a16968023b755f78a922c92524acba19fb887d108ccbc384ce85ceb863d44a3",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/battledotnet.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_playstation": {
+   "file": "2f1ede7da7ad7afa.png",
+   "mime": "image/png",
+   "bytes": 6476,
+   "sha256": "2f1ede7da7ad7afac0487c0742af6dd8fea713e295bf67e539b9140e5e10823a",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/playstation.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_roblox": {
+   "file": "30e78efc21c29816.png",
+   "mime": "image/png",
+   "bytes": 6758,
+   "sha256": "30e78efc21c298166dc712e79f3635901986f8732706f38c857a7600e31a4713",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/roblox.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_leagueoflegends": {
+   "file": "d9670735e0710908.png",
+   "mime": "image/png",
+   "bytes": 7556,
+   "sha256": "d9670735e07109081d2327e8692f8ed57c7cb26d3eac9d4dacedf33a639dcfa0",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/leagueoflegends.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_fortnite": {
+   "file": "1a0ff4e68f787fa7.png",
+   "mime": "image/png",
+   "bytes": 2686,
+   "sha256": "1a0ff4e68f787fa7acbe7dda13f7a8ac387d9441c5bb3f9484b3813433d81cb7",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/fortnite.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_dota2": {
+   "file": "68ff6849b5b90682.png",
+   "mime": "image/png",
+   "bytes": 10047,
+   "sha256": "68ff6849b5b90682e24dc0571092620ca0b26ae98882546a1fc19ce56fb9ffd8",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/dota2.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_counterstrike": {
+   "file": "59033b538f6b85f2.png",
+   "mime": "image/png",
+   "bytes": 8003,
+   "sha256": "59033b538f6b85f255816d634cc9ebcb6560f9a9139f03f47e92eeb083522830",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/counterstrike.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_valorant": {
+   "file": "0b195a4fce5e97bb.png",
+   "mime": "image/png",
+   "bytes": 5292,
+   "sha256": "0b195a4fce5e97bb742419c6a76c018f04c830ace1e0e778450a8323364c00f8",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/valorant.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_pubg": {
+   "file": "26909746700bb6bf.png",
+   "mime": "image/png",
+   "bytes": 10228,
+   "sha256": "26909746700bb6bf2ad1abb5606279cc69b993c32dda0af63930bc1e8f84dba6",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/pubg.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_undertale": {
+   "file": "214f39c773cdf567.png",
+   "mime": "image/png",
+   "bytes": 2355,
+   "sha256": "214f39c773cdf567243f028c851a64f4908cc7aec2222a94386848d0d5c9a156",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/undertale.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_osu": {
+   "file": "259d1555999abcad.png",
+   "mime": "image/png",
+   "bytes": 11983,
+   "sha256": "259d1555999abcad8c919347608b82a47278ad6eb965b789d2474ff75adf3b56",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/osu.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_chessdotcom": {
+   "file": "875240b8dceb81f6.png",
+   "mime": "image/png",
+   "bytes": 6143,
+   "sha256": "875240b8dceb81f65b910b80e4f4b0dfcda6fef1dd3d2fe65f3bad9906bca662",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/chessdotcom.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_lichess": {
+   "file": "e13be077a3a103cc.png",
+   "mime": "image/png",
+   "bytes": 11116,
+   "sha256": "e13be077a3a103ccee4f5c3059a24aa27ad34e9f1d134748017cc8f3ff320c8c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/lichess.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_minecraft": {
+   "file": "b02e59686c5b0c8b.png",
+   "mime": "image/png",
+   "bytes": 23640,
+   "sha256": "b02e59686c5b0c8b36dcae5754396ee3b1c5570813470cadc4d2b36baa9b4fca",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Minecraft_Logo-en.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Mojang Studios"
+   }
+  },
+  "logo_xbox": {
+   "file": "36c3e62a566aa97b.png",
+   "mime": "image/png",
+   "bytes": 27809,
+   "sha256": "36c3e62a566aa97b896321e192ed7143e9e422da9586559366ce491fd5c846f3",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Xbox_logo_%282019%29.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Microsoft Corporation"
+   }
+  },
+  "logo_nintendo": {
+   "file": "e2bf1de209c91347.png",
+   "mime": "image/png",
+   "bytes": 21074,
+   "sha256": "e2bf1de209c91347f7271892177eff3197f972e75bd446e7e22e9996bb0c24d9",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Nintendo_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Nintendo"
+   }
+  },
+  "logo_amongus": {
+   "file": "61b6d38871c72cfb.png",
+   "mime": "image/png",
+   "bytes": 25101,
+   "sha256": "61b6d38871c72cfb1620ab43ed57ed1e1322ede2c938326a7b9e884cbe32c10b",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Among_Us_Logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "InnerSloth LLC, originally uploaded by <a href=\"//commons.wikimedia.org/w/index.php?title=User:RiskiMuhammad11&action=edit&redlink=1\" class=\"new\" title=\"User:Ri"
+   }
+  },
+  "logo_fallguys": {
+   "file": "61601cdc06aba683.png",
+   "mime": "image/png",
+   "bytes": 12758,
+   "sha256": "61601cdc06aba6833c928c824f8059eb34a11cdfb050984107167f00ff4f71f4",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Fall_Guys_Logo_Wordmark.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Mediatonic Limited"
+   }
+  },
+  "logo_genshin": {
+   "file": "41163c2c8a44a28a.png",
+   "mime": "image/png",
+   "bytes": 17291,
+   "sha256": "41163c2c8a44a28a43d6fe28de369aba019b4fb2746424acaf78424e6fef1954",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Genshin_Impact_wordmark.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "™/®miHoYo/HoYoverse"
+   }
+  },
+  "logo_wutheringwaves": {
+   "file": "a1e762b7df464559.png",
+   "mime": "image/png",
+   "bytes": 16570,
+   "sha256": "a1e762b7df4645597a0eb911ff7c4cb8ab815f53c0a92b5a77c6b406b024c1d7",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Wuthering_Waves_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "™/®Kuro Games"
+   }
+  },
+  "logo_mobilelegends": {
+   "file": "69c117e66b655910.png",
+   "mime": "image/png",
+   "bytes": 435148,
+   "sha256": "69c117e66b655910d06b744b10bb9a6f87ed35fa93d5e5b170be961119fea47a",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Mobile_Legends_Logo.webp",
+    "license": "CC BY-SA 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "DienRuel"
+   }
+  },
+  "logo_callofduty": {
+   "file": "f397ce0f16b80bd8.png",
+   "mime": "image/png",
+   "bytes": 4710,
+   "sha256": "f397ce0f16b80bd83e711470f909123c268eccf7e6fcc94c79f428291ec385a1",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Call_of_Duty_logo_2023.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Activision"
+   }
+  },
+  "logo_apexlegends": {
+   "file": "2f2618909b916810.png",
+   "mime": "image/png",
+   "bytes": 14515,
+   "sha256": "2f2618909b9168107a35c8cb85c387a0dbdae3ca12c1696d2d2a5639549253a4",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Apex_Legends_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Respawn Entertainment<a href=\"https://en.wikipedia.org/wiki/Electronic_Arts\" class=\""
+   }
+  },
+  "logo_overwatch": {
+   "file": "ccaad4d0aa556101.png",
+   "mime": "image/png",
+   "bytes": 49543,
+   "sha256": "ccaad4d0aa556101dd79b01c21e9fa232c0f0ee00c79ef419d13fbebb5f3cc53",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Overwatch_2_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Bl"
+   }
+  },
+  "logo_zenless": {
+   "file": "2914d6152e423307.png",
+   "mime": "image/png",
+   "bytes": 12419,
+   "sha256": "2914d6152e4233071a1949c15742c1443b15a353ca5f09ca49cc756ad7b040e0",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Zenless_Zone_Zero_wordmark.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "™/®miHoYo/HoYoverse"
+   }
+  },
+  "logo_marvelrivals": {
+   "file": "1fd1d076269a25d6.png",
+   "mime": "image/png",
+   "bytes": 26556,
+   "sha256": "1fd1d076269a25d6582e9be4c7ecdd805301383c07f2892aff2b5f9616d20883",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_Marvel_Rivals.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "NetEase - Chinese Internet technology company"
+   }
+  },
+  "logo_gta": {
+   "file": "5af0b0e76caa5497.png",
+   "mime": "image/png",
+   "bytes": 14767,
+   "sha256": "5af0b0e76caa54977257722ed2a52450da7429536148015075d3064e6038857e",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Grand_Theft_Auto_logo_series.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Rockstar Games"
+   }
+  },
+  "logo_witcher": {
+   "file": "3acc2aa79c6e7ccf.png",
+   "mime": "image/png",
+   "bytes": 29834,
+   "sha256": "3acc2aa79c6e7ccf093b11387a22fbb3e190a59b29136e4d62b369d3bdd21c6b",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/EN_The-Witcher-3_Logo-Black_RGB.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "CD Projekt RED"
+   }
+  },
+  "logo_cyberpunk": {
+   "file": "d97878a4802b1db5.png",
+   "mime": "image/png",
+   "bytes": 70104,
+   "sha256": "d97878a4802b1db5d4bb9714fcbe18dc52403432c5773af1cbe8708cd7358670",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Cyberpunk_2077_logo_black.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "CD Projekt RED"
+   }
+  },
+  "logo_eldenring": {
+   "file": "4b3169aeedfcf2dc.png",
+   "mime": "image/png",
+   "bytes": 13312,
+   "sha256": "4b3169aeedfcf2dcc40a32c24e10b21f856724873dac332cd2d70fe28727f58e",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Elden_Ring_logo_black.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "various"
+   }
+  },
+  "logo_skyrim": {
+   "file": "34db7cd4eb3413ae.png",
+   "mime": "image/png",
+   "bytes": 13591,
+   "sha256": "34db7cd4eb3413ae615d9631757b7f8230c6ac2c143d368bdf222c8644232337",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Skyrim_logo.png",
+    "license": "CC BY-SA 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Bethesda Software"
+   }
+  },
+  "logo_fallout": {
+   "file": "048e911a8c3e5862.png",
+   "mime": "image/png",
+   "bytes": 21889,
+   "sha256": "048e911a8c3e5862d5dedb6a8b4a14583c168b067b703efa1ced5a4262281725",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Fallout_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Bethesda Softworks, LLC"
+   }
+  },
+  "logo_portal": {
+   "file": "4923c29794c6bbb1.png",
+   "mime": "image/png",
+   "bytes": 22676,
+   "sha256": "4923c29794c6bbb1e3cc624e80f25dca16bf62fd1ee239e5063b3fcd0a50644f",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Portal_Logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Valve"
+   }
+  },
+  "logo_doom": {
+   "file": "5489bd0782b06182.png",
+   "mime": "image/png",
+   "bytes": 10453,
+   "sha256": "5489bd0782b061822ad303cda557cfd12c0f3b614c1e6c0e9c4c9a59fab83670",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Doom_%E2%80%93_Game%E2%80%99s_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "id Software; Bethesda Softworks, LLC"
+   }
+  },
+  "logo_rocketleague": {
+   "file": "74a6d1d0ceefb88e.png",
+   "mime": "image/png",
+   "bytes": 63098,
+   "sha256": "74a6d1d0ceefb88e84766f56f8a7564effa241c6cb4d188c15ecd6ddb1cbe2fe",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Rocket_League_logo.svg",
+    "license": "CC BY-SA 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Psyonix, Inc."
+   }
+  },
+  "logo_teamfortress": {
+   "file": "ec702b228e818cd2.png",
+   "mime": "image/png",
+   "bytes": 78239,
+   "sha256": "ec702b228e818cd261255ab837bcbebc1cfc65133e30124acdcdb4b0a7c25824",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Team-Fortress-2-logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Valve Software"
+   }
+  },
+  "logo_splatoon": {
+   "file": "b3560027ef017820.png",
+   "mime": "image/png",
+   "bytes": 28301,
+   "sha256": "b3560027ef017820f0faf65d387f27c04b3cafb10090ad15085ac5e4980e8067",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Splatoon_monochrome_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Nintendo Co., Ltd."
+   }
+  },
+  "logo_whatsapp": {
+   "file": "dae9ca31fc009625.png",
+   "mime": "image/png",
+   "bytes": 11162,
+   "sha256": "dae9ca31fc0096253a4bac69ceefefeb4f3a5934cafa946e422f03013bb10324",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/whatsapp.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_telegram": {
+   "file": "26068b90dee6fb26.png",
+   "mime": "image/png",
+   "bytes": 8486,
+   "sha256": "26068b90dee6fb26bd417cf98cd472553f61673833656601a3b7a42914edfe4c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/telegram.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_discord": {
+   "file": "e5249ae1afc684a8.png",
+   "mime": "image/png",
+   "bytes": 7820,
+   "sha256": "e5249ae1afc684a8160bc4b28abd5ecbbf43fecc6a5f949b450b231ab875e3b9",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/discord.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_signal": {
+   "file": "fae755d706820b9c.png",
+   "mime": "image/png",
+   "bytes": 12858,
+   "sha256": "fae755d706820b9c7da816bc0281801e808b735dd01d1961442bd1a4e4cbd356",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/signal.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_instagram": {
+   "file": "5cf5fbd06854a109.png",
+   "mime": "image/png",
+   "bytes": 10524,
+   "sha256": "5cf5fbd06854a10992973c29e8544750df2aef01157dc6e363b7772589c11b1d",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/instagram.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_tiktok": {
+   "file": "b12e22ad7dadd44b.png",
+   "mime": "image/png",
+   "bytes": 6267,
+   "sha256": "b12e22ad7dadd44bf37799622de911773844a58978e88ce1e304a4ffeaeb410c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/tiktok.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_youtube": {
+   "file": "4059b869a93f2dd4.png",
+   "mime": "image/png",
+   "bytes": 5179,
+   "sha256": "4059b869a93f2dd4ea8518e7e92cb5f37798da555aa6034ca39d65a2a1690748",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/youtube.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_twitch": {
+   "file": "0f7a53a5991c07b9.png",
+   "mime": "image/png",
+   "bytes": 3436,
+   "sha256": "0f7a53a5991c07b902d1e47fff075f7705bc18ae42ca4f19c5dd066e8792d52e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/twitch.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_netflix": {
+   "file": "72765b006fd6bce1.png",
+   "mime": "image/png",
+   "bytes": 6616,
+   "sha256": "72765b006fd6bce11fca06dc8ed1ef775019b6e074e67e65451d219b0088158d",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/netflix.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_spotify": {
+   "file": "b2d07e1ea23cb8b9.png",
+   "mime": "image/png",
+   "bytes": 9864,
+   "sha256": "b2d07e1ea23cb8b94c088a7125506bc91a8f8f9cc32399d9cc4348ed5462c1f7",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/spotify.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_reddit": {
+   "file": "5a0153fb07c5300d.png",
+   "mime": "image/png",
+   "bytes": 10766,
+   "sha256": "5a0153fb07c5300d609720561c13a24536189066300568d8c4e198dcf0d043cc",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/reddit.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_pinterest": {
+   "file": "77cb513c4fa13594.png",
+   "mime": "image/png",
+   "bytes": 11144,
+   "sha256": "77cb513c4fa135946df1a57db54dd363ca69cdbb730d7b32bf1f96dca1cd9d44",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/pinterest.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_snapchat": {
+   "file": "a36ca32a24038168.png",
+   "mime": "image/png",
+   "bytes": 6688,
+   "sha256": "a36ca32a240381686289e664499e28a90c64c97db5fa0b859357de4873b47860",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/snapchat.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_facebook": {
+   "file": "c3aee6a67ce4e85f.png",
+   "mime": "image/png",
+   "bytes": 7130,
+   "sha256": "c3aee6a67ce4e85f7f05b82553cec0920588bf66b8a646d99b82cef4d35eda8c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/facebook.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_messenger": {
+   "file": "1d1ae193abc8216a.png",
+   "mime": "image/png",
+   "bytes": 8658,
+   "sha256": "1d1ae193abc8216a4a81656e8e00c5ed29ad7adc39dd52aa6272995c17ab9add",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/messenger.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_threads": {
+   "file": "8b54e3ffe55062fa.png",
+   "mime": "image/png",
+   "bytes": 11360,
+   "sha256": "8b54e3ffe55062fa6fb3983057d2ec3236c2194d98429f05ef9d1541823404a7",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/threads.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_vk": {
+   "file": "208eb61b100c27b6.png",
+   "mime": "image/png",
+   "bytes": 7696,
+   "sha256": "208eb61b100c27b609db2328ec753c33ef4632f922d6c60317ee3dfff4418488",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/vk.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_odnoklassniki": {
+   "file": "fb8266d2f9a541e8.png",
+   "mime": "image/png",
+   "bytes": 8053,
+   "sha256": "fb8266d2f9a541e81de1617b17f2a9095c92658fbea6f1539eb93d2d0e46a079",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/odnoklassniki.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_wechat": {
+   "file": "03404e63c0f9eaca.png",
+   "mime": "image/png",
+   "bytes": 8931,
+   "sha256": "03404e63c0f9eacaa7bf7475cc1cbacaa7cf47f15a0d930423977ce462e8b1a3",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/wechat.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_zoom": {
+   "file": "7f52669aff302c4e.png",
+   "mime": "image/png",
+   "bytes": 6664,
+   "sha256": "7f52669aff302c4e77818708dbce19dc43ac052f3c5a79a0eaac0aaa83991c67",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/zoom.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_notion": {
+   "file": "1dfd0ce32b924a74.png",
+   "mime": "image/png",
+   "bytes": 7585,
+   "sha256": "1dfd0ce32b924a74db7fcc23342a987fb458d70ee9af518bb8aad41b486caa7c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/notion.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_figma": {
+   "file": "62f3e58ab2c9183e.png",
+   "mime": "image/png",
+   "bytes": 9632,
+   "sha256": "62f3e58ab2c9183e8c43bcf20c703c8cb4884f90d798501330eb3363aa28d1be",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/figma.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_github": {
+   "file": "96a2812554e732c7.png",
+   "mime": "image/png",
+   "bytes": 9190,
+   "sha256": "96a2812554e732c79b90f1764492dccd4a578e2e6812ae06080b63e96f2efb0f",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/github.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_gitlab": {
+   "file": "898779b0268a16b9.png",
+   "mime": "image/png",
+   "bytes": 6400,
+   "sha256": "898779b0268a16b9cbce688b527c2fa9226ec55a4b9d644ee47c1605d1d8a49c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/gitlab.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_firefox": {
+   "file": "9f1cc11705b4b04e.png",
+   "mime": "image/png",
+   "bytes": 9448,
+   "sha256": "9f1cc11705b4b04e92bcaca90c1223c216dbbc3cea1074e16ea23068b3354c38",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/firefox.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_brave": {
+   "file": "a57f8eac789aded5.png",
+   "mime": "image/png",
+   "bytes": 11263,
+   "sha256": "a57f8eac789aded50c7a50ff1211b607c1e69cf5490dd82fd32032a6fd2b8fcd",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/brave.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ubuntu": {
+   "file": "336a01ab2dc3d910.png",
+   "mime": "image/png",
+   "bytes": 10186,
+   "sha256": "336a01ab2dc3d910aba7d86211c1e1eed6baaafd0dea14c0bb8797236025dc57",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ubuntu.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_wordpress": {
+   "file": "f9ddbe0aec7a0598.png",
+   "mime": "image/png",
+   "bytes": 13213,
+   "sha256": "f9ddbe0aec7a05984aea1039460febf574412168bf782238b811a73b1c0e9d9e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/wordpress.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_medium": {
+   "file": "a25d5b33205582a8.png",
+   "mime": "image/png",
+   "bytes": 8343,
+   "sha256": "a25d5b33205582a8feeef43d3a6db70698d3316056ae8cbbf9924a7c01ed0fb3",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/medium.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_substack": {
+   "file": "10732a501eabffdd.png",
+   "mime": "image/png",
+   "bytes": 4213,
+   "sha256": "10732a501eabffddd50428df18963dcd9866ef8eb7ca6abdaae81fb7ee173422",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/substack.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_patreon": {
+   "file": "f860dcdd17379055.png",
+   "mime": "image/png",
+   "bytes": 6147,
+   "sha256": "f860dcdd1737905545605933b5fdf80009297102825250dc799637ca2dce115d",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/patreon.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_paypal": {
+   "file": "1da01a7b4e98fc22.png",
+   "mime": "image/png",
+   "bytes": 7987,
+   "sha256": "1da01a7b4e98fc2294d99e436791abcdc8c2e2bb5c1e35da177cc544e67a28b4",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/paypal.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_revolut": {
+   "file": "acd5aa436edef3a3.png",
+   "mime": "image/png",
+   "bytes": 5964,
+   "sha256": "acd5aa436edef3a39e4cdc0a1f96792650f5daee92b69e216dd1bc2be22cb7ac",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/revolut.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_wise": {
+   "file": "1469a6c33560cf88.png",
+   "mime": "image/png",
+   "bytes": 6417,
+   "sha256": "1469a6c33560cf88e35df745465bd19267aa71eb9cb08ea11965a54283b0f4c6",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/wise.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_stripe": {
+   "file": "c63e408169b7162b.png",
+   "mime": "image/png",
+   "bytes": 7630,
+   "sha256": "c63e408169b7162b1cdbd81b664ba72e2f9ae7fd8b8dcf1792f0fd194520cdea",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/stripe.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_shopify": {
+   "file": "9c4b311d2c672b53.png",
+   "mime": "image/png",
+   "bytes": 9898,
+   "sha256": "9c4b311d2c672b532d2c12956343d3a4b959b457e5f84b07518b8b0f172203fe",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/shopify.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_etsy": {
+   "file": "64662d517028637c.png",
+   "mime": "image/png",
+   "bytes": 5652,
+   "sha256": "64662d517028637c1cdc6f79d9c8646339e6f56804cad266490c02c5b673c8db",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/etsy.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ebay": {
+   "file": "f99bd8953bcac1b8.png",
+   "mime": "image/png",
+   "bytes": 7524,
+   "sha256": "f99bd8953bcac1b8d36339a05167ec3f2f849cf05843893c6d8d4ac0e3aab16f",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ebay.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_kinopoisk": {
+   "file": "7ab3272fac86782f.png",
+   "mime": "image/png",
+   "bytes": 9476,
+   "sha256": "7ab3272fac86782f96cacdc5f362714f7f7f8c2e00dc459f333ee68655f83792",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/kinopoisk.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_duolingo": {
+   "file": "b3fa8db9f805e328.png",
+   "mime": "image/png",
+   "bytes": 13903,
+   "sha256": "b3fa8db9f805e328f42d19a38ad90b9165c16d637b6f4455944c9c5914b0b13e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/duolingo.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_kick": {
+   "file": "af02938efb114787.png",
+   "mime": "image/png",
+   "bytes": 2264,
+   "sha256": "af02938efb114787db404c4a9cd261447b942f6fca0dde2f6f12ef12e961f101",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/kick.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_applemusic": {
+   "file": "8da50c6b82e1cf41.png",
+   "mime": "image/png",
+   "bytes": 6231,
+   "sha256": "8da50c6b82e1cf411738a40948b4cbcdf577d02bd9d0c48c0092c67a9b8cb785",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/applemusic.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_google": {
+   "file": "eef71694c6d7589a.png",
+   "mime": "image/png",
+   "bytes": 7932,
+   "sha256": "eef71694c6d7589a3dc8175a5b4dfd5571543649f35c76abfc6b2bd8c0d0330d",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/google.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_apple": {
+   "file": "4cc64bf517a4dca3.png",
+   "mime": "image/png",
+   "bytes": 6724,
+   "sha256": "4cc64bf517a4dca3de3a94ede77ba8352c2f880c82899aba5b12771705223309",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/apple.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_samsung": {
+   "file": "365f9e6ffb8009f4.png",
+   "mime": "image/png",
+   "bytes": 6221,
+   "sha256": "365f9e6ffb8009f4b57c9a6a57afffee5dee707da749ec0bbac66bbbc05fb8d5",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/samsung.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_sony": {
+   "file": "2c3324f50f99286c.png",
+   "mime": "image/png",
+   "bytes": 6199,
+   "sha256": "2c3324f50f99286c90e9836696f452a9e0a841f510fb9bc1bcd35e710260a56e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/sony.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_huawei": {
+   "file": "43aa07f4c4ef4dba.png",
+   "mime": "image/png",
+   "bytes": 11185,
+   "sha256": "43aa07f4c4ef4dbad64d327809ed2c1ae2596c68c0b536400d8d2e589596d3a9",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/huawei.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_xiaomi": {
+   "file": "84b9cface6636da5.png",
+   "mime": "image/png",
+   "bytes": 6368,
+   "sha256": "84b9cface6636da5105c0789d32d4f97dce0d9caf4d38bc8cc8b2de0d74a71d3",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/xiaomi.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_lenovo": {
+   "file": "87ae96b148f762fb.png",
+   "mime": "image/png",
+   "bytes": 5909,
+   "sha256": "87ae96b148f762fb393b84b36510bc19d76fc34244837d11054fb9e176076e23",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/lenovo.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_asus": {
+   "file": "fa2c8b3e734e2ccb.png",
+   "mime": "image/png",
+   "bytes": 4983,
+   "sha256": "fa2c8b3e734e2ccb881c299630391eb6150be06555ff1991f9403fe6a22297f2",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/asus.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_oppo": {
+   "file": "980ee9e518c08ae5.png",
+   "mime": "image/png",
+   "bytes": 6696,
+   "sha256": "980ee9e518c08ae5854b1116717267ec0da66fca86b1fc267eebc6b8e45c7e51",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/oppo.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_vivo": {
+   "file": "3739fd6db47d6783.png",
+   "mime": "image/png",
+   "bytes": 5601,
+   "sha256": "3739fd6db47d67836d90709753a2860b9a0991b280f6a7f7f3fe37a4a3b17930",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/vivo.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_intel": {
+   "file": "41b443ba183bfc63.png",
+   "mime": "image/png",
+   "bytes": 5638,
+   "sha256": "41b443ba183bfc632890887740a07fb9be5d82b0a965f2a823989ba84cdc120f",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/intel.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_amd": {
+   "file": "fc6968a68c823a08.png",
+   "mime": "image/png",
+   "bytes": 5224,
+   "sha256": "fc6968a68c823a0849b36574a880faebb4f784f8b4aedfd7b80b513d1444881e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/amd.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_nvidia": {
+   "file": "d32f407f71b9e811.png",
+   "mime": "image/png",
+   "bytes": 9363,
+   "sha256": "d32f407f71b9e811641b2bf9be1b3843d1593e7c21efcf56d1918ca084dd2561",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/nvidia.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_qualcomm": {
+   "file": "e48298337fa2afbd.png",
+   "mime": "image/png",
+   "bytes": 8921,
+   "sha256": "e48298337fa2afbd4bd7782bef2f5b5bcf26065fa9ab4f0e965f2f6a24c54085",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/qualcomm.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_nike": {
+   "file": "281f34dbe40a1176.png",
+   "mime": "image/png",
+   "bytes": 4793,
+   "sha256": "281f34dbe40a117693a1ab218c714b7b46836b2012e42fe93f509db2f4585ae6",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/nike.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_adidas": {
+   "file": "f2aac95575ea0f1f.png",
+   "mime": "image/png",
+   "bytes": 6968,
+   "sha256": "f2aac95575ea0f1fcfec9300a9ffd77c0d9949e90fcfdb4482e31b764106639b",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/adidas.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_puma": {
+   "file": "4fc96af038ba4608.png",
+   "mime": "image/png",
+   "bytes": 7535,
+   "sha256": "4fc96af038ba46089ee79b10c060c2418b71e73aa03c1a910a3e9ef5902a6a7f",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/puma.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_newbalance": {
+   "file": "b603d7275e7131b0.png",
+   "mime": "image/png",
+   "bytes": 6539,
+   "sha256": "b603d7275e7131b00b4d346453ae4b52f211b80b5fea76e8167c2e6e403f6485",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/newbalance.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_underarmour": {
+   "file": "41b84334e41efe2a.png",
+   "mime": "image/png",
+   "bytes": 7263,
+   "sha256": "41b84334e41efe2af548ec69afb28e8c77c1693435c6c155315caf478cfdf61d",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/underarmour.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_cocacola": {
+   "file": "a036eab55c71f72f.png",
+   "mime": "image/png",
+   "bytes": 12490,
+   "sha256": "a036eab55c71f72f36d142c417d2326d712eefaa194c07a1b48d758fbfc71b9c",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/cocacola.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_mcdonalds": {
+   "file": "610fc91cb0411776.png",
+   "mime": "image/png",
+   "bytes": 7957,
+   "sha256": "610fc91cb0411776e160470b36de72e4cce7f67cf6071f65cebf894c99766d06",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/mcdonalds.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_starbucks": {
+   "file": "d5c82594bc292b0f.png",
+   "mime": "image/png",
+   "bytes": 24206,
+   "sha256": "d5c82594bc292b0f53f1647df61630fcd22ca4c84d3b695a73e230ddbd1652a9",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/starbucks.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_kfc": {
+   "file": "90f5aad102ce7e72.png",
+   "mime": "image/png",
+   "bytes": 6817,
+   "sha256": "90f5aad102ce7e72edeb68394619c3c668675cd256a7e60e2ee186e38cc08abb",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/kfc.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_burgerking": {
+   "file": "7da1a8e702d9c5e1.png",
+   "mime": "image/png",
+   "bytes": 13083,
+   "sha256": "7da1a8e702d9c5e1d4fcc70e79b22a354b1ac71dbb0747a140bfc037aa045c20",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/burgerking.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ikea": {
+   "file": "0373fe17ef97a2e6.png",
+   "mime": "image/png",
+   "bytes": 6326,
+   "sha256": "0373fe17ef97a2e6f5d0e29e0e48f5422666e6a3068ceb425c2dfb0952830b9e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ikea.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_zara": {
+   "file": "4df539c97ceb9bc7.png",
+   "mime": "image/png",
+   "bytes": 8307,
+   "sha256": "4df539c97ceb9bc7208da973087a8f161ad57325f74a2f4a031b52f6370179e8",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/zara.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_uniqlo": {
+   "file": "2a87664aca7efd84.png",
+   "mime": "image/png",
+   "bytes": 6544,
+   "sha256": "2a87664aca7efd8440cd7a1455ec2750355ed38949a65f5d8827f51b056576f1",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/uniqlo.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_dior": {
+   "file": "148fcf6924fb5e18.png",
+   "mime": "image/png",
+   "bytes": 6757,
+   "sha256": "148fcf6924fb5e18136904ccda2afffa4fe53de8d551d9f05e9fa0827f6cad1a",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/dior.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_hermes": {
+   "file": "d467df95d1e1e3e1.png",
+   "mime": "image/png",
+   "bytes": 4357,
+   "sha256": "d467df95d1e1e3e1aa2deb269789b276535a56fe6d3d228ea433a03e36a869eb",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/hermes.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_lg": {
+   "file": "1f33195d477a2e80.png",
+   "mime": "image/png",
+   "bytes": 7644,
+   "sha256": "1f33195d477a2e80ecd8620377e7a1f0338009e0e771a23f636f67b087d9c854",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/lg.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_bosch": {
+   "file": "1e73366b2cf666aa.png",
+   "mime": "image/png",
+   "bytes": 11866,
+   "sha256": "1e73366b2cf666aa4dd1cd30fbb2c501a9b8ac8370839c93746fb4794bf553af",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/bosch.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_thenorthface": {
+   "file": "316451494c84027a.png",
+   "mime": "image/png",
+   "bytes": 8780,
+   "sha256": "316451494c84027a2e962c9de55ca92bc34e4644cc16cd48e4165223ad39314e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/thenorthface.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_jordan": {
+   "file": "8b8279561cc2820d.png",
+   "mime": "image/png",
+   "bytes": 8631,
+   "sha256": "8b8279561cc2820d095dc7560db14cc84c33ded63d6ad3a0add886ae422a2f77",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/jordan.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ferrari": {
+   "file": "4349e89337012029.png",
+   "mime": "image/png",
+   "bytes": 15808,
+   "sha256": "4349e89337012029aeda1097495f41e4f69c9d302b9ea2fab58dd8a822acc4d5",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ferrari.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_lamborghini": {
+   "file": "66737e0dbfc9eb93.png",
+   "mime": "image/png",
+   "bytes": 15522,
+   "sha256": "66737e0dbfc9eb938d64cfe8564f7afac73691919f187e383f0db3ef38129765",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/lamborghini.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_bmw": {
+   "file": "2acb4d2050cfeaae.png",
+   "mime": "image/png",
+   "bytes": 14297,
+   "sha256": "2acb4d2050cfeaaed6604707714277730b6aab16dc3ae1bc7c6ee32800e06933",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/bmw.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_audi": {
+   "file": "814c1c5c47cb0c66.png",
+   "mime": "image/png",
+   "bytes": 8588,
+   "sha256": "814c1c5c47cb0c66f4184c6a4a3878e5ad5518da5ce4829728024ec47c46b8d6",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/audi.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_porsche": {
+   "file": "d1e2a1d2e0b67438.png",
+   "mime": "image/png",
+   "bytes": 20869,
+   "sha256": "d1e2a1d2e0b67438452541faeb31ec2d10489538b6841675cd7a2da9b4532446",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/porsche.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_volkswagen": {
+   "file": "aa0e0c8693163538.png",
+   "mime": "image/png",
+   "bytes": 14143,
+   "sha256": "aa0e0c86931635381fcde3db15f2d11b1162e49d24920d12b1c92f7050783dd4",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/volkswagen.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_toyota": {
+   "file": "be1c522bb0dc459d.png",
+   "mime": "image/png",
+   "bytes": 10850,
+   "sha256": "be1c522bb0dc459db812c53c1faceebd6b5ff2b0ddf4b71595dadc309118b882",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/toyota.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_honda": {
+   "file": "f3de41ef02c802ee.png",
+   "mime": "image/png",
+   "bytes": 9389,
+   "sha256": "f3de41ef02c802ee6653ca7ea14b9626ba5827ed4577458dbb44373892da7c06",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/honda.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ford": {
+   "file": "85a404562ebc95a1.png",
+   "mime": "image/png",
+   "bytes": 11253,
+   "sha256": "85a404562ebc95a10a85d288c34c75f3465af31a9287a24b9ed0351947da7ff6",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ford.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_tesla": {
+   "file": "39d18efcd770f38c.png",
+   "mime": "image/png",
+   "bytes": 7647,
+   "sha256": "39d18efcd770f38c883a91a60c6cdbf66b8a5798dbd9a946ef2ffbb4c4142fbf",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/tesla.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_hyundai": {
+   "file": "d79e6378e62ba8d2.png",
+   "mime": "image/png",
+   "bytes": 8995,
+   "sha256": "d79e6378e62ba8d2de5a39e73bdc4270b4a433368fe7b564ac465031bbd6a877",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/hyundai.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ubisoft": {
+   "file": "d4ea38622da81a1a.png",
+   "mime": "image/png",
+   "bytes": 13515,
+   "sha256": "d4ea38622da81a1ad793a147262978a926ebaf2f8f98732b0f6fa22e2ce7c8e3",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ubisoft.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_activision": {
+   "file": "1cb1abe25159f287.png",
+   "mime": "image/png",
+   "bytes": 6829,
+   "sha256": "1cb1abe25159f2879a8dab0a2f4a28c5fdcb8726c97a16d86edd3c242478ae26",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/activision.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_ea": {
+   "file": "0533a481f3098c8e.png",
+   "mime": "image/png",
+   "bytes": 6194,
+   "sha256": "0533a481f3098c8edb466c3042f0cfdc80f767cdc91d553ebb38834273f9d974",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ea.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_riotgames": {
+   "file": "7e68f610edb69ea1.png",
+   "mime": "image/png",
+   "bytes": 6871,
+   "sha256": "7e68f610edb69ea17492a1c7a1c37ab2597c2741e2bab0800e4fe3fee6cac13e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/riotgames.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_supercell": {
+   "file": "9d5911ca7ced6712.png",
+   "mime": "image/png",
+   "bytes": 5590,
+   "sha256": "9d5911ca7ced67124c7f6ed74ba1057a0e35f9ea420b3ee5f184a5867f39fa36",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/supercell.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_sega": {
+   "file": "8b229720f14d96ac.png",
+   "mime": "image/png",
+   "bytes": 8080,
+   "sha256": "8b229720f14d96accbb20899180bceba7223c41eefc31af69d1550662626a341",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/sega.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_squareenix": {
+   "file": "1aef6e9aa1f5e991.png",
+   "mime": "image/png",
+   "bytes": 2306,
+   "sha256": "1aef6e9aa1f5e991d554f0cbf7652fb8ab6d6d8413c9685d1a57a3b61a58fc09",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/squareenix.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_rockstargames": {
+   "file": "ccd1ad26e6006895.png",
+   "mime": "image/png",
+   "bytes": 9167,
+   "sha256": "ccd1ad26e600689560d0ac5a34808a3f35b83db16588399263786bafd3f4495e",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/rockstargames.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_natusvincere": {
+   "file": "244fbffa4c5bb250.png",
+   "mime": "image/png",
+   "bytes": 35494,
+   "sha256": "244fbffa4c5bb2500bc9c0d44761e882185c99ce4431b3425110e2f1750b3a2e",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/NAVI-Logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Natus Vincere"
+   }
+  },
+  "logo_astralis": {
+   "file": "a20e504980deec1b.png",
+   "mime": "image/png",
+   "bytes": 15848,
+   "sha256": "a20e504980deec1b6a8299ef7845f35e58c5c8012cb6e4f27e7924a946befc78",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Astralis_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Astralis"
+   }
+  },
+  "logo_cloud9": {
+   "file": "ba36ccdf0f29fe56.png",
+   "mime": "image/png",
+   "bytes": 25741,
+   "sha256": "ba36ccdf0f29fe5662fc440d3c5575e4f33e7437bb7c490365a7aeefec58af88",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Cloud9_logo_c._2023.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Cloud9"
+   }
+  },
+  "logo_fazeclan": {
+   "file": "b3953e6d2ffb97b4.png",
+   "mime": "image/png",
+   "bytes": 14673,
+   "sha256": "b3953e6d2ffb97b44adbe8136daa155b26da247fdf4333521bba8e0cf63f4b98",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Faze_Clan.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Faze Clan"
+   }
+  },
+  "logo_t1esports": {
+   "file": "eb3eba4625ae3126.png",
+   "mime": "image/png",
+   "bytes": 8344,
+   "sha256": "eb3eba4625ae3126398f68990177b07c74f5d804269872f65282a69a5c100456",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/T1_esports_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "T1"
+   }
+  },
+  "logo_thieves": {
+   "file": "be9ecbd7e18d5363.png",
+   "mime": "image/png",
+   "bytes": 57239,
+   "sha256": "be9ecbd7e18d536397a89bef40f6ab7d755c655b83d6b2a8128b8ac98d76b197",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/100_Thieves_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "100 Thieves"
+   }
+  },
+  "logo_complexity": {
+   "file": "b8a557480b9a7487.png",
+   "mime": "image/png",
+   "bytes": 31439,
+   "sha256": "b8a557480b9a748764e073b213f9f42de8c24ed618f2e577a4ef9b3c1166b073",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Complexity_2025.png",
+    "license": "CC BY-SA 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Amiesner"
+   }
+  },
+  "logo_teamspirit": {
+   "file": "fd32ccef9ae9d469.png",
+   "mime": "image/png",
+   "bytes": 36904,
+   "sha256": "fd32ccef9ae9d4693ce69e1716c64c13ccddfb53efade3ccaa9077d0fad89da9",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Team_Spirit_logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "VTM"
+   }
+  },
+  "logo_evilgeniuses": {
+   "file": "d09bca2b3cbcc9e7.png",
+   "mime": "image/png",
+   "bytes": 61563,
+   "sha256": "d09bca2b3cbcc9e76558a4e4e34a3f76bb2c563e67bb7a2145ca9dd21aeadccc",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Evil_Geniuses_Logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Evil Geniuses"
+   }
+  },
+  "logo_karminecorp": {
+   "file": "ca73e449f1114464.png",
+   "mime": "image/png",
+   "bytes": 27005,
+   "sha256": "ca73e449f1114464ee89d5a975849d8953eefc9ae061ff4d7c8bd044eb34a914",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Karmine_Corp_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Karmine Corp"
+   }
+  },
+  "logo_mouz": {
+   "file": "4ecbcb16ba38e012.png",
+   "mime": "image/png",
+   "bytes": 14965,
+   "sha256": "4ecbcb16ba38e0127e2cba043e5a8c038eba61174324a185889e2cda5357e147",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/MOUZlogo2021.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "mousesports"
+   }
+  },
+  "logo_ogesports": {
+   "file": "1423cc63fac83e27.png",
+   "mime": "image/png",
+   "bytes": 192779,
+   "sha256": "1423cc63fac83e278822e695de0bb9645a0e8a3799dfd8509dbd47f8bcac9f5b",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/OG_esports_Logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Unknown authorUnknown author"
+   }
+  },
+  "logo_heroic": {
+   "file": "47d432cf8d8fcd13.png",
+   "mime": "image/png",
+   "bytes": 53446,
+   "sha256": "47d432cf8d8fcd13ab39726855835ea4f169dfac4855fa1f06c7a63237dae793",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Heroic_2023_logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Heroic Esports"
+   }
+  },
+  "logo_ssg": {
+   "file": "d4dd2804804887a9.png",
+   "mime": "image/png",
+   "bytes": 180727,
+   "sha256": "d4dd2804804887a98aa54fa14d111ad1321cb55b6654e66d269ba79fbcd44655",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/SSGflat1000.png",
+    "license": "CC BY-SA 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "BattalionSSG"
+   }
+  },
+  "logo_tsmesports": {
+   "file": "d733dbde2cab0934.png",
+   "mime": "image/png",
+   "bytes": 35100,
+   "sha256": "d733dbde2cab0934516ef3cd9bff4ffe7117636de2e62f793340b4029534a77a",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/TSM_Logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Team SoloMid"
+   }
+  },
+  "logo_shopifyrebellion": {
+   "file": "4ac87988f1341fc1.png",
+   "mime": "image/png",
+   "bytes": 5481,
+   "sha256": "4ac87988f1341fc19b9230d70211cc3d21993190d879343ce58341342b62cf67",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Shopify_Rebellion_logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Shopify Rebellion"
+   }
+  },
+  "logo_teamenvy": {
+   "file": "0f70e25faf491a41.png",
+   "mime": "image/png",
+   "bytes": 32662,
+   "sha256": "0f70e25faf491a4197740c7efc69bd7aef83b39e1dfe9ec9aa54136fa35254ca",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Team_Envy_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Envy (esports)"
+   }
+  },
+  "logo_lgdgaming": {
+   "file": "50c55e5e6629f37d.png",
+   "mime": "image/png",
+   "bytes": 59305,
+   "sha256": "50c55e5e6629f37d2a861f89bff470895f756189d9f5cc16dc16a4272bc83dac",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/LGD_Gaming.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "LGD Gaming"
+   }
+  },
+  "logo_allianceesports": {
+   "file": "eef6edc131805466.png",
+   "mime": "image/png",
+   "bytes": 4108,
+   "sha256": "eef6edc13180546692c30ba1d90a9347756851ed35954374d998b2f9fafb6a6e",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Alliance_esports_logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Alliance (esports)"
+   }
+  },
+  "logo_gambitesports": {
+   "file": "91b4670ed25b44c2.png",
+   "mime": "image/png",
+   "bytes": 45721,
+   "sha256": "91b4670ed25b44c29f5c91e38162cc578cbe8fcc0f3407cc7331de59726a9ae5",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Gambit_Esports_2020_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Gambit Esports"
+   }
+  },
+  "logo_movistarkoi": {
+   "file": "0fb83435a1471343.png",
+   "mime": "image/png",
+   "bytes": 53525,
+   "sha256": "0fb83435a147134365f5a11732cf1f6ef7156c1f5c005671a4d80d9e1f681767",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Movistar_KOI_Logo.webp",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Movistar KOI"
+   }
+  },
+  "logo_eslgaming": {
+   "file": "837587056119b25e.png",
+   "mime": "image/png",
+   "bytes": 29633,
+   "sha256": "837587056119b25ec36901d6414a0f96b3538515d65b88b38e5de9a8a39545d9",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/ESL_Light_Horizontal_Logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "ESL"
+   }
+  },
+  "logo_iem": {
+   "file": "bb9a47917465ed5b.png",
+   "mime": "image/png",
+   "bytes": 38654,
+   "sha256": "bb9a47917465ed5bd76eb2efc3382eac0391f4d99815dd4495d181a0be742933",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/IEM_v2019_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "ESL"
+   }
+  },
+  "logo_faceit": {
+   "file": "c9e6028eeec85b02.png",
+   "mime": "image/png",
+   "bytes": 31656,
+   "sha256": "c9e6028eeec85b0203109670adbfa6ddb9e7b0b4ef5b152be484b9075dddd3a9",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/FACEITLogo.png",
+    "license": "CC BY 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "FACEIT"
+   }
+  },
+  "logo_esea": {
+   "file": "a4976dc987ec67ce.png",
+   "mime": "image/png",
+   "bytes": 5977,
+   "sha256": "a4976dc987ec67ce90c88bd52e69955e7298601ed33bc0087ada56e1628bf9ed",
+   "rights": {
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/esea.svg",
+    "license": "CC0-1.0",
+    "upstream": "simple-icons.org",
+    "attribution": "Simple Icons (CC0-1.0)"
+   }
+  },
+  "logo_dreamhack": {
+   "file": "e1f962037586e3d8.png",
+   "mime": "image/png",
+   "bytes": 3450,
+   "sha256": "e1f962037586e3d8249e1cc268d29a76d8ef6384b332d043b08f9e722e0f04cb",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Dreamhack_Logo_2024.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "ESL FACEIT GROUP"
+   }
+  },
+  "logo_nrg": {
+   "file": "960fbfe6d9d2f977.png",
+   "mime": "image/png",
+   "bytes": 3948,
+   "sha256": "960fbfe6d9d2f97751db2eff4a9b568346bf926a3014057e51e94bc0b2fce4b4",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/NRG_Esports_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "NRG Esports"
+   }
+  },
+  "logo_betboom": {
+   "file": "d2c6bc221db3e5fb.png",
+   "mime": "image/png",
+   "bytes": 14996,
+   "sha256": "d2c6bc221db3e5fb9c52f81c3e1986a530a9c05ab4a72f733d3693c5fc40f518",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/BetBoom_Team.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "BetBoom Team, Liquipedia"
+   }
+  },
+  "logo_edg": {
+   "file": "3dc18caf93bbbcb1.png",
+   "mime": "image/png",
+   "bytes": 90886,
+   "sha256": "3dc18caf93bbbcb1e09a9ba41cd85b28eb5e46bc67da4d667195c6d0cd535e1e",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Edward_Gaming_logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Edward Gaming"
+   }
+  },
+  "logo_flyquest": {
+   "file": "e00cdaec2f23434e.png",
+   "mime": "image/png",
+   "bytes": 15920,
+   "sha256": "e00cdaec2f23434e7f84892e2d328d823ad844874b4e8024a7442f80984012ac",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Flyquest_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "FlyQuest"
+   }
+  },
+  "logo_drx": {
+   "file": "e9f3c41744d3d3e8.png",
+   "mime": "image/png",
+   "bytes": 30662,
+   "sha256": "e9f3c41744d3d3e81f1cc3d48d6503cce93b06e75594acaeacd9b074aa6ede12",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/DRX_logo_2023.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "DRX"
+   }
+  },
+  "logo_optic": {
+   "file": "e7b0d0855cbaefc6.png",
+   "mime": "image/png",
+   "bytes": 17368,
+   "sha256": "e7b0d0855cbaefc688dd20572546d6bb3f6b904d68b8693b72f54d4adf5eb61b",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/OpTic_Gaming_logo.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "OpTic Gaming"
+   }
+  },
+  "logo_quincycrew": {
+   "file": "9ea32415fdbecc6d.png",
+   "mime": "image/png",
+   "bytes": 19326,
+   "sha256": "9ea32415fdbecc6dc4a2c8fb9c09960d2bc5263b63915367a272c7a7a7dc866f",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Quincy_Crew_logo_2021.png",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Liquipedia"
+   }
+  },
+  "logo_heretics": {
+   "file": "5a1bbc672e65a33f.png",
+   "mime": "image/png",
+   "bytes": 8128,
+   "sha256": "5a1bbc672e65a33f62dc3086f00acd4def5270999e1e9b5c175a674ac22ae67d",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Miami_Heretics_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Miami Heretics"
+   }
+  },
+  "logo_sentinels": {
+   "file": "450148eae894fae6.png",
+   "mime": "image/png",
+   "bytes": 7664,
+   "sha256": "450148eae894fae623268638de11ccdb5bca8989de1d0b2b497ece282ede4463",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Sentinels_logo.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Sentinels"
+   }
+  },
+  "logo_heroesports": {
+   "file": "5a2409ec275c0ffd.png",
+   "mime": "image/png",
+   "bytes": 16815,
+   "sha256": "5a2409ec275c0ffdcebe152a65af8bea301e5cac81fd18715f272f6472f651a0",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Hero_Esports_logo.png",
+    "license": "CC BY-SA 4.0",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Hero Esports"
+   }
+  },
+  "logo_iesf": {
+   "file": "636ca090bf10e34c.png",
+   "mime": "image/png",
+   "bytes": 13977,
+   "sha256": "636ca090bf10e34c7460f590dc685b4a6b2932cc6e0a3876ed8a50189829e0d7",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Logo_of_the_International_Esports_Federation.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "International Esports Federation"
+   }
+  },
+  "logo_armeniaesports": {
+   "file": "12f50d16a2f8dc8e.png",
+   "mime": "image/png",
+   "bytes": 17654,
+   "sha256": "12f50d16a2f8dc8e80b41808937ffeb170c9c613d94ab763efc3c1a2ab9184f4",
+   "rights": {
+    "source": "https://commons.wikimedia.org/wiki/Special:FilePath/Armenian_Esports_Federation_logo1.svg",
+    "license": "Public domain",
+    "upstream": "Wikimedia Commons",
+    "attribution": "Armenian Esports Federation"
+   }
+  }
+ }
+}

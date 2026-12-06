@@ -1,0 +1,2695 @@
+{
+  "schema_version": 1,
+  "content_version": "ne-50m-5.1.1-mapunits-20250601",
+  "locale": "ru",
+  "game": "outline_quiz",
+  "source_note": "Natural Earth 1:50m admin-0 map units (public domain); sovereign/homepart countries only, disputed/indeterminate excluded; PNG silhouettes rendered offline.",
+  "entries": [
+    {
+      "id": "oq_0001",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Океания",
+      "answer": "Австралия",
+      "accepted": [
+        "Австралия",
+        "Australia"
+      ],
+      "media": {
+        "outline": "outline_643049d9356f2085"
+      }
+    },
+    {
+      "id": "oq_0002",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Австрия",
+      "accepted": [
+        "Австрия",
+        "Austria"
+      ],
+      "media": {
+        "outline": "outline_1b472e4907600d65"
+      }
+    },
+    {
+      "id": "oq_0003",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Азербайджан",
+      "accepted": [
+        "Азербайджан",
+        "Azerbaijan"
+      ],
+      "media": {
+        "outline": "outline_7a904d1c9c28884f"
+      }
+    },
+    {
+      "id": "oq_0004",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Албания",
+      "accepted": [
+        "Албания",
+        "Albania"
+      ],
+      "media": {
+        "outline": "outline_69e35324d00a6247"
+      }
+    },
+    {
+      "id": "oq_0005",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Алжир",
+      "accepted": [
+        "Алжир",
+        "Algeria"
+      ],
+      "media": {
+        "outline": "outline_b12c0481e33963d3"
+      }
+    },
+    {
+      "id": "oq_0006",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Ангола",
+      "accepted": [
+        "Ангола",
+        "Angola"
+      ],
+      "media": {
+        "outline": "outline_db7a0312da940492"
+      }
+    },
+    {
+      "id": "oq_0007",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Андорра",
+      "accepted": [
+        "Андорра",
+        "Andorra"
+      ],
+      "media": {
+        "outline": "outline_200961bc66ffa50f"
+      }
+    },
+    {
+      "id": "oq_0008",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Аргентина",
+      "accepted": [
+        "Аргентина",
+        "Argentina"
+      ],
+      "media": {
+        "outline": "outline_da0fa92646ee654c"
+      }
+    },
+    {
+      "id": "oq_0009",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Армения",
+      "accepted": [
+        "Армения",
+        "Armenia"
+      ],
+      "media": {
+        "outline": "outline_2efe0994d1d36b34"
+      }
+    },
+    {
+      "id": "oq_0010",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Афганистан",
+      "accepted": [
+        "Афганистан",
+        "Afghanistan"
+      ],
+      "media": {
+        "outline": "outline_bc19cb4c38f6483c"
+      }
+    },
+    {
+      "id": "oq_0011",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Багамские Острова",
+      "accepted": [
+        "Багамские Острова",
+        "Bahamas"
+      ],
+      "media": {
+        "outline": "outline_fcc7c27c8399ea80"
+      }
+    },
+    {
+      "id": "oq_0012",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Бангладеш",
+      "accepted": [
+        "Бангладеш",
+        "Bangladesh"
+      ],
+      "media": {
+        "outline": "outline_9c0363c5e53e90e8"
+      }
+    },
+    {
+      "id": "oq_0013",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Барбадос",
+      "accepted": [
+        "Барбадос",
+        "Barbados"
+      ],
+      "media": {
+        "outline": "outline_5b45879c166439c0"
+      }
+    },
+    {
+      "id": "oq_0014",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Бахрейн",
+      "accepted": [
+        "Бахрейн",
+        "Bahrain"
+      ],
+      "media": {
+        "outline": "outline_3bdce7a05992c6ce"
+      }
+    },
+    {
+      "id": "oq_0015",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Беларусь",
+      "accepted": [
+        "Беларусь",
+        "Белоруссия",
+        "Республика Беларусь",
+        "Belarus"
+      ],
+      "media": {
+        "outline": "outline_1a64ec1defed99ca"
+      }
+    },
+    {
+      "id": "oq_0016",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Белиз",
+      "accepted": [
+        "Белиз",
+        "Belize"
+      ],
+      "media": {
+        "outline": "outline_e198e7e2c897f8d1"
+      }
+    },
+    {
+      "id": "oq_0017",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Бельгия",
+      "accepted": [
+        "Бельгия",
+        "Королевство Бельгия",
+        "Belgium"
+      ],
+      "media": {
+        "outline": "outline_bb4b0754549fc9c4"
+      }
+    },
+    {
+      "id": "oq_0018",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Бенин",
+      "accepted": [
+        "Бенин",
+        "Benin"
+      ],
+      "media": {
+        "outline": "outline_3484865dd8f0e1cd"
+      }
+    },
+    {
+      "id": "oq_0019",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Болгария",
+      "accepted": [
+        "Болгария",
+        "Bulgaria"
+      ],
+      "media": {
+        "outline": "outline_a49a748af8f47838"
+      }
+    },
+    {
+      "id": "oq_0020",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Боливия",
+      "accepted": [
+        "Боливия",
+        "Многонациональное Государство Боливия",
+        "Bolivia"
+      ],
+      "media": {
+        "outline": "outline_0194aa6fa8a84655"
+      }
+    },
+    {
+      "id": "oq_0021",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Босния и Герцеговина",
+      "accepted": [
+        "Босния и Герцеговина",
+        "Босния",
+        "Босния-Герцеговина",
+        "Bosnia and Herzegovina"
+      ],
+      "media": {
+        "outline": "outline_6435d797ed9c0393"
+      }
+    },
+    {
+      "id": "oq_0022",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Ботсвана",
+      "accepted": [
+        "Ботсвана",
+        "Botswana"
+      ],
+      "media": {
+        "outline": "outline_ded9d1b1d1265030"
+      }
+    },
+    {
+      "id": "oq_0023",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Бразилия",
+      "accepted": [
+        "Бразилия",
+        "Brazil"
+      ],
+      "media": {
+        "outline": "outline_0106bb7bcf3bc5cf"
+      }
+    },
+    {
+      "id": "oq_0024",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Бруней",
+      "accepted": [
+        "Бруней",
+        "Brunei"
+      ],
+      "media": {
+        "outline": "outline_25d350cb24385cf1"
+      }
+    },
+    {
+      "id": "oq_0025",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Буркина-Фасо",
+      "accepted": [
+        "Буркина-Фасо",
+        "Burkina Faso"
+      ],
+      "media": {
+        "outline": "outline_52fc8017a20d871a"
+      }
+    },
+    {
+      "id": "oq_0026",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Бурунди",
+      "accepted": [
+        "Бурунди",
+        "Burundi"
+      ],
+      "media": {
+        "outline": "outline_f6914e111d5b5929"
+      }
+    },
+    {
+      "id": "oq_0027",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Бутан",
+      "accepted": [
+        "Бутан",
+        "Bhutan"
+      ],
+      "media": {
+        "outline": "outline_b2b680bf8305409e"
+      }
+    },
+    {
+      "id": "oq_0028",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Вануату",
+      "accepted": [
+        "Вануату",
+        "Vanuatu"
+      ],
+      "media": {
+        "outline": "outline_37486f276603451b"
+      }
+    },
+    {
+      "id": "oq_0029",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Великобритания",
+      "accepted": [
+        "Великобритания",
+        "Британия",
+        "Соединённое Королевство",
+        "UK",
+        "Great Britain",
+        "Великобритания и Северная Ирландия",
+        "United Kingdom"
+      ],
+      "media": {
+        "outline": "outline_4c6ab4223276b472"
+      }
+    },
+    {
+      "id": "oq_0030",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Венгрия",
+      "accepted": [
+        "Венгрия",
+        "Hungary"
+      ],
+      "media": {
+        "outline": "outline_6995c4aac84087b0"
+      }
+    },
+    {
+      "id": "oq_0031",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Венесуэла",
+      "accepted": [
+        "Венесуэла",
+        "Боливарианская Республика Венесуэла",
+        "Venezuela"
+      ],
+      "media": {
+        "outline": "outline_cd10984c6439211b"
+      }
+    },
+    {
+      "id": "oq_0032",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Восточный Тимор",
+      "accepted": [
+        "Восточный Тимор",
+        "Тимор-Лесте",
+        "Timor-Leste"
+      ],
+      "media": {
+        "outline": "outline_cd5197fb43ba52bb"
+      }
+    },
+    {
+      "id": "oq_0033",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Вьетнам",
+      "accepted": [
+        "Вьетнам",
+        "Социалистическая Республика Вьетнам",
+        "Vietnam"
+      ],
+      "media": {
+        "outline": "outline_c3cc5cd8c021a6d5"
+      }
+    },
+    {
+      "id": "oq_0034",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Габон",
+      "accepted": [
+        "Габон",
+        "Gabon"
+      ],
+      "media": {
+        "outline": "outline_57e8318afb7f5943"
+      }
+    },
+    {
+      "id": "oq_0035",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Гаити",
+      "accepted": [
+        "Гаити",
+        "Республика Гаити",
+        "Haiti"
+      ],
+      "media": {
+        "outline": "outline_42fe8e574c094e2d"
+      }
+    },
+    {
+      "id": "oq_0036",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Южная Америка",
+      "answer": "Гайана",
+      "accepted": [
+        "Гайана",
+        "Guyana"
+      ],
+      "media": {
+        "outline": "outline_c95798a58e0ae3fb"
+      }
+    },
+    {
+      "id": "oq_0037",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Африка",
+      "answer": "Гамбия",
+      "accepted": [
+        "Гамбия",
+        "Gambia"
+      ],
+      "media": {
+        "outline": "outline_7beb70646f2da419"
+      }
+    },
+    {
+      "id": "oq_0038",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Гана",
+      "accepted": [
+        "Гана",
+        "Ghana"
+      ],
+      "media": {
+        "outline": "outline_b841db9a6b8029b2"
+      }
+    },
+    {
+      "id": "oq_0039",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Гватемала",
+      "accepted": [
+        "Гватемала",
+        "Guatemala"
+      ],
+      "media": {
+        "outline": "outline_0568093fea339cb7"
+      }
+    },
+    {
+      "id": "oq_0040",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Гвинея",
+      "accepted": [
+        "Гвинея",
+        "Гвинейская Республика",
+        "Guinea"
+      ],
+      "media": {
+        "outline": "outline_4e7c257a5ae4de84"
+      }
+    },
+    {
+      "id": "oq_0041",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Гвинея-Бисау",
+      "accepted": [
+        "Гвинея-Бисау",
+        "Guinea-Bissau"
+      ],
+      "media": {
+        "outline": "outline_a40ac16b6df7305c"
+      }
+    },
+    {
+      "id": "oq_0042",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Европа",
+      "answer": "Германия",
+      "accepted": [
+        "Германия",
+        "Germany"
+      ],
+      "media": {
+        "outline": "outline_c8546b7d219e1224"
+      }
+    },
+    {
+      "id": "oq_0043",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Гондурас",
+      "accepted": [
+        "Гондурас",
+        "Honduras"
+      ],
+      "media": {
+        "outline": "outline_14293180e82e0b4b"
+      }
+    },
+    {
+      "id": "oq_0044",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Гренада",
+      "accepted": [
+        "Гренада",
+        "Grenada"
+      ],
+      "media": {
+        "outline": "outline_e4f006e8acd20ed4"
+      }
+    },
+    {
+      "id": "oq_0045",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Греция",
+      "accepted": [
+        "Греция",
+        "Greece"
+      ],
+      "media": {
+        "outline": "outline_7f8281bc53ef7ffe"
+      }
+    },
+    {
+      "id": "oq_0046",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Грузия",
+      "accepted": [
+        "Грузия",
+        "Georgia"
+      ],
+      "media": {
+        "outline": "outline_f01e0108ab11b186"
+      }
+    },
+    {
+      "id": "oq_0047",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Дания",
+      "accepted": [
+        "Дания",
+        "Denmark"
+      ],
+      "media": {
+        "outline": "outline_57cdb2f5c94556bc"
+      }
+    },
+    {
+      "id": "oq_0048",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Демократическая Республика Конго",
+      "accepted": [
+        "Демократическая Республика Конго",
+        "ДР Конго",
+        "ДРК",
+        "Конго-Киншаса",
+        "Democratic Republic of the Congo"
+      ],
+      "media": {
+        "outline": "outline_46424cd0eacc230c"
+      }
+    },
+    {
+      "id": "oq_0049",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Джибути",
+      "accepted": [
+        "Джибути",
+        "Djibouti"
+      ],
+      "media": {
+        "outline": "outline_8147676449b64669"
+      }
+    },
+    {
+      "id": "oq_0050",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Доминика",
+      "accepted": [
+        "Доминика",
+        "Dominica"
+      ],
+      "media": {
+        "outline": "outline_f3d82678a8e04c7c"
+      }
+    },
+    {
+      "id": "oq_0051",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Доминиканская Республика",
+      "accepted": [
+        "Доминиканская Республика",
+        "Dominican Rep.",
+        "Доминикана",
+        "Dominican Republic"
+      ],
+      "media": {
+        "outline": "outline_3cdfc8ccaacc5b2a"
+      }
+    },
+    {
+      "id": "oq_0052",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Египет",
+      "accepted": [
+        "Египет",
+        "Egypt"
+      ],
+      "media": {
+        "outline": "outline_96f83f9d0d0bea19"
+      }
+    },
+    {
+      "id": "oq_0053",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Замбия",
+      "accepted": [
+        "Замбия",
+        "Zambia"
+      ],
+      "media": {
+        "outline": "outline_2706de63126b66a4"
+      }
+    },
+    {
+      "id": "oq_0054",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Зимбабве",
+      "accepted": [
+        "Зимбабве",
+        "Zimbabwe"
+      ],
+      "media": {
+        "outline": "outline_a82fc5b160548b8b"
+      }
+    },
+    {
+      "id": "oq_0055",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Индия",
+      "accepted": [
+        "Индия",
+        "India"
+      ],
+      "media": {
+        "outline": "outline_e468cafde7f3cfec"
+      }
+    },
+    {
+      "id": "oq_0056",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Индонезия",
+      "accepted": [
+        "Индонезия",
+        "Indonesia"
+      ],
+      "media": {
+        "outline": "outline_5472ebc06714635c"
+      }
+    },
+    {
+      "id": "oq_0057",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Иордания",
+      "accepted": [
+        "Иордания",
+        "Jordan"
+      ],
+      "media": {
+        "outline": "outline_cad3e1df42de4aeb"
+      }
+    },
+    {
+      "id": "oq_0058",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Ирак",
+      "accepted": [
+        "Ирак",
+        "Iraq"
+      ],
+      "media": {
+        "outline": "outline_4969dbe813658aa0"
+      }
+    },
+    {
+      "id": "oq_0059",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Иран",
+      "accepted": [
+        "Иран",
+        "Исламская Республика Иран",
+        "Iran"
+      ],
+      "media": {
+        "outline": "outline_0149f98c4a5df5bc"
+      }
+    },
+    {
+      "id": "oq_0060",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Ирландия",
+      "accepted": [
+        "Ирландия",
+        "Ireland"
+      ],
+      "media": {
+        "outline": "outline_4f4395e117b093df"
+      }
+    },
+    {
+      "id": "oq_0061",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Исландия",
+      "accepted": [
+        "Исландия",
+        "Iceland"
+      ],
+      "media": {
+        "outline": "outline_b6881bc10239f708"
+      }
+    },
+    {
+      "id": "oq_0062",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Европа",
+      "answer": "Испания",
+      "accepted": [
+        "Испания",
+        "Spain"
+      ],
+      "media": {
+        "outline": "outline_22a4f3184e0198c6"
+      }
+    },
+    {
+      "id": "oq_0063",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Италия",
+      "accepted": [
+        "Италия",
+        "Italy"
+      ],
+      "media": {
+        "outline": "outline_91c9a8d766aea9c9"
+      }
+    },
+    {
+      "id": "oq_0064",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Йемен",
+      "accepted": [
+        "Йемен",
+        "Yemen"
+      ],
+      "media": {
+        "outline": "outline_e48d6551022632fc"
+      }
+    },
+    {
+      "id": "oq_0065",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Африка",
+      "answer": "Кабо-Верде",
+      "accepted": [
+        "Кабо-Верде",
+        "Cabo Verde"
+      ],
+      "media": {
+        "outline": "outline_d0a8e3e27552086c"
+      }
+    },
+    {
+      "id": "oq_0066",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Казахстан",
+      "accepted": [
+        "Казахстан",
+        "Kazakhstan"
+      ],
+      "media": {
+        "outline": "outline_b665da456346e15f"
+      }
+    },
+    {
+      "id": "oq_0067",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Камбоджа",
+      "accepted": [
+        "Камбоджа",
+        "Cambodia"
+      ],
+      "media": {
+        "outline": "outline_fb966f7febfdb361"
+      }
+    },
+    {
+      "id": "oq_0068",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Камерун",
+      "accepted": [
+        "Камерун",
+        "Cameroon"
+      ],
+      "media": {
+        "outline": "outline_c2fa294ba88b1f1d"
+      }
+    },
+    {
+      "id": "oq_0069",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Канада",
+      "accepted": [
+        "Канада",
+        "Canada"
+      ],
+      "media": {
+        "outline": "outline_658141154ca1ff9e"
+      }
+    },
+    {
+      "id": "oq_0070",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Катар",
+      "accepted": [
+        "Катар",
+        "Qatar"
+      ],
+      "media": {
+        "outline": "outline_1d6fe683f87900f5"
+      }
+    },
+    {
+      "id": "oq_0071",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Кения",
+      "accepted": [
+        "Кения",
+        "Kenya"
+      ],
+      "media": {
+        "outline": "outline_426dbe5f57ca58ec"
+      }
+    },
+    {
+      "id": "oq_0072",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Кипр",
+      "accepted": [
+        "Кипр",
+        "Cyprus"
+      ],
+      "media": {
+        "outline": "outline_e36e26d0ff6093ee"
+      }
+    },
+    {
+      "id": "oq_0073",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Киргизия",
+      "accepted": [
+        "Киргизия",
+        "Kyrgyzstan"
+      ],
+      "media": {
+        "outline": "outline_c8391d0c25096464"
+      }
+    },
+    {
+      "id": "oq_0074",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Кирибати",
+      "accepted": [
+        "Кирибати",
+        "Kiribati"
+      ],
+      "media": {
+        "outline": "outline_4b82da71996dd65f"
+      }
+    },
+    {
+      "id": "oq_0075",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Китай",
+      "accepted": [
+        "Китай",
+        "Китайская Народная Республика",
+        "КНР",
+        "People's Republic of China",
+        "China"
+      ],
+      "media": {
+        "outline": "outline_ad647cc2d2750a93"
+      }
+    },
+    {
+      "id": "oq_0076",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Колумбия",
+      "accepted": [
+        "Колумбия",
+        "Colombia"
+      ],
+      "media": {
+        "outline": "outline_30a3c470ca486d43"
+      }
+    },
+    {
+      "id": "oq_0077",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Африка",
+      "answer": "Коморы",
+      "accepted": [
+        "Коморы",
+        "Comoros"
+      ],
+      "media": {
+        "outline": "outline_206af01b8ee0d451"
+      }
+    },
+    {
+      "id": "oq_0078",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Коста-Рика",
+      "accepted": [
+        "Коста-Рика",
+        "Costa Rica"
+      ],
+      "media": {
+        "outline": "outline_25f7d77c55ec24dd"
+      }
+    },
+    {
+      "id": "oq_0079",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Кот-д’Ивуар",
+      "accepted": [
+        "Кот-д’Ивуар",
+        "Ивуар",
+        "Берег Слоновой Кости",
+        "Cote d Ivoire"
+      ],
+      "media": {
+        "outline": "outline_0e34839aeec8e993"
+      }
+    },
+    {
+      "id": "oq_0080",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Куба",
+      "accepted": [
+        "Куба",
+        "Cuba"
+      ],
+      "media": {
+        "outline": "outline_6f9c6e7a3cbbb73a"
+      }
+    },
+    {
+      "id": "oq_0081",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Кувейт",
+      "accepted": [
+        "Кувейт",
+        "Kuwait"
+      ],
+      "media": {
+        "outline": "outline_47fc4f716198022f"
+      }
+    },
+    {
+      "id": "oq_0082",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Лаос",
+      "accepted": [
+        "Лаос",
+        "Лаосская Народно-Демократическая Республика",
+        "Лаосская НДР",
+        "Laos"
+      ],
+      "media": {
+        "outline": "outline_284959dc82bd102a"
+      }
+    },
+    {
+      "id": "oq_0083",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Латвия",
+      "accepted": [
+        "Латвия",
+        "Latvia"
+      ],
+      "media": {
+        "outline": "outline_cd4f26ce3ba586d5"
+      }
+    },
+    {
+      "id": "oq_0084",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Лесото",
+      "accepted": [
+        "Лесото",
+        "Lesotho"
+      ],
+      "media": {
+        "outline": "outline_128c25d0b086b768"
+      }
+    },
+    {
+      "id": "oq_0085",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Либерия",
+      "accepted": [
+        "Либерия",
+        "Liberia"
+      ],
+      "media": {
+        "outline": "outline_f64facb3035ea47f"
+      }
+    },
+    {
+      "id": "oq_0086",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Ливан",
+      "accepted": [
+        "Ливан",
+        "Lebanon"
+      ],
+      "media": {
+        "outline": "outline_b6e0060d75e94f48"
+      }
+    },
+    {
+      "id": "oq_0087",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Ливия",
+      "accepted": [
+        "Ливия",
+        "Libya"
+      ],
+      "media": {
+        "outline": "outline_09dbc956b801ba4d"
+      }
+    },
+    {
+      "id": "oq_0088",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Литва",
+      "accepted": [
+        "Литва",
+        "Lithuania"
+      ],
+      "media": {
+        "outline": "outline_d57f965b3deb57ac"
+      }
+    },
+    {
+      "id": "oq_0089",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Лихтенштейн",
+      "accepted": [
+        "Лихтенштейн",
+        "Liechtenstein"
+      ],
+      "media": {
+        "outline": "outline_5caffb33c898428f"
+      }
+    },
+    {
+      "id": "oq_0090",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Люксембург",
+      "accepted": [
+        "Люксембург",
+        "Luxembourg"
+      ],
+      "media": {
+        "outline": "outline_ea95e3bf2768ed5e"
+      }
+    },
+    {
+      "id": "oq_0091",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Маврикий",
+      "accepted": [
+        "Маврикий",
+        "Mauritius"
+      ],
+      "media": {
+        "outline": "outline_780f83963fb78760"
+      }
+    },
+    {
+      "id": "oq_0092",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Мавритания",
+      "accepted": [
+        "Мавритания",
+        "Исламская Республика Мавритания",
+        "Mauritania"
+      ],
+      "media": {
+        "outline": "outline_90182eede9307f5e"
+      }
+    },
+    {
+      "id": "oq_0093",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Мадагаскар",
+      "accepted": [
+        "Мадагаскар",
+        "Madagascar"
+      ],
+      "media": {
+        "outline": "outline_7c9c4e7ba6fca273"
+      }
+    },
+    {
+      "id": "oq_0094",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Малави",
+      "accepted": [
+        "Малави",
+        "Malawi"
+      ],
+      "media": {
+        "outline": "outline_4bb97c6d8b20279d"
+      }
+    },
+    {
+      "id": "oq_0095",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Малайзия",
+      "accepted": [
+        "Малайзия",
+        "Malaysia"
+      ],
+      "media": {
+        "outline": "outline_d7a1ab9b08dc10c7"
+      }
+    },
+    {
+      "id": "oq_0096",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Мали",
+      "accepted": [
+        "Мали",
+        "Mali"
+      ],
+      "media": {
+        "outline": "outline_69f3d5a2ea041cd4"
+      }
+    },
+    {
+      "id": "oq_0097",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Мальдивы",
+      "accepted": [
+        "Мальдивы",
+        "Maldives"
+      ],
+      "media": {
+        "outline": "outline_ada6e388c654c023"
+      }
+    },
+    {
+      "id": "oq_0098",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Мальта",
+      "accepted": [
+        "Мальта",
+        "Malta"
+      ],
+      "media": {
+        "outline": "outline_f63f8c885f76502e"
+      }
+    },
+    {
+      "id": "oq_0099",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Марокко",
+      "accepted": [
+        "Марокко",
+        "Morocco"
+      ],
+      "media": {
+        "outline": "outline_eb4b22b7596e77e1"
+      }
+    },
+    {
+      "id": "oq_0100",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Маршалловы Острова",
+      "accepted": [
+        "Маршалловы Острова",
+        "Marshall Is.",
+        "Marshall Islands"
+      ],
+      "media": {
+        "outline": "outline_e461859c26979740"
+      }
+    },
+    {
+      "id": "oq_0101",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Северная Америка",
+      "answer": "Мексика",
+      "accepted": [
+        "Мексика",
+        "Mexico"
+      ],
+      "media": {
+        "outline": "outline_752a14db0c6255e2"
+      }
+    },
+    {
+      "id": "oq_0102",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Микронезия",
+      "accepted": [
+        "Микронезия",
+        "Micronesia"
+      ],
+      "media": {
+        "outline": "outline_7ebf26547cf52527"
+      }
+    },
+    {
+      "id": "oq_0103",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Мозамбик",
+      "accepted": [
+        "Мозамбик",
+        "Mozambique"
+      ],
+      "media": {
+        "outline": "outline_b2238e0c86e294c0"
+      }
+    },
+    {
+      "id": "oq_0104",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Молдова",
+      "accepted": [
+        "Молдова",
+        "Молдавия",
+        "Республика Молдова",
+        "Moldova"
+      ],
+      "media": {
+        "outline": "outline_75c3cfafbe502229"
+      }
+    },
+    {
+      "id": "oq_0105",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Монголия",
+      "accepted": [
+        "Монголия",
+        "Mongolia"
+      ],
+      "media": {
+        "outline": "outline_21d2275bd1feb8de"
+      }
+    },
+    {
+      "id": "oq_0106",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Мьянма",
+      "accepted": [
+        "Мьянма",
+        "Myanmar"
+      ],
+      "media": {
+        "outline": "outline_0607f8ecd0eb9f9a"
+      }
+    },
+    {
+      "id": "oq_0107",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Намибия",
+      "accepted": [
+        "Намибия",
+        "Namibia"
+      ],
+      "media": {
+        "outline": "outline_a0d3fafcab75ba11"
+      }
+    },
+    {
+      "id": "oq_0108",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Непал",
+      "accepted": [
+        "Непал",
+        "Nepal"
+      ],
+      "media": {
+        "outline": "outline_3e103c8c01852fff"
+      }
+    },
+    {
+      "id": "oq_0109",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Нигер",
+      "accepted": [
+        "Нигер",
+        "Niger"
+      ],
+      "media": {
+        "outline": "outline_cfc5a2ba181763d3"
+      }
+    },
+    {
+      "id": "oq_0110",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Нигерия",
+      "accepted": [
+        "Нигерия",
+        "Nigeria"
+      ],
+      "media": {
+        "outline": "outline_29569420341723d2"
+      }
+    },
+    {
+      "id": "oq_0111",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Нидерланды",
+      "accepted": [
+        "Нидерланды",
+        "Netherlands"
+      ],
+      "media": {
+        "outline": "outline_7ea87f43283d94c1"
+      }
+    },
+    {
+      "id": "oq_0112",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Никарагуа",
+      "accepted": [
+        "Никарагуа",
+        "Nicaragua"
+      ],
+      "media": {
+        "outline": "outline_ae23b1049d504d44"
+      }
+    },
+    {
+      "id": "oq_0113",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Океания",
+      "answer": "Новая Зеландия",
+      "accepted": [
+        "Новая Зеландия",
+        "New Zealand"
+      ],
+      "media": {
+        "outline": "outline_2eff76ce97af5f95"
+      }
+    },
+    {
+      "id": "oq_0114",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Объединённые Арабские Эмираты",
+      "accepted": [
+        "Объединённые Арабские Эмираты",
+        "United Arab Emirates"
+      ],
+      "media": {
+        "outline": "outline_a7ce4e75838f3b53"
+      }
+    },
+    {
+      "id": "oq_0115",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Оман",
+      "accepted": [
+        "Оман",
+        "Oman"
+      ],
+      "media": {
+        "outline": "outline_c1b7a0f1580dadeb"
+      }
+    },
+    {
+      "id": "oq_0116",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Пакистан",
+      "accepted": [
+        "Пакистан",
+        "Pakistan"
+      ],
+      "media": {
+        "outline": "outline_cc0cd922896f80be"
+      }
+    },
+    {
+      "id": "oq_0117",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Палау",
+      "accepted": [
+        "Палау",
+        "Palau"
+      ],
+      "media": {
+        "outline": "outline_7aeb60923d7ca22f"
+      }
+    },
+    {
+      "id": "oq_0118",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Панама",
+      "accepted": [
+        "Панама",
+        "Panama"
+      ],
+      "media": {
+        "outline": "outline_4fdd2d9881dc4104"
+      }
+    },
+    {
+      "id": "oq_0119",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Океания",
+      "answer": "Папуа — Новая Гвинея",
+      "accepted": [
+        "Папуа — Новая Гвинея",
+        "Papua New Guinea"
+      ],
+      "media": {
+        "outline": "outline_5646adf3dcea1d3a"
+      }
+    },
+    {
+      "id": "oq_0120",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Парагвай",
+      "accepted": [
+        "Парагвай",
+        "Paraguay"
+      ],
+      "media": {
+        "outline": "outline_6f39c90ab524801d"
+      }
+    },
+    {
+      "id": "oq_0121",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Южная Америка",
+      "answer": "Перу",
+      "accepted": [
+        "Перу",
+        "Peru"
+      ],
+      "media": {
+        "outline": "outline_411ae463ea631098"
+      }
+    },
+    {
+      "id": "oq_0122",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Польша",
+      "accepted": [
+        "Польша",
+        "Poland"
+      ],
+      "media": {
+        "outline": "outline_5131779a5dc7aa02"
+      }
+    },
+    {
+      "id": "oq_0123",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Португалия",
+      "accepted": [
+        "Португалия",
+        "Португальская Республика",
+        "Portugal"
+      ],
+      "media": {
+        "outline": "outline_21acfef635d064ec"
+      }
+    },
+    {
+      "id": "oq_0124",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Республика Конго",
+      "accepted": [
+        "Республика Конго",
+        "Конго-Браззавиль",
+        "Republic of the Congo"
+      ],
+      "media": {
+        "outline": "outline_c3d70c72026d4329"
+      }
+    },
+    {
+      "id": "oq_0125",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Россия",
+      "accepted": [
+        "Россия",
+        "Российская Федерация",
+        "РФ",
+        "Russia"
+      ],
+      "media": {
+        "outline": "outline_3d12d2b4a8801c1f"
+      }
+    },
+    {
+      "id": "oq_0126",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Руанда",
+      "accepted": [
+        "Руанда",
+        "Rwanda"
+      ],
+      "media": {
+        "outline": "outline_ecab8f3300dace11"
+      }
+    },
+    {
+      "id": "oq_0127",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Румыния",
+      "accepted": [
+        "Румыния",
+        "Romania"
+      ],
+      "media": {
+        "outline": "outline_8dbd15db234e9b44"
+      }
+    },
+    {
+      "id": "oq_0128",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "США",
+      "accepted": [
+        "США",
+        "Соединённые Штаты",
+        "Соединённые Штаты Америки",
+        "USA",
+        "US",
+        "Соединённые Штаты Америки (США)",
+        "United States"
+      ],
+      "media": {
+        "outline": "outline_7c81fdbe2a201ebc"
+      }
+    },
+    {
+      "id": "oq_0129",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Северная Америка",
+      "answer": "Сальвадор",
+      "accepted": [
+        "Сальвадор",
+        "El Salvador"
+      ],
+      "media": {
+        "outline": "outline_6afba8832308664b"
+      }
+    },
+    {
+      "id": "oq_0130",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Самоа",
+      "accepted": [
+        "Самоа",
+        "Samoa"
+      ],
+      "media": {
+        "outline": "outline_d9c17813735ee63f"
+      }
+    },
+    {
+      "id": "oq_0131",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Сан-Марино",
+      "accepted": [
+        "Сан-Марино",
+        "San Marino"
+      ],
+      "media": {
+        "outline": "outline_434c147ed620f02c"
+      }
+    },
+    {
+      "id": "oq_0132",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Африка",
+      "answer": "Сан-Томе и Принсипи",
+      "accepted": [
+        "Сан-Томе и Принсипи",
+        "São Tomé and Principe"
+      ],
+      "media": {
+        "outline": "outline_01ef12cc7f799d00"
+      }
+    },
+    {
+      "id": "oq_0133",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Саудовская Аравия",
+      "accepted": [
+        "Саудовская Аравия",
+        "Saudi Arabia"
+      ],
+      "media": {
+        "outline": "outline_0e5e8144141161c6"
+      }
+    },
+    {
+      "id": "oq_0134",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Северная Корея",
+      "accepted": [
+        "Северная Корея",
+        "КНДР",
+        "Корейская Народно-Демократическая Республика",
+        "Корея Северная",
+        "North Korea"
+      ],
+      "media": {
+        "outline": "outline_069f45fd207a4ad9"
+      }
+    },
+    {
+      "id": "oq_0135",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Северная Македония",
+      "accepted": [
+        "Северная Македония",
+        "Македония",
+        "North Macedonia"
+      ],
+      "media": {
+        "outline": "outline_394bbc3d6bce107d"
+      }
+    },
+    {
+      "id": "oq_0136",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Сейшельские Острова",
+      "accepted": [
+        "Сейшельские Острова",
+        "Seychelles"
+      ],
+      "media": {
+        "outline": "outline_5c2cc3d87ed2c9e0"
+      }
+    },
+    {
+      "id": "oq_0137",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Сенегал",
+      "accepted": [
+        "Сенегал",
+        "Senegal"
+      ],
+      "media": {
+        "outline": "outline_497b1f0e9261e863"
+      }
+    },
+    {
+      "id": "oq_0138",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Сент-Винсент и Гренадины",
+      "accepted": [
+        "Сент-Винсент и Гренадины",
+        "St. Vincent and the Grenadines",
+        "St. Vin. and the Grenadines",
+        "St. Vincent & the Grenadines",
+        "Saint Vincent and the Grenadines"
+      ],
+      "media": {
+        "outline": "outline_f397817afc3790d6"
+      }
+    },
+    {
+      "id": "oq_0139",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Сент-Китс и Невис",
+      "accepted": [
+        "Сент-Китс и Невис",
+        "St. Kitts and Nevis",
+        "Saint Christopher and Nevis",
+        "Saint Kitts and Nevis"
+      ],
+      "media": {
+        "outline": "outline_a3931d1591f0ca02"
+      }
+    },
+    {
+      "id": "oq_0140",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Сент-Люсия",
+      "accepted": [
+        "Сент-Люсия",
+        "Saint Lucia"
+      ],
+      "media": {
+        "outline": "outline_41b689d14519e769"
+      }
+    },
+    {
+      "id": "oq_0141",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Сербия",
+      "accepted": [
+        "Сербия",
+        "Республика Сербия",
+        "Serbia"
+      ],
+      "media": {
+        "outline": "outline_756b304d8501a55c"
+      }
+    },
+    {
+      "id": "oq_0142",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Азия",
+      "answer": "Сингапур",
+      "accepted": [
+        "Сингапур",
+        "Singapore"
+      ],
+      "media": {
+        "outline": "outline_65874555628c17ce"
+      }
+    },
+    {
+      "id": "oq_0143",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Сирия",
+      "accepted": [
+        "Сирия",
+        "Сирийская Арабская Республика",
+        "Syria"
+      ],
+      "media": {
+        "outline": "outline_562687a1694451db"
+      }
+    },
+    {
+      "id": "oq_0144",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Словакия",
+      "accepted": [
+        "Словакия",
+        "Словацкая Республика",
+        "Slovakia"
+      ],
+      "media": {
+        "outline": "outline_7fa60260a19ada83"
+      }
+    },
+    {
+      "id": "oq_0145",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Словения",
+      "accepted": [
+        "Словения",
+        "Slovenia"
+      ],
+      "media": {
+        "outline": "outline_6386a7aab312f84d"
+      }
+    },
+    {
+      "id": "oq_0146",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Океания",
+      "answer": "Соломоновы Острова",
+      "accepted": [
+        "Соломоновы Острова",
+        "Solomon Is.",
+        "Solomon Islands"
+      ],
+      "media": {
+        "outline": "outline_6e1be6d6176d4cd1"
+      }
+    },
+    {
+      "id": "oq_0147",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Сомали",
+      "accepted": [
+        "Сомали",
+        "Somalia"
+      ],
+      "media": {
+        "outline": "outline_1394e2da6d7a2139"
+      }
+    },
+    {
+      "id": "oq_0148",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Судан",
+      "accepted": [
+        "Судан",
+        "Республика Судан",
+        "Sudan"
+      ],
+      "media": {
+        "outline": "outline_cbe365b5709744bf"
+      }
+    },
+    {
+      "id": "oq_0149",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Южная Америка",
+      "answer": "Суринам",
+      "accepted": [
+        "Суринам",
+        "Suriname"
+      ],
+      "media": {
+        "outline": "outline_4094e21ab6120e7e"
+      }
+    },
+    {
+      "id": "oq_0150",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Сьерра-Леоне",
+      "accepted": [
+        "Сьерра-Леоне",
+        "Sierra Leone"
+      ],
+      "media": {
+        "outline": "outline_87facdf704db0291"
+      }
+    },
+    {
+      "id": "oq_0151",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Таджикистан",
+      "accepted": [
+        "Таджикистан",
+        "Tajikistan"
+      ],
+      "media": {
+        "outline": "outline_bfd080c7a0744a35"
+      }
+    },
+    {
+      "id": "oq_0152",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Таиланд",
+      "accepted": [
+        "Таиланд",
+        "Thailand"
+      ],
+      "media": {
+        "outline": "outline_71d771983f379c58"
+      }
+    },
+    {
+      "id": "oq_0153",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Танзания",
+      "accepted": [
+        "Танзания",
+        "Объединённая Республика Танзания",
+        "Tanzania"
+      ],
+      "media": {
+        "outline": "outline_cbea088b5facf196"
+      }
+    },
+    {
+      "id": "oq_0154",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Того",
+      "accepted": [
+        "Того",
+        "Togo"
+      ],
+      "media": {
+        "outline": "outline_9b3b4777895bca4a"
+      }
+    },
+    {
+      "id": "oq_0155",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Тонга",
+      "accepted": [
+        "Тонга",
+        "Tonga"
+      ],
+      "media": {
+        "outline": "outline_c1fd9e36d432e57c"
+      }
+    },
+    {
+      "id": "oq_0156",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Тринидад и Тобаго",
+      "accepted": [
+        "Тринидад и Тобаго",
+        "Trinidad and Tobago"
+      ],
+      "media": {
+        "outline": "outline_449a447e1d592127"
+      }
+    },
+    {
+      "id": "oq_0157",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Тунис",
+      "accepted": [
+        "Тунис",
+        "Tunisia"
+      ],
+      "media": {
+        "outline": "outline_9721eb0a9338f5cf"
+      }
+    },
+    {
+      "id": "oq_0158",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Туркмения",
+      "accepted": [
+        "Туркмения",
+        "Turkmenistan"
+      ],
+      "media": {
+        "outline": "outline_1d9d86d1f8be190e"
+      }
+    },
+    {
+      "id": "oq_0159",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Турция",
+      "accepted": [
+        "Турция",
+        "Турецкая Республика",
+        "Туркей",
+        "Turkey"
+      ],
+      "media": {
+        "outline": "outline_28a9b2b7fdb58e6a"
+      }
+    },
+    {
+      "id": "oq_0160",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Уганда",
+      "accepted": [
+        "Уганда",
+        "Uganda"
+      ],
+      "media": {
+        "outline": "outline_e999df9b8319b364"
+      }
+    },
+    {
+      "id": "oq_0161",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Азия",
+      "answer": "Узбекистан",
+      "accepted": [
+        "Узбекистан",
+        "Uzbekistan"
+      ],
+      "media": {
+        "outline": "outline_b60edd53a12da02a"
+      }
+    },
+    {
+      "id": "oq_0162",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Европа",
+      "answer": "Украина",
+      "accepted": [
+        "Украина",
+        "Ukraine"
+      ],
+      "media": {
+        "outline": "outline_8e10537c6f40e466"
+      }
+    },
+    {
+      "id": "oq_0163",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Южная Америка",
+      "answer": "Уругвай",
+      "accepted": [
+        "Уругвай",
+        "Uruguay"
+      ],
+      "media": {
+        "outline": "outline_acc92648ce067453"
+      }
+    },
+    {
+      "id": "oq_0164",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Океания",
+      "answer": "Фиджи",
+      "accepted": [
+        "Фиджи",
+        "Fiji"
+      ],
+      "media": {
+        "outline": "outline_711feeb4bc053165"
+      }
+    },
+    {
+      "id": "oq_0165",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Филиппины",
+      "accepted": [
+        "Филиппины",
+        "Philippines"
+      ],
+      "media": {
+        "outline": "outline_3a3fec45cee59d95"
+      }
+    },
+    {
+      "id": "oq_0166",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Европа",
+      "answer": "Финляндия",
+      "accepted": [
+        "Финляндия",
+        "Finland"
+      ],
+      "media": {
+        "outline": "outline_c08e4fe927237347"
+      }
+    },
+    {
+      "id": "oq_0167",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Европа",
+      "answer": "Франция",
+      "accepted": [
+        "Франция",
+        "Французская Республика",
+        "France"
+      ],
+      "media": {
+        "outline": "outline_11c84971573ad684"
+      }
+    },
+    {
+      "id": "oq_0168",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Хорватия",
+      "accepted": [
+        "Хорватия",
+        "Croatia"
+      ],
+      "media": {
+        "outline": "outline_6a1ab9bffa781ffc"
+      }
+    },
+    {
+      "id": "oq_0169",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Центральноафриканская Республика",
+      "accepted": [
+        "Центральноафриканская Республика",
+        "Central African Rep.",
+        "ЦАР",
+        "Central African Republic"
+      ],
+      "media": {
+        "outline": "outline_628d5817c6b565ac"
+      }
+    },
+    {
+      "id": "oq_0170",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Чад",
+      "accepted": [
+        "Чад",
+        "Chad"
+      ],
+      "media": {
+        "outline": "outline_e7d1775263ae34c7"
+      }
+    },
+    {
+      "id": "oq_0171",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Европа",
+      "answer": "Черногория",
+      "accepted": [
+        "Черногория",
+        "Montenegro"
+      ],
+      "media": {
+        "outline": "outline_3398068dcfa3cc95"
+      }
+    },
+    {
+      "id": "oq_0172",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Чехия",
+      "accepted": [
+        "Чехия",
+        "Чешская Республика",
+        "Czechia"
+      ],
+      "media": {
+        "outline": "outline_ab1341f5700047fe"
+      }
+    },
+    {
+      "id": "oq_0173",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Южная Америка",
+      "answer": "Чили",
+      "accepted": [
+        "Чили",
+        "Chile"
+      ],
+      "media": {
+        "outline": "outline_1ba65faa6e657201"
+      }
+    },
+    {
+      "id": "oq_0174",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Швейцария",
+      "accepted": [
+        "Швейцария",
+        "Switzerland"
+      ],
+      "media": {
+        "outline": "outline_c350fe979a96c9f6"
+      }
+    },
+    {
+      "id": "oq_0175",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Европа",
+      "answer": "Швеция",
+      "accepted": [
+        "Швеция",
+        "Sweden"
+      ],
+      "media": {
+        "outline": "outline_8436bb5561fff4b3"
+      }
+    },
+    {
+      "id": "oq_0176",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Шри-Ланка",
+      "accepted": [
+        "Шри-Ланка",
+        "Sri Lanka"
+      ],
+      "media": {
+        "outline": "outline_8a227a7dd6484d03"
+      }
+    },
+    {
+      "id": "oq_0177",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Южная Америка",
+      "answer": "Эквадор",
+      "accepted": [
+        "Эквадор",
+        "Ecuador"
+      ],
+      "media": {
+        "outline": "outline_cf22b3ea6a1e8761"
+      }
+    },
+    {
+      "id": "oq_0178",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Экваториальная Гвинея",
+      "accepted": [
+        "Экваториальная Гвинея",
+        "Экв. Гвинея",
+        "Equatorial Guinea"
+      ],
+      "media": {
+        "outline": "outline_a653b0aabe62c53b"
+      }
+    },
+    {
+      "id": "oq_0179",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Африка",
+      "answer": "Эритрея",
+      "accepted": [
+        "Эритрея",
+        "Eritrea"
+      ],
+      "media": {
+        "outline": "outline_eabe49d6a901e7e0"
+      }
+    },
+    {
+      "id": "oq_0180",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Африка",
+      "answer": "Эсватини",
+      "accepted": [
+        "Эсватини",
+        "eSwatini"
+      ],
+      "media": {
+        "outline": "outline_338e8e6cd5541ecc"
+      }
+    },
+    {
+      "id": "oq_0181",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Европа",
+      "answer": "Эстония",
+      "accepted": [
+        "Эстония",
+        "Estonia"
+      ],
+      "media": {
+        "outline": "outline_6f6573d5e87384cc"
+      }
+    },
+    {
+      "id": "oq_0182",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Эфиопия",
+      "accepted": [
+        "Эфиопия",
+        "Ethiopia"
+      ],
+      "media": {
+        "outline": "outline_b535d1dbc38e3315"
+      }
+    },
+    {
+      "id": "oq_0183",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "ЮАР",
+      "accepted": [
+        "ЮАР",
+        "South Africa"
+      ],
+      "media": {
+        "outline": "outline_fd60c61fcca71352"
+      }
+    },
+    {
+      "id": "oq_0184",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Южная Корея",
+      "accepted": [
+        "Южная Корея",
+        "Республика Корея",
+        "Корея Южная",
+        "South Korea"
+      ],
+      "media": {
+        "outline": "outline_6dc74f6c7815ea8a"
+      }
+    },
+    {
+      "id": "oq_0185",
+      "enabled": true,
+      "difficulty": "easy",
+      "category": "Африка",
+      "answer": "Южный Судан",
+      "accepted": [
+        "Южный Судан",
+        "Республика Южный Судан",
+        "S. Sudan",
+        "South Sudan"
+      ],
+      "media": {
+        "outline": "outline_e2e6a79b12cbbcd4"
+      }
+    },
+    {
+      "id": "oq_0186",
+      "enabled": true,
+      "difficulty": "hard",
+      "category": "Северная Америка",
+      "answer": "Ямайка",
+      "accepted": [
+        "Ямайка",
+        "Jamaica"
+      ],
+      "media": {
+        "outline": "outline_3c1f1cb49e88f629"
+      }
+    },
+    {
+      "id": "oq_0187",
+      "enabled": true,
+      "difficulty": "medium",
+      "category": "Азия",
+      "answer": "Япония",
+      "accepted": [
+        "Япония",
+        "Japan"
+      ],
+      "media": {
+        "outline": "outline_52b9e39477bebc9d"
+      }
+    }
+  ]
+}

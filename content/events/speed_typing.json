@@ -1,0 +1,5408 @@
+{
+ "schema_version": 1,
+ "content_version": "1.0.0",
+ "locale": "mixed",
+ "game": "speed_typing",
+ "entries": [
+  {
+   "id": "st_9962fbef1a62b434",
+   "phrase": "доброе утро",
+   "accepted": [
+    "доброе утро"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1dc30f09be5c5021",
+   "phrase": "добрый день",
+   "accepted": [
+    "добрый день"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1a797847a1da499a",
+   "phrase": "добрый вечер",
+   "accepted": [
+    "добрый вечер"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f357479c63bbe379",
+   "phrase": "спокойной ночи",
+   "accepted": [
+    "спокойной ночи"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b3909ab58169fddb",
+   "phrase": "доброй ночи",
+   "accepted": [
+    "доброй ночи"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0c09d83a7f7bd7de",
+   "phrase": "как дела",
+   "accepted": [
+    "как дела"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_493e4eb58e4f384b",
+   "phrase": "всё хорошо",
+   "accepted": [
+    "всё хорошо",
+    "все хорошо"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_34c309339a69efec",
+   "phrase": "спасибо большое",
+   "accepted": [
+    "спасибо большое"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ca8e5152995065fc",
+   "phrase": "пожалуйста",
+   "accepted": [
+    "пожалуйста"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dd559cb8bcca1c58",
+   "phrase": "извините",
+   "accepted": [
+    "извините"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_505097cd95256c25",
+   "phrase": "до свидания",
+   "accepted": [
+    "до свидания"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1083116f8b41b90a",
+   "phrase": "приятного аппетита",
+   "accepted": [
+    "приятного аппетита"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d36af26aa1d1c781",
+   "phrase": "с днём рождения",
+   "accepted": [
+    "с днём рождения",
+    "с днем рождения"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b4927f0d70d9fb0d",
+   "phrase": "удачи в игре",
+   "accepted": [
+    "удачи в игре"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_599a0f0b7076d0ef",
+   "phrase": "счастливого пути",
+   "accepted": [
+    "счастливого пути"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5a8b4b052ac5b075",
+   "phrase": "чашка чая",
+   "accepted": [
+    "чашка чая"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_89f9f12749328188",
+   "phrase": "кофе с молоком",
+   "accepted": [
+    "кофе с молоком"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_85e85ef5eea22403",
+   "phrase": "хлеб с сыром",
+   "accepted": [
+    "хлеб с сыром"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_806ef3792cafb2dd",
+   "phrase": "яблоко сладкое",
+   "accepted": [
+    "яблоко сладкое"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_24b9945e469f31d1",
+   "phrase": "свежий хлеб",
+   "accepted": [
+    "свежий хлеб"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_409186a93a906a9f",
+   "phrase": "стакан воды",
+   "accepted": [
+    "стакан воды"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_39f229abfa02e3cc",
+   "phrase": "молоко холодное",
+   "accepted": [
+    "молоко холодное"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_22754f1eb3ca4505",
+   "phrase": "чай с лимоном",
+   "accepted": [
+    "чай с лимоном"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_28262cb3b96b24b2",
+   "phrase": "суп горячий",
+   "accepted": [
+    "суп горячий"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f0a9a3c463f11ada",
+   "phrase": "омлет с сыром",
+   "accepted": [
+    "омлет с сыром"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3f766af5dc34eb38",
+   "phrase": "синее небо",
+   "accepted": [
+    "синее небо"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b6ea4b434debf989",
+   "phrase": "зелёная трава",
+   "accepted": [
+    "зелёная трава",
+    "зеленая трава"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d76151993f644f39",
+   "phrase": "белый снег",
+   "accepted": [
+    "белый снег"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3a63b70327e4bfb9",
+   "phrase": "красный закат",
+   "accepted": [
+    "красный закат"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2f787c1fa90839fa",
+   "phrase": "летний дождь",
+   "accepted": [
+    "летний дождь"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e4ed2807dd14c5ee",
+   "phrase": "зимний снег",
+   "accepted": [
+    "зимний снег"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1a0b4690d8550c64",
+   "phrase": "осенний лист",
+   "accepted": [
+    "осенний лист"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d024dec2ed34690c",
+   "phrase": "весенняя роса",
+   "accepted": [
+    "весенняя роса"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_adc6bf6a1285e24d",
+   "phrase": "тёплый ветер",
+   "accepted": [
+    "тёплый ветер",
+    "теплый ветер"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5867d65bb716b8af",
+   "phrase": "звёздное небо",
+   "accepted": [
+    "звёздное небо",
+    "звездное небо"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_cf9dcfc1334adffb",
+   "phrase": "чёрный кот",
+   "accepted": [
+    "чёрный кот",
+    "черный кот"
+   ],
+   "lang": "ru",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9690382df563c684",
+   "phrase": "белая кошка",
+   "accepted": [
+    "белая кошка"
+   ],
+   "lang": "ru",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d23ac08d92f2b215",
+   "phrase": "рыжий кот",
+   "accepted": [
+    "рыжий кот"
+   ],
+   "lang": "ru",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4e2bee2820816f74",
+   "phrase": "маленькая собака",
+   "accepted": [
+    "маленькая собака"
+   ],
+   "lang": "ru",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_20e914b3f7d434d5",
+   "phrase": "весёлая обезьяна",
+   "accepted": [
+    "весёлая обезьяна",
+    "веселая обезьяна"
+   ],
+   "lang": "ru",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c650d0c61cc680c4",
+   "phrase": "красный цвет",
+   "accepted": [
+    "красный цвет"
+   ],
+   "lang": "ru",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2a8b39b9782ced17",
+   "phrase": "синий цвет",
+   "accepted": [
+    "синий цвет"
+   ],
+   "lang": "ru",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_15b14475c5611434",
+   "phrase": "зелёный цвет",
+   "accepted": [
+    "зелёный цвет",
+    "зеленый цвет"
+   ],
+   "lang": "ru",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9576a69e25775180",
+   "phrase": "жёлтый цвет",
+   "accepted": [
+    "жёлтый цвет",
+    "желтый цвет"
+   ],
+   "lang": "ru",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_373858ca40c960d8",
+   "phrase": "чёрный цвет",
+   "accepted": [
+    "чёрный цвет",
+    "черный цвет"
+   ],
+   "lang": "ru",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_189c00eb454cb260",
+   "phrase": "тихая улица",
+   "accepted": [
+    "тихая улица"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a38ecab93a758aba",
+   "phrase": "большая площадь",
+   "accepted": [
+    "большая площадь"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_cf14074ee71d50a8",
+   "phrase": "старый мост",
+   "accepted": [
+    "старый мост"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e716a3c3af8419fd",
+   "phrase": "новый парк",
+   "accepted": [
+    "новый парк"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9dd0f5b498638666",
+   "phrase": "быстрый поезд",
+   "accepted": [
+    "быстрый поезд"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_988014af3ece97fb",
+   "phrase": "семь утра",
+   "accepted": [
+    "семь утра"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_156de9ffd579ad96",
+   "phrase": "полдень",
+   "accepted": [
+    "полдень"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_523da1d713af2f2d",
+   "phrase": "три часа дня",
+   "accepted": [
+    "три часа дня"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_581f7d14c96c4fca",
+   "phrase": "полночь",
+   "accepted": [
+    "полночь"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7f97a384599545b9",
+   "phrase": "пять вечера",
+   "accepted": [
+    "пять вечера"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_be4797a7a322ee4f",
+   "phrase": "новый день",
+   "accepted": [
+    "новый день"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_888392c10adef81d",
+   "phrase": "старый друг",
+   "accepted": [
+    "старый друг"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_871e94e359849d3d",
+   "phrase": "мой дом",
+   "accepted": [
+    "мой дом"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8bbbac5ff16b2ee8",
+   "phrase": "твоя книга",
+   "accepted": [
+    "твоя книга"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f188ad517b98c1ad",
+   "phrase": "наш парк",
+   "accepted": [
+    "наш парк"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_197d2b672ee8b0ae",
+   "phrase": "кофе с молоком и сахаром",
+   "accepted": [
+    "кофе с молоком и сахаром"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f52bcc031e488a27",
+   "phrase": "чай с лимоном и мёдом",
+   "accepted": [
+    "чай с лимоном и мёдом",
+    "чай с лимоном и медом"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8e36388b82e1e9e4",
+   "phrase": "суп из трёх овощей",
+   "accepted": [
+    "суп из трёх овощей",
+    "суп из трех овощей"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7c70f28564c138f9",
+   "phrase": "пирог с яблоками",
+   "accepted": [
+    "пирог с яблоками"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e037e44c9258c65a",
+   "phrase": "бутерброд с сыром и ветчиной",
+   "accepted": [
+    "бутерброд с сыром и ветчиной"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_abbcb296581389f0",
+   "phrase": "каша из овсянки на молоке",
+   "accepted": [
+    "каша из овсянки на молоке"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d5b6447e0acdee79",
+   "phrase": "торт с кремом и ягодами",
+   "accepted": [
+    "торт с кремом и ягодами"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4768adf6a057e56a",
+   "phrase": "салат из свежих овощей",
+   "accepted": [
+    "салат из свежих овощей"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5cd797d101cfb99c",
+   "phrase": "рис с курицей и овощами",
+   "accepted": [
+    "рис с курицей и овощами"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8c1d5b995a53d1dd",
+   "phrase": "мороженое с шоколадом",
+   "accepted": [
+    "мороженое с шоколадом"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9df2594c393d543e",
+   "phrase": "компот из сухофруктов",
+   "accepted": [
+    "компот из сухофруктов"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e1366dd49bbfc0de",
+   "phrase": "бутыль минеральной воды",
+   "accepted": [
+    "бутыль минеральной воды"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_83fcdb3749d35c35",
+   "phrase": "уборка в субботу утром",
+   "accepted": [
+    "уборка в субботу утром"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a6b442cf8cd09a53",
+   "phrase": "стирка и глажка белья",
+   "accepted": [
+    "стирка и глажка белья"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_81c1f6c9f66c8236",
+   "phrase": "мытьё посуды после ужина",
+   "accepted": [
+    "мытьё посуды после ужина",
+    "мытье посуды после ужина"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a7c3479bfeb7e2d0",
+   "phrase": "полив цветов на балконе",
+   "accepted": [
+    "полив цветов на балконе"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e707aafdca831d5f",
+   "phrase": "ремонт в ванной комнате",
+   "accepted": [
+    "ремонт в ванной комнате"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ca401e86c298f223",
+   "phrase": "покупки в соседнем магазине",
+   "accepted": [
+    "покупки в соседнем магазине"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6361b9bf921367e8",
+   "phrase": "встреча с друзьями вечером",
+   "accepted": [
+    "встреча с друзьями вечером"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5bd82e5c5c1fadfc",
+   "phrase": "семейный ужин в воскресенье",
+   "accepted": [
+    "семейный ужин в воскресенье"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2f43dc1c5dc6aa8e",
+   "phrase": "подготовка к рабочей неделе",
+   "accepted": [
+    "подготовка к рабочей неделе"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_29db9fb0e3b92ae6",
+   "phrase": "чтение книги перед сном",
+   "accepted": [
+    "чтение книги перед сном"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_eacbb13033f95826",
+   "phrase": "прогулка в парке после работы",
+   "accepted": [
+    "прогулка в парке после работы"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_59099be710aa452f",
+   "phrase": "звонок родителям раз в неделю",
+   "accepted": [
+    "звонок родителям раз в неделю"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_56bda3165944feba",
+   "phrase": "прогулка по набережной реки",
+   "accepted": [
+    "прогулка по набережной реки"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f424109cd6c5fba4",
+   "phrase": "пикник в парке с друзьями",
+   "accepted": [
+    "пикник в парке с друзьями"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bc4539c6bc24f503",
+   "phrase": "поездка за город на выходных",
+   "accepted": [
+    "поездка за город на выходных"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5d5dc046ef1a301d",
+   "phrase": "зимняя рыбалка на озере",
+   "accepted": [
+    "зимняя рыбалка на озере"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f53b9edac7f7b327",
+   "phrase": "летняя прогулка в лесу",
+   "accepted": [
+    "летняя прогулка в лесу"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a98da81268ecdfb0",
+   "phrase": "поход в горы с палатками",
+   "accepted": [
+    "поход в горы с палатками"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_198d703f1d792a44",
+   "phrase": "велопрогулка по городским улицам",
+   "accepted": [
+    "велопрогулка по городским улицам"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e525a7c7ac28665b",
+   "phrase": "поездка на электричке за город",
+   "accepted": [
+    "поездка на электричке за город"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0f5a3a1f26b5cc5f",
+   "phrase": "прогулка с собакой два раза в день",
+   "accepted": [
+    "прогулка с собакой два раза в день"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a292175b141b68e3",
+   "phrase": "фотографирование заката над рекой",
+   "accepted": [
+    "фотографирование заката над рекой"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_acfea8994ac6014a",
+   "phrase": "наблюдение за птицами на пруду",
+   "accepted": [
+    "наблюдение за птицами на пруду"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7867a29e4efbdc5a",
+   "phrase": "прогулка по старому городу",
+   "accepted": [
+    "прогулка по старому городу"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d80d0b467687f2a9",
+   "phrase": "встреча в половине девятого",
+   "accepted": [
+    "встреча в половине девятого"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f5282e540faeeafe",
+   "phrase": "обед ровно в час дня",
+   "accepted": [
+    "обед ровно в час дня"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e84b730975e6ddea",
+   "phrase": "совещание длится два часа",
+   "accepted": [
+    "совещание длится два часа"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1d85e5b35b441896",
+   "phrase": "поезд отправляется в семь вечера",
+   "accepted": [
+    "поезд отправляется в семь вечера"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3e63185025f1ae5c",
+   "phrase": "фильм начинается в восемь тридцать",
+   "accepted": [
+    "фильм начинается в восемь тридцать"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b779f71cf962eb1a",
+   "phrase": "встреча перенесена на завтра",
+   "accepted": [
+    "встреча перенесена на завтра"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_927faad579eeaf21",
+   "phrase": "дедлайн в конце недели",
+   "accepted": [
+    "дедлайн в конце недели"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f10ee762512901d9",
+   "phrase": "праздник через десять дней",
+   "accepted": [
+    "праздник через десять дней"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0fee1478ce550ce9",
+   "phrase": "вторник и четверг свободны",
+   "accepted": [
+    "вторник и четверг свободны"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0544eb0db30702fe",
+   "phrase": "первое впечатление самое важное",
+   "accepted": [
+    "первое впечатление самое важное"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dae120f8353536f8",
+   "phrase": "второй шанс редко выпадает",
+   "accepted": [
+    "второй шанс редко выпадает"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_40b89240187b785f",
+   "phrase": "третий раз точно получится",
+   "accepted": [
+    "третий раз точно получится"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_785dde6d9c68fe82",
+   "phrase": "четвёртый этаж без лифта",
+   "accepted": [
+    "четвёртый этаж без лифта",
+    "четвертый этаж без лифта"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2a64842cff24e9d4",
+   "phrase": "пятый день отпуска",
+   "accepted": [
+    "пятый день отпуска"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c2b9e0f2f1a7f554",
+   "phrase": "шестая глава книги",
+   "accepted": [
+    "шестая глава книги"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0331d7250faf9d91",
+   "phrase": "седьмой этаж дома",
+   "accepted": [
+    "седьмой этаж дома"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8a33e2f3d0f00542",
+   "phrase": "восьмое марта празднуют весной",
+   "accepted": [
+    "восьмое марта празднуют весной"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8cff12480475b7da",
+   "phrase": "девятый класс школы",
+   "accepted": [
+    "девятый класс школы"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4a6976ee2dbd7471",
+   "phrase": "десятый юбилей компании",
+   "accepted": [
+    "десятый юбилей компании"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d2cc033f162ae6f7",
+   "phrase": "в субботу мы собираемся всей семьёй на дачу, чтобы отдохнуть от города и подышать свежим воздухом",
+   "accepted": [
+    "в субботу мы собираемся всей семьёй на дачу, чтобы отдохнуть от города и подышать свежим воздухом",
+    "в субботу мы собираемся всей семьей на дачу, чтобы отдохнуть от города и подышать свежим воздухом"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_06d3fb829dee77b6",
+   "phrase": "каждое утро я завариваю кофе, читаю новости и планирую дела на весь день",
+   "accepted": [
+    "каждое утро я завариваю кофе, читаю новости и планирую дела на весь день"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d2c1f61de3694ab7",
+   "phrase": "вчера вечером мы гуляли по набережной, смотрели на закат и обсуждали планы на выходные",
+   "accepted": [
+    "вчера вечером мы гуляли по набережной, смотрели на закат и обсуждали планы на выходные"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_adcce5d0d6785652",
+   "phrase": "на столе лежали книги, тетради и чашка чая, а за окном шёл тихий дождь",
+   "accepted": [
+    "на столе лежали книги, тетради и чашка чая, а за окном шёл тихий дождь",
+    "на столе лежали книги, тетради и чашка чая, а за окном шел тихий дождь"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c904c27f66c1899b",
+   "phrase": "если ты устал после работы, лучше выпей чай, послушай музыку и немного отдохни",
+   "accepted": [
+    "если ты устал после работы, лучше выпей чай, послушай музыку и немного отдохни"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9bf7bdfc11b41767",
+   "phrase": "в нашем городе есть старый парк, где растут высокие деревья и поют птицы",
+   "accepted": [
+    "в нашем городе есть старый парк, где растут высокие деревья и поют птицы"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3b2f9c105fb49ce5",
+   "phrase": "первое сентября все школьники идут в школу с букетами цветов и новыми учебниками",
+   "accepted": [
+    "первое сентября все школьники идут в школу с букетами цветов и новыми учебниками"
+   ],
+   "lang": "ru",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6d4e3507a537c4b3",
+   "phrase": "мой брат работает врачом в больнице, а сестра учится в университете на программиста",
+   "accepted": [
+    "мой брат работает врачом в больнице, а сестра учится в университете на программиста"
+   ],
+   "lang": "ru",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5c88ecce4b6b31bb",
+   "phrase": "за окном шёл снег, а внутри квартиры было тепло, уютно и пахло свежей выпечкой",
+   "accepted": [
+    "за окном шёл снег, а внутри квартиры было тепло, уютно и пахло свежей выпечкой",
+    "за окном шел снег, а внутри квартиры было тепло, уютно и пахло свежей выпечкой"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_40e692adf0bf8d96",
+   "phrase": "мы с друзьями играли в футбол на поле до самого вечера, а потом пошли есть пиццу",
+   "accepted": [
+    "мы с друзьями играли в футбол на поле до самого вечера, а потом пошли есть пиццу"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_13e05ded42d12f35",
+   "phrase": "в поездке на поезде я читал интересную книгу и смотрел в окно на меняющиеся пейзажи",
+   "accepted": [
+    "в поездке на поезде я читал интересную книгу и смотрел в окно на меняющиеся пейзажи"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_81eea7dde9a22024",
+   "phrase": "каждую весну в нашем районе цветут деревья, и весь город выглядит особенно красиво",
+   "accepted": [
+    "каждую весну в нашем районе цветут деревья, и весь город выглядит особенно красиво"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_78e1681f0284c765",
+   "phrase": "после долгой дороги мы наконец добрались до гостиницы, где нас ждали ужин и уютная комната",
+   "accepted": [
+    "после долгой дороги мы наконец добрались до гостиницы, где нас ждали ужин и уютная комната"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_755051a62c2e53aa",
+   "phrase": "мой дедушка рассказывал мне истории о своём детстве, о войне и о работе на заводе",
+   "accepted": [
+    "мой дедушка рассказывал мне истории о своём детстве, о войне и о работе на заводе",
+    "мой дедушка рассказывал мне истории о своем детстве, о войне и о работе на заводе"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a8416cafc16c863f",
+   "phrase": "в библиотеке я нашёл редкую книгу по истории, которую не мог прочитать уже много лет",
+   "accepted": [
+    "в библиотеке я нашёл редкую книгу по истории, которую не мог прочитать уже много лет",
+    "в библиотеке я нашел редкую книгу по истории, которую не мог прочитать уже много лет"
+   ],
+   "lang": "ru",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bb795dd72ff18486",
+   "phrase": "на уроке физкультуры мы бегали, прыгали и играли в разные подвижные игры на свежем воздухе",
+   "accepted": [
+    "на уроке физкультуры мы бегали, прыгали и играли в разные подвижные игры на свежем воздухе"
+   ],
+   "lang": "ru",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0386ccd27969abd6",
+   "phrase": "в воскресенье мы ходим в парк, кормим уток на пруду и устраиваем пикник на траве",
+   "accepted": [
+    "в воскресенье мы ходим в парк, кормим уток на пруду и устраиваем пикник на траве"
+   ],
+   "lang": "ru",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0237210d03825517",
+   "phrase": "мой любимый фильм я смотрю уже третий раз и каждый раз нахожу в нём что-то новое",
+   "accepted": [
+    "мой любимый фильм я смотрю уже третий раз и каждый раз нахожу в нём что-то новое",
+    "мой любимый фильм я смотрю уже третий раз и каждый раз нахожу в нем что-то новое"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8e47cd3a4feba12b",
+   "phrase": "в холодную зиму лучше носить тёплую одежду, шапку, перчатки и удобные ботинки",
+   "accepted": [
+    "в холодную зиму лучше носить тёплую одежду, шапку, перчатки и удобные ботинки",
+    "в холодную зиму лучше носить теплую одежду, шапку, перчатки и удобные ботинки"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4ec54cf8d4752d29",
+   "phrase": "в нашей семье все любят готовить, поэтому по выходным мы вместе готовим ужин",
+   "accepted": [
+    "в нашей семье все любят готовить, поэтому по выходным мы вместе готовим ужин"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2b8df7703e6e62e5",
+   "phrase": "учитель объяснил новое правило на доске, и все ученики внимательно слушали и записывали",
+   "accepted": [
+    "учитель объяснил новое правило на доске, и все ученики внимательно слушали и записывали"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_76d4549e713fac7d",
+   "phrase": "в магазине я купил продукты на неделю: хлеб, молоко, яйца, сыр, овощи и фрукты",
+   "accepted": [
+    "в магазине я купил продукты на неделю: хлеб, молоко, яйца, сыр, овощи и фрукты"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_172260043fa0a8f6",
+   "phrase": "мой лучший друг живёт в соседнем городе, но мы часто встречаемся и проводим время вместе",
+   "accepted": [
+    "мой лучший друг живёт в соседнем городе, но мы часто встречаемся и проводим время вместе",
+    "мой лучший друг живет в соседнем городе, но мы часто встречаемся и проводим время вместе"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1932ec7b5b05b628",
+   "phrase": "вечером я сажусь у окна, смотрю на огни города и думаю о событиях прошедшего дня",
+   "accepted": [
+    "вечером я сажусь у окна, смотрю на огни города и думаю о событиях прошедшего дня"
+   ],
+   "lang": "ru",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_73f36afeadd605e1",
+   "phrase": "в нашем классе тридцать учеников, и каждый из них интересуется чем-то своим",
+   "accepted": [
+    "в нашем классе тридцать учеников, и каждый из них интересуется чем-то своим"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8fecdc7d0b27e517",
+   "phrase": "после экзамена я долго спал, а потом долго радовался, потому что сдал его хорошо",
+   "accepted": [
+    "после экзамена я долго спал, а потом долго радовался, потому что сдал его хорошо"
+   ],
+   "lang": "ru",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_baa6e34177fab54a",
+   "phrase": "на день рождения я получил от родителей большой торт, подарки и поздравления от друзей",
+   "accepted": [
+    "на день рождения я получил от родителей большой торт, подарки и поздравления от друзей"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2b13495d4ff3158c",
+   "phrase": "в нашем дворе растёт старый клён, под которым мы с друзьями играли в детстве",
+   "accepted": [
+    "в нашем дворе растёт старый клён, под которым мы с друзьями играли в детстве",
+    "в нашем дворе растет старый клен, под которым мы с друзьями играли в детстве"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2bd1633e84036aa5",
+   "phrase": "перед сном я всегда проверяю, выключен ли свет, закрыты ли окна и заперта ли дверь",
+   "accepted": [
+    "перед сном я всегда проверяю, выключен ли свет, закрыты ли окна и заперта ли дверь"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4fa52a3d36c96db1",
+   "phrase": "в поездке на море мы купались, загорали, играли в волейбол и ели свежие фрукты",
+   "accepted": [
+    "в поездке на море мы купались, загорали, играли в волейбол и ели свежие фрукты"
+   ],
+   "lang": "ru",
+   "category": "Еда и напитки",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_354a74c2756e2caa",
+   "phrase": "мой брат учится играть на гитаре уже год и каждый день тренируется по два часа",
+   "accepted": [
+    "мой брат учится играть на гитаре уже год и каждый день тренируется по два часа"
+   ],
+   "lang": "ru",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b88e7d7406c4bdf8",
+   "phrase": "в нашем районе открыли новый магазин, где можно купить свежие продукты и выпечку",
+   "accepted": [
+    "в нашем районе открыли новый магазин, где можно купить свежие продукты и выпечку"
+   ],
+   "lang": "ru",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_23800f54a0b553ed",
+   "phrase": "в воскресенье утром я встаю поздно, завтракаю и смотрю любимые передачи по телевизору",
+   "accepted": [
+    "в воскресенье утром я встаю поздно, завтракаю и смотрю любимые передачи по телевизору"
+   ],
+   "lang": "ru",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7262af4fc03e9d05",
+   "phrase": "в нашей школе есть большая библиотека, спортзал, компьютерный класс и актовый зал",
+   "accepted": [
+    "в нашей школе есть большая библиотека, спортзал, компьютерный класс и актовый зал"
+   ],
+   "lang": "ru",
+   "category": "Город и транспорт",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e52a41e097f80feb",
+   "phrase": "в старом городе сохранились древние здания, которые рассказывают о его истории",
+   "accepted": [
+    "в старом городе сохранились древние здания, которые рассказывают о его истории"
+   ],
+   "lang": "ru",
+   "category": "Животные",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a8a901a76baaec25",
+   "phrase": "мой сосед работает шофёром автобуса и каждый день развозит пассажиров по городу",
+   "accepted": [
+    "мой сосед работает шофёром автобуса и каждый день развозит пассажиров по городу",
+    "мой сосед работает шофером автобуса и каждый день развозит пассажиров по городу"
+   ],
+   "lang": "ru",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2d37bf43000e3750",
+   "phrase": "в жаркое лето мы купаемся в реке, играем в бадминтон и устраиваем вечерние костры",
+   "accepted": [
+    "в жаркое лето мы купаемся в реке, играем в бадминтон и устраиваем вечерние костры"
+   ],
+   "lang": "ru",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_cdf71dea7d7741a2",
+   "phrase": "good morning",
+   "accepted": [
+    "good morning"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1b2393b1cd37a2e9",
+   "phrase": "good evening",
+   "accepted": [
+    "good evening"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f0c8f1860044529c",
+   "phrase": "good night",
+   "accepted": [
+    "good night"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f01e727e7b79d92a",
+   "phrase": "good afternoon",
+   "accepted": [
+    "good afternoon"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a220ab03813c8c71",
+   "phrase": "have a nice day",
+   "accepted": [
+    "have a nice day"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_30ce1a1e9c0512d3",
+   "phrase": "thank you very much",
+   "accepted": [
+    "thank you very much"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dc4de8e3e66d4ff8",
+   "phrase": "you are welcome",
+   "accepted": [
+    "you are welcome"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_21d30fe6e987931b",
+   "phrase": "see you later",
+   "accepted": [
+    "see you later"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e3b4b8e99bda3a71",
+   "phrase": "excuse me",
+   "accepted": [
+    "excuse me"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_72a29c03d8c3731c",
+   "phrase": "my name is",
+   "accepted": [
+    "my name is"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0b9a11ae035c536d",
+   "phrase": "how are you",
+   "accepted": [
+    "how are you"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_da325095d4234923",
+   "phrase": "i am fine",
+   "accepted": [
+    "i am fine"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0eaa523b08690250",
+   "phrase": "nice to meet you",
+   "accepted": [
+    "nice to meet you"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3e3065e00bb54f4a",
+   "phrase": "see you soon",
+   "accepted": [
+    "see you soon"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2e4054606d7cfdb8",
+   "phrase": "have a good weekend",
+   "accepted": [
+    "have a good weekend"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d7469a66c4bb97c0",
+   "phrase": "happy birthday",
+   "accepted": [
+    "happy birthday"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_64410594d70e5b06",
+   "phrase": "good luck",
+   "accepted": [
+    "good luck"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b336356e0039559e",
+   "phrase": "take care",
+   "accepted": [
+    "take care"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_fa03720d52e9dfe3",
+   "phrase": "welcome home",
+   "accepted": [
+    "welcome home"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e86a8ff38591595c",
+   "phrase": "sweet dreams",
+   "accepted": [
+    "sweet dreams"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3bc7612b39f25b0d",
+   "phrase": "good job",
+   "accepted": [
+    "good job"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_894b6c18383b7c19",
+   "phrase": "well done",
+   "accepted": [
+    "well done"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_844347e54f00c4b9",
+   "phrase": "thank you",
+   "accepted": [
+    "thank you"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_780f94dcf198f04a",
+   "phrase": "yes please",
+   "accepted": [
+    "yes please"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_256197efd54cfcd4",
+   "phrase": "no thank you",
+   "accepted": [
+    "no thank you"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c4f2cda06c03f5d7",
+   "phrase": "maybe later",
+   "accepted": [
+    "maybe later"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_118443b1d9cafcfd",
+   "phrase": "right now",
+   "accepted": [
+    "right now"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1fb6d052cff9925f",
+   "phrase": "all the best",
+   "accepted": [
+    "all the best"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e58c1f5c22c114f0",
+   "phrase": "congratulations",
+   "accepted": [
+    "congratulations"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_425bbda05357447c",
+   "phrase": "hot coffee",
+   "accepted": [
+    "hot coffee"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d9ae6af36f3c9e7e",
+   "phrase": "cold water",
+   "accepted": [
+    "cold water"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dc067f53d571231f",
+   "phrase": "fresh bread",
+   "accepted": [
+    "fresh bread"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_96972591dde4d002",
+   "phrase": "sweet cake",
+   "accepted": [
+    "sweet cake"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0d026d3f749c001a",
+   "phrase": "hot soup",
+   "accepted": [
+    "hot soup"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5e46bdb6d43aa834",
+   "phrase": "cold milk",
+   "accepted": [
+    "cold milk"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1316b1db9e47851e",
+   "phrase": "good tea",
+   "accepted": [
+    "good tea"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_10ef487e48df3a7d",
+   "phrase": "apple pie",
+   "accepted": [
+    "apple pie"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bb3c78a5ebceae97",
+   "phrase": "orange juice",
+   "accepted": [
+    "orange juice"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0812bbfa202f6feb",
+   "phrase": "vegetable soup",
+   "accepted": [
+    "vegetable soup"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7fca825c9205e6e8",
+   "phrase": "blue sky",
+   "accepted": [
+    "blue sky"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0d2041b72a5dfb3e",
+   "phrase": "green grass",
+   "accepted": [
+    "green grass"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8850bb29ab5437b4",
+   "phrase": "white snow",
+   "accepted": [
+    "white snow"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0b2a4c5393cb5687",
+   "phrase": "red sunset",
+   "accepted": [
+    "red sunset"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e0acf417a74a7650",
+   "phrase": "summer rain",
+   "accepted": [
+    "summer rain"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bdef3efc0bbf9198",
+   "phrase": "winter snow",
+   "accepted": [
+    "winter snow"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7e6bc81fe058d5ad",
+   "phrase": "autumn leaf",
+   "accepted": [
+    "autumn leaf"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8cb0f0c07e6ac9c6",
+   "phrase": "starry night",
+   "accepted": [
+    "starry night"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_95e1a58eb102ce01",
+   "phrase": "morning fog",
+   "accepted": [
+    "morning fog"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_45e434a23fcfe272",
+   "phrase": "full moon",
+   "accepted": [
+    "full moon"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9c7bc2824ad66c53",
+   "phrase": "black cat",
+   "accepted": [
+    "black cat"
+   ],
+   "lang": "en",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6c223a5045e61019",
+   "phrase": "white cat",
+   "accepted": [
+    "white cat"
+   ],
+   "lang": "en",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a0ff1b66ad4130dd",
+   "phrase": "red dog",
+   "accepted": [
+    "red dog"
+   ],
+   "lang": "en",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0ff9a1881055d38c",
+   "phrase": "small bird",
+   "accepted": [
+    "small bird"
+   ],
+   "lang": "en",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c94e8a9392ee2dca",
+   "phrase": "gray horse",
+   "accepted": [
+    "gray horse"
+   ],
+   "lang": "en",
+   "category": "Животные",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_11dff45b948d35a1",
+   "phrase": "red ball",
+   "accepted": [
+    "red ball"
+   ],
+   "lang": "en",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_cd737baf989449a1",
+   "phrase": "blue car",
+   "accepted": [
+    "blue car"
+   ],
+   "lang": "en",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6f9ec6e42919ee57",
+   "phrase": "green bus",
+   "accepted": [
+    "green bus"
+   ],
+   "lang": "en",
+   "category": "Цвета и формы",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1b058c41e9a9cbc7",
+   "phrase": "quiet street",
+   "accepted": [
+    "quiet street"
+   ],
+   "lang": "en",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bc8224556593e351",
+   "phrase": "fast train",
+   "accepted": [
+    "fast train"
+   ],
+   "lang": "en",
+   "category": "Город и транспорт",
+   "difficulty": "easy",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_01faa431ca0f60f9",
+   "phrase": "coffee with milk and sugar",
+   "accepted": [
+    "coffee with milk and sugar"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6cb1e18383bcde86",
+   "phrase": "tea with lemon and honey",
+   "accepted": [
+    "tea with lemon and honey"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d72f8f607d925a92",
+   "phrase": "a sandwich with cheese",
+   "accepted": [
+    "a sandwich with cheese"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ceb8d6dfd98d8bd0",
+   "phrase": "breakfast at eight in the morning",
+   "accepted": [
+    "breakfast at eight in the morning"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_11bfab8e0acfc7ba",
+   "phrase": "lunch with friends at noon",
+   "accepted": [
+    "lunch with friends at noon"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_aa8b4b12ce9976d2",
+   "phrase": "dinner at seven in the evening",
+   "accepted": [
+    "dinner at seven in the evening"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2badb48a4900cbf5",
+   "phrase": "a plate of fresh fruit",
+   "accepted": [
+    "a plate of fresh fruit"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9749acb3f932c474",
+   "phrase": "a bowl of vegetable soup",
+   "accepted": [
+    "a bowl of vegetable soup"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6b1b0dc944d8bc12",
+   "phrase": "a glass of orange juice",
+   "accepted": [
+    "a glass of orange juice"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0cd6a31fcecfa315",
+   "phrase": "a bottle of cold water",
+   "accepted": [
+    "a bottle of cold water"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_26e5028574478b0c",
+   "phrase": "a slice of apple pie",
+   "accepted": [
+    "a slice of apple pie"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_30738bce6bf7ef03",
+   "phrase": "a cup of hot chocolate",
+   "accepted": [
+    "a cup of hot chocolate"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6a92b90b79b215b4",
+   "phrase": "shopping in the mall on saturday",
+   "accepted": [
+    "shopping in the mall on saturday"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_29f1bb9849d30b1c",
+   "phrase": "a walk in the park after work",
+   "accepted": [
+    "a walk in the park after work"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f0444359fccc66d1",
+   "phrase": "reading a book before bed",
+   "accepted": [
+    "reading a book before bed"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_723487c3f4799124",
+   "phrase": "a movie night at home",
+   "accepted": [
+    "a movie night at home"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3061463d2a022cd7",
+   "phrase": "a phone call to my mother",
+   "accepted": [
+    "a phone call to my mother"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f50b051186d186e6",
+   "phrase": "a letter to an old friend",
+   "accepted": [
+    "a letter to an old friend"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bd5fd831e9d9d42c",
+   "phrase": "a plan for the next week",
+   "accepted": [
+    "a plan for the next week"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_fd699ce8176a9e20",
+   "phrase": "a talk with my teacher today",
+   "accepted": [
+    "a talk with my teacher today"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b37cf726bc49fb74",
+   "phrase": "a meal for the whole family",
+   "accepted": [
+    "a meal for the whole family"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_3ce67e8d338f6f4e",
+   "phrase": "a quiet evening at home",
+   "accepted": [
+    "a quiet evening at home"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_29534cc40fd0c525",
+   "phrase": "a new book from the library",
+   "accepted": [
+    "a new book from the library"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_26333a16a97fbd0a",
+   "phrase": "a warm blanket on a cold day",
+   "accepted": [
+    "a warm blanket on a cold day"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dc37cb7542c9f277",
+   "phrase": "a picnic with friends",
+   "accepted": [
+    "a picnic with friends"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e190e03d0a857c27",
+   "phrase": "a trip to the seaside",
+   "accepted": [
+    "a trip to the seaside"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_601fd86c33c97783",
+   "phrase": "a visit to the museum",
+   "accepted": [
+    "a visit to the museum"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c83463dd5ddc1038",
+   "phrase": "a trip to the mountains",
+   "accepted": [
+    "a trip to the mountains"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_cedce3252277464e",
+   "phrase": "a bike ride around the lake",
+   "accepted": [
+    "a bike ride around the lake"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_79fd498b553b3e74",
+   "phrase": "a walk along the river bank",
+   "accepted": [
+    "a walk along the river bank"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e1dd56286f46d65b",
+   "phrase": "a photo of the sunset",
+   "accepted": [
+    "a photo of the sunset"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_fd0fb62558795145",
+   "phrase": "a run in the morning park",
+   "accepted": [
+    "a run in the morning park"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dc467f69f1bdb9d3",
+   "phrase": "a swim in the pool on sunday",
+   "accepted": [
+    "a swim in the pool on sunday"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b5bb2c666da5cf20",
+   "phrase": "a lesson in english at school",
+   "accepted": [
+    "a lesson in english at school"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_90f939686178d8c1",
+   "phrase": "a visit to the library on monday",
+   "accepted": [
+    "a visit to the library on monday"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bc44aaf0a559c139",
+   "phrase": "a meal at a small cafe",
+   "accepted": [
+    "a meal at a small cafe"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8e906ce37e28dc42",
+   "phrase": "a meeting at half past eight",
+   "accepted": [
+    "a meeting at half past eight"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d098c774abd668e6",
+   "phrase": "lunch at exactly one o'clock",
+   "accepted": [
+    "lunch at exactly one o'clock"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5c9aeab7449f7021",
+   "phrase": "the meeting lasts two hours",
+   "accepted": [
+    "the meeting lasts two hours"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_dbed6a0c1c27786d",
+   "phrase": "the train leaves at seven in the evening",
+   "accepted": [
+    "the train leaves at seven in the evening"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2831b5b06f8a1b93",
+   "phrase": "the film starts at eight thirty",
+   "accepted": [
+    "the film starts at eight thirty"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1ff17e83cc897a39",
+   "phrase": "the meeting moved to tomorrow",
+   "accepted": [
+    "the meeting moved to tomorrow"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_9b5304ddfbef80fb",
+   "phrase": "the deadline is at the end of the week",
+   "accepted": [
+    "the deadline is at the end of the week"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c2b483dd39a773fd",
+   "phrase": "the holiday is in ten days",
+   "accepted": [
+    "the holiday is in ten days"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_376988ba38064532",
+   "phrase": "tuesday and thursday are free",
+   "accepted": [
+    "tuesday and thursday are free"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5184b0231cb6a443",
+   "phrase": "first impressions matter most",
+   "accepted": [
+    "first impressions matter most"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a140a4b88a8407e0",
+   "phrase": "a second chance is rare",
+   "accepted": [
+    "a second chance is rare"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e84702ee79d2a5fa",
+   "phrase": "the third time will work",
+   "accepted": [
+    "the third time will work"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_013dfec2f98ae6d3",
+   "phrase": "the fourth floor has no elevator",
+   "accepted": [
+    "the fourth floor has no elevator"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b1b97ff503b33297",
+   "phrase": "the fifth day of vacation",
+   "accepted": [
+    "the fifth day of vacation"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4f24e3a03e234983",
+   "phrase": "the sixth chapter of the book",
+   "accepted": [
+    "the sixth chapter of the book"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2ad12868d1d72f97",
+   "phrase": "the seventh floor of the house",
+   "accepted": [
+    "the seventh floor of the house"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8367bce575d1d8b3",
+   "phrase": "the eighth of march is a holiday",
+   "accepted": [
+    "the eighth of march is a holiday"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b788843ee454bfe1",
+   "phrase": "the ninth grade of school",
+   "accepted": [
+    "the ninth grade of school"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_20f0f12d09c8607b",
+   "phrase": "the tenth anniversary of the company",
+   "accepted": [
+    "the tenth anniversary of the company"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0fc8c7b8ac51d850",
+   "phrase": "every morning i drink coffee and read the news before going to work",
+   "accepted": [
+    "every morning i drink coffee and read the news before going to work"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a9d92d861cadad1d",
+   "phrase": "last night we walked along the river and talked about our plans for the weekend",
+   "accepted": [
+    "last night we walked along the river and talked about our plans for the weekend"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_57b788a017c237b6",
+   "phrase": "if you are tired after work you should drink some tea and relax for a while",
+   "accepted": [
+    "if you are tired after work you should drink some tea and relax for a while"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b86d19faa56d997b",
+   "phrase": "in our town there is an old park where tall trees grow and birds sing every morning",
+   "accepted": [
+    "in our town there is an old park where tall trees grow and birds sing every morning"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_089eb98ef2f7aa7c",
+   "phrase": "on the first day of school all the children came with flowers and new books",
+   "accepted": [
+    "on the first day of school all the children came with flowers and new books"
+   ],
+   "lang": "en",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6c6422505e7d0f37",
+   "phrase": "my brother works as a doctor in a hospital and my sister studies at the university",
+   "accepted": [
+    "my brother works as a doctor in a hospital and my sister studies at the university"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_03c9d7b697f12a0b",
+   "phrase": "outside the window it was snowing while inside the room was warm and cozy",
+   "accepted": [
+    "outside the window it was snowing while inside the room was warm and cozy"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a2997f01823cd9d1",
+   "phrase": "we played football on the field until evening and then went to eat pizza together",
+   "accepted": [
+    "we played football on the field until evening and then went to eat pizza together"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_89e582a865143d1a",
+   "phrase": "during the train trip i read an interesting book and watched the changing landscape",
+   "accepted": [
+    "during the train trip i read an interesting book and watched the changing landscape"
+   ],
+   "lang": "en",
+   "category": "Город и транспорт",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_931cf4d761460be4",
+   "phrase": "every spring the trees in our district bloom and the whole town looks beautiful",
+   "accepted": [
+    "every spring the trees in our district bloom and the whole town looks beautiful"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1157db23220e370e",
+   "phrase": "after the long road trip we finally arrived at the hotel where dinner was waiting",
+   "accepted": [
+    "after the long road trip we finally arrived at the hotel where dinner was waiting"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_684377afd633dca6",
+   "phrase": "my grandfather told me stories about his childhood during the war and his work",
+   "accepted": [
+    "my grandfather told me stories about his childhood during the war and his work"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_737a39497ac6f71b",
+   "phrase": "in the library i found a rare history book that i had not read for many years",
+   "accepted": [
+    "in the library i found a rare history book that i had not read for many years"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_1a3ceeb7a942c408",
+   "phrase": "at the gym lesson we ran jumped and played different active games outside",
+   "accepted": [
+    "at the gym lesson we ran jumped and played different active games outside"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_de431126908d92d3",
+   "phrase": "on sunday we go to the park feed the ducks and have a picnic on the grass",
+   "accepted": [
+    "on sunday we go to the park feed the ducks and have a picnic on the grass"
+   ],
+   "lang": "en",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_87d1d52959e4f942",
+   "phrase": "my favorite movie i have watched three times and i find something new each time",
+   "accepted": [
+    "my favorite movie i have watched three times and i find something new each time"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0aabf76ca201c5cf",
+   "phrase": "in cold winter it is better to wear warm clothes a hat gloves and good boots",
+   "accepted": [
+    "in cold winter it is better to wear warm clothes a hat gloves and good boots"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_0e05c98d15481d40",
+   "phrase": "in our family everyone loves cooking so on weekends we cook dinner together",
+   "accepted": [
+    "in our family everyone loves cooking so on weekends we cook dinner together"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2eb66689b0940563",
+   "phrase": "the teacher explained the new rule on the board and all students listened carefully",
+   "accepted": [
+    "the teacher explained the new rule on the board and all students listened carefully"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_eca240700600f7c3",
+   "phrase": "at the shop i bought food for a week bread milk eggs cheese vegetables and fruit",
+   "accepted": [
+    "at the shop i bought food for a week bread milk eggs cheese vegetables and fruit"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5dd661d09890317f",
+   "phrase": "my best friend lives in a neighboring town but we often meet and spend time together",
+   "accepted": [
+    "my best friend lives in a neighboring town but we often meet and spend time together"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_213e38c2a2a20a79",
+   "phrase": "in the evening i sit by the window watch the city lights and think about the day",
+   "accepted": [
+    "in the evening i sit by the window watch the city lights and think about the day"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_431244685bf3fd3f",
+   "phrase": "in our class there are thirty students and each of them likes something different",
+   "accepted": [
+    "in our class there are thirty students and each of them likes something different"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2671cd0754c8d849",
+   "phrase": "after the exam i slept for a long time and then celebrated because i passed it",
+   "accepted": [
+    "after the exam i slept for a long time and then celebrated because i passed it"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_43a6069d6235c7d8",
+   "phrase": "for my birthday i got a big cake gifts and congratulations from my friends",
+   "accepted": [
+    "for my birthday i got a big cake gifts and congratulations from my friends"
+   ],
+   "lang": "en",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d73c2f157de9016a",
+   "phrase": "in our yard there is an old maple tree under which we played as children",
+   "accepted": [
+    "in our yard there is an old maple tree under which we played as children"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c46160a008aae1bd",
+   "phrase": "before sleep i always check that the lights are off and the door is locked",
+   "accepted": [
+    "before sleep i always check that the lights are off and the door is locked"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6b7dc50dbc8968d7",
+   "phrase": "on the trip to the sea we swam sunbathed played volleyball and ate fresh fruit",
+   "accepted": [
+    "on the trip to the sea we swam sunbathed played volleyball and ate fresh fruit"
+   ],
+   "lang": "en",
+   "category": "Город и транспорт",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ed6c127eafe12030",
+   "phrase": "my younger brother learns to play the guitar and practices two hours every day",
+   "accepted": [
+    "my younger brother learns to play the guitar and practices two hours every day"
+   ],
+   "lang": "en",
+   "category": "Еда и напитки",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2db90c0dc232ecfc",
+   "phrase": "in our neighborhood a new shop opened where you can buy fresh food and bread",
+   "accepted": [
+    "in our neighborhood a new shop opened where you can buy fresh food and bread"
+   ],
+   "lang": "en",
+   "category": "Быт и предметы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6ad1e9728c82aa7c",
+   "phrase": "on sunday morning i wake up late have breakfast and watch my favorite shows",
+   "accepted": [
+    "on sunday morning i wake up late have breakfast and watch my favorite shows"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_48432c06cd4d515a",
+   "phrase": "our school has a big library a gym a computer class and an assembly hall",
+   "accepted": [
+    "our school has a big library a gym a computer class and an assembly hall"
+   ],
+   "lang": "en",
+   "category": "Природа и погода",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ab2e93b94f5ac270",
+   "phrase": "in the old town ancient buildings remain that tell the story of its history",
+   "accepted": [
+    "in the old town ancient buildings remain that tell the story of its history"
+   ],
+   "lang": "en",
+   "category": "Город и транспорт",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_480906030bbc80a0",
+   "phrase": "my neighbor works as a bus driver and takes passengers around the city daily",
+   "accepted": [
+    "my neighbor works as a bus driver and takes passengers around the city daily"
+   ],
+   "lang": "en",
+   "category": "Животные",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a3b6d02330cc06d8",
+   "phrase": "in hot summer we swim in the river play badminton and have evening bonfires",
+   "accepted": [
+    "in hot summer we swim in the river play badminton and have evening bonfires"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_8b9f01ef2228e9f9",
+   "phrase": "our team has five people and each one is responsible for a part of the work",
+   "accepted": [
+    "our team has five people and each one is responsible for a part of the work"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_6cb463fc513118de",
+   "phrase": "in november the days become shorter the nights longer and soon it will snow",
+   "accepted": [
+    "in november the days become shorter the nights longer and soon it will snow"
+   ],
+   "lang": "en",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_600e04e1b2dc4ca0",
+   "phrase": "in history class we learned about ancient civilizations wars and great discoveries",
+   "accepted": [
+    "in history class we learned about ancient civilizations wars and great discoveries"
+   ],
+   "lang": "en",
+   "category": "Время и числа",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_588297af9cd34ef1",
+   "phrase": "in our family there is a tradition to gather at a big table for every holiday",
+   "accepted": [
+    "in our family there is a tradition to gather at a big table for every holiday"
+   ],
+   "lang": "en",
+   "category": "Наука и техника",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_4283f79d22161fd0",
+   "phrase": "before the trip i checked the tickets the passport the money and packed everything",
+   "accepted": [
+    "before the trip i checked the tickets the passport the money and packed everything"
+   ],
+   "lang": "en",
+   "category": "Праздники",
+   "difficulty": "hard",
+   "enabled": true,
+   "review_status": "editorial_reviewed",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_179b6a51b7f4e35e",
+   "phrase": "сәлеметсіз бе",
+   "accepted": [
+    "сәлеметсіз бе"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_f20d809ea689099d",
+   "phrase": "қайырлы таң",
+   "accepted": [
+    "қайырлы таң"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ac4527b2daa7fbe1",
+   "phrase": "қайырлы күн",
+   "accepted": [
+    "қайырлы күн"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_20b9c57ba2d1088c",
+   "phrase": "қайырлы кеш",
+   "accepted": [
+    "қайырлы кеш"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7c4bb95356e73bbb",
+   "phrase": "рақмет",
+   "accepted": [
+    "рақмет"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_bd49f0f68f8f6e34",
+   "phrase": "кешіріңіз",
+   "accepted": [
+    "кешіріңіз"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e1651134738c4475",
+   "phrase": "сау болыңыз",
+   "accepted": [
+    "сау болыңыз"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_7241df173b039885",
+   "phrase": "қош келдіңіз",
+   "accepted": [
+    "қош келдіңіз"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e59716ab2abe645f",
+   "phrase": "өте жақсы",
+   "accepted": [
+    "өте жақсы"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_510300cc0adfa9f8",
+   "phrase": "бүгін",
+   "accepted": [
+    "бүгін"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ca29cb70faba753a",
+   "phrase": "ертең",
+   "accepted": [
+    "ертең"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b7177cfda3d008bf",
+   "phrase": "кітап",
+   "accepted": [
+    "кітап"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "easy",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a5f673ce9b43052a",
+   "phrase": "мен таңертең кофе ішемін",
+   "accepted": [
+    "мен таңертең кофе ішемін"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_24da58a7dd393c51",
+   "phrase": "біз демалыста өзенге бардық",
+   "accepted": [
+    "біз демалыста өзенге бардық"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ff52e882f0f78b7b",
+   "phrase": "анам маған тамақ дайындап берді",
+   "accepted": [
+    "анам маған тамақ дайындап берді"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_87f8260877ef8054",
+   "phrase": "мұғалім жаңа тақырыпты түсіндірді",
+   "accepted": [
+    "мұғалім жаңа тақырыпты түсіндірді"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_5a51357b06f65c72",
+   "phrase": "біздің қалада ескі парк бар",
+   "accepted": [
+    "біздің қалада ескі парк бар"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_ac3d4132d652ba4d",
+   "phrase": "бүгін ауа райы жақсы",
+   "accepted": [
+    "бүгін ауа райы жақсы"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_762da6ecebffc8f2",
+   "phrase": "кеше кешке достарыммен серуенге шықтым",
+   "accepted": [
+    "кеше кешке достарыммен серуенге шықтым"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2eed8e715459cd0e",
+   "phrase": "жазда біз теңізде шомыламыз",
+   "accepted": [
+    "жазда біз теңізде шомыламыз"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_d4d8cbafac143598",
+   "phrase": "кітапханадан жаңа кітап алдым",
+   "accepted": [
+    "кітапханадан жаңа кітап алдым"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_fad798a0b838d571",
+   "phrase": "таңертеңгі кофесі",
+   "accepted": [
+    "таңертеңгі кофесі"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_2534190fb396b81f",
+   "phrase": "мен таңертең кофе ішемін және біз демалыста өзенге бардық",
+   "accepted": [
+    "мен таңертең кофе ішемін және біз демалыста өзенге бардық"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_a7876ddcd0401084",
+   "phrase": "мұғалім жаңа тақырыпты түсіндірді және кітапханадан жаңа кітап алдым",
+   "accepted": [
+    "мұғалім жаңа тақырыпты түсіндірді және кітапханадан жаңа кітап алдым"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "medium",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_56ffe22d9ff2beea",
+   "phrase": "мен таңертең кофе ішемін және біз демалыста өзенге бардық және мұғалім жаңа тақырыпты түсіндірді",
+   "accepted": [
+    "мен таңертең кофе ішемін және біз демалыста өзенге бардық және мұғалім жаңа тақырыпты түсіндірді"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_70f3d9fcd98caba2",
+   "phrase": "біздің қалада ескі парк бар және бүгін ауа райы жақсы және кеше кешке достарыммен серуенге шықтым",
+   "accepted": [
+    "біздің қалада ескі парк бар және бүгін ауа райы жақсы және кеше кешке достарыммен серуенге шықтым"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_e10a7ef2c56548eb",
+   "phrase": "жазда біз теңізде шомыламыз және кітапханадан жаңа кітап алдым және таңертеңгі кофесі",
+   "accepted": [
+    "жазда біз теңізде шомыламыз және кітапханадан жаңа кітап алдым және таңертеңгі кофесі"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_b3bf3e87f0da924b",
+   "phrase": "мен таңертең кофе ішемін және біз демалыста өзенге бардық және мұғалім жаңа тақырыпты түсіндірді және кітапханадан жаңа кітап алдым",
+   "accepted": [
+    "мен таңертең кофе ішемін және біз демалыста өзенге бардық және мұғалім жаңа тақырыпты түсіндірді және кітапханадан жаңа кітап алдым"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_c0c412d151c96ebd",
+   "phrase": "анам маған тамақ дайындап берді және мұғалім жаңа тақырыпты түсіндірді және кітапханадан жаңа кітап алдым",
+   "accepted": [
+    "анам маған тамақ дайындап берді және мұғалім жаңа тақырыпты түсіндірді және кітапханадан жаңа кітап алдым"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  },
+  {
+   "id": "st_38380ff06a0bc950",
+   "phrase": "мен таңертең кофе ішемін және біздің қалада ескі парк бар және жазда біз теңізде шомыламыз",
+   "accepted": [
+    "мен таңертең кофе ішемін және біздің қалада ескі парк бар және жазда біз теңізде шомыламыз"
+   ],
+   "lang": "kk",
+   "category": "Общие фразы",
+   "difficulty": "hard",
+   "enabled": false,
+   "review_status": "pending_review",
+   "origin": "original",
+   "source_refs": [
+    "original:session19-editorial"
+   ]
+  }
+ ]
+}

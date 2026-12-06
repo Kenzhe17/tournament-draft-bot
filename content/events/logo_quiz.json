@@ -1,0 +1,4181 @@
+{
+ "schema_version": 1,
+ "content_version": "2026-12-01.1",
+ "locale": "ru",
+ "game": "logo_quiz",
+ "entries": [
+  {
+   "id": "logo_steam",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Steam",
+   "accepted": [
+    "Steam",
+    "стим"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/steam",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/steam.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_steam",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_steam"
+   },
+   "explanation": "Крупнейшая игровая платформа Valve."
+  },
+  {
+   "id": "logo_steamdeck",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Steam Deck",
+   "accepted": [
+    "Steam Deck",
+    "стимдек",
+    "deck"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/steamdeck",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/steamdeck.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_steamdeck",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_steamdeck"
+   },
+   "explanation": "Портативная консоль от Valve на SteamOS."
+  },
+  {
+   "id": "logo_gogdotcom",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "GOG.com",
+   "accepted": [
+    "GOG.com",
+    "gog",
+    "гог"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/gogdotcom",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/gogdotcom.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_gogdotcom",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_gogdotcom"
+   },
+   "explanation": "Магазин игр без DRM от CD Projekt."
+  },
+  {
+   "id": "logo_itchdotio",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "itch.io",
+   "accepted": [
+    "itch.io",
+    "itch"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/itchdotio",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/itchdotio.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_itchdotio",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_itchdotio"
+   },
+   "explanation": "Площадка для инди-игр и игровых джемов."
+  },
+  {
+   "id": "logo_humblebundle",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Humble Bundle",
+   "accepted": [
+    "Humble Bundle",
+    "humble"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/humblebundle",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/humblebundle.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_humblebundle",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_humblebundle"
+   },
+   "explanation": "Bundle-продажи игр с благотворительной целью."
+  },
+  {
+   "id": "logo_origin",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "games",
+   "answer": "Origin",
+   "accepted": [
+    "Origin",
+    "origin.com"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/origin",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/origin.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_origin",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_origin"
+   },
+   "explanation": "Бывший игровой лаунчер и магазин EA."
+  },
+  {
+   "id": "logo_battlenet",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Battle.net",
+   "accepted": [
+    "Battle.net",
+    "баттлнет"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/battledotnet",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/battledotnet.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_battlenet",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_battlenet"
+   },
+   "explanation": "Игровая платформа Blizzard Entertainment."
+  },
+  {
+   "id": "logo_playstation",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "PlayStation",
+   "accepted": [
+    "PlayStation",
+    "ps",
+    "плейстейшн",
+    "плойка"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/playstation",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/playstation.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_playstation",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_playstation"
+   },
+   "explanation": "Консольная экосистема Sony."
+  },
+  {
+   "id": "logo_roblox",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Roblox",
+   "accepted": [
+    "Roblox",
+    "роблокс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/roblox",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/roblox.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_roblox",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_roblox"
+   },
+   "explanation": "Платформа пользовательских игр и Roblox Studio."
+  },
+  {
+   "id": "logo_leagueoflegends",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "League of Legends",
+   "accepted": [
+    "League of Legends",
+    "lol",
+    "леги",
+    "лига легенд"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/leagueoflegends",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/leagueoflegends.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_leagueoflegends",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_leagueoflegends"
+   },
+   "explanation": "MOBA от Riot Games — самая играемая игра в мире."
+  },
+  {
+   "id": "logo_fortnite",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Fortnite",
+   "accepted": [
+    "Fortnite",
+    "фортнайт"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/fortnite",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/fortnite.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_fortnite",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_fortnite"
+   },
+   "explanation": "Королевская битва и кроссовер-ивенты от Epic Games."
+  },
+  {
+   "id": "logo_dota2",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Dota 2",
+   "accepted": [
+    "Dota 2",
+    "dota",
+    "дота"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/dota2",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/dota2.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_dota2",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_dota2"
+   },
+   "explanation": "MOBA от Valve, основа киберспортивной сцены The International."
+  },
+  {
+   "id": "logo_counterstrike",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Counter-Strike",
+   "accepted": [
+    "Counter-Strike",
+    "cs",
+    "csgo",
+    "кс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/counterstrike",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/counterstrike.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_counterstrike",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_counterstrike"
+   },
+   "explanation": "Тактический шутер Valve — киберспортивная дисциплина CS2."
+  },
+  {
+   "id": "logo_valorant",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Valorant",
+   "accepted": [
+    "Valorant",
+    "валик",
+    "валерант"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/valorant",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/valorant.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_valorant",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_valorant"
+   },
+   "explanation": "Тактический шутер от Riot Games."
+  },
+  {
+   "id": "logo_pubg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "PUBG",
+   "accepted": [
+    "PUBG",
+    "пабг"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/pubg",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/pubg.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_pubg",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_pubg"
+   },
+   "explanation": "PlayerUnknown’s Battlegrounds — королевская битва от Krafton."
+  },
+  {
+   "id": "logo_undertale",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Undertale",
+   "accepted": [
+    "Undertale",
+    "андертейл"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/undertale",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/undertale.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_undertale",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_undertale"
+   },
+   "explanation": "Инди-RPG Тоби Фокса про Подземелье."
+  },
+  {
+   "id": "logo_osu",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "osu!",
+   "accepted": [
+    "osu!",
+    "о-су"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/osu",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/osu.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_osu",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_osu"
+   },
+   "explanation": "Ритм-игра с собственным турниром osu! World Cup."
+  },
+  {
+   "id": "logo_chessdotcom",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Chess.com",
+   "accepted": [
+    "Chess.com",
+    "чесс ком"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/chessdotcom",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/chessdotcom.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_chessdotcom",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_chessdotcom"
+   },
+   "explanation": "Крупнейший шахматный сайт и приложение."
+  },
+  {
+   "id": "logo_lichess",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "games",
+   "answer": "Lichess",
+   "accepted": [
+    "Lichess",
+    "lichess.org",
+    "личесс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/lichess",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/lichess.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_lichess",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_lichess"
+   },
+   "explanation": "Бесплатный опенсорсный шахматный сервер."
+  },
+  {
+   "id": "logo_minecraft",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Minecraft",
+   "accepted": [
+    "Minecraft",
+    "майнкрафт"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Minecraft_Logo-en.svg",
+    "https://commons.wikimedia.org/wiki/Minecraft_Logo-en.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_minecraft",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_minecraft"
+   },
+   "explanation": "Песочница от Mojang/Microsoft — самая продаваемая игра в истории."
+  },
+  {
+   "id": "logo_xbox",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Xbox",
+   "accepted": [
+    "Xbox",
+    "иксбокс"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Xbox_logo_(2019).svg",
+    "https://commons.wikimedia.org/wiki/Xbox_logo_(2019).svg"
+   ],
+   "asset": {
+    "asset_id": "logo_xbox",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_xbox"
+   },
+   "explanation": "Игровая консоль и экосистема Microsoft."
+  },
+  {
+   "id": "logo_nintendo",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Nintendo",
+   "accepted": [
+    "Nintendo",
+    "нинтендо"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Nintendo_logo.svg",
+    "https://commons.wikimedia.org/wiki/Nintendo_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_nintendo",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_nintendo"
+   },
+   "explanation": "Японский игровой гигант — Switch, Mario, Zelda."
+  },
+  {
+   "id": "logo_amongus",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Among Us",
+   "accepted": [
+    "Among Us",
+    "амонг"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Among_Us_Logo.svg",
+    "https://commons.wikimedia.org/wiki/Among_Us_Logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_amongus",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_amongus"
+   },
+   "explanation": "Социальная дедукция от InnerSloth — хит 2020–2021."
+  },
+  {
+   "id": "logo_fallguys",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Fall Guys",
+   "accepted": [
+    "Fall Guys",
+    "фолл гайс"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Fall_Guys_Logo_Wordmark.svg",
+    "https://commons.wikimedia.org/wiki/Fall_Guys_Logo_Wordmark.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_fallguys",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_fallguys"
+   },
+   "explanation": "Королевская битва-об scramble от Mediatonic."
+  },
+  {
+   "id": "logo_genshin",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Genshin Impact",
+   "accepted": [
+    "Genshin Impact",
+    "genshin",
+    "геншин",
+    "hoyo"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Genshin_Impact_wordmark.svg",
+    "https://commons.wikimedia.org/wiki/Genshin_Impact_wordmark.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_genshin",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_genshin"
+   },
+   "explanation": "Опенворлд-RPG от miHoYo/Hoyoverse."
+  },
+  {
+   "id": "logo_wutheringwaves",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "games",
+   "answer": "Wuthering Waves",
+   "accepted": [
+    "Wuthering Waves",
+    "wuwaves",
+    "вувейвс",
+    "вувейвз"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Wuthering_Waves_logo.svg",
+    "https://commons.wikimedia.org/wiki/Wuthering_Waves_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_wutheringwaves",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_wutheringwaves"
+   },
+   "explanation": "Опенворлд-RPG от Kuro Games."
+  },
+  {
+   "id": "logo_mobilelegends",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Mobile Legends",
+   "accepted": [
+    "Mobile Legends",
+    "mlbb",
+    "мобайл легендс",
+    "млбб"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Mobile_Legends_Logo.webp",
+    "https://commons.wikimedia.org/wiki/Mobile_Legends_Logo.webp"
+   ],
+   "asset": {
+    "asset_id": "logo_mobilelegends",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_mobilelegends"
+   },
+   "explanation": "MOBA от Moonton — самая популярная мобильная MOBA в ЮВА."
+  },
+  {
+   "id": "logo_callofduty",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Call of Duty",
+   "accepted": [
+    "Call of Duty",
+    "cod",
+    "кол оф дьюти"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Call_of_Duty_logo_2023.svg",
+    "https://commons.wikimedia.org/wiki/Call_of_Duty_logo_2023.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_callofduty",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_callofduty"
+   },
+   "explanation": "Шутер от Activision — ежегодные части и Warzone."
+  },
+  {
+   "id": "logo_apexlegends",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Apex Legends",
+   "accepted": [
+    "Apex Legends",
+    "apex",
+    "апекс",
+    "апекслегендс"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Apex_Legends_logo.svg",
+    "https://commons.wikimedia.org/wiki/Apex_Legends_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_apexlegends",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_apexlegends"
+   },
+   "explanation": "Королевская битва от Respawn/Electronic Arts."
+  },
+  {
+   "id": "logo_overwatch",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Overwatch 2",
+   "accepted": [
+    "Overwatch 2",
+    "overwatch",
+    "овервотч",
+    "ow2",
+    "овервотч 2"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Overwatch_2_logo.svg",
+    "https://commons.wikimedia.org/wiki/Overwatch_2_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_overwatch",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_overwatch"
+   },
+   "explanation": "Командный шутер от Blizzard — вторая часть с 2022."
+  },
+  {
+   "id": "logo_zenless",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "games",
+   "answer": "Zenless Zone Zero",
+   "accepted": [
+    "Zenless Zone Zero",
+    "zenless",
+    "ззз"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Zenless_Zone_Zero_wordmark.svg",
+    "https://commons.wikimedia.org/wiki/Zenless_Zone_Zero_wordmark.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_zenless",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_zenless"
+   },
+   "explanation": "Экшен-RPG от miHoYo/Hoyoverse."
+  },
+  {
+   "id": "logo_marvelrivals",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "games",
+   "answer": "Marvel Rivals",
+   "accepted": [
+    "Marvel Rivals",
+    "марвел райвалс"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Logo_Marvel_Rivals.svg",
+    "https://commons.wikimedia.org/wiki/Logo_Marvel_Rivals.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_marvelrivals",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_marvelrivals"
+   },
+   "explanation": "Командный шутер от NetEase."
+  },
+  {
+   "id": "logo_gta",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Grand Theft Auto",
+   "accepted": [
+    "Grand Theft Auto",
+    "gta",
+    "гта",
+    "гранд тег авто"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Grand_Theft_Auto_logo_series.svg",
+    "https://commons.wikimedia.org/wiki/Grand_Theft_Auto_logo_series.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_gta",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_gta"
+   },
+   "explanation": "Серия игр Rockstar — GTA V одна из самых продаваемых."
+  },
+  {
+   "id": "logo_witcher",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "The Witcher 3",
+   "accepted": [
+    "The Witcher 3",
+    "ведьмак 3",
+    "ведьмак",
+    "witcher 3",
+    "ведьмак три"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/EN_The-Witcher-3_Logo-Black_RGB.svg",
+    "https://commons.wikimedia.org/wiki/EN_The-Witcher-3_Logo-Black_RGB.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_witcher",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_witcher"
+   },
+   "explanation": "RPG от CD Projekt Red — «Ведьмак 3: Дикая Охота»."
+  },
+  {
+   "id": "logo_cyberpunk",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "games",
+   "answer": "Cyberpunk 2077",
+   "accepted": [
+    "Cyberpunk 2077",
+    "cyberpunk",
+    "киберпанк"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Cyberpunk_2077_logo_black.svg",
+    "https://commons.wikimedia.org/wiki/Cyberpunk_2077_logo_black.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_cyberpunk",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_cyberpunk"
+   },
+   "explanation": "RPG от CD Projekt Red — Найт-Сити."
+  },
+  {
+   "id": "logo_eldenring",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Elden Ring",
+   "accepted": [
+    "Elden Ring",
+    "элден ринг"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Elden_Ring_logo_black.svg",
+    "https://commons.wikimedia.org/wiki/Elden_Ring_logo_black.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_eldenring",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_eldenring"
+   },
+   "explanation": "Souls-like от FromSoftware и Джорджа Мартина."
+  },
+  {
+   "id": "logo_skyrim",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Skyrim",
+   "accepted": [
+    "Skyrim",
+    "скайрим"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Skyrim_logo.png",
+    "https://commons.wikimedia.org/wiki/Skyrim_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_skyrim",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_skyrim"
+   },
+   "explanation": "The Elder Scrolls V — открытый мир от Bethesda."
+  },
+  {
+   "id": "logo_fallout",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Fallout",
+   "accepted": [
+    "Fallout",
+    "фоллаут"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Fallout_logo.svg",
+    "https://commons.wikimedia.org/wiki/Fallout_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_fallout",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_fallout"
+   },
+   "explanation": "Постапокалиптическая серия от Bethesda/ZeniMax."
+  },
+  {
+   "id": "logo_portal",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Portal",
+   "accepted": [
+    "Portal",
+    "портал"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Portal_Logo.svg",
+    "https://commons.wikimedia.org/wiki/Portal_Logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_portal",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_portal"
+   },
+   "explanation": "Головоломка от Valve — companion cube."
+  },
+  {
+   "id": "logo_doom",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Doom",
+   "accepted": [
+    "Doom",
+    "дум"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Doom_–_Game’s_logo.svg",
+    "https://commons.wikimedia.org/wiki/Doom_–_Game’s_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_doom",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_doom"
+   },
+   "explanation": "Шутер id Software — дедушка жанра FPS."
+  },
+  {
+   "id": "logo_rocketleague",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Rocket League",
+   "accepted": [
+    "Rocket League",
+    "рокет лига"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Rocket_League_logo.svg",
+    "https://commons.wikimedia.org/wiki/Rocket_League_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_rocketleague",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_rocketleague"
+   },
+   "explanation": "Футбол на машинах от Psyonix/Epic."
+  },
+  {
+   "id": "logo_teamfortress",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Team Fortress 2",
+   "accepted": [
+    "Team Fortress 2",
+    "tf2",
+    "тф2",
+    "team fortress"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Team-Fortress-2-logo.png",
+    "https://commons.wikimedia.org/wiki/Team-Fortress-2-logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_teamfortress",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_teamfortress"
+   },
+   "explanation": "Командный шутер от Valve."
+  },
+  {
+   "id": "logo_splatoon",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "games",
+   "answer": "Splatoon",
+   "accepted": [
+    "Splatoon",
+    "сплатун",
+    "splatoon 2",
+    "splatoon 3"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Splatoon_monochrome_logo.svg",
+    "https://commons.wikimedia.org/wiki/Splatoon_monochrome_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_splatoon",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_splatoon"
+   },
+   "explanation": "Краски и чернила — хит от Nintendo."
+  },
+  {
+   "id": "logo_whatsapp",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "WhatsApp",
+   "accepted": [
+    "WhatsApp",
+    "ватсап"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/whatsapp",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/whatsapp.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_whatsapp",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_whatsapp"
+   },
+   "explanation": "Мессенджер от Meta — самый массовый в мире."
+  },
+  {
+   "id": "logo_telegram",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Telegram",
+   "accepted": [
+    "Telegram",
+    "телеграм",
+    "тг",
+    "tg"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/telegram",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/telegram.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_telegram",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_telegram"
+   },
+   "explanation": "Мессенджер Павла Дурова с каналами."
+  },
+  {
+   "id": "logo_discord",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Discord",
+   "accepted": [
+    "Discord",
+    "дискорд",
+    "дискорд app"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/discord",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/discord.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_discord",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_discord"
+   },
+   "explanation": "Голосовой и текстовый чат для геймеров и не только."
+  },
+  {
+   "id": "logo_signal",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Signal",
+   "accepted": [
+    "Signal",
+    "сигнал"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/signal",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/signal.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_signal",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_signal"
+   },
+   "explanation": "Мессенджер с end-to-end шифрованием."
+  },
+  {
+   "id": "logo_instagram",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Instagram",
+   "accepted": [
+    "Instagram",
+    "инстаграм",
+    "инста",
+    "insta"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/instagram",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/instagram.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_instagram",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_instagram"
+   },
+   "explanation": "Фотосоцсеть от Meta."
+  },
+  {
+   "id": "logo_tiktok",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "TikTok",
+   "accepted": [
+    "TikTok",
+    "тикток"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/tiktok",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/tiktok.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_tiktok",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_tiktok"
+   },
+   "explanation": "Короткие видео от ByteDance."
+  },
+  {
+   "id": "logo_youtube",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "YouTube",
+   "accepted": [
+    "YouTube",
+    "ютуб",
+    "ютубчик"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/youtube",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/youtube.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_youtube",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_youtube"
+   },
+   "explanation": "Видеохостинг от Google."
+  },
+  {
+   "id": "logo_twitch",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Twitch",
+   "accepted": [
+    "Twitch",
+    "твич",
+    "твич.tv"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/twitch",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/twitch.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_twitch",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_twitch"
+   },
+   "explanation": "Стриминговая платформа для геймеров."
+  },
+  {
+   "id": "logo_netflix",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Netflix",
+   "accepted": [
+    "Netflix",
+    "нетфликс",
+    "нетфлекс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/netflix",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/netflix.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_netflix",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_netflix"
+   },
+   "explanation": "Стриминговый сервис фильмов и сериалов."
+  },
+  {
+   "id": "logo_spotify",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Spotify",
+   "accepted": [
+    "Spotify",
+    "спотифай"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/spotify",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/spotify.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_spotify",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_spotify"
+   },
+   "explanation": "Музыкальный стриминг от Spotify AB."
+  },
+  {
+   "id": "logo_reddit",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Reddit",
+   "accepted": [
+    "Reddit",
+    "реддит",
+    "редит"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/reddit",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/reddit.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_reddit",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_reddit"
+   },
+   "explanation": "Соцсеть-форум с сабреддитами."
+  },
+  {
+   "id": "logo_pinterest",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Pinterest",
+   "accepted": [
+    "Pinterest",
+    "пинтерест"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/pinterest",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/pinterest.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_pinterest",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_pinterest"
+   },
+   "explanation": "Доска визуальных закладок и идей."
+  },
+  {
+   "id": "logo_snapchat",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Snapchat",
+   "accepted": [
+    "Snapchat",
+    "снапчат",
+    "снепчат"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/snapchat",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/snapchat.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_snapchat",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_snapchat"
+   },
+   "explanation": "Мессенджер с исчезающими фото и историями."
+  },
+  {
+   "id": "logo_facebook",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Facebook",
+   "accepted": [
+    "Facebook",
+    "фейсбук",
+    "фб",
+    "fb"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/facebook",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/facebook.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_facebook",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_facebook"
+   },
+   "explanation": "Соцсеть от Meta — первой в мире."
+  },
+  {
+   "id": "logo_messenger",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Messenger",
+   "accepted": [
+    "Messenger",
+    "мессенджер"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/messenger",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/messenger.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_messenger",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_messenger"
+   },
+   "explanation": "Мессенджер от Meta."
+  },
+  {
+   "id": "logo_threads",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Threads",
+   "accepted": [
+    "Threads",
+    "тредс",
+    "тредз"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/threads",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/threads.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_threads",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_threads"
+   },
+   "explanation": "Текстовая соцсеть от Meta."
+  },
+  {
+   "id": "logo_vk",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "VK",
+   "accepted": [
+    "VK",
+    "вк",
+    "вконтакте",
+    "vk.com"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/vk",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/vk.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_vk",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_vk"
+   },
+   "explanation": "Крупнейшая русскоязычная соцсеть."
+  },
+  {
+   "id": "logo_odnoklassniki",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Odnoklassniki",
+   "accepted": [
+    "Odnoklassniki",
+    "ок",
+    "одноклассники"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/odnoklassniki",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/odnoklassniki.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_odnoklassniki",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_odnoklassniki"
+   },
+   "explanation": "Русская соцсеть для общения со старыми друзьями."
+  },
+  {
+   "id": "logo_wechat",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "WeChat",
+   "accepted": [
+    "WeChat",
+    "вичат"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/wechat",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/wechat.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_wechat",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_wechat"
+   },
+   "explanation": "«Всё в одном» — мессенджер, платежи, мини-приложения (Китай)."
+  },
+  {
+   "id": "logo_zoom",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Zoom",
+   "accepted": [
+    "Zoom",
+    "зум"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/zoom",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/zoom.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_zoom",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_zoom"
+   },
+   "explanation": "Видеоконференции, exploded в пандемию."
+  },
+  {
+   "id": "logo_notion",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Notion",
+   "accepted": [
+    "Notion",
+    "ношн",
+    "ноушн"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/notion",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/notion.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_notion",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_notion"
+   },
+   "explanation": "All-in-one workspace: заметки, базы, вики."
+  },
+  {
+   "id": "logo_figma",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Figma",
+   "accepted": [
+    "Figma",
+    "фигма"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/figma",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/figma.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_figma",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_figma"
+   },
+   "explanation": "Облачный редактор дизайна интерфейсов."
+  },
+  {
+   "id": "logo_github",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "GitHub",
+   "accepted": [
+    "GitHub",
+    "гитхаб"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/github",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/github.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_github",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_github"
+   },
+   "explanation": "Хостинг кода и коллабораций разработчиков."
+  },
+  {
+   "id": "logo_gitlab",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "apps",
+   "answer": "GitLab",
+   "accepted": [
+    "GitLab",
+    "гитлаб"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/gitlab",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/gitlab.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_gitlab",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_gitlab"
+   },
+   "explanation": "DevOps-платформа и хостинг репозиториев."
+  },
+  {
+   "id": "logo_firefox",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Firefox",
+   "accepted": [
+    "Firefox",
+    "фаерфокс",
+    "огненная лиса"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/firefox",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/firefox.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_firefox",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_firefox"
+   },
+   "explanation": "Браузер от Mozilla Foundation."
+  },
+  {
+   "id": "logo_brave",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "apps",
+   "answer": "Brave",
+   "accepted": [
+    "Brave",
+    "брейв",
+    "brave browser"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/brave",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/brave.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_brave",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_brave"
+   },
+   "explanation": "Браузер с блокировкой рекламы и BAT-токенами."
+  },
+  {
+   "id": "logo_ubuntu",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Ubuntu",
+   "accepted": [
+    "Ubuntu",
+    "убунту",
+    "юбудунту"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ubuntu",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ubuntu.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ubuntu",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ubuntu"
+   },
+   "explanation": "ОС на базе Debian с канонической «а соул»."
+  },
+  {
+   "id": "logo_wordpress",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "WordPress",
+   "accepted": [
+    "WordPress",
+    "вордпресс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/wordpress",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/wordpress.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_wordpress",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_wordpress"
+   },
+   "explanation": "CMS, на которой работает ~40% сайтов."
+  },
+  {
+   "id": "logo_medium",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Medium",
+   "accepted": [
+    "Medium",
+    "медиум"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/medium",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/medium.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_medium",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_medium"
+   },
+   "explanation": "Платформа для статей и блогов."
+  },
+  {
+   "id": "logo_substack",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "apps",
+   "answer": "Substack",
+   "accepted": [
+    "Substack",
+    "сабстек",
+    "саб скрэтч"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/substack",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/substack.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_substack",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_substack"
+   },
+   "explanation": "Платформа платных рассылок и блогов."
+  },
+  {
+   "id": "logo_patreon",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Patreon",
+   "accepted": [
+    "Patreon",
+    "пэтреон",
+    "патрин"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/patreon",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/patreon.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_patreon",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_patreon"
+   },
+   "explanation": "Подписки для авторов и креаторов."
+  },
+  {
+   "id": "logo_paypal",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "PayPal",
+   "accepted": [
+    "PayPal",
+    "пейпал",
+    "пэйпал"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/paypal",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/paypal.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_paypal",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_paypal"
+   },
+   "explanation": "Платёжная система и кошелёк."
+  },
+  {
+   "id": "logo_revolut",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Revolut",
+   "accepted": [
+    "Revolut",
+    "револют",
+    "револут банк"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/revolut",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/revolut.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_revolut",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_revolut"
+   },
+   "explanation": "Необанк и финтех-приложение."
+  },
+  {
+   "id": "logo_wise",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Wise",
+   "accepted": [
+    "Wise",
+    "вайз",
+    "transferwise"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/wise",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/wise.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_wise",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_wise"
+   },
+   "explanation": "Сервис международных переводов (бывший TransferWise)."
+  },
+  {
+   "id": "logo_stripe",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Stripe",
+   "accepted": [
+    "Stripe",
+    "страйп"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/stripe",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/stripe.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_stripe",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_stripe"
+   },
+   "explanation": "Платёжная инфраструктура для бизнеса."
+  },
+  {
+   "id": "logo_shopify",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Shopify",
+   "accepted": [
+    "Shopify",
+    "шопифай"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/shopify",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/shopify.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_shopify",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_shopify"
+   },
+   "explanation": "Платформа интернет-магазинов."
+  },
+  {
+   "id": "logo_etsy",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Etsy",
+   "accepted": [
+    "Etsy",
+    "этси"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/etsy",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/etsy.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_etsy",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_etsy"
+   },
+   "explanation": "Маркетплейс handmade и винтажных товаров."
+  },
+  {
+   "id": "logo_ebay",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "eBay",
+   "accepted": [
+    "eBay",
+    "ибей",
+    "ибэй",
+    "е-бей"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ebay",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ebay.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ebay",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ebay"
+   },
+   "explanation": "Один из старейших интернет-аукционов."
+  },
+  {
+   "id": "logo_kinopoisk",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Kinopoisk",
+   "accepted": [
+    "Kinopoisk",
+    "кинопоиск"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/kinopoisk",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/kinopoisk.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_kinopoisk",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_kinopoisk"
+   },
+   "explanation": "Российский сервис отзывов и афиши о фильмах."
+  },
+  {
+   "id": "logo_duolingo",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "apps",
+   "answer": "Duolingo",
+   "accepted": [
+    "Duolingo",
+    "дуолинго"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/duolingo",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/duolingo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_duolingo",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_duolingo"
+   },
+   "explanation": "Зелёная сова — обучение языкам через игру."
+  },
+  {
+   "id": "logo_kick",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "apps",
+   "answer": "Kick",
+   "accepted": [
+    "Kick",
+    "кик"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/kick",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/kick.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_kick",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_kick"
+   },
+   "explanation": "Стриминговая платформа-конкурент Twitch."
+  },
+  {
+   "id": "logo_applemusic",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "apps",
+   "answer": "Apple Music",
+   "accepted": [
+    "Apple Music",
+    "эпл мьюзик"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/applemusic",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/applemusic.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_applemusic",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_applemusic"
+   },
+   "explanation": "Музыкальный сервис Apple."
+  },
+  {
+   "id": "logo_google",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Google",
+   "accepted": [
+    "Google",
+    "гугл",
+    "google.com"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/google",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/google.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_google",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_google"
+   },
+   "explanation": "Поисковик и tech-гигант."
+  },
+  {
+   "id": "logo_apple",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Apple",
+   "accepted": [
+    "Apple",
+    "эппл",
+    "apple.com"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/apple",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/apple.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_apple",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_apple"
+   },
+   "explanation": "Компания из Купертино — iPhone, Mac, сервисы."
+  },
+  {
+   "id": "logo_samsung",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Samsung",
+   "accepted": [
+    "Samsung",
+    "самсунг"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/samsung",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/samsung.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_samsung",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_samsung"
+   },
+   "explanation": "Корейский гигант — смартфоны, TVs, чипы."
+  },
+  {
+   "id": "logo_sony",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Sony",
+   "accepted": [
+    "Sony",
+    "сони",
+    "sony corporation"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/sony",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/sony.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_sony",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_sony"
+   },
+   "explanation": "Японский конгломерат — PlayStation, Xperia, музыка."
+  },
+  {
+   "id": "logo_huawei",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Huawei",
+   "accepted": [
+    "Huawei",
+    "хуавей"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/huawei",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/huawei.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_huawei",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_huawei"
+   },
+   "explanation": "Китайский телеком-гигант — смартфоны и сети."
+  },
+  {
+   "id": "logo_xiaomi",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Xiaomi",
+   "accepted": [
+    "Xiaomi",
+    "сяоми"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/xiaomi",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/xiaomi.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_xiaomi",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_xiaomi"
+   },
+   "explanation": "Китайский бренд — смартфоны, IoT, экосистема MIUI."
+  },
+  {
+   "id": "logo_lenovo",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Lenovo",
+   "accepted": [
+    "Lenovo",
+    "леново"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/lenovo",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/lenovo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_lenovo",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_lenovo"
+   },
+   "explanation": "Крупнейший в мире производитель ПК."
+  },
+  {
+   "id": "logo_asus",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "ASUS",
+   "accepted": [
+    "ASUS",
+    "асус"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/asus",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/asus.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_asus",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_asus"
+   },
+   "explanation": "Тайваньский производитель материнских плат и ноутбуков."
+  },
+  {
+   "id": "logo_oppo",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "OPPO",
+   "accepted": [
+    "OPPO",
+    "оппо"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/oppo",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/oppo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_oppo",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_oppo"
+   },
+   "explanation": "Китайский бренд смартфонов, сильный в Азии."
+  },
+  {
+   "id": "logo_vivo",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "companies",
+   "answer": "vivo",
+   "accepted": [
+    "vivo",
+    "виво"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/vivo",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/vivo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_vivo",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_vivo"
+   },
+   "explanation": "Китайский бренд смартфонов — ставка на селфи-камеры."
+  },
+  {
+   "id": "logo_intel",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Intel",
+   "accepted": [
+    "Intel",
+    "интел",
+    "intel corporation"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/intel",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/intel.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_intel",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_intel"
+   },
+   "explanation": "Чипмейкер — процессоры и техкомпания."
+  },
+  {
+   "id": "logo_amd",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "AMD",
+   "accepted": [
+    "AMD",
+    "эй эм ди"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/amd",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/amd.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_amd",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_amd"
+   },
+   "explanation": "Конкурент Intel в мире процессоров."
+  },
+  {
+   "id": "logo_nvidia",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "NVIDIA",
+   "accepted": [
+    "NVIDIA",
+    "нвидиа",
+    "nv"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/nvidia",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/nvidia.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_nvidia",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_nvidia"
+   },
+   "explanation": "Чипы для ИИ и графики — GeForce и CUDA."
+  },
+  {
+   "id": "logo_qualcomm",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "companies",
+   "answer": "Qualcomm",
+   "accepted": [
+    "Qualcomm",
+    "квалкомм",
+    "кволлкомм"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/qualcomm",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/qualcomm.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_qualcomm",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_qualcomm"
+   },
+   "explanation": "Чипы для мобильных устройств — Snapdragon."
+  },
+  {
+   "id": "logo_nike",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Nike",
+   "accepted": [
+    "Nike",
+    "найк",
+    "nike inc"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/nike",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/nike.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_nike",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_nike"
+   },
+   "explanation": "Крупнейший спортивный бренд — swoosh."
+  },
+  {
+   "id": "logo_adidas",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Adidas",
+   "accepted": [
+    "Adidas",
+    "адидас"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/adidas",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/adidas.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_adidas",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_adidas"
+   },
+   "explanation": "Немецкий спортивный бренд с тремя полосами."
+  },
+  {
+   "id": "logo_puma",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Puma",
+   "accepted": [
+    "Puma",
+    "пума"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/puma",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/puma.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_puma",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_puma"
+   },
+   "explanation": "Немецкий спортивный бренд с прыгающей кошкой."
+  },
+  {
+   "id": "logo_newbalance",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "New Balance",
+   "accepted": [
+    "New Balance",
+    "нью баланс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/newbalance",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/newbalance.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_newbalance",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_newbalance"
+   },
+   "explanation": "Бостонский бренд кроссовок с «N»."
+  },
+  {
+   "id": "logo_underarmour",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Under Armour",
+   "accepted": [
+    "Under Armour",
+    "андер армор"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/underarmour",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/underarmour.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_underarmour",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_underarmour"
+   },
+   "explanation": "Спортивная одежда и экипировка."
+  },
+  {
+   "id": "logo_cocacola",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Coca-Cola",
+   "accepted": [
+    "Coca-Cola",
+    "кока-кола",
+    "кока"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/cocacola",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/cocacola.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_cocacola",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_cocacola"
+   },
+   "explanation": "Легендарная красная банка газировки."
+  },
+  {
+   "id": "logo_mcdonalds",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "McDonald’s",
+   "accepted": [
+    "McDonald’s",
+    "макдональдс",
+    "макдак"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/mcdonalds",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/mcdonalds.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_mcdonalds",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_mcdonalds"
+   },
+   "explanation": "Крупнейшая сеть фастфуда — золотые арки."
+  },
+  {
+   "id": "logo_starbucks",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Starbucks",
+   "accepted": [
+    "Starbucks",
+    "старбакс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/starbucks",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/starbucks.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_starbucks",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_starbucks"
+   },
+   "explanation": "Кофейная сеть с русалкой в логотипе."
+  },
+  {
+   "id": "logo_kfc",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "KFC",
+   "accepted": [
+    "KFC",
+    "кфс",
+    "kentucky fried chicken"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/kfc",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/kfc.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_kfc",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_kfc"
+   },
+   "explanation": "«Куриный полковник» — жареная курица."
+  },
+  {
+   "id": "logo_burgerking",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Burger King",
+   "accepted": [
+    "Burger King",
+    "бургер кинг"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/burgerking",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/burgerking.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_burgerking",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_burgerking"
+   },
+   "explanation": "Сеть фастфуда — «Have it your way»."
+  },
+  {
+   "id": "logo_ikea",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "IKEA",
+   "accepted": [
+    "IKEA",
+    "икеа",
+    "икея"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ikea",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ikea.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ikea",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ikea"
+   },
+   "explanation": "Шведский мебельный гигант — синий и жёлтый."
+  },
+  {
+   "id": "logo_zara",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Zara",
+   "accepted": [
+    "Zara",
+    "зара"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/zara",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/zara.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_zara",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_zara"
+   },
+   "explanation": "Испанский модный бренд из Inditex."
+  },
+  {
+   "id": "logo_uniqlo",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Uniqlo",
+   "accepted": [
+    "Uniqlo",
+    "юникло"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/uniqlo",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/uniqlo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_uniqlo",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_uniqlo"
+   },
+   "explanation": "Японский бренд базовой одежды."
+  },
+  {
+   "id": "logo_dior",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Dior",
+   "accepted": [
+    "Dior",
+    "диор"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/dior",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/dior.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_dior",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_dior"
+   },
+   "explanation": "Французский модный дом Christian Dior."
+  },
+  {
+   "id": "logo_hermes",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "companies",
+   "answer": "Hermès",
+   "accepted": [
+    "Hermès",
+    "hermes",
+    "эрмес"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/hermes",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/hermes.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_hermes",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_hermes"
+   },
+   "explanation": "Люксовый дом с оранжевой коробкой."
+  },
+  {
+   "id": "logo_lg",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "LG",
+   "accepted": [
+    "LG",
+    "элджи",
+    "lg electronics"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/lg",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/lg.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_lg",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_lg"
+   },
+   "explanation": "Корейский бренд — TVs, техника, ThinQ."
+  },
+  {
+   "id": "logo_bosch",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Bosch",
+   "accepted": [
+    "Bosch",
+    "бош"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/bosch",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/bosch.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_bosch",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_bosch"
+   },
+   "explanation": "Немецкая техкомпания — инструменты и автоэлектроника."
+  },
+  {
+   "id": "logo_thenorthface",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "The North Face",
+   "accepted": [
+    "The North Face",
+    "north face",
+    "ноут фейс",
+    "ноуфейс"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/thenorthface",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/thenorthface.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_thenorthface",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_thenorthface"
+   },
+   "explanation": "Бренд outdoor-одежды и снаряжения."
+  },
+  {
+   "id": "logo_jordan",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Jordan",
+   "accepted": [
+    "Jordan",
+    "майкл джордан",
+    "air jordan",
+    "джордан"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/jordan",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/jordan.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_jordan",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_jordan"
+   },
+   "explanation": "Линейка кроссовок Nike, названная в честь Джордана."
+  },
+  {
+   "id": "logo_ferrari",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Ferrari",
+   "accepted": [
+    "Ferrari",
+    "феррари"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ferrari",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ferrari.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ferrari",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ferrari"
+   },
+   "explanation": "Самая известная марка авто — красные болиды F1."
+  },
+  {
+   "id": "logo_lamborghini",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Lamborghini",
+   "accepted": [
+    "Lamborghini",
+    "ламборгини",
+    "ламбо"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/lamborghini",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/lamborghini.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_lamborghini",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_lamborghini"
+   },
+   "explanation": "Итальянский суперкар — «Жёлтый бык»."
+  },
+  {
+   "id": "logo_bmw",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "BMW",
+   "accepted": [
+    "BMW",
+    "бмв"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/bmw",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/bmw.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_bmw",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_bmw"
+   },
+   "explanation": "«Баварские моторные заводы» — круг с синими и белыми полосами."
+  },
+  {
+   "id": "logo_audi",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Audi",
+   "accepted": [
+    "Audi",
+    "ауди"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/audi",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/audi.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_audi",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_audi"
+   },
+   "explanation": "Немецкий автопроизводитель с четырьмя кольцами."
+  },
+  {
+   "id": "logo_porsche",
+   "enabled": true,
+   "difficulty": "easy",
+   "category": "companies",
+   "answer": "Porsche",
+   "accepted": [
+    "Porsche",
+    "порше",
+    "порша"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/porsche",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/porsche.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_porsche",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_porsche"
+   },
+   "explanation": "Спортивные авто из Штуттгарта — «крылатый щит»."
+  },
+  {
+   "id": "logo_volkswagen",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Volkswagen",
+   "accepted": [
+    "Volkswagen",
+    "фольксваген",
+    "фольцваген",
+    "vw"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/volkswagen",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/volkswagen.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_volkswagen",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_volkswagen"
+   },
+   "explanation": "«Народный автомобиль» — белый круг на синем."
+  },
+  {
+   "id": "logo_toyota",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Toyota",
+   "accepted": [
+    "Toyota",
+    "тойота"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/toyota",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/toyota.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_toyota",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_toyota"
+   },
+   "explanation": "Крупнейший японский автопроизводитель."
+  },
+  {
+   "id": "logo_honda",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Honda",
+   "accepted": [
+    "Honda",
+    "хонда"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/honda",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/honda.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_honda",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_honda"
+   },
+   "explanation": "Японский автопроизводитель и мотоциклы."
+  },
+  {
+   "id": "logo_ford",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Ford",
+   "accepted": [
+    "Ford",
+    "форд"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ford",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ford.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ford",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ford"
+   },
+   "explanation": "Легенда автоиндустрии — синий овал."
+  },
+  {
+   "id": "logo_tesla",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Tesla",
+   "accepted": [
+    "Tesla",
+    "тесла"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/tesla",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/tesla.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_tesla",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_tesla"
+   },
+   "explanation": "Электромобили и энергия от Илона Маска."
+  },
+  {
+   "id": "logo_hyundai",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Hyundai",
+   "accepted": [
+    "Hyundai",
+    "хендай",
+    "хундаи"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/hyundai",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/hyundai.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_hyundai",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_hyundai"
+   },
+   "explanation": "Корейский автогигант — эллипс «H»."
+  },
+  {
+   "id": "logo_ubisoft",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Ubisoft",
+   "accepted": [
+    "Ubisoft",
+    "юбисофт",
+    "юби"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ubisoft",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ubisoft.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ubisoft",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ubisoft"
+   },
+   "explanation": "Французский издатель — Assassin’s Creed, Rainbow Six."
+  },
+  {
+   "id": "logo_activision",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Activision",
+   "accepted": [
+    "Activision",
+    "активижн"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/activision",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/activision.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_activision",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_activision"
+   },
+   "explanation": "Издатель Call of Duty и Crash — входит в Microsoft."
+  },
+  {
+   "id": "logo_ea",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "EA",
+   "accepted": [
+    "EA",
+    "еа",
+    "electronic arts"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/ea",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/ea.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_ea",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ea"
+   },
+   "explanation": "Electronic Arts — FIFA, Madden, The Sims."
+  },
+  {
+   "id": "logo_riotgames",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Riot Games",
+   "accepted": [
+    "Riot Games",
+    "riot",
+    "райот"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/riotgames",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/riotgames.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_riotgames",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_riotgames"
+   },
+   "explanation": "Студия League of Legends и Valorant."
+  },
+  {
+   "id": "logo_supercell",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Supercell",
+   "accepted": [
+    "Supercell",
+    "суперселл"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/supercell",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/supercell.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_supercell",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_supercell"
+   },
+   "explanation": "Финская студия — Clash of Clans, Brawl Stars."
+  },
+  {
+   "id": "logo_sega",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Sega",
+   "accepted": [
+    "Sega",
+    "сега"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/sega",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/sega.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_sega",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_sega"
+   },
+   "explanation": "Японская игровая компания — Sonic, Yakuza."
+  },
+  {
+   "id": "logo_squareenix",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "companies",
+   "answer": "Square Enix",
+   "accepted": [
+    "Square Enix",
+    "сквер энрикс",
+    "сквер инникс",
+    "se"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/squareenix",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/squareenix.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_squareenix",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_squareenix"
+   },
+   "explanation": "Японский издатель — Final Fantasy, Dragon Quest."
+  },
+  {
+   "id": "logo_rockstargames",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "companies",
+   "answer": "Rockstar Games",
+   "accepted": [
+    "Rockstar Games",
+    "rockstar",
+    "рокстар"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/rockstargames",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/rockstargames.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_rockstargames",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_rockstargames"
+   },
+   "explanation": "Студия GTA и Red Dead Redemption."
+  },
+  {
+   "id": "logo_natusvincere",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "Natus Vincere",
+   "accepted": [
+    "Natus Vincere",
+    "navi",
+    "нави",
+    "навивинченни"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/NAVI-Logo.svg",
+    "https://commons.wikimedia.org/wiki/NAVI-Logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_natusvincere",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_natusvincere"
+   },
+   "explanation": "«Рождённые побеждать» — легендарная украинская киберкоманда."
+  },
+  {
+   "id": "logo_astralis",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "Astralis",
+   "accepted": [
+    "Astralis",
+    "астралис"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Astralis_logo.svg",
+    "https://commons.wikimedia.org/wiki/Astralis_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_astralis",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_astralis"
+   },
+   "explanation": "Датская киберкоманда — 4 Major-чемпионства по CS."
+  },
+  {
+   "id": "logo_cloud9",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "Cloud9",
+   "accepted": [
+    "Cloud9",
+    "c9",
+    "клауд9",
+    "клауд"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Cloud9_logo_c._2023.svg",
+    "https://commons.wikimedia.org/wiki/Cloud9_logo_c._2023.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_cloud9",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_cloud9"
+   },
+   "explanation": "Американская киберорганизация — LGD, NRG выходцы."
+  },
+  {
+   "id": "logo_fazeclan",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "FaZe Clan",
+   "accepted": [
+    "FaZe Clan",
+    "faze",
+    "фейс",
+    "фейз"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Faze_Clan.svg",
+    "https://commons.wikimedia.org/wiki/Faze_Clan.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_fazeclan",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_fazeclan"
+   },
+   "explanation": "Американский киберклан — Call of Duty, CS."
+  },
+  {
+   "id": "logo_t1esports",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "T1",
+   "accepted": [
+    "T1",
+    "т1",
+    "t1 esports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/T1_esports_logo.svg",
+    "https://commons.wikimedia.org/wiki/T1_esports_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_t1esports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_t1esports"
+   },
+   "explanation": "Корейская киберкоманда — 5 чемпионств Worlds по LoL."
+  },
+  {
+   "id": "logo_thieves",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "100 Thieves",
+   "accepted": [
+    "100 Thieves",
+    "100t",
+    "100 тивс",
+    "100 тивз"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/100_Thieves_logo.svg",
+    "https://commons.wikimedia.org/wiki/100_Thieves_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_thieves",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_thieves"
+   },
+   "explanation": "Лос-анджелесская киберорганизация"
+  },
+  {
+   "id": "logo_complexity",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Complexity Gaming",
+   "accepted": [
+    "Complexity Gaming",
+    "complexity",
+    "комплексити",
+    "cplx"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Complexity_2025.png",
+    "https://commons.wikimedia.org/wiki/Complexity_2025.png"
+   ],
+   "asset": {
+    "asset_id": "logo_complexity",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_complexity"
+   },
+   "explanation": "Одна из старейших американских киберкоманд."
+  },
+  {
+   "id": "logo_teamspirit",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "Team Spirit",
+   "accepted": [
+    "Team Spirit",
+    "спирит",
+    "спирит тим"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Team_Spirit_logo.png",
+    "https://commons.wikimedia.org/wiki/Team_Spirit_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_teamspirit",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_teamspirit"
+   },
+   "explanation": "Победитель The International 2023 по Dota 2."
+  },
+  {
+   "id": "logo_evilgeniuses",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Evil Geniuses",
+   "accepted": [
+    "Evil Geniuses",
+    "eg",
+    "еджиниусес",
+    "еджиниз"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Evil_Geniuses_Logo.svg",
+    "https://commons.wikimedia.org/wiki/Evil_Geniuses_Logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_evilgeniuses",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_evilgeniuses"
+   },
+   "explanation": "Легендарная американская киберкоманда Evil Geniuses."
+  },
+  {
+   "id": "logo_karminecorp",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Karmine Corp",
+   "accepted": [
+    "Karmine Corp",
+    "karmine",
+    "кармин",
+    "kcorp",
+    "кармин корп"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Karmine_Corp_logo.svg",
+    "https://commons.wikimedia.org/wiki/Karmine_Corp_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_karminecorp",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_karminecorp"
+   },
+   "explanation": "Французский киберклуб — Karmine Corp Blue."
+  },
+  {
+   "id": "logo_mouz",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "MOUZ",
+   "accepted": [
+    "MOUZ",
+    "маус",
+    "mousesports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/MOUZlogo2021.png",
+    "https://commons.wikimedia.org/wiki/MOUZlogo2021.png"
+   ],
+   "asset": {
+    "asset_id": "logo_mouz",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_mouz"
+   },
+   "explanation": "Немецкая киберкоманда из Берлина."
+  },
+  {
+   "id": "logo_ogesports",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "OG",
+   "accepted": [
+    "OG",
+    "о-джи",
+    "og esports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/OG_esports_Logo.png",
+    "https://commons.wikimedia.org/wiki/OG_esports_Logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_ogesports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ogesports"
+   },
+   "explanation": "Европейская команда OG — 2 чемпионства TI по Dota 2."
+  },
+  {
+   "id": "logo_heroic",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Heroic",
+   "accepted": [
+    "Heroic",
+    "хероик",
+    "хероиц"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Heroic_2023_logo.png",
+    "https://commons.wikimedia.org/wiki/Heroic_2023_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_heroic",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_heroic"
+   },
+   "explanation": "Датская киберкоманда Heroic — CS и Valorant."
+  },
+  {
+   "id": "logo_ssg",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Spacestation Gaming",
+   "accepted": [
+    "Spacestation Gaming",
+    "ssg",
+    "спейс",
+    "spacestation",
+    "спейсстейшн"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/SSGflat1000.png",
+    "https://commons.wikimedia.org/wiki/SSGflat1000.png"
+   ],
+   "asset": {
+    "asset_id": "logo_ssg",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_ssg"
+   },
+   "explanation": "Американская киберорганизация — Team Liquid выходцы."
+  },
+  {
+   "id": "logo_tsmesports",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "TSM",
+   "accepted": [
+    "TSM",
+    "тим солдир",
+    "tsm esports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/TSM_Logo.svg",
+    "https://commons.wikimedia.org/wiki/TSM_Logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_tsmesports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_tsmesports"
+   },
+   "explanation": "«Too Smart for You» — легенда LoL-киберспорта."
+  },
+  {
+   "id": "logo_shopifyrebellion",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Shopify Rebellion",
+   "accepted": [
+    "Shopify Rebellion",
+    "rebellion",
+    "шопифай ребеллион"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Shopify_Rebellion_logo.png",
+    "https://commons.wikimedia.org/wiki/Shopify_Rebellion_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_shopifyrebellion",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_shopifyrebellion"
+   },
+   "explanation": "Канадская киберкоманда, спонсировалась Shopify."
+  },
+  {
+   "id": "logo_teamenvy",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Team Envy",
+   "accepted": [
+    "Team Envy",
+    "envy",
+    "энви",
+    "энвивижн"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Team_Envy_logo.svg",
+    "https://commons.wikimedia.org/wiki/Team_Envy_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_teamenvy",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_teamenvy"
+   },
+   "explanation": "Лос-анджелесская Call of Duty-организация EnvyUs."
+  },
+  {
+   "id": "logo_lgdgaming",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "LGD Gaming",
+   "accepted": [
+    "LGD Gaming",
+    "lgd",
+    "элджи джи"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/LGD_Gaming.png",
+    "https://commons.wikimedia.org/wiki/LGD_Gaming.png"
+   ],
+   "asset": {
+    "asset_id": "logo_lgdgaming",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_lgdgaming"
+   },
+   "explanation": "Китайская киберкоманда — Dota 2 и LoL."
+  },
+  {
+   "id": "logo_allianceesports",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Alliance",
+   "accepted": [
+    "Alliance",
+    "альянс",
+    "alliance esports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Alliance_esports_logo.png",
+    "https://commons.wikimedia.org/wiki/Alliance_esports_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_allianceesports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_allianceesports"
+   },
+   "explanation": "Шведская киберкоманда Alliance."
+  },
+  {
+   "id": "logo_gambitesports",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Gambit Esports",
+   "accepted": [
+    "Gambit Esports",
+    "gambit",
+    "гамбит",
+    "гэмбит"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Gambit_Esports_2020_logo.svg",
+    "https://commons.wikimedia.org/wiki/Gambit_Esports_2020_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_gambitesports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_gambitesports"
+   },
+   "explanation": "Киберкоманда Gambit — CIS-сцена CS и Dota 2."
+  },
+  {
+   "id": "logo_movistarkoi",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Movistar KOI",
+   "accepted": [
+    "Movistar KOI",
+    "koi",
+    "кой"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Movistar_KOI_Logo.webp",
+    "https://commons.wikimedia.org/wiki/Movistar_KOI_Logo.webp"
+   ],
+   "asset": {
+    "asset_id": "logo_movistarkoi",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_movistarkoi"
+   },
+   "explanation": "Испанская киберкоманда — La Liga de Videojuegos."
+  },
+  {
+   "id": "logo_eslgaming",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "ESL",
+   "accepted": [
+    "ESL",
+    "есл",
+    "esl gaming",
+    "есл гейминг"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/ESL_Light_Horizontal_Logo.svg",
+    "https://commons.wikimedia.org/wiki/ESL_Light_Horizontal_Logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_eslgaming",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_eslgaming"
+   },
+   "explanation": "Electronic Sports League — крупнейший турнирный оператор."
+  },
+  {
+   "id": "logo_iem",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "IEM",
+   "accepted": [
+    "IEM",
+    "ай и эм",
+    "intel extreme masters",
+    "iem katowice"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/IEM_v2019_logo.svg",
+    "https://commons.wikimedia.org/wiki/IEM_v2019_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_iem",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_iem"
+   },
+   "explanation": "Intel Extreme Masters — легендарный CS-турнир в Катовице."
+  },
+  {
+   "id": "logo_faceit",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "FaceIT",
+   "accepted": [
+    "FaceIT",
+    "фейсит"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/FACEITLogo.png",
+    "https://commons.wikimedia.org/wiki/FACEITLogo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_faceit",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_faceit"
+   },
+   "explanation": "Платформа для CS-матчей и рейтинговой системы."
+  },
+  {
+   "id": "logo_esea",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "ESEA",
+   "accepted": [
+    "ESEA",
+    "есиа",
+    "esea platform",
+    "эсиа"
+   ],
+   "source_refs": [
+    "https://simpleicons.org/esea",
+    "https://github.com/simpleicons/simple-icons/blob/develop/icons/esea.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_esea",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_esea"
+   },
+   "explanation": "Платформа для тренировки и рейтинга в CS:GO."
+  },
+  {
+   "id": "logo_dreamhack",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "DreamHack",
+   "accepted": [
+    "DreamHack",
+    "дримхак"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Dreamhack_Logo_2024.svg",
+    "https://commons.wikimedia.org/wiki/Dreamhack_Logo_2024.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_dreamhack",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_dreamhack"
+   },
+   "explanation": "Шведский LAN-турнир и киберфестиваль с 1994."
+  },
+  {
+   "id": "logo_nrg",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "NRG",
+   "accepted": [
+    "NRG",
+    "энарджи",
+    "nrg esports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/NRG_Esports_logo.svg",
+    "https://commons.wikimedia.org/wiki/NRG_Esports_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_nrg",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_nrg"
+   },
+   "explanation": "Американская киберорганизация — Cloud9 и др."
+  },
+  {
+   "id": "logo_betboom",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "BetBoom Team",
+   "accepted": [
+    "BetBoom Team",
+    "betboom",
+    "бетбум",
+    "бетбум тим"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/BetBoom_Team.png",
+    "https://commons.wikimedia.org/wiki/BetBoom_Team.png"
+   ],
+   "asset": {
+    "asset_id": "logo_betboom",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_betboom"
+   },
+   "explanation": "Киберкоманда BetBoom — Dota 2, CIS-сцена."
+  },
+  {
+   "id": "logo_edg",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "EDward Gaming",
+   "accepted": [
+    "EDward Gaming",
+    "edg",
+    "эдвард",
+    "эджи",
+    "эдвард гейминг"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Edward_Gaming_logo.png",
+    "https://commons.wikimedia.org/wiki/Edward_Gaming_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_edg",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_edg"
+   },
+   "explanation": "Китайская киберкоманда EDG — чемпионы Worlds 2021."
+  },
+  {
+   "id": "logo_flyquest",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "FlyQuest",
+   "accepted": [
+    "FlyQuest",
+    "флайквест",
+    "fq"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Flyquest_logo.svg",
+    "https://commons.wikimedia.org/wiki/Flyquest_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_flyquest",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_flyquest"
+   },
+   "explanation": "Американская LoL-команда FlyQuest."
+  },
+  {
+   "id": "logo_drx",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "DRX",
+   "accepted": [
+    "DRX",
+    "дирекс",
+    "дркс"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/DRX_logo_2023.png",
+    "https://commons.wikimedia.org/wiki/DRX_logo_2023.png"
+   ],
+   "asset": {
+    "asset_id": "logo_drx",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_drx"
+   },
+   "explanation": "Корейская LoL-команда DRX."
+  },
+  {
+   "id": "logo_optic",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "OpTic Gaming",
+   "accepted": [
+    "OpTic Gaming",
+    "optic",
+    "оптик",
+    "оптик гейминг"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/OpTic_Gaming_logo.png",
+    "https://commons.wikimedia.org/wiki/OpTic_Gaming_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_optic",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_optic"
+   },
+   "explanation": "Легендарная Call of Duty-организация OpTic."
+  },
+  {
+   "id": "logo_quincycrew",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Quincy Crew",
+   "accepted": [
+    "Quincy Crew",
+    "qc",
+    "квинси",
+    "квинси круз"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Quincy_Crew_logo_2021.png",
+    "https://commons.wikimedia.org/wiki/Quincy_Crew_logo_2021.png"
+   ],
+   "asset": {
+    "asset_id": "logo_quincycrew",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_quincycrew"
+   },
+   "explanation": "Киберкоманда Quincy Crew — Dota 2."
+  },
+  {
+   "id": "logo_heretics",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Miami Heretics",
+   "accepted": [
+    "Miami Heretics",
+    "heretics",
+    "херетикс"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Miami_Heretics_logo.svg",
+    "https://commons.wikimedia.org/wiki/Miami_Heretics_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_heretics",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_heretics"
+   },
+   "explanation": "Американская Valorant-команда Miami Heretics."
+  },
+  {
+   "id": "logo_sentinels",
+   "enabled": true,
+   "difficulty": "medium",
+   "category": "esports",
+   "answer": "Sentinels",
+   "accepted": [
+    "Sentinels",
+    "сентинелс",
+    "сентинел",
+    "senti"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Sentinels_logo.svg",
+    "https://commons.wikimedia.org/wiki/Sentinels_logo.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_sentinels",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_sentinels"
+   },
+   "explanation": "Киберкоманда Sentinels — партнёр 100 Thieves."
+  },
+  {
+   "id": "logo_heroesports",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Hero Esports",
+   "accepted": [
+    "Hero Esports",
+    "hero",
+    "херо",
+    "герой esports"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Hero_Esports_logo.png",
+    "https://commons.wikimedia.org/wiki/Hero_Esports_logo.png"
+   ],
+   "asset": {
+    "asset_id": "logo_heroesports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_heroesports"
+   },
+   "explanation": "Китайская киберспортивная компания Hero Esports."
+  },
+  {
+   "id": "logo_iesf",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "International Esports Federation",
+   "accepted": [
+    "International Esports Federation",
+    "iesf",
+    "международная киберспортивная федерация",
+    "ief"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Logo_of_the_International_Esports_Federation.svg",
+    "https://commons.wikimedia.org/wiki/Logo_of_the_International_Esports_Federation.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_iesf",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_iesf"
+   },
+   "explanation": "Международная федерация киберспорта (IESF)."
+  },
+  {
+   "id": "logo_armeniaesports",
+   "enabled": true,
+   "difficulty": "hard",
+   "category": "esports",
+   "answer": "Armenian Esports Federation",
+   "accepted": [
+    "Armenian Esports Federation",
+    "armenian esports",
+    "армянская киберспортивная федерация",
+    "aesf"
+   ],
+   "source_refs": [
+    "https://commons.wikimedia.org/wiki/Armenian_Esports_Federation_logo1.svg",
+    "https://commons.wikimedia.org/wiki/Armenian_Esports_Federation_logo1.svg"
+   ],
+   "asset": {
+    "asset_id": "logo_armeniaesports",
+    "kind": "logo_png"
+   },
+   "media": {
+    "logo": "logo_armeniaesports"
+   },
+   "explanation": "Федерация киберспорта Армении."
+  }
+ ]
+}

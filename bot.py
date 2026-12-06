@@ -377,6 +377,7 @@ class TournamentBot(commands.Bot):
         # админ-операции запрещены, но безопасная очистка ограничений
         # и фоновая сверка продолжают работать.
         await self.load_extension("cogs.voice_control")
+        await self.load_extension("cogs.quiz_time")
 
         # Регистрация общих групп команд (/player, /economy, /games, ...)
         from cogs.groups import ROOT_GROUPS
