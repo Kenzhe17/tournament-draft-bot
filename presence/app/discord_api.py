@@ -202,18 +202,26 @@ async def headless_session(access_token: str, activity: dict, session_token: str
     # Диагностика: код/сообщение/пути полей из тела ошибки Discord.
     # Тело не содержит токенов — логируем усечённо.
     detail = ""
+    discord_code = None
     try:
         body = resp.json()
         detail = _summarize_error(body)
+        if isinstance(body, dict):
+            discord_code = body.get("code")
     except Exception:  # noqa: BLE001
         detail = (resp.text or "")[:300]
+    # Discord отдаёт 400 + code 50014 при невалидном access token —
+    # это auth-проблема, а не ошибка payload: нужен refresh.
+    unauthorized = discord_code == 50014
     logger.warning(
-        "headless-session rejected: status=%s detail=%s", resp.status_code, detail
+        "headless-session rejected: status=%s code=%s detail=%s",
+        resp.status_code, discord_code, detail,
     )
     return HeadlessResult(
         ok=False,
         status=resp.status_code,
         error=f"http_{resp.status_code}: {detail}"[:400],
+        unauthorized=unauthorized,
     )
 
 
