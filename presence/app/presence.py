@@ -121,7 +121,18 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
     discord_id = user["discord_id"]
     access = await ensure_fresh_token(user)
     if not access:
-        return {"ok": False, "error": "no_access_token", "retry_after": 0}
+        # Нет валидного access token (refresh отклонён Discord) — backoff,
+        # иначе worker будет долбить token endpoint каждый тик.
+        await db.execute(
+            """UPDATE presence.users
+               SET fail_count = fail_count + 1, last_error = 'no_access_token',
+                   next_retry_at = now() + interval '10 minutes',
+                   status = CASE WHEN fail_count + 1 >= 10 THEN 'error' ELSE status END,
+                   updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+        )
+        return {"ok": False, "error": "no_access_token", "retry_after": 600}
 
     session_enc = user.get("session_token") or ""
     session_token = None
