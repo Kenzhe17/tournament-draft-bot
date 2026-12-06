@@ -137,28 +137,35 @@ class EventStore:
 
         Возвращает строку события или None — активное событие на
         этом канале уже существует (частичный UNIQUE-индекс).
-        """
+        Бросает ``activity_exclusion.GuildBusyError('quiz')`` —
+        guild занят квизом (mutual exclusion, проверка и insert
+        в одной tx под advisory lock)."""
+        from storage import activity_exclusion as _ax
         pool = await self._pool()
         async with pool.acquire() as conn:
             await self._ensure_ddl(conn)
-            row = await conn.fetchrow(
-                """
-                INSERT INTO spontaneous_events
-                    (event_id, guild_id, channel_id, game_type,
-                     prize, config, state, deadline_at, close_at)
-                VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb,
-                        'active', $7, $8)
-                ON CONFLICT (guild_id, channel_id)
-                    WHERE state IN ('active', 'settling')
-                DO NOTHING
-                RETURNING *
-                """,
-                event_id, guild_id, channel_id, game_type,
-                json.dumps(prize, ensure_ascii=False),
-                json.dumps(config, ensure_ascii=False),
-                deadline_at, close_at,
-            )
-            return dict(row) if row else None
+            async with conn.transaction():
+                await _ax.lock_guild_tx(conn, guild_id)
+                await _ax.check_or_raise(conn, guild_id,
+                                         ignore="event")
+                row = await conn.fetchrow(
+                    """
+                    INSERT INTO spontaneous_events
+                        (event_id, guild_id, channel_id, game_type,
+                         prize, config, state, deadline_at, close_at)
+                    VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb,
+                            'active', $7, $8)
+                    ON CONFLICT (guild_id, channel_id)
+                        WHERE state IN ('active', 'settling')
+                    DO NOTHING
+                    RETURNING *
+                    """,
+                    event_id, guild_id, channel_id, game_type,
+                    json.dumps(prize, ensure_ascii=False),
+                    json.dumps(config, ensure_ascii=False),
+                    deadline_at, close_at,
+                )
+                return dict(row) if row else None
 
     async def get(self, event_id: str) -> dict[str, Any] | None:
         pool = await self._pool()

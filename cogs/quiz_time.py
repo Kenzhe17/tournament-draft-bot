@@ -1188,6 +1188,13 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 categories=categories or [],
                 collection_names=collections or [])
         except Exception as e:
+            from storage.activity_exclusion import GuildBusyError
+            if isinstance(e, GuildBusyError):
+                await interaction.followup.send(
+                    "Quiz Time V2 не стартовал: сейчас идёт "
+                    "спонтанное событие — дождитесь его завершения.",
+                    ephemeral=True)
+                return
             reason = getattr(e, "reason", "") or str(e)
             await interaction.followup.send(
                 f"Quiz Time V2 не стартовал: {reason}", ephemeral=True)
@@ -1265,6 +1272,19 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 await interaction.followup.send(
                     "В БД есть незавершённая сессия — выполните "
                     "/quiz emergency_unlock или /quiz stop.", ephemeral=True)
+                return
+            # Mutual exclusion: активное спонтанное событие блокирует
+            # старт квиза (авторитетная проверка — в create_session_tx).
+            try:
+                from storage import activity_exclusion as _ax
+                _busy = await _ax.guild_busy_reason(interaction.guild_id)
+            except Exception:
+                _busy = None
+            if _busy == "event":
+                await interaction.followup.send(
+                    "Сейчас идёт спонтанное событие — дождитесь его "
+                    "завершения и запустите квиз снова.",
+                    ephemeral=True)
                 return
             # Не запускаем новую игру при незакрытых recovery
             # obligations ЭТОЙ гильдии: restrictions, AutoMod
@@ -1454,11 +1474,24 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 # конфиг как provisional default, меняется без правки кода.
                 "prize_shares": [0.5, 0.3, 0.2],
             }
-            await quiz_time_store.create_session(
-                session_id=session_id, guild_id=guild.id,
-                channel_id=target_channel.id, owner_id=interaction.user.id,
-                config=config, pack_ids=pack_ids, topic_filter=topic_list,
-                question_count=len(selected), prize_pool=max(0, prize))
+            try:
+                await quiz_time_store.create_session(
+                    session_id=session_id, guild_id=guild.id,
+                    channel_id=target_channel.id,
+                    owner_id=interaction.user.id,
+                    config=config, pack_ids=pack_ids,
+                    topic_filter=topic_list,
+                    question_count=len(selected),
+                    prize_pool=max(0, prize))
+            except Exception as e:
+                from storage.activity_exclusion import GuildBusyError
+                if isinstance(e, GuildBusyError):
+                    await interaction.followup.send(
+                        "Quiz Time не стартовал: сейчас идёт "
+                        "спонтанное событие — дождитесь его "
+                        "завершения.", ephemeral=True)
+                    return
+                raise
 
             rt = Runtime(session_id=session_id, guild_id=guild.id,
                          channel_id=target_channel.id)
