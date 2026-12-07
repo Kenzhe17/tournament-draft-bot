@@ -6,8 +6,17 @@
 
 ## 1. Единый финальный SHA
 
-См. `git log` — код зафиксирован в `e82053f1` (+docs-коммит отчёта).
-Вся верификация I9.2/I9.3 — на этом SHA.
+**`099198c8`** (код — `a48313aa` + docs-коммиты; код идентичен
+проверенному). Вся верификация I9.2/I9.3 — на этом SHA:
+
+- `pytest tests/`: **4048 passed, 7 skipped, 0 failed** (958s,
+  real-PG pgserver). 7 skipped — только `test_economy_bridge_pg.py`
+  без `TEST_DATABASE_URL`; на отдельной тестовой БД `econ_bridge_test`
+  все 7 проходят (7/7).
+- `npm run build` (panel): OK — tsc + vite, 65 modules.
+- `tools/d8_panel_preview.py` → `docs/d8_panels_preview.html`
+  регенерирован: roles-панель в fail-closed состоянии до
+  `discord.role_map`; games preview — `docs/i8_7_games_preview.html`.
 
 ## 2. I8.8 — финальная графика (интегрировано)
 
@@ -67,7 +76,9 @@
 
 ## 5. I9.3 — технические гейты
 
-- `pytest tests/`: **4034+12 passed** (финальный прогон — см. §7).
+- `pytest tests/`: **4048 passed, 7 skipped, 0 failed** — финальный
+  прогон на `a48313aa` (§1). Единственная правка после предыдущего
+  прогона — фикстура `test_nickname_change.py` (seed service item).
 - Real-PG: pgserver-фурнитура по всему набору `*_pg.py`;
   economy_bridge — отдельная тестовая БД (выше).
 - React/Vite: `npm run build` OK (tsc + vite, 65 modules).
