@@ -63,7 +63,9 @@ class OwnerSoftMigration(commands.Cog):
         try:
             install.require_guild(interaction.guild)
             if phase not in ("status", "verify") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
-                raise install.InstallBlocked("Общие настройки бота: ожидается один production-сервер.")
+                if os.getenv("SOFT_INSTALL_ALLOW_SHARED_SETTINGS", "") != "1":
+                    raise install.InstallBlocked("Общие настройки бота: требуется явное разрешение владельца.")
+                log.warning("Soft install owner opted into shared settings; Discord writes restricted to guild=%s", install.GUILD_ID)
             if phase in ("all", "roles", "layout", "channels", "cards"):
                 await install.require_no_active_tournaments(interaction.guild)
             pool = await get_pool()
