@@ -47,6 +47,33 @@ def mutation_delay(step: str) -> float:
     return 0.0
 
 
+async def verify_receipt(verify, result):
+    """Retry bounded READS only; respect rate limits, never retry writes here."""
+    for attempt in range(4):
+        try:
+            await verify(result)
+            return
+        except discord.RateLimited as exc:
+            delay = float(exc.retry_after)
+        except discord.HTTPException as exc:
+            if exc.status == 429:
+                # HTTP Retry-After is in seconds. If missing, stop rather
+                # than guessing Discord's resource-specific limit.
+                header = exc.response.headers.get("Retry-After")
+                if header is None:
+                    raise
+                delay = float(header)
+            elif exc.status in (500, 502, 503, 504):
+                delay = 5.0 * (2 ** attempt)
+            else:
+                raise
+        except (OSError, TimeoutError):
+            delay = 5.0 * (2 ** attempt)
+        if attempt == 3 or not 0 <= delay <= 300:
+            raise InstallBlocked("Проверка результата отложена; receipt сохранён, повтори этап позже.")
+        await asyncio.sleep(delay + 1.0)
+
+
 class Journal:
     """Dedicated PG journal, separate from economy and user data."""
     def __init__(self, conn, guild_id):
@@ -59,21 +86,31 @@ class Journal:
             result jsonb, updated_at timestamptz NOT NULL DEFAULT now(),
             PRIMARY KEY (guild_id,version,step))""")
 
+    async def _finish(self, step, result, verify):
+        # Verification is read-only; transient failures here must never
+        # cause an already accepted Discord mutation to be sent again.
+        await verify_receipt(verify, result)
+        await self.conn.execute(
+            """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
+               WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
+            self.guild_id, VERSION, step, json.dumps(result))
+        return result
+
     async def once(self, step, action, verify):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
             self.guild_id, VERSION, step)
         if row:
-            if row["state"] != "done":
-                raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
             result = row["result"]
             if isinstance(result, str):
                 result = json.loads(result)
-            await verify(result)
-            return result
-        # Space each new operation, including the first after a restart.
-        # discord.py handles Discord's dynamic rate-limit headers. Never
-        # retry a failed/ambiguous mutation from this journal automatically.
+            if result is None:
+                raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
+            if row["state"] == "done":
+                await verify_receipt(verify, result)
+                return result
+            # A persisted Discord receipt survives a restart or failed GET.
+            return await self._finish(step, result, verify)
         delay = mutation_delay(step)
         if delay:
             await asyncio.sleep(delay)
@@ -81,12 +118,13 @@ class Journal:
             "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
             self.guild_id, VERSION, step)
         result = await action()
-        await verify(result)
+        # Save receipt BEFORE any verification request. Do not repeat a
+        # mutation if a subsequent CDN/API GET fails.
         await self.conn.execute(
-            """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
+            """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
                WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
             self.guild_id, VERSION, step, json.dumps(result))
-        return result
+        return await self._finish(step, result, verify)
 
     async def completed(self, step):
         return bool(await self.conn.fetchval(
@@ -189,8 +227,13 @@ async def upload_emojis(guild, journal):
     missing = [x for x in want if not any(e.name == x["name"] for e in live)]
     if sum(not e.animated for e in live) + len(missing) > guild.emoji_limit:
         raise InstallBlocked("Недостаточно свободных слотов эмодзи.")
-    if any(not Path(x["file"]).is_file() for x in want):
-        raise InstallBlocked("Отсутствует утверждённый PNG.")
+    for asset in want:
+        validate_png(Path(asset["file"]), max_bytes=256 * 1024)
+    if len({x["name"] for x in want}) != len(want):
+        raise InstallBlocked("Повторяющиеся имена эмодзи в каталоге.")
+    for asset in want:
+        if sum(e.name == asset["name"] for e in live) > 1:
+            raise InstallBlocked("Конфликт имени эмодзи: " + asset["name"])
     mapping = {}
     for spec in want:
         name = spec["name"]
@@ -223,6 +266,19 @@ async def upload_emojis(guild, journal):
         guild.id, "discord.asset_emoji_map", mapping, correlation_id=VERSION)
     apply_emoji_map(mapping)
     return mapping
+
+
+def validate_png(path: Path, *, max_bytes: int):
+    from PIL import Image
+    if not path.is_file() or path.stat().st_size > max_bytes:
+        raise InstallBlocked("Отсутствует PNG или превышен размер: " + path.name)
+    try:
+        with Image.open(path) as img:
+            if img.format != "PNG" or img.is_animated:
+                raise InstallBlocked("Неверный формат PNG: " + path.name)
+            img.verify()
+    except (OSError, SyntaxError) as exc:
+        raise InstallBlocked("Повреждённый PNG: " + path.name) from exc
 
 
 def apply_emoji_map(mapping):
@@ -336,10 +392,12 @@ async def install_roles(guild, journal, actor_id):
                 ):
                     raise InstallBlocked("Небезопасный действующий бустерский ID: " + asset.id)
                 old, replacement = prior_role, False
-        icon = (ROOT / "assets/roles" / Path(asset.file).name).read_bytes()
-        if not icon.startswith(bytes.fromhex("89504e470d0a1a0a")):
-            raise InstallBlocked("Некорректный PNG: " + asset.id)
+        icon_path = ROOT / "assets/roles" / Path(asset.file).name
+        validate_png(icon_path, max_bytes=256 * 1024)
+        icon = icon_path.read_bytes()
         candidates.append((asset, old, replacement, icon))
+    if len(live) + sum(old is None or replacement for _, old, replacement, _ in candidates) > 250:
+        raise InstallBlocked("Недостаточно слотов ролей.")
     for asset, old, replacement, icon in candidates:
         primary = int(asset.colors[0][1:], 16)
         secondary = int(asset.colors[1][1:], 16) if asset.group in role_catalog.COLOR_GROUPS else None
@@ -356,7 +414,7 @@ async def install_roles(guild, journal, actor_id):
 
         async def action():
             kwargs = dict(name=asset.name, color=discord.Color(primary),
-                          secondary_color=discord.Color(secondary) if secondary is not None else None,
+                          secondary_colour=discord.Color(secondary) if secondary is not None else None,
                           display_icon=icon, reason=REASON)
             if old is not None and not replacement:
                 role = await old.edit(**kwargs)
