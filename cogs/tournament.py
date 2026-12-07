@@ -2573,104 +2573,32 @@ class TournamentCog(commands.Cog):
     @app_commands.describe(user="Игрок", item_id="ID предмета")
     async def gift(self, interaction: discord.Interaction, user: discord.User, item_id: str) -> None:
         """Передать предмет с комиссией 10% от стоимости."""
-        from storage.user_balance_store import user_balance_store
-        from storage.shop_store import inventory_store, shop_store
+        from services.gift_service import gift_item
 
-        if user.id == interaction.user.id:
-            await interaction.response.send_message(replace_emojis("• Нельзя подарить самому себе"), ephemeral=True)
-            return
-
-        # Check if sender has at least 1 game played
-        sender_stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
-        if not sender_stats or sender_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis("Вы должны сыграть хотя бы 1 игру в турнире для использования /gift"),
-                ephemeral=True
-            )
-            return
-
-        # Check if recipient has at least 1 game played
-        recipient_stats = await player_stats_store.get(interaction.guild_id, user.id)
-        if not recipient_stats or recipient_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis(f"{user.mention} должен сыграть хотя бы 1 игру в турнире для получения подарка"),
-                ephemeral=True
-            )
-            return
-
-        # Get item info
-        item = shop_store.get_item(item_id)
-        if not item:
-            await interaction.response.send_message(replace_emojis("• Предмет не найден"), ephemeral=True)
-            return
-
-        # Discord-роли нельзя передавать как предметы: роль —
-        # отдельная сущность аккаунта, инвентарная запись без
-        # переноса роли привела бы к рассинхронизации.
-        if item.item_type == "role":
-            await interaction.response.send_message(
-                replace_emojis("• Роли нельзя передавать как предметы"),
-                ephemeral=True
-            )
-            return
-
-        # Check if sender has the item
-        sender_inventory = inventory_store.get_player_inventory(interaction.guild_id, interaction.user.id)
-        has_item = any(cosmetic.item_id == item_id for cosmetic in sender_inventory)
-
-        if not has_item:
-            await interaction.response.send_message(replace_emojis("• У вас нет этого предмета"), ephemeral=True)
-            return
-
-        # Calculate fee
-        base_fee_percent = 0.1  # 10% комиссия
-
-        # Применить бонус питомца (Торговый нюх)
-        pet_bonus_text = ""
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-
-            if pet and pet.fullness > 0:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(interaction.guild_id, interaction.user.id, "gift", interaction.client)
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Торговый нюх":
-                            bonus_value = ability.get("max_val", 0)
-
-                            fee_reduction = bonus_value / 100
-                            base_fee_percent = base_fee_percent * (1 - fee_reduction)
-                            logger.info(f"Applied gift fee reduction: {bonus_value}% from {pet.pet_name}")
-                            pet_bonus_text = f"\n\n🐾 **Мимик-собиратель ({pet.pet_name}):** Торговый сбор уменьшен на **-{bonus_value:.1f}%**!"
-        except Exception as e:
-            logger.error(f"Error getting pet bonus for gift: {e}")
-
-        fee = int(item.price * base_fee_percent)
-
-        # Check sender has enough balance for fee
-        sender_balance = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        if sender_balance < fee:
-            await interaction.response.send_message(
-                replace_emojis(f"• Недостаточно монет для комиссии. Нужно: {fee} {get_emoji('money')}, есть: {sender_balance} {get_emoji('money')}"),
-                ephemeral=True
-            )
-            return
-
-        # Deduct fee
-        await user_balance_store.subtract_balance(interaction.guild_id, interaction.user.id, fee)
-
-        # Transfer item
-        result = inventory_store.transfer_cosmetic(
-            interaction.guild_id, interaction.user.id,
-            interaction.guild_id, user.id,
-            item_id
+        res = await gift_item(
+            guild_id=interaction.guild_id,
+            sender=interaction.user,
+            recipient=user,
+            item_id=item_id,
+            client=interaction.client,
         )
+        if not res["ok"]:
+            msg = res["message"]
+            if res["reason"] == "no_fee_balance":
+                msg = replace_emojis(
+                    f"• Недостаточно монет для комиссии. "
+                    f"Нужно: {res['fee']} {get_emoji('money')}, "
+                    f"есть: {res['balance']} {get_emoji('money')}"
+                )
+            await interaction.response.send_message(
+                replace_emojis(f"• {msg}"), ephemeral=True)
+            return
+
+        item = res["item"]
+        fee = res["fee"]
+        pet_bonus_text = res["pet_bonus_text"]
+        base_fee_percent = res["fee_percent"]
+        result = res["result"]
 
         if result['success']:
             # Icon map для значков
@@ -2715,22 +2643,16 @@ class TournamentCog(commands.Cog):
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
             await interaction.response.send_message( view=compose(embed), ephemeral=False)
-        elif result['compensated']:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
+        elif res.get("transfer_compensated"):
             embed = discord.Embed(
                 title="Передача не удалась",
-                description=f"{interaction.user.mention}, у получателя уже есть этот предмет. Комиссия возвращена.",
+                description=f"{interaction.user.mention}, {res['message']}",
                 color=discord.Color.from_rgb(69, 69, 69)
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
             await interaction.response.send_message( view=compose(embed), ephemeral=False)
         else:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
             await interaction.response.send_message(
                 replace_emojis(f"• Не удалось передать предмет: {result['item_name']}"),
                 ephemeral=True
