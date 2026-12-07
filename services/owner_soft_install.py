@@ -5,6 +5,7 @@ is never retried automatically; the operator must reconcile it against Discord.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -33,6 +34,19 @@ class InstallBlocked(RuntimeError):
     pass
 
 
+def mutation_delay(step: str) -> float:
+    """Conservative spacing, not Discord's actual dynamic rate limits."""
+    if step.startswith("emoji:"):
+        return 10.0
+    if step.startswith("role:"):
+        return 5.0
+    if step.startswith(("channel:", "layout:")):
+        return 3.0
+    if step.startswith("panel:"):
+        return 2.0
+    return 0.0
+
+
 class Journal:
     """Dedicated PG journal, separate from economy and user data."""
     def __init__(self, conn, guild_id):
@@ -57,6 +71,12 @@ class Journal:
                 result = json.loads(result)
             await verify(result)
             return result
+        # Space each new operation, including the first after a restart.
+        # discord.py handles Discord's dynamic rate-limit headers. Never
+        # retry a failed/ambiguous mutation from this journal automatically.
+        delay = mutation_delay(step)
+        if delay:
+            await asyncio.sleep(delay)
         await self.conn.execute(
             "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
             self.guild_id, VERSION, step)
