@@ -327,9 +327,19 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
             from services.quiz_time.v2 import selection_flow as _SF
             await _SF.ensure_selection_schema()
             await self._selection_reconcile_sweep()
+            await self._sweep_stale_votes()
         except Exception:
             logger.exception("qt2 selection schema/reconcile init "
                              "failed")
+
+    async def _sweep_stale_votes(self) -> None:
+        """QT3: open-polls с истёкшим deadline без живого runtime →
+        cancelled. Закрытые (committed winner) не трогаем."""
+        try:
+            if self._v2_host is not None:
+                await self._v2_host.sweep_stale_votes()
+        except Exception:
+            logger.exception("qt3 stale vote sweep init failed")
 
     async def _selection_reconcile_sweep(self) -> None:
         """Release 'reserved' rows of terminal/missing sessions and
@@ -1154,7 +1164,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                              prize: int,
                              channel: discord.TextChannel,
                              categories: list[str] | None = None,
-                             collections: list[str] | None = None
+                             collections: list[str] | None = None,
+                             mode: str = ""
                              ) -> None:
         """V2-старт: все выбранные пакеты обязаны иметь canonical
         V2-ревизию — иначе явная ошибка (нет silent V1 fallback при
@@ -1186,7 +1197,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                 pack_ids=pack_ids, count=count, duration=duration,
                 pause=pause, prize=prize, topic_filter=topic_list,
                 categories=categories or [],
-                collection_names=collections or [])
+                collection_names=collections or [],
+                mode=mode or None)
         except Exception as e:
             from storage.activity_exclusion import GuildBusyError
             if isinstance(e, GuildBusyError):
@@ -1243,6 +1255,7 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
         channel="Канал проведения (default — текущий)",
         categories="Категории через запятую: anime,memes,games,mobile,music,kz,movies (необязательно; несколько = сбалансированно)",
         collections="Review-коллекции через запятую (необязательно)",
+        mode="Режим: auto (default), random, custom, vote — community vote mode",
     )
     async def quiz_start(self, interaction: discord.Interaction,
                          packs: str = "approved",
@@ -1253,7 +1266,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                          prize: int = 0,
                          channel: discord.TextChannel | None = None,
                          categories: str = "",
-                         collections: str = "") -> None:
+                         collections: str = "",
+                         mode: str = "") -> None:
         if interaction.guild is None:
             await interaction.response.send_message("Только на сервере.",
                                                     ephemeral=True)
@@ -1404,7 +1418,8 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                     interaction, [int(p) for p in pack_ids],
                     topic_list, min(count, 100), duration, pause,
                     prize, target_channel,
-                    categories=cat_list, collections=col_list)
+                    categories=cat_list, collections=col_list,
+                    mode=mode.strip().lower())
                 return
 
             if cat_list or col_list:
@@ -2778,6 +2793,26 @@ class QuizTimeCog(commands.GroupCog, group_name="quiz",
                               after: discord.Message) -> None:
         # Edits are not new answers — explicitly ignored.
         return
+
+    @commands.Cog.listener()
+    async def on_interaction(self, interaction: discord.Interaction
+                             ) -> None:
+        """V3 vote-mode buttons ``qt3vote:{poll}:{choice}``.
+
+        Component interactions НЕ являются сообщениями — AutoMod
+        answer-window их не затрагивает (WM-2 контракт не меняется).
+        """
+        try:
+            data = getattr(interaction, "data", None) or {}
+            cid = data.get("custom_id", "") if isinstance(data, dict) \
+                else ""
+            if not str(cid).startswith("qt3vote:"):
+                return
+            v2 = self._v2()
+            if v2 is not None:
+                await v2.handle_vote_interaction(interaction)
+        except Exception:
+            logger.exception("quiz on_interaction vote failed")
 
     def _is_messaging_surface(self, channel) -> bool:
         if isinstance(channel, discord.Thread):

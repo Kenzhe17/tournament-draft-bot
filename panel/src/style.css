@@ -380,3 +380,8 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .qr-reason { margin-top: 6px; font-size: 12px; color: #f47067; }
 .qr-empty { padding: 20px; text-align: center; }
 @media (max-width: 1100px) { .qr-wrap { grid-template-columns: 1fr; height: auto; } }
+
+/* V3 taxonomy */
+.qr-tax { font-size: 11px; margin: -4px 0 8px; }
+.qr-taxfix { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.qr-taxfix select { flex: 1; }

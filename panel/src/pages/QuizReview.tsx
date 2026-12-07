@@ -1,8 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   quizReviewApi, QRPack, QRQuestionItem, QRQuestionDetail,
-  QRCollection,
+  QRCollection, QRTaxonomy,
 } from "../api";
+
+const TAX_RU: Record<string, string> = {
+  classified: "классифицирован", format: "формат",
+  subject: "субъект", difficulty: "сложность",
+  language: "язык", confidence: "уверенность",
+};
+
+function TaxonomyBadges({ tax }: { tax?: QRTaxonomy }) {
+  if (!tax || !tax.classified) {
+    return tax ? <span className="ql-badge">без категории</span> : null;
+  }
+  return (<>
+    {tax.primary_category &&
+      <span className="ql-badge">{tax.primary_category}</span>}
+    {tax.primary_topic &&
+      <span className="ql-badge ql-badge--ok">{tax.primary_topic}</span>}
+    {tax.format && tax.format !== "trivia" &&
+      <span className="ql-badge ql-muted">{tax.format}</span>}
+    {tax.confidence === "low" &&
+      <span className="ql-badge ql-badge--err">low</span>}
+  </>);
+}
 
 const PAGE = 50;
 const STATUSES = ["pending", "approved", "rejected", "favorite",
@@ -46,9 +68,14 @@ function MediaView({ url, kind }: { url: string; kind: string }) {
     onError={() => setErr(true)} className="ql-img" />;
 }
 
-function QuestionCard({ q }: { q: QRQuestionDetail }) {
+function QuestionCard({ q, topics, onCorrect }: {
+  q: QRQuestionDetail;
+  topics: Array<{ slug: string; label: string }>;
+  onCorrect: (fields: Record<string, unknown>) => void;
+}) {
   const [mode, setMode] = useState<"review" | "player">("review");
   const [reveal, setReveal] = useState(false);
+  const [fixTopic, setFixTopic] = useState("");
   const mediaList = useMemo(() => Object.values(q.media || {}), [q]);
   const aKeys = new Set((q.answer_phase || [])
     .map(i => String(i.asset_key || "")));
@@ -84,6 +111,33 @@ function QuestionCard({ q }: { q: QRQuestionDetail }) {
         </span>
         {q.is_duplicate && <span className="ql-badge">дубликат</span>}
         <span className="ql-badge">{STATUS_RU[q.review_status] || q.review_status}</span>
+        <TaxonomyBadges tax={q.taxonomy} />
+      </div>
+      {q.taxonomy && (
+        <div className="ql-muted qr-tax">
+          {q.taxonomy.primary_category || "—"}
+          {q.taxonomy.primary_topic ? ` / ${q.taxonomy.primary_topic}` : ""}
+          {q.taxonomy.format ? ` · ${q.taxonomy.format}` : ""}
+          {q.taxonomy.subject ? ` · ${q.taxonomy.subject}` : ""}
+          {q.taxonomy.difficulty && q.taxonomy.difficulty !== "unknown"
+            ? ` · ${q.taxonomy.difficulty}` : ""}
+          {q.taxonomy.language ? ` · ${q.taxonomy.language}` : ""}
+          {q.taxonomy.confidence ? ` · ${q.taxonomy.confidence}` : ""}
+          {q.taxonomy.source ? ` · src:${q.taxonomy.source}` : ""}
+        </div>)}
+      <div className="qr-taxfix">
+        <select value={fixTopic}
+          onChange={e => setFixTopic(e.target.value)}>
+          <option value="">Топик: без изменений</option>
+          {topics.map(t =>
+            <option key={t.slug} value={t.slug}>{t.label}</option>)}
+        </select>
+        <button className="ql-btn" disabled={!fixTopic}
+          onClick={() => {
+            onCorrect({ primary_topic: fixTopic, classified: true,
+              confidence: "high", source: "manual" });
+            setFixTopic("");
+          }}>Исправить топик</button>
       </div>
       <div className="qr-qtext">{q.text || q.text_preview}</div>
       {qMedia.length > 0 && (
@@ -145,6 +199,18 @@ export default function QuizReview() {
   const [selIds, setSelIds] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [newColl, setNewColl] = useState("");
+  // V3 taxonomy
+  const [taxStats, setTaxStats] = useState<Awaited<
+    ReturnType<typeof quizReviewApi.taxonomyStats>> | null>(null);
+  const [taxTopic, setTaxTopic] = useState("");
+  const [taxTopicData, setTaxTopicData] = useState<{
+    label: string; total: number;
+    questions: QRQuestionItem[] } | null>(null);
+  const [taxQueue, setTaxQueue] = useState(false);
+  const [taxQueueData, setTaxQueueData] = useState<{
+    total: number; questions: Array<Record<string, unknown>> } | null>(
+    null);
+  const [bulkTopic, setBulkTopic] = useState("");
 
   const loadPacks = useCallback(() => {
     quizReviewApi.packs().then(r => setPacks(r.packs)).catch(() => {});
@@ -152,7 +218,46 @@ export default function QuizReview() {
       setCollections(r.collections)).catch(() => {});
     quizReviewApi.views().then(r =>
       setViewCounts(r.views)).catch(() => {});
+    quizReviewApi.taxonomyStats().then(setTaxStats).catch(() => {});
   }, []);
+
+  const taxTopics = useMemo(() =>
+    Object.entries(taxStats?.topics_meta || {}).map(([slug, m]) => ({
+      slug, label: m.name,
+    })), [taxStats]);
+
+  const openTaxTopic = (slug: string) => {
+    setTaxQueue(false);
+    setTaxTopic(slug);
+    quizReviewApi.taxonomyTopic(slug, 100).then(r =>
+      setTaxTopicData({ label: r.label, total: r.total,
+        questions: r.questions })).catch(() => {});
+  };
+  const openTaxQueue = () => {
+    setTaxTopic(""); setTaxTopicData(null); setTaxQueue(true);
+    quizReviewApi.taxonomyReviewQueue({ limit: 100 }).then(r =>
+      setTaxQueueData(r)).catch(() => {});
+  };
+  const correctTax = async (ids: number[],
+                           fields: Record<string, unknown>) => {
+    await quizReviewApi.taxonomyCorrect(ids, fields);
+    if (sel) quizReviewApi.question(sel.id).then(setSel).catch(() => {});
+    loadQ(offset);
+  };
+  const bulkTaxTopic = async () => {
+    if (!bulkTopic) return;
+    if (!window.confirm(`Назначить топик «${bulkTopic}» по ТЕКУЩЕМУ фильтру (${total} вопросов)?`))
+      return;
+    await quizReviewApi.taxonomyCorrectBulk({
+      fields: { primary_topic: bulkTopic, classified: true,
+        confidence: "high", source: "manual_bulk" },
+      pack_row_id: packId || undefined, q: q || undefined,
+      review_status: status || undefined,
+      playable: playable || undefined,
+      topic: "", category: "",
+    });
+    loadQ(offset);
+  };
 
   const loadQ = useCallback((off: number) => {
     setBusy(true);
@@ -281,6 +386,46 @@ export default function QuizReview() {
           </div>
         </div>
         <div className="qr-sec">
+          <div className="qr-sec-t">Таксономия V3</div>
+          {taxStats ? (<>
+            <div className="ql-muted" style={{ padding: "2px 8px" }}>
+              {taxStats.classified}/{taxStats.total} классифицировано
+              {" · "}{taxStats.unclassified} без категории
+              {" · "}playable {taxStats.playable_classified}/
+              {taxStats.playable}
+            </div>
+            <div className="qr-colls">
+              {(taxStats.topics_ranked || []).slice(0, 20).map(t => (
+                <div key={t.topic}
+                  className={`qr-coll ${taxTopic === t.topic ? "on" : ""}`}
+                  onClick={() => openTaxTopic(t.topic)}>
+                  {t.label}
+                  <span className="ql-muted">
+                    {" "}{t.playable_count} playable
+                    {t.total_count !== t.playable_count &&
+                      ` / ${t.total_count}`}</span>
+                </div>))}
+              <div className="qr-coll"
+                onClick={openTaxQueue}>
+                Очередь классификации
+                {taxStats.unclassified > 0 &&
+                  <span className="ql-muted"> ({taxStats.unclassified})</span>}
+              </div>
+            </div>
+            <div className="qr-filters" style={{ padding: "4px 8px" }}>
+              <select value={bulkTopic}
+                onChange={e => setBulkTopic(e.target.value)}>
+                <option value="">Bulk-топик: —</option>
+                {taxTopics.map(t =>
+                  <option key={t.slug} value={t.slug}>{t.label}</option>)}
+              </select>
+              <button className="ql-btn" disabled={!bulkTopic}
+                onClick={bulkTaxTopic}>Применить</button>
+            </div>
+          </>) : <div className="ql-muted" style={{ padding: "2px 8px" }}>
+            Нет данных классификации — выполните sync.</div>}
+        </div>
+        <div className="qr-sec">
           <div className="qr-sec-t">Вид каталога</div>
           <div className="qr-filters">
             <select value={view} onChange={e => setView(e.target.value)}>
@@ -368,6 +513,65 @@ export default function QuizReview() {
               onClick={() => bulkFiltered(s)}>
               Bulk: {STATUS_RU[s]} по фильтру</button>))}
         </div>
+        {taxTopicData ? (
+          <div className="ql-scroll qr-list">
+            <div className="qr-sec-t" style={{ padding: "6px 8px" }}>
+              Топик: {taxTopicData.label} — {taxTopicData.total} вопросов
+              <button className="ql-btn" style={{ marginLeft: 8 }}
+                onClick={() => { setTaxTopic(""); setTaxTopicData(null); }}>
+                ✕</button>
+            </div>
+            {taxTopicData.questions.map(it => (
+              <div key={it.id}
+                className={`qr-row ${sel?.id === it.id ? "on" : ""}`}
+                onClick={() => openQ(it.id)}>
+                <div className="qr-row-main">
+                  <div className="qr-row-t">
+                    {it.text_preview || "(без текста)"}</div>
+                  <div className="ql-muted">
+                    {it.pack_name} · {it.answer_display || "—"}
+                  </div>
+                </div>
+                <div className="qr-row-flags">
+                  <TaxonomyBadges tax={it.taxonomy} />
+                  <span className={`ql-badge ${it.playable ? "ql-badge--ok" : "ql-badge--err"}`}>
+                    {it.playable ? "игра" : "нет"}</span>
+                </div>
+              </div>))}
+          </div>
+        ) : taxQueueData ? (
+          <div className="ql-scroll qr-list">
+            <div className="qr-sec-t" style={{ padding: "6px 8px" }}>
+              Очередь классификации — {taxQueueData.total}
+              <button className="ql-btn" style={{ marginLeft: 8 }}
+                onClick={() => { setTaxQueue(false); setTaxQueueData(null); }}>
+                ✕</button>
+            </div>
+            {taxQueueData.questions.map((it, i) => {
+              const row = it as Record<string, unknown>;
+              const tax = (row.taxonomy || {}) as QRTaxonomy;
+              return (
+                <div key={String(row.id ?? i)}
+                  className={`qr-row ${sel?.id === Number(row.id) ? "on" : ""}`}
+                  onClick={() => Number(row.id) && openQ(Number(row.id))}>
+                  <div className="qr-row-main">
+                    <div className="qr-row-t">
+                      {String(row.text_preview || "(без текста)")}</div>
+                    <div className="ql-muted">
+                      {String(row.pack_name || "")} ·{" "}
+                      {String(row.theme_name || "")}
+                    </div>
+                  </div>
+                  <div className="qr-row-flags">
+                    <TaxonomyBadges tax={tax} />
+                    {row.playable ?
+                      <span className="ql-badge ql-badge--ok">игра</span> :
+                      <span className="ql-badge ql-badge--err">нет</span>}
+                  </div>
+                </div>);
+            })}
+          </div>
+        ) : (
         <div className="ql-scroll qr-list">
           {busy && <div className="ql-muted">Загрузка…</div>}
           {items.map(it => (
@@ -390,6 +594,7 @@ export default function QuizReview() {
                 </div>
               </div>
               <div className="qr-row-flags">
+                <TaxonomyBadges tax={it.taxonomy} />
                 <span className={`ql-badge ${it.playable ? "ql-badge--ok" : "ql-badge--err"}`}>
                   {it.playable ? "игра" : "нет"}</span>
                 {it.is_duplicate && <span className="ql-badge">dup</span>}
@@ -399,6 +604,7 @@ export default function QuizReview() {
           {!items.length && !busy &&
             <div className="ql-muted">Нет вопросов по фильтру</div>}
         </div>
+        )}
         <div className="qr-pager">
           <button className="ql-btn" disabled={offset <= 0}
             onClick={() => loadQ(Math.max(0, offset - PAGE))}>←</button>
@@ -409,7 +615,8 @@ export default function QuizReview() {
         </div>
       </div>
       <div className="qr-right">
-        {sel ? <QuestionCard q={sel} /> :
+        {sel ? <QuestionCard q={sel} topics={taxTopics}
+          onCorrect={f => correctTax([sel.id], f)} /> :
           <div className="ql-muted qr-empty">
             Выберите вопрос. J/K — навигация.</div>}
       </div>
