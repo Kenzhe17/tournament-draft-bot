@@ -59,14 +59,23 @@ announcement → [vote → block(≤5q) → intermission]* → results
 - `cast_vote` — одна транзакция: state+deadline перепроверяются под
   `FOR UPDATE`; change-vote до deadline = upsert; после deadline →
   `expired`; после close → `closed`.
-- `finalize_poll` — CAS `open→closed` в одной транзакции с подсчётом:
-  ties → `rng.choice(leaders)`; 0 голосов → случайный offered topic;
-  повторный вызов возвращает committed winner (никогда не
-  перерисовывается).
-- `cancel_poll` / startup `sweep_stale_votes` — open-polls с истёкшим
-  deadline без живого runtime → cancelled при boot (`cogs/quiz_time.py`).
+- `finalize_poll_tx(conn, reserve=…)` — ATOMIC протокол «finalize +
+  winning-block reserve»: poll row `FOR UPDATE` → winner из persisted
+  votes → `reserve(conn, …)` = `_select_items` +
+  `reserve_plan_tx(multi_plan=True)` в ТОЙ ЖЕ транзакции → `closed`
+  UPDATE. Любой сбой reserve → rollback → poll остаётся open, winner
+  не committed, вопросов не потреблено. Уже closed/cancelled →
+  early return, reserve не вызывается (duplicate finalize безопасен).
+  Publish winner в Discord — только ПОСЛЕ commit
+  (`_edit_poll_result` в `next_groups`); `result_posted` флаг
+  отделяет «winner committed» от «UI доставлен».
+- `cancel_poll` / startup `sweep_stale_votes` — ВСЕ orphan polls
+  без живого runtime: `state='open'` (любого deadline — включая
+  unexpired) → cancelled + disabled UI; `result_posted=false`
+  терминальные → доставляется записанный результат (committed
+  winner не перерисовывается, tally/winner из poll row).
 
-Discord UI (`qt3:vote:{poll}:{choice}` custom_id →
+Discord UI (`qt3vote:{poll}:{choice}` custom_id →
 `on_interaction` → `handle_vote_interaction`):
 
 - Одно сообщение на poll, ≤5 кнопок `01..05`; edit-in-place после
@@ -92,10 +101,14 @@ Discord UI (`qt3:vote:{poll}:{choice}` custom_id →
 - Poll message bound через `bind_message` только для open polls.
 
 Restart-семантика: engine in-memory (как V2) — после process restart
-сессия не продолжается; open-polls подметаются `sweep_stale_votes`,
-reserved-строки — существующим `_selection_reconcile_sweep` /
-`recover_session_reservations`. Committed winner (closed poll)
-никогда не пересматривается.
+сессия не продолжается; `recover_session` финализирует DB-стейт
+fail-closed, `_emergency_cleanup` снимает restrictions/AutoMod
+мёртвых сессий (живые V2-правила не трогаются), open-polls и
+unposted results подметаются `sweep_stale_votes` (committed winner
+доставляется как есть). Mutual exclusion со спонтанными событиями —
+на уровне `quiz_sessions` row (active всю сессию, включая voting) —
+`create_session_tx`/`guild_busy_reason`. Committed winner (closed
+poll) никогда не пересматривается.
 
 ## 6. AutoMod / spontaneous events
 

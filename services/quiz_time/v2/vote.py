@@ -496,11 +496,19 @@ class VoteBlockSource:
                 return None
             now = time.monotonic()
             if self.engine.pause_event.is_set():
+                # Running: закрываем paused-сегмент (остаток
+                # pause-интервала), дальше paused заморожен.
                 if pause_t0 is not None:
                     paused += now - pause_t0
                     pause_t0 = None
             else:
+                # Paused:credited непрерывно — иначе elapsed
+                # продолжает расти и poll финализируется посреди
+                # паузы.
                 if pause_t0 is None:
+                    pause_t0 = now
+                else:
+                    paused += now - pause_t0
                     pause_t0 = now
             elapsed = now - start - paused
             if elapsed >= vote_seconds:
@@ -657,6 +665,13 @@ class VoteBlockSource:
                     await self._notify("Голосование не удалось "
                                        "завершить — сессия "
                                        "завершается.")
+                self._ended = True
+                return None
+            if status == "replayed":
+                # Poll уже closed раньше (duplicate finalize) —
+                # committed winner не перерисовываем логикой ниже,
+                # но доставляем записанный результат в UI.
+                await self._edit_poll_result(closed, options)
                 self._ended = True
                 return None
             if status != "ok" or not groups:

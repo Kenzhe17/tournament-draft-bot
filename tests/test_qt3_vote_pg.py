@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -773,3 +774,52 @@ async def test_facade_multi_block_seq_routing(env):
     # finalize → оба блока проходят release/reconcile без ошибок.
     out = await sel.finalize(reason="test")
     assert "blocks" in out
+
+
+@pytest.mark.asyncio
+async def test_await_poll_pause_freezes_window(env):
+    """Пауза игры НЕ должна съедать voting window: elapsed заморожен
+    пока pause_event снят, deadline продлевается на paused-время."""
+    vs = env["votes"]
+    dl = datetime.now(UTC) + timedelta(seconds=60)
+    poll = await vs.open_poll(session_id=env["sid"], guild_id=env["guild"],
+                              block_seq=90, options=_opts(2),
+                              deadline_at=dl, channel_id=1)
+    eng = FakeEngine(target=30)
+    src = make_source(env, entries=[], engine=eng, vote_seconds=0)
+    # vote_seconds=0 → окно мгновенное; проверяем сам механизм pause
+    # через прямой _await_poll с deadline в будущем.
+    src.vote_seconds = 0.4
+    poll["deadline_at"] = datetime.now(UTC) + timedelta(seconds=30)
+    t0 = time.monotonic()
+    # Сразу пауза на 0.5с — дольше vote_seconds.
+    eng.pause_event.clear()
+    async def _resume():
+        await asyncio.sleep(0.5)
+        eng.pause_event.set()
+    task = asyncio.create_task(src._await_poll(poll))
+    res = await asyncio.gather(task, _resume())
+    elapsed = time.monotonic() - t0
+    # До фикса poll финализировался бы за ~0.4с даже во время паузы
+    # (elapsed рос). Теперь: 0.5с паузы не считаются → возврат
+    # примерно после resume + 0.4с активного времени.
+    assert elapsed >= 0.8, f"pause not honored: {elapsed:.2f}"
+    assert res[0] is not None
+
+
+@pytest.mark.asyncio
+async def test_await_poll_stop_cancels(env):
+    vs = env["votes"]
+    dl = datetime.now(UTC) + timedelta(seconds=60)
+    poll = await vs.open_poll(session_id=env["sid"], guild_id=env["guild"],
+                              block_seq=91, options=_opts(2),
+                              deadline_at=dl, channel_id=1)
+    eng = FakeEngine(target=30)
+    src = make_source(env, entries=[], engine=eng, vote_seconds=30)
+    async def _stop():
+        await asyncio.sleep(0.2)
+        eng.stop_event.set()
+    res = await asyncio.gather(src._await_poll(poll), _stop())
+    assert res[0] is None
+    p = await vs.get_poll(str(poll["id"]))
+    assert str(p["state"]) == POLL_CANCELLED

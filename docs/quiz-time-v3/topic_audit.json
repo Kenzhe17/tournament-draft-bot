@@ -7,7 +7,7 @@
     "available": "playable ∧ unique ∧ imported (history/reservations applied at runtime)"
   },
   "questions_total": 11549,
-  "unclassified": 3689,
+  "unclassified": 3697,
   "topics": [
     {
       "topic": "game_trivia",
@@ -19,8 +19,8 @@
       "imported": 907,
       "available": 668,
       "by_source": {
-        "theme": 1058,
-        "text": 31
+        "theme": 1057,
+        "text": 32
       }
     },
     {
@@ -56,13 +56,13 @@
       "topic": "anime_character",
       "label": "Угадай персонажа",
       "category": "anime",
-      "raw": 545,
+      "raw": 546,
       "playable": 273,
       "unique_playable": 268,
-      "imported": 444,
+      "imported": 445,
       "available": 268,
       "by_source": {
-        "theme": 380,
+        "theme": 381,
         "text": 165
       }
     },
@@ -225,14 +225,14 @@
       "topic": "flags",
       "label": "Флаги",
       "category": "general",
-      "raw": 247,
-      "playable": 181,
-      "unique_playable": 145,
-      "imported": 196,
-      "available": 145,
+      "raw": 249,
+      "playable": 182,
+      "unique_playable": 146,
+      "imported": 198,
+      "available": 146,
       "by_source": {
-        "theme": 217,
-        "text": 30
+        "theme": 218,
+        "text": 31
       }
     },
     {
@@ -253,13 +253,13 @@
       "topic": "kz_cities",
       "label": "Города",
       "category": "kz",
-      "raw": 227,
-      "playable": 131,
-      "unique_playable": 131,
-      "imported": 194,
-      "available": 131,
+      "raw": 229,
+      "playable": 132,
+      "unique_playable": 132,
+      "imported": 196,
+      "available": 132,
       "by_source": {
-        "theme": 218,
+        "theme": 220,
         "text": 9
       }
     },
@@ -281,13 +281,13 @@
       "topic": "riddles",
       "label": "Загадки",
       "category": "general",
-      "raw": 138,
-      "playable": 97,
-      "unique_playable": 96,
-      "imported": 114,
-      "available": 96,
+      "raw": 140,
+      "playable": 99,
+      "unique_playable": 98,
+      "imported": 116,
+      "available": 98,
       "by_source": {
-        "theme": 133,
+        "theme": 135,
         "text": 5
       }
     },
@@ -473,20 +473,6 @@
       }
     },
     {
-      "topic": "brawlstars",
-      "label": "Brawl Stars",
-      "category": "mobile",
-      "raw": 78,
-      "playable": 52,
-      "unique_playable": 52,
-      "imported": 59,
-      "available": 52,
-      "by_source": {
-        "theme": 63,
-        "text": 15
-      }
-    },
-    {
       "topic": "meme_continue",
       "label": "Продолжи мем",
       "category": "memes",
@@ -496,8 +482,8 @@
       "imported": 105,
       "available": 44,
       "by_source": {
-        "theme": 123,
-        "text": 6
+        "theme": 121,
+        "text": 8
       }
     },
     {
@@ -543,6 +529,19 @@
       }
     },
     {
+      "topic": "mobile_icon",
+      "label": "Угадай игру по иконке",
+      "category": "mobile",
+      "raw": 34,
+      "playable": 23,
+      "unique_playable": 23,
+      "imported": 31,
+      "available": 23,
+      "by_source": {
+        "theme": 34
+      }
+    },
+    {
       "topic": "mobile_other",
       "label": "Другие мобильные игры",
       "category": "mobile",
@@ -566,22 +565,8 @@
       "imported": 25,
       "available": 22,
       "by_source": {
-        "theme": 24,
-        "text": 9
-      }
-    },
-    {
-      "topic": "kpop_fandom",
-      "label": "Фандомы",
-      "category": "kpop",
-      "raw": 23,
-      "playable": 21,
-      "unique_playable": 21,
-      "imported": 23,
-      "available": 21,
-      "by_source": {
-        "theme": 21,
-        "text": 2
+        "theme": 23,
+        "text": 10
       }
     },
     {
@@ -596,19 +581,6 @@
       "by_source": {
         "theme": 28,
         "text": 24
-      }
-    },
-    {
-      "topic": "mobile_icon",
-      "label": "Угадай игру по иконке",
-      "category": "mobile",
-      "raw": 20,
-      "playable": 12,
-      "unique_playable": 12,
-      "imported": 20,
-      "available": 12,
-      "by_source": {
-        "theme": 20
       }
     },
     {
@@ -653,6 +625,20 @@
       }
     },
     {
+      "topic": "freefire",
+      "label": "Free Fire",
+      "category": "mobile",
+      "raw": 6,
+      "playable": 3,
+      "unique_playable": 3,
+      "imported": 5,
+      "available": 3,
+      "by_source": {
+        "theme": 4,
+        "text": 2
+      }
+    },
+    {
       "topic": "manhwa",
       "label": "Угадай манхву",
       "category": "anime",
@@ -689,6 +675,19 @@
       "available": 0,
       "by_source": {
         "theme": 2
+      }
+    },
+    {
+      "topic": "kpop_fandom",
+      "label": "Фандомы",
+      "category": "kpop",
+      "raw": 1,
+      "playable": 0,
+      "unique_playable": 0,
+      "imported": 1,
+      "available": 0,
+      "by_source": {
+        "theme": 1
       }
     }
   ]

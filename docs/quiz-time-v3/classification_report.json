@@ -1,26 +1,26 @@
 {
-  "classifier_version": "qt3-taxonomy/1",
+  "classifier_version": "qt3-taxonomy/2",
   "root": "..\\tdb-events-integration\\data\\quiz_review_bundles",
   "bundles": 66,
   "questions_total": 11549,
-  "classified": 7860,
-  "unclassified": 3689,
+  "classified": 7852,
+  "unclassified": 3697,
   "playable_total": 6889,
-  "playable_classified": 4562,
+  "playable_classified": 4554,
   "by_category": {
-    "games": 1446,
-    "movies": 1367,
-    "anime": 1189,
-    "general": 1169,
-    "music": 1004,
-    "memes": 939,
+    "games": 1444,
+    "movies": 1375,
+    "anime": 1190,
+    "general": 1168,
+    "memes": 989,
+    "music": 953,
     "doramas": 303,
     "kz": 249,
-    "kpop": 160,
-    "mobile": 34
+    "kpop": 143,
+    "mobile": 38
   },
   "by_topic_primary": {
-    "game_trivia": 910,
+    "game_trivia": 908,
     "movie_guess": 586,
     "cartoon_guess": 381,
     "song_guess": 345,
@@ -30,13 +30,13 @@
     "anime_op": 240,
     "brands": 208,
     "dorama_plot": 203,
-    "flags": 191,
+    "flags": 190,
     "game_items": 153,
     "kz_cities": 129,
+    "meme_continue": 113,
     "artist_guess": 112,
     "bloggers": 107,
     "facts": 99,
-    "lyrics_continue": 92,
     "kz_celebrities": 90,
     "riddles": 85,
     "movie_character": 81,
@@ -47,27 +47,28 @@
     "kpop_song": 72,
     "dorama_soundtrack": 66,
     "kpop_mv": 65,
-    "meme_continue": 63,
     "game_frame": 54,
+    "lyrics_continue": 45,
     "dorama_actor": 34,
     "meme_sound": 33,
+    "mobile_icon": 28,
     "hits": 27,
     "phonk_rap": 26,
     "anime_abilities": 23,
     "kz_culture": 21,
-    "mobile_other": 20,
-    "kpop_fandom": 18,
-    "mobile_icon": 14,
     "kz_memes": 8,
     "movie_soundtrack": 6,
+    "mobile_other": 6,
     "kpop_idol": 5,
+    "freefire": 4,
     "manhwa": 1,
+    "kpop_fandom": 1,
     "kz_music": 1
   },
   "by_format": {
-    "trivia": 3098,
-    "media": 1483,
-    "character": 504,
+    "trivia": 3069,
+    "media": 1490,
+    "character": 503,
     "song": 425,
     "frame": 311,
     "meme": 285,
@@ -75,32 +76,32 @@
     "sound": 221,
     "logo": 212,
     "plot": 203,
-    "flag": 191,
+    "flag": 190,
+    "continue": 113,
     "facts": 99,
-    "lyrics": 92,
-    "riddle": 86,
+    "riddle": 85,
     "quote": 82,
     "logic": 75,
     "soundtrack": 74,
     "clip": 65,
-    "continue": 63,
+    "lyrics": 45,
     "actor": 34,
-    "icon": 14
+    "icon": 28
   },
   "by_language": {
-    "ru": 5627,
+    "ru": 5619,
     "en": 1393,
     "mixed": 788,
     "unknown": 52
   },
   "by_confidence": {
     "high": 5337,
-    "medium": 2523
+    "medium": 2515
   },
   "by_source": {
-    "theme": 5228,
-    "pack_tag": 2094,
-    "text": 525,
+    "theme": 5214,
+    "pack_tag": 2099,
+    "text": 526,
     "answer": 13
   },
   "top_subjects": {
@@ -128,11 +129,11 @@
     "matrix": 9,
     "world of warcraft": 9,
     "marvel": 9,
-    "harry potter": 9,
     "shrek": 8,
     "genshin impact": 8,
     "among us": 8,
     "star wars": 8,
+    "harry potter": 8,
     "lord of the rings": 7,
     "goblin": 7,
     "squid game": 6,
@@ -162,7 +163,7 @@
       "category": "games",
       "category_label": "Компьютерные игры",
       "playable_count": 615,
-      "total_count": 910
+      "total_count": 908
     },
     {
       "topic": "movie_guess",
@@ -226,7 +227,7 @@
       "category": "general",
       "category_label": "Общие знания",
       "playable_count": 134,
-      "total_count": 191
+      "total_count": 190
     },
     {
       "topic": "song_guess",
@@ -325,14 +326,6 @@
       "total_count": 79
     },
     {
-      "topic": "lyrics_continue",
-      "label": "Продолжи текст песни",
-      "category": "music",
-      "category_label": "Музыка",
-      "playable_count": 44,
-      "total_count": 92
-    },
-    {
       "topic": "game_frame",
       "label": "Угадай игру по кадру",
       "category": "games",
@@ -365,6 +358,22 @@
       "total_count": 99
     },
     {
+      "topic": "meme_continue",
+      "label": "Продолжи мем",
+      "category": "memes",
+      "category_label": "Мемы и интернет",
+      "playable_count": 36,
+      "total_count": 113
+    },
+    {
+      "topic": "lyrics_continue",
+      "label": "Продолжи текст песни",
+      "category": "music",
+      "category_label": "Музыка",
+      "playable_count": 33,
+      "total_count": 45
+    },
+    {
       "topic": "dorama_actor",
       "label": "Угадай актёра",
       "category": "doramas",
@@ -381,20 +390,20 @@
       "total_count": 75
     },
     {
-      "topic": "meme_continue",
-      "label": "Продолжи мем",
-      "category": "memes",
-      "category_label": "Мемы и интернет",
-      "playable_count": 25,
-      "total_count": 63
-    },
-    {
       "topic": "kpop_mv",
       "label": "Угадай клип",
       "category": "kpop",
       "category_label": "K-pop",
       "playable_count": 23,
       "total_count": 65
+    },
+    {
+      "topic": "mobile_icon",
+      "label": "Угадай игру по иконке",
+      "category": "mobile",
+      "category_label": "Мобильные игры",
+      "playable_count": 20,
+      "total_count": 28
     },
     {
       "topic": "meme_sound",
@@ -411,22 +420,6 @@
       "category_label": "Музыка",
       "playable_count": 18,
       "total_count": 27
-    },
-    {
-      "topic": "mobile_other",
-      "label": "Другие мобильные игры",
-      "category": "mobile",
-      "category_label": "Мобильные игры",
-      "playable_count": 17,
-      "total_count": 20
-    },
-    {
-      "topic": "kpop_fandom",
-      "label": "Фандомы",
-      "category": "kpop",
-      "category_label": "K-pop",
-      "playable_count": 17,
-      "total_count": 18
     },
     {
       "topic": "kz_culture",
@@ -453,14 +446,6 @@
       "total_count": 26
     },
     {
-      "topic": "mobile_icon",
-      "label": "Угадай игру по иконке",
-      "category": "mobile",
-      "category_label": "Мобильные игры",
-      "playable_count": 9,
-      "total_count": 14
-    },
-    {
       "topic": "kz_memes",
       "label": "Казахстанские мемы",
       "category": "kz",
@@ -469,12 +454,28 @@
       "total_count": 8
     },
     {
+      "topic": "mobile_other",
+      "label": "Другие мобильные игры",
+      "category": "mobile",
+      "category_label": "Мобильные игры",
+      "playable_count": 6,
+      "total_count": 6
+    },
+    {
       "topic": "kpop_idol",
       "label": "Угадай айдола",
       "category": "kpop",
       "category_label": "K-pop",
       "playable_count": 4,
       "total_count": 5
+    },
+    {
+      "topic": "freefire",
+      "label": "Free Fire",
+      "category": "mobile",
+      "category_label": "Мобильные игры",
+      "playable_count": 3,
+      "total_count": 4
     },
     {
       "topic": "movie_soundtrack",
@@ -4255,7 +4256,7 @@
     },
     "sib25206": {
       "questions": 175,
-      "classified": 91,
+      "classified": 83,
       "playable": 127
     },
     "sib25213": {
