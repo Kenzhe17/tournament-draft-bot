@@ -1,209 +1,92 @@
-"""BLACKJACK 2.0 — PNG-рендер стола (Pillow, локальные ассеты).
-
-Визуал r!z3 CLASSIC: монохром + тёмный приглушённый зелёный стол,
-белые карты, красные ♥♦, чёрные ♣♠, рубашка с «r!z3».
-Без внешних URL. При любой ошибке возвращает None — вызывающий код
-обязан иметь текстовый fallback (вью всегда дублирует карты текстом).
-"""
-
+"""G1.1 visual-only Blackjack renderer. Input is a persisted round snapshot."""
 from __future__ import annotations
-
 import io
 import logging
+from functools import lru_cache
 from pathlib import Path
-
-from games.blackjack_engine import RED_SUITS, Card, hand_total, is_natural
+from PIL import Image, ImageDraw, ImageFont
+from games.blackjack_engine import Card, RED_SUITS, hand_total
 
 logger = logging.getLogger(__name__)
+FONT_DIR = Path(__file__).resolve().parents[1] / 'assets_ds_server' / 'fonts'
+BG='#222225'; BORDER='#49484c'; PAPER='#e9e4da'; INK='#232326'; RED='#813f48'; LIGHT='#ede9e2'; MUTED='#bdbabd'; BACK='#323238'
+W=720; PAD=22; GAP=8; CW=66; CH=96; COL=330; MAX_COLS=4
 
-FELT = (27, 67, 50)          # тёмный приглушённый зелёный
-FELT_DARK = (20, 50, 38)
-LINE = (232, 230, 225)       # монохром r!z3 — off-white
-MUTED = (154, 165, 177)
-CARD_BG = (247, 245, 240)
-CARD_EDGE = (210, 205, 196)
-INK = (26, 26, 26)
-RED = (179, 38, 30)
-BACK_BG = (35, 39, 46)
-BACK_EDGE = (58, 64, 74)
-
-CARD_W, CARD_H = 74, 102
-CARD_GAP = 10
-ROW_GAP = 26
-PAD_X = 36
-TOP = 92
-BOTTOM = 40
-MAX_CARDS_FIT = 11
-
-_FONTS_DIR = Path(__file__).resolve().parents[1] / "assets_ds_server" / "fonts"
-
-
-def _font(size: int, bold: bool = False):
-    from PIL import ImageFont
-    names = (
-        ["RussoOne-Regular.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf"]
-        if bold
-        else ["DejaVuSans.ttf", "Inter-Variable.ttf"]
-    )
-    for name in names:
-        path = _FONTS_DIR / name
-        if path.exists():
-            try:
-                return ImageFont.truetype(str(path), size)
-            except OSError:
-                continue
-    for name in ("arial.ttf", "segoeui.ttf", "DejaVuSans.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
+@lru_cache(maxsize=32)
+def _font(size, bold=False):
+    name='DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf'
+    for p in (FONT_DIR/name, name):
+        try: return ImageFont.truetype(str(p),size)
+        except OSError: pass
     return ImageFont.load_default()
 
 
-_F_TITLE = _font(30, bold=True)
-_F_LABEL = _font(20, bold=True)
-_F_RANK = _font(24, bold=True)
-_F_SUIT = _font(26)
-_F_SMALL = _font(16)
-_F_TOTAL = _font(22, bold=True)
+def _visible(player, dealer, reveal_dealer):
+    if len(player)+len(dealer)>52: raise ValueError('invalid deck size')
+    # Never pass hidden dealer ranks or suits to drawing/animation code.
+    return tuple(player), tuple(dealer) if reveal_dealer else tuple(dealer[:1])+(None,)*max(0,len(dealer)-1)
 
 
-def _card_size(count: int) -> tuple[int, int, int]:
-    """(width, height, gap) карточки с учётом числа в ряду."""
-    if count <= MAX_CARDS_FIT:
-        return CARD_W, CARD_H, CARD_GAP
-    # сжатие с перекрытием при >11 картах
-    w = max(40, int(CARD_W * MAX_CARDS_FIT / count))
-    return w, int(CARD_H * w / CARD_W), 6
-
-
-def _draw_card(draw, x: int, y: int, w: int, h: int, card: Card | None) -> None:
-    """card=None → рубашка."""
-    if card is None:
-        draw.rounded_rectangle([x, y, x + w, y + h], radius=8,
-                               fill=BACK_BG, outline=BACK_EDGE, width=2)
-        # «r!z3» на рубашке
-        text = "r!z3"
-        bbox = draw.textbbox((0, 0), text, font=_F_TOTAL)
-        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        draw.text((x + (w - tw) / 2, y + (h - th) / 2 - th / 4),
-                  text, font=_F_TOTAL, fill=LINE)
-        # диагональный паттерн-полоса
-        for i in range(-h, w + h, 18):
-            draw.line([(x + i, y + h), (x + i + h, y)],
-                      fill=(45, 50, 60), width=1)
+def _card(d,x,y,c):
+    d.rounded_rectangle((x+2,y+4,x+CW+2,y+CH+4),radius=7,fill='#19191c')
+    d.rounded_rectangle((x,y,x+CW,y+CH),radius=7,fill=PAPER,outline='#b5ad9f',width=2)
+    if c is None:
+        d.rounded_rectangle((x+5,y+5,x+CW-5,y+CH-5),radius=4,fill=BACK)
+        cx=x+CW//2;cy=y+CH//2
+        d.ellipse((cx-18,cy-18,cx+18,cy+18),outline='#b5b5b5',width=2)
+        d.ellipse((cx-14,cy-14,cx+14,cy+14),outline='#888888',width=1)
+        d.polygon([(cx,cy-13),(cx+4,cy-4),(cx+13,cy),(cx+4,cy+4),(cx,cy+13),(cx-4,cy+4),(cx-13,cy),(cx-4,cy-4)],fill='#ededed')
         return
-    rank, suit = card
-    color = RED if suit in RED_SUITS else INK
-    draw.rounded_rectangle([x, y, x + w, y + h], radius=8,
-                           fill=CARD_BG, outline=CARD_EDGE, width=2)
-    # ранг + масть слева сверху
-    draw.text((x + 7, y + 6), rank, font=_F_RANK, fill=color)
-    draw.text((x + 7, y + 32), suit, font=_F_SUIT, fill=color)
-    # масть крупно по центру
-    bbox = draw.textbbox((0, 0), suit, font=_F_SUIT)
-    sw, sh = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    draw.text((x + (w - sw) / 2, y + (h - sh) / 2 + 6), suit,
-              font=_F_SUIT, fill=color)
-    # индекс в правом нижнем углу
-    draw.text((x + w - 26, y + h - 34), rank, font=_F_SMALL, fill=color)
-    draw.text((x + w - 22, y + h - 12), suit, font=_F_SUIT, fill=color)
+    rank,suit=c; color=RED if suit in RED_SUITS else INK
+    d.text((x+8,y+6),rank,font=_font(18,True),fill=color)
+    d.text((x+9,y+28),suit,font=_font(17),fill=color)
+    d.text((x+CW/2,y+CH/2+5),suit,font=_font(30),fill=color,anchor='mm')
+    d.text((x+CW-7,y+CH-7),rank,font=_font(15,True),fill=color,anchor='rb')
 
 
-def _hand_extent(cards: list[Card | None]) -> int:
-    if not cards:
-        return 0
-    w, _, gap = _card_size(len(cards))
-    return len(cards) * w + (len(cards) - 1) * gap
+def _render_visible(player,dealer,*,reveal_dealer,stake,outcome,progress=1.0):
+    rows=max(1,(max(len(player),len(dealer))+MAX_COLS-1)//MAX_COLS)
+    top=91; bottom=53; height=top+rows*(CH+GAP)+bottom
+    img=Image.new('RGB',(W,height),BG); d=ImageDraw.Draw(img)
+    d.rounded_rectangle((3,3,W-4,height-4),radius=12,outline=BORDER,width=2)
+    d.text((PAD,18),'BLACKJACK',font=_font(22,True),fill=LIGHT)
+    d.text((W-PAD,22),'r!z3',font=_font(17,True),fill=MUTED,anchor='ra')
+    d.line((PAD,52,W-PAD,52),fill=BORDER,width=1)
+    d.line((W//2,66,W//2,height-bottom),fill=BORDER,width=1)
+    def hand(x0,cards,label,total,animate=False):
+        d.text((x0,63),label,font=_font(18,True),fill=LIGHT)
+        d.text((x0+COL-6,63),str(total),font=_font(18,True),fill=LIGHT,anchor='ra')
+        for i,c in enumerate(cards):
+            x=x0+(i%MAX_COLS)*(CW+GAP); y=top+(i//MAX_COLS)*(CH+GAP)
+            # Only the actual last visible player card enters. Never
+            # animate a random/fabricated result or reveal hidden ranks.
+            if animate and i==len(cards)-1 and progress<1:
+                # Blend a self-contained tile, so no moving pixels can
+                # cover labels, neighbouring cards or the dealer's hand.
+                tile=Image.new('RGB',(CW+5,CH+6),BG)
+                _card(ImageDraw.Draw(tile),0,0,c)
+                area=img.crop((x,y,x+tile.width,y+tile.height))
+                img.paste(Image.blend(area,tile,0.12+0.88*progress),(x,y))
+            else:
+                _card(d,x,y,c)
+    hand(PAD,dealer,'ДИЛЕР',hand_total(dealer) if reveal_dealer else '?')
+    hand(W//2+PAD,player,'ВЫ',hand_total(player),True)
+    y=height-bottom+10
+    d.line((PAD,y-5,W-PAD,y-5),fill=BORDER)
+    state={'win':'ПОБЕДА','loss':'ПОРАЖЕНИЕ','push':'ВОЗВРАТ'}.get(outcome,'ВАШ ХОД')
+    d.text((PAD,y+8),state,font=_font(18,True),fill=LIGHT)
+    d.text((W-PAD,y+8),f'СТАВКА {stake:,}' if stake else 'БЕЗ СТАВКИ',font=_font(15),fill=MUTED,anchor='ra')
+    return img
 
 
-def render_round(
-    player: list[Card],
-    dealer: list[Card],
-    *,
-    reveal_dealer: bool,
-    stake: int = 0,
-    outcome: str | None = None,
-) -> bytes | None:
-    """PNG-байты стола. None при ошибке рендера (текстовый fallback)."""
+def render_round(player:list[Card],dealer:list[Card],*,reveal_dealer:bool,stake:int=0,outcome:str|None=None)->bytes|None:
+    """Drop-in PNG interface; existing text fallback retained."""
     try:
-        return _render(player, dealer, reveal_dealer=reveal_dealer,
-                       stake=stake, outcome=outcome)
+        p,d=_visible(player,dealer,reveal_dealer)
+        img=_render_visible(p,d,reveal_dealer=reveal_dealer,stake=stake,outcome=outcome if reveal_dealer else None)
+        with io.BytesIO() as b:
+            img.save(b,format='PNG',compress_level=6);return b.getvalue()
     except Exception:
-        logger.warning("blackjack render failed", exc_info=True)
-        return None
+        logger.warning('blackjack render failed; using text fallback');return None
 
 
-def _render(player, dealer, *, reveal_dealer, stake, outcome) -> bytes:
-    from PIL import Image, ImageDraw
-
-    # Отображаемые карты дилера: первая открыта, остальные — рубашки
-    dealer_cards: list[Card | None] = list(dealer[:1]) + [None] * (len(dealer) - 1)
-    if reveal_dealer:
-        dealer_cards = list(dealer)
-
-    max_count = max(len(player), len(dealer_cards), 2)
-    cw, ch, gap = _card_size(max_count)
-
-    p_w = _hand_extent([None] * len(player)) if player else 0
-    d_w = _hand_extent(dealer_cards) if dealer_cards else 0
-    width = max(PAD_X * 2 + p_w, PAD_X * 2 + d_w, 560)
-    height = TOP + ch + ROW_GAP + 30 + ch + BOTTOM
-    if stake or outcome:
-        height += 44
-
-    img = Image.new("RGB", (width, height), FELT)
-    draw = ImageDraw.Draw(img)
-
-    # виньетка-виньетка: тёмные углы через градиент-полосы
-    for i in range(26):
-        a = int(60 * (1 - i / 26))
-        draw.rectangle([0, height - 1 - i * 2, width, height - i * 2],
-                       fill=(max(0, FELT[0] - a // 3),
-                             max(0, FELT[1] - a // 3),
-                             max(0, FELT[2] - a // 3)))
-
-    # заголовок
-    draw.text((width / 2, 18), "BLACKJACK", font=_F_TITLE,
-              fill=LINE, anchor="ma")
-    draw.text((width / 2, 56), "r!z3 CLASSIC", font=_F_SMALL,
-              fill=MUTED, anchor="ma")
-
-    def row(y: int, label: str, cards: list[Card | None], total: int | None,
-            natural: bool) -> None:
-        row_w = _hand_extent(cards) if cards else 0
-        x0 = (width - row_w) / 2 if row_w else PAD_X
-        # лейбл слева от карт
-        draw.text((PAD_X, y + ch / 2 - 12), label, font=_F_LABEL,
-                  fill=LINE)
-        total_text = "?" if total is None else str(total)
-        if natural and total is not None:
-            total_text += "  BJ"
-        tw = draw.textlength(total_text, font=_F_TOTAL)
-        draw.text((width - PAD_X - tw, y + ch / 2 - 14), total_text,
-                  font=_F_TOTAL, fill=(240, 190, 90) if natural else LINE)
-        x = x0
-        for c in cards:
-            _draw_card(draw, int(x), y, cw, ch, c)
-            x += cw + gap
-
-    dealer_total = hand_total(dealer) if reveal_dealer else None
-    p_total = hand_total(player) if player else None
-    row(TOP, "ДИЛЕР", dealer_cards, dealer_total,
-        reveal_dealer and is_natural(dealer))
-    row(TOP + ch + ROW_GAP + 30, "ИГРОК", list(player), p_total,
-        is_natural(player))
-
-    if stake or outcome:
-        y = TOP + ch + ROW_GAP + 30 + ch + 14
-        parts = []
-        if stake:
-            parts.append(f"СТАВКА {stake:,}")
-        if outcome:
-            parts.append(str(outcome).upper())
-        draw.text((width / 2, y), "  ·  ".join(parts), font=_F_SMALL,
-                  fill=MUTED, anchor="ma")
-
-    buf = io.BytesIO()
-    img.save(buf, format="PNG", optimize=True)
-    return buf.getvalue()

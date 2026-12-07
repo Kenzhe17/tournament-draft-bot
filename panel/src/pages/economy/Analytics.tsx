@@ -5,6 +5,9 @@ import {
   LoadingState, PageHeader, SectionCard, Select, StatCard,
 } from "../../components/ui";
 import { fmt } from "./shared";
+import MonetaryFlows from "./MonetaryFlows";
+import GameAnalytics from "./GameAnalytics";
+import ShopAnalytics from "./ShopAnalytics";
 
 const PERIODS = [
   { days: 1, label: "24ч" }, { days: 7, label: "7 дней" },
@@ -58,9 +61,13 @@ export default function Analytics() {
             <StatCard label="Банки" value={fmt(d.balances?.bank?.accounts)}
               hint={`${fmt(d.balances?.bank?.total)} монет`} />
             {d.baseline && (
-              <StatCard label="Базовая эмиссия"
+              <StatCard label="Начальная денежная масса"
                 value={fmt(d.baseline.supply)} hint="по эпохе cutover" />)}
           </div>
+
+          <MonetaryFlows report={d.monetary_flows} />
+          <GameAnalytics report={d.game_analytics} />
+          <ShopAnalytics report={d.shop_analytics} />
 
           <SectionCard title="Денежная масса (накопительно)"
             subtitle="Baseline supply + кумулятивные post-cutover дельты">
@@ -88,7 +95,7 @@ export default function Analytics() {
           </SectionCard>
 
           <SectionCard title="Изменение supply по дням"
-            subtitle="Нетто-изменение денежной массы (эмиссия − уничтожение, без внутренних перемещений)">
+            subtitle="Нетто всех фактических изменений по журналу, включая непогашенные стороны внутренних движений">
             {!series.length ? <EmptyState title="Нет данных за период" /> : (
               <>
                 <div className="cc-chart">

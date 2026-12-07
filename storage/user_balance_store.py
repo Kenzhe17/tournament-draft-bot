@@ -902,6 +902,7 @@ class UserBalanceStore:
 
                     result = {
                         'amount': amount,
+                        'credited': credited,
                         'fee': fee,
                         'total_deducted': total,
                         'from_balance': sender_new,

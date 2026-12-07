@@ -415,23 +415,6 @@ class RaritySelect(discord.ui.Select):
         # Цвет по редкости
         embed_color = discord.Color.from_rgb(69, 69, 69)
 
-        # Icon emoji map (value -> emoji name)
-        icon_map = {
-            "icon_letter": "icon_letter",
-            "icon_paw": "icon_paw",
-            "icon_bluestacks": "icon_bluestacks",
-            "icon_teacup": "icon_teacup",
-            "icon_ribbon": "icon_ribbon",
-            "icon_18plus": "icon_18plus",
-            "icon_heart": "icon_heart",
-            "icon_v_badge": "icon_v_badge",
-            "icon_cards": "icon_cards",
-            "icon_cat_ears": "icon_cat_ears",
-            "icon_wing": "icon_wing",
-            "icon_fuck_you": "icon_fuck_you",
-            "icon_zzz": "icon_zzz",
-        }
-
         # Маппинг rare эмодзи по редкости
         rare_map = {
             CosmeticRarity.BASIC: "rare_basic",
@@ -728,6 +711,20 @@ async def show_role_card(interaction: discord.Interaction, item) -> None:
     await interaction.response.edit_message( view=compose(embed, view))
 
 
+def _case_odds(case) -> tuple[float, float, float]:
+    """Агрегированные шансы кейса: (монеты, предмет, ничего) в %."""
+    rates = getattr(case, "drop_rates", None) or {}
+    coins = sum(v for k, v in rates.items() if k.startswith("coins_"))
+    items = sum(v for k, v in rates.items() if k.startswith("item_"))
+    nothing = rates.get("nothing")
+    if nothing is None:
+        nothing = max(0.0, 1.0 - coins - items)
+    total = coins + items + nothing
+    if total <= 0:
+        return 0.0, 0.0, 0.0
+    return coins / total * 100, items / total * 100, nothing / total * 100
+
+
 async def show_case_card(interaction: discord.Interaction, case) -> None:
     """Показать карточку кейса с новым шаблоном."""
     from storage.player_stats_store import player_stats_store
@@ -773,10 +770,12 @@ async def show_case_card(interaction: discord.Interaction, case) -> None:
         name_emoji = "emoji_special_case"
         sparkle = f" "
 
+    coins_pct, items_pct, nothing_pct = _case_odds(case)
+
     # Создать embed
     embed = discord.Embed(
         title=f"ПОКУПКА КЕЙСА | {replace_emojis(name_emoji)} {case.name}",
-        description=f"Вы действительно хотите открыть этот кейс?\n\n**Информация:**\n {replace_emojis(case_emoji)} Категория: Кейсы • {replace_emojis(rare_emoji)}{sparkle}\n Стоимость: {case.price} {get_emoji('money')}\n\n**Шансы выпадения:**\n Монеты: 50%\n Предмет: 20%\n Ничего: 30%\n\n**Ваш профиль:**\n Баланс: {balance:,} {get_emoji('money')}\n Ранг: {rank}\n Инвентарь: {inventory_count}/{max_inventory}\n\nПодтвердите покупку и открытие кнопкой ниже",
+        description=f"Вы действительно хотите открыть этот кейс?\n\n**Информация:**\n {replace_emojis(case_emoji)} Категория: Кейсы • {replace_emojis(rare_emoji)}{sparkle}\n Стоимость: {case.price} {get_emoji('money')}\n\n**Шансы выпадения:**\n Монеты: {coins_pct:.0f}%\n Предмет: {items_pct:.0f}%\n Ничего: {nothing_pct:.0f}%\n\n**Ваш профиль:**\n Баланс: {balance:,} {get_emoji('money')}\n Ранг: {rank}\n Инвентарь: {inventory_count}/{max_inventory}\n\nПодтвердите покупку и открытие кнопкой ниже",
         color=discord.Color.from_rgb(69, 69, 69)
     )
     embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -961,9 +960,10 @@ class BuyCaseButton(discord.ui.Button):
 
             # Определить иконку и текст результата
             pet_bonus_text = ""
+            coins_pct, items_pct, nothing_pct = _case_odds(case)
             if result["type"] == "coins":
                 result_text = f"{result['value']} {get_emoji('money')}"
-                chance_text = "50%"
+                chance_text = f"{coins_pct:.0f}%"
                 bottom_text = "Награда была зачислена на ваш баланс!"
 
                 # Добавить текст бонуса питомца
@@ -979,29 +979,20 @@ class BuyCaseButton(discord.ui.Button):
                     pet_bonus_text += f"\n\n🐾 **Мимик-собиратель:** Сработал «Секретный тайник»! Питомец нашел еще **+{extra}** монет."
 
             elif result["type"] == "item":
-                # Получить icon emoji для предмета
-                icon_map = {
-                    "icon_letter": "icon_letter",
-                    "icon_paw": "icon_paw",
-                    "icon_bluestacks": "icon_bluestacks",
-                    "icon_teacup": "icon_teacup",
-                    "icon_ribbon": "icon_ribbon",
-                    "icon_18plus": "icon_18plus",
-                    "icon_heart": "icon_heart",
-                    "icon_v_badge": "icon_v_badge",
-                    "icon_cards": "icon_cards",
-                    "icon_cat_ears": "icon_cat_ears",
-                    "icon_wing": "icon_wing",
-                    "icon_fuck_you": "icon_fuck_you",
-                    "icon_zzz": "icon_zzz",
-                }
-                icon_emoji = icon_map.get(result['value'], "")
-                result_text = f"{replace_emojis(icon_emoji)} **{result['value']}**"
-                chance_text = "20%"
+                # Эмодзи предмета — через item_id → ShopItem.value
+                # (badge_<key> для коллекционных значков I9.7).
+                icon_emoji = ""
+                item_id = result.get("item_id")
+                if item_id:
+                    it = shop_store.get_item(item_id)
+                    if it is not None and it.cosmetic_type.value == "icon":
+                        icon_emoji = get_emoji(it.value)
+                result_text = f"{icon_emoji} **{result['value']}**"
+                chance_text = f"{items_pct:.0f}%"
                 bottom_text = "Предмет успешно добавлен в ваш инвентарь!"
             else:
                 result_text = "Ничего"
-                chance_text = "30%"
+                chance_text = f"{nothing_pct:.0f}%"
                 bottom_text = "Повезёт в следующий раз!"
 
             embed = discord.Embed(

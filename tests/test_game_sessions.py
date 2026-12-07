@@ -653,6 +653,8 @@ class _Msg:
 class _Chan:
     def __init__(self):
         self.message = _Msg()
+        # R5.3: recovery проверяет guild карточки перед fetch/edit.
+        self.guild = types.SimpleNamespace(id=G)
 
     async def fetch_message(self, mid):
         return self.message

@@ -148,6 +148,38 @@ async def dashboard(
     }
 
 
+@router.get("/diagnostics")
+async def diagnostics(
+    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+) -> dict[str, Any]:
+    from services.runtime_diagnostics import panel_report
+    return await panel_report()
+
+
+@router.get("/backups/status")
+async def backups_status(
+    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+) -> dict[str, Any]:
+    from fastapi import HTTPException
+    if user.role != "owner":
+        raise HTTPException(403, "owner only")
+    from services.backup_status import read_status
+    import asyncio
+    return await asyncio.to_thread(read_status)
+
+
+@router.get("/server-statistics")
+async def server_statistics(
+    user: PanelUser = Depends(require_perm(rbac.PERM_PANEL_VIEW)),
+) -> dict[str, Any]:
+    from fastapi import HTTPException
+    from services.server_statistics import report
+    gid = user.guild_id
+    if not gid or gid <= 0 or (config.PANEL_GUILD_ID and gid != config.PANEL_GUILD_ID):
+        raise HTTPException(403, "guild scope violation")
+    return await report(gid)
+
+
 def _is_stale(last_seen, threshold_seconds: int = 120) -> bool:
     from datetime import datetime
     if last_seen is None:

@@ -535,11 +535,16 @@ async def initialize_minigames() -> None:
             },
         ]
 
+        # I8.7: активны только 4 утверждённые игры G3. Остальные
+        # сидятся как is_active=FALSE — исторические записи и
+        # ON CONFLICT DO NOTHING сохраняют существующие строки.
+        from services import game_rules as _gr
+
         for game in games:
             await conn.execute(
                 """
                 INSERT INTO minigames (id, command_name, name, description, category, difficulty, min_bet, max_bet, multiplier, is_pvp, is_pve, is_active)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, TRUE)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
                 -- Control Center: существующие строки НЕ перезаписываем —
                 -- каталог редактируется через панель (is_active,
                 -- ставки, множители). Сидим только отсутствующие id.
@@ -556,4 +561,5 @@ async def initialize_minigames() -> None:
                 game["multiplier"],
                 game["is_pvp"],
                 game["is_pve"],
+                game["id"] in _gr.RULES,
             )

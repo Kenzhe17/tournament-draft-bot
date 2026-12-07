@@ -331,6 +331,10 @@ async def test_bundle_partial_failure_compensation(env, monkeypatch):
             return False, "injected failure"
         return await real_grant(g, u, item, guild)
 
+    # R1.3: новые покупки наборов закрыты; компенсация grant-failure
+    # остаётся обязательной для in-flight операций — обходим только
+    # admission-гейт, механика purchase не меняется.
+    monkeypatch.setattr(svc, "retired_item", lambda item: False)
     monkeypatch.setattr(svc, "_grant_item", flaky)
 
     res = await svc.purchase(G, U, "b_bundle")
@@ -346,7 +350,7 @@ async def test_bundle_partial_failure_compensation(env, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_bundle_grants_only_missing(env):
+async def test_bundle_grants_only_missing(env, monkeypatch):
     """Набор выдаёт только недостающие компоненты."""
     c1 = ShopItem(
         id="m_c1", name="c1", description="", price=100,
@@ -365,6 +369,9 @@ async def test_bundle_grants_only_missing(env):
     await svc.purchase(G, U, "tag_pg")
     bal_before = await _balance(env["pool"])
 
+    # R1.3: admission-гейт наборов обойдён — проверяем расширение
+    # «только недостающие компоненты» для recovery-совместимости.
+    monkeypatch.setattr(svc, "retired_item", lambda item: False)
     res = await svc.purchase(G, U, "m_bundle")
     assert res.ok
     assert res.granted == ["m_c1"]  # tag_pg уже был — не перевыдан

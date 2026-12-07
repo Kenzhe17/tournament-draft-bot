@@ -6,6 +6,7 @@ import os
 
 import asyncpg
 from config import DATABASE_URL
+from storage.pool_lifecycle import pool_options, dispose_pool
 
 logger = logging.getLogger(__name__)
 
@@ -49,16 +50,8 @@ async def get_pool() -> asyncpg.Pool:
             # пользователем ОС — отказываем сразу, без сетевых
             # попыток. Вызывающий код ловит Exception как раньше.
             raise RuntimeError("DATABASE_URL is not configured")
-        pool = await asyncpg.create_pool(
-            DATABASE_URL,
-            min_size=_env_int("PG_POOL_MIN", 2),
-            max_size=_env_int("PG_POOL_MAX", 10),
-            command_timeout=_env_int("PG_COMMAND_TIMEOUT", 30),
-            max_inactive_connection_lifetime=_env_int(
-                "PG_POOL_MAX_INACTIVE", 300
-            ),
-            timeout=_env_int("PG_CONNECT_TIMEOUT", 10),
-        )
+        options = pool_options()
+        pool = await asyncpg.create_pool(DATABASE_URL, **options)
         try:
             # Startup migration: economy ledger schema + append-only
             # guards. Runs BEFORE the pool is published — callers can
@@ -68,15 +61,18 @@ async def get_pool() -> asyncpg.Pool:
             async with pool.acquire() as _c:
                 from storage import economy_ledger as _el
                 await _el.ensure_schema(_c)
-        except Exception:
-            await pool.close()
+        except BaseException:
+            # CancelledError is not an Exception on supported Python.
+            # Never publish a partially migrated pool.
+            try:
+                await dispose_pool(pool)
+            except BaseException:
+                logger.warning("PostgreSQL pool disposal after failed initialization")
             raise
         _pool = pool
         logger.info(
             "PostgreSQL pool: min=%s max=%s command_timeout=%ss",
-            _env_int("PG_POOL_MIN", 2),
-            _env_int("PG_POOL_MAX", 10),
-            _env_int("PG_COMMAND_TIMEOUT", 30),
+            options["min_size"], options["max_size"], options["command_timeout"],
         )
     return _pool
 
@@ -85,9 +81,9 @@ async def close_pool() -> None:
     """Close database connection pool."""
     global _pool
     async with _pool_init_lock:
-        if _pool:
-            await _pool.close()
-            _pool = None
+        if _pool is not None:
+            pool, _pool = _pool, None
+            await dispose_pool(pool)
 
 
 async def init_db() -> None:

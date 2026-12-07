@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>I8.7 — Games Experience 2.0 preview (G2.3/G3)</title>
+<style>
+  body { background:#14161a; color:#e8e2d5; font-family:Segoe UI,Arial,sans-serif; margin:0; padding:24px; }
+  h1 { font-size:20px; } h2 { font-size:16px; color:#cfc7b4; margin-top:32px; }
+  .grid { display:flex; flex-wrap:wrap; gap:20px; }
+  .card { background:#1d2026; border:1px solid #2c3038; border-radius:10px; padding:14px; max-width:680px; }
+  .card img { max-width:100%; border-radius:6px; display:block; margin:8px 0; }
+  .meta { font-size:12px; color:#9aa0ab; }
+  code { background:#0f1114; padding:1px 5px; border-radius:4px; }
+  table { border-collapse:collapse; font-size:13px; }
+  td,th { border:1px solid #2c3038; padding:4px 10px; text-align:left; }
+</style>
+</head>
+<body>
+<h1>I8.7 — Games Experience 2.0 (G2.3 style / G3 coefficients)</h1>
+<p class="meta">Реальные рендереры репозитория (<code>utils/g2_board.py</code>, <code>utils/blackjack_render.py</code>)
+и оригинальные ассеты монеты. PNG/GIF ниже — фактический вывод кода, не макет.</p>
+
+<h2>Состав игр (G3)</h2>
+<table>
+<tr><th>Игра</th><th>Gross-кэф</th><th>Ставка</th><th>RTP (теор.)</th><th>Версия правил</th></tr>
+<tr><td>Blackjack</td><td>×1.83</td><td>100–12 000</td><td>≈80% (basic strategy, симуляция 300k)</td><td>bj3 / g3.0</td></tr>
+<tr><td>Орёл или решка</td><td>×1.60</td><td>100–15 000</td><td>80%</td><td>g3.0</td></tr>
+<tr><td>High-Low</td><td>до ×3.80 (5 раундов)</td><td>100–3 500</td><td>79.956%</td><td>g3.0</td></tr>
+<tr><td>Угадай число</td><td>×2.58</td><td>100–6 000</td><td>79.98%</td><td>g3.0</td></tr>
+</table>
+<p class="meta">Общие условия: MIN_BET=100, MAX_NET_PROFIT=10 000 за сессию,
+выплаты floor до целых, версия правил фиксируется при создании сессии,
+старые сессии завершаются по исходным условиям. Бесплатный Blackjack сохранён.</p>
+
+<h2>High-Low — G2.3 board (только публичное состояние)</h2>
+<div class="grid">
+  <div class="card"><strong>Текущая карта</strong><img src="i8_7_games_preview_assets/high_low.png" alt="high_low"></div>
+  <div class="card"><strong>Подтверждённый результат</strong><img src="i8_7_games_preview_assets/high_low_revealed.png" alt="reveal"></div>
+</div>
+
+<h2>Угадай число — G2.3 board</h2>
+<div class="grid">
+  <div class="card"><strong>Подсказка (диапазон + попытки)</strong><img src="i8_7_games_preview_assets/guess_hint.png" alt="guess"></div>
+</div>
+
+<h2>Blackjack — G2.3 renderer</h2>
+<div class="grid">
+  <div class="card"><strong>Раздача (карта дилера скрыта)</strong><img src="i8_7_games_preview_assets/blackjack_mid.png" alt="bj mid"></div>
+  <div class="card"><strong>Терминал (подтверждённый исход)</strong><img src="i8_7_games_preview_assets/blackjack_end.png" alt="bj end"></div>
+</div>
+
+<h2>Монетка — оригинальные GIF/PNG ассеты</h2>
+<div class="grid">
+  <div class="card"><strong>heads.gif</strong><img src="i8_7_games_preview_assets/heads.gif" alt="heads"></div>
+  <div class="card"><strong>tails.gif</strong><img src="i8_7_games_preview_assets/tails.gif" alt="tails"></div>
+  <div class="card"><strong>heads_last.png</strong><img src="i8_7_games_preview_assets/heads_last.png" alt="heads png"></div>
+  <div class="card"><strong>tails_last.png</strong><img src="i8_7_games_preview_assets/tails_last.png" alt="tails png"></div>
+</div>
+<p class="meta">GIF показывается только после durable settlement подтверждённого
+результата; старые attachments явно очищаются. Текстовый fallback при
+ошибке/таймауте рендера. Скрытые карты и загаданные числа в графику
+не передаются.</p>
+</body>
+</html>

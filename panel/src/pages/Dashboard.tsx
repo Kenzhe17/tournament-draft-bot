@@ -5,6 +5,7 @@ import {
   SectionCard, StatCard,
 } from "../components/ui";
 import { t } from "../i18n/ru";
+import ServerStatistics from "../components/ServerStatistics";
 
 const COUNT_LABELS: Record<string, string> = {
   players: "Игроки (player_stats)",
@@ -58,6 +59,7 @@ export default function Dashboard() {
           value={dash.services?.length ?? t("common.unavailable")} />
       </div>
 
+      <ServerStatistics />
       <SectionCard title="Сервисы"
         subtitle="Heartbeat из admin_service_status">
         {!dash.services?.length ? <EmptyState title="Нет данных о сервисах"

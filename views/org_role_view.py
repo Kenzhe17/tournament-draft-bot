@@ -179,16 +179,9 @@ def _display_name(guild: discord.Guild | None, user_id: int) -> str:
 
 
 def has_access_role(member) -> bool:
-    """Есть ли у участника роль «Доступ» (ACCESS_ROLE_ID).
-
-    ACCESS_ROLE_ID=0 — проверка отключена (роль не настроена).
-    """
-    from config import ACCESS_ROLE_ID
-    if ACCESS_ROLE_ID <= 0:
-        return True
-    return ACCESS_ROLE_ID in {
-        r.id for r in getattr(member, "roles", []) or []
-    }
+    """Роль «Доступ»: точный ID, без обхода при пустой конфигурации."""
+    from services.social_access_style import has_access_role as strict_access
+    return strict_access(member)
 
 
 def _can_reset(user, guild: discord.Guild | None) -> bool:
@@ -268,8 +261,15 @@ async def _handle_role_button(
     _audit_action = None
 
     async with _PANEL_LOCK:
+        # Verify the authoritative role before any ORG slot mutation.
+        from services.social_access_style import verify_org_press
+        member, denied = await verify_org_press(guild, uid)
+        if denied is not None:
+            await interaction.response.send_message(
+                denied, ephemeral=True, allowed_mentions=_NO_MENTIONS,
+            )
+            return
         state = load_state()
-        member = await _fresh_member(guild, interaction.user)
         member_role_ids = {
             r.id for r in getattr(member, "roles", [])
         }

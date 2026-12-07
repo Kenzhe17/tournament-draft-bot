@@ -355,6 +355,11 @@ class TournamentCog(commands.Cog):
 
     tournament_group = app_commands.Group(name="tournament", description="Управление турнирами")
 
+    @tournament_group.command(name="hub", description="Навигация по турнирам")
+    async def hub(self, interaction: discord.Interaction) -> None:
+        from views.tournament_navigation import refresh
+        await refresh(interaction)
+
     @tournament_group.command(name="create", description="Создать новый турнир")
     @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами), balanced-sr (балансировка по SR) или random (случайно)")
     @is_org()
@@ -1033,31 +1038,8 @@ class TournamentCog(commands.Cog):
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:
-        """Показать баланс пользователя."""
-        # Defer ДО PG-чтений баланса — медленный pool не должен
-        # приводить к 10062 Unknown interaction.
-        await interaction.response.defer()
-        from storage.user_balance_store import user_balance_store
-        from storage.user_bank_store import user_bank_store
-        from config import get_emoji
-
-        cash = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        safe = await user_bank_store.get_bank_balance(interaction.guild_id, interaction.user.id)
-        total = cash + safe
-
-        embed = discord.Embed(
-            title=f"**БАЛАНС ПОЛЬЗОВАТЕЛЯ | /balance**",
-            description=f" **Пользователь:** {interaction.user.mention}\n\n **Наличные:** **`{cash:,}`** {get_emoji('money')}\n **В сейфе:** **`{safe:,}`** {get_emoji('money')}\n **Всего:** **`{total:,}`** {get_emoji('money')}\n\n *Используйте `/daily` для получения награды.*",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-        try:
-            await interaction.followup.send(
-                view=compose(embed), ephemeral=False,
-                allowed_mentions=discord.AllowedMentions.none())
-        except (discord.NotFound, discord.DiscordServerError):
-            pass
+        from views.bank_wallet_view import open_private
+        await open_private(interaction)
 
     @server_group.command(name="check2fa", description="Найти роли и каналы, из-за которых просит 2FA")
     @app_commands.checks.has_permissions(administrator=True)
@@ -1197,7 +1179,7 @@ class TournamentCog(commands.Cog):
 
         embed = discord.Embed(
             title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
+            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nМонетка и угадай число.\n**Казино и ставки**\nБлэкджек и High-Low.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -2486,6 +2468,11 @@ class TournamentCog(commands.Cog):
     async def pay(self, interaction: discord.Interaction, user: discord.User, amount: int) -> None:
         """Передать монеты с комиссией 10%."""
         from storage.user_balance_store import user_balance_store
+        from services.operation_guards import pay_key
+        # The JSON path has no durable business-op reservation.
+        if not interaction.guild_id or not user_balance_store._use_db:
+            return await interaction.response.send_message(
+                "Перевод сейчас недоступен.", ephemeral=True)
 
         if amount < 100:
             await interaction.response.send_message(replace_emojis("Минимальная сумма: 100 🪙"), ephemeral=True)
@@ -2547,7 +2534,8 @@ class TournamentCog(commands.Cog):
             result = await user_balance_store.transfer_balance(
                 interaction.guild_id, interaction.user.id,
                 interaction.guild_id, user.id,
-                amount, base_fee_percent
+                amount, base_fee_percent,
+                ledger={"operation_id": pay_key(interaction.id)}
             )
 
             fee_display = int(base_fee_percent * 100)
@@ -2557,7 +2545,10 @@ class TournamentCog(commands.Cog):
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
             embed.description = f"{interaction.user.mention}, Вы успешно **передали** {get_emoji('money')}\n\n**Комиссия:** {fee_display}%\n**Списалось:** {result['total_deducted']:,} {get_emoji('money')}{pet_bonus_text}"
-            embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {result['amount']:,} {get_emoji('money')}", inline=False)
+            credited = result.get("credited")
+            received = (f"{credited:,} {get_emoji('money')}" if credited is not None
+                        else "Нет данных о фактическом зачислении")
+            embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {received}", inline=False)
 
             try:
                 await interaction.response.send_message( view=compose(embed))
@@ -2573,123 +2564,34 @@ class TournamentCog(commands.Cog):
     @app_commands.describe(user="Игрок", item_id="ID предмета")
     async def gift(self, interaction: discord.Interaction, user: discord.User, item_id: str) -> None:
         """Передать предмет с комиссией 10% от стоимости."""
-        from storage.user_balance_store import user_balance_store
-        from storage.shop_store import inventory_store, shop_store
+        from services.gift_service import gift_item
 
-        if user.id == interaction.user.id:
-            await interaction.response.send_message(replace_emojis("• Нельзя подарить самому себе"), ephemeral=True)
-            return
-
-        # Check if sender has at least 1 game played
-        sender_stats = await player_stats_store.get(interaction.guild_id, interaction.user.id)
-        if not sender_stats or sender_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis("Вы должны сыграть хотя бы 1 игру в турнире для использования /gift"),
-                ephemeral=True
-            )
-            return
-
-        # Check if recipient has at least 1 game played
-        recipient_stats = await player_stats_store.get(interaction.guild_id, user.id)
-        if not recipient_stats or recipient_stats.games < 1:
-            await interaction.response.send_message(
-                replace_emojis(f"{user.mention} должен сыграть хотя бы 1 игру в турнире для получения подарка"),
-                ephemeral=True
-            )
-            return
-
-        # Get item info
-        item = shop_store.get_item(item_id)
-        if not item:
-            await interaction.response.send_message(replace_emojis("• Предмет не найден"), ephemeral=True)
-            return
-
-        # Discord-роли нельзя передавать как предметы: роль —
-        # отдельная сущность аккаунта, инвентарная запись без
-        # переноса роли привела бы к рассинхронизации.
-        if item.item_type == "role":
-            await interaction.response.send_message(
-                replace_emojis("• Роли нельзя передавать как предметы"),
-                ephemeral=True
-            )
-            return
-
-        # Check if sender has the item
-        sender_inventory = inventory_store.get_player_inventory(interaction.guild_id, interaction.user.id)
-        has_item = any(cosmetic.item_id == item_id for cosmetic in sender_inventory)
-
-        if not has_item:
-            await interaction.response.send_message(replace_emojis("• У вас нет этого предмета"), ephemeral=True)
-            return
-
-        # Calculate fee
-        base_fee_percent = 0.1  # 10% комиссия
-
-        # Применить бонус питомца (Торговый нюх)
-        pet_bonus_text = ""
-        try:
-            from storage.pet_store import pet_store
-            pet = await pet_store.get_user_pet(interaction.guild_id, interaction.user.id)
-
-            if pet and pet.fullness > 0:
-                # Списать энергию за использование способности
-                energy_consumed = await pet_store.consume_energy_for_ability(interaction.guild_id, interaction.user.id, "gift", interaction.client)
-
-                if energy_consumed:
-                    from storage.pet_store import pet_catalog
-                    pet_def = pet_catalog.get_pet(pet.pet_type.value)
-
-                    if pet_def:  # Способности открыты с 1 возраста
-                        ability = pet_def["abilities"][2]
-                        if ability["name"] == "Торговый нюх":
-                            bonus_value = ability.get("max_val", 0)
-
-                            fee_reduction = bonus_value / 100
-                            base_fee_percent = base_fee_percent * (1 - fee_reduction)
-                            logger.info(f"Applied gift fee reduction: {bonus_value}% from {pet.pet_name}")
-                            pet_bonus_text = f"\n\n🐾 **Мимик-собиратель ({pet.pet_name}):** Торговый сбор уменьшен на **-{bonus_value:.1f}%**!"
-        except Exception as e:
-            logger.error(f"Error getting pet bonus for gift: {e}")
-
-        fee = int(item.price * base_fee_percent)
-
-        # Check sender has enough balance for fee
-        sender_balance = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        if sender_balance < fee:
-            await interaction.response.send_message(
-                replace_emojis(f"• Недостаточно монет для комиссии. Нужно: {fee} {get_emoji('money')}, есть: {sender_balance} {get_emoji('money')}"),
-                ephemeral=True
-            )
-            return
-
-        # Deduct fee
-        await user_balance_store.subtract_balance(interaction.guild_id, interaction.user.id, fee)
-
-        # Transfer item
-        result = inventory_store.transfer_cosmetic(
-            interaction.guild_id, interaction.user.id,
-            interaction.guild_id, user.id,
-            item_id
+        res = await gift_item(
+            guild_id=interaction.guild_id,
+            sender=interaction.user,
+            recipient=user,
+            item_id=item_id,
+            client=interaction.client,
         )
+        if not res["ok"]:
+            msg = res["message"]
+            if res["reason"] == "no_fee_balance":
+                msg = replace_emojis(
+                    f"• Недостаточно монет для комиссии. "
+                    f"Нужно: {res['fee']} {get_emoji('money')}, "
+                    f"есть: {res['balance']} {get_emoji('money')}"
+                )
+            await interaction.response.send_message(
+                replace_emojis(f"• {msg}"), ephemeral=True)
+            return
+
+        item = res["item"]
+        fee = res["fee"]
+        pet_bonus_text = res["pet_bonus_text"]
+        base_fee_percent = res["fee_percent"]
+        result = res["result"]
 
         if result['success']:
-            # Icon map для значков
-            icon_map = {
-                "icon_letter": "icon_letter",
-                "icon_paw": "icon_paw",
-                "icon_bluestacks": "icon_bluestacks",
-                "icon_teacup": "icon_teacup",
-                "icon_ribbon": "icon_ribbon",
-                "icon_18plus": "icon_18plus",
-                "icon_heart": "icon_heart",
-                "icon_v_badge": "icon_v_badge",
-                "icon_cards": "icon_cards",
-                "icon_cat_ears": "icon_cat_ears",
-                "icon_wing": "icon_wing",
-                "icon_fuck_you": "icon_fuck_you",
-                "icon_zzz": "icon_zzz",
-            }
-
             # Rare emoji map
             rare_map = {
                 "basic": "rare_basic",
@@ -2702,7 +2604,7 @@ class TournamentCog(commands.Cog):
 
             # Определить отображение предмета
             if item.cosmetic_type.value == "icon":
-                icon_emoji = icon_map.get(item.value, "")
+                icon_emoji = get_emoji(item.value) if item.value else ""
                 item_display = f"{replace_emojis(icon_emoji)} **{item.name}**"
             else:  # tag
                 item_display = f"**{item.value}**"
@@ -2715,22 +2617,16 @@ class TournamentCog(commands.Cog):
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
             await interaction.response.send_message( view=compose(embed), ephemeral=False)
-        elif result['compensated']:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
+        elif res.get("transfer_compensated"):
             embed = discord.Embed(
                 title="Передача не удалась",
-                description=f"{interaction.user.mention}, у получателя уже есть этот предмет. Комиссия возвращена.",
+                description=f"{interaction.user.mention}, {res['message']}",
                 color=discord.Color.from_rgb(69, 69, 69)
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
 
             await interaction.response.send_message( view=compose(embed), ephemeral=False)
         else:
-            # Return fee since transfer failed
-            await user_balance_store.add_balance(interaction.guild_id, interaction.user.id, fee)
-
             await interaction.response.send_message(
                 replace_emojis(f"• Не удалось передать предмет: {result['item_name']}"),
                 ephemeral=True
@@ -3471,13 +3367,10 @@ def _help_category_embed(value: str) -> discord.Embed | None:
                 f" **Игры с дилером и игры на монеты**\n\n"
                 f" **Доступные команды:**\n"
                 f"{dot}  `/games list` — Меню всех игр\n"
-                f"{dot}  `/games coin_flip` — Монетка `(1.6x)`\n"
-                f"{dot}  `/games dice_roll` — Кубик 1-6 `(4.8x)`\n"
-                f"{dot}  `/games guess_number` — Число 1-100 `(2.5x)`\n"
-                f"{dot}  `/games high_low` — Выше или ниже `(до 3.7x)`\n"
-                f"{dot}  `/games blackjack` — Блэкджек 2.0 `(ставки 2× или бесплатно)`\n"
-                f"{dot}  `/games roulette` — Рулетка `(1.6x-30x)`\n"
-                f"{dot}  `/games mathquiz` — Математическая дуэль\n"
+                f"{dot}  `/games coin_flip` — Монетка `(1.60x)`\n"
+                f"{dot}  `/games guess_number` — Число 1-100 `(2.58x)`\n"
+                f"{dot}  `/games high_low` — Выше или ниже `(до 3.80x)`\n"
+                f"{dot}  `/games blackjack` — Блэкджек `(ставки 1.83× или бесплатно)`\n"
                 f"{dot}  `/games stats` — Статистика казино `(админ)`\n\n"
                 + footer
             ),

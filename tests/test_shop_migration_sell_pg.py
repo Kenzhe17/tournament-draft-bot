@@ -170,7 +170,7 @@ async def test_empty_pg_imports_json_user_items(env):
     # Скрытый JSON-товар остаётся скрытым.
     assert by_id["hidden_user_item"]["is_active"] is False
     # Дефолты досеяны после импорта.
-    assert "icon_heart" in by_id
+    assert "badge_sun" in by_id
     # Пользовательские товары не затёрты дефолтами.
     assert shop.get_item("custom_user_item").price == 777
 
@@ -216,7 +216,7 @@ async def test_json_diff_imports_missing_keeps_panel_edits(env):
     # Ручная правка НЕ перезаписана JSON.
     assert by_id["panel_item"]["price"] == 999
     # Дефолты досеиваются.
-    assert "icon_heart" in by_id
+    assert "badge_sun" in by_id
 
 
 @pytest.mark.asyncio

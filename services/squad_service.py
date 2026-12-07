@@ -186,16 +186,16 @@ def cancel_transfer_request(guild_id: int, team_id: str) -> None:
 def hub_channel_id(guild_id: int | None) -> int:
     """Настроенный канал Squad Hub (Control Center / settings)."""
     try:
-        from services.discord_cfg import channel_id as _cid
-        return int(_cid(guild_id, "discord.squad_hub_channel_id", 0) or 0)
+        from services.channel_routing import configured_id
+        return configured_id(guild_id, "squad")
     except Exception:
         return 0
 
 
 def recruitment_channel_id(guild_id: int | None) -> int:
     try:
-        from services.discord_cfg import channel_id as _cid
-        return int(_cid(guild_id, "discord.recruitment_channel_id", 0) or 0)
+        from services.channel_routing import configured_id
+        return configured_id(guild_id, "recruitment")
     except Exception:
         return 0
 
@@ -372,7 +372,7 @@ async def _edit_bound_card(guild: discord.Guild,
         return None
     try:
         msg = await ch.fetch_message(team.recruitment_message_id)
-    except (discord.NotFound, discord.Forbidden):
+    except discord.NotFound:
         return None
     view = await _card_view(guild, team)
     await msg.edit(view=view, allowed_mentions=_NO_MENTIONS)
@@ -441,11 +441,15 @@ async def publish_recruitment_card(bot: discord.Client,
     ``create_if_missing=False`` — только обновить уже привязанную
     карточку (синхронизация состава).
     """
-    fresh = await team_store.refresh_from_db(team.team_id) or team
+    fresh = await team_store.refresh_from_db(team.team_id)
+    if fresh is None or fresh.guild_id != guild.id:
+        return None
     has_card = bool(fresh.recruitment_channel_id
                     and fresh.recruitment_message_id)
-    if not has_card and not create_if_missing:
-        return None
+    if not create_if_missing:
+        if not has_card:
+            return None
+        return await _edit_bound_card(guild, fresh)
 
     # Целевой канал: настроенный канал рекрутинга имеет ПРИОРИТЕТ
     # над каналом вызова — даже если карточка уже привязана в
@@ -528,8 +532,8 @@ async def sync_recruit_card(bot: discord.Client,
     на месте, без переноса и удаления."""
     try:
         team = await team_store.refresh_from_db(team_id)
-        if team is not None and (team.recruitment_channel_id
-                                 or team.recruitment_message_id):
+        if (team is not None and team.guild_id == guild.id
+                and team.recruitment_channel_id and team.recruitment_message_id):
             await _edit_bound_card(guild, team)
     except Exception as exc:
         logger.info("recruit card sync failed: %s", exc)
@@ -540,7 +544,7 @@ async def close_recruitment_card(bot: discord.Client,
                                  team: Team) -> None:
     """Обновить карточку после заполнения/закрытия набора."""
     try:
-        await publish_recruitment_card(bot, guild, team)
+        await publish_recruitment_card(bot, guild, team, create_if_missing=False)
     except Exception as exc:
         logger.info("recruit card refresh failed: %s", exc)
 

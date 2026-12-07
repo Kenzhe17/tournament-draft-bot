@@ -4,6 +4,7 @@ import os
 import discord
 from utils.design import compose
 from datetime import datetime
+from utils.log_hygiene import diagnostic_text
 
 LOG_CHANNEL_ID = int(os.getenv("LOG_CHANNEL_ID", "0"))
 
@@ -20,7 +21,7 @@ async def send_log(bot: discord.Client, title: str, description: str, color: int
 
         embed = discord.Embed(
             title=f" {title}",
-            description=description,
+            description=diagnostic_text(description),
             color=color,
             timestamp=datetime.now()
         )
@@ -28,9 +29,10 @@ async def send_log(bot: discord.Client, title: str, description: str, color: int
         if guild:
             embed.set_footer(text=f"Сервер: {guild.name} (ID: {guild.id})")
 
-        await channel.send( view=compose(embed))
-    except Exception as e:
-        print(f"Failed to send log: {e}")
+        await channel.send(view=compose(embed), allowed_mentions=discord.AllowedMentions.none())
+    except Exception:
+        # Avoid echoing HTTP bodies/URLs or credentials into stdout.
+        print("Failed to send Discord log")
 
 
 async def log_guild_join(bot: discord.Client, guild: discord.Guild) -> None:
@@ -39,7 +41,7 @@ async def log_guild_join(bot: discord.Client, guild: discord.Guild) -> None:
     member_count = guild.member_count
 
     description = (
-        f" **Владелец:** {owner.mention}\n"
+        f" **Владелец:** {owner.mention if owner else guild.owner_id}\n"
         f" **Сервер:** {guild.name}\n"
         f" **Участников:** {member_count}\n"
         f" **Создан:** {guild.created_at.strftime('%d.%m.%Y')}\n"

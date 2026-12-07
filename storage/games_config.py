@@ -1,4 +1,10 @@
-"""Централизованный конфиг для мини-игр."""
+"""Централизованный конфиг для мини-игр (I8.7/G3).
+
+Окончательный состав платных мини-игр: Blackjack, Монетка,
+High-Low, Угадай число. Коэффициенты/лимиты — из services.game_rules
+(G3, read-only). Выведенные игры (dice_roll, roulette, math_quiz)
+сохраняются в БД как is_active=false — история не удаляется.
+"""
 
 from dataclasses import dataclass
 from typing import List, Optional
@@ -11,7 +17,7 @@ class GameConfig:
     name: str  # Название
     emoji: str  # Эмодзи
     command: str  # Команда для запуска (например, "coin_flip")
-    status: str  # "dev" (в разработке) или "ready" (доступна) - Note: "available" is also accepted for backward compatibility
+    status: str  # "dev" (в разработке) или "ready" (доступна)
     short_description: str  # Краткое описание для списка
     description: str  # Подробное описание
     how_to_play: str  # Инструкция "Как играть"
@@ -19,7 +25,7 @@ class GameConfig:
     max_bet: int  # Максимальная ставка
     category: str  # Категория
     difficulty: str  # Сложность (easy, medium, hard)
-    multiplier: float  # Множитель выигрыша
+    multiplier: float  # Множитель выигрыша (gross)
     is_pvp: bool  # PvP игра
     is_pve: bool  # PvE игра
 
@@ -29,24 +35,18 @@ CATEGORIES = {
     "luck": {
         "emoji": "🎲",
         "name": "Игры на удачу",
-        "description": "Быстрые игры на риск: подбрасывайте монеты, бросайте кубики и угадывайте числа.",
+        "description": "Быстрые игры на риск: монетка и угадай число.",
         "color": 0x00008B  # dark_blue
-    },
-    "quiz": {
-        "emoji": "🧠",
-        "name": "Викторины и головоломки",
-        "description": "Проверьте эрудицию и скорость мысли: решайте математические примеры.",
-        "color": 0x4B0082  # dark_purple
     },
     "casino": {
         "emoji": "🎰",
         "name": "Казино и ставки",
-        "description": "Блэкджек без ставок, рулетка и High-Low.",
+        "description": "Блэкджек и High-Low.",
         "color": 0x006400  # dark_green
     },
 }
 
-# Игры на удачу (3 игры)
+# Активные игры G3 (4): лимиты/коэффициенты — services.game_rules.
 LUCK_GAMES = [
     GameConfig(
         id="guess_number",
@@ -54,14 +54,14 @@ LUCK_GAMES = [
         emoji="🔢",
         command="guess_number",
         status="ready",
-        short_description="Угадайте число от 1 до 100 за 7 попыток (1.25x).",
-        description="Угадайте число от 1 до 100 за 7 попыток с подсказками бота.",
-        how_to_play="Бот подсказывает «больше» или «меньше». При победе выигрыш 1.25x от ставки.",
-        min_bet=10,
-        max_bet=10000,
+        short_description="Угадайте число от 1 до 100 за 5 попыток (2.58x).",
+        description="Угадайте число от 1 до 100 за 5 попыток с подсказками бота.",
+        how_to_play="Бот подсказывает «больше» или «меньше». При победе gross-выплата 2.58x от ставки.",
+        min_bet=100,
+        max_bet=6000,
         category="luck",
         difficulty="medium",
-        multiplier=5.0,
+        multiplier=2.58,
         is_pvp=False,
         is_pve=True
     ),
@@ -71,58 +71,19 @@ LUCK_GAMES = [
         emoji="🪙",
         command="coin_flip",
         status="ready",
-        short_description="Подбросьте монету и угадайте сторону (2x).",
-        description="Подбросьте монету, выберите Орла или Решку и удвойте ставку.",
-        how_to_play="Классическая игра 50/50. Выигрыш выплачивается 1:1 (2x от ставки).",
-        min_bet=10,
-        max_bet=10000,
+        short_description="Подбросьте монету и угадайте сторону (1.60x).",
+        description="Подбросьте монету, выберите Орла или Решку.",
+        how_to_play="Классическая игра 50/50. При угадывании gross-выплата 1.60x от ставки.",
+        min_bet=100,
+        max_bet=15000,
         category="luck",
         difficulty="easy",
-        multiplier=2.0,
-        is_pvp=True,
-        is_pve=True
-    ),
-    GameConfig(
-        id="dice_roll",
-        name="Кубик",
-        emoji="🎲",
-        command="dice_roll",
-        status="ready",
-        short_description="Выберите число от 1 до 6 (6x множитель).",
-        description="Выберите число от 1 до 6. Если выпадет ваше число, вы выиграете 6x ставку.",
-        how_to_play="Классическая игра 1/6. Выберите число и бросьте кубик. При совпадении выигрыш 6x от ставки.",
-        min_bet=10,
-        max_bet=10000,
-        category="luck",
-        difficulty="easy",
-        multiplier=6.0,
+        multiplier=1.6,
         is_pvp=False,
         is_pve=True
     ),
 ]
 
-# Викторины и головоломки (1 игра)
-QUIZ_GAMES = [
-    GameConfig(
-        id="math_quiz",
-        name="Математическая викторина",
-        emoji="🧮",
-        command="mathquiz",
-        status="ready",
-        short_description="Кто быстрее решит 10 математических примеров.",
-        description="Кто быстрее решит 10 математических примеров.",
-        how_to_play="Решайте примеры на скорость. Игрок с наибольшим количеством правильных ответов забирает банк.",
-        min_bet=20,
-        max_bet=1000,
-        category="quiz",
-        difficulty="medium",
-        multiplier=2.0,
-        is_pvp=True,
-        is_pve=True
-    ),
-]
-
-# Казино и ставки
 CASINO_GAMES = [
     GameConfig(
         id="blackjack",
@@ -130,33 +91,16 @@ CASINO_GAMES = [
         emoji="♠️",
         command="blackjack",
         status="ready",
-        short_description="Блэкджек против дилера: ставки 10–10 000, выплата 2×.",
-        description="Классический блэкджек 2.0 против дилера на виртуальные монеты.",
-        how_to_play="52 карты, одна колода. Дилер берёт до hard 17 и на soft 17. Победа или блэкджек — 2× ставки, равные очки — победа дилера, блэкджек у обоих — возврат. Без split/double. Тайм-аут 90 сек — авто-Stand. Ставки можно отключить — остаётся бесплатная игра.",
-        min_bet=10,
-        max_bet=10000,
+        short_description="Блэкджек против дилера: ставки 100–12 000, выплата 1.83×.",
+        description="Классический блэкджек против дилера на виртуальные монеты (G3).",
+        how_to_play="52 карты, одна колода. Дилер берёт до hard 17 и на soft 17. Победа — 1.83× ставки, равные очки — победа дилера, блэкджек у обоих — возврат. Без split/double. Тайм-аут 90 сек — авто-Stand. Бесплатный режим сохраняется.",
+        min_bet=100,
+        max_bet=12000,
         category="casino",
         difficulty="easy",
-        multiplier=2.0,
+        multiplier=1.83,
         is_pvp=False,
         is_pve=True,
-    ),
-    GameConfig(
-        id="roulette",
-        name="Рулетка",
-        emoji="🎰",
-        command="roulette",
-        status="ready",
-        short_description="Классическая рулетка с выигрышами от 2x до 35x.",
-        description="Классическая рулетка с выигрышами от 2x до 35x.",
-        how_to_play="Ставьте на цвет (красный/чёрный = 2x), чёт/нечёт (= 2x) или точное число (= 35x).",
-        min_bet=50,
-        max_bet=5000,
-        category="casino",
-        difficulty="medium",
-        multiplier=35.0,
-        is_pvp=False,
-        is_pve=True
     ),
     GameConfig(
         id="high_low",
@@ -164,21 +108,25 @@ CASINO_GAMES = [
         emoji="⬆️⬇️",
         command="high_low",
         status="ready",
-        short_description="Угадайте, будет ли следующее число выше или ниже (до 7.6x).",
-        description="Угадайте, будет ли следующее число выше или ниже текущего. Каждая правильная догадка увеличивает множитель на 1.5x.",
-        how_to_play="Угадайте выше или ниже. 5 раундов. Правильная догадка = множитель увеличивается. Все 5 правильных = 7.6x от ставки.",
-        min_bet=10,
-        max_bet=10000,
+        short_description="Угадайте выше/ниже 5 раз — до 3.80x (G3).",
+        description="Угадайте, будет ли следующее число выше или ниже текущего. Лесенка G3: 1.30 / 1.70 / 2.20 / 2.90 / 3.80.",
+        how_to_play="5 раундов, равное число — верный ответ. Выплата только после 5 побед — gross 3.80x от ставки, без досрочного вывода.",
+        min_bet=100,
+        max_bet=3500,
         category="casino",
         difficulty="medium",
-        multiplier=7.6,
+        multiplier=3.8,
         is_pvp=False,
         is_pve=True
     ),
 ]
 
-# Все игры
-ALL_GAMES = LUCK_GAMES + QUIZ_GAMES + CASINO_GAMES
+# Выведенные из эксплуатации игры (I8.7): команды удалены,
+# строки в minigames деактивируются sync'ом — история хранится.
+RETIRED_GAME_IDS = ("dice_roll", "roulette", "math_quiz")
+
+# Все активные игры
+ALL_GAMES = LUCK_GAMES + CASINO_GAMES
 
 
 def get_game_by_id(game_id: str) -> Optional[GameConfig]:
@@ -209,17 +157,18 @@ def get_all_games() -> List[GameConfig]:
 
 async def sync_games_to_db(guild_id: int) -> int:
     """Синхронизировать игры из конфига в базу данных.
-    
+
     Args:
         guild_id: ID сервера (для логов)
-    
+
     Returns:
         Количество синхронизированных игр
     """
     from storage.db import get_pool
-    
+    from services import game_rules
+
     synced_count = 0
-    
+
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
@@ -229,7 +178,7 @@ async def sync_games_to_db(guild_id: int) -> int:
                     "SELECT id FROM minigames WHERE id = $1",
                     game.id
                 )
-                
+
                 if existing:
                     # Control Center: существующие строки НЕ
                     # перезаписываем — каталог редактируется через
@@ -249,9 +198,21 @@ async def sync_games_to_db(guild_id: int) -> int:
                         game.multiplier, game.is_pvp, game.is_pve,
                         game.status in ("ready", "available"), game.command
                     )
-                
+
                 synced_count += 1
+
+            # I8.7: выведенные игры деактивируются (не удаляются —
+            # история сессий/транзакций сохраняется). Обратимо:
+            # is_active можно вернуть через Control Center при
+            # необходимости, но команды уже не существуют.
+            await conn.execute(
+                """
+                UPDATE minigames SET is_active = FALSE
+                WHERE NOT (id = ANY($1::text[])) AND is_active = TRUE
+                """,
+                list(game_rules.RULES.keys()),
+            )
     except Exception as e:
         print(f"Error syncing games to database: {e}")
-    
+
     return synced_count

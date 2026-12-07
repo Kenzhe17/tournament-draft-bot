@@ -225,6 +225,8 @@ async def _gather(*aws):
 
 @pytest.mark.asyncio
 async def test_bundle_purchase(env):
+    """R1.3: наборы выведены — новые покупки заблокированы,
+    компоненты не выдаются, баланс и каталог не трогаем."""
     env["shop"].add_item(ShopItem(
         id="b1", name="b1", description="", price=100,
         cosmetic_type=CosmeticType.TAG, rarity=CosmeticRarity.BASIC,
@@ -237,10 +239,12 @@ async def test_bundle_purchase(env):
     ))
     env["bal"].balances[(1, 7)] = 1000
     res = await svc.purchase(1, 7, "b1")
-    assert res.ok
+    assert not res.ok
     owned = {c.item_id for c in env["inv"].get_player_inventory(1, 7)}
-    assert {"tag_test", "icon_x"} <= owned
-    # повторная покупка набора — отказ (все компоненты есть)
+    assert not ({"tag_test", "icon_x"} & owned)
+    assert env["bal"].balances[(1, 7)] == 1000
+    # Каталог и исторические данные сохранены.
+    assert env["shop"].get_item("b1") is not None
     res2 = await svc.purchase(1, 7, "b1")
     assert not res2.ok
 

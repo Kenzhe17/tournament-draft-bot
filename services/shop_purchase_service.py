@@ -250,11 +250,20 @@ async def _revoke_grant(
     inventory_store.remove_cosmetic(guild_id, user_id, item_id)
 
 
+def retired_item(item: ShopItem) -> bool:
+    """R1: block new purchases, not existing ownership or recovery."""
+    return (item.category in {"frames", "bundles", "pets", "wardrobe", "eggs"}
+            or getattr(item.cosmetic_type, "value", item.cosmetic_type) == "frame"
+            or item.item_type in {"pet", "egg", "wardrobe", "pet_safe", "bundle"}
+            or bool(item.bundle))
+
+
 async def purchase(
     guild_id: int,
     user_id: int,
     item_id: str,
     guild: discord.Guild | None = None,
+    *, expected_quote: str | None = None,
 ) -> PurchaseResult:
     """Купить товар (или набор) через durable-операцию.
 
@@ -266,6 +275,9 @@ async def purchase(
         item = shop_store.get_item(item_id)
         if item is None:
             return PurchaseResult(False, "Товар не найден.")
+        # R1: new purchases only; recovery remains intact.
+        if retired_item(item):
+            return PurchaseResult(False, "Товар больше не продаётся.", item=item)
         if item.item_type == "service":
             return PurchaseResult(
                 False, "Услуга покупается через свой сценарий.", item=item
@@ -278,6 +290,14 @@ async def purchase(
                 f"Требуется уровень {item.required_level}.",
                 item=item,
             )
+
+        if expected_quote is not None:
+            from services.operation_guards import quote_matches
+            current = shop_store.get_item(item_id)
+            if (current is None or not item_available_now(current)
+                    or not quote_matches(expected_quote, current, rep_price_for_item(current))):
+                return PurchaseResult(False, "Товар изменился. Откройте карточку заново.")
+            item = current
 
         # Разворачиваем набор на недостающие компоненты
         components: list[ShopItem] = []
@@ -304,6 +324,9 @@ async def purchase(
                 )
             components = [item]
 
+        from copy import deepcopy
+        item = deepcopy(item)
+        components = [deepcopy(c) for c in components]
         price = item.price
         rep_price = rep_price_for_item(item)
         op_id = purchase_ops_store.new_op_id()
@@ -585,41 +608,7 @@ async def purchase_pet(
     guild_id: int, user_id: int, pet_type: str, price: int
 ) -> tuple[bool, str, object | None]:
     """Купить питомца через durable-операцию."""
-    from storage.pet_store import pet_store
-
-    async with await _user_lock(guild_id, user_id):
-        if not await pet_store.has_pet_slot(user_id):
-            return False, "У вас уже есть питомец.", None
-        rep_price = rep_price_for_amount(price)
-        op_id, charge = await _begin_op(
-            "pet", guild_id, user_id, pet_type, price,
-            payload={"pet_type": pet_type}, rep_amount=rep_price,
-        )
-        if charge != "charged":
-            return await _fail_charge(
-                charge, price, rep_price, guild_id, user_id
-            )
-        try:
-            pet_def = pet_store._catalog.get_pet(pet_type)
-            if pet_def is None:
-                raise ValueError("unknown pet")
-            pet = await pet_store.create_pet(
-                owner_1_id=user_id,
-                owner_2_id=None,
-                pet_type=pet_type,
-                pet_name=pet_type.replace("_", " ").title(),
-            )
-        except Exception as exc:
-            res = await _refund_op(op_id, guild_id, user_id, price)
-            return False, _refund_message(
-                res, f"Не удалось создать питомца ({exc})."
-            ), None
-        await purchase_ops_store.set_status(op_id, "done")
-        shop_ops_store.record(
-            guild_id=guild_id, user_id=user_id, kind="pet",
-            item_id=pet_type, price=price, status="done",
-        )
-        return True, "Питомец приобретён.", pet
+    return False, "Питомцы больше не продаются.", None
 
 
 class RewardPersistUncertain(Exception):
@@ -729,51 +718,7 @@ async def open_egg_safe(
     guild_id: int, user_id: int, price: int
 ) -> tuple[bool, str, object | None]:
     """Открыть яйцо загадки через durable-операцию."""
-    from storage.pet_store import pet_store
-
-    async with await _user_lock(guild_id, user_id):
-        if not await pet_store.has_pet_slot(user_id):
-            return False, "У вас уже есть питомец — яйцо не нужно.", None
-        rep_price = rep_price_for_amount(price)
-        op_id, charge = await _begin_op(
-            "egg", guild_id, user_id, "mystery_egg", price,
-            rep_amount=rep_price,
-        )
-        if charge != "charged":
-            return await _fail_charge(
-                charge, price, rep_price, guild_id, user_id
-            )
-        try:
-            drop = await pet_store.open_mystery_egg()
-            pet_def = (
-                drop.get("pet") if isinstance(drop, dict) else None
-            )
-            pet_type = pet_def.get("id") if isinstance(pet_def, dict) else None
-            if pet_type:
-                pet = await pet_store.create_pet(
-                    owner_1_id=user_id,
-                    owner_2_id=None,
-                    pet_type=pet_type,
-                    pet_name=pet_type.replace("_", " ").title(),
-                )
-            else:
-                pet = None
-        except Exception as exc:
-            res = await _refund_op(op_id, guild_id, user_id, price)
-            return False, _refund_message(
-                res, f"Ошибка открытия ({exc})."
-            ), None
-        await purchase_ops_store.set_status(
-            op_id, "done", payload={"egg_result": "won" if pet else "nothing"}
-        )
-        shop_ops_store.record(
-            guild_id=guild_id, user_id=user_id, kind="egg",
-            item_id="mystery_egg", price=price, status="done",
-            detail="won" if pet else "nothing",
-        )
-        if pet is None:
-            return True, "Пусто — в следующий раз повезёт больше.", None
-        return True, "Яйцо выдало питомца!", pet
+    return False, "Яйца больше не продаются.", None
 
 
 # ------------------------------------------------------------- recovery

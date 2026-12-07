@@ -72,6 +72,10 @@ ACCESS_MAX_HOLDERS = 10
 ACCESS_ROTATION_HOUR = 21          # Asia/Almaty
 ACCESS_NEW_HOLDER_PROTECT_HOURS = 72
 
+# Эксклюзивная роль бустеров (панель ролей D8). Роль не создаётся
+# ботом — только отображается в отключённом select до настройки выдачи.
+BOOSTER_ROLE_ID = int(os.getenv("BOOSTER_ROLE_ID", "1207709399016013887"))
+
 
 def _parse_channel_role_map(raw: str) -> dict[int, int]:
     """'cid:rid,cid:rid,...' → {channel_id: role_id}."""
@@ -191,7 +195,7 @@ RANKED_READY_TIMEOUT_SECONDS = int(os.getenv("RANKED_READY_TIMEOUT_SECONDS", "90
 # Reputation System 2.0
 REP_MANUAL_AMOUNT = int(os.getenv("REP_MANUAL_AMOUNT", "1"))
 REP_MANUAL_COOLDOWN_HOURS = int(os.getenv("REP_MANUAL_COOLDOWN_HOURS", "24"))
-REP_INVITE_AMOUNT = int(os.getenv("REP_INVITE_AMOUNT", "5"))
+REP_INVITE_AMOUNT = int(os.getenv("REP_INVITE_AMOUNT", "3"))
 REP_INVITE_VERIFICATION_HOURS = int(os.getenv("REP_INVITE_VERIFICATION_HOURS", "72"))
 REP_BOOST_AMOUNT = int(os.getenv("REP_BOOST_AMOUNT", "10"))
 REP_BOOST_VERIFICATION_DAYS = int(os.getenv("REP_BOOST_VERIFICATION_DAYS", "7"))
@@ -681,6 +685,125 @@ STANDARD_EMOJIS = {
     "a_dot_smaller": "⋮",
 }
 
+# ------------------------------------------------------------------
+# I8.8 — утверждённые core-эмодзи (15 шт., assets/emoji/*.png).
+# Env EMOJI_ASSET_<NAME> = Discord emoji ID (заполнает владелец после
+# загрузки PNG на сервер). Никаких выдуманных ID: без env — Unicode
+# fallback из ASSET_EMOJI_FALLBACKS. Существующие ключи реестра
+# (RANK/GAME/ICON) и rank-эмблемы не затрагиваются; GIF монеты
+# (assets/coin_flip) — отдельный ассет, не заменяется.
+ASSET_EMOJIS = {
+    "birthday":  os.getenv("EMOJI_ASSET_BIRTHDAY", ""),
+    "boost":     os.getenv("EMOJI_ASSET_BOOST", ""),
+    "cancel":    os.getenv("EMOJI_ASSET_CANCEL", ""),
+    "chat":      os.getenv("EMOJI_ASSET_CHAT", ""),
+    "coin":      os.getenv("EMOJI_ASSET_COIN", ""),
+    "confirm":   os.getenv("EMOJI_ASSET_CONFIRM", ""),
+    "flower":    os.getenv("EMOJI_ASSET_FLOWER", ""),
+    "guild_tag": os.getenv("EMOJI_ASSET_GUILD_TAG", ""),
+    "heart":     os.getenv("EMOJI_ASSET_HEART", ""),
+    "invite":    os.getenv("EMOJI_ASSET_INVITE", ""),
+    "moon":      os.getenv("EMOJI_ASSET_MOON", ""),
+    "rep":       os.getenv("EMOJI_ASSET_REP", ""),
+    "ring":      os.getenv("EMOJI_ASSET_RING", ""),
+    "sparkle":   os.getenv("EMOJI_ASSET_SPARKLE", ""),
+    "voice":     os.getenv("EMOJI_ASSET_VOICE", ""),
+}
+
+ASSET_EMOJI_FALLBACKS = {
+    "birthday": "🎂", "boost": "🚀", "cancel": "🚫", "chat": "💬",
+    "coin": "🪙", "confirm": "✔️", "flower": "🌸", "guild_tag": "🏷️",
+    "heart": "❤️", "invite": "✉️", "moon": "🌙", "rep": "⭐",
+    "ring": "💍", "sparkle": "✨", "voice": "🔊",
+}
+
+# Карта предполагаемого использования (docs/I8_8_ASSETS.md).
+ASSET_EMOJI_USAGE = {
+    "birthday": "поздравления/дни рождения",
+    "boost": "статус буста, бустерские поверхности",
+    "cancel": "отмена/закрытие операций",
+    "chat": "основной чат, сообщения",
+    "coin": "валюта/монеты в UI (НЕ gif монетки)",
+    "confirm": "подтверждение ставок/покупок",
+    "flower": "социальные/праздничные поверхности",
+    "guild_tag": "тег сервера, инвайты",
+    "heart": "репутация/социальные реакции",
+    "invite": "приглашения (/invites)",
+    "moon": "ночные/ивентовые поверхности",
+    "rep": "репутация, рейтинги",
+    "ring": "браки/отношения",
+    "sparkle": "премиум/новое",
+    "voice": "войс-активность, рейтинги",
+}
+
+# ------------------------------------------------------------------
+# I9.7 — коллекционные значки (20 шт.). Те же PNG, что у цветовых
+# ролей I8.8 (assets/roles/<key>.png), зарегистрированные как
+# отдельные custom emoji badge_<key>. Env EMOJI_BADGE_<KEY> =
+# Discord emoji ID (заполняет владелец после загрузки). Без ID —
+# Unicode fallback из BADGE_EMOJI_FALLBACKS. Имена/графика —
+# services/badge_catalog.py + assets/roles/catalog.json.
+COLLECTION_BADGE_KEYS = (
+    # regular (15)
+    "iskra", "yantar", "sun", "lime", "jade", "mint", "sky",
+    "sapphire", "iris", "wisteria", "sakura", "ruby", "maple",
+    "pearl", "shadow",
+    # booster (5)
+    "moonlight", "dawn", "cosmos", "kitsune", "ether",
+)
+
+BADGE_EMOJIS = {
+    f"badge_{key}": os.getenv(f"EMOJI_BADGE_{key.upper()}", "")
+    for key in COLLECTION_BADGE_KEYS
+}
+
+BADGE_EMOJI_FALLBACKS = {
+    "badge_iskra": "❤️",      # Разбитое сердце
+    "badge_yantar": "🐯",      # Тигр
+    "badge_sun": "⚡",         # Молния
+    "badge_lime": "🍁",        # Кленовый лист
+    "badge_jade": "🍀",        # Клевер
+    "badge_mint": "🔮",        # Астрал
+    "badge_sky": "🕊️",        # Оригами
+    "badge_sapphire": "🌀",    # Сюрикен
+    "badge_iris": "🪷",        # Лотос
+    "badge_wisteria": "🪼",    # Медуза
+    "badge_sakura": "💋",      # Поцелуй
+    "badge_ruby": "☄️",        # Комета
+    "badge_maple": "🐾",       # Лапа
+    "badge_pearl": "💀",       # Череп
+    "badge_shadow": "👻",      # Фантом
+    "badge_moonlight": "🌙",   # Лунный свет
+    "badge_dawn": "🌅",        # Рассвет
+    "badge_cosmos": "🐦‍⬛",   # Ворон
+    "badge_kitsune": "🦊",     # Кицунэ
+    "badge_ether": "🌫️",       # Эфир
+}
+
+
+def get_badge_emoji(name: str) -> str:
+    """I9.7 значок: custom <:badge_x:id> при настроенном env ID,
+    иначе Unicode fallback, иначе ''."""
+    if name not in BADGE_EMOJIS:
+        return ""
+    custom_id = BADGE_EMOJIS[name]
+    if custom_id:
+        return _emoji_tag(name, custom_id)
+    return BADGE_EMOJI_FALLBACKS.get(name, "")
+
+
+def get_asset_emoji(name: str) -> str:
+    """I8.8 core-эмодзи: custom <:name:id> при настроенном env ID,
+    иначе Unicode fallback, иначе ''. Имя тега = ключ ассета —
+    PNG должны загружаться на сервер под этими именами."""
+    if name not in ASSET_EMOJIS:
+        return ""
+    custom_id = ASSET_EMOJIS[name]
+    if custom_id:
+        return _emoji_tag(name, custom_id)
+    return ASSET_EMOJI_FALLBACKS.get(name, "")
+
+
 # Эмодзи, используемые только для украшения интерфейса.
 # Всегда возвращают пустую строку, чтобы не попадать в CV2-карточки.
 # Смысловые эмодзи (валюта, рейтинги, игровые иконки, редкости) сюда не входят.
@@ -730,6 +853,13 @@ def get_emoji(emoji_name: str) -> str:
             return _emoji_tag(emoji_name, custom_id)
         result = STANDARD_EMOJIS.get(emoji_name, emoji_name)
         return result
+
+    # Check collection badge emojis (I9.7)
+    if emoji_name in BADGE_EMOJIS:
+        custom_id = BADGE_EMOJIS[emoji_name]
+        if custom_id:
+            return _emoji_tag(emoji_name, custom_id)
+        return BADGE_EMOJI_FALLBACKS.get(emoji_name, "")
 
     # Check icon emojis
     if emoji_name in ICON_EMOJIS:

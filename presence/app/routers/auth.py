@@ -144,6 +144,8 @@ async def auth_callback(
     # Авто-публикация только для уже включённых пользователей с
     # выбранным шаблоном (повторная авторизация). Новые/pending и
     # отключённые — без публикации до явной установки в /status.
+    # Presence-gate: как в /publish — только достоверный online;
+    # иначе worker опубликует при переходе в сеть.
     user_row = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
@@ -154,8 +156,31 @@ async def auth_callback(
         and not await presence.kill_switch_enabled()
     ):
         try:
-            invite_url = await _invite_url()
-            await presence.publish_user(dict(user_row), SETTINGS.public_url, invite_url=invite_url)
+            from ..worker import ONLINE_STATUSES, _tracker_alive
+
+            pres = await db.fetch_one(
+                "SELECT status, online_since FROM presence.user_presence "
+                "WHERE discord_id = $1",
+                discord_id,
+            )
+            scoped = SETTINGS.timer_active_for(discord_id)
+            tracker = await db.kv_get("presence_tracker_alive") or {}
+            if not scoped or (
+                pres is not None
+                and pres["status"] in ONLINE_STATUSES
+                and _tracker_alive(tracker)
+            ):
+                session_start = (
+                    pres["online_since"].timestamp()
+                    if pres and pres["online_since"] and scoped
+                    else None
+                )
+                invite_url = await _invite_url()
+                async with presence.user_lock(discord_id):
+                    await presence.publish_user(
+                        dict(user_row), SETTINGS.public_url,
+                        invite_url=invite_url, session_start=session_start,
+                    )
         except Exception:  # noqa: BLE001
             logger.exception("initial publish failed for %s", discord_id)
 

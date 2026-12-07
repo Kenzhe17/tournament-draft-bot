@@ -858,6 +858,18 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
         recon_counts = {
             acct: {k: len(v) for k, v in rep.items()}
             for acct, rep in recon.items()}
+        from services.economy_flow_report import flow_report
+        monetary_flows = await flow_report(
+            tx, guild_id=guild_id, since=since, days=days, baseline=baseline,
+            circulating=bal["circulating"], integrity_counts=recon_counts,
+            excluded=_EXCLUDED)
+        from services.game_analytics_report import game_report
+        game_analytics = await game_report(
+            tx, guild_id=guild_id, since=since, days=days, baseline=baseline,
+            integrity_counts=recon_counts, excluded=_EXCLUDED)
+        from services.shop_analytics_report import shop_report
+        shop_analytics = await shop_report(
+            tx, guild_id=guild_id, since=since, days=days, baseline=baseline, excluded=_EXCLUDED)
 
     return {
         "guild_id": guild_id,
@@ -872,6 +884,9 @@ async def analytics(conn, *, guild_id: int, days: int = 90) -> dict:
         "top_sources": [_row(r) for r in src],
         "game_flows": [_row(r) for r in game],
         "integrity_counts": recon_counts,
+        "monetary_flows": monetary_flows,
+        "game_analytics": game_analytics,
+        "shop_analytics": shop_analytics,
         "disclaimer": ("supply growth is a coin-count metric; it is "
                        "not a price/inflation measure without price data"),
     }

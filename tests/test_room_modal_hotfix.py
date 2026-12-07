@@ -387,10 +387,13 @@ def _make_bot(monkeypatch):
 
     async def _emb(t, g):
         return SimpleNamespace(to_dict=lambda: {"d": "v"})
+    def _compose(e, v):
+        # R5.1: message_signature требует native to_components().
+        payload = SimpleNamespace(children=[])
+        payload.to_components = lambda: []
+        return payload
     monkeypatch.setattr(bot_module, "build_embed_for_phase", _emb)
-    monkeypatch.setattr(
-        bot_module, "compose",
-        lambda e, v: SimpleNamespace(children=[]))
+    monkeypatch.setattr(bot_module, "compose", _compose)
     return bot
 
 

@@ -1,114 +1,57 @@
+import BackupStatus from "../components/BackupStatus";
 import { useEffect, useState } from "react";
-import { api, type Dashboard, type Health, type ServiceStatus } from "../api";
-import {
-  Badge, EmptyState, ErrorState, LoadingState,
-  PageHeader, SectionCard, StatCard,
-} from "../components/ui";
-import { t } from "../i18n/ru";
+import { api } from "../api";
+import { Badge, ErrorState, LoadingState, PageHeader, SectionCard, StatCard } from "../components/ui";
 
-function ts(v?: string | null) {
-  return v ? String(v).slice(0, 19).replace("T", " ") : "—";
+import type { Metric, Heartbeat, Process, DiagnosticsReport as Report } from "../diagnosticsTypes";
+const statusText: Record<string, string> = { ok: "Доступен", fresh: "Свежий", stale: "Устарел", unknown: "Нет данных", unavailable: "Недоступен", not_configured: "Не настроен" };
+const n = (v: number | null, suffix: string) => v == null ? "—" : `${v.toLocaleString("ru-RU", {maximumFractionDigits: 1})} ${suffix}`;
+function Probe({label, metric}: {label: string; metric: Metric}) {
+  return <StatCard label={label} value={statusText[metric.status] ?? "Нет данных"} hint={n(metric.latency_ms,"мс")} tone={metric.status === "ok" ? "ok" : "warn"}/>;
 }
-
-export default function StatusPage({ title, description, health: healthProp }: {
-  title: string; description: string; health?: string;
-}) {
-  const [dash, setDash] = useState<Dashboard | null>(null);
-  const [health, setHealth] = useState<Health | null>(null);
-  const [err, setErr] = useState("");
-  const [loading, setLoading] = useState(true);
-
+function ProcessStats({title, value}: {title: string; value: Process}) {
+  return <SectionCard title={title} subtitle="CPU одного ядра (может превышать 100%), RSS процесса, время работы процесса">
+    <div className="cc-stats">
+      <StatCard label="RAM (RSS)" value={n(value.rss_bytes == null ? null : value.rss_bytes / 1048576,"МиБ")}/>
+      <StatCard label="CPU" value={n(value.cpu_percent_one_core,"%")}/>
+      <StatCard label="Uptime процесса" value={n(value.process_uptime_seconds,"с")}/>
+    </div>
+  </SectionCard>;
+}
+export default function StatusPage({title, description}: {title: string; description: string; health?: string}) {
+  const [report,setReport] = useState<Report|null>(null);
+  const [error,setError] = useState("");
+  const [retry,setRetry] = useState(0);
   useEffect(() => {
     let alive = true;
-    const load = () => {
-      Promise.allSettled([api.dashboard(), api.health()]).then(([d, h]) => {
-        if (!alive) return;
-        if (d.status === "fulfilled") setDash(d.value);
-        if (h.status === "fulfilled") setHealth(h.value);
-        if (d.status === "rejected" && h.status === "rejected")
-          setErr(String(d.reason));
-        setLoading(false);
-      });
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      try {
+        const data = await api.diagnostics();
+        if (alive) { setReport(data); setError(""); }
+      } catch(e) { if(alive) {setReport(null);setError(String(e));} }
+      finally { if(alive) timer = setTimeout(load, 30000); }
     };
-    load();
-    const id = setInterval(load, 60_000); // bounded refresh
-    return () => { alive = false; clearInterval(id); };
-  }, []);
-
-  if (loading && !dash) return <LoadingState />;
-  if (err && !dash) {
-    return (
-      <>
-        <PageHeader title={title} subtitle={description} />
-        <SectionCard><ErrorState message={err} onRetry={() => window.location.reload()} /></SectionCard>
-      </>);
-  }
-
-  const bot = dash?.bot;
-  const services = dash?.services ?? [];
-  const hStatus = healthProp ?? (health?.status === "ok" ? "ok"
-    : health ? "degraded" : "unknown");
-
-  return (
-    <>
-      <PageHeader title={title} subtitle={description ||
-        "Статус сервисов, базы данных и фоновых задач"}
-        actions={<Badge tone={hStatus === "ok" ? "ok" : hStatus === "down" ? "err" : "warn"}>
-          {hStatus === "ok" ? t("state.ok") : hStatus}</Badge>} />
-      <div className="cc-stats">
-        <StatCard label="Discord-бот"
-          value={bot ? (bot.online ? "онлайн" : "офлайн") : "—"}
-          tone={bot?.online ? "ok" : bot ? "err" : "muted"}
-          hint={bot?.last_seen ? ts(bot.last_seen) : undefined} />
-        <StatCard label="Панель" value={health?.service ?? "—"}
-          hint={health?.status ?? undefined}
-          tone={health?.status === "ok" ? "ok" : health ? "warn" : "muted"} />
-        <StatCard label="База данных" value={health?.database ?? dash?.database ?? "—"}
-          tone={health?.database === "up" || dash?.database === "up" ? "ok" : "warn"} />
-        <StatCard label="Конфигурация" value={health?.config ?? "—"}
-          tone={health?.config === "ok" ? "ok" : health?.config ? "warn" : "muted"} />
-      </div>
-      <SectionCard title="Сервисы" subtitle="Heartbeat-статусы, сообщаемые сервисами"
-        padded={false}>
-        {!services.length ? (
-          <EmptyState title="Нет данных о сервисах"
-            hint="Сервисы ещё не отправили heartbeat." />
-        ) : (
-          <table className="cc-table">
-            <thead><tr>
-              <th>Сервис</th><th>Статус</th><th>Версия</th>
-              <th>Последний heartbeat</th>
-            </tr></thead>
-            <tbody>
-              {services.map((s: ServiceStatus) => (
-                <tr key={s.service}>
-                  <td><strong>{s.service}</strong></td>
-                  <td><Badge tone={s.stale ? "warn" : "ok"}>
-                    {s.stale ? "устарел" : "активен"}</Badge></td>
-                  <td className="cc-muted cc-small mono">
-                    {s.version_info?.version
-                      ? String(s.version_info.version)
-                      : JSON.stringify(s.version_info ?? {})}</td>
-                  <td className="cc-muted cc-small">{ts(s.last_seen)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </SectionCard>
-      {dash?.counts && Object.keys(dash.counts).length > 0 && (
-        <SectionCard title="Счётчики">
-          <div className="cc-stats">
-            {Object.entries(dash.counts).slice(0, 8).map(([k, v]) => (
-              <StatCard key={k} label={k} value={v} />
-            ))}
-          </div>
-        </SectionCard>
-      )}
-      <p className="cc-muted cc-small">
-        Метрики CPU/RAM не отображаются: панель не собирает их без реальных
-        источников. Обновление — раз в 60 секунд.
-      </p>
-    </>
-  );
+    void load();
+    return () => { alive=false; clearTimeout(timer); };
+  },[retry]);
+  if(error) return <ErrorState message={error} onRetry={()=>setRetry(x=>x+1)}/>;
+  if(!report) return <LoadingState/>;
+  const hbs = [["Диагностика бота",report.bot.heartbeat], ["Настройки / poll",report.tasks["discord-bot"]], ["Снимок состояния",report.tasks["bot_state"]], ["Presence / начало цикла",report.presence]] as [string, Heartbeat][];
+  return <>
+    <PageHeader title={title} subtitle={description || "Диагностика ・ обновление каждые 30 секунд"}/>
+    <p className="cc-muted cc-small">Снимок : {new Date(report.observed_at).toLocaleString("ru-RU")}</p>
+    <SectionCard title="Подключения"><div className="cc-stats">
+      <Probe label="PostgreSQL (панель)" metric={report.postgres}/><Probe label="Redis (бот)" metric={report.bot.redis}/>
+      <Probe label="Discord Gateway" metric={report.bot.gateway}/><Probe label="Discord REST API" metric={report.discord_rest}/>
+    </div></SectionCard>
+    <ProcessStats title="Процесс бота" value={report.bot.process}/><ProcessStats title="Процесс панели" value={report.panel}/>
+    <SectionCard title="Фоновые задачи" subtitle="Heartbeat не гарантирует успешное завершение всех операций">
+      <table className="cc-table"><thead><tr><th>Источник</th><th>Статус</th><th>Возраст</th></tr></thead><tbody>
+      {hbs.map(([label,h])=><tr key={label}><td>{label}</td><td><Badge tone={h.status === "fresh" ? "ok" : "warn"}>{statusText[h.status] ?? "Нет данных"}</Badge></td><td>{n(h.age_seconds,"с")}</td></tr>)}
+      </tbody></table>
+    </SectionCard>
+    <BackupStatus/>
+    <p className="cc-muted cc-small">Метрики устаревшего снимка бота скрываются. Discord REST не опрашивается. Presence показывает начало цикла, а не успешность публикации.</p>
+  </>;
 }
