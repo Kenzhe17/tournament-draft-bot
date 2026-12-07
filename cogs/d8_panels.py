@@ -93,6 +93,9 @@ class D8PanelsCog(commands.Cog):
                         slot, guild, binding.channel_id)
                     if view is not None:
                         self.bot.add_view(view)
+                # ticket_panel — dispatcher регистрирует
+                # cogs.social_tickets.ensure_service (service.register()),
+                # отдельный add_view не нужен.
                 # ratings_* — диспетчер через RatingPageButton
             except Exception:  # noqa: BLE001
                 logger.warning("panel view registration failed "
@@ -125,6 +128,15 @@ class D8PanelsCog(commands.Cog):
         except Exception:  # noqa: BLE001
             logger.exception("d8 panel publish failed slot=%s", panel)
             status = "error"
+        if panel == "ticket_panel" and status in ("published", "updated"):
+            # Карточка опубликована — активируем TicketService,
+            # если guild-конфигурация полная (иначе no-op).
+            try:
+                from cogs.social_tickets import ensure_service
+                await ensure_service(self.bot, interaction.guild)
+            except Exception:  # noqa: BLE001
+                logger.warning("ticket service ensure failed",
+                               exc_info=True)
         await interaction.followup.send(
             f"D8 panel [{panel}]: {status}",
             ephemeral=True,
