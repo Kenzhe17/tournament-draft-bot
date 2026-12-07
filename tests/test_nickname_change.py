@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import discord  # noqa: F401
 
 import services.nickname_service as ns
+from models.shop_item import CosmeticRarity, CosmeticType, ShopItem
 from storage.nickname_ops_store import (
     NicknameOpsStore,
     STATUS_APPLIED,
@@ -187,6 +188,23 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(ns, "user_balance_store", balance)
     monkeypatch.setattr(ns, "purchase_ops_store", _FakeShopOps(balance))
     monkeypatch.setattr(ns, "rep_balance_store", _FakeRepBalance())
+
+    # Услуга nickname_change должна существовать в каталоге магазина —
+    # purchase проверяет service_price_matches по shop_store.
+    # setitem откатывается monkeypatch'ем после теста.
+    from storage.shop_store import shop_store
+    monkeypatch.setitem(shop_store._items, "nickname_change", ShopItem(
+        id="nickname_change",
+        name="Смена ника",
+        description="Смена серверного ника",
+        price=PRICE,
+        cosmetic_type=CosmeticType.ICON,
+        rarity=CosmeticRarity.BASIC,
+        value="",
+        category="services",
+        item_type="service",
+        is_sellable=False,
+    ))
 
     return SimpleNamespace(ops=ops, balance=balance)
 
