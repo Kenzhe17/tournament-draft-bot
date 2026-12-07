@@ -178,14 +178,19 @@ premium 14 @1750, elite 9 @3500, special 8 @5950 — цена внутри
 
 ## 7. Финальный SHA и регрессия
 
-- Интеграционный SHA: **HEAD этого коммита** — fast-forward
-  `245bea1e` + фикс `test_discord_provision.py` (15→35 эмодзи) +
-  docs; код идентичен проверенному дереву.
-- `pytest tests/`: **4086 passed, 7 skipped, 0 failed**
-  (948s, real-PG pgserver) на объединённом дереве.
+- Интеграционный SHA: **`b8ae6fe4`** (код — `d5e73d14`;
+  merge `7b639b5a` feat/i9-7-badge-catalog с P0-фиксами
+  `f51f9876`, поверх — docs).
+- `pytest tests/`: **4089 passed, 7 skipped, 0 failed**
+  (1120s, real-PG pgserver) на объединённом дереве.
   7 skipped — только `test_economy_bridge_pg.py` без
   `TEST_DATABASE_URL`; на отдельной disposable БД — 7/7 (§6).
-- `tests/test_badge_catalog_i97.py`: 18/18; `test_discord_provision.py`: 8/8.
+- `tests/test_badge_catalog_i97.py`: 21/21 (включая P0-тесты
+  dup=sell_price и pet_store); `test_discord_provision.py`: 8/8.
+- Push: `integration/presence-social-i8` → `b8ae6fe4`;
+  CI reconstruction workflow (pytest+PG, panel-build,
+  docker-smoke, docker-build) запущен на ветке.
+- Staging E2E подготовлен: `docs/I9_8_STAGING.md`.
 
 ## 8. Deliverables
 
