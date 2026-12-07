@@ -221,7 +221,7 @@ async def prepare_channels(guild, journal, actor_id):
 
 async def upload_emojis(guild, journal):
     require_guild(guild)
-    from tools.discord_provision import desired_emojis, desired_role_menu_emojis
+    from services.owner_emoji_assets import desired_emojis, desired_role_menu_emojis
     want = desired_emojis() + desired_role_menu_emojis()
     if len(want) != 40:
         raise InstallBlocked("Неполный каталог эмодзи и значков меню.")
