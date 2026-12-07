@@ -22,7 +22,7 @@ STATIC_ROUTES = {
     "info": 1468250268041871525,
     "roles": 1563621362919276605,
 }
-SLOTS = ("info", "roles", "social", "profile_hub", "shop_hub")
+SLOTS = ("info", "roles", "social", "profile_hub", "shop_hub", "ticket_panel")
 
 
 def manifest():
@@ -108,7 +108,6 @@ async def prepare_channels(guild, journal, actor_id):
     category = await guild.fetch_channel(SOCIAL_CATEGORY)
     if not isinstance(category, discord.CategoryChannel):
         raise InstallBlocked("Категория social не найдена.")
-    channels = await guild.fetch_channels()
     route_ids = dict(STATIC_ROUTES)
     for route, key in (("social", "social_panel"), ("bots", "bot_panel")):
         spec = next(c for c in manifest()["create_channels"] if c["key"] == key)
@@ -129,7 +128,7 @@ async def prepare_channels(guild, journal, actor_id):
             marked = [ch for ch in fresh if getattr(ch, "topic", None) == marker]
             if len(marked) == 1:
                 return {"id": marked[0].id}
-            if marked or any(ch.name == spec["name"] and ch.category_id == category.id for ch in fresh):
+            if marked or any(ch.name == spec["name"] and getattr(ch, "category_id", None) == category.id for ch in fresh):
                 raise InstallBlocked("Конфликт имени/маркера: " + key)
             ch = await guild.create_text_channel(
                 spec["name"], category=category, topic=marker,
@@ -208,7 +207,7 @@ def apply_emoji_map(mapping):
 async def publish_cards(bot, guild, journal):
     require_guild(guild)
     from services import d8_panels
-    from cogs import social_panels
+    from cogs import social_panels, social_tickets
 
     routes = {s: ("social" if s == "social" else d8_panels.PANEL_BUILDERS[s]["route"]) for s in SLOTS}
     results = {}
@@ -228,8 +227,12 @@ async def publish_cards(bot, guild, journal):
                 raise InstallBlocked("Карточка не подтверждена: " + slot)
 
         async def action():
-            status = (await social_panels.publish_panel(bot, guild) if slot == "social"
-                      else await d8_panels.publish_panel(bot, guild, slot))
+            if slot == "social":
+                status = await social_panels.publish_panel(bot, guild)
+            elif slot == "ticket_panel":
+                status = await social_tickets.publish_for_migration(bot, guild)
+            else:
+                status = await d8_panels.publish_panel(bot, guild, slot)
             if status not in ("published", "updated"):
                 raise InstallBlocked(slot + ": " + status)
             binding = await ui_bindings_store.get(guild.id, slot)
