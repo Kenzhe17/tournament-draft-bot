@@ -298,6 +298,10 @@ async def purchase_nickname_change(
         if err:
             return "error", {"message": err}
 
+        from services.item_gifts import service_price_matches
+        from storage.shop_store import shop_store
+        if not service_price_matches(shop_store.get_item(SERVICE_ITEM_ID), price):
+            return "error", {"message": "Услуга недоступна или цена изменилась. Откройте магазин заново."}
         old_nick = member.nick or member.display_name
         new_nick = new_nick.strip()
 
