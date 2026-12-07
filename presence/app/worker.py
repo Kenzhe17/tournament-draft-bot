@@ -166,7 +166,8 @@ WHERE u.enabled = true
         OR u.session_at < now() - interval '14 minutes'
         OR u.token_expires_at < now() + interval '10 minutes'
         OR u.next_retry_at < now()
-    ) AND (u.next_retry_at IS NULL OR u.next_retry_at < now()))
+    ) AND (u.next_retry_at IS NULL OR u.next_retry_at < now())
+      AND (u.status <> 'error' OR u.next_retry_at < now()))
   )
 """
 
