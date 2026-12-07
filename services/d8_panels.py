@@ -228,6 +228,17 @@ def _hub_view(slot: str, surface: str, kind: str, pairs,
     raise ValueError(f"unknown hub kind: {kind}")
 
 
+async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
+    """TicketView(panel=True) из активированного TicketService.
+
+    (view, reason|None) — без сервиса «tickets_not_configured»,
+    publish_panel вернет его как статус.
+    """
+    from cogs.social_tickets import ticket_panel_view
+
+    return ticket_panel_view(guild, channel_id)
+
+
 # slot -> (channel route, builder)
 PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
 
@@ -260,6 +271,13 @@ def _register():
                 "tickets",
                 (("open", "Создать тикет"),),
                 g.id, c),
+        },
+        # Функциональная карточка тикетов (cogs/social_tickets):
+        # публикуется только при полностью настроенном TicketService —
+        # иначе build вернет reason, publish fail-closed.
+        "ticket_panel": {
+            "route": "tickets",
+            "build": _build_ticket_panel,
         },
     })
     for kind in ratings_board.KINDS:

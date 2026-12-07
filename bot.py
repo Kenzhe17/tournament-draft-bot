@@ -349,6 +349,10 @@ class TournamentBot(commands.Bot):
         except Exception as exc:
             logger.warning("social_panels cog load failed: %s", exc)
         try:
+            await self.load_extension("cogs.social_tickets")
+        except Exception as exc:
+            logger.warning("social_tickets cog load failed: %s", exc)
+        try:
             await self.load_extension("cogs.d8_panels")
         except Exception as exc:
             logger.warning("d8_panels cog load failed: %s", exc)

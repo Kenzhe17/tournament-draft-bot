@@ -253,10 +253,23 @@ async def test_publish_conflict_cleans_orphan(pg, monkeypatch):
 # ---------------------------------------------------------------- panel art
 
 
-async def test_panel_art_missing_is_fail_closed():
+async def test_panel_art_missing_is_fail_closed(monkeypatch, tmp_path):
     """Нет одобренного файла — art=None, выдуманных URL нет."""
+    from services.social import common as social_common
+
+    monkeypatch.setattr(
+        social_common, "banner_path",
+        lambda name: tmp_path / name,
+    )
     art, file = social_panels._panel_art()
     assert art is None and file is None
+
+
+async def test_panel_art_approved_banner_present():
+    """Одобренный D8-баннер assets/social/social.jpg → attachment://."""
+    art, file = social_panels._panel_art()
+    assert art == "attachment://social.jpg"
+    assert file is not None and file.filename == "social.jpg"
 
 
 async def test_publish_attaches_art_when_asset_exists(

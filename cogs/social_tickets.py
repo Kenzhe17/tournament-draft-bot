@@ -1,13 +1,103 @@
 """Optional ticket adapter. Register only after migration and guild-specific config.
 No automatic activation, role changes, channel deletion or public transcript delivery.
+
+Активация (fail-closed, по guild):
+  discord.ticket_category_id + discord.ticket_log_channel_id +
+  discord.ticket_staff_role_ids (settings_runtime) И активная
+  привязка ui_panel_bindings slot 'ticket_panel'. Без любого из них
+  сервис не создаётся и кнопки не регистрируются.
 """
 import io
 import logging
 import discord
+from discord.ext import commands
 from services.social_ticket_policy import permitted, reason, transcript
-from services.social_ticket_store import TicketStore
+from services.social_ticket_policy import Config as TicketConfig
+from services.social_ticket_store import TicketStore, install_schema
+from storage import ui_bindings_store
 
 log = logging.getLogger(__name__)
+
+TICKET_PANEL_SLOT = "ticket_panel"
+
+# guild_id -> TicketService; заполняется ensure_service.
+_services: dict[int, "TicketService"] = {}
+
+
+def _resolve_config(guild_id: int):
+    """Config из runtime-настроек; None — тикеты для guild не настроены."""
+    from services import discord_cfg
+
+    category_id = discord_cfg.channel_id(
+        guild_id, "discord.ticket_category_id", 0)
+    log_channel_id = discord_cfg.channel_id(
+        guild_id, "discord.ticket_log_channel_id", 0)
+    staff_ids = tuple(discord_cfg.role_ids(
+        guild_id, "discord.ticket_staff_role_ids", []))
+    if not (category_id and log_channel_id and staff_ids):
+        return None
+    try:
+        return TicketConfig(
+            guild_id=guild_id,
+            category_id=category_id,
+            log_channel_id=log_channel_id,
+            staff_ids=staff_ids,
+        )
+    except ValueError:
+        return None
+
+
+async def _panel_binding(guild_id: int):
+    try:
+        binding = await ui_bindings_store.get(guild_id, TICKET_PANEL_SLOT)
+    except Exception:  # noqa: BLE001
+        return None
+    if binding and binding.active:
+        return binding
+    return None
+
+
+async def ensure_service(bot, guild) -> str:
+    """Создать/переиспользовать TicketService для guild.
+
+    Идемпотентно: существующий сервис не пересоздаётся. Возвращает
+    короткий статус для лога.
+    """
+    gid = guild.id
+    if gid in _services:
+        return "exists"
+    config = _resolve_config(gid)
+    if config is None:
+        return "not_configured"
+    binding = await _panel_binding(gid)
+    if binding is None:
+        return "no_panel_binding"
+    from storage import db as dbmod
+    pool = await dbmod.get_pool()
+    await install_schema(pool)
+    service = TicketService(
+        bot, pool, config,
+        panel_channel_id=binding.channel_id,
+        panel_message_id=binding.message_id,
+    )
+    service.register()
+    _services[gid] = service
+    log.info(
+        "ticket service enabled guild=%s panel=%s/%s",
+        gid, binding.channel_id, binding.message_id,
+    )
+    return "enabled"
+
+
+def ticket_panel_view(guild, channel_id: int):
+    """Persistent panel view для slot ticket_panel (d8_panels builder).
+
+    (view, reason|None) — контракт build_slot_view.
+    """
+    service = _services.get(guild.id)
+    if service is None:
+        return None, "tickets_not_configured"
+    return TicketView(service, panel=True), None
 
 def mentions_none(): return discord.AllowedMentions.none()
 
@@ -180,3 +270,29 @@ class TicketService:
         except Exception:
             await self.store.transition(pending,m.id,'reopening','review')
             raise
+
+
+class SocialTicketsCog(commands.Cog):
+    """Lifecycle: активация TicketService по guild при полной конфигурации.
+
+    Никакой авто-активации: без category/log/staff-настроек и без
+    опубликованной карточки ticket_panel сервис остаётся выключенным.
+    """
+
+    def __init__(self, bot: commands.Bot) -> None:
+        self.bot = bot
+
+    async def cog_load(self) -> None:
+        for guild in self.bot.guilds:
+            try:
+                status = await ensure_service(self.bot, guild)
+            except Exception:  # noqa: BLE001
+                log.exception("ticket service init failed guild=%s",
+                              guild.id)
+                continue
+            if status not in ("exists", "not_configured"):
+                log.info("ticket service guild=%s: %s", guild.id, status)
+
+
+async def setup(bot: commands.Bot) -> None:
+    await bot.add_cog(SocialTicketsCog(bot))

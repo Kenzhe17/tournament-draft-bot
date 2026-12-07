@@ -562,6 +562,19 @@ for _pkey, _pdesc in (
          module="discord", min=0, permission="discord.manage",
          description=_pdesc + " (runtime через discord_cfg)")
 
+# D8 ticket system (cogs/social_tickets): полная активация только
+# при заданных category/log/staff + опубликованной карточке
+# ticket_panel. 0/[] = сервис не активируется (fail-closed).
+_reg(key="discord.ticket_category_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Категория каналов тикетов D8 (0 = тикеты выключены)")
+_reg(key="discord.ticket_log_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Архивный канал тикетов D8 (0 = тикеты выключены)")
+_reg(key="discord.ticket_staff_role_ids", type="json", default=[],
+     module="discord", permission="discord.manage",
+     description="Роли поддержки тикетов D8 — JSON-список role ID")
+
 _reg(key="discord.info_panel_text", type="str", default="",
      module="discord", permission="discord.manage",
      description="Описание сообщества для инфо-панели D8 (пусто = guild.description)")
