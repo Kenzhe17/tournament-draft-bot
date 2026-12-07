@@ -155,10 +155,14 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
                 """UPDATE presence.users
                    SET session_token = $2, session_at = now(), fail_count = 0,
                        last_error = NULL, status = 'active',
-                       next_retry_at = NULL, updated_at = now()
+                       next_retry_at = NULL, updated_at = now(),
+                       first_install_used = true,
+                       last_installed_template_id =
+                           COALESCE($3, last_installed_template_id)
                    WHERE discord_id = $1""",
                 discord_id,
                 crypto.encrypt(result.session_token or session_token or ""),
+                user.get("template_id"),
             )
             if record:
                 await _event(discord_id, user["template_id"], "publish")
@@ -207,13 +211,13 @@ async def publish_user(user: dict[str, Any], public_url: str, record: bool = Tru
         await db.execute(
             """UPDATE presence.users
                SET fail_count = fail_count + 1, last_error = $2,
-                   next_retry_at = CASE WHEN $3 > 0 THEN now() + ($3 || ' seconds')::interval ELSE next_retry_at END,
+                   next_retry_at = CASE WHEN $3 > 0 THEN now() + make_interval(secs => $3) ELSE next_retry_at END,
                    status = CASE WHEN fail_count + 1 >= 5 THEN 'error' ELSE status END,
                    updated_at = now()
                WHERE discord_id = $1""",
             discord_id,
             result.error,
-            str(backoff),
+            backoff,
         )
         return {"ok": False, "error": result.error, "retry_after": backoff}
 

@@ -5,6 +5,10 @@ import re
 MAX_TEMPLATES = 25
 ID = re.compile(r'[a-z0-9_]{1,60}\Z')
 
+# REP-стоимость смены оформления (I8). Предпросмотр и первая успешная
+# установка бесплатны; повторная установка последнего — тоже.
+INSTALL_COST_REP = 3
+
 
 def validate_catalog(data):
     if not isinstance(data, dict) or type(data.get('kill_switch')) is not bool:
@@ -70,5 +74,33 @@ def oauth_url(url):
     return u.scheme=='https' and u.netloc=='discord.com' and u.path in ('/oauth2/authorize','/api/v10/oauth2/authorize') and not u.fragment
 
 
+def install_cost(user, template_id):
+    """Стоимость установки template_id для пользователя.
+
+    0 — первая успешная установка ещё не использована, либо повторная
+    установка последнего реально установленного оформления.
+    INSTALL_COST_REP — любая другая смена, включая возврат к старому.
+    """
+    if not isinstance(user, dict) or not user.get('linked'):
+        return 0
+    if not user.get('first_install_used'):
+        return 0
+    if user.get('last_installed_template_id') == template_id:
+        return 0
+    return INSTALL_COST_REP
+
+
+def is_current_install(user, template_id):
+    """template_id — текущее установленное оформление (для disabled-кнопки)."""
+    return bool(
+        isinstance(user, dict)
+        and user.get('linked')
+        and user.get('enabled')
+        and user.get('connected')
+        and user.get('last_installed_template_id') == template_id
+    )
+
+
 def state_fingerprint(user):
-    return tuple(user.get(k) for k in ('linked','connected','enabled','status','template_id')) if user is not None else None
+    return tuple(user.get(k) for k in ('linked','connected','enabled','status','template_id',
+                                     'first_install_used','last_installed_template_id')) if user is not None else None

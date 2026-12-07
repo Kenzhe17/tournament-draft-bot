@@ -82,6 +82,41 @@ CREATE TABLE IF NOT EXISTS presence.link_sessions (
 -- (template_id NULL = «подключён, но ничего не установлено»).
 -- Идемпотентная миграция для уже существующей БД.
 ALTER TABLE presence.users ALTER COLUMN template_id DROP NOT NULL;
+
+-- Стоимость смены оформлений (REP): персистентная история первой
+-- успешной установки и последнего реально установленного шаблона.
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS first_install_used boolean NOT NULL DEFAULT false;
+ALTER TABLE presence.users
+    ADD COLUMN IF NOT EXISTS last_installed_template_id text;
+
+-- Backfill: «подтверждённая установка» = успешный publish (событие)
+-- или живая headless-сессия. REP при миграции не списывается.
+UPDATE presence.users u SET first_install_used = true
+WHERE NOT u.first_install_used AND (
+    u.session_at IS NOT NULL
+    OR EXISTS (SELECT 1 FROM presence.events e
+               WHERE e.discord_id = u.discord_id AND e.kind = 'publish')
+);
+
+-- Последнее установленное оформление — из последнего publish-события;
+-- fallback — текущая сессия.
+UPDATE presence.users u SET last_installed_template_id = sub.tid
+FROM (
+    SELECT DISTINCT ON (discord_id) discord_id, template_id AS tid
+    FROM presence.events
+    WHERE kind = 'publish'
+      AND discord_id IS NOT NULL
+      AND template_id IS NOT NULL
+    ORDER BY discord_id, id DESC
+) sub
+WHERE u.discord_id = sub.discord_id
+  AND u.last_installed_template_id IS NULL;
+
+UPDATE presence.users SET last_installed_template_id = template_id
+WHERE last_installed_template_id IS NULL
+  AND template_id IS NOT NULL
+  AND session_at IS NOT NULL;
 """
 
 

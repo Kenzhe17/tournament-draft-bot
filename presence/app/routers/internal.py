@@ -64,6 +64,10 @@ def _user_state(row) -> dict:
         "template_id": row["template_id"],
         "enabled": bool(row["enabled"]),
         "status": row["status"],
+        # История установок для REP-стоимости (I8): бот решает цену,
+        # сервис остаётся авторитетным источником факта установки.
+        "first_install_used": bool(row["first_install_used"]),
+        "last_installed_template_id": row["last_installed_template_id"],
     }
 
 
