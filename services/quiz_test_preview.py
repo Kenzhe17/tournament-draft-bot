@@ -166,25 +166,30 @@ def _pool_cache_entries() -> int:
                if hasattr(hit[3], "entries"))
 
 
+def _sweep_pool_cache(now: float) -> int:
+    """Release expired cache ownership, without invalidating active previews."""
+    expired = [key for key, hit in _POOL_CACHE.items()
+               if now - hit[0] >= _POOL_CACHE_TTL_S]
+    for key in expired:
+        _POOL_CACHE.pop(key, None)
+    return len(expired)
+
+
 async def _pool_stack(host: Any, pack_ids: list[int], cfg: Any
                       ) -> tuple[Any, Any, Any]:
     key = tuple(sorted(int(p) for p in pack_ids))
     now = time.monotonic()
+    _sweep_pool_cache(now)
     hit = _POOL_CACHE.get(key)
     if hit is not None and now - hit[0] < _POOL_CACHE_TTL_S:
         return hit[1], hit[2], hit[3]
     pool = await host.load_vote_pool(pack_ids=list(key), config=cfg)
     renderer, media = _build_render_stack(host, pool)
-    # Evict: сначала просроченные, затем старейшие, пока не влезет
-    # в лимиты записей/размера.
+    # TTL starts when loading finishes; the await above may take time.
+    now = time.monotonic()
+    _sweep_pool_cache(now)
     n_entries = len(getattr(pool, "entries", []) or [])
     while _POOL_CACHE:
-        expired = [k for k, v in _POOL_CACHE.items()
-                   if now - v[0] >= _POOL_CACHE_TTL_S]
-        if expired:
-            for k in expired:
-                _POOL_CACHE.pop(k, None)
-            continue
         if (len(_POOL_CACHE) < _POOL_CACHE_MAX
                 and _pool_cache_entries() + n_entries
                 <= _POOL_CACHE_MAX_ENTRIES):
@@ -407,8 +412,9 @@ MAX_GLOBAL_SESSIONS = 10
 
 
 def sweep_expired_sessions(cog: Any) -> int:
-    """Удалить просроченные preview-сессии (ephemeral TTL)."""
+    """Удалить просроченные preview-сессии и кеши (ephemeral TTL)."""
     now = time.monotonic()
+    _sweep_pool_cache(now)
     dead = [k for k, s in cog._quiztest_sessions.items()
             if now - s.created_at > EPHEMERAL_TTL_S]
     for k in dead:
