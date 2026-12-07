@@ -2,169 +2,139 @@
   "schema_version": 1,
   "guild_id": "1196165488565289012",
   "mode": "candidate_rename_only",
-  "source": "historical audit 2026-12-01; fresh verification required",
+  "source": "owner-approved Soft preview 2026-12-07; IDs matched to historical audit 2026-12-01; fresh Discord verification required",
   "categories": [
     {
       "id": "1200112017307074690",
-      "name": "◜ начало",
+      "name": "⊹　　about　.ᐟ",
       "type": "category"
     },
     {
       "id": "1563617333216415814",
-      "name": "◜ сообщество",
+      "name": "♡　　social　.ᐟ",
       "type": "category"
     },
     {
       "id": "1563148282631295116",
-      "name": "◜ 4×4",
-      "type": "category"
-    },
-    {
-      "id": "1265301011996872788",
-      "name": "◜ приватные",
+      "name": "♱　　arena　!",
       "type": "category"
     },
     {
       "id": "1200125903972343848",
-      "name": "◜ голосовые",
-      "type": "category"
-    },
-    {
-      "id": "1280543089731309619",
-      "name": "◜ журналы",
-      "type": "category"
-    },
-    {
-      "id": "1280499440901165087",
-      "name": "◜ техническое",
+      "name": "☾　　 ♫　𓂃",
       "type": "category"
     }
   ],
   "channels": [
     {
       "id": "1468250268041871525",
-      "name": "・начало",
+      "name": "📖⠀・начало.",
       "type": "text"
     },
     {
       "id": "1561758935105671294",
-      "name": "・новости",
+      "name": "📢⠀・новости.",
       "type": "news"
     },
     {
       "id": "1573700340417699890",
-      "name": "・доступ",
+      "name": "🍀⠀・доступ.",
       "type": "text"
     },
     {
       "id": "1569098034325889144",
-      "name": "・приветствия",
+      "name": "💜⠀・приветствия.",
       "type": "text"
     },
     {
       "id": "1563621362919276605",
-      "name": "・роли",
+      "name": "🎭⠀・роли.",
       "type": "text"
     },
     {
       "id": "1564923809541398568",
-      "name": "・уведомления",
+      "name": "🔔⠀・уведомления.",
       "type": "text"
     },
     {
       "id": "1242489553189732373",
-      "name": "・файлы",
-      "type": "text"
-    },
-    {
-      "id": "1570352606742577202",
-      "name": "・репутация",
+      "name": "📁⠀・файлы.",
       "type": "text"
     },
     {
       "id": "1200125075156910181",
-      "name": "・общение",
+      "name": "💬⠀・общение.",
+      "type": "text"
+    },
+    {
+      "id": "1570352606742577202",
+      "name": "💌⠀・социальное.",
       "type": "text"
     },
     {
       "id": "1551167853741219880",
-      "name": "・боты",
+      "name": "🤖⠀・боты.",
       "type": "text"
     },
     {
       "id": "1514677029159567604",
-      "name": "・моменты",
+      "name": "📸⠀・моменты.",
       "type": "forum"
     },
     {
-      "id": "1564609388700766268",
-      "name": "・battle-royale",
+      "id": "1563582271187976333",
+      "name": "🎬⠀・хайлайты.",
       "type": "text"
     },
     {
-      "id": "1574120547841740820",
-      "name": "・без-руин",
+      "id": "1250974603162026024",
+      "name": "🎵⠀・музыка.",
       "type": "text"
     },
     {
       "id": "1569430369122525204",
-      "name": "・4v4-01",
+      "name": "⚔️⠀・4v4-01.",
       "type": "text"
     },
     {
       "id": "1569746505638613103",
-      "name": "・4v4-02",
+      "name": "⚔️⠀・4v4-02.",
       "type": "text"
     },
     {
       "id": "1569746541659299900",
-      "name": "・4v4-03",
+      "name": "⚔️⠀・4v4-03.",
+      "type": "text"
+    },
+    {
+      "id": "1574120547841740820",
+      "name": "👑⠀・без-руин.",
       "type": "text"
     },
     {
       "id": "1561683314480255057",
-      "name": "・данные-комнаты",
+      "name": "🔑⠀・данные-комнаты.",
       "type": "text"
     },
     {
-      "id": "1567585136957063229",
-      "name": "・данные-ультиматума",
+      "id": "1556605951602204672",
+      "name": "🎧⠀・Создать комнату.",
+      "type": "voice"
+    },
+    {
+      "id": "1575514732302172344",
+      "name": "🔄⠀・Переместить.",
+      "type": "voice"
+    },
+    {
+      "id": "1556605952944513075",
+      "name": "⚙️⠀・управление.",
       "type": "text"
     },
     {
-      "id": "1563195265395982466",
-      "name": "・данные-br",
-      "type": "text"
-    },
-    {
-      "id": "1280494037807399103",
-      "name": "・выходы",
-      "type": "text"
-    },
-    {
-      "id": "1280543527016595559",
-      "name": "・бусты",
-      "type": "text"
-    },
-    {
-      "id": "1563604755576786995",
-      "name": "・тикеты",
-      "type": "text"
-    },
-    {
-      "id": "1200128367199010908",
-      "name": "・модерация",
-      "type": "text"
-    },
-    {
-      "id": "1564607469500498031",
-      "name": "・мьюты",
-      "type": "text"
-    },
-    {
-      "id": "1280543558558023762",
-      "name": "・входы",
-      "type": "text"
+      "id": "1264982519560933436",
+      "name": "🌙⠀・AFK.",
+      "type": "voice"
     }
   ],
   "protected_channel_ids": [
@@ -187,12 +157,15 @@
   "role_names_source": "assets/roles/catalog.json",
   "role_bindings_source": "explicit discord.role_map, fresh confirmed mapping only",
   "manual_review": [
-    "move reputation to community",
-    "archive retired mini-games and highlights; preserve history and forum type",
-    "resolve all D8 panel routes, Ultimatum and ticket/social channels",
-    "validate voice bindings and role hierarchy; preserve AFK",
-    "category and channel ordering",
-    "hidden MM remains hidden; verify ACL",
-    "unmapped legacy color roles require explicit mapping or owner-approved new role provisioning"
+    "Move reputation/social to social category only after checking permissions and route bindings.",
+    "Retire BR, BR data, Ultimatum data, rosters and mini-games from visible layout; preserve history; migrate mini-games functions to bots first. No deletion.",
+    "Ticket channel: approved new channel, not part of rename-only plan.",
+    "Move AFK to voice category only after checking permissions; keep guild AFK channel ID unchanged.",
+    "Voice create/move/control and AFK IDs remain protected by read-only planner; separately verify TempVoice integration and perform explicitly approved name-only edits. Dynamic rooms untouched.",
+    "Unicode braille blank U+2800 before ・ chosen to avoid ASCII-space normalization; verify actual client rendering and API echo.",
+    "Keep music, highlights, private, audit, technical and unlisted channels unchanged by this rename-only plan.",
+    "Hidden MM remains hidden; verify ACL.",
+    "Category and channel ordering; fresh live inventory and channel bindings before application.",
+    "Unmapped legacy color roles require explicit mapping or owner-approved new role provisioning."
   ]
 }
