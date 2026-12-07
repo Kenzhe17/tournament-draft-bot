@@ -211,6 +211,111 @@
           "url_env": "RIZ3_SERVER_INVITE_URL"
         }
       ]
+    },
+    {
+      "id": "rainroom",
+      "order": 11,
+      "category": "riz3_originals",
+      "display_name": "雨 · rainroom",
+      "activity_name": "шум дождя",
+      "activity_type": "listening",
+      "details": "雨 · rainroom",
+      "state": "let it rain.",
+      "large_image_asset_key": "rainroom",
+      "large_image_file": "assets/rainroom.png",
+      "large_image_text": "rainroom",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "under the same rain",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "manga_panel",
+      "order": 12,
+      "category": "riz3_originals",
+      "display_name": "manga panel",
+      "activity_name": "на страницы манги",
+      "activity_type": "watching",
+      "details": "manga panel",
+      "state": "between the lines",
+      "large_image_asset_key": "manga_panel",
+      "large_image_file": "assets/manga_panel.png",
+      "large_image_text": "manga panel",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "turn the page ↗",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "nowhere_softly",
+      "order": 13,
+      "category": "riz3_originals",
+      "display_name": "nowhere, softly",
+      "activity_name": "на горизонт",
+      "activity_type": "watching",
+      "details": "nowhere, softly",
+      "state": "a little further away",
+      "large_image_asset_key": "nowhere_softly",
+      "large_image_file": "assets/nowhere_softly.png",
+      "large_image_text": "nowhere, softly",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "somewhere with us",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "silver_bloom",
+      "order": 14,
+      "category": "riz3_originals",
+      "display_name": "silver bloom",
+      "activity_name": "на серебряные цветы",
+      "activity_type": "watching",
+      "details": "silver bloom",
+      "state": "静かに咲く",
+      "large_image_asset_key": "silver_bloom",
+      "large_image_file": "assets/silver_bloom.png",
+      "large_image_text": "silver bloom",
+      "small_image_asset_key": null,
+      "timer": "none",
+      "buttons": [
+        {
+          "label": "bloom with me ♡",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
+    },
+    {
+      "id": "neon_dusk",
+      "order": 15,
+      "category": "riz3_originals",
+      "display_name": "夜 · neon dusk",
+      "activity_name": "шум ночного города",
+      "activity_type": "listening",
+      "details": "夜 · neon dusk",
+      "state": "the city never sleeps",
+      "large_image_asset_key": "neon_dusk",
+      "large_image_file": "assets/neon_dusk.png",
+      "large_image_text": "neon dusk",
+      "small_image_asset_key": null,
+      "timer": "elapsed",
+      "buttons": [
+        {
+          "label": "meet after dark ☾",
+          "url_env": "RIZ3_SERVER_INVITE_URL"
+        }
+      ]
     }
   ]
 }
