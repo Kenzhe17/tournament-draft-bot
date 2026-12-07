@@ -5,6 +5,7 @@ on:
     branches:
       - feat/classic-riz3-cv2
       - integration/quiz-time-v2
+      - feat/quiz-library-review-center
   push:
     branches:
       - integration/quiz-time-v2
