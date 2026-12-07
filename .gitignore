@@ -26,3 +26,4 @@ qt2-local-p3-out/
 .upload_chunks/
 shot_*.png
 BUILD_SHA
+services/BUILD_SHA

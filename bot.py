@@ -20,12 +20,16 @@ def _build_commit() -> str:
            or os.getenv("GIT_COMMIT_SHA"))
     if sha:
         return sha
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "BUILD_SHA"), encoding="utf-8") as f:
-            return f.read().strip() or "unknown"
-    except OSError:
-        return "unknown"
+    base = os.path.dirname(os.path.abspath(__file__))
+    for rel in ("BUILD_SHA", os.path.join("services", "BUILD_SHA")):
+        try:
+            with open(os.path.join(base, rel), encoding="utf-8") as f:
+                sha = f.read().strip()
+                if sha:
+                    return sha
+        except OSError:
+            continue
+    return "unknown"
 
 from config import DATABASE_URL, DISCORD_TOKEN, GUILD_ID, guild_allowed, replace_emojis, CASHCUP_ENABLED, CASHCUP_TEST_ENABLED
 from models.tournament import Tournament, TournamentPhase
