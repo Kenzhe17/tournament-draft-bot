@@ -2,9 +2,11 @@
 import asyncio
 import json
 
+import discord
 import pytest
 
-from services.owner_soft_install import Journal, InstallBlocked, preserve_emoji, apply_emoji_map
+from services.owner_soft_install import (Journal, InstallBlocked, preserve_emoji,
+                                         apply_emoji_map, verify_receipt, mutation_delay)
 
 
 class FakeConnection:
@@ -19,7 +21,8 @@ class FakeConnection:
             assert args[:3] not in self.rows
             self.rows[args[:3]] = {"state": "intent", "result": None}
         elif sql.startswith("UPDATE"):
-            self.rows[args[:3]] = {"state": "done", "result": json.loads(args[3])}
+            self.rows[args[:3]] = {"state": "done" if "SET state=\'done\'" in sql else "intent",
+                                  "result": json.loads(args[3])}
 
 
 def test_completed_step_is_verified_not_repeated():
@@ -69,3 +72,60 @@ def test_emoji_map_does_not_add_unapproved_keys(monkeypatch):
     apply_emoji_map({"coin": "123", "badge_iskra": "456", "foreign": "789"})
     assert config.ASSET_EMOJIS == {"coin": "123"}
     assert config.BADGE_EMOJIS == {"badge_iskra": "456"}
+
+
+def test_receipt_survives_failed_verification_and_restart(monkeypatch):
+    async def run():
+        conn = FakeConnection()
+        calls = []
+        async def action():
+            calls.append("create")
+            return {"id": 987}
+        async def blocked(value):
+            raise InstallBlocked("CDN unavailable")
+        async def verify(value):
+            assert value == {"id": 987}
+        j = Journal(conn, 1)
+        with pytest.raises(InstallBlocked):
+            await j.once("send", action, blocked)
+        assert list(conn.rows.values())[0] == {"state": "intent", "result": {"id": 987}}
+        assert await Journal(conn, 1).once("send", action, verify) == {"id": 987}
+        assert calls == ["create"]
+        assert list(conn.rows.values())[0]["state"] == "done"
+    asyncio.run(run())
+
+
+def test_verification_rate_limit_respects_retry_after(monkeypatch):
+    async def run():
+        waits = []
+        calls = []
+        async def sleep(delay):
+            waits.append(delay)
+        monkeypatch.setattr(asyncio, "sleep", sleep)
+        async def verify(value):
+            calls.append(value)
+            if len(calls) == 1:
+                raise discord.RateLimited(23.5)
+        await verify_receipt(verify, {"id": 1})
+        assert waits == [24.5]
+        assert len(calls) == 2
+    asyncio.run(run())
+
+
+def test_long_rate_limit_is_not_ignored(monkeypatch):
+    async def run():
+        async def sleep(delay):
+            raise AssertionError("must not retry")
+        monkeypatch.setattr(asyncio, "sleep", sleep)
+        async def verify(value):
+            raise discord.RateLimited(600)
+        with pytest.raises(InstallBlocked):
+            await verify_receipt(verify, {})
+    asyncio.run(run())
+
+
+def test_conservative_pacing():
+    assert mutation_delay("emoji:coin") >= 10
+    assert mutation_delay("role:iskra") >= 5
+    assert mutation_delay("layout:name:1") >= 3
+    assert mutation_delay("backup:metadata") == 0
