@@ -107,11 +107,33 @@ async def _lifespan(app: FastAPI):
         logger.warning(
             "economy monitor NOT started: schema_ok=%s "
             "guild_configured=%s", schema_ok, bool(guild_id))
+    # r!z3 Presence: изолированный модуль (своя схема presence.*).
+    # Ошибки не должны влиять на Control Center.
+    presence_started = False
+    try:
+        from presence.app import db as presence_db
+        from presence.app import worker as presence_worker
+        from presence.app.config import SETTINGS as PRESENCE_SETTINGS
+        if PRESENCE_SETTINGS.database_url:
+            await presence_db.init()
+            presence_worker.start()
+            presence_started = True
+            logger.info("presence module started")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("presence module init failed: %s", exc)
     try:
         yield
     finally:
         if task:
             task.cancel()
+        if presence_started:
+            try:
+                from presence.app import db as presence_db
+                from presence.app import worker as presence_worker
+                await presence_worker.stop()
+                await presence_db.close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def create_app() -> FastAPI:
@@ -186,6 +208,16 @@ def create_app() -> FastAPI:
         )
     else:
         logger.info("Control Center: все обязательные переменные заданы")
+
+    # r!z3 Presence: публичный сервис Rich Presence на /status/*.
+    # Монтируется до panel static (catch-all "/"), поэтому свой
+    # catch-all внутри подприложения не конфликтует с API.
+    try:
+        from presence.app.main import app as presence_app
+        app.mount("/status", presence_app, name="presence")
+        logger.info("presence app mounted at /status")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("presence app mount failed: %s", exc)
 
     # React-сборка панели (panel/dist). Если каталог отсутствует
     # (dev-окружение без frontend build), API продолжает работать —
