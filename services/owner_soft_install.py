@@ -415,8 +415,7 @@ async def apply_layout(guild, journal):
     for cid, name, acl, parent in planned:
         async def verify(r):
             ch = await guild.fetch_channel(cid)
-            if (ch.name != name or channel_acl(ch) != acl
-                    or getattr(ch, "category_id", None) != parent):
+            if (ch.name != name or channel_acl(ch) != [tuple(x) for x in r["acl"]]):
                 raise InstallBlocked("Изменение прав/категории или имени: " + str(cid))
 
         async def action():
@@ -425,7 +424,7 @@ async def apply_layout(guild, journal):
                 raise InstallBlocked("ACL изменился до операции: " + str(cid))
             if ch.name != name:
                 await ch.edit(name=name, reason=REASON)
-            return {"id": cid}
+            return {"id": cid, "acl": acl, "parent": parent}
 
         await journal.once("layout:name:" + str(cid), action, verify)
 
@@ -461,13 +460,16 @@ async def apply_layout(guild, journal):
 
         async def verify_move(r):
             fresh = await guild.fetch_channel(cid)
-            if fresh.category_id != target.id or channel_acl(fresh) != acl:
+            if fresh.category_id != target.id or channel_acl(fresh) != [tuple(x) for x in r["acl"]]:
                 raise InstallBlocked("Staff move changed ACL: " + str(cid))
 
         async def move():
-            if ch.category_id != target.id:
-                await ch.edit(category=target, sync_permissions=False, reason=REASON)
-            return {"id": cid}
+            fresh = await guild.fetch_channel(cid)
+            if channel_acl(fresh) != acl:
+                raise InstallBlocked("ACL changed before staff move")
+            if fresh.category_id != target.id:
+                await fresh.edit(category=target, sync_permissions=False, reason=REASON)
+            return {"id": cid, "acl": acl}
 
         await journal.once("layout:staff_move:" + str(cid), move, verify_move)
     return {"renamed": len(planned), "skipped_ids": skipped, "staff": staff["id"]}
@@ -558,3 +560,20 @@ async def publish_voice_card(bot, guild, journal):
         return {"id": binding["message_id"], "channel_id": cid}
 
     return await journal.once("panel:voice_control", action, verify)
+
+
+async def require_no_active_tournaments(guild):
+    from storage.json_store import store
+    from storage.br_store import br_store
+    from ultimatum.store import ultimatum_store
+    from ultimatum.bracket import Format
+    from models.tournament import TournamentPhase
+    from models.br_tournament import BRTournamentPhase
+    if any(t.phase != TournamentPhase.COMPLETE for t in store.get_by_guild(guild.id)):
+        raise InstallBlocked("Есть незавершённый турнир 4×4.")
+    if any(t.phase not in (BRTournamentPhase.COMPLETE, BRTournamentPhase.CANCELLED)
+           for t in br_store.get_by_guild(guild.id)):
+        raise InstallBlocked("Есть незавершённый BR.")
+    for fmt in Format:
+        if await ultimatum_store.get_active_tournament(guild.id, fmt):
+            raise InstallBlocked("Есть незавершённый Ultimatum.")
