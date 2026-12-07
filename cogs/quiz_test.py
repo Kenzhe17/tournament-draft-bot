@@ -52,20 +52,46 @@ class QuizTestCog(commands.Cog):
 
     # -- plumbing ----------------------------------------------------
 
-    def _quiztest_host(self) -> Any | None:
-        """Переиспользуем V2 host из QuizTimeCog (тот же resolve_channel,
-        тот же asset root). None — V2 выключен."""
-        qt = self.bot.get_cog("QuizTime")
-        if qt is not None and hasattr(qt, "_v2"):
+    # Зарегистрированное имя cog'а — get_cog ищет по __cog_name__
+    # (== имени класса), а НЕ по команде "/quiz".
+    _QUIZ_COG_NAME = "QuizTimeCog"
+
+    def _quiztest_host(self) -> tuple[Any | None, str | None]:
+        """(host, None) или (None, reason) — reason различает
+        диагностику: ``quiz_cog_missing`` / ``v2_api_missing`` /
+        ``host_init_failed`` / ``feature_disabled`` /
+        ``host_unavailable``."""
+        qt = self.bot.get_cog(self._QUIZ_COG_NAME)
+        if qt is None:
+            logger.error("qt3test: %s not registered",
+                         self._QUIZ_COG_NAME)
+            return None, "quiz_cog_missing"
+        v2_fn = getattr(qt, "_v2", None)
+        if v2_fn is None:
+            logger.error("qt3test: %s has no _v2()",
+                         self._QUIZ_COG_NAME)
+            return None, "v2_api_missing"
+        try:
+            host = v2_fn()
+        except Exception:
+            logger.exception("qt3test host resolve failed")
+            return None, "host_init_failed"
+        if host is None:
+            # _v2() вернул None — отличаем выключенный feature flag
+            # от недоступности модулей/инициализации.
             try:
-                return qt._v2()
+                from config import quiz_time_v2_enabled
+                if not quiz_time_v2_enabled():
+                    return None, "feature_disabled"
             except Exception:
-                logger.exception("qt3test host resolve failed")
-        return None
+                logger.debug("qt3test flag probe failed",
+                             exc_info=True)
+            return None, "host_unavailable"
+        return host, None
 
     async def _resolve_pack_ids(self, interaction: discord.Interaction,
                                 raw: str) -> list[int] | None:
-        qt = self.bot.get_cog("QuizTime")
+        qt = self.bot.get_cog(self._QUIZ_COG_NAME)
         if qt is not None and hasattr(qt, "_resolve_pack_ids"):
             return await qt._resolve_pack_ids(
                 int(interaction.guild_id), raw)
@@ -102,11 +128,23 @@ class QuizTestCog(commands.Cog):
                 "⛔ /quiztest доступен только владельцу и "
                 "администраторам.", ephemeral=True)
             return
-        host = self._quiztest_host()
+        host, host_err = self._quiztest_host()
         if host is None:
-            await interaction.response.send_message(
-                "Quiz Time V2 недоступен (feature flag).",
-                ephemeral=True)
+            msg = {
+                "quiz_cog_missing":
+                    "QuizTime cog не загружен — V2 host недоступен.",
+                "feature_disabled":
+                    "Quiz Time V2 недоступен (feature flag).",
+                "host_init_failed":
+                    "Quiz Time V2 host не инициализирован — "
+                    "смотрите логи.",
+                "v2_api_missing":
+                    "QuizTimeCog не предоставляет V2 API.",
+                "host_unavailable":
+                    "Quiz Time V2 host недоступен — смотрите логи.",
+            }.get(host_err, "Quiz Time V2 недоступен.")
+            await interaction.response.send_message(msg,
+                                                    ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
         try:
