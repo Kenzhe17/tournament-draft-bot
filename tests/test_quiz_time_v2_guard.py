@@ -1704,3 +1704,87 @@ async def test_messaging_channel_ids_still_fails_closed():
     assert len(ids) == 60  # полный список возвращён для policy error
     with pytest.raises(am._v1.AutoModPolicyError):
         am.compute_exempt(ids, 10)
+
+
+def _guild_with(n_roots: int, n_threads: int, *, cats: int = 0,
+                game_cat: int | None = None, game_id: int = 10):
+    """Параметризованная топология: game + n_roots messaging roots
+    (+cats категорий, game может лежать в game_cat) + n_threads."""
+    game = SimpleNamespace(id=game_id, parent_id=game_cat,
+                           type=discord.ChannelType.text)
+    channels = [game]
+    cat_objs = []
+    for i in range(cats):
+        c = SimpleNamespace(id=5000 + i,
+                            type=discord.ChannelType.category)
+        cat_objs.append(c)
+        channels.append(c)
+    for i in range(n_roots):
+        parent = None
+        if cats:
+            parent = 5000 + (i % cats)
+            if game_cat is not None and i % cats == game_cat - 5000:
+                parent = game_cat
+        channels.append(SimpleNamespace(
+            id=100 + i, type=discord.ChannelType.text, parent_id=parent))
+    threads = [SimpleNamespace(id=9000 + i, parent_id=100 + (i % max(1, n_roots)))
+               for i in range(n_threads)]
+    return SimpleNamespace(channels=channels, threads=threads), game
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("n_roots,n_threads,expect", [
+    (20, 30, "full"),     # ~50 граница: все поверхности явно
+    (25, 40, "roots"),    # 56 exempt кейс из prod-лога -> roots tier
+    (40, 100, "roots"),
+    (200, 300, "fail"),   # 200+ каналов без категорий -> fail closed
+])
+async def test_exempt_compression_scales(n_roots, n_threads, expect):
+    """Масштабирование по ярусам: <=50 surfaces -> full; roots<=50 ->
+    roots; иначе без категорий — fail closed (compute_exempt raise)."""
+    guild, game = _guild_with(n_roots, n_threads)
+    game.archived_threads = None
+    ids = await am.messaging_channel_ids(guild, game)
+    if expect == "full":
+        assert len(ids) == n_roots + n_threads
+        assert 10 not in ids
+    elif expect == "roots":
+        assert set(ids) == {100 + i for i in range(n_roots)}
+        assert am.compute_exempt(ids, 10) == sorted(ids)
+    else:
+        assert len(ids) > am.MAX_EXEMPT_CHANNELS
+        with pytest.raises(am._v1.AutoModPolicyError):
+            am.compute_exempt(ids, 10)
+
+
+@pytest.mark.asyncio
+async def test_game_category_never_exempted_whole():
+    """Категория игрового канала НЕ exempt'ится целиком — иначе
+    правило не действовало бы и в самом игровом канале."""
+    # 60 roots под 2 категориями; game внутри cat 5000.
+    guild, game = _guild_with(60, 200, cats=2, game_cat=5000)
+    game.archived_threads = None
+    ids = await am.messaging_channel_ids(guild, game)
+    assert 5000 not in ids, "категория игрового канала exempt'нута!"
+    # Соседи по категории игрового канала — exempt'нуты явно.
+    sibling_ids = [i for i in ids if 100 <= i < 200]
+    assert sibling_ids, "каналы категории игры потеряны"
+    assert am.compute_exempt(ids, 10) == sorted(ids)
+
+
+@pytest.mark.asyncio
+async def test_category_tier_uncategorized_and_mixed():
+    """Tier-3: categorized каналы покрыты категориями, uncategorized
+    и каналы категории игры — явно."""
+    guild, game = _guild_with(60, 100, cats=3, game_cat=None)
+    # Делаем часть каналов uncategorized.
+    for i, c in enumerate(guild.channels):
+        if getattr(c, "id", 0) and 100 <= c.id < 160 and c.id % 2:
+            c.parent_id = None
+    game.archived_threads = None
+    ids = await am.messaging_channel_ids(guild, game)
+    cats = {5000, 5001, 5002}
+    assert cats <= set(ids)
+    # Uncategorized roots присутствуют явно.
+    assert any(100 <= i < 160 and i % 2 == 1 for i in ids)
+    assert len(ids) <= am.MAX_EXEMPT_CHANNELS
