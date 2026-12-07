@@ -10,6 +10,7 @@ backups/
 
 # smoke harness runtime artifacts
 tools/cc_smoke/uvicorn.log
+.i8_7_review/
 
 # local review center
 .review_pgdata/

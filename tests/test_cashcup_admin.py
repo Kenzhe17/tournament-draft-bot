@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from discord.ext import commands
 
+import config
 import services.moderation_service as ms
 from cogs import cashcup
 
@@ -20,8 +21,9 @@ def _member(*, admin_perm=False, owner_id=0, user_id=555, bot_owner=0, admin_ids
 
 @pytest.fixture(autouse=True)
 def _clean_ids(monkeypatch):
-    monkeypatch.setattr(ms, "BOT_OWNER_ID", 0)
-    monkeypatch.setattr(ms, "ADMIN_USER_IDS", set())
+    # R1.3: _is_cashcup_admin читает config напрямую (без moderation_service).
+    monkeypatch.setattr(config, "BOT_OWNER_ID", 0)
+    monkeypatch.setattr(config, "ADMIN_USER_IDS", set())
 
 
 def test_guild_owner_is_admin():
@@ -35,12 +37,12 @@ def test_discord_administrator_is_admin():
 
 
 def test_bot_owner_id_is_admin(monkeypatch):
-    monkeypatch.setattr(ms, "BOT_OWNER_ID", 4242)
+    monkeypatch.setattr(config, "BOT_OWNER_ID", 4242)
     assert cashcup._is_cashcup_admin(_member(user_id=4242)) is True
 
 
 def test_admin_user_ids_is_admin(monkeypatch):
-    monkeypatch.setattr(ms, "ADMIN_USER_IDS", {9001, 9002})
+    monkeypatch.setattr(config, "ADMIN_USER_IDS", {9001, 9002})
     assert cashcup._is_cashcup_admin(_member(user_id=9001)) is True
     assert cashcup._is_cashcup_admin(_member(user_id=9003)) is False
 

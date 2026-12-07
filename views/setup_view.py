@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from utils.tournament_names import player_nickname
+
 from config import replace_emojis, GUILD_ID
 
 import asyncio
@@ -119,7 +121,9 @@ class PlayerSelectView(discord.ui.View):
             min_values=1,
             max_values=1,
             options=[
-                discord.SelectOption(label=label[:100], value=value)
+                discord.SelectOption(label=label[:100], value=value,
+                    description=(f"ID {value}" if value.isdigit() else value[:100])
+                    if sum(1 for name, _ in self.players if name == label) > 1 else None)
                 for label, value in current_players
             ]
         )
@@ -186,6 +190,10 @@ class CircleSelectButton(discord.ui.Button):
         self.circle_name = circle_name
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        await self._join(interaction)
+
+    async def _join(self, interaction: discord.Interaction, *,
+                    confirmed_id=None, confirmed_name=None) -> None:
         try:
             tournament = store.get(self.guild_id, self.channel_id)
             if not tournament or tournament.phase != TournamentPhase.SETUP:
@@ -193,6 +201,11 @@ class CircleSelectButton(discord.ui.Button):
                     replace_emojis("Турнир не в фазе настройки."),
                     ephemeral=True
                 )
+                return
+
+            if confirmed_id is not None and str(tournament.id) != confirmed_id:
+                await interaction.response.send_message(
+                    "Этот турнир уже сменился. Войди заново.", ephemeral=True)
                 return
 
             from services import vac_service
@@ -256,6 +269,20 @@ class CircleSelectButton(discord.ui.Button):
             # повторяться у разных пользователей и меняться со временем.
             user_id = interaction.user.id
             user_name = interaction.user.display_name or interaction.user.name
+
+            from utils.tournament_names import needs_warning
+            from views.tournament_nickname_warning import show_warning
+            current = store.get(self.guild_id, self.channel_id)
+            if current is not tournament or current.phase != TournamentPhase.SETUP:
+                await interaction.response.send_message(
+                    "Турнир изменился. Повтори вход.", ephemeral=True)
+                return
+            registered_name, _ = _find_entry_by_uid(tournament, user_id)
+            if registered_name is None and needs_warning(user_name) and (
+                confirmed_id != str(tournament.id) or confirmed_name != user_name
+            ):
+                await show_warning(interaction, self, tournament.id, user_name)
+                return
 
             # Legacy-записи без user_id: если display_name совпадает
             # с уже сохранённым именем без привязанного ID — считаем
@@ -340,6 +367,10 @@ class JoinPoolButton(discord.ui.Button):
         self.limit = limit
 
     async def callback(self, interaction: discord.Interaction) -> None:
+        await self._join(interaction)
+
+    async def _join(self, interaction: discord.Interaction, *,
+                    confirmed_id=None, confirmed_name=None) -> None:
         try:
             tournament = store.get(self.guild_id, self.channel_id)
             if not tournament or tournament.phase != TournamentPhase.SETUP:
@@ -347,6 +378,11 @@ class JoinPoolButton(discord.ui.Button):
                     replace_emojis("Турнир не в фазе настройки."),
                     ephemeral=True
                 )
+                return
+
+            if confirmed_id is not None and str(tournament.id) != confirmed_id:
+                await interaction.response.send_message(
+                    "Этот турнир уже сменился. Войди заново.", ephemeral=True)
                 return
 
             from services import vac_service
@@ -395,6 +431,20 @@ class JoinPoolButton(discord.ui.Button):
             # Идентификация по Discord user_id (см. CircleSelectButton).
             user_id = interaction.user.id
             user_name = interaction.user.display_name or interaction.user.name
+
+            from utils.tournament_names import needs_warning
+            from views.tournament_nickname_warning import show_warning
+            current = store.get(self.guild_id, self.channel_id)
+            if current is not tournament or current.phase != TournamentPhase.SETUP:
+                await interaction.response.send_message(
+                    "Турнир изменился. Повтори вход.", ephemeral=True)
+                return
+            registered_name, _ = _find_entry_by_uid(tournament, user_id)
+            if registered_name is None and needs_warning(user_name) and (
+                confirmed_id != str(tournament.id) or confirmed_name != user_name
+            ):
+                await show_warning(interaction, self, tournament.id, user_name)
+                return
 
             existing_name, _loc = _find_entry_by_uid(tournament, user_id)
             if existing_name is None:
@@ -545,7 +595,7 @@ def _player_select_entries(tournament: Tournament) -> list[tuple[str, str]]:
     for name in names:
         uid = tournament.player_user_ids.get(name, 0)
         value = str(uid) if uid and uid > 0 else f"n:{name}"
-        entries.append((name, value))
+        entries.append((player_nickname(tournament, name), value))
     return entries
 
 

@@ -1,511 +1,580 @@
-"""Coin Flip game cog with embedded game logic."""
+"""Coin Flip (Орёл или решка) — durable PvE мини-игра (I8.7/G3).
 
-import sys
-import os
+Ставка списывается и результат рассчитывается атомарно через
+services.game_sessions (PG): kill-switch, дедупликация action_id,
+idempotent settlement, recovery после рестарта. PvP-режим выведен —
+G3 покрывает только PvE с gross-выплатой 160%.
+"""
+
+import io
+import logging
+import secrets
+from pathlib import Path
+from typing import TYPE_CHECKING, Optional
+
 import discord
 from utils.design import compose, text_card
-import secrets
-import asyncio
-import logging
 from discord import app_commands
 from discord.ext import commands
-from typing import Optional
 
+from services import game_sessions, game_rules
 from storage.user_balance_store import user_balance_store
 from utils.embeds import replace_emojis
 from config import get_emoji
-from utils.permissions import is_bot_owner
+
+if TYPE_CHECKING:
+    from main import TournamentBot
 
 logger = logging.getLogger(__name__)
 
-# Locks for atomic transactions
-_user_locks = {}
-_guild_locks = {}
+_ASSETS = Path(__file__).resolve().parents[2] / "assets" / "coin_flip"
 
 
-def get_user_lock(guild_id: int, user_id: int) -> asyncio.Lock:
-    """Get or create a lock for user operations."""
+def get_user_lock(guild_id: int, user_id: int):
+    """Legacy helper — сохранён для совместимости импортов."""
+    import asyncio
+    if not hasattr(get_user_lock, "_locks"):
+        get_user_lock._locks = {}
     key = (guild_id, user_id)
-    if key not in _user_locks:
-        _user_locks[key] = asyncio.Lock()
-    return _user_locks[key]
-
-
-def get_guild_lock(guild_id: int) -> asyncio.Lock:
-    """Get or create a lock for guild operations."""
-    if guild_id not in _guild_locks:
-        _guild_locks[guild_id] = asyncio.Lock()
-    return _guild_locks[guild_id]
-
-
-class CoinFlipGame:
-    """Класс для хранения состояния игры."""
-
-    def __init__(
-        self,
-        guild_id: int,
-        channel_id: int,
-        initiator_id: int,
-        bet: int,
-        opponent_id: Optional[int] = None,
-        initiator_choice: Optional[str] = None
-    ):
-        self.guild_id = guild_id
-        self.channel_id = channel_id
-        self.initiator_id = initiator_id
-        self.bet = bet
-        self.opponent_id = opponent_id
-        self.initiator_choice = initiator_choice  # "heads" or "tails"
-        self.opponent_choice: Optional[str] = None
-        self.result: Optional[str] = None
-        self.winner: Optional[int] = None
-        self.is_active = True
+    if key not in get_user_lock._locks:
+        get_user_lock._locks[key] = asyncio.Lock()
+    return get_user_lock._locks[key]
 
 
 class CoinFlipView(discord.ui.View):
-    """View для игры Монетка."""
+    """View для игры Монетка (PvE, durable-сессия)."""
 
-    def __init__(self, game: CoinFlipGame):
+    def __init__(self, guild_id: int, user_id: int, bet: int,
+                 session_id: str = None, state: dict = None):
         super().__init__(timeout=60)
-        self.game = game
+        self.guild_id = guild_id
+        self.user_id = user_id
+        self.bet = bet
+        self.session_id = session_id
+        self.phase = "awaiting_choice"  # awaiting_choice | done
+        self.choice: Optional[str] = None
+        self.result: Optional[str] = None
+        self.won = False
+        self.game_over = False
+        self.rules_version = game_rules.RULES_VERSION
+        self._gen = 0
+        self._state_version = None
+        self._last_credited = None
+        if state:
+            self.phase = state.get("phase", "awaiting_choice")
+            self.choice = state.get("choice")
+            self.result = state.get("result")
+            self.won = bool(state.get("won", False))
+            self.game_over = bool(state.get("game_over", False))
+            self.rules_version = state.get(
+                "rules_version", self.rules_version)
+            self._gen = int(state.get("_gen", 0))
+
+    def _persist_state(self) -> dict:
+        return {
+            "phase": self.phase,
+            "choice": self.choice,
+            "result": self.result,
+            "won": self.won,
+            "game_over": self.game_over,
+            "rules_version": self.rules_version,
+            "_gen": self._gen,
+        }
 
     async def on_timeout(self) -> None:
-        """Вернуть ставку инициатору, если игра не завершена."""
-        game = self.game
-        if game.result is not None or not game.is_active:
+        """Тайм-аут до выбора стороны = uncommitted refund
+        (lifecycle_settle сам различает refund/forfeit)."""
+        if self.game_over:
             return
-        game.is_active = False  # пометить до возврата — защита от двойного refund
-        try:
-            lock = get_user_lock(game.guild_id, game.initiator_id)
-            async with lock:
-                await user_balance_store.add_balance(game.guild_id, game.initiator_id, game.bet)
-            logger.info(f"CoinFlip timeout: refunded {game.bet} to {game.initiator_id}")
-        except Exception as e:
-            logger.error(f"CoinFlip on_timeout refund failed: {e}")
+        self.game_over = True
+        if self.session_id:
+            try:
+                res = await game_sessions.lifecycle_settle(
+                    self.session_id, kind="timeout",
+                    expected_gen=self._gen,
+                )
+                logger.info(
+                    f"CoinFlip timeout: session {self.session_id} "
+                    f"settled={res.settled} refunded={res.refunded} "
+                    f"err={res.error}")
+            except Exception as e:
+                logger.error(f"CoinFlip on_timeout settle failed: {e}")
+            return
 
-    def create_game_embed(self, state: str = "menu", initiator_avatar: str = None) -> discord.Embed:
-        """Создать embed для разных состояний игры."""
+    def _multiplier_text(self) -> str:
+        if game_rules.is_g3_version(self.rules_version):
+            return "1.60x"
+        return "1.6x"
+
+    def _win_amount(self) -> int:
+        if self._last_credited is not None:
+            return int(self._last_credited)
+        if game_rules.is_g3_version(self.rules_version):
+            return game_rules.settlement("coin_flip", self.bet, "win")
+        return self.bet * 8 // 5
+
+    def create_embed(self, state: str = "playing",
+                     result: str = None) -> discord.Embed:
+        """Embed для состояний: playing/menu, animating, result."""
         embed = discord.Embed(
-            title=f"**COIN FLIP | /coin_flip**",
+            title="**COIN FLIP | /coin_flip**",
             color=discord.Color.from_rgb(69, 69, 69)
         )
 
-        if state == "menu":
-            mode = "PvP" if self.game.opponent_id else "PvE"
-            opponent = f"<@{self.game.opponent_id}>" if self.game.opponent_id else "Бот"
-
-            if initiator_avatar:
-                embed.set_thumbnail(url=initiator_avatar)
-
+        if state in ("playing", "menu", "awaiting_choice"):
             embed.add_field(
-                name=f"  Информация о игре",
-                value=f"• Режим: **{mode}**\n"
-                      f"• Игрок: <@{self.game.initiator_id}>\n"
-                      f"• Ставка: **{self.game.bet}** {get_emoji('money')}\n"
-                      f"• Множитель: **1.6x** (PvE)",
+                name="  Информация о игре",
+                value=f"• Режим: **PvE**\n"
+                      f"• Игрок: <@{self.user_id}>\n"
+                      f"• Ставка: **{self.bet}** {get_emoji('money')}\n"
+                      f"• Множитель: **{self._multiplier_text()}**",
                 inline=False
             )
-
             embed.add_field(
-                name=f"  Правила",
-                value="Выберите сторону монеты (PvE) или дождитесь ответа оппонента (PvP).",
+                name="  Правила",
+                value="Выберите сторону монеты. Угадаете — получаете "
+                      " gross-выплату 1.60× ставки. Отмена возможна до "
+                      "выбора — затем это фиксация исхода. "
+                      "Тайм-аут до выбора — возврат ставки.",
                 inline=False
             )
 
         elif state == "animating":
             embed.add_field(
-                name=f"  Результат",
-                value=f"• Монета подбрасывается... ",
+                name="  Результат",
+                value="• Монета подбрасывается…",
                 inline=False
             )
 
         elif state == "result":
-            if self.game.opponent_id:
-                # PvP result
-                result_text = "Орёл" if self.game.result == "heads" else "Решка"
+            side_text = "Орёл" if self.choice == "heads" else "Решка"
+            result_text = "Орёл" if self.result == "heads" else "Решка"
+            if self.won:
                 embed.color = discord.Color.green()
                 embed.add_field(
-                    name=f"  Результат",
-                    value=f"• Выпало: **{result_text}**\n"
-                          f"• Победитель: <@{self.game.winner}> (+**{self.game.bet * 2}** {get_emoji('money')})",
+                    name="  Результат",
+                    value=f"• Ваша ставка: **{side_text}**\n"
+                          f"• Выпало: **{result_text}**\n"
+                          f"• Итог: Вы выиграли "
+                          f"**{self._win_amount()}** {get_emoji('money')}!",
                     inline=False
                 )
             else:
-                # PvE result
-                initiator_text = "Орёл" if self.game.initiator_choice == "heads" else "Решка"
-                result_text = "Орёл" if self.game.result == "heads" else "Решка"
-                won = self.game.initiator_choice == self.game.result
-
-                if won:
-                    embed.color = discord.Color.green()
-                    embed.add_field(
-                        name=f"  Результат",
-                        value=f"• Ваша ставка: **{initiator_text}**\n"
-                              f"• Выпало: **{result_text}**\n"
-                              f"• Итог: Вы выиграли **{self.game.bet * 8 // 5}** {get_emoji('money')}!",
-                        inline=False
-                    )
-                else:
-                    embed.color = discord.Color.red()
-                    embed.add_field(
-                        name=f"  Результат",
-                        value=f"• Ваша ставка: **{initiator_text}**\n"
-                              f"• Выпало: **{result_text}**\n"
-                              f"• Итог: Вы проиграли **{self.game.bet}** {get_emoji('money')}.",
-                        inline=False
-                    )
+                embed.color = discord.Color.red()
+                embed.add_field(
+                    name="  Результат",
+                    value=f"• Ваша ставка: **{side_text}**\n"
+                          f"• Выпало: **{result_text}**\n"
+                          f"• Итог: Вы проиграли **{self.bet}** "
+                          f"{get_emoji('money')}.",
+                    inline=False
+                )
 
         return embed
 
+    def sync_buttons(self) -> None:
+        """Актуальный набор кнопок под фазу."""
+        self.clear_items()
+        if not self.game_over and self.phase == "awaiting_choice":
+            self.add_item(CoinFlipHeadsButton(self))
+            self.add_item(CoinFlipTailsButton(self))
+            self.add_item(CoinFlipCancelButton(self))
+
 
 class CoinFlipHeadsButton(discord.ui.Button):
-    """Кнопка выбора Орла (PvE)."""
+    """Кнопка выбора Орла."""
 
-    def __init__(self, game: CoinFlipGame, game_view: CoinFlipView):
+    def __init__(self, game_view: CoinFlipView):
         super().__init__(style=discord.ButtonStyle.primary, label="Орёл")
-        self.game = game
         self.game_view = game_view
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.game.initiator_id:
-            await interaction.response.send_message("Это не ваша игра.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        if not self.game.is_active or self.game.result is not None:
-            await interaction.response.send_message("Игра уже завершена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        self.game.initiator_choice = "heads"
-        await start_game(interaction, self.game, self.game_view)
+        await _handle_choice(interaction, self.game_view, "heads")
 
 
 class CoinFlipTailsButton(discord.ui.Button):
-    """Кнопка выбора Решки (PvE)."""
+    """Кнопка выбора Решки."""
 
-    def __init__(self, game: CoinFlipGame, game_view: CoinFlipView):
+    def __init__(self, game_view: CoinFlipView):
         super().__init__(style=discord.ButtonStyle.secondary, label="Решка")
-        self.game = game
         self.game_view = game_view
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.game.initiator_id:
-            await interaction.response.send_message("Это не ваша игра.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        if not self.game.is_active or self.game.result is not None:
-            await interaction.response.send_message("Игра уже завершена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        self.game.initiator_choice = "tails"
-        await start_game(interaction, self.game, self.game_view)
+        await _handle_choice(interaction, self.game_view, "tails")
 
 
 class CoinFlipCancelButton(discord.ui.Button):
-    """Кнопка отмены игры."""
+    """Кнопка отмены (до выбора — полный возврат)."""
 
-    def __init__(self, game: CoinFlipGame):
+    def __init__(self, game_view: CoinFlipView):
         super().__init__(style=discord.ButtonStyle.danger, label="Отмена")
-        self.game = game
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.game.initiator_id:
-            await interaction.response.send_message("Это не ваша игра.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        if not self.game.is_active or self.game.result is not None:
-            await interaction.response.send_message("Игра уже завершена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        self.game.is_active = False  # до возврата — защита от гонки с on_timeout
-        # Return bet to initiator
-        lock = get_user_lock(self.game.guild_id, self.game.initiator_id)
-        async with lock:
-            await user_balance_store.add_balance(
-                self.game.guild_id,
-                self.game.initiator_id,
-                self.game.bet
-            )
-
-        await interaction.response.edit_message( view=text_card("Игра отменена. Ставка возвращена."), allowed_mentions=discord.AllowedMentions.none())
-
-
-class CoinFlipAcceptButton(discord.ui.Button):
-    """Кнопка принятия вызова (PvP)."""
-
-    def __init__(self, game: CoinFlipGame, game_view: CoinFlipView):
-        super().__init__(style=discord.ButtonStyle.success, label="Принять вызов")
-        self.game = game
         self.game_view = game_view
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.game.opponent_id:
-            await interaction.response.send_message("Вы не были вызваны.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        if interaction.user.id != self.game_view.user_id:
+            await interaction.response.send_message(
+                "Это не ваша игра.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
             return
-
-        # Защита от повторного нажатия «Принять» (двойное списание ставки)
-        if getattr(self.game, "_accepting", False) or not self.game.is_active:
-            await interaction.response.send_message("Игра уже завершена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        gv = self.game_view
+        if gv.game_over or getattr(gv, "_resolving", False):
+            await interaction.response.send_message(
+                "Игра уже завершена.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
             return
-        self.game._accepting = True
-
-        # Deduct bet from opponent
-        lock = get_user_lock(self.game.guild_id, self.game.opponent_id)
-        async with lock:
-            balance = await user_balance_store.get_balance(self.game.guild_id, self.game.opponent_id)
-            if balance < self.game.bet:
-                await interaction.response.send_message(
-                    f"Недостаточно монет. У вас: {balance}",
-                    ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        gv.game_over = True
+        if gv.session_id:
+            try:
+                res = await game_sessions.lifecycle_settle(
+                    gv.session_id, kind="cancel", expected_gen=gv._gen)
+            except Exception as e:
+                res = None
+                logger.error(f"CoinFlip cancel settle failed: {e}")
+            if res is not None and res.settled:
+                if res.refunded:
+                    await interaction.response.edit_message(
+                        view=text_card("Игра отменена. Ставка возвращена."),
+                        allowed_mentions=discord.AllowedMentions.none())
+                else:
+                    await interaction.response.edit_message(
+                        view=text_card("Ставка проиграна."),
+                        allowed_mentions=discord.AllowedMentions.none())
                 return
-
-            await user_balance_store.subtract_balance(
-                self.game.guild_id,
-                self.game.opponent_id,
-                self.game.bet
-            )
-
-        await start_game(interaction, self.game, self.game_view)
-
-
-class CoinFlipDeclineButton(discord.ui.Button):
-    """Кнопка отклонения вызова (PvP)."""
-
-    def __init__(self, game: CoinFlipGame):
-        super().__init__(style=discord.ButtonStyle.danger, label="Отклонить")
-        self.game = game
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.game.opponent_id:
-            await interaction.response.send_message("Вы не были вызваны.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            err = res.error if res is not None else "error"
+            msg = {
+                "not_active": "Игра уже завершена.",
+                "stale_view": "Эта карточка устарела — игра продолжена "
+                             "в восстановленной карточке.",
+            }.get(err, "Ошибка обработки. Сессия будет восстановлена "
+                       "автоматически.")
+            await interaction.response.edit_message(
+                view=text_card(msg),
+                allowed_mentions=discord.AllowedMentions.none())
             return
-
-        if not self.game.is_active or self.game.result is not None:
-            await interaction.response.send_message("Игра уже завершена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        self.game.is_active = False  # до возврата — защита от гонки с on_timeout
-        # Return bet to initiator
-        lock = get_user_lock(self.game.guild_id, self.game.initiator_id)
-        async with lock:
-            await user_balance_store.add_balance(
-                self.game.guild_id,
-                self.game.initiator_id,
-                self.game.bet
-            )
-
-        await interaction.response.edit_message( view=text_card("Вызов отклонён. Ставка возвращена."), allowed_mentions=discord.AllowedMentions.none())
+        await interaction.response.edit_message(
+            view=text_card("Игра отменена. Ставка возвращена."),
+            allowed_mentions=discord.AllowedMentions.none())
 
 
 class CoinFlipPlayAgainButton(discord.ui.Button):
-    """Кнопка сыграть снова."""
+    """Кнопка сыграть снова (новая durable-сессия)."""
 
-    def __init__(self, bet: int, opponent_id: Optional[int] = None, user_id: int = None):
-        super().__init__(style=discord.ButtonStyle.primary, label="Сыграть снова")
+    def __init__(self, bet: int, user_id: int):
+        super().__init__(style=discord.ButtonStyle.primary,
+                         label="Сыграть снова")
         self.bet = bet
-        self.opponent_id = opponent_id
         self.user_id = user_id
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        if self.user_id and interaction.user.id != self.user_id:
-            await interaction.response.send_message("Это не ваша игра.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "Это не ваша игра.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
             return
-
-        # Защита от повторного нажатия (двойное списание ставки)
         if getattr(self, "_activated", False):
-            await interaction.response.send_message("Игра уже запущена.", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            await interaction.response.send_message(
+                "Игра уже запущена.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
             return
         self._activated = True
 
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        # Validate bet
-        if self.bet < 10 or self.bet > 10000:
+        if not game_rules.is_valid_bet("coin_flip", self.bet):
             self._activated = False
+            lo, hi = game_rules.bet_bounds("coin_flip")
             await interaction.response.send_message(
-                "Ставка должна быть от 10 до 10,000 монет.",
+                f"Ставка должна быть от {lo:,} до {hi:,} монет.",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
-        # Check balance
-        balance = await user_balance_store.get_balance(guild_id, user_id)
-        if balance < self.bet:
-            self._activated = False
-            await interaction.response.send_message(
-                f"Недостаточно монет. У вас: {balance}",
-                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        # Deduct bet atomically
-        lock = get_user_lock(guild_id, user_id)
-        async with lock:
-            balance = await user_balance_store.get_balance(guild_id, user_id)
-            if balance < self.bet:
-                self._activated = False
-                await interaction.response.send_message(
-                    f"Недостаточно монет. У вас: {balance}",
-                    ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                return
-
-            await user_balance_store.subtract_balance(guild_id, user_id, self.bet)
-
-        # Create game
-        game = CoinFlipGame(
-            guild_id=guild_id,
+        start = await game_sessions.start_paid_session(
+            guild_id=guild_id, user_id=user_id,
+            game_id="coin_flip", bet=self.bet,
+            state={"phase": "awaiting_choice", "rules_version":
+                   game_rules.RULES_VERSION, "_gen": 0},
             channel_id=interaction.channel_id,
-            initiator_id=user_id,
-            bet=self.bet,
-            opponent_id=self.opponent_id
+            message_id=getattr(interaction.message, "id", None),
         )
+        if not start.ok:
+            self._activated = False
+            msg = _start_error_text(start.error, guild_id, user_id)
+            await interaction.response.send_message(
+                msg, ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            return
 
-        # Create view
-        view = CoinFlipView(game)
+        try:
+            game_view = CoinFlipView(
+                guild_id, user_id, self.bet,
+                session_id=start.session_id)
+            game_view.sync_buttons()
+            embed = game_view.create_embed("playing")
+            await interaction.response.edit_message(
+                view=compose(embed, game_view),
+                allowed_mentions=discord.AllowedMentions.none())
+        except Exception as e:
+            logger.error(f"CoinFlip replay card failed: {e}")
+            try:
+                await game_sessions.refund_if_uncommitted(start.session_id)
+            except Exception as e2:
+                logger.error(f"CoinFlip post-debit refund failed: {e2}")
 
-        if self.opponent_id:
-            # PvP mode
-            view.add_item(CoinFlipAcceptButton(game, game_view=view))
-            view.add_item(CoinFlipDeclineButton(game))
-        else:
-            # PvE mode
-            view.add_item(CoinFlipHeadsButton(game, game_view=view))
-            view.add_item(CoinFlipTailsButton(game, game_view=view))
 
-        # Edit the message
-        embed = view.create_game_embed("menu", interaction.user.display_avatar.url)
-        await interaction.response.edit_message(view=compose(embed, view), allowed_mentions=discord.AllowedMentions.none())
+async def _start_error_text(error: str, guild_id: int,
+                            user_id: int) -> str:
+    if error == "insufficient":
+        balance = await user_balance_store.get_balance(guild_id, user_id)
+        return f"Недостаточно монет. У вас: {balance}"
+    if error == "disabled":
+        return "Игра временно отключена."
+    if error == "already_active":
+        return "У вас уже есть активная игра. Завершите её."
+    return "Не удалось начать игру. Попробуйте позже."
 
 
-async def start_game(
-    interaction: discord.Interaction,
-    game: CoinFlipGame,
-    view: CoinFlipView
-) -> None:
-    """Запустить игру с анимацией и результатом."""
-    # Animation state
-    game.is_active = False  # Prevent further interactions
-    for item in view.children:
-        item.disabled = True
+async def _handle_choice(interaction: discord.Interaction,
+                         gv: CoinFlipView, choice: str) -> None:
+    """Выбор стороны → атомарный flip+settle в одной PG-транзакции."""
+    if interaction.user.id != gv.user_id:
+        await interaction.response.send_message(
+            "Это не ваша игра.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    if gv.game_over or gv.phase != "awaiting_choice":
+        await interaction.response.send_message(
+            "Игра уже завершена.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    if getattr(gv, "_resolving", False):
+        await interaction.response.send_message(
+            "Дождитесь результата предыдущего хода.", ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none())
+        return
+    gv._resolving = True
+    try:
+        await interaction.response.defer()
 
-    anim_embed = view.create_game_embed("animating")
-    await interaction.response.edit_message( view=compose(anim_embed, view), allowed_mentions=discord.AllowedMentions.none())
+        def compute(st, sess):
+            if st.get("game_over") or st.get("phase") != "awaiting_choice":
+                raise game_sessions.ActionReject("not_playing")
+            bet = int(sess["player1_bet"])
+            result = secrets.choice(["heads", "tails"])
+            won = result == choice
+            if game_rules.is_g3_version(st.get("rules_version")):
+                w = game_rules.settlement("coin_flip", bet, "win")
+            else:
+                w = bet * 8 // 5
+            ns = dict(st)
+            ns.update(phase="done", game_over=True, choice=choice,
+                      result=result, won=won)
+            return {
+                "state": ns, "counts_attempt": True,
+                "action_result": {
+                    "kind": "result", "choice": choice,
+                    "result": result, "won": won,
+                    "winnings": w if won else 0},
+                "terminal": {
+                    "result": "won" if won else "lost",
+                    "reason": "flip",
+                    "credit_amount": w if won else 0}}
 
-    # Wait for animation
-    await asyncio.sleep(2)
-
-    # Generate result
-    game.result = secrets.choice(["heads", "tails"])
-
-    # Determine winner
-    if game.opponent_id:
-        # PvP: Opponent automatically gets opposite side
-        game.opponent_choice = "tails" if game.initiator_choice == "heads" else "heads"
-        game.winner = game.initiator_id if game.initiator_choice == game.result else game.opponent_id
-    else:
-        # PvE: Already determined by choice
-        game.winner = game.initiator_id if game.initiator_choice == game.result else None
-
-    # Process payouts
-    if game.opponent_id:
-        # PvP
-        winner_lock = get_user_lock(game.guild_id, game.winner)
-        async with winner_lock:
-            await user_balance_store.add_balance(
-                game.guild_id,
-                game.winner,
-                game.bet * 2
+        action_id = f"cf:{interaction.id}"
+        try:
+            out = await game_sessions.apply_action(
+                gv.session_id,
+                action_id=action_id,
+                guild_id=gv.guild_id, user_id=gv.user_id,
+                compute=compute,
+                expected_gen=gv._gen,
+                expected_state_version=gv._state_version,
             )
-    else:
-        # PvE: house edge — выплата 1.6x от ставки (RTP ~80%)
-        payout = game.bet * 8 // 5 if game.winner == game.initiator_id else 0
-        if payout:
-            lock = get_user_lock(game.guild_id, game.initiator_id)
-            async with lock:
-                await user_balance_store.add_balance(
-                    game.guild_id,
-                    game.initiator_id,
-                    payout
-                )
-        from services.game_stats import record_game
-        await record_game(game.guild_id, "coin_flip", game.bet, payout)
+        except Exception as e:
+            logger.error(f"CoinFlip apply_action failed: {e}")
+            out = await _reconcile_coin_action(
+                interaction, gv, action_id)
+            if out is None:
+                return
+        if not out.ok:
+            msg = {
+                "not_found": "Игра не найдена.",
+                "not_active": "Игра уже завершена.",
+                "expired": "Время на ход истекло.",
+                "stale_view": "Эта карточка устарела — игра продолжена "
+                             "в восстановленной карточке.",
+                "forbidden": "Это не ваша игра.",
+                "not_playing": "Игра уже завершена.",
+            }.get(out.error, "Не удалось выполнить ход.")
+            await interaction.followup.send(
+                msg, ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none())
+            if out.error in ("not_active", "expired", "stale_view"):
+                gv.game_over = True
+            return
 
-    # Show result
-    result_embed = view.create_game_embed("result")
+        # COMMIT подтверждён — фиксируем результат до анимации.
+        gv._state_version = out.state_version
+        ns = out.state or {}
+        gv.phase = ns.get("phase", "done")
+        gv.choice = ns.get("choice", choice)
+        gv.result = ns.get("result")
+        gv.won = bool(ns.get("won", False))
+        gv.game_over = True
+        gv._last_credited = (out.terminal or {}).get("credited")
+        ar = out.action_result or {}
+        if not out.replayed:
+            from services.game_stats import record_game
+            await record_game(
+                gv.guild_id, "coin_flip", gv.bet,
+                gv._last_credited if gv._last_credited is not None
+                else (ar.get("winnings") or 0))
 
-    # Add play again button
-    result_view = discord.ui.View(timeout=None)
-    result_view.add_item(CoinFlipPlayAgainButton(game.bet, game.opponent_id, game.initiator_id))
+        # Анимация → результат (settlement уже зафиксирован в PG).
+        gv.sync_buttons()
+        anim_embed = gv.create_embed("animating")
+        await interaction.edit_original_response(
+            view=compose(anim_embed, gv),
+            attachments=[],
+            allowed_mentions=discord.AllowedMentions.none())
+        import asyncio
+        await asyncio.sleep(2)
 
-    await interaction.edit_original_response( view=compose(result_embed, result_view))
+        result_embed = gv.create_embed("result")
+        result_view = discord.ui.View(timeout=None)
+        result_view.add_item(CoinFlipPlayAgainButton(gv.bet, gv.user_id))
+        coin = _coin_file(gv.result)
+        kwargs = {"view": compose(result_embed, result_view),
+                  "allowed_mentions": discord.AllowedMentions.none()}
+        if coin is not None:
+            kwargs["attachments"] = [coin]
+        await interaction.edit_original_response(**kwargs)
+    finally:
+        gv._resolving = False
+
+
+def _coin_file(result: Optional[str]):
+    """Оригинальный ассет монеты (GIF) для подтверждённого результата."""
+    if result not in ("heads", "tails"):
+        return None
+    for name in (f"{result}.gif", f"{result}_last.png"):
+        path = _ASSETS / name
+        if path.exists():
+            return discord.File(str(path), filename=name)
+    return None
+
+
+async def _reconcile_coin_action(interaction, gv, action_id):
+    """Unknown COMMIT outcome: перечитать сохранённое действие —
+    без повторного RNG и без лишнего списания."""
+    try:
+        stored = await game_sessions.peek_action(
+            gv.session_id, action_id)
+    except Exception as e:
+        logger.error(f"CoinFlip reconcile failed: {e}")
+        await interaction.followup.send(
+            "Не удалось проверить статус хода. Не повторяйте действие — "
+            "сессия будет восстановлена автоматически.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return None
+    if stored is None:
+        await interaction.followup.send(
+            "Ход не был сохранён. Повторите попытку.",
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return None
+    try:
+        sess = await game_sessions.get_session(gv.session_id)
+    except Exception:
+        sess = None
+    st = (sess or {}).get("state") or {}
+    gv.phase = st.get("phase", "done")
+    gv.choice = st.get("choice")
+    gv.result = st.get("result")
+    gv.won = bool(st.get("won", False))
+    gv.game_over = True
+    gv._state_version = int(
+        (sess or {}).get("state_version")
+        or stored.get("state_version") or 0)
+    term = stored.get("terminal") or {}
+    if term.get("credited") is not None:
+        gv._last_credited = int(term["credited"])
+    return game_sessions.ActionOutcome(
+        ok=True, replayed=True,
+        state_version=gv._state_version, state=st,
+        action_result=stored.get("action_result"),
+        terminal=term,
+    )
 
 
 async def create_coin_flip_game(
     interaction: discord.Interaction,
     bet: int
 ) -> None:
-    """Создать игру Монетка - PvE только."""
+    """Создать durable PvE-сессию Монетки."""
     guild_id = interaction.guild_id
     user_id = interaction.user.id
 
-    # Validate bet
-    if bet < 10 or bet > 10000:
+    if not game_rules.is_valid_bet("coin_flip", bet):
+        lo, hi = game_rules.bet_bounds("coin_flip")
         await interaction.response.send_message(
-            f"Ставка должна быть от 10 до 10,000 монет.",
+            f"Ставка должна быть от {lo:,} до {hi:,} монет.",
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
         return
 
-    # Check balance
-    balance = await user_balance_store.get_balance(guild_id, user_id)
-    if balance < bet:
-        await interaction.response.send_message(
-            f"Недостаточно монет. У вас: {balance}",
-            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-        return
-
-    # Deduct bet atomically
-    lock = get_user_lock(guild_id, user_id)
-    async with lock:
-        balance = await user_balance_store.get_balance(guild_id, user_id)
-        if balance < bet:
-            await interaction.response.send_message(
-                f"Недостаточно монет. У вас: {balance}",
-                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-            return
-
-        await user_balance_store.subtract_balance(guild_id, user_id, bet)
-
-    # Create game
-    game = CoinFlipGame(
-        guild_id=guild_id,
+    start = await game_sessions.start_paid_session(
+        guild_id=guild_id, user_id=user_id,
+        game_id="coin_flip", bet=bet,
+        state={"phase": "awaiting_choice",
+               "rules_version": game_rules.RULES_VERSION, "_gen": 0},
         channel_id=interaction.channel_id,
-        initiator_id=user_id,
-        bet=bet,
-        opponent_id=None  # PvE only
     )
+    if not start.ok:
+        await interaction.response.send_message(
+            await _start_error_text(start.error, guild_id, user_id),
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        return
 
-    # Create view
-    view = CoinFlipView(game)
-    view.add_item(CoinFlipHeadsButton(game, game_view=view))
-    view.add_item(CoinFlipTailsButton(game, game_view=view))
-
-    # Send game embed directly in the thread
-    embed = view.create_game_embed("menu", interaction.user.display_avatar.url)
-    await interaction.response.send_message( view=compose(embed, view), allowed_mentions=discord.AllowedMentions.none())
+    try:
+        game_view = CoinFlipView(guild_id, user_id, bet,
+                                 session_id=start.session_id)
+        game_view.sync_buttons()
+        embed = game_view.create_embed("playing")
+        await interaction.response.send_message(
+            view=compose(embed, game_view),
+            allowed_mentions=discord.AllowedMentions.none())
+        try:
+            card = await interaction.original_response()
+            await game_sessions.bind_message(
+                start.session_id, interaction.channel_id, card.id)
+        except Exception as e:
+            logger.error(f"CoinFlip bind_message failed: {e}")
+    except Exception as e:
+        logger.error(f"CoinFlip card create/send failed: {e}")
+        try:
+            await game_sessions.refund_if_uncommitted(start.session_id)
+        except Exception as e2:
+            logger.error(f"CoinFlip post-debit refund failed: {e2}")
 
 
 from cogs.groups import games_group, bind_commands
 
 
 class CoinFlipCog(commands.Cog):
-    """Coin Flip game cog."""
+    """Coin Flip game cog (durable PvE)."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
     async def cog_load(self) -> None:
         bind_commands(games_group, self, ["coin_flip"])
+        try:
+            await game_sessions.ensure_schema()
+        except Exception as e:
+            logger.error(f"game_sessions schema init failed: {e}")
 
-    @games_group.command(name="coin_flip", description="Монетка - Орёл или Решка")
-    @app_commands.describe(bet="Ставка в монетах (10-10,000)")
+    @games_group.command(name="coin_flip",
+                         description="Монетка - Орёл или Решка (1.60x)")
+    @app_commands.describe(bet="Ставка в монетах (100-15,000)")
     async def coin_flip(
         self,
         interaction: discord.Interaction,
@@ -517,7 +586,8 @@ class CoinFlipCog(commands.Cog):
             if not settings_service.peek(
                     interaction.guild_id, "feature.minigames_enabled"):
                 await interaction.response.send_message(
-                    "Этот раздел временно отключён.", ephemeral=True)
+                    "Этот раздел временно отключён.", ephemeral=True,
+                    allowed_mentions=discord.AllowedMentions.none())
                 return
         except Exception:
             pass

@@ -17,6 +17,7 @@ from control_center.auth import (
 )
 from control_center.serial import ser_ids
 from storage import admin_config_store as store
+from services.economy_adjust_policy import adjustment, matches_request
 
 router = APIRouter(prefix="/api", tags=["audit-actions"])
 
@@ -109,6 +110,15 @@ async def create_action(
         if body.guild_id and body.guild_id != user.guild_id:
             raise HTTPException(403, "guild scope violation")
         gid = user.guild_id
+    if body.action == "economy.adjust":
+        if not 0 < gid <= 2**63 - 1 or not user.guild_id:
+            raise HTTPException(403, "guild scope required")
+        if gid != user.guild_id:
+            raise HTTPException(403, "guild scope violation")
+        try:
+            body.parameters = adjustment(body.parameters)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     row = await store.create_action_request(
         guild_id=gid,
         action=body.action,
@@ -116,6 +126,12 @@ async def create_action(
         idempotency_key=body.idempotency_key,
         actor_id=user.id,
     )
+    if row is None and body.action == "economy.adjust":
+        existing = await store.find_action_request(gid, body.action, body.idempotency_key)
+        if not matches_request(existing, gid, user.id, body.action,
+                               body.idempotency_key, body.parameters):
+            raise HTTPException(409, "duplicate or conflicting action request")
+        return {"deduplicated": True, "action": _ser(existing)}
     if row is None:
         # Дубликат idempotency_key — возвращаем существующий.
         existing = await store.list_pending_actions(limit=500)
@@ -156,11 +172,11 @@ def _ser(row: dict[str, Any]) -> dict[str, Any]:
         "parameters": row["parameters"],
         "idempotency_key": row["idempotency_key"],
         "status": row["status"],
-        "result": row["result"],
-        "error": row["error"],
+        "result": row.get("result"),
+        "error": row.get("error"),
         "actor_id": row["actor_id"],
         "attempts": row["attempts"],
         "created_at": row["created_at"],
-        "updated_at": row["updated_at"],
+        "updated_at": row.get("updated_at", row.get("created_at")),
         "finished_at": row.get("finished_at"),
     })

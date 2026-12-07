@@ -186,12 +186,12 @@ def test_settings_list_and_get(client):
     assert r.status_code == 200
     body = r.json()
     keys = {s["key"] for s in body["settings"]}
-    assert "elo.kill_weight" in keys
+    assert "discord.info_panel_channel_id" in keys
     assert "feature.tournaments_enabled" in keys
 
-    r = c.get("/api/settings/elo.kill_weight")
+    r = c.get("/api/settings/discord.info_panel_channel_id")
     assert r.status_code == 200
-    assert r.json()["value"] == 1.0  # default
+    assert r.json()["value"] == 0  # default
     assert r.json()["is_default"] is True
 
 
@@ -199,60 +199,60 @@ def test_settings_put_requires_csrf_and_perm(client, backend):
     viewer = make_user({"panel.view", "settings.view"}, role="viewer")
     c = auth_as(client, viewer)
     # viewer не имеет settings.manage → 403
-    r = c.put("/api/settings/elo.kill_weight",
-              json={"value": 2.0}, headers={"X-CC-Request": "1"})
+    r = c.put("/api/settings/discord.info_panel_channel_id",
+              json={"value": 2}, headers={"X-CC-Request": "1"})
     assert r.status_code == 403
 
     admin = make_user(ALL_ADMIN)
     c2 = auth_as(client, admin)
     # Без CSRF-заголовка → 403
-    r = c2.put("/api/settings/elo.kill_weight", json={"value": 2.0})
+    r = c2.put("/api/settings/discord.info_panel_channel_id", json={"value": 2})
     assert r.status_code == 403
     # С заголовком → 200
-    r = c2.put("/api/settings/elo.kill_weight",
-               json={"value": 2.0}, headers={"X-CC-Request": "1"})
+    r = c2.put("/api/settings/discord.info_panel_channel_id",
+               json={"value": 2}, headers={"X-CC-Request": "1"})
     assert r.status_code == 200
     assert r.json()["version"] == 1
-    assert backend.values[(0, "elo.kill_weight")]["value"] == 2.0
+    assert backend.values[(0, "discord.info_panel_channel_id")]["value"] == 2
 
 
 def test_settings_put_validation(client):
     c = auth_as(client, make_user(ALL_ADMIN))
-    r = c.put("/api/settings/elo.kill_weight",
+    r = c.put("/api/settings/discord.info_panel_channel_id",
               json={"value": "abc"}, headers={"X-CC-Request": "1"})
     assert r.status_code == 422
-    r = c.put("/api/settings/elo.kill_weight",
-              json={"value": 999.0}, headers={"X-CC-Request": "1"})
-    assert r.status_code == 422  # max=100
+    r = c.put("/api/settings/discord.info_panel_channel_id",
+              json={"value": -5}, headers={"X-CC-Request": "1"})
+    assert r.status_code == 422  # min=0
 
 
 def test_settings_version_conflict(client):
     c = auth_as(client, make_user(ALL_ADMIN))
     h = {"X-CC-Request": "1"}
-    c.put("/api/settings/elo.kill_weight",
-          json={"value": 1.5}, headers=h)
-    r = c.put("/api/settings/elo.kill_weight",
-              json={"value": 2.0, "expected_version": 99}, headers=h)
+    c.put("/api/settings/discord.info_panel_channel_id",
+          json={"value": 100}, headers=h)
+    r = c.put("/api/settings/discord.info_panel_channel_id",
+              json={"value": 200, "expected_version": 99}, headers=h)
     assert r.status_code == 409
 
 
 def test_settings_history_and_rollback(client, backend):
     c = auth_as(client, make_user(ALL_ADMIN))
     h = {"X-CC-Request": "1"}
-    c.put("/api/settings/elo.kill_weight",
-          json={"value": 1.5}, headers=h)
-    c.put("/api/settings/elo.kill_weight",
-          json={"value": 2.0}, headers=h)
+    c.put("/api/settings/discord.info_panel_channel_id",
+          json={"value": 100}, headers=h)
+    c.put("/api/settings/discord.info_panel_channel_id",
+          json={"value": 200}, headers=h)
 
-    r = c.get("/api/settings/elo.kill_weight/history")
+    r = c.get("/api/settings/discord.info_panel_channel_id/history")
     assert r.status_code == 200
     hist = r.json()["history"]
     assert [x["version"] for x in hist] == [2, 1]
 
-    r = c.post("/api/settings/elo.kill_weight/rollback",
+    r = c.post("/api/settings/discord.info_panel_channel_id/rollback",
                json={"target_version": 1}, headers=h)
     assert r.status_code == 200
-    assert r.json()["value"] == 1.5
+    assert r.json()["value"] == 100
 
 
 def test_economy_finance_not_in_admin_bundle():

@@ -503,7 +503,8 @@ class BlackjackStore:
                 reason = state["reason"] if done else None
                 if done:
                     await self._settle_in_tx(
-                        conn, round_id, guild_id, user_id, stake, outcome
+                        conn, round_id, guild_id, user_id, stake, outcome,
+                        game.rules_version,
                     )
                 try:
                     await conn.execute(
@@ -655,7 +656,7 @@ class BlackjackStore:
             if done:
                 payout = await self._settle_in_tx(
                     conn, round_id, stored.guild_id, stored.user_id,
-                    stored.stake, outcome,
+                    stored.stake, outcome, new_game.rules_version,
                 )
             await conn.execute(
                 """UPDATE blackjack_rounds SET
@@ -683,15 +684,16 @@ class BlackjackStore:
 
     async def _settle_in_tx(
         self, conn, round_id: str, guild_id: int, user_id: int,
-        stake: int, outcome: str,
+        stake: int, outcome: str, rules_version: str,
     ) -> int:
         """Идемпотентный settlement внутри tx хода/тайм-аута.
 
-        gross = 2*stake при win, stake при push, 0 при loss.
+        gross по замороженной rules_version раздачи (legacy 2×,
+        G3 1.83×), stake при push, 0 при loss.
         ledger 'payout' UNIQUE(round_id,'payout') — повтор не начислит.
         Возвращает gross-выплату.
         """
-        gross = gross_payout(outcome, stake)
+        gross = gross_payout(outcome, stake, rules_version)
         inserted = await self._ledger(conn, round_id, "payout", gross)
         if not inserted:
             # Уже рассчитано (защита от повторного входа)

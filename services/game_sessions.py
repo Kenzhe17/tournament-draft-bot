@@ -36,10 +36,14 @@ from storage.user_balance_store import user_balance_store, _max_balance
 logger = logging.getLogger(__name__)
 
 KILL_SWITCH_KEY = "games.kill_switch"
-SESSION_GAMES = {"guess_number", "high_low"}
+# I8.7/G3: платные сессии — только 4 утверждённые игры. coin_flip
+# переведён на durable-инфраструктуру (PvE); retired-игры сюда
+# не добавляются — их сессии не создаются.
+SESSION_GAMES = {"guess_number", "high_low", "coin_flip"}
 
 # View timeouts (seconds) — must mirror the discord.ui.View timeout.
-GAME_VIEW_TIMEOUT = {"guess_number": 180, "high_low": 60}
+GAME_VIEW_TIMEOUT = {"guess_number": 180, "high_low": 60,
+                     "coin_flip": 60}
 # Process boot marker stored in session state['_boot']: distinguishes a
 # normal in-process game timeout (same boot -> terminal settle, never
 # resumed) from a technical failure across restart (boot mismatch ->

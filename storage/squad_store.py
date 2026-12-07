@@ -742,18 +742,14 @@ async def list_lfg(guild_id: int, *, exclude_user_ids: set[int] | None = None,
                 "description, active, updated_at, expires_at "
                 "FROM team_lfg WHERE guild_id = $1 AND active "
                 "AND expires_at > now() "
-                "ORDER BY updated_at DESC LIMIT $2",
-                guild_id, max(1, min(limit, 100)))
-            out = [LfgProfile.from_row(r) for r in rows]
-            if exclude_user_ids:
-                out = [p for p in out if p.user_id not in exclude_user_ids]
-            if device:
-                out = [p for p in out if p.device == device]
-            if play_role:
-                out = [p for p in out if p.play_role == play_role]
-            if purpose:
-                out = [p for p in out if p.purpose == purpose]
-            return out
+                "AND NOT (user_id = ANY($3::bigint[])) "
+                "AND ($4::text = '' OR device = $4) "
+                "AND ($5::text = '' OR play_role = $5) "
+                "AND ($6::text = '' OR purpose = $6) "
+                "ORDER BY updated_at DESC, user_id ASC LIMIT $2",
+                guild_id, max(1, min(limit, 100)),
+                sorted(exclude_user_ids or ()), device, play_role, purpose)
+            return [LfgProfile.from_row(r) for r in rows]
     except Exception as exc:
         logger.warning("list_lfg failed: %s", exc)
         return []

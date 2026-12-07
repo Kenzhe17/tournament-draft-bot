@@ -70,6 +70,28 @@ def _guild_resources(guild) -> dict[str, Any]:
     return {"channels": channels, "roles": roles}
 
 
+def _server_statistics(bot, guild, json_store):
+    from services.server_statistics import live_snapshot, tournament_count
+    try:
+        data = live_snapshot(guild, ready=bot.is_ready() and not bot.is_closed(),
+                             voice_intent=bool(bot.intents.voice_states))
+    except Exception:
+        data = {}
+    if bot.is_ready() and not bot.is_closed() and not guild.unavailable:
+        try:
+            data['classic_active'] = tournament_count(json_store.get_by_guild(guild.id), guild.id,
+                                                       terminal={'complete'})
+        except Exception:
+            pass
+        try:
+            from storage.br_store import br_store
+            data['br_active'] = tournament_count(br_store.get_by_guild(guild.id), guild.id,
+                                                  terminal={'complete', 'cancelled', 'results'})
+        except Exception:
+            pass
+    return data
+
+
 async def collect_snapshot(bot) -> dict[str, Any]:
     """Собрать read-only снимок состояния бота."""
     from services import vac_service
@@ -97,6 +119,7 @@ async def collect_snapshot(bot) -> dict[str, Any]:
             guilds[str(g.id)] = {
                 "name": g.name,
                 **_guild_resources(g),
+                "server_statistics": _server_statistics(bot, g, json_store),
             }
         except Exception as exc:  # noqa: BLE001
             log.warning("snapshot: guild %s failed: %s", g.id, exc)
@@ -132,7 +155,14 @@ async def publish_snapshot(bot) -> None:
 
 async def snapshot_loop(bot, interval: float = 60.0) -> None:
     """Периодическая публикация снимка состояния."""
+    from services.runtime_diagnostics import publish_bot
     while True:
+        try:
+            await publish_bot(bot)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.debug("diagnostic heartbeat unavailable")
         try:
             await publish_snapshot(bot)
         except asyncio.CancelledError:

@@ -268,8 +268,9 @@ def test_no_missing_await_on_async_view_builders():
 
 @pytest.mark.asyncio
 async def test_cat_select_routes_specialized_views(monkeypatch):
-    """Выбор pets/cases/services/color_roles открывает
-    специализированный экран, а не пустой общий каталог."""
+    """Выбор cases/services/color_roles открывает
+    специализированный экран, а не пустой общий каталог.
+    Выведенные R1 разделы (pets и др.) — ephemeral-отказ."""
     import views.shop2_view as v2
 
     calls = {}
@@ -281,9 +282,8 @@ async def test_cat_select_routes_specialized_views(monkeypatch):
         return _b
 
     builders = {
-        "pets": await fake_builder("pets"),
         "cases": await fake_builder("cases"),
-        "services": await fake_builder("services"        ),
+        "services": await fake_builder("services"),
         "color_roles": await fake_builder("color_roles"),
     }
     monkeypatch.setattr(v2, "_CATEGORY_BUILDERS", builders)
@@ -295,7 +295,7 @@ async def test_cat_select_routes_specialized_views(monkeypatch):
 
     monkeypatch.setattr(v2, "edit_card", fake_edit_card)
 
-    for cat in ("pets", "cases", "services", "color_roles"):
+    for cat in ("cases", "services", "color_roles"):
         sel = v2._CatSelect(G, U)
         interaction = SimpleNamespace(
             guild_id=G, user=SimpleNamespace(id=U),
@@ -309,6 +309,25 @@ async def test_cat_select_routes_specialized_views(monkeypatch):
         )
         await sel.callback(interaction)
         assert captured[-1] == f"view:{cat}", cat
+
+    # R1.3: pets/frames/bundles/wardrobe/eggs выведены — только отказ,
+    # без перехода к builder и без edit_card.
+    before = len(captured)
+    for cat in ("pets", "frames", "bundles", "wardrobe", "eggs"):
+        sel = v2._CatSelect(G, U)
+        send_message = AsyncMock()
+        interaction = SimpleNamespace(
+            guild_id=G, user=SimpleNamespace(id=U),
+            response=SimpleNamespace(
+                is_done=lambda: False, send_message=send_message),
+            followup=SimpleNamespace(send=AsyncMock()),
+        )
+        monkeypatch.setattr(
+            type(sel), "values", property(lambda s, _v=cat: [_v])
+        )
+        await sel.callback(interaction)
+        assert send_message.await_count == 1, cat
+    assert len(captured) == before
 
 
 # ================================================= P1: каталог/поля

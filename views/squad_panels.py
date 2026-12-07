@@ -275,7 +275,7 @@ async def open_catalog(interaction: discord.Interaction) -> None:
         return
     st = _state(guild.id, interaction.user.id)
     st["cat"] = {"sort": "new", "page": 0,
-                 "purpose": "", "join": "", "sr_min": 0.0,
+                 "join": "", "sr_min": 0.0,
                  "device": ""}
     await _render_catalog(interaction)
 
@@ -285,8 +285,6 @@ async def _catalog_list(guild: discord.Guild,
     teams = await squad_store.catalog_teams(guild.id)
     out = []
     for t in teams:
-        if filt.get("purpose") and t["purpose"] != filt["purpose"]:
-            continue
         if filt.get("join") and t["join_mode"] != filt["join"]:
             continue
         req = t.get("requirements") or {}
@@ -319,18 +317,25 @@ async def _render_catalog(interaction: discord.Interaction,
     cat = st.get("cat") or {"sort": "new", "page": 0}
     st["cat"] = cat
     teams = await _catalog_list(guild, cat)
+    # Один расчёт SR на команду за отрисовку, без изменения формулы.
+    sr_cache = {}
+    async def _avg_sr(t):
+        key = t["team_id"]
+        if key not in sr_cache:
+            sr_cache[key] = await svc.team_avg_sr(guild.id, t["members"], guild)
+        return sr_cache[key]
     # Сортировка по SR — отдельным проходом
     if cat.get("sort") == "sr":
         scored = []
         for t in teams:
-            avg = await svc.team_avg_sr(guild.id, t["members"], guild)
+            avg = await _avg_sr(t)
             scored.append((avg if avg is not None else -1.0, t))
         scored.sort(key=lambda x: -x[0])
         teams = [t for _, t in scored]
     if cat.get("sr_min"):
         filtered = []
         for t in teams:
-            avg = await svc.team_avg_sr(guild.id, t["members"], guild)
+            avg = await _avg_sr(t)
             if avg is not None and avg >= float(cat["sr_min"]):
                 filtered.append(t)
         teams = filtered
@@ -351,7 +356,7 @@ async def _render_catalog(interaction: discord.Interaction,
             idx = page * _PAGE_SIZE + i + 1
             members = t["members"]
             free = TEAM_MAX_MEMBERS - len(members)
-            avg = await svc.team_avg_sr(guild.id, members, guild)
+            avg = await _avg_sr(t)
             captain = guild.get_member(t["captain_id"])
             cname = captain.display_name if captain else "—"
             lines.append(
@@ -376,8 +381,8 @@ async def _render_catalog(interaction: discord.Interaction,
         if options:
             async def _pick(i, _opts=options):
                 vals = i.data.get("values") or []
-                if vals:
-                    await open_team_detail(i, vals[0])
+                if vals and vals[0] in {o.value for o in _opts}:
+                    await open_team_detail(i, vals[0], edit=True)
             view.row(_sel(options, "squad:cat:pick",
                                  "Выберите команду", _pick))
 
@@ -386,36 +391,27 @@ async def _render_catalog(interaction: discord.Interaction,
 
     async def _sort_cb(i):
         val = (i.data.get("values") or ["new"])[0]
-        _state(guild.id, i.user.id).setdefault("cat", {})["sort"] = val
-        await _render_catalog_edit(i)
-
-    async def _purpose_cb(i):
-        val = (i.data.get("values") or [""])[0]
-        _state(guild.id, i.user.id).setdefault("cat", {})["purpose"] = val
+        _state(guild.id, i.user.id).setdefault("cat", {}).update(sort=val, page=0)
         await _render_catalog_edit(i)
 
     async def _join_cb(i):
         val = (i.data.get("values") or [""])[0]
-        _state(guild.id, i.user.id).setdefault("cat", {})["join"] = val
+        _state(guild.id, i.user.id).setdefault("cat", {}).update(join=val, page=0)
         await _render_catalog_edit(i)
 
     async def _sr_cb(i):
         val = (i.data.get("values") or ["0"])[0]
-        _state(guild.id, i.user.id).setdefault("cat", {})["sr_min"] = float(val)
+        _state(guild.id, i.user.id).setdefault("cat", {}).update(sr_min=float(val), page=0)
         await _render_catalog_edit(i)
 
     async def _device_cb(i):
         val = (i.data.get("values") or [""])[0]
-        _state(guild.id, i.user.id).setdefault("cat", {})["device"] = val
+        _state(guild.id, i.user.id).setdefault("cat", {}).update(device=val, page=0)
         await _render_catalog_edit(i)
 
     view.row(_sel(
         [option(label=v, value=k) for k, v in _SORTS.items()],
         "squad:cat:sort", "Сортировка", _sort_cb))
-    view.row(_sel(
-        [option(label="Все цели", value="")] +
-        [option(label=PURPOSE_LABELS[p], value=p) for p in PURPOSES],
-        "squad:cat:purpose", "Цель команды", _purpose_cb))
     view.row(_sel(
         [option(label="Все типы", value="")] +
         [option(label=JOIN_MODE_LABELS[m], value=m) for m in JOIN_MODES
@@ -445,7 +441,7 @@ async def _render_catalog(interaction: discord.Interaction,
         nav.append(_btn("Вперёд ▶", "secondary", "squad:cat:next", _next))
     async def _reset(i):
         _state(guild.id, i.user.id)["cat"] = {
-            "sort": "new", "page": 0, "purpose": "", "join": "",
+            "sort": "new", "page": 0, "join": "",
             "sr_min": 0.0, "device": ""}
         await _render_catalog_edit(i)
     nav.append(_btn("Сбросить фильтры", "secondary", "squad:cat:reset", _reset))
@@ -480,7 +476,7 @@ async def _render_catalog_edit(interaction: discord.Interaction) -> None:
 
 
 async def open_team_detail(interaction: discord.Interaction,
-                           team_id: str) -> None:
+                           team_id: str, *, edit: bool = False) -> None:
     """Подробная карточка команды (из каталога)."""
     guild = interaction.guild
     if guild is None:
@@ -491,14 +487,17 @@ async def open_team_detail(interaction: discord.Interaction,
             "Команда не найдена.", ephemeral=True)
         return
     view = await build_team_card_view(guild, team, interaction.user.id,
-                                      source="catalog")
-    await interaction.response.send_message(
-        view=view, ephemeral=True, allowed_mentions=_NO_MENTIONS)
+                                      source="catalog" if edit else "direct")
+    if edit:
+        await interaction.response.edit_message(view=view, allowed_mentions=_NO_MENTIONS)
+    else:
+        await interaction.response.send_message(
+            view=view, ephemeral=True, allowed_mentions=_NO_MENTIONS)
 
 
 async def build_team_card_view(guild: discord.Guild, team,
                                user_id: int,
-                               *, source: str = "catalog") -> discord.ui.LayoutView:
+                               *, source: str = "direct") -> discord.ui.LayoutView:
     """Публичная (в ephemeral) карточка команды с действиями."""
     members = team.members
     avg = await svc.team_avg_sr(guild.id, members, guild)
@@ -572,7 +571,10 @@ async def build_team_card_view(guild: discord.Guild, team,
             row.add_item(b)
 
     async def _back(i):
-        await open_catalog(i)
+        if source == "catalog":
+            await _render_catalog_edit(i)
+        else:
+            await open_catalog(i)
 
     row.add_item(_btn("Назад", "secondary", "squad:td:back", _back))
     view.row(*row.children)
@@ -871,14 +873,16 @@ async def open_player_search(interaction: discord.Interaction,
     guild = interaction.guild
     if guild is None:
         return
-    if team_id:
-        team = await team_store.refresh_from_db(team_id)
-        if team is None or not team.is_captain(interaction.user.id):
-            await interaction.response.send_message(
-                "Только капитан может искать игроков.", ephemeral=True)
-            return
+    if not team_id:
+        cached = team_store.get_by_member_in_guild(guild.id, interaction.user.id)
+        team_id = cached.team_id if cached else None
+    team = await team_store.refresh_from_db(team_id) if team_id else None
+    if team is None or team.guild_id != guild.id or not team.is_captain(interaction.user.id):
+        await interaction.response.send_message(
+            "Только капитан может искать игроков.", ephemeral=True)
+        return
     st = _state(guild.id, interaction.user.id)
-    st["ps"] = {"device": "", "role": "", "purpose": "", "page": 0}
+    st["ps"] = {"device": "", "role": "", "page": 0, "team_id": team.team_id}
     await _render_player_search(interaction)
 
 
@@ -889,6 +893,12 @@ async def _render_player_search(interaction: discord.Interaction,
     st = _state(guild.id, uid)
     ps = st.get("ps") or {}
     st["ps"] = ps
+    team_id = ps.get("team_id")
+    team = await team_store.refresh_from_db(team_id) if team_id else None
+    if team is None or team.guild_id != guild.id or not team.is_captain(uid):
+        await interaction.response.send_message(
+            "Панель поиска устарела. Откройте свою команду снова.", ephemeral=True)
+        return
 
     # Исключаем уже состоящих в командах
     member_ids = set()
@@ -897,17 +907,21 @@ async def _render_player_search(interaction: discord.Interaction,
     profiles = await squad_store.list_lfg(
         guild.id, exclude_user_ids=member_ids,
         device=ps.get("device", ""), play_role=ps.get("role", ""),
-        purpose=ps.get("purpose", ""), limit=50)
+        limit=50)
 
+    page_size = 8
+    total_pages = max(1, (len(profiles) + page_size - 1) // page_size)
+    page = max(0, min(ps.get("page", 0), total_pages - 1))
+    ps["page"] = page
     view = DesignView(title="Поиск игроков", accent=colors.BRAND)
     if not profiles:
         view.text("Свободных игроков не найдено.\n"
                   "-# Игроки появляются здесь, когда включают "
                   "«Ищу команду» в Squad Hub.")
     else:
-        lines = [f"**Игроков:** {len(profiles)}", ""]
+        lines = [f"**Игроков :** {len(profiles)} ・ страница {page + 1}/{total_pages}", "-# Показано до 50 подходящих игроков.", ""]
         options = []
-        for p in profiles[:25]:
+        for p in profiles[page * page_size:(page + 1) * page_size]:
             brief = await svc.player_brief(guild.id, p.user_id, guild)
             lines.append(
                 f"**{brief['name']}**  \n"
@@ -933,15 +947,11 @@ async def _render_player_search(interaction: discord.Interaction,
                                  "Выберите игрока", _pick))
 
     async def _device_cb(i):
-        ps["device"] = (i.data.get("values") or [""])[0]
+        ps.update(device=(i.data.get("values") or [""])[0], page=0)
         await _render_ps_edit(i)
 
     async def _role_cb(i):
-        ps["role"] = (i.data.get("values") or [""])[0]
-        await _render_ps_edit(i)
-
-    async def _purpose_cb(i):
-        ps["purpose"] = (i.data.get("values") or [""])[0]
+        ps.update(role=(i.data.get("values") or [""])[0], page=0)
         await _render_ps_edit(i)
 
     view.row(_sel(
@@ -952,22 +962,33 @@ async def _render_player_search(interaction: discord.Interaction,
         [option(label="Любая", value="")] +
         [option(label=r, value=r) for r in PLAY_ROLES],
         "squad:ps:role", "Роль", _role_cb))
-    view.row(_sel(
-        [option(label="Любая", value="")] +
-        [option(label=PURPOSE_LABELS[p], value=p) for p in PURPOSES],
-        "squad:ps:purpose", "Цель", _purpose_cb))
 
     async def _back(i):
         from views.team_panel_view import open_team_panel
         # Вернуться в панель команды капитана, если она была
-        team = team_store.get_by_captain(uid)
-        if team is not None:
+        team = await team_store.refresh_from_db(team_id)
+        if team is not None and team.guild_id == guild.id and team.is_captain(uid):
             await open_team_panel(i, team.team_id)
         else:
             await i.response.send_message(
                 "Панель команды не найдена.", ephemeral=True)
 
-    view.row(_btn("Назад", "secondary", "squad:ps:back", _back))
+    nav = []
+    async def _prev(i):
+        ps["page"] = page - 1
+        await _render_ps_edit(i)
+    async def _next(i):
+        ps["page"] = page + 1
+        await _render_ps_edit(i)
+    async def _refresh(i):
+        await _render_ps_edit(i)
+    if page > 0:
+        nav.append(_btn("◀", "secondary", "squad:ps:prev", _prev))
+    if page + 1 < total_pages:
+        nav.append(_btn("▶", "secondary", "squad:ps:next", _next))
+    nav.append(_btn("Обновить", "secondary", "squad:ps:refresh", _refresh))
+    nav.append(_btn("Назад", "secondary", "squad:ps:back", _back))
+    view.row(*nav)
 
     if edit:
         await interaction.response.edit_message(view=view)
@@ -998,9 +1019,10 @@ async def _render_player_card(interaction: discord.Interaction,
         lines += ["", lfg.description[:300]]
     view.text("\n".join(lines))
 
-    team = team_store.get_by_captain(interaction.user.id)
+    team_id = _state(guild.id, interaction.user.id).get("ps", {}).get("team_id")
+    team = await team_store.refresh_from_db(team_id) if team_id else None
     row = discord.ui.ActionRow()
-    if team is not None:
+    if team is not None and team.guild_id == guild.id and team.is_captain(interaction.user.id):
         async def _inv(i, _t=team, _u=target_id):
             await send_invite(i, _t.team_id, _u)
         row.add_item(_btn("Пригласить", "success", "squad:ps:inv", _inv))
@@ -1024,7 +1046,7 @@ async def send_invite(interaction: discord.Interaction, team_id: str,
     if guild is None:
         return
     team = await team_store.refresh_from_db(team_id)
-    if team is None or not team.is_captain(interaction.user.id):
+    if team is None or team.guild_id != guild.id or not team.is_captain(interaction.user.id):
         await interaction.response.send_message(
             "Только капитан может приглашать.", ephemeral=True)
         return

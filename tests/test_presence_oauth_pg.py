@@ -329,3 +329,30 @@ async def test_kill_switch_blocks_link_and_publish(pg):
     # после снятия — link/start работает
     res = await internal_router.link_start(LinkStartBody(discord_id=DID_A))
     assert res["link_id"] and "oauth2/authorize" in res["url"]
+
+
+async def test_catalog_usage_counts(pg):
+    """usage: считаются только enabled+active+session_at пользователи,
+    один агрегат на все шаблоны, без идентификаторов в ответе."""
+    internal_router._usage_cache.update({"ts": 0.0, "data": None})
+    await pdb.kv_set("invite_url", "https://discord.gg/test-invite")
+    base = """INSERT INTO presence.users
+        (discord_id, username, access_token, template_id, enabled, status, session_at)
+        VALUES ($1, 'u', 'enc', $2, $3, $4, $5)"""
+    await pdb.execute(base, DID_A, "only_you", True, "active", datetime.now(UTC))
+    await pdb.execute(base, DID_B, "only_you", True, "active", datetime.now(UTC))
+    await pdb.execute(base, "333333333333333333", "only_you", True, "pending", None)
+    await pdb.execute(base, "444444444444444444", "only_you", False, "active", datetime.now(UTC))
+    await pdb.execute(base, "555555555555555555", "rainroom", True, "error", datetime.now(UTC))
+    await pdb.execute(base, "666666666666666666", "rainroom", True, "active", datetime.now(UTC))
+
+    cat = await internal_router.get_catalog()
+    by_id = {t["id"]: t for t in cat["templates"]}
+    assert len(cat["templates"]) == 15
+    assert by_id["only_you"]["users"] == 2
+    assert by_id["rainroom"]["users"] == 1
+    assert by_id["in_silence"]["users"] == 0
+    # в ответе нет discord_id
+    assert all("discord_id" not in t for t in cat["templates"])
+    # кэш заполнен — повторный вызов не ходит в БД
+    assert internal_router._usage_cache["data"] is not None

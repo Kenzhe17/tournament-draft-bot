@@ -28,6 +28,7 @@ from storage.blackjack_store import (
     blackjack_store,
 )
 from utils.blackjack_render import render_round
+from utils.render_budget import render_blackjack
 from utils.design import DesignView
 
 logger = logging.getLogger(__name__)
@@ -38,17 +39,18 @@ _ACTION_RE = (
 )
 
 RULES_TEXT = (
-    "**Правила (v" + RULES_VERSION + ")**\n"
+    "**Правила (" + RULES_VERSION + " / G3)**\n"
     "• 52 карты, одна колода на раздачу\n"
     "• Дилер берёт до hard 17 и на soft 17, стоит на 18+ и hard 17\n"
     "• Равные очки (не блэкджек) — победа дилера\n"
     "• Блэкджек у обоих — возврат ставки; блэкджек игрока — выигрыш; "
     "блэкджек дилера — проигрыш\n"
-    "• Победа: выплата 2× ставки (нетто +ставка). Проигрыш: 0. "
+    "• Победа: выплата 1.83× ставки (G3). Проигрыш: 0. "
     "Оба блэкджека: возврат ставки\n"
     "• Только Hit/Stand. Без split, double, insurance\n"
     "• Нет хода 90 сек — автоматический Stand\n"
-    "• Ставки — только виртуальная валюта, без денежной стоимости"
+    "• Ставки 100–12 000, только виртуальная валюта, "
+    "без денежной стоимости"
 )
 
 
@@ -78,19 +80,37 @@ def _dealer_display(stored) -> tuple[str, str]:
     return shown_txt, "**?**"
 
 
-def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
+_RENDER_UNSET = object()
+
+
+async def build_game_view_async(stored):
+    game = stored.game
+    done = game.phase == "done"
+    png = await render_blackjack(
+        render_round,
+        [tuple(c) for c in game.player],
+        [tuple(c) for c in game.dealer],
+        reveal_dealer=done,
+        stake=stored.stake,
+        outcome=game.outcome if done else None,
+    )
+    return build_game_view(stored, png=png)
+
+
+def build_game_view(stored, *, png=_RENDER_UNSET) -> tuple[DesignView, discord.File | None]:
     """DesignView + опциональный PNG-файл для сообщения раздачи."""
     game = stored.game
     done = game.phase == "done"
     reveal = done
 
-    png = render_round(
-        [tuple(c) for c in game.player],
-        [tuple(c) for c in game.dealer],
-        reveal_dealer=reveal,
-        stake=stored.stake,
-        outcome=game.outcome if done else None,
-    )
+    if png is _RENDER_UNSET:
+        png = render_round(
+            [tuple(c) for c in game.player],
+            [tuple(c) for c in game.dealer],
+            reveal_dealer=reveal,
+            stake=stored.stake,
+            outcome=game.outcome if done else None,
+        )
     file = None
     if png:
         file = discord.File(
@@ -105,7 +125,8 @@ def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
 
     if done and game.reason:
         from games.blackjack_engine import REASON_TEXT
-        gross = gross_payout(game.outcome, stored.stake)
+        gross = gross_payout(game.outcome, stored.stake,
+                             game.rules_version)
         net = gross - stored.stake
         status = f"**{REASON_TEXT.get(game.reason, game.reason)}**"
         if stored.stake:
@@ -118,9 +139,13 @@ def build_game_view(stored) -> tuple[DesignView, discord.File | None]:
             money = "Бесплатная игра — без ставки и выплаты"
     else:
         status = "Ваш ход — «Взять карту» или «Стоп»"
+        win_gross = (
+            gross_payout("win", stored.stake, game.rules_version)
+            if stored.stake else 0
+        )
         money = (
             f"Ставка: **{stored.stake:,}**\n"
-            f"Возможная выплата: **{2 * stored.stake:,}**"
+            f"Возможная выплата: **{win_gross:,}**"
             if stored.stake else "Бесплатная игра (без ставки)"
         )
 
@@ -426,7 +451,8 @@ def _bound_button(label, style, callback) -> discord.ui.Button:
 
 class BetModal(discord.ui.Modal, title="Своя ставка"):
     stake = discord.ui.TextInput(
-        label="Ставка (10–10 000)", placeholder="например, 250", max_length=6)
+        label="Ставка (100–12 000)", placeholder="например, 250",
+        max_length=6)
 
     def __init__(self, guild_id, user_id, channel_id):
         super().__init__()
@@ -462,7 +488,11 @@ class ConfirmStakeView(DesignView):
         # идемпотентность подтверждения: один op_id на экземпляр
         # подтверждения → двойной клик/повтор не спишет ставку дважды
         self.op_id = op_id or uuid.uuid4().hex
-        payout = 2 * stake if stake else 0
+        from services import game_rules
+        payout = (
+            gross_payout("win", stake, game_rules.RULES_VERSION)
+            if stake else 0
+        )
         self.lines(
             f"Ставка: **{stake:,}**" if stake else "Режим: **без ставки**",
             f"Возможная выплата: **{payout:,}**" if stake else "",

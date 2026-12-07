@@ -77,56 +77,8 @@ class BankCog(commands.Cog):
             )
 
     async def show_status(self, interaction: discord.Interaction) -> None:
-        """Показать статус сейфа."""
-        async with get_user_lock(interaction.user.id):
-            user_id = interaction.user.id
-            guild_id = interaction.guild_id
-
-            # Получить статистику игрока для уровня
-            stats = await player_stats_store.get(guild_id, user_id)
-            if not stats:
-                await interaction.response.send_message(
-                    f"Профиль не найден!",
-                    ephemeral=True
-                )
-                return
-
-            level = stats.level
-            cash = await user_balance_store.get_balance(guild_id, user_id)
-            bank = await user_bank_store.get_bank_balance(guild_id, user_id)
-
-            # Рассчитать лимиты
-            bank_limit = get_bank_limit(level)
-            next_limit = get_next_bank_limit(level)
-            next_level_tier = ((level - 1) // 10 + 1) * 10 + 1
-
-            # Диапазон уровней
-            level_tier = ((level - 1) // 10) * 10 + 1
-            level_tier_end = level_tier + 9
-
-            # Процент заполнения
-            fill_percent = (bank / bank_limit * 100) if bank_limit > 0 else 0
-
-            # Build embed
-            embed = discord.Embed(
-                title=f"**БАНКОВСКИЙ СЕЙФ | /bank**",
-                color=3447003  # Синий
-            )
-            embed.set_thumbnail(url="https://cdn.discordapp.com/embed/avatars/0.png")
-
-            embed.add_field(
-                name=f"  Уровень и Сейф",
-                value=f"• Ваш ранг: **Уровень {level}** *(Диапазон {level_tier}–{level_tier_end} ур.)*\n• Лимит сейфа: **{bank_limit:,}** {get_emoji('money')}\n• Следующий уровень сейфа: **{next_limit:,}** {get_emoji('money')} *(на {next_level_tier} ур.)*",
-                inline=False
-            )
-
-            embed.add_field(
-                name=f"  Состояние счетов",
-                value=f"• Наличные: **{cash:,}** {get_emoji('money')} *(уязвимы для /rob)*\n• В сейфе: **{bank:,} / {bank_limit:,}** {get_emoji('money')} ({fill_percent:.0f}%)\n• Защита сейфа: **100% Абсолютная**",
-                inline=False
-            )
-
-            await interaction.response.send_message( view=compose(embed), ephemeral=True)
+        from views.bank_wallet_view import open_private
+        await open_private(interaction, bank=True)
 
     async def deposit(self, interaction: discord.Interaction, amount: str) -> None:
         """Пополнить сейф."""

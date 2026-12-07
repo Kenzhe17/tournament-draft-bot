@@ -212,3 +212,23 @@ def em(name: str) -> str:
     except Exception:
         pass
     return FALLBACKS.get(name, name)
+
+
+def resolve_rz_emoji(name: str, *, guild=None):
+    """Адаптер для D8 social_style.icon(): объект с .text/.custom.
+
+    Использует существующий EMOJI_IDS; пока ID не настроены —
+    возвращает unicode-fallback с custom=False (без выдуманных ID).
+    """
+    from types import SimpleNamespace
+
+    raw = EMOJI_IDS.get(name, "")
+    if raw:
+        emoji_name, sep, emoji_id = raw.partition(":")
+        if not sep:
+            emoji_name, emoji_id = name, raw
+        if emoji_id:
+            return SimpleNamespace(
+                text=f"<:{emoji_name}:{emoji_id}>", custom=True
+            )
+    return SimpleNamespace(text=em(name), custom=False)

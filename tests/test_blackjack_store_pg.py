@@ -1051,15 +1051,19 @@ async def test_settled_undelivered_still_reconciles(pg_pool):
     reconcile обязан найти доставку, статус 'settled' не исключает."""
     from games import blackjack as bjgame
     await _set_balance(1000)
-    game = Round.deal_deck([("A", "♠"), ("K", "♥"),
-                            ("Q", "♦"), ("J", "♣"),
-                            ("10", "♠"), ("9", "♥")])
+    # deal_deck раздаёт с КОНЦА списка: player=[pop,pop] — два
+    # последних элемента обязаны давать natural (A+K), dealer —
+    # немедленный non-natural (9+10=19), чтобы тест был
+    # детерминированным, а не вероятностным.
+    game = Round.deal_deck([("2", "♣"), ("3", "♦"), ("Q", "♦"),
+                            ("J", "♣"), ("10", "♠"), ("9", "♥"),
+                            ("K", "♥"), ("A", "♠")])
+    assert game.phase == "done" and game.outcome == "win"
     rid, created = await bj.blackjack_store.create_round(
         G, U, 55, 500, game)
     assert created
     stored = await bj.blackjack_store.get_round(rid)
-    if stored.status == "active":
-        pytest.skip("deal не дал natural — тест не показателен")
+    assert stored.status == "settled"  # natural рассчитан сразу
     await bj.blackjack_store.mark_delivery(rid, "unknown")
     await _old_round(pg_pool, rid)
     msg = _FakeMessage(8888, f"-# ref {rid}")
@@ -1447,17 +1451,17 @@ async def test_set_balance_hard_limit_guard(pg_pool):
 # ------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_stake_absolute_max_10000(pg_pool):
-    """Ставка 10 000 принимается, 10 001 — отклоняется на уровне store
-    (defense in depth поверх _bet_limits/deal_round)."""
+async def test_stake_absolute_max_g3(pg_pool):
+    """I8.7/G3: ставка 12 000 (G3 max) принимается, 12 001 — отклоняется
+    на уровне store (defense in depth поверх _bet_limits/deal_round)."""
     await _set_balance(1_000_000)
     rid, created = await bj.blackjack_store.create_round(
-        G, U, 55, 10_000, _game())
+        G, U, 55, 12_000, _game())
     assert created
     await bj.blackjack_store.refund_undelivered(rid)  # освободить слот
     with pytest.raises(ValueError, match="technical max"):
         await bj.blackjack_store.create_round(
-            G, U, 55, 10_001, _game())
+            G, U, 55, 12_001, _game())
 
 
 @pytest.mark.asyncio
@@ -1511,10 +1515,14 @@ async def test_set_balance_free_round_no_obligation(pg_pool, monkeypatch):
 
 
 def test_bet_limits_config_validation():
-    """_bet_limits: невалидная конфигурация → fallback 10–10000;
-    hi > BET_MAX или lo > hi запрещены."""
+    """_bet_limits (I8.7/G3): настройки клампятся к G3-границам
+    100–12 000 (админ может только ужесточить); невалидная
+    конфигурация → fallback G3."""
     from games import blackjack as bjgame
-    from games.blackjack_engine import BET_MAX, BET_MIN
+    from games.blackjack_engine import BET_MAX
+    from services import game_rules
+
+    G3_LO, G3_HI = game_rules.bet_bounds("blackjack")
 
     class _FakeSettings:
         def __init__(self, vals): self.vals = vals
@@ -1523,31 +1531,31 @@ def test_bet_limits_config_validation():
     import services.settings_service as ss
     orig = ss.settings_service
     try:
-        # валидный диапазон
+        # валидное ужесточение диапазона
         ss.settings_service = _FakeSettings(
-            {"economy.blackjack_min_bet": 50,
+            {"economy.blackjack_min_bet": 500,
              "economy.blackjack_max_bet": 5000})
-        assert bjgame._bet_limits(1) == (50, 5000)
-        # hi > BET_MAX → fallback
+        assert bjgame._bet_limits(1) == (500, 5000)
+        # попытка расширить за G3 → кламп к G3-границам
         ss.settings_service = _FakeSettings(
             {"economy.blackjack_min_bet": 10,
              "economy.blackjack_max_bet": BET_MAX + 1})
-        assert bjgame._bet_limits(1) == (BET_MIN, BET_MAX)
-        # lo > hi → fallback
+        assert bjgame._bet_limits(1) == (G3_LO, G3_HI)
+        # lo > hi после клампа → fallback G3
         ss.settings_service = _FakeSettings(
-            {"economy.blackjack_min_bet": 9000,
+            {"economy.blackjack_min_bet": 20000,
              "economy.blackjack_max_bet": 100})
-        assert bjgame._bet_limits(1) == (BET_MIN, BET_MAX)
-        # отрицательный min → fallback
+        assert bjgame._bet_limits(1) == (G3_LO, G3_HI)
+        # min ниже G3 floor → клампится к 100
         ss.settings_service = _FakeSettings(
             {"economy.blackjack_min_bet": -5,
              "economy.blackjack_max_bet": 100})
-        assert bjgame._bet_limits(1) == (BET_MIN, BET_MAX)
-        # ошибка чтения → fallback
+        assert bjgame._bet_limits(1) == (G3_LO, G3_LO)
+        # ошибка чтения → fallback G3
         class _Boom:
             def peek(self, *_a): raise RuntimeError("db down")
         ss.settings_service = _Boom()
-        assert bjgame._bet_limits(1) == (BET_MIN, BET_MAX)
+        assert bjgame._bet_limits(1) == (G3_LO, G3_HI)
     finally:
         ss.settings_service = orig
 
@@ -1564,9 +1572,12 @@ def test_bets_disabled_by_default():
     lo = reg.get("economy.blackjack_min_bet")
     hi = reg.get("economy.blackjack_max_bet")
     assert lo is not None and hi is not None
-    assert lo.max == BET_MAX and hi.max == BET_MAX
-    assert lo.min is not None and lo.min >= BET_MIN
-    assert hi.min == BET_MIN and hi.default == BET_MAX
+    # I8.7/G3: registry-границы = утверждённые 100–12 000.
+    from services import game_rules
+    g3_lo, g3_hi = game_rules.bet_bounds("blackjack")
+    assert lo.max == g3_hi and hi.max == g3_hi
+    assert lo.min == g3_lo and hi.min == g3_lo
+    assert lo.default == g3_lo and hi.default == g3_hi
 
 
 @pytest.mark.asyncio

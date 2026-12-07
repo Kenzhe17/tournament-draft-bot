@@ -128,15 +128,18 @@ async def _h_economy_adjust(gid, params, actor):
     """Атомарная корректировка: баланс + admin_finance_ops в одной
     транзакции; op_id = action request id → защита от повторов."""
     from storage.user_balance_store import user_balance_store
-    user_id = int(params["user_id"])
-    amount = int(params["amount"])
-    reason = str(params.get("reason") or "")
-    if amount == 0:
-        raise ValueError("amount must be non-zero")
-    op_id = str(params.get("_action_id") or "") or None
+    from services.economy_adjust_policy import adjustment, checked_action_id
+    if not getattr(user_balance_store, "_use_db", False):
+        raise RuntimeError("durable PostgreSQL required for manual adjustment")
+    op_id = checked_action_id(params.get("_action_id"))
+    clean = adjustment({k: v for k, v in params.items() if k != "_action_id"}, legacy=True)
+    user_id = int(clean["user_id"])
+    amount = clean["amount"]
+    reason = clean["reason"]
+    if not 0 < int(gid) <= 2**63 - 1:
+        raise ValueError("guild scope required")
     res = await user_balance_store.admin_adjust(
-        int(gid), user_id, amount,
-        op_id or f"manual:{gid}:{user_id}:{amount}:{actor}",
+        int(gid), user_id, amount, op_id,
         actor_id=int(actor or 0), reason=reason)
     try:
         from storage import admin_config_store as store

@@ -1,0 +1,543 @@
+"""D8 постоянные панели: спецификации, view-строители, publisher.
+
+Тот же протокол, что у cogs/social_panels.py: одна каноническая
+карточка на guild+slot в ui_panel_bindings, CAS-bind после
+проверенного bot-authored сообщения, persistent dispatcher без
+авто-отправки. Каналы — только из настроек (channel_routing),
+0/не настроено → publish fail-closed.
+
+Слоты:
+  info           — инфо-панель (build_info): описание, правила,
+                   FAQ (ephemeral), VAC без лестницы, ссылки на каналы
+  roles          — панель ролей (build_roles): все select disabled
+  profile_hub    — карточка «профиль»: Мой профиль / Статистика
+  shop_hub       — карточка «магазин»: Магазин / Кошелёк /
+                   Инвентарь (R4.4/R4.6)
+  ticket_hub     — отдельная карточка тикетов
+  ratings_rep    — недельный заработанный REP (10/стр)
+  ratings_voice  — голосовая активность за неделю (10/стр)
+  ratings_msgs   — сообщения за неделю (10/стр)
+  org            — согласованная OrgPanelView (ORG-роли)
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Awaitable, Callable
+
+import discord
+
+from services import (
+    channel_routing,
+    panel_factories,
+    ratings_board,
+    social_panel_style,
+    social_private_hub,
+)
+from services.social_panel_style import channel_url, message_url
+from storage import ui_bindings_store
+
+logger = logging.getLogger(__name__)
+
+# Утверждённые иллюстрации постоянных карточек (I9.6 handoff).
+# Файлы — точные копии owner-ассетов, без перегенерации.
+PANEL_ART_DIR = (
+    __import__("pathlib").Path(__file__).resolve().parent.parent
+    / "assets" / "panels"
+)
+
+# slot -> имена файлов (порядок = порядок в карточке).
+PANEL_ART: dict[str, tuple[str, ...]] = {
+    "info": ("info.webp",),
+    "roles": ("roles_top.webp", "roles_bottom.webp"),
+}
+
+
+def _art_ref(filename: str) -> str | None:
+    """attachment:// ref, только если файл реально есть на диске."""
+    if (PANEL_ART_DIR / filename).exists():
+        return f"attachment://{filename}"
+    return None
+
+
+def _art_paths(slot: str) -> list:
+    return [
+        PANEL_ART_DIR / name
+        for name in PANEL_ART.get(slot, ())
+        if (PANEL_ART_DIR / name).exists()
+    ]
+
+
+def _has_art(message, filename: str) -> bool:
+    for att in getattr(message, "attachments", None) or []:
+        if getattr(att, "filename", "") == filename:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _authorize(slot: str):
+    """Fail-closed авторизация взаимодействий слота (R5.5)."""
+    async def authorize(interaction: discord.Interaction, route: str) -> bool:
+        try:
+            if interaction.user.bot:
+                return False
+            guild = interaction.guild
+            if guild is None or guild.id != interaction.guild_id:
+                return False
+            member = guild.get_member(interaction.user.id)
+            if member is None:
+                try:
+                    member = await guild.fetch_member(interaction.user.id)
+                except Exception:  # noqa: BLE001
+                    return False
+            if member is None:
+                return False
+            from services import panel_binding_guard
+            return await panel_binding_guard.is_current(interaction, slot)
+        except Exception:  # noqa: BLE001
+            return False
+    return authorize
+
+
+def _buttons_for(slot: str, surface: str, pairs, *, guild_id: int,
+                 channel_id: int):
+    factories = panel_factories.FACTORIES[surface]
+    auth = _authorize(slot)
+    return tuple(
+        social_private_hub.private_button(
+            label, route,
+            guild_id=guild_id, channel_id=channel_id,
+            surface=surface, factories=factories, authorize=auth,
+        )
+        for route, label in pairs
+    )
+
+
+# ---------------------------------------------------------------- builders
+
+
+async def build_info_view(guild: discord.Guild, channel_id: int):
+    """Инфо-панель: реальное описание + ссылки на каналы настроек.
+
+    Возвращает (view, reason|None). reason — почему нельзя публиковать.
+    """
+    gid = guild.id
+    rules_id = channel_routing.configured_id(gid, "rules")
+    roles_id = channel_routing.configured_id(gid, "roles")
+    if not rules_id:
+        return None, "no_rules_channel"
+    if not roles_id:
+        return None, "no_roles_channel"
+
+    from services.settings_service import settings_service
+    try:
+        custom = settings_service.peek(gid, "discord.info_panel_text")
+    except Exception:  # noqa: BLE001
+        custom = None
+    description = (custom or "").strip() or (guild.description or "").strip()
+    if not description:
+        return None, "no_description"
+    # VAC — только факт системы бана, без лестницы наказаний.
+    description += (
+        "\n\n⋅ За нарушения правил применяется VAC — "
+        "временный запрет на участие в турнирах."
+    )
+
+    faq_btn = social_private_hub.private_button(
+        "FAQ", "faq",
+        guild_id=gid, channel_id=channel_id,
+        surface="info",
+        factories=panel_factories.FACTORIES["info"],
+        authorize=_authorize("info"),
+    )
+    rules_btn = discord.ui.Button(
+        label="Правила", url=channel_url(gid, rules_id))
+
+    # «Тикет» — только реальная ссылка на опубликованную карточку
+    # тикетов (ui_panel_bindings), без выдуманных message id.
+    ticket_ids = None
+    try:
+        tb = await ui_bindings_store.get(gid, "ticket_hub")
+        if tb and tb.active:
+            ticket_ids = (tb.channel_id, tb.message_id)
+    except Exception:  # noqa: BLE001
+        ticket_ids = None
+
+    nonce = f"info:{gid}"
+    return (
+        social_panel_style.build_info(
+            rules_btn, faq_btn,
+            guild_id=gid, roles_id=roles_id,
+            description=description,
+            art=_art_ref("info.webp"), nonce=nonce,
+            ticket_channel_id=(
+                ticket_ids[0] if ticket_ids else None),
+            ticket_message_id=(
+                ticket_ids[1] if ticket_ids else None),
+        ),
+        None,
+    )
+
+
+def _role_options(guild_id: int, group: str, limit: int = 25):
+    """SelectOption для self-assign ролей группы, у которых задан
+    Discord role ID в discord.role_map. Без ID — fail-closed."""
+    from services import role_catalog
+    rmap = role_catalog.role_map(guild_id)
+    opts = []
+    for asset in role_catalog.by_group(group):
+        if not asset.self_assign:
+            continue
+        rid = rmap.get(asset.id)
+        if rid is None:
+            continue
+        opts.append(discord.SelectOption(
+            label=asset.name[:100], value=asset.id[:100]))
+        if len(opts) >= limit:
+            break
+    return opts
+
+
+def _placeholder_select(placeholder: str, custom_id: str):
+    return discord.ui.Select(
+        placeholder=placeholder, custom_id=custom_id,
+        options=[discord.SelectOption(
+            label="не настроено", value="__none__")],
+        min_values=0, max_values=1)
+
+
+async def build_roles_view(guild: discord.Guild, channel_id: int):
+    """Панель ролей I8.8: селекты из утверждённого каталога ролей.
+
+    Опции — только роли с подтверждённым Discord ID
+    (``discord.role_map`` / env DISCORD_ROLE_MAP). Интерактивность
+    включается только когда есть хотя бы одна настроенная цветовая
+    роль; иначе сохраняется owner freeze (disabled). Назначение —
+    persistent dispatcher services/role_catalog с проверкой прав
+    при каждом клике (бустер-гейт, иерархия, взаимоисключение).
+    """
+    gid = guild.id
+    chat_id = channel_routing.configured_id(gid, "chat") or None
+
+    from services import role_catalog
+    configured = role_catalog.configured_keys(gid)
+
+    color_opts = _role_options(gid, role_catalog.GROUP_REGULAR)
+    if color_opts:
+        color_select = discord.ui.Select(
+            placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
+            options=color_opts, min_values=1, max_values=1)
+    else:
+        color_select = _placeholder_select(
+            "цвет", f"rz3:roles:{gid}:color")
+
+    notif_opts = _role_options(gid, role_catalog.GROUP_NOTIFICATION)
+    if notif_opts:
+        notif_select = discord.ui.Select(
+            placeholder="уведомления",
+            custom_id=f"rz3:roles:{gid}:notif",
+            options=notif_opts, min_values=0,
+            max_values=len(notif_opts))
+    else:
+        notif_select = _placeholder_select(
+            "уведомления", f"rz3:roles:{gid}:notif")
+
+    # пол — взаимоисключающая пара boy/girl (functional, self-assign)
+    gender_opts = _role_options(gid, role_catalog.GROUP_FUNCTIONAL)
+    gender_opts = [o for o in gender_opts
+                   if o.value in role_catalog.GENDER_KEYS]
+    gender_select = None
+    if gender_opts:
+        gender_select = discord.ui.Select(
+            placeholder="пол",
+            custom_id=f"rz3:roles:{gid}:gender",
+            options=gender_opts, min_values=0, max_values=1)
+
+    # --- бустеры: 5 эксклюзивных цветовых ролей, если бустер-роль есть ---
+    booster_select = None
+    from config import BOOSTER_ROLE_ID
+    booster = guild.get_role(BOOSTER_ROLE_ID)
+    boost_opts = _role_options(gid, role_catalog.GROUP_BOOSTER)
+    if booster is not None and boost_opts:
+        booster_select = discord.ui.Select(
+            placeholder="цвет бустера",
+            custom_id=f"rz3:roles:{gid}:boost",
+            options=boost_opts, min_values=1, max_values=1)
+
+    interactive = bool(color_opts)
+    return social_panel_style.build_roles(
+        color_select, notif_select,
+        booster_select=booster_select,
+        gender_select=gender_select,
+        interactive=interactive,
+        guild_id=gid, chat_id=chat_id,
+        top=_art_ref("roles_top.webp"),
+        bottom=_art_ref("roles_bottom.webp"),
+        nonce=f"roles:{gid}",
+    )
+
+
+def _hub_view(slot: str, surface: str, kind: str, pairs,
+              guild_id: int, channel_id: int):
+    buttons = _buttons_for(slot, surface, pairs,
+                           guild_id=guild_id, channel_id=channel_id)
+    status_button = None
+    if surface == "social":
+        status_button = buttons[-1]
+        buttons = buttons[:-1]
+    if kind == "social":
+        return social_panel_style.build_social_guide(
+            buttons, nonce=f"{slot}:{guild_id}",
+            status_button=status_button)
+    if kind == "profile":
+        return social_panel_style.build_hub(
+            "profile", buttons, nonce=f"{slot}:{guild_id}")
+    if kind == "shop":
+        return social_panel_style.build_hub(
+            "shop", buttons, nonce=f"{slot}:{guild_id}")
+    if kind == "tickets":
+        return social_panel_style.build_hub(
+            "tickets", buttons, nonce=f"{slot}:{guild_id}")
+    raise ValueError(f"unknown hub kind: {kind}")
+
+
+async def _build_ticket_panel(guild: discord.Guild, channel_id: int):
+    """TicketView(panel=True) из активированного TicketService.
+
+    (view, reason|None) — без сервиса «tickets_not_configured»,
+    publish_panel вернет его как статус.
+    """
+    from cogs.social_tickets import ticket_panel_view
+
+    return ticket_panel_view(guild, channel_id)
+
+
+# slot -> (channel route, builder)
+PANEL_BUILDERS: dict[str, dict[str, Any]] = {}
+
+
+def _register():
+    PANEL_BUILDERS.update({
+        "info": {"route": "info", "build": build_info_view},
+        "roles": {"route": "roles", "build": build_roles_view},
+        "profile_hub": {
+            "route": "bots",
+            "build": lambda g, c: _hub_view(
+                "profile_hub", "bots",
+                "profile",
+                (("profile", "Мой профиль"), ("stats", "Статистика")),
+                g.id, c),
+        },
+        "shop_hub": {
+            "route": "bots",
+            "build": lambda g, c: _hub_view(
+                "shop_hub", "bots",
+                "shop",
+                (("shop", "Магазин"), ("wallet", "Кошелёк"),
+                 ("inventory", "Инвентарь")),
+                g.id, c),
+        },
+        "ticket_hub": {
+            "route": "tickets",
+            "build": lambda g, c: _hub_view(
+                "ticket_hub", "tickets",
+                "tickets",
+                (("open", "Создать тикет"),),
+                g.id, c),
+        },
+        # Функциональная карточка тикетов (cogs/social_tickets):
+        # публикуется только при полностью настроенном TicketService —
+        # иначе build вернет reason, publish fail-closed.
+        "ticket_panel": {
+            "route": "tickets",
+            "build": _build_ticket_panel,
+        },
+    })
+    for kind in ratings_board.KINDS:
+        PANEL_BUILDERS[f"ratings_{kind}"] = {
+            "route": "ratings",
+            "build": lambda g, c, _k=kind: ratings_board.render_card(
+                _k, g, 0),
+        }
+
+
+_register()
+
+ORG_SLOT = "org"
+PANEL_BUILDERS[ORG_SLOT] = {"route": "org", "build": None}
+
+ALL_SLOTS = tuple(PANEL_BUILDERS)
+
+
+async def build_slot_view(
+    slot: str, guild: discord.Guild, channel_id: int
+):
+    """(view, reason|None) — единый контракт строителей слотов."""
+    spec = PANEL_BUILDERS.get(slot)
+    if spec is None or spec["build"] is None:
+        return None, "unknown_slot"
+    result = spec["build"](guild, channel_id)
+    if hasattr(result, "__await__"):
+        result = await result
+    if isinstance(result, tuple):
+        return result[0], result[1] if len(result) > 1 else None
+    return result, None
+
+
+# ---------------------------------------------------------------- publish
+
+
+async def publish_panel(
+    bot, guild: discord.Guild, slot: str
+) -> str:
+    """Опубликовать/актуализировать каноническую карточку slot.
+
+    Тот же CAS-протокол, что social_panels.publish_panel.
+    """
+    spec = PANEL_BUILDERS.get(slot)
+    if spec is None:
+        return "unknown_slot"
+    gid = guild.id
+    channel_id = channel_routing.configured_id(gid, spec["route"])
+    if not channel_id:
+        return "no_channel"
+    channel = await channel_routing.resolve_explicit(guild, channel_id,
+                                                     send=True)
+    if channel is None:
+        return "bad_channel"
+
+    existing = await ui_bindings_store.get(gid, slot)
+    expected = existing.generation if existing else 0
+
+    if slot == ORG_SLOT:
+        return await _publish_org(bot, guild, channel, existing,
+                                  expected)
+
+    view, reason = await build_slot_view(slot, guild, channel_id)
+    if view is None:
+        return reason or "not_publishable"
+
+    # Утверждённые иллюстрации: attachment:// в view + File при
+    # send; при edit — только отсутствующие вложения.
+    art_paths = _art_paths(slot)
+
+    if existing and existing.active and existing.channel_id == channel_id:
+        try:
+            msg = await channel.fetch_message(existing.message_id)
+            if msg.author.id == bot.user.id:
+                edit_kwargs: dict[str, Any] = {}
+                missing = [
+                    p for p in art_paths if not _has_art(msg, p.name)]
+                if missing:
+                    edit_kwargs["attachments"] = list(msg.attachments) + [
+                        discord.File(str(p), filename=p.name)
+                        for p in missing
+                    ]
+                await msg.edit(
+                    view=view,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                    **edit_kwargs,
+                )
+                return "updated"
+            return "foreign_message"
+        except discord.NotFound:
+            logger.info("panel %s message %s deleted; republishing",
+                        slot, existing.message_id)
+
+    send_kwargs: dict[str, Any] = {}
+    if art_paths:
+        files = [
+            discord.File(str(p), filename=p.name) for p in art_paths]
+        send_kwargs["files" if len(files) > 1 else "file"] = (
+            files if len(files) > 1 else files[0])
+    msg = await channel.send(
+        view=view, allowed_mentions=discord.AllowedMentions.none(),
+        **send_kwargs)
+    try:
+        await ui_bindings_store.bind(
+            gid, slot, channel_id, msg.id, expected_generation=expected)
+    except ui_bindings_store.BindingConflict:
+        try:
+            await msg.delete()
+        except Exception:  # noqa: BLE001
+            pass
+        return "conflict"
+    except Exception:
+        try:
+            await msg.delete()
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+    return "published"
+
+
+async def _publish_org(bot, guild, channel, existing, expected) -> str:
+    """ORG-панель: согласованная OrgPanelView поверх ui_bindings.
+
+    Существующая механика (org_slot.json, проверка ролей при каждом
+    взаимодействии, _PANEL_LOCK) не перерабатывается — меняется только
+    канал привязки сообщения на канонический slot 'org'.
+    """
+    from utils.banner import banner_file
+    from views.org_role_view import (
+        OrgPanelView, load_state, save_state,
+    )
+
+    state = load_state()
+    view = OrgPanelView(guild=guild, state=state)
+
+    if (existing and existing.active
+            and existing.channel_id == channel.id):
+        try:
+            msg = await channel.fetch_message(existing.message_id)
+            if msg.author.id == bot.user.id:
+                await msg.edit(
+                    view=view,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+                bot.add_view(view)
+                return "updated"
+        except Exception:  # noqa: BLE001
+            logger.info("org panel message %s unavailable; republishing",
+                        existing.message_id)
+
+    msg = await channel.send(
+        view=view, file=banner_file(),
+        allowed_mentions=discord.AllowedMentions.none())
+    try:
+        await ui_bindings_store.bind(
+            guild.id, ORG_SLOT, channel.id, msg.id,
+            expected_generation=expected)
+    except ui_bindings_store.BindingConflict:
+        try:
+            await msg.delete()
+        except Exception:  # noqa: BLE001
+            pass
+        return "conflict"
+    except Exception:
+        try:
+            await msg.delete()
+        except Exception:  # noqa: BLE001
+            pass
+        raise
+
+    # org_slot state синхронизируется с канонической привязкой —
+    # _refresh_public_panel и startup-restore продолжают работать.
+    state.guild_id = guild.id
+    state.channel_id = channel.id
+    state.message_id = msg.id
+    save_state(state)
+    bot.add_view(view)
+    return "published"
+
+
+async def org_panel_view_for_binding(guild: discord.Guild,
+                                     channel_id: int):
+    """Persistent view для cog_load: OrgPanelView по активной привязке."""
+    from views.org_role_view import OrgPanelView, load_state
+
+    state = load_state()
+    return OrgPanelView(guild=guild, state=state)

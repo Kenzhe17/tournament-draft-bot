@@ -207,12 +207,14 @@ _reg(key="economy.max_bet", type="int", default=1000,
 _reg(key="economy.blackjack_bets_enabled", type="bool", default=False,
      module="economy", permission="economy.manage",
      description="Ставки в блэкджеке (выкл — только бесплатная игра)")
-_reg(key="economy.blackjack_min_bet", type="int", default=10,
-     module="economy", min=10, max=10000, permission="economy.manage",
-     description="Минимальная ставка блэкджека")
-_reg(key="economy.blackjack_max_bet", type="int", default=10000,
-     module="economy", min=10, max=10000, permission="economy.manage",
-     description="Максимальная ставка блэкджека")
+# I8.7/G3: registry-границы = утверждённые 100–12 000; runtime
+# (_bet_limits) дополнительно клампит к game_rules.bet_bounds.
+_reg(key="economy.blackjack_min_bet", type="int", default=100,
+     module="economy", min=100, max=12000, permission="economy.manage",
+     description="Минимальная ставка блэкджека (G3: 100)")
+_reg(key="economy.blackjack_max_bet", type="int", default=12000,
+     module="economy", min=100, max=12000, permission="economy.manage",
+     description="Максимальная ставка блэкджека (G3: 12 000)")
 
 # ------------------------------------------------------------------
 # Reputation 2.0 — суммы и проверки (env REP_* → runtime).
@@ -224,7 +226,7 @@ _reg(key="reputation.manual_amount", type="int", default=1,
 _reg(key="reputation.manual_cooldown_hours", type="int", default=24,
      module="reputation", min=0, max=8760,
      description="Cooldown ручной выдачи REP (часы)")
-_reg(key="reputation.invite_amount", type="int", default=5,
+_reg(key="reputation.invite_amount", type="int", default=3,
      module="reputation", min=0, max=1000,
      description="REP за приглашение на сервер")
 _reg(key="reputation.invite_verification_hours", type="int", default=72,
@@ -541,7 +543,55 @@ _reg(key="discord.squad_hub_channel_id", type="int", default=0,
 _reg(key="discord.recruitment_channel_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Канал рекрутинговых карточек команд (runtime через discord_cfg)")
+_reg(key="discord.social_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Канал канонической социальной карточки (runtime через discord_cfg)")
+
+# D8 постоянные панели — канал канонической карточки каждого slot.
+# 0 = не настроено → publish fail-closed, никаких угаданных ID.
+for _pkey, _pdesc in (
+    ("discord.info_panel_channel_id", "Инфо-панель D8 (информация/правила/FAQ/VAC)"),
+    ("discord.roles_panel_channel_id", "Панель ролей D8 (ник/уведомления/бустеры)"),
+    ("discord.bots_panel_channel_id", "Панель ботов D8 (профиль/статистика/магазин/кошелёк)"),
+    ("discord.tickets_panel_channel_id", "Карточка тикетов D8"),
+    ("discord.ratings_panel_channel_id", "Рейтинги D8 (REP/войс/сообщения)"),
+    ("discord.org_panel_channel_id", "Панель организаторов D8"),
+    ("discord.rules_channel_id", "Канал правил — ссылка с инфо-панели"),
+    ("discord.chat_channel_id", "Основной чат — ссылка с панели ролей"),
+    ("discord.ticket_channel_id", "Канал тикетов — куда ведёт «Создать тикет»"),
+):
+    _reg(key=_pkey, type="int", default=0,
+         module="discord", min=0, permission="discord.manage",
+         description=_pdesc + " (runtime через discord_cfg)")
+
+# D8 ticket system (cogs/social_tickets): полная активация только
+# при заданных category/log/staff + опубликованной карточке
+# ticket_panel. 0/[] = сервис не активируется (fail-closed).
+_reg(key="discord.ticket_category_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Категория каналов тикетов D8 (0 = тикеты выключены)")
+_reg(key="discord.ticket_log_channel_id", type="int", default=0,
+     module="discord", min=0, permission="discord.manage",
+     description="Архивный канал тикетов D8 (0 = тикеты выключены)")
+_reg(key="discord.ticket_staff_role_ids", type="json", default=[],
+     module="discord", permission="discord.manage",
+     description="Роли поддержки тикетов D8 — JSON-список role ID")
+
+_reg(key="discord.info_panel_text", type="str", default="",
+     module="discord", permission="discord.manage",
+     description="Описание сообщества для инфо-панели D8 (пусто = guild.description)")
 
 _reg(key="discord.notification_role_id", type="int", default=0,
      module="discord", min=0, permission="discord.manage",
      description="Роль для пинга в уведомлениях")
+
+# I8.8 — карта Discord role ID для утверждённого каталога ролей
+# (assets/roles/catalog.json). Заполняется владельцем после создания
+# ролей на сервере; пусто = селекты fail-closed. Env-fallback:
+# DISCORD_ROLE_MAP (JSON). Ключи — id из каталога (iskra, yantar, ...).
+_reg(key="discord.asset_emoji_map", type="json", default={}, scope="guild",
+     module="discord", permission="discord.manage",
+     description="Owner Soft: approved uploaded asset emoji IDs")
+_reg(key="discord.role_map", type="json", default={},
+     module="discord", permission="discord.manage",
+     description="I8.8: {role_key: discord_role_id} для каталога ролей")

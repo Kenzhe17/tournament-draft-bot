@@ -47,14 +47,19 @@ def test_deduct_balance_rejects_nonpositive():
 
 @pytest.mark.asyncio
 async def test_economy_adjust_credit(monkeypatch):
+    """R3.3: durable idempotency — UUID _action_id, валидный
+    Discord user ID, обязательный PostgreSQL-режим."""
+    import uuid
     from services import admin_actions
     from storage.user_balance_store import user_balance_store
 
+    monkeypatch.setattr(user_balance_store, "_use_db", True)
+    op_id = str(uuid.uuid4())
     calls = []
 
-    async def fake_admin_adjust(gid, uid, amount, op_id, *,
+    async def fake_admin_adjust(gid, uid, amount, op_id_, *,
                                 actor_id=0, reason=""):
-        calls.append(("admin_adjust", gid, uid, amount, op_id))
+        calls.append(("admin_adjust", gid, uid, amount, op_id_))
         return {"status": "applied", "applied": amount,
                 "new_balance": 600}
 
@@ -67,17 +72,21 @@ async def test_economy_adjust_credit(monkeypatch):
     monkeypatch.setattr(store, "insert_audit", fake_audit)
 
     res = await admin_actions._h_economy_adjust(
-        555, {"user_id": 42, "amount": 100, "reason": "test",
-              "_action_id": "act-1"}, 7)
+        555, {"user_id": 700000000000000042, "amount": 100,
+              "reason": "test", "_action_id": op_id}, 7)
     assert res["applied"] == 100 and res["new_balance"] == 600
-    assert calls[0] == ("admin_adjust", 555, 42, 100, "act-1")
+    assert calls[0] == ("admin_adjust", 555, 700000000000000042,
+                        100, op_id)
     assert calls[1][0] == "audit"
 
 
 @pytest.mark.asyncio
 async def test_economy_adjust_debit_partial(monkeypatch):
+    import uuid
     from services import admin_actions
     from storage.user_balance_store import user_balance_store
+
+    monkeypatch.setattr(user_balance_store, "_use_db", True)
 
     async def fake_admin_adjust(gid, uid, amount, op_id, *,
                                 actor_id=0, reason=""):
@@ -93,17 +102,22 @@ async def test_economy_adjust_debit_partial(monkeypatch):
     monkeypatch.setattr(store, "insert_audit", fake_audit)
 
     res = await admin_actions._h_economy_adjust(
-        555, {"user_id": 42, "amount": -100}, 7)
+        555, {"user_id": 700000000000000042, "amount": -100,
+              "_action_id": str(uuid.uuid4())}, 7)
     assert res["applied"] == -50
     assert res["new_balance"] == 50
 
 
 @pytest.mark.asyncio
-async def test_economy_adjust_rejects_zero():
+async def test_economy_adjust_rejects_zero(monkeypatch):
+    import uuid
     from services import admin_actions
+    from storage.user_balance_store import user_balance_store
+    monkeypatch.setattr(user_balance_store, "_use_db", True)
     with pytest.raises(ValueError):
         await admin_actions._h_economy_adjust(
-            555, {"user_id": 1, "amount": 0}, 7)
+            555, {"user_id": 700000000000000001, "amount": 0,
+                  "_action_id": str(uuid.uuid4())}, 7)
 
 
 @pytest.mark.asyncio

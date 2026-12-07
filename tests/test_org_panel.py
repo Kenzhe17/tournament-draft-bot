@@ -15,6 +15,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import views.org_role_view as omv
+import services.social_access_style as _sas
+
+# Оригинал strict-проверки роли «Доступ» — гейт-тесты возвращают её.
+_REAL_HAS_ACCESS_ROLE = _sas.has_access_role
 
 
 @pytest.fixture(autouse=True)
@@ -22,10 +26,10 @@ def roles(monkeypatch, tmp_path):
     monkeypatch.setattr(omv, "_ORG_ROLES", [(11, "ORG-1"), (22, "ORG-2"), (33, "ORG-3")])
     monkeypatch.setattr(omv, "ORG_SLOT_FILE", tmp_path / "org_slot.json")
     monkeypatch.setattr(omv, "MANAGER_ROLE_ID", 0)
-    # Гейт роли «Доступ» в этих тестах отключён (ACCESS_ROLE_ID=0);
-    # отдельный тест ниже проверяет его с ненулевым ID.
-    import config
-    monkeypatch.setattr(config, "ACCESS_ROLE_ID", 0)
+    # Гейт роли «Доступ» в этих тестах пропускаем — verify_org_press
+    # теперь fail-closed при каждом нажатии (D8 rev7); отдельный
+    # класс TestAccessGate проверяет сам гейт с реальной проверкой.
+    monkeypatch.setattr(_sas, "has_access_role", lambda member: True)
     yield
 
 
@@ -598,6 +602,7 @@ class TestAccessGate:
         """Без роли «Доступ» ORG-1/2/3 не выдаются — даже по кнопке."""
         import config
         monkeypatch.setattr(config, "ACCESS_ROLE_ID", 999)
+        monkeypatch.setattr(_sas, "has_access_role", _REAL_HAS_ACCESS_ROLE)
         m = _Member(1)
         guild = _Guild([m])
         omv.save_state(_state())
@@ -611,6 +616,7 @@ class TestAccessGate:
     async def test_take_allowed_with_access_role(self, monkeypatch):
         import config
         monkeypatch.setattr(config, "ACCESS_ROLE_ID", 999)
+        monkeypatch.setattr(_sas, "has_access_role", _REAL_HAS_ACCESS_ROLE)
         m = _Member(1, role_ids=[999])
         guild = _Guild([m])
         omv.save_state(_state())

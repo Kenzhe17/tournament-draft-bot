@@ -1,268 +1,147 @@
-"""SHOP 2.0 — CV2-инвентарь `/inventory`.
-
-Экраны: сводка экипировки → коллекция (фильтр по типу +
-пагинация) → карточка предмета (экипировка/снятие/цвета) →
-история покупок / гардероб / назад в магазин.
-"""
-
+"""Personal CV2 collection, archive and history; existing equip handlers retained."""
 from __future__ import annotations
-
 import discord
-
-from models.shop_item import ShopItem
-from storage.shop_ops_store import shop_ops_store
 from storage.shop_store import inventory_store, shop_store
-from storage.user_balance_store import user_balance_store
+from storage.shop_ops_store import shop_ops_store
+from services.personal_inventory import collect, page_of, is_retired
+from services.personal_shop_history import read_history, time_label, shop_amount, money
 from utils.design import colors
 from utils.design.layouts import DesignView, edit_card
 
-PAGE_SIZE = 25
-
-_TYPE_FILTERS = [
-    ("all", "ВСЕ"),
-    ("tag", "ТЕГИ"),
-    ("icon", "ЗНАЧКИ"),
-    ("frame", "РАМКИ"),
-    ("color", "ЦВЕТА"),
-    ("role", "РОЛИ"),
-    ("bundle", "НАБОРЫ"),
-]
+PAGE_SIZE=10
+LABELS={'all':'Все','icon':'Значки','tag':'Теги','color':'Цвета','role':'Роли','service':'Услуги','archive':'Архив'}
+STATUS={'done':'Завершено','refunded':'Возврат','failed':'Не выполнено','reserved':'Ожидает','charged':'Списано, обработка','unknown':'Требует проверки'}
+KINDS={'purchase':'Покупка','case':'Кейс','sell':'Продажа','gift':'Подарок','pet':'Питомец','egg':'Яйцо','wardrobe':'Гардероб'}
+OPS={'shop_refund':'Возврат магазина','case_reward':'Награда кейса','shop_charge':'Оплата магазина','mint':'Начисление','grant':'Награда','burn':'Списание','fee':'Комиссия','decay':'Уменьшение','transfer':'Перевод','deposit':'Вклад','withdraw':'Снятие','wager':'Ставка','payout':'Выплата','refund':'Возврат','adjust':'Корректировка','reset':'Сброс'}
 
 
-def _money(n: int) -> str:
-    return f"{n:,}".replace(",", " ")
+def safe(s,n=80):
+    return discord.utils.escape_markdown(discord.utils.escape_mentions(' '.join(str(s).split())[:n]))
 
 
-def _esc(s: str) -> str:
-    return str(s).replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
+def entries(gid,uid):
+    return collect(inventory_store.get_player_inventory(gid,uid),shop_store.get_item)
 
 
-def _kind_of(item: ShopItem) -> str:
-    if item.bundle:
-        return "bundle"
-    if item.item_type == "service":
-        return "service"
-    if item.item_type == "role":
-        return "color" if item.category == "color_roles" else "role"
-    return item.cosmetic_type.value
+async def guard(i,gid,uid):
+    if i.guild_id==gid and i.user.id==uid: return True
+    await i.response.send_message('Эта карточка принадлежит другому участнику.',ephemeral=True)
+    return False
 
 
-def _owned_items(guild_id: int, user_id: int) -> list[tuple[object, ShopItem]]:
-    """(PlayerCosmetic, ShopItem) только для существующих товаров."""
-    out = []
-    for cos in inventory_store.get_player_inventory(guild_id, user_id):
-        item = shop_store.get_item(cos.item_id)
-        if item is not None and item.item_type != "service":
-            out.append((cos, item))
-    return out
+def btn(label, gid,uid, callback):
+    b=discord.ui.Button(label=label,style=discord.ButtonStyle.secondary)
+    async def cb(i):
+        if await guard(i,gid,uid): await callback(i)
+    b.callback=cb
+    return b
 
 
-def _equipped_lines(guild_id: int, user_id: int) -> list[str]:
-    lines = []
-    for cos, item in _owned_items(guild_id, user_id):
-        if not cos.equipped:
-            continue
-        kind = _kind_of(item)
-        if kind == "tag":
-            lines.append(f"Тег: **{item.value}** — {_esc(item.name)}")
-        elif kind == "icon":
-            try:
-                from config import get_emoji
-                icon = get_emoji(item.value) or ""
-            except Exception:
-                icon = ""
-            lines.append(f"Значок: {icon} {_esc(item.name)}")
-        elif kind == "frame":
-            lines.append(f"Рамка: {item.value} {_esc(item.name)}")
-        elif kind == "color":
-            lines.append(f"Цвет ника: {_esc(item.name)} `{item.value}`")
-        elif kind == "role":
-            lines.append(f"Роль: {_esc(item.name)}")
-    return lines or ["Ничего не экипировано"]
-
-
-async def build_inventory_view(guild_id: int, user_id: int) -> DesignView:
-    balance = await user_balance_store.get_balance(guild_id, user_id)
-    owned = _owned_items(guild_id, user_id)
-    equipped_count = sum(1 for c, _ in owned if c.equipped)
-
-    # Активный образ Free Fire (если есть)
-    ff_line = ""
-    try:
-        from storage.wardrobe_store import wardrobe_store
-        from services import ff_catalog
-        ff_id = wardrobe_store.get_equipped_id(guild_id, user_id)
-        if ff_id:
-            ff_item = ff_catalog.get_item(ff_id)
-            if ff_item:
-                ff_line = f"Образ FF: **{_esc(ff_item.get('name', ff_id))}**\n"
-    except Exception:
-        pass
-
-    view = DesignView(title="ИНВЕНТАРЬ", accent=colors.CASE)
-    view.text(
-        "**r!z3 · ИНВЕНТАРЬ**\n"
-        f"Баланс: **{_money(balance)}** монет · "
-        f"Предметов: {len(owned)} · Экипировано: {equipped_count}\n\n"
-        "**ЭКИПИРОВАНО**\n" + "\n".join(_equipped_lines(guild_id, user_id))
-        + ("\n\n" + ff_line.rstrip() if ff_line else "")
-    )
+async def build_inventory_view(guild_id:int,user_id:int)->DesignView:
+    gid,uid=guild_id,user_id
+    owned=entries(gid,uid)
+    live=[e for e in owned if not e.archived]
+    equipped=[e for e in live if e.equipped]
+    view=DesignView(title='◜ инвентарь',accent=colors.CASE)
+    view.text(f'Предметов : **{len(owned)}** ・ Экипировано : **{len(equipped)}**\nАрхив : **{len(owned)-len(live)}**')
     view.sep()
-    view.text("**РАЗДЕЛЫ**")
-
-    row = discord.ui.ActionRow()
-    for key, label in [
-        ("collection", "КОЛЛЕКЦИЯ"),
-        ("favorites", "ИЗБРАННОЕ"),
-        ("history", "ИСТОРИЯ"),
-        ("wardrobe", "ГАРДЕРОБ"),
-        ("shop", "В МАГАЗИН"),
-    ]:
-        btn = discord.ui.Button(
-            label=label, style=discord.ButtonStyle.secondary
-        )
-
-        async def _cb(interaction, _key=key):
-            if _key == "collection":
-                await edit_card(interaction, await build_collection_view(
-                    guild_id, user_id
-                ))
-            elif _key == "favorites":
-                from views.shop2_view import build_favorites_view
-                await edit_card(interaction, await build_favorites_view(
-                    guild_id, user_id
-                ))
-            elif _key == "history":
-                from views.shop2_view import build_purchases_view
-                await edit_card(interaction, await build_purchases_view(
-                    guild_id, user_id
-                ))
-            elif _key == "wardrobe":
-                from views.shop2_view import _open_wardrobe
-                await _open_wardrobe(interaction)
-            elif _key == "shop":
-                from views.shop2_view import build_main_view
-                await edit_card(interaction, await build_main_view(
-                    guild_id, user_id
-                ))
-        btn.callback = _cb
-        row.add_item(btn)
-    view.container.add_item(row)
-    view.text(
-        "Питомцы управляются через `/pet`. "
-        "Цветные роли назначаются кнопкой «Активировать» в коллекции."
-    )
+    view.text('**◜ экипировано**\n'+('\n'.join(f'{LABELS.get(e.kind,e.kind)} ・ {safe(e.name)}' for e in equipped[:15]) or 'Ничего не экипировано')+ (f'\nИ ещё {len(equipped)-15}' if len(equipped)>15 else ''))
+    async def collection(i): await edit_card(i,await build_collection_view(gid,uid))
+    async def archive(i): await edit_card(i,await build_collection_view(gid,uid,'archive'))
+    async def favorites(i):
+        from views.shop2_view import build_favorites_view
+        await edit_card(i,await build_favorites_view(gid,uid))
+    async def shop(i):
+        from views.shop2_view import build_main_view
+        await edit_card(i,await build_main_view(gid,uid))
+    async def history(i): await show_history(i,gid,uid,back='inventory')
+    view.row(btn('Коллекция',gid,uid,collection),btn('Архив',gid,uid,archive),btn('Избранное',gid,uid,favorites))
+    view.row(btn('В магазин',gid,uid,shop),btn('История',gid,uid,history))
     return view
 
 
-async def build_collection_view(
-    guild_id: int,
-    user_id: int,
-    type_filter: str = "all",
-    page: int = 0,
-) -> DesignView:
-    owned = [
-        (cos, item) for cos, item in _owned_items(guild_id, user_id)
-        if type_filter == "all" or _kind_of(item) == type_filter
-    ]
-    # Стабильная сортировка: экипированные первыми, затем по имени
-    owned.sort(key=lambda p: (not p[0].equipped, p[1].name.lower()))
-
-    total_pages = max(1, (len(owned) + PAGE_SIZE - 1) // PAGE_SIZE)
-    page = min(max(0, page), total_pages - 1)
-    chunk = owned[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
-
-    filt_label = dict(_TYPE_FILTERS).get(type_filter, type_filter)
-    view = DesignView(title="КОЛЛЕКЦИЯ", accent=colors.CASE)
-    view.text(
-        f"**КОЛЛЕКЦИЯ** · {filt_label}\n"
-        f"Предметов: {len(owned)} · Страница {page + 1}/{total_pages}"
-    )
-    view.sep()
-
+async def build_collection_view(guild_id:int,user_id:int,type_filter:str='all',page:int=0)->DesignView:
+    gid,uid=guild_id,user_id
+    if type_filter not in LABELS: type_filter='all'
+    chunk,page,pages,total=page_of(entries(gid,uid),type_filter,page,PAGE_SIZE)
+    view=DesignView(title='◜ коллекция',accent=colors.CASE)
+    view.text(f'{LABELS[type_filter]} ・ Предметов : {total} ・ Страница : {page+1}/{pages}')
     if chunk:
-        sel = discord.ui.Select(
-            placeholder="Выберите предмет", min_values=1, max_values=1,
-            options=[
-                discord.SelectOption(
-                    label=("✓ " if cos.equipped else "") + item.name[:97],
-                    value=item.id,
-                    description=(
-                        f"{_kind_of(item)} · "
-                        f"{'экипирован' if cos.equipped else 'в коллекции'}"
-                    )[:100],
-                ) for cos, item in chunk
-            ],
-        )
-
-        async def _sel_cb(interaction):
-            item = shop_store.get_item(sel.values[0])
-            if item is None:
-                await interaction.response.send_message(
-                    "Предмет не найден.", ephemeral=True
-                )
-                return
-            from views.shop2_view import build_item_card_view
-            await edit_card(interaction, await build_item_card_view(
-                guild_id, user_id, item,
-                back=("invcol", type_filter, page),
-                avatar_url=None,
-            ))
-        sel.callback = _sel_cb
-        row = discord.ui.ActionRow()
-        row.add_item(sel)
-        view.container.add_item(row)
-    else:
-        view.text("В этой категории пусто.")
-
-    nav = discord.ui.ActionRow()
-    if page > 0:
-        b = discord.ui.Button(label="◀", style=discord.ButtonStyle.secondary)
-
-        async def _prev(i):
-            await edit_card(i, await build_collection_view(
-                guild_id, user_id, type_filter, page - 1
-            ))
-        b.callback = _prev
-        nav.add_item(b)
-    if page < total_pages - 1:
-        b2 = discord.ui.Button(label="▶", style=discord.ButtonStyle.secondary)
-
-        async def _next(i):
-            await edit_card(i, await build_collection_view(
-                guild_id, user_id, type_filter, page + 1
-            ))
-        b2.callback = _next
-        nav.add_item(b2)
-    # Пустой ActionRow запрещён Discord (50035) — добавляем только
-    # когда есть хотя бы одна кнопка навигации.
-    if nav.children:
-        view.container.add_item(nav)
-
-    frow = discord.ui.ActionRow()
-    fsel = discord.ui.Select(
-        placeholder="Фильтр типа", min_values=1, max_values=1,
-        options=[
-            discord.SelectOption(label=label, value=key)
-            for key, label in _TYPE_FILTERS
-        ],
-    )
-
-    async def _fsel_cb(interaction):
-        await edit_card(interaction, await build_collection_view(
-            guild_id, user_id, fsel.values[0], 0
-        ))
-    fsel.callback = _fsel_cb
-    frow.add_item(fsel)
-    view.container.add_item(frow)
-
-    nav2 = discord.ui.ActionRow()
-    back = discord.ui.Button(label="В инвентарь",
-                             style=discord.ButtonStyle.secondary)
-
-    async def _back(i):
-        await edit_card(i, await build_inventory_view(guild_id, user_id))
-    back.callback = _back
-    nav2.add_item(back)
-    view.container.add_item(nav2)
+        view.text('\n'.join(f'**{safe(e.name,60)}** ・ '+('Архив' if e.archived else 'Экипирован' if e.equipped else 'В коллекции') for e in chunk))
+        # Use local indexes, not potentially overlong or stale item IDs in Select values.
+        options=[discord.SelectOption(label=e.name[:100] or 'Предмет',value=str(j)) for j,e in enumerate(chunk)]
+        sel=discord.ui.Select(placeholder='Выберите предмет',options=options)
+        async def selected(i):
+            if not await guard(i,gid,uid): return
+            try:
+                index=int(sel.values[0])
+                if not 0<=index<len(chunk): raise IndexError
+                key=chunk[index].item_id
+            except (ValueError,IndexError): return await i.response.send_message('Выбор устарел.',ephemeral=True)
+            current=next((e for e in entries(gid,uid) if e.item_id==key),None)
+            if current is None: return await i.response.send_message('Предмет больше не в коллекции.',ephemeral=True)
+            item=shop_store.get_item(key)
+            if current.archived or current.kind=='service' or is_retired(item):
+                card=DesignView(title='◜ предмет',accent=colors.CASE)
+                card.text(f'**{safe(current.name)}**\nID : {safe(key)}\n'+('Архив ・ только просмотр' if current.archived else 'Услуга ・ история владения'))
+                async def back(j): await edit_card(j,await build_collection_view(gid,uid,type_filter,page))
+                card.row(btn('Назад',gid,uid,back))
+                await edit_card(i,card)
+            else:
+                from views.shop2_view import build_item_card_view
+                await edit_card(i,await build_item_card_view(gid,uid,item,back=('invcol',type_filter,page),avatar_url=None))
+        sel.callback=selected
+        view.row(sel)
+    else: view.text('Предметов нет.')
+    filt=discord.ui.Select(placeholder='Категория',options=[discord.SelectOption(label=v,value=k,default=k==type_filter) for k,v in LABELS.items()])
+    async def filtered(i):
+        if await guard(i,gid,uid): await edit_card(i,await build_collection_view(gid,uid,filt.values[0],0))
+    filt.callback=filtered; view.row(filt)
+    async def prev(i): await edit_card(i,await build_collection_view(gid,uid,type_filter,page-1))
+    async def nxt(i): await edit_card(i,await build_collection_view(gid,uid,type_filter,page+1))
+    async def back(i): await edit_card(i,await build_inventory_view(gid,uid))
+    view.row(*([btn('‹',gid,uid,prev)] if page>0 else []),*([btn('›',gid,uid,nxt)] if page+1<pages else []),btn('Назад',gid,uid,back))
     return view
+
+
+async def build_history_view(gid,uid,page=0,mode='shop',back='shop',snapshot=None):
+    if snapshot is None:
+        if mode=='legacy':
+            rows=shop_ops_store.get_for_user(gid,uid,limit=201)
+            snapshot={'available':True,'rows':rows[:200],'truncated':len(rows)>200}
+        else: snapshot=await read_history(gid,uid,mode)
+    rows=snapshot['rows']; pages=max(1,(len(rows)+7)//8); page=max(0,min(page,pages-1))
+    view=DesignView(title='◜ история операций',accent=colors.CASE)
+    view.text({'shop':'Покупки ・ PostgreSQL','ledger':'Движение монет ・ журнал','legacy':'Старый локальный журнал ・ может пересекаться с PostgreSQL'}[mode]+f'\nСтраница : {page+1}/{pages} ・ время Алматы')
+    if not snapshot['available']: view.text('Источник недоступен. Это не означает отсутствие операций.')
+    elif not rows: view.text('В этом источнике записей нет.')
+    for r in rows[page*8:page*8+8]:
+        if mode=='ledger':
+            amount=r['amount']; text=f"{OPS.get(r['op_type'],'Операция')} ・ {'+' if amount>0 else ''}{money(amount)} монет\n{'Банк' if r['account']=='bank' else 'Кошелёк'} ・ После : {money(r['balance_after'])}"
+        else:
+            key=r.get('item_id','—'); item=shop_store.get_item(key)
+            text=f"{KINDS.get(r.get('kind'),'Операция')} ・ **{safe(item.name if item else key)}**\n{STATUS.get(r.get('status'),'Неизвестный статус')} ・ "+(shop_amount(r) if mode=='shop' else f"Записанная цена : {money(r.get('price',0))}")
+        view.text(f"`{time_label(r.get('created_at'))}`\n{text}")
+    if snapshot['truncated']: view.text('Показаны последние 200 записей источника.')
+    if mode=='shop': view.text('Списание показано до возвратов; движение монет — отдельный раздел.')
+    async def change(i,m): await show_history(i,gid,uid,mode=m,back=back)
+    async def prev(i): await edit_card(i,await build_history_view(gid,uid,page-1,mode,back,snapshot))
+    async def nxt(i): await edit_card(i,await build_history_view(gid,uid,page+1,mode,back,snapshot))
+    async def refresh(i): await show_history(i,gid,uid,mode=mode,back=back)
+    async def go_back(i):
+        if back=='inventory': await edit_card(i,await build_inventory_view(gid,uid))
+        elif back=='wallet':
+            from views.bank_wallet_view import navigate
+            await navigate(i,gid,uid)
+        else:
+            from views.shop2_view import build_main_view
+            await edit_card(i,await build_main_view(gid,uid))
+    view.row(*(btn(label,gid,uid,lambda i,m=m:change(i,m)) for m,label in [('shop','Покупки'),('ledger','Монеты'),('legacy','Старые записи')]))
+    view.row(*([btn('‹',gid,uid,prev)] if page>0 else []),*([btn('›',gid,uid,nxt)] if page+1<pages else []),btn('Обновить',gid,uid,refresh),btn('Назад',gid,uid,go_back))
+    return view
+
+
+async def show_history(i,gid,uid,mode='shop',back='shop'):
+    # Deferred component update avoids 3-second interaction timeout during query.
+    if not i.response.is_done(): await i.response.defer()
+    await i.edit_original_response(view=await build_history_view(gid,uid,mode=mode,back=back),allowed_mentions=discord.AllowedMentions.none())

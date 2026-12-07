@@ -2,6 +2,7 @@ from config import replace_emojis, get_emoji
 """Views for betting system."""
 
 import discord
+from utils.tournament_names import team_display
 from utils.design import compose, text_card
 from discord.ui import View, Button, Select
 from discord import SelectOption
@@ -20,8 +21,8 @@ def _match_names(tournament, team_a: int, team_b: int) -> tuple[str, str]:
     )
     captain_a = team_a_data.get("captain", f"П{team_a + 1}")
     captain_b = team_b_data.get("captain", f"П{team_b + 1}")
-    name_a = tournament.team_names.get(team_a, captain_a)
-    name_b = tournament.team_names.get(team_b, captain_b)
+    name_a = team_display(tournament, team_a, captain_a)
+    name_b = team_display(tournament, team_b, captain_b)
     return name_a, name_b
 
 
