@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 import discord
 from discord import app_commands
@@ -35,6 +36,10 @@ class OwnerSoftMigration(commands.Cog):
     @app_commands.default_permissions(administrator=True)
     @app_commands.choices(phase=[
         app_commands.Choice(name="Статус", value="status"),
+        app_commands.Choice(name="Резервная копия", value="backup"),
+        app_commands.Choice(name="Категории и каналы", value="layout"),
+        app_commands.Choice(name="Проверка карточек", value="verify"),
+        app_commands.Choice(name="Все безопасные этапы", value="all"),
         app_commands.Choice(name="Эмодзи", value="emojis"),
         app_commands.Choice(name="Роли", value="roles"),
         app_commands.Choice(name="Новые каналы и настройки", value="channels"),
@@ -46,7 +51,10 @@ class OwnerSoftMigration(commands.Cog):
                 or interaction.guild_id != install.GUILD_ID):
             await interaction.response.send_message("Недоступно.", ephemeral=True)
             return
-        if phase != "status" and confirmation != "SOFT-20261207":
+        if phase not in ("status", "verify") and os.getenv("SOFT_INSTALL_ENABLED", "") != "1":
+            await interaction.response.send_message("Миграция закрыта релизным гейтом.", ephemeral=True)
+            return
+        if phase not in ("status", "verify") and confirmation != "SOFT-20261207":
             await interaction.response.send_message(
                 "Для явного запуска укажи SOFT-20261207. Удаление не выполняется.",
                 ephemeral=True)
@@ -54,6 +62,8 @@ class OwnerSoftMigration(commands.Cog):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             install.require_guild(interaction.guild)
+            if phase not in ("status", "verify") and {g.id for g in self.bot.guilds} != {install.GUILD_ID}:
+                raise install.InstallBlocked("Общие настройки бота: ожидается один production-сервер.")
             pool = await get_pool()
             async with pool.acquire() as conn:
                 # Dedicated session lock across journal and Discord operations.
@@ -63,9 +73,30 @@ class OwnerSoftMigration(commands.Cog):
                 try:
                     journal = install.Journal(conn, install.GUILD_ID)
                     await journal.install()
+                    if phase not in ("status", "verify", "backup", "all") and not await journal.completed("backup:metadata"):
+                        raise install.InstallBlocked("Сначала обязательная резервная копия.")
                     if phase == "status":
                         rows = await journal.status()
                         summary = "\n".join(f"{r['step']}: {r['state']}" for r in rows) or "Нет выполненных этапов."
+                    elif phase == "backup":
+                        summary = str(await install.backup_metadata(interaction.guild, journal))
+                    elif phase == "layout":
+                        summary = str(await install.apply_layout(interaction.guild, journal))
+                    elif phase == "verify":
+                        summary = str(await install.verify_all_cards(self.bot, interaction.guild, journal))
+                    elif phase == "all":
+                        guild = interaction.guild
+                        actor = interaction.user.id
+                        await install.backup_metadata(guild, journal)
+                        emojis = await install.upload_emojis(guild, journal)
+                        roles = await install.install_roles(guild, journal, actor)
+                        layout = await install.apply_layout(guild, journal)
+                        await install.prepare_channels(guild, journal, actor)
+                        cards = await install.publish_cards(self.bot, guild, journal)
+                        await install.verify_all_cards(self.bot, guild, journal)
+                        summary = (f"Эмодзи: {len(emojis)}; роли: {len(roles)}; "
+                                   f"карточки: {len(cards)}. Пропущенные ID: {layout['skipped_ids']}. "
+                                   "Удаление и E2E остаются отдельным гейтом.")
                     elif phase == "emojis":
                         mapping = await install.upload_emojis(interaction.guild, journal)
                         summary = f"Подтверждено эмодзи: {len(mapping)}"
