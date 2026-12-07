@@ -85,6 +85,11 @@ class VotePoolEntry:
     fp_key: str
     topics: tuple[str, ...] = ()
     playable: bool = True
+    # quiz_categories slugs (anime/memes/games/mobile/music/kz/kpop/
+    # doramas/movies) — та же question-level классификация, что у
+    # custom-режима /quiz start categories=..., чтобы /quiztest
+    # category-фильтр видел ровно тот же набор вопросов.
+    cats: tuple[str, ...] = ()
 
 
 @dataclass

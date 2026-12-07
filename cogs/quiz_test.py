@@ -174,9 +174,17 @@ class QuizTestCog(commands.Cog):
                     pack_ids=pack_ids, collection=collection,
                     mode=mode)
             if not state.items:
+                desc = ", ".join(
+                    x for x in (
+                        f"категория: {category}" if category else "",
+                        f"тема: {topic}" if topic else "",
+                        f"коллекция: {collection}" if collection else "",
+                    ) if x)
                 await interaction.followup.send(
-                    "Под фильтры не попало ни одного playable "
-                    "вопроса.", ephemeral=True)
+                    "Под фильтры"
+                    + (f" ({desc})" if desc else "")
+                    + " не попало ни одного доступного вопроса.",
+                    ephemeral=True)
                 return
             # Один активный preview на пользователя.
             self._quiztest_sessions[int(interaction.user.id)] = state

@@ -360,23 +360,32 @@ def _empty_plan_diagnostics(
     sel_report: dict[str, Any] | None,
     topics: list[str],
     count: int,
+    filters: list[str] | None = None,
 ) -> str:
     """Compact cause breakdown appended to ``empty_playable_plan``.
 
     Distinguishes the real failure classes instead of a bare reason:
-    ``empty_topic_match`` (topic filter removed every question),
-    ``pack_unusable`` (no V2 revision / pack-level error for all
-    packs — incl. guild-scope/approval gaps upstream),
+    ``empty_topic_match``/``empty_filter_match`` (filters removed
+    every question), ``pack_unusable`` (no V2 revision / pack-level
+    error for all packs — incl. guild-scope/approval gaps upstream),
     ``selection_blocked`` (flagged selection admitted zero eligible
     candidates — history exhaustion, active reservations, unsupported
     or filtered pool, dominant blocker named), ``unsupported_only``
-    (no playable/supported admission without selection) and
-    ``plan_empty`` fallback. Counts and R_* reason codes only —
-    never answer content."""
+    (no playable/supported admission without selection),
+    ``filter_no_playable``/``supported_only`` (filters matched
+    questions but none reached playable) and ``plan_empty`` fallback.
+    Counts and R_* reason codes only — never answer content.
+
+    ``matched_playable``/``matched_supported`` per report count ONLY
+    the post-filter questions — pack-wide admission counts alone
+    cannot distinguish "category has playable questions elsewhere"
+    from "the filtered subset is empty"."""
     rep_bits: list[str] = []
     pack_errors: list[str] = []
     topic_matched = 0
     playable = supported = 0
+    mplayable = msupported = 0
+    matched_seen = False
     top_reasons: dict[str, int] = {}
     for rep in reports or []:
         pid = rep.get("pack_id")
@@ -385,7 +394,12 @@ def _empty_plan_diagnostics(
             pack_errors.append(f"{pid}:{err}")
             rep_bits.append(f"p{pid}=err:{err}")
             continue
-        topic_matched += int(rep.get("topic_matched") or 0)
+        tm = int(rep.get("topic_matched") or 0)
+        topic_matched += tm
+        if "matched_playable" in rep or "matched_supported" in rep:
+            matched_seen = True
+            mplayable += int(rep.get("matched_playable") or 0)
+            msupported += int(rep.get("matched_supported") or 0)
         adm = rep.get("admission") or {}
         counts = adm.get("counts") or {}
         playable += int(counts.get("playable") or 0)
@@ -394,10 +408,15 @@ def _empty_plan_diagnostics(
             top_reasons[code] = top_reasons.get(code, 0) + int(n)
         rep_bits.append(
             f"p{pid}:tot={adm.get('questions_total', 0)}"
+            f",match={tm}"
             f",play={counts.get('playable', 0)}"
             f",sup={counts.get('supported', 0)}"
             f",unsup={counts.get('unsupported', 0)}"
             f",inv={counts.get('invalid', 0)}")
+    if not matched_seen:
+        # Reports without per-filter counts (legacy callers/tests):
+        # fall back to pack-wide admission totals.
+        mplayable, msupported = playable, supported
 
     sel_counts = (sel_report or {}).get("counts") or {}
     sel_bits = ""
@@ -408,8 +427,12 @@ def _empty_plan_diagnostics(
         sel_bits = "sel=" + ",".join(
             f"{k}={int(sel_counts.get(k) or 0)}" for k in keys)
 
-    if topics and topic_matched == 0:
+    filters = [str(f) for f in (filters or []) if str(f).strip()]
+    has_filters = bool(topics or filters)
+    if topics and topic_matched == 0 and not filters:
         cause = "empty_topic_match"
+    elif has_filters and topic_matched == 0:
+        cause = "empty_filter_match"
     elif pack_errors and playable == 0 and supported == 0 \
             and topic_matched == 0:
         cause = "pack_unusable"
@@ -427,6 +450,11 @@ def _empty_plan_diagnostics(
         suffix = (f":{dominant[0]}={dominant[1]}"
                   if dominant[1] > 0 else "")
         cause = f"selection_blocked{suffix}"
+    elif mplayable == 0 and has_filters and topic_matched > 0:
+        # Фильтры оставили вопросы, но ни один не playable —
+        # отличается от unsupported_only (там фильтров нет).
+        cause = ("filter_supported_only" if msupported > 0
+                 else "filter_no_playable")
     elif playable == 0 and supported == 0:
         cause = "unsupported_only"
     else:
@@ -437,6 +465,8 @@ def _empty_plan_diagnostics(
     bits = [f"cause={cause}", f"count={int(count)}"]
     if topics:
         bits.append("topics=" + ",".join(str(t) for t in topics))
+    if filters:
+        bits.append("filters=" + ";".join(filters))
     bits.append("packs=[" + ";".join(rep_bits) + "]")
     if sel_bits:
         bits.append(sel_bits)
@@ -612,6 +642,12 @@ class QuizTimeV2Host:
                             "revision": int(rev.get("revision") or 0),
                             "compat_status": rev.get("compat_status"),
                             "topic_matched": len(questions),
+                            "matched_playable": sum(
+                                1 for q in questions
+                                if q.question_key in playable_keys),
+                            "matched_supported": sum(
+                                1 for q in questions
+                                if q.question_key in supported_keys),
                             "preflight": rep.to_dict(),
                             "admission": adm.to_dict()})
             pins[int(pid)] = int(rev["id"])
@@ -838,7 +874,11 @@ class QuizTimeV2Host:
             _required_asset_keys)
         from services.quiz_taxonomy import (
             TOPICS as _TAX_TOPICS,
+            question_ir_text as _qir_text,
             taxonomy_for_question_ir as _tax_ir,
+        )
+        from services.quiz_categories import (
+            question_categories as _qcats,
         )
         from services.quiz_time.v2.vote import (
             VOTE_TOPIC_MIN_SCORE, VotePool, VotePoolEntry)
@@ -872,8 +912,6 @@ class QuizTimeV2Host:
                 revision_id=int(rev.get("id") or 0), config=config,
                 prepared_dir=Path(self._asset_root()) / "prepared")
             verdicts = {v.question_key: v for v in adm.questions}
-            playable_keys = {k for k, v in verdicts.items()
-                             if v.playable}
             rev_id = int(rev.get("id") or 0)
             pool.revision_pins[int(pid)] = rev_id
             n_play = 0
@@ -913,6 +951,16 @@ class QuizTimeV2Host:
                     and int(scores.get(t) or 0) >= VOTE_TOPIC_MIN_SCORE)
                 if not vote_topics and tax.get("primary_topic"):
                     vote_topics = (str(tax["primary_topic"]),)
+                # Та же question-level классификация, что в
+                # load_revision_plan (custom categories=...) —
+                # /quiztest category-фильтр обязан видеть тот же
+                # набор, что и боевой custom-режим.
+                _qc = _qcats(
+                    {"question_key": qkey,
+                     "text": _qir_text(q),
+                     "theme_name": q.theme_name or "",
+                     "round_name": q.round_name or ""},
+                    tags)
                 cand = _SC.Candidate(
                     question_key=qkey, pack_id=int(pid),
                     revision_id=rev_id,
@@ -927,7 +975,8 @@ class QuizTimeV2Host:
                 pool.entries.append(VotePoolEntry(
                     question=q, pack_id=int(pid), revision_id=rev_id,
                     candidate=cand, fp_key=fk,
-                    topics=vote_topics, playable=playable))
+                    topics=vote_topics, playable=playable,
+                    cats=tuple(sorted(_qc.get("cats") or ()))))
             counts = adm.to_dict().get("counts") or {}
             pool.pack_reports.append({
                 "pack_id": pid, "revision_id": rev_id,
@@ -1036,11 +1085,20 @@ class QuizTimeV2Host:
                 except Exception:
                     logger.exception("qt2 selection finalize on "
                                      "abort failed")
+            diag_filters: list[str] = []
+            if categories:
+                diag_filters.append(
+                    "categories=" + ",".join(str(c) for c in categories))
+            if collection_names:
+                diag_filters.append(
+                    "collections=" + ",".join(
+                        str(c) for c in collection_names))
             raise C.PreflightFailed(
                 "empty_playable_plan:"
                 + _empty_plan_diagnostics(
                     reports=reports, sel_report=sel_report,
-                    topics=topics, count=int(count)))
+                    topics=topics, count=int(count),
+                    filters=diag_filters))
         config = {
             "engine": "quiz_time_v2",
             "question_seconds": int(duration),
