@@ -54,6 +54,8 @@ COPY --from=panel-build /panel/dist panel/dist
 RUN python -c "from games.blackjack import start_blackjack"
 RUN python -c "from services.owner_soft_install import manifest, validate_png; from services.owner_emoji_assets import desired_emojis, desired_role_menu_emojis; from pathlib import Path; a = desired_emojis() + desired_role_menu_emojis(); assert len(a) == 40 and len({e['name'] for e in a}) == 40; assert manifest()['guild_id']; [validate_png(Path(e['file']), max_bytes=256*1024) for e in a]"
 
+RUN python -m services.owner_soft_rate_limit_smoke
+
 EXPOSE 8080
 
 # SERVICE_ROLE=panel    → Control Center (uvicorn :8080)

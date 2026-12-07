@@ -8,6 +8,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import discord
@@ -83,10 +86,24 @@ async def retry_idempotent_edit(edit, *, label):
             return await edit()
         except discord.RateLimited as exc:
             delay = float(exc.retry_after)
-            if attempt == 5 or not 0 <= delay <= 600:
+            if attempt == 5 or not 0 <= delay <= 3600:
                 raise
             log.warning("Soft install %s rate limited; waiting %.2fs", label, delay + 2)
             await asyncio.sleep(delay + 2)
+
+
+def pre_dispatch_limit(exc):
+    """Only local bucket acquire is evidence of no HTTP dispatch."""
+    frames = []
+    tb = exc.__traceback__
+    while tb is not None:
+        code = tb.tb_frame.f_code
+        frames.append((code.co_filename.replace(chr(92), "/"), code.co_name))
+        tb = tb.tb_next
+    return len(frames) >= 3 and all(
+        path.endswith("/discord/http.py") and name == expected
+        for (path, name), expected in zip(frames[-3:], ("request", "__aenter__", "acquire"))
+    )
 
 
 class Journal:
@@ -111,7 +128,7 @@ class Journal:
             self.guild_id, VERSION, step, json.dumps(result))
         return result
 
-    async def once(self, step, action, verify, *, recover=None):
+    async def once(self, step, action, verify, *, recover=None, retry_pre_dispatch=False, prepare_recovery=None):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
             self.guild_id, VERSION, step)
@@ -119,12 +136,19 @@ class Journal:
             result = row["result"]
             if isinstance(result, str):
                 result = json.loads(result)
+            if isinstance(result, dict) and "_not_sent_until" in result:
+                if not retry_pre_dispatch or row["state"] != "intent":
+                    raise InstallBlocked("Не подтверждён режим повторения: " + step)
+                await self._wait_not_sent(step, result)
+                return await self._run_action(step, action, verify, retry_pre_dispatch=True)
             if result is None:
-                if recover is None or row["state"] != "intent":
+                if row["state"] != "intent" or (recover is None and prepare_recovery is None):
                     raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
-                # Explicit recovery only for a verified same-ID PATCH.
-                result = await recover()
-                return await self._save_receipt(step, result, verify)
+                if prepare_recovery is not None:
+                    await prepare_recovery()
+                return await self._run_action(step, action, verify,
+                                              first_action=recover,
+                                              retry_pre_dispatch=retry_pre_dispatch)
             if row["state"] == "done":
                 await verify_receipt(verify, result)
                 return result
@@ -136,8 +160,55 @@ class Journal:
         await self.conn.execute(
             "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
             self.guild_id, VERSION, step)
-        result = await action()
-        return await self._save_receipt(step, result, verify)
+        return await self._run_action(step, action, verify,
+                                      retry_pre_dispatch=retry_pre_dispatch)
+
+    async def _wait_not_sent(self, step, receipt):
+        until = float(receipt["_not_sent_until"])
+        if not math.isfinite(until):
+            raise InstallBlocked("Некорректный срок лимита: " + step)
+        delay = max(0.0, until - time.time())
+        if delay > 3600:
+            raise InstallBlocked("Длительный лимит Discord; безопасная пауза записана: " + step)
+        if delay:
+            log.warning("Soft install %s pre-dispatch rate limit; waiting %.2fs", step, delay)
+            await asyncio.sleep(delay)
+        await self.conn.execute(
+            """UPDATE owner_soft_install SET result=NULL, updated_at=now()
+               WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
+            self.guild_id, VERSION, step)
+
+    async def _run_action(self, step, action, verify, *, retry_pre_dispatch=False, first_action=None):
+        for attempt in range(8):
+            try:
+                result = await (first_action if attempt == 0 and first_action is not None else action)()
+            except discord.RateLimited as exc:
+                delay = float(exc.retry_after)
+                # Never skip a legacy reconciliation that itself was rate-limited.
+                if (first_action is not None and attempt == 0) or not retry_pre_dispatch or not pre_dispatch_limit(exc) or not math.isfinite(delay) or delay < 0:
+                    raise
+                receipt = {"_not_sent_until": time.time() + delay + 2}
+                await self.conn.execute(
+                    """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
+                       WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
+                    self.guild_id, VERSION, step, json.dumps(receipt))
+                if attempt == 7:
+                    raise InstallBlocked("Лимит Discord; безопасная пауза записана: " + step)
+                await self._wait_not_sent(step, receipt)
+                continue
+            return await self._save_receipt(step, result, verify)
+
+    async def claim_dawn_incident(self):
+        claimed = await self.conn.fetchval(
+            """UPDATE owner_soft_install SET updated_at=now()
+               WHERE guild_id=$1 AND version=$2 AND step='role:dawn'
+                 AND state='intent' AND result IS NULL
+                 AND updated_at BETWEEN $3 AND $4 RETURNING step""",
+            self.guild_id, VERSION,
+            datetime(2026, 12, 7, 18, 27, 10, tzinfo=timezone.utc),
+            datetime(2026, 12, 7, 18, 27, 20, tzinfo=timezone.utc))
+        if claimed != "role:dawn":
+            raise InstallBlocked("Не подтверждена исходная операция dawn; повтор запрещён.")
 
     async def _save_receipt(self, step, result, verify):
         # Save receipt BEFORE any verification request. Do not repeat a
@@ -230,7 +301,7 @@ async def prepare_channels(guild, journal, actor_id):
                 overwrites=card_overwrites(category, guild), reason=REASON)
             return {"id": ch.id}
 
-        result = await journal.once("channel:" + key, action, verify)
+        result = await journal.once("channel:" + key, action, verify, retry_pre_dispatch=True)
         route_ids[route] = result["id"]
     route_ids["tickets"] = route_ids["bots"]
     route_ids["chat"] = 1200125075156910181
@@ -292,7 +363,7 @@ async def upload_emojis(guild, journal):
                 name=name, image=Path(spec["file"]).read_bytes(), reason=REASON)
             return {"id": e.id}
 
-        result = await journal.once("emoji:" + name, action, verify)
+        result = await journal.once("emoji:" + name, action, verify, retry_pre_dispatch=True)
         mapping[name] = str(result["id"])
         log.info("Soft install confirmed emoji:%s id=%s", name, result["id"])
     # Keep binding persistent across restarts. No Railway env changes needed.
@@ -501,8 +572,22 @@ async def install_roles(guild, journal, actor_id):
             log.info("Soft install recovering exact role ID %s", old.id)
             return await action()
 
+        async def recover_dawn():
+            if (asset.id != "dawn" or old is None or not replacement
+                    or old.id != 1565177498273054777
+                    or old.id != int(spec["role_bindings"].get("dawn", 0))):
+                raise InstallBlocked("Не подтверждена исходная роль dawn.")
+            snapshot = await journal.confirmed_result("backup:metadata")
+            verify_recovery_role(snapshot, guild.id, old, asset.name)
+            if any(r.name == asset.name for r in await guild.fetch_roles()):
+                raise InstallBlocked("Имя dawn уже занято; требуется сверка.")
+            await journal.claim_dawn_incident()
+            log.info("Soft install recovering historical pre-dispatch role:dawn")
+
         recovery = recover_yantar if asset.id == "yantar" else None
-        record = await journal.once("role:" + asset.id, action, verify, recover=recovery)
+        record = await journal.once("role:" + asset.id, action, verify, recover=recovery,
+                                    retry_pre_dispatch=True,
+                                    prepare_recovery=recover_dawn if asset.id == "dawn" else None)
         log.info("Soft install confirmed role:%s id=%s", asset.id, record["id"])
         result[asset.id] = record["id"]
     # No role assignment mutations here. Reused IDs preserve assignments.
@@ -581,7 +666,7 @@ async def apply_layout(guild, journal):
                 await ch.edit(name=name, reason=REASON)
             return {"id": cid, "acl": acl, "parent": parent}
 
-        await journal.once("layout:name:" + str(cid), action, verify)
+        await journal.once("layout:name:" + str(cid), action, verify, retry_pre_dispatch=True)
 
     # Staff is a new private category. The category itself never grants access
     # to participants. Existing channel ACLs are retained explicitly on move.
@@ -601,7 +686,7 @@ async def apply_layout(guild, journal):
         }, reason=REASON)
         return {"id": cat.id}
 
-    staff = await journal.once("layout:staff", create_staff, verify_staff)
+    staff = await journal.once("layout:staff", create_staff, verify_staff, retry_pre_dispatch=True)
     target = await guild.fetch_channel(staff["id"])
     for row in spec["move_channels"]:
         cid = int(row["id"])
