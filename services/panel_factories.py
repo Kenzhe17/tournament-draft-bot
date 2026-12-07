@@ -173,7 +173,19 @@ async def factory_shop(interaction: discord.Interaction) -> dict[str, Any]:
 
 
 async def factory_wallet(interaction: discord.Interaction) -> dict[str, Any]:
-    """Кошелёк: нал, сейф, всего + REP — реальные stores."""
+    """Кошелёк R4.6: bank_wallet_view (банк/перевод/подарок/история).
+
+    При недоступности хранилища — статическая карточка с реальными
+    балансами; «нет данных» никогда не выдаётся за нулевой баланс.
+    """
+    try:
+        from views.bank_wallet_view import build_wallet_view
+        view = await build_wallet_view(
+            interaction.guild_id, interaction.user.id, interaction.user)
+        return {"view": view}
+    except Exception:  # noqa: BLE001
+        logger.warning("wallet card unavailable, using static fallback",
+                       exc_info=True)
     from storage.rep_balance_store import rep_balance_store
     from storage.user_balance_store import user_balance_store
     from storage.user_bank_store import user_bank_store
@@ -207,6 +219,14 @@ async def factory_wallet(interaction: discord.Interaction) -> dict[str, Any]:
         timeout=180.0,
     )
     return {"view": view}
+
+
+async def factory_inventory(interaction: discord.Interaction) -> dict[str, Any]:
+    """Инвентарь 2.0 (R4.4): коллекция/архив/фильтры/история/экипировка."""
+    from views.inventory2_view import build_inventory_view
+
+    return {"view": await build_inventory_view(
+        interaction.guild_id, interaction.user.id)}
 
 
 # ---------------------------------------------------------------- info
@@ -298,6 +318,7 @@ FACTORIES: dict[str, dict[str, Any]] = {
         "stats": factory_stats,
         "shop": factory_shop,
         "wallet": factory_wallet,
+        "inventory": factory_inventory,
     },
     "info": {"faq": factory_faq},
     "tickets": {"open": factory_ticket_open},

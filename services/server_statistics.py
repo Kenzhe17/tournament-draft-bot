@@ -79,6 +79,13 @@ QUERIES = {
     'team_members': 'SELECT COUNT(DISTINCT member_id) FROM teams CROSS JOIN LATERAL unnest(members) AS m(member_id) WHERE guild_id=$1',
     'rep_holders': 'SELECT COUNT(*) FROM player_stats WHERE guild_id=$1 AND reputation>0',
 }
+# Те же источники, что у рейтинговых карточек D8: сообщения —
+# panel_message_daily, голос — banner_voice_daily. Отсутствие
+# таблицы (старая БД) → None («нет данных»), не ноль.
+WINDOW_QUERIES = {
+    'messages_7d': 'SELECT COALESCE(SUM(count),0)::bigint FROM panel_message_daily WHERE guild_id=$1 AND day>=$2 AND day<$3',
+    'voice_seconds_7d': 'SELECT COALESCE(SUM(seconds),0)::bigint FROM banner_voice_daily WHERE guild_id=$1 AND day>=$2 AND day<$3',
+}
 REP_SQL = '''SELECT (created_at AT TIME ZONE 'Asia/Almaty')::date AS day,
     SUM(amount) FILTER (WHERE amount > 0) AS earned
     FROM reputation_transactions WHERE guild_id=$1
@@ -114,6 +121,7 @@ async def report(gid, *, now=None):
     now = now or datetime.now(timezone.utc)
     start,end,lo,hi = date_window(now)
     db = dict.fromkeys(QUERIES)
+    window = {}
     rep = None
     snapshot = None
     try:
@@ -122,6 +130,8 @@ async def report(gid, *, now=None):
         # Fixed queries, one at a time; no unbounded fanout.
         for key,sql in QUERIES.items():
             db[key] = count(await _query(pool,sql,(gid,)))
+        for key,sql in WINDOW_QUERIES.items():
+            window[key] = count(await _query(pool,sql,(gid,start,end)))
         rep = rep_series(await _query(pool,REP_SQL,(gid,lo,hi),rows=True),start,end)
         rows = await _query(pool,"SELECT last_seen, extra FROM admin_service_status WHERE service='bot_state'",(),rows=True)
         if rows:
@@ -134,4 +144,4 @@ async def report(gid, *, now=None):
     return {'guild_id':str(gid),'observed_at':now.isoformat(),
             'live':snapshot_fields(snapshot,gid,now),'database':db,
             'rep_daily':rep,'rep_window':{'from':start.isoformat(),'until_exclusive':end.isoformat(),'timezone':'Asia/Almaty'},
-            'messages_7d':None,'voice_seconds_7d':None,'member_history':None}
+            'messages_7d':window.get('messages_7d'),'voice_seconds_7d':window.get('voice_seconds_7d'),'member_history':None}

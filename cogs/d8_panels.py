@@ -57,6 +57,12 @@ class D8PanelsCog(commands.Cog):
 
     async def cog_unload(self) -> None:
         self._msg_flush_loop.cancel()
+        # Не терять накопленное за последнюю минуту при остановке.
+        try:
+            await self._flush_messages()
+        except Exception:  # noqa: BLE001
+            logger.warning("final message stats flush failed",
+                           exc_info=True)
 
     async def _register_guild_views(self, guild: discord.Guild) -> None:
         """Persistent views для активных привязок слотов D8.
@@ -174,6 +180,11 @@ class D8PanelsCog(commands.Cog):
             except Exception:  # noqa: BLE001
                 logger.exception("message stats flush failed guild=%s",
                                  gid)
+                # Возвращаем счётчики в pending — следующий flush
+                # повторит запись, иначе сообщения потеряются.
+                target = self._pending[(gid, day)]
+                for uid, c in counts.items():
+                    target[uid] += c
 
 
 async def setup(bot: commands.Bot) -> None:

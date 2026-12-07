@@ -11,7 +11,8 @@
                    FAQ (ephemeral), VAC без лестницы, ссылки на каналы
   roles          — панель ролей (build_roles): все select disabled
   profile_hub    — карточка «профиль»: Мой профиль / Статистика
-  shop_hub       — карточка «магазин»: Магазин / Кошелёк
+  shop_hub       — карточка «магазин»: Магазин / Кошелёк /
+                   Инвентарь (R4.4/R4.6)
   ticket_hub     — отдельная карточка тикетов
   ratings_rep    — недельный заработанный REP (10/стр)
   ratings_voice  — голосовая активность за неделю (10/стр)
@@ -248,7 +249,8 @@ def _register():
             "build": lambda g, c: _hub_view(
                 "shop_hub", "bots",
                 "shop",
-                (("shop", "Магазин"), ("wallet", "Кошелёк")),
+                (("shop", "Магазин"), ("wallet", "Кошелёк"),
+                 ("inventory", "Инвентарь")),
                 g.id, c),
         },
         "ticket_hub": {

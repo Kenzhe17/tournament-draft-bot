@@ -5,7 +5,7 @@ and supply a fresh view with authorized callbacks. Discord owns ephemeral visibi
 from __future__ import annotations
 from collections.abc import Mapping
 
-ROUTES={'bots':('profile','stats','shop','wallet'),
+ROUTES={'bots':('profile','stats','shop','wallet','inventory'),
         'social':('status','rep','birthdays','relationships'),
         'info':('faq',),
         'tickets':('open',)}
