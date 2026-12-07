@@ -12,6 +12,25 @@ import time
 import discord
 from discord.ext import commands
 
+
+def _build_commit() -> str:
+    """SHA деплоя: env (git-linked deploys) -> BUILD_SHA file
+    (railway up uploads) -> 'unknown'."""
+    sha = (os.getenv("RAILWAY_GIT_COMMIT_SHA")
+           or os.getenv("GIT_COMMIT_SHA"))
+    if sha:
+        return sha
+    base = os.path.dirname(os.path.abspath(__file__))
+    for rel in ("BUILD_SHA", os.path.join("services", "BUILD_SHA")):
+        try:
+            with open(os.path.join(base, rel), encoding="utf-8") as f:
+                sha = f.read().strip()
+                if sha:
+                    return sha
+        except OSError:
+            continue
+    return "unknown"
+
 from config import DATABASE_URL, DISCORD_TOKEN, GUILD_ID, guild_allowed, replace_emojis, CASHCUP_ENABLED, CASHCUP_TEST_ENABLED
 from models.tournament import Tournament, TournamentPhase
 from storage.json_store import store
@@ -470,11 +489,7 @@ class TournamentBot(commands.Bot):
         try:
             import os as _os
 
-            commit = (
-                _os.getenv("RAILWAY_GIT_COMMIT_SHA")
-                or _os.getenv("GIT_COMMIT_SHA")
-                or "unknown"
-            )
+            commit = _build_commit()
             env_name = (
                 _os.getenv("RAILWAY_ENVIRONMENT_NAME")
                 or _os.getenv("APP_ENV")
@@ -1254,12 +1269,7 @@ class TournamentBot(commands.Bot):
         self._br_room_sweeper = self.loop.create_task(_loop())
 
     async def on_ready(self) -> None:
-        import os
-        commit = (
-            os.getenv("RAILWAY_GIT_COMMIT_SHA")
-            or os.getenv("GIT_COMMIT_SHA")
-            or "unknown"
-        )
+        commit = _build_commit()
         logger.info(
             "Бот запущен как %s (ID: %s), commit=%s",
             self.user, self.user.id, commit[:10],
