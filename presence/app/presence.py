@@ -281,37 +281,99 @@ async def disable_user(discord_id: str) -> None:
     await _event(discord_id, user["template_id"], "disable")
 
 
-async def end_activity(discord_id: str) -> None:
+async def end_activity(
+    discord_id: str,
+    expected_session_at: Any = None,
+) -> bool:
     """Завершить активность по таймеру Discord (пользователь offline).
 
     В отличие от disable_user: enabled/template/токены сохраняются —
     при возвращении онлайн worker автоматически опубликует выбранное
     оформление с новым таймером. История установок не трогается.
+
+    Race-safety (P0.5):
+    - expected_session_at: атомарный claim срабатывает только если
+      session_at не изменился — устаревший snapshot worker'а не
+      удалит сессию, опубликованную параллельным /publish;
+    - claim-first: session_token очищается в БД ДО headless DELETE —
+      свежий publish не может быть затронут удалением старого token;
+    - при неудачном DELETE состояние восстанавливается (token/session_at
+      возвращаются) — worker повторит teardown на следующем тике;
+    - сирота на стороне Discord при падении между claim и delete
+      самоустраняется: headless-сессия без heartbeat живёт ~20 минут.
+
+    True — teardown выполнен (или сессии не было); False — claim
+    отклонён (состояние изменилось параллельно).
     """
     user = await db.fetch_one(
         "SELECT * FROM presence.users WHERE discord_id = $1", discord_id
     )
     if user is None:
-        return
+        return False
     session_enc = user["session_token"] or ""
-    if session_enc:
-        try:
-            session_token = crypto.decrypt(session_enc)
-            access = await ensure_fresh_token(dict(user))
-            if access and session_token:
-                await discord_api.headless_delete(access, session_token)
-        except Exception:  # noqa: BLE001
-            logger.warning("session delete failed for %s", discord_id)
-    await db.execute(
+    session_at = user["session_at"]
+    started_at = user["activity_started_at"]
+
+    if not session_enc:
+        # Сессии нет — идемпотентно гарантируем статус offline.
+        await db.execute(
+            """UPDATE presence.users
+               SET status = 'offline', updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id,
+        )
+        return True
+
+    # Атомарный claim: только если session_at совпадает со snapshot'ом.
+    # RETURNING отдаёт закэшированные значения для restore.
+    claim = await db.fetch_one(
         """UPDATE presence.users
            SET session_token = NULL, session_at = NULL,
                activity_started_at = NULL,
                status = 'offline', next_retry_at = NULL,
-               updated_at = now()
+               last_error = 'teardown_pending', updated_at = now()
+           WHERE discord_id = $1
+             AND session_token IS NOT NULL
+             AND session_at IS NOT DISTINCT FROM $2
+           RETURNING discord_id""",
+        discord_id,
+        expected_session_at if expected_session_at is not None else session_at,
+    )
+    if claim is None:
+        return False  # параллельный publish/disable изменил состояние
+
+    deleted = False
+    try:
+        session_token = crypto.decrypt(session_enc)
+        access = await ensure_fresh_token(dict(user))
+        if access and session_token:
+            deleted = await discord_api.headless_delete(access, session_token)
+    except Exception:  # noqa: BLE001
+        logger.warning("session delete failed for %s", discord_id)
+
+    if not deleted:
+        # Не теряем session_token без механизма retry: возвращаем
+        # состояние — worker повторит teardown на следующем тике
+        # (ветка offline не зависит от next_retry_at/publish-backoff).
+        await db.execute(
+            """UPDATE presence.users
+               SET session_token = $2, session_at = $3,
+                   activity_started_at = $4,
+                   status = 'offline', next_retry_at = NULL,
+                   last_error = 'teardown_delete_failed', updated_at = now()
+               WHERE discord_id = $1""",
+            discord_id, session_enc, session_at, started_at,
+        )
+        return True  # попытка выполнена; retry — следующим тиком
+
+    await db.execute(
+        """UPDATE presence.users
+           SET status = 'offline', last_error = NULL, updated_at = now()
            WHERE discord_id = $1""",
         discord_id,
     )
     await _event(discord_id, user["template_id"], "offline_end")
+    return True
 
 
 async def delete_user_data(discord_id: str) -> None:
@@ -339,6 +401,12 @@ async def delete_user_data(discord_id: str) -> None:
         await _event(discord_id, user["template_id"], "revoke")
     await db.execute("DELETE FROM presence.users WHERE discord_id = $1", discord_id)
     await db.execute("DELETE FROM presence.events WHERE discord_id = $1", discord_id)
+    # Data minimization (P1.2): presence-статус удалённого аккаунта
+    # не храним — трекер больше не будет его обновлять (EXISTS users).
+    await db.execute(
+        "DELETE FROM presence.user_presence WHERE discord_id = $1",
+        discord_id,
+    )
 
 
 async def _mark_error(discord_id: str, error: str) -> None:

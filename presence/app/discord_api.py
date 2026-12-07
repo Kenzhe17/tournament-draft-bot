@@ -22,6 +22,10 @@ OAUTH_SCOPE = "openid sdk.social_layer_presence"
 
 _client: httpx.AsyncClient | None = None
 
+# Накопительные счётчики для observability (worker → presence_metrics):
+# Discord rate limits и сбойные ответы headless API.
+RATE_LIMITS = {"429": 0, "5xx": 0, "network": 0}
+
 
 async def http() -> httpx.AsyncClient:
     global _client
@@ -174,7 +178,12 @@ async def headless_session(access_token: str, activity: dict, session_token: str
             headers={"Authorization": f"Bearer {access_token}"},
         )
     except httpx.HTTPError as exc:
+        RATE_LIMITS["network"] += 1
         return HeadlessResult(ok=False, error=f"network: {exc}")
+    if resp.status_code == 429:
+        RATE_LIMITS["429"] += 1
+    elif resp.status_code >= 500:
+        RATE_LIMITS["5xx"] += 1
     if resp.status_code == 200:
         body = resp.json()
         return HeadlessResult(
@@ -274,7 +283,9 @@ async def headless_delete(access_token: str, session_token: str) -> bool:
             json={"token": session_token},
             headers={"Authorization": f"Bearer {access_token}"},
         )
-        return resp.status_code in (200, 204)
+        # 404 — сессии уже нет на стороне Discord: считаем teardown
+        # успешным, иначе worker будет ретраить вечно.
+        return resp.status_code in (200, 204, 404)
     except httpx.HTTPError:
         return False
 

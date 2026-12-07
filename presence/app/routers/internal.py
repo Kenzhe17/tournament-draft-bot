@@ -348,10 +348,37 @@ async def toggle(body: ToggleBody) -> dict:
             "UPDATE presence.users SET enabled = true, updated_at = now() WHERE discord_id = $1",
             body.discord_id,
         )
-        user = dict(await db.fetch_one(
-            "SELECT * FROM presence.users WHERE discord_id = $1", body.discord_id
-        ))
-        result = await presence.publish_user(user, SETTINGS.public_url, invite_url=await _refresh_invite_link())
+        # Тот же advisory lock, что у worker и /publish: включение не
+        # должно гонять устаревший publish с worker-teardown/publish.
+        lock_key = f"presence-publish:{body.discord_id}"
+        pool = db.pool()
+        async with pool.acquire() as lock_conn:
+            await lock_conn.execute(
+                "SELECT pg_advisory_lock(hashtext($1)::bigint)", lock_key
+            )
+            try:
+                user = dict(await lock_conn.fetchrow(
+                    "SELECT * FROM presence.users WHERE discord_id = $1",
+                    body.discord_id,
+                ))
+                pres = await lock_conn.fetchrow(
+                    "SELECT online_since FROM presence.user_presence WHERE discord_id = $1",
+                    body.discord_id,
+                )
+                session_start = (
+                    pres["online_since"].timestamp()
+                    if pres and pres["online_since"] else None
+                )
+                result = await presence.publish_user(
+                    user, SETTINGS.public_url,
+                    invite_url=await _refresh_invite_link(),
+                    session_start=session_start,
+                )
+            finally:
+                await lock_conn.execute(
+                    "SELECT pg_advisory_unlock(hashtext($1)::bigint)",
+                    lock_key,
+                )
         return {"ok": result["ok"], "error": result["error"]}
     await presence.disable_user(body.discord_id)
     return {"ok": True}
@@ -361,6 +388,54 @@ async def toggle(body: ToggleBody) -> dict:
 async def revoke(body: IdBody) -> dict:
     await presence.delete_user_data(body.discord_id)
     return {"ok": True}
+
+
+@router.get("/metrics", dependencies=[Depends(require_internal)])
+async def metrics() -> dict:
+    """Observability (P1.3): connected/online users, published activities,
+    pending publish/teardown, tracker health, queue lag, heartbeat
+    success rate, Discord rate limits."""
+    tracker = await db.kv_get("presence_tracker_alive") or {}
+    m = await db.kv_get("presence_metrics") or {}
+    try:
+        counts = await db.fetch_one(
+            """SELECT
+                 count(*) FILTER (WHERE enabled) AS users_enabled,
+                 count(*) FILTER (WHERE enabled AND status = 'active'
+                     AND session_at IS NOT NULL) AS sessions_active,
+                 count(*) FILTER (WHERE enabled AND status = 'offline'
+                     AND session_token IS NULL) AS offline_idle
+               FROM presence.users"""
+        )
+        online = await db.fetch_val(
+            """SELECT count(*) FROM presence.user_presence
+               WHERE status IN ('online','idle','dnd')"""
+        )
+        presence_rows = await db.fetch_val(
+            "SELECT count(*) FROM presence.user_presence"
+        )
+    except Exception:  # noqa: BLE001
+        logger.warning("presence metrics counts unavailable", exc_info=True)
+        counts, online, presence_rows = None, None, None
+    total = m.get("total") or {}
+    pub = int(total.get("published", 0))
+    pub_fail = int(total.get("publish_failed", 0))
+    return {
+        "tracker": tracker,
+        "metrics": m.get("last") or {},
+        "totals": total,
+        "heartbeat_success_rate": (
+            round(pub / (pub + pub_fail), 4) if (pub + pub_fail) else None
+        ),
+        "counts": {
+            "users_enabled": int(counts["users_enabled"] or 0) if counts else None,
+            "sessions_active": int(counts["sessions_active"] or 0) if counts else None,
+            "offline_idle": int(counts["offline_idle"] or 0) if counts else None,
+            "online_now": int(online or 0) if online is not None else None,
+            "tracked_presence_rows": int(presence_rows or 0) if presence_rows is not None else None,
+        },
+        "discord_rate_limits": dict(discord_api.RATE_LIMITS),
+    }
 
 
 @router.post("/kill-switch", dependencies=[Depends(require_internal)])

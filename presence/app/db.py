@@ -139,11 +139,18 @@ CREATE INDEX IF NOT EXISTS presence_install_ops_user_idx
 -- для таймера активности. 'invisible' маппится в 'offline' —
 -- режим невидимости не обходится.
 CREATE TABLE IF NOT EXISTS presence.user_presence (
-    discord_id   text PRIMARY KEY,
-    status       text NOT NULL,
-    online_since timestamptz,
-    updated_at   timestamptz NOT NULL DEFAULT now()
+    discord_id    text PRIMARY KEY,
+    status        text NOT NULL,
+    online_since  timestamptz,
+    offline_since timestamptz,
+    updated_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Миграция для БД, созданных до offline_since (grace-логика
+-- P0.1): offline-события фиксируют начало offline-стрика один раз,
+-- повторные события его не продлевают.
+ALTER TABLE presence.user_presence
+    ADD COLUMN IF NOT EXISTS offline_since timestamptz;
 
 -- Момент, для которого опубликован текущий elapsed-таймер
 -- (= online_since на момент publish). Worker перепубликует, если
@@ -158,7 +165,9 @@ async def init() -> None:
     global _pool
     if not SETTINGS.database_url:
         raise RuntimeError("DATABASE_URL is not configured")
-    _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=1, max_size=5)
+    # min 2: worker держит advisory-lock соединение + рабочие запросы;
+    # 10 — запас для HTTP-эндпоинтов под нагрузкой батч-обработки.
+    _pool = await asyncpg.create_pool(SETTINGS.database_url, min_size=2, max_size=10)
     async with _pool.acquire() as conn:
         await conn.execute(SCHEMA_SQL)
     logger.info("presence db schema ready")
