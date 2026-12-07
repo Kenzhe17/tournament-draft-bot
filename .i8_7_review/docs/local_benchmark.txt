@@ -1,3 +1,0 @@
-blackjack: 60 local sequential calls, median 7.95 ms, p95 9.62 ms, max 13745 bytes
-high_low: 60 local sequential calls, median 7.10 ms, p95 9.32 ms, max 11482 bytes
-guess: 60 local sequential calls, median 6.52 ms, p95 7.45 ms, max 10833 bytes
