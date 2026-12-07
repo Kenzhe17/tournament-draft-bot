@@ -48,13 +48,15 @@ BUNDLES = ROOT / "data" / "quiz_review_bundles"
 REQUIRED = ("ir.json", "manifest.json", "meta.json", "questions.json")
 
 # Category priority for budgeted selection — audience-first order.
+# ``unclassified`` is a report-only pseudo-slug for questions with
+# NO category signals (honest bucket — NOT folded into ``general``).
 CAT_PRIORITY = {
     "kpop": 4, "doramas": 4,
-    "anime": 3, "memes": 3, "mobile": 3,
+    "kz": 3, "anime": 3, "memes": 3, "mobile": 3,
     "games": 2, "music": 2, "movies": 2,
-    "kz": 1, "general": 1,
+    "general": 1, "unclassified": 1,
 }
-ALL_SLUGS = tuple(CAT_PRIORITY)
+ALL_SLUGS = tuple(c for c in CAT_PRIORITY if c != "unclassified")
 
 
 # ---- asset-reference helpers (mirror qt3_selective_import) ----------
@@ -122,8 +124,10 @@ def _file_size(path: Path) -> int:
 class BundleInfo:
     """Per-bundle precomputed selection data."""
 
-    def __init__(self, bdir: Path) -> None:
+    def __init__(self, bdir: Path, prepared_only: bool = False
+                 ) -> None:
         self.name = bdir.name
+        self.prepared_only = prepared_only
         self.bdir = bdir
         self.ir = json.loads(
             (bdir / "ir.json").read_text(encoding="utf-8"))
@@ -169,9 +173,10 @@ class BundleInfo:
         pp = str(e.get("prepared_path") or "")
         if pp:
             cost += _file_size(self.bdir / "qt2store" / "prepared" / pp)
-        sp = str(e.get("storage_path") or "")
-        if sp:
-            cost += _file_size(self.bdir / "media" / sp)
+        if not self.prepared_only:
+            sp = str(e.get("storage_path") or "")
+            if sp:
+                cost += _file_size(self.bdir / "media" / sp)
         self._cost_cache[key] = cost
         return cost
 
@@ -212,10 +217,18 @@ def main() -> int:
                          "(0 = no limit)")
     ap.add_argument("--per-bundle-cap", type=int, default=0,
                     help="max questions per bundle (0 = no cap)")
+    ap.add_argument("--prepared-only", action="store_true",
+                    help="estimate/copy prepared assets only "
+                         "(originals stay local — matches "
+                         "qt3_selective_import --prepared-only)")
+    ap.add_argument("--prod-free-mib", type=float, default=0.0,
+                    help="known free MiB on the prod volume; report "
+                         "adds remaining-after-import estimate")
     args = ap.parse_args()
 
-    if args.categories.strip().lower() == "all":
-        want = set(ALL_SLUGS)
+    all_cats = args.categories.strip().lower() == "all"
+    if all_cats:
+        want = set(ALL_SLUGS) | {"unclassified"}
     else:
         want = {c.strip() for c in args.categories.split(",")
                 if c.strip()}
@@ -229,7 +242,7 @@ def main() -> int:
         if d.name in exclude:
             continue
         try:
-            bundles.append(BundleInfo(d))
+            bundles.append(BundleInfo(d, prepared_only=args.prepared_only))
         except Exception as e:  # noqa: BLE001
             print(f"  skip {d.name}: bundle load failed: {e}",
                   file=sys.stderr)
@@ -253,6 +266,11 @@ def main() -> int:
             c = question_categories(q, b.tags)
             cats = set(c.get("cats") or ())
             hit = cats & want
+            if not cats and "unclassified" in want:
+                # honest bucket — questions with zero category
+                # signals, NOT relabelled as verified general
+                # knowledge.
+                hit = {"unclassified"}
             if not hit:
                 continue
             for slug in hit:
@@ -261,7 +279,7 @@ def main() -> int:
             pri = max(CAT_PRIORITY.get(s, 0) for s in hit)
             candidates.append({
                 "bundle": b, "fp": fp, "qk": qk, "cats": cats,
-                "hit": hit, "pri": pri,
+                "hit": hit, "pri": pri, "q": q,
                 "cost": b.question_cost(qk),
                 "preview": str(q.get("text")
                                or q.get("text_preview") or "")[:120]})
@@ -364,6 +382,86 @@ def main() -> int:
                     cat_samples[slug].append(
                         f"{cand['bundle'].name}: "
                         f"{cand['preview']}")
+    # ---- exact prepared-storage estimate -------------------------
+    # The importer's prepared dir is FLAT and content-addressed:
+    # identical prepared_path across packs = one file on prod.
+    # Union referenced prepared files across the whole selection.
+    prep_files: dict[str, dict] = {}
+    orig_bytes_skipped = 0
+    sel_by_bundle_qk: dict[str, set[str]] = {}
+    for cand in selected:
+        sel_by_bundle_qk.setdefault(cand["bundle"].name, set()).add(
+            cand["qk"])
+    for b in bundles:
+        qks = sel_by_bundle_qk.get(b.name)
+        if not qks:
+            continue
+        referenced: set[str] = set()
+        for qk in qks:
+            referenced |= b.qk_asset_keys.get(qk, set())
+        if b.logo_key:
+            referenced.add(b.logo_key)
+        for key in referenced:
+            e = b._entry_by_key.get(key) or {}
+            pp = str(e.get("prepared_path") or "")
+            if pp:
+                p = b.bdir / "qt2store" / "prepared" / pp
+                sz = _file_size(p)
+                cur = prep_files.get(pp)
+                if cur is None or sz > cur["bytes"]:
+                    prep_files[pp] = {
+                        "bytes": sz,
+                        "kind": str(e.get("kind")
+                                    or str(e.get("mime") or "")
+                                    .split("/")[0] or "other"),
+                    }
+            if args.prepared_only:
+                sp = str(e.get("storage_path") or "")
+                if sp:
+                    orig_bytes_skipped += _file_size(
+                        b.bdir / "media" / sp)
+    exact_prepared_bytes = sum(f["bytes"] for f in prep_files.values())
+    media_kinds: dict[str, dict] = {}
+    for f in prep_files.values():
+        k = f["kind"] or "other"
+        slot = media_kinds.setdefault(k, {"files": 0, "bytes": 0})
+        slot["files"] += 1
+        slot["bytes"] += f["bytes"]
+
+    # ---- vote-topic counts (quiz_taxonomy axis, same thresholds)
+    vote_topics: dict[str, int] = {}
+    vote_unclassified = 0
+    try:
+        from services.quiz_taxonomy import TOPICS as _VT
+        from services.quiz_taxonomy import classify_question as _vclass
+        from services.quiz_time.v2.vote import VOTE_TOPIC_MIN_SCORE
+    except Exception:  # noqa: BLE001
+        _VT, _vclass, VOTE_TOPIC_MIN_SCORE = {}, None, 4
+    if _vclass is not None:
+        for cand in selected:
+            q = cand.get("q") or {}
+            tax = _vclass(
+                text=str(q.get("text") or ""),
+                theme_name=str(q.get("theme_name") or ""),
+                round_name=str(q.get("round_name") or ""),
+                question_type=str(q.get("question_type") or ""),
+                answer_display=str(q.get("answer") or ""),
+                media_kinds=[str(m) for m in
+                             (q.get("media_kinds") or [])],
+                has_media=bool(q.get("has_media")),
+                pack_tags=cand["bundle"].tags)
+            scores = tax.get("scores") or {}
+            topics = [t for t in (tax.get("topics") or [])
+                      if t in _VT
+                      and int(scores.get(t) or 0)
+                      >= VOTE_TOPIC_MIN_SCORE]
+            if not topics and tax.get("primary_topic"):
+                topics = [str(tax["primary_topic"])]
+            if not topics:
+                vote_unclassified += 1
+            for t in topics:
+                vote_topics[t] = vote_topics.get(t, 0) + 1
+
     report_packs = []
     for b in bundles:
         cands = sel_by_bundle.get(b.name)
@@ -377,6 +475,7 @@ def main() -> int:
                           + b.logo_cost),
             "cats": sorted({s for c in cands for s in c["hit"]}),
         })
+    multi_cat = sum(1 for c in selected if len(c["cats"]) > 1)
     report = {
         "categories": sorted(want),
         "guild_id": int(args.guild_id),
@@ -393,6 +492,24 @@ def main() -> int:
         "category_samples": cat_samples,
         "storage_bytes_est": used,
         "storage_mib_est": round(used / 1048576, 1),
+        "prepared_only": bool(args.prepared_only),
+        "exact_prepared_files": len(prep_files),
+        "exact_prepared_bytes": exact_prepared_bytes,
+        "exact_prepared_mib": round(exact_prepared_bytes / 1048576, 1),
+        "originals_skipped_bytes": orig_bytes_skipped,
+        "originals_skipped_mib": round(
+            orig_bytes_skipped / 1048576, 1),
+        "media_kinds": media_kinds,
+        "multi_category_questions": multi_cat,
+        "vote_topics_selected": dict(
+            sorted(vote_topics.items(),
+                   key=lambda kv: -kv[1])),
+        "vote_unclassified_selected": vote_unclassified,
+        "prod_free_mib": args.prod_free_mib,
+        "remaining_after_import_mib": (
+            round(args.prod_free_mib
+                  - exact_prepared_bytes / 1048576, 1)
+            if args.prod_free_mib else None),
         "per_bundle_playable": bundle_playable,
         "packs": report_packs,
     }

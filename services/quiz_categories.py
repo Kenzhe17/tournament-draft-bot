@@ -41,20 +41,22 @@ CATEGORIES: dict[str, dict[str, Any]] = {
     },
     "games": {
         "name": "Игры",
-        "pack": ("игр", "game", "dota", "csgo", "cs:go", "counter",
+        "pack": ("игр", "игры", "игра", "игров", "game", "dota",
+                 "csgo", "cs:go", "counter",
                  "minecraft", "stem", "стим", "playstation",
                  "xbox", "nintendo", "valorant", "wow", "world of",
                  "genshin", "genshin impact", "гта", "gta", "fifa",
                  " hockey", "subnautica", "terraria", "валорант",
                  "дота", "кс", "cs2"),
-        "theme": ("игр", "dota", "csgo", "counter", "minecraft",
+        "theme": ("игр", "игры", "игра", "игров", "dota", "csgo",
+                  "counter", "minecraft",
                   "стим", "playstation", "xbox", "nintendo",
                   "valorant", "genshin", "fifa", "валорант", "дота",
                   "кибер", "клан", "турнир"),
         "text": ("дота", "dota", "csgo", "cs:go", "контра", "counter",
                  "минак", "кирка", "крипер", "валорант", "valorant",
                  "геншин", "genshin", "фауст", "фауст(ов)", "торрент",
-                 "кряк", "пиратк"),
+                 "кряк", "пиратк", "игры", "игра"),
     },
     "mobile": {
         "name": "Мобильные игры",
@@ -110,7 +112,7 @@ CATEGORIES: dict[str, dict[str, Any]] = {
         "theme": ("k-pop", "kpop", "k pop", "к-поп", "кпоп",
                   "айдов", "айол", "лайтстик", "lightstick",
                   "girls groups", "boys groups", "soloist",
-                  "компания", "участник"),
+                  "корейск", "корейская"),
         "text": ("k-pop", "kpop", "k pop", "к-поп", "кпоп",
                  "айдов", "айол", "лайтстик", "lightstick",
                  "комбэк", "comeback", "blackpink", "bts",
@@ -144,15 +146,17 @@ CATEGORIES: dict[str, dict[str, Any]] = {
                  "марвел", "marvel", "сериал", "актёр", "актер",
                  "режиссёр", "режиссер", "netflix", "оскар", "oscar"),
     },
-    # Catch-all: вопросы без категорийных сигналов. Не имеет
-    # needle'ов — попадает в cats только через fallback в classify()
-    # (ни один другой slug не совпал). Это позволяет выбрать
-    # «общие знания» в /quiz start categories=general.
+    # Общие знания — ТОЛЬКО по явным сигналам (как в
+    # quiz_taxonomy): unclassified ≠ verified general knowledge,
+    # поэтому blanket-fallback здесь намеренно отсутствует.
     "general": {
         "name": "Общие знания",
-        "pack": (),
-        "theme": (),
-        "text": (),
+        "pack": ("общие", "знания", "факт", "логик", "викторина"),
+        "theme": ("общие знания", "факт", "логик", "загадк",
+                  "викторина", "энциклопед"),
+        "text": ("факт", "интересный факт", "логика", "загадка",
+                 "викторина", "знаешь ли", "почему",
+                 "сколько", "когда", "кто первый"),
     },
 }
 
@@ -250,6 +254,17 @@ def classify(*, text: str = "", theme: str = "", round_name: str = "",
             _short_re_cache[n] = rx
         return bool(rx.search(hay))
 
+    # Pack-теги pack-level: если они покрывают >=3 разных категорий,
+    # это фактически смешанный пак (.солянка без явного маркера) —
+    # иначе КАЖДЫЙ вопрос наследует все категории пака
+    # (CS-пак с тегом 'Кино' не должен делать всех «movies»).
+    if tags:
+        pack_hits = {
+            slug for slug, d in CATEGORIES.items()
+            if any(_hit(nd, tags_flat) for nd in d["pack"])}
+        if len(pack_hits) >= 3:
+            tags = ""
+
     for slug, d in CATEGORIES.items():
         sc = 0
         for nd in d["pack"]:
@@ -265,12 +280,9 @@ def classify(*, text: str = "", theme: str = "", round_name: str = "",
             scores[slug] = sc
             if sc > best:
                 best, primary = sc, slug
-    if not scores:
-        # Catch-all «Общие знания»: вопрос без категорийных
-        # сигналов всё равно принадлежит категории general —
-        # иначе такие вопросы недостижимы ни для одного
-        # categories= фильтра.
-        return {"cats": {"general"}, "primary": "general"}
+    # Без совпадений — cats пуст: unclassified вопрос не должен
+    # маскироваться под «общие знания» (general — только по
+    # явным needle'ам выше).
     return {"cats": set(scores), "primary": primary}
 
 

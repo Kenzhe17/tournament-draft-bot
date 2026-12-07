@@ -68,15 +68,56 @@ class TestClassify:
         assert len(c["cats"]) >= 2
 
     def test_no_match(self):
-        # Без категорийных сигналов — catch-all «general»
-        # (нужен, чтобы такие вопросы были достижимы фильтром).
+        # Без совпадений cats пуст — unclassified не маскируется
+        # под «общие знания».
         c = classify(text="2+2=?", theme="Математика", pack_tags=[])
-        assert c["cats"] == {"general"} and c["primary"] == "general"
+        assert c["cats"] == set() and c["primary"] is None
+
+    def test_general_requires_explicit_signal(self):
+        c = classify(text="Назовите столицу Франции",
+                     theme="Вопросы", pack_tags=[])
+        assert "general" not in c["cats"]
+        c = classify(text="Интересный факт: сколько будет 2+2?",
+                     theme="Общие знания", pack_tags=[])
+        assert "general" in c["cats"]
 
     def test_general_alias_resolution(self):
         assert resolve_categories("general") == ["general"]
         assert resolve_categories("общие знания,anime") == [
             "general", "anime"]
+
+    def test_mixed_pack_tags_ignored_at_3plus_categories(self):
+        # Пак с тегами 3+ категорий — фактическая солянка:
+        # pack-сигнал игнорируется, вопрос классифицируется
+        # по контенту (здесь — киберспорт/CS).
+        tags = ["Аниме", "Музыка", "Мемы", "Игры", "Кино", "Спорт"]
+        c = classify(text="Назовите турнир по сетке",
+                     theme="Что было дальше", pack_tags=tags)
+        assert "movies" not in c["cats"]
+        assert "anime" not in c["cats"]
+
+    def test_two_category_pack_tags_kept(self):
+        # «Аниме, Мемы» — не солянка: pack-сигнал сохраняется.
+        c = classify(text="Кто победил в битве?",
+                     theme="Битва 1на1",
+                     pack_tags=["Аниме", "Мемы"])
+        assert "anime" in c["cats"] and "memes" in c["cats"]
+
+    def test_kpop_generic_theme_needles_removed(self):
+        # «участник команды»/«компания по описанию» — НЕ k-pop.
+        c = classify(text="", theme="Назови участников команды",
+                     pack_tags=[])
+        assert "kpop" not in c["cats"]
+        c = classify(text="", theme="Компания по описанию",
+                     pack_tags=[])
+        assert "kpop" not in c["cats"]
+
+    def test_games_plural_needles(self):
+        # «игры»/«игра» — полноценные формы (раньше 'игр' не
+        # матчил из-за word-boundary на коротких needle'ах).
+        c = classify(text="", theme="Flash-игры детства",
+                     pack_tags=[])
+        assert "games" in c["cats"]
 
     def test_question_categories_flat(self):
         flat = {"text": "Вопрос про бравл старс",
