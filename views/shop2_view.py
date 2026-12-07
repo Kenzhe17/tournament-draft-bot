@@ -57,11 +57,9 @@ KIND_LABEL = {
 
 # Категории главного меню: key -> (название, описание)
 MAIN_CATEGORIES = [
-    ("personal", "ПЕРСОНАЛИЗАЦИЯ", "Значки, теги, рамки и наборы"),
+    ("personal", "ПЕРСОНАЛИЗАЦИЯ", "Значки и теги"),
     ("color_roles", "ЦВЕТНЫЕ РОЛИ", "Цвет вашего ника в Discord"),
     ("roles", "DISCORD РОЛИ", "Роли и доступы за монеты"),
-    ("wardrobe", "ГАРДЕРОБ FREE FIRE", "Образы и предметы FF"),
-    ("pets", "ПИТОМЦЫ", "Компаньоны и яйцо загадки"),
     ("cases", "КЕЙСЫ", "Открытие кейсов с наградами"),
     ("services", "УСЛУГИ", "Смена ника и сервисы"),
 ]
@@ -74,8 +72,6 @@ EXTRA_BUTTONS = [
 _SUBCATS = [
     ("icons", "ЗНАЧКИ", "icons"),
     ("tags", "ТЕГИ", "tags"),
-    ("frames", "РАМКИ", "frames"),
-    ("bundles", "НАБОРЫ", "bundles"),
 ]
 
 
@@ -241,6 +237,12 @@ class _CatSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         cat = self.values[0]
+        if cat in {"frames", "bundles", "pets", "wardrobe", "eggs"}:
+            if interaction.response.is_done():
+                await interaction.followup.send("Этот раздел магазина больше недоступен.", ephemeral=True)
+            else:
+                await interaction.response.send_message("Этот раздел магазина больше недоступен.", ephemeral=True)
+            return
         if cat == "wardrobe":
             await _open_wardrobe(interaction)
             return
@@ -271,7 +273,8 @@ class _ExtraButton(discord.ui.Button):
         if self.key == "favorites":
             await edit_card(interaction, await build_favorites_view(gid, uid))
         elif self.key == "purchases":
-            await edit_card(interaction, await build_purchases_view(gid, uid))
+            from views.inventory2_view import show_history
+            await show_history(interaction, gid, uid)
         elif self.key == "inventory":
             from views.inventory2_view import build_inventory_view
             await edit_card(interaction, await build_inventory_view(gid, uid))
@@ -531,7 +534,8 @@ async def build_browse_view(
     st.update(state or {})
 
     items = _apply_filters(
-        _item_source(category, sub), st, guild_id, user_id
+        [it for it in _item_source(category, sub)
+         if not purchase_svc.retired_item(it)], st, guild_id, user_id
     )
     total_pages = max(1, (len(items) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = min(st.get("page", 0), total_pages - 1)
@@ -687,16 +691,30 @@ async def _card_body(
 class _CardButton(discord.ui.Button):
     def __init__(self, action: str, label: str, style,
                  gid: int, uid: int, item_id: str,
-                 back=None, confirm_item=None):
+                 back=None, confirm_item=None, confirmation_gate=None):
         super().__init__(label=label, style=style)
         self.action, self.gid, self.uid = action, gid, uid
         self.item_id = item_id
         self.back = back
         self.confirm_item = confirm_item
+        from services.operation_guards import SingleUse
+        self._one_use = confirmation_gate if confirmation_gate is not None else SingleUse()
 
     async def callback(self, interaction: discord.Interaction) -> None:
         item = shop_store.get_item(self.item_id)
         gid, uid = self.gid, self.uid
+        from services.operation_guards import owns_card
+        if not owns_card(interaction, gid, uid):
+            return await interaction.response.send_message("Это не ваша карточка.", ephemeral=True)
+        if self.action != "back" and item is None:
+            return await interaction.response.send_message("Товар недоступен.", ephemeral=True)
+        from views.inventory2_view import guard
+        from services.personal_inventory import is_retired
+        if not await guard(interaction, gid, uid):
+            return
+        if self.action != "back" and is_retired(item):
+            await interaction.response.send_message("Предмет в архиве или недоступен.", ephemeral=True)
+            return
         if self.action == "back":
             if self.back and self.back[0] == "browse":
                 _, cat, sub, st = self.back
@@ -728,12 +746,16 @@ class _CardButton(discord.ui.Button):
             ))
             return
         if self.action == "buy_cancel":
+            if not self._one_use.claim():
+                return await interaction.response.send_message("Подтверждение устарело.", ephemeral=True)
             await edit_card(interaction, await build_item_card_view(
                 gid, uid, item, back=self.back
             ))
             return
         if self.action == "buy":
-            await _do_purchase(interaction, gid, uid, item, self.back)
+            if self.confirm_item is None or not self._one_use.claim():
+                return await interaction.response.send_message("Подтверждение устарело. Откройте карточку заново.", ephemeral=True)
+            await _do_purchase(interaction, gid, uid, item, self.back, self.confirm_item)
             return
         if self.action == "equip":
             await _do_equip(interaction, gid, uid, item, self.back)
@@ -741,7 +763,16 @@ class _CardButton(discord.ui.Button):
         if self.action == "activate":
             await _do_activate(interaction, gid, uid, item, self.back)
             return
+        if self.action == "gift":
+            if not self.back or self.back[0] != "invcol":
+                return await interaction.response.send_message("Откройте коллекцию.", ephemeral=True)
+            from views.item_gift_view import show_gift
+            await show_gift(interaction, gid, uid, self.item_id, self.back)
+            return
         if self.action == "service":
+            from services.item_gifts import service_supported
+            if not service_supported(item):
+                return await interaction.response.send_message("Услуга недоступна.", ephemeral=True)
             from views.nickname_view import show_nickname_service_card
             await show_nickname_service_card(interaction, item)
             return
@@ -749,9 +780,12 @@ class _CardButton(discord.ui.Button):
 
 async def _do_purchase(
     interaction: discord.Interaction,
-    gid: int, uid: int, item: ShopItem, back,
+    gid: int, uid: int, item: ShopItem, back, expected_quote: str,
 ) -> None:
-    result = await purchase_svc.purchase(gid, uid, item.id, interaction.guild)
+    result = await purchase_svc.purchase(gid, uid, item.id, interaction.guild,
+                                         expected_quote=expected_quote)
+    if result.item is not None:
+        item = result.item
     if result.ok and not result.refunded:
         view = DesignView(title="ПОКУПКА УСПЕШНА", accent=colors.SUCCESS)
         granted = ", ".join(result.granted) or item.id
@@ -846,6 +880,10 @@ async def build_item_card_view(
     confirm: bool = False,
     avatar_url: str | None = None,
 ) -> DesignView:
+    from copy import deepcopy
+    from services.operation_guards import purchase_quote, SingleUse
+    item = deepcopy(item)
+    quote = purchase_quote(item, rep_price_for_item(item)) if confirm else None
     body = await _card_body(guild_id, user_id, item, confirm)
     view = DesignView(title=None, accent=colors.CASE)
     if avatar_url:
@@ -866,16 +904,25 @@ async def build_item_card_view(
 
     row = discord.ui.ActionRow()
     if confirm:
+        confirmation_gate = SingleUse()
         row.add_item(_CardButton(
             "buy", f"Подтвердить — {_money(item.price)} + {rep_price_for_item(item)} REP",
-            discord.ButtonStyle.success, guild_id, user_id, item.id, back))
+            discord.ButtonStyle.success, guild_id, user_id, item.id, back,
+            confirm_item=quote, confirmation_gate=confirmation_gate))
         row.add_item(_CardButton(
             "buy_cancel", "Отмена", discord.ButtonStyle.secondary,
-            guild_id, user_id, item.id, back))
+            guild_id, user_id, item.id, back, confirmation_gate=confirmation_gate))
+        # The confirmation has only two mutually exclusive controls.
+        view.container.add_item(row)
+        return view
     elif item.item_type == "service":
-        row.add_item(_CardButton(
-            "service", "Открыть услугу", discord.ButtonStyle.primary,
-            guild_id, user_id, item.id, back))
+        from services.item_gifts import service_supported
+        if service_supported(item):
+            row.add_item(_CardButton(
+                "service", "Открыть услугу", discord.ButtonStyle.primary,
+                guild_id, user_id, item.id, back))
+        else:
+            view.text("Услуга пока недоступна.")
     elif not owned:
         row.add_item(_CardButton(
             "buy_ask", f"Купить — {_money(item.price)} + {rep_price_for_item(item)} REP",
@@ -900,6 +947,11 @@ async def build_item_card_view(
             "Снять цвет" if cos and cos.equipped else "Активировать",
             discord.ButtonStyle.primary, guild_id, user_id, item.id, back))
     # role/bundle-owned: без кнопки покупки (уже есть)
+    if owned and not confirm and back and back[0] == "invcol":
+        from views.item_gift_view import can_gift
+        if can_gift(guild_id, user_id, item):
+            row.add_item(_CardButton("gift", "Подарить", discord.ButtonStyle.secondary,
+                                     guild_id, user_id, item.id, back))
 
     if kind != "service":
         row.add_item(_CardButton(
@@ -917,20 +969,10 @@ async def build_item_card_view(
 
 async def _open_wardrobe(interaction: discord.Interaction) -> None:
     """Открыть существующий гардероб FF отдельным ephemeral."""
-    try:
-        from cogs.wardrobe import WardrobeView
-        from utils.design.adapter import compose
-        view = WardrobeView(
-            interaction.guild_id, interaction.user.id, mode="main"
-        )
-        embed = await view.build_embed()
-        await interaction.response.send_message(
-            view=compose(embed, view), ephemeral=True
-        )
-    except Exception:
-        await interaction.response.send_message(
-            "Гардероб временно недоступен.", ephemeral=True
-        )
+    if interaction.response.is_done():
+        await interaction.followup.send("Этот раздел магазина больше недоступен.", ephemeral=True)
+    else:
+        await interaction.response.send_message("Этот раздел магазина больше недоступен.", ephemeral=True)
 
 
 # ---------------------------------------------------------------- favorites
@@ -940,7 +982,7 @@ async def build_favorites_view(guild_id: int, user_id: int) -> DesignView:
     favs = shop_ops_store.favorites(guild_id, user_id)
     items = [
         it for it in (shop_store.get_item(i) for i in favs)
-        if it is not None
+        if it is not None and not purchase_svc.retired_item(it)
     ]
     view = DesignView(title="ИЗБРАННОЕ", accent=colors.CASE)
     if not items:
@@ -979,62 +1021,8 @@ _KIND_RU = {
 async def build_purchases_view(
     guild_id: int, user_id: int, page: int = 0
 ) -> DesignView:
-    ops = shop_ops_store.get_for_user(guild_id, user_id, limit=200)
-    per = 15
-    total_pages = max(1, (len(ops) + per - 1) // per)
-    page = min(max(0, page), total_pages - 1)
-    chunk = ops[page * per:(page + 1) * per]
-
-    view = DesignView(title="МОИ ПОКУПКИ", accent=colors.CASE)
-    if not ops:
-        view.text("**МОИ ПОКУПКИ**\nОпераций пока нет.")
-    else:
-        lines = ["**МОИ ПОКУПКИ**", f"Страница {page + 1}/{total_pages}", ""]
-        for op in chunk:
-            ts = time.strftime(
-                "%d.%m %H:%M", time.localtime(op.get("created_at", 0))
-            )
-            name = op.get("item_id", "?")
-            item = shop_store.get_item(name)
-            if item:
-                name = item.name
-            status = {
-                "done": "✓", "refunded": "↩ возврат",
-                "failed": "✗", "reserved": "…",
-            }.get(op.get("status", ""), op.get("status", ""))
-            lines.append(
-                f"`{ts}` {_KIND_RU.get(op.get('kind'), op.get('kind'))} · "
-                f"**{_esc(name)}** · {_money(op.get('price', 0))} · {status}"
-            )
-        view.text("\n".join(lines))
-
-    nav = discord.ui.ActionRow()
-    if page > 0:
-        b = discord.ui.Button(label="◀", style=discord.ButtonStyle.secondary)
-
-        async def _prev(i):
-            await edit_card(i, await build_purchases_view(
-                guild_id, user_id, page - 1
-            ))
-        b.callback = _prev
-        nav.add_item(b)
-    if page < total_pages - 1:
-        b2 = discord.ui.Button(label="▶", style=discord.ButtonStyle.secondary)
-
-        async def _next(i):
-            await edit_card(i, await build_purchases_view(
-                guild_id, user_id, page + 1
-            ))
-        b2.callback = _next
-        nav.add_item(b2)
-    back = discord.ui.Button(label="В меню", style=discord.ButtonStyle.secondary)
-
-    async def _back(i):
-        await edit_card(i, await build_main_view(guild_id, user_id))
-    back.callback = _back
-    nav.add_item(back)
-    view.container.add_item(nav)
-    return view
+    from views.inventory2_view import build_history_view
+    return await build_history_view(guild_id, user_id, page=page)
 
 
 # ---------------------------------------------------------------- pets
@@ -1844,6 +1832,12 @@ async def open_category(
 ) -> None:
     """Прямой вход в категорию (совместимость со старыми вызовами)."""
     gid, uid = interaction.guild_id, interaction.user.id
+    if category in {"frames", "bundles", "pets", "wardrobe", "eggs"}:
+        if interaction.response.is_done():
+            await interaction.followup.send("Этот раздел магазина больше недоступен.", ephemeral=True)
+        else:
+            await interaction.response.send_message("Этот раздел магазина больше недоступен.", ephemeral=True)
+        return
     if category == "wardrobe":
         await _open_wardrobe(interaction)
         return

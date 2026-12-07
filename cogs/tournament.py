@@ -355,6 +355,11 @@ class TournamentCog(commands.Cog):
 
     tournament_group = app_commands.Group(name="tournament", description="Управление турнирами")
 
+    @tournament_group.command(name="hub", description="Навигация по турнирам")
+    async def hub(self, interaction: discord.Interaction) -> None:
+        from views.tournament_navigation import refresh
+        await refresh(interaction)
+
     @tournament_group.command(name="create", description="Создать новый турнир")
     @app_commands.describe(size="Размер турнира: 8, 16 или 32 игрока", formation="Режим: draft (драфт капитанами), balanced-sr (балансировка по SR) или random (случайно)")
     @is_org()
@@ -1033,31 +1038,8 @@ class TournamentCog(commands.Cog):
 
     @economy_group.command(name="balance", description="Показать ваш баланс")
     async def balance(self, interaction: discord.Interaction) -> None:
-        """Показать баланс пользователя."""
-        # Defer ДО PG-чтений баланса — медленный pool не должен
-        # приводить к 10062 Unknown interaction.
-        await interaction.response.defer()
-        from storage.user_balance_store import user_balance_store
-        from storage.user_bank_store import user_bank_store
-        from config import get_emoji
-
-        cash = await user_balance_store.get_balance(interaction.guild_id, interaction.user.id)
-        safe = await user_bank_store.get_bank_balance(interaction.guild_id, interaction.user.id)
-        total = cash + safe
-
-        embed = discord.Embed(
-            title=f"**БАЛАНС ПОЛЬЗОВАТЕЛЯ | /balance**",
-            description=f" **Пользователь:** {interaction.user.mention}\n\n **Наличные:** **`{cash:,}`** {get_emoji('money')}\n **В сейфе:** **`{safe:,}`** {get_emoji('money')}\n **Всего:** **`{total:,}`** {get_emoji('money')}\n\n *Используйте `/daily` для получения награды.*",
-            color=discord.Color.from_rgb(69, 69, 69)
-        )
-        embed.set_thumbnail(url=interaction.user.display_avatar.url)
-
-        try:
-            await interaction.followup.send(
-                view=compose(embed), ephemeral=False,
-                allowed_mentions=discord.AllowedMentions.none())
-        except (discord.NotFound, discord.DiscordServerError):
-            pass
+        from views.bank_wallet_view import open_private
+        await open_private(interaction)
 
     @server_group.command(name="check2fa", description="Найти роли и каналы, из-за которых просит 2FA")
     @app_commands.checks.has_permissions(administrator=True)
@@ -2486,6 +2468,11 @@ class TournamentCog(commands.Cog):
     async def pay(self, interaction: discord.Interaction, user: discord.User, amount: int) -> None:
         """Передать монеты с комиссией 10%."""
         from storage.user_balance_store import user_balance_store
+        from services.operation_guards import pay_key
+        # The JSON path has no durable business-op reservation.
+        if not interaction.guild_id or not user_balance_store._use_db:
+            return await interaction.response.send_message(
+                "Перевод сейчас недоступен.", ephemeral=True)
 
         if amount < 100:
             await interaction.response.send_message(replace_emojis("Минимальная сумма: 100 🪙"), ephemeral=True)
@@ -2547,7 +2534,8 @@ class TournamentCog(commands.Cog):
             result = await user_balance_store.transfer_balance(
                 interaction.guild_id, interaction.user.id,
                 interaction.guild_id, user.id,
-                amount, base_fee_percent
+                amount, base_fee_percent,
+                ledger={"operation_id": pay_key(interaction.id)}
             )
 
             fee_display = int(base_fee_percent * 100)
@@ -2557,7 +2545,10 @@ class TournamentCog(commands.Cog):
             )
             embed.set_thumbnail(url=interaction.user.display_avatar.url)
             embed.description = f"{interaction.user.mention}, Вы успешно **передали** {get_emoji('money')}\n\n**Комиссия:** {fee_display}%\n**Списалось:** {result['total_deducted']:,} {get_emoji('money')}{pet_bonus_text}"
-            embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {result['amount']:,} {get_emoji('money')}", inline=False)
+            credited = result.get("credited")
+            received = (f"{credited:,} {get_emoji('money')}" if credited is not None
+                        else "Нет данных о фактическом зачислении")
+            embed.add_field(name="Пользователь", value=f" {user.mention} **получил** — {received}", inline=False)
 
             try:
                 await interaction.response.send_message( view=compose(embed))
