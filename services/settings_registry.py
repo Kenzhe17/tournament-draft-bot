@@ -207,12 +207,14 @@ _reg(key="economy.max_bet", type="int", default=1000,
 _reg(key="economy.blackjack_bets_enabled", type="bool", default=False,
      module="economy", permission="economy.manage",
      description="Ставки в блэкджеке (выкл — только бесплатная игра)")
-_reg(key="economy.blackjack_min_bet", type="int", default=10,
-     module="economy", min=10, max=10000, permission="economy.manage",
-     description="Минимальная ставка блэкджека")
-_reg(key="economy.blackjack_max_bet", type="int", default=10000,
-     module="economy", min=10, max=10000, permission="economy.manage",
-     description="Максимальная ставка блэкджека")
+# I8.7/G3: registry-границы = утверждённые 100–12 000; runtime
+# (_bet_limits) дополнительно клампит к game_rules.bet_bounds.
+_reg(key="economy.blackjack_min_bet", type="int", default=100,
+     module="economy", min=100, max=12000, permission="economy.manage",
+     description="Минимальная ставка блэкджека (G3: 100)")
+_reg(key="economy.blackjack_max_bet", type="int", default=12000,
+     module="economy", min=100, max=12000, permission="economy.manage",
+     description="Максимальная ставка блэкджека (G3: 12 000)")
 
 # ------------------------------------------------------------------
 # Reputation 2.0 — суммы и проверки (env REP_* → runtime).
@@ -224,7 +226,7 @@ _reg(key="reputation.manual_amount", type="int", default=1,
 _reg(key="reputation.manual_cooldown_hours", type="int", default=24,
      module="reputation", min=0, max=8760,
      description="Cooldown ручной выдачи REP (часы)")
-_reg(key="reputation.invite_amount", type="int", default=5,
+_reg(key="reputation.invite_amount", type="int", default=3,
      module="reputation", min=0, max=1000,
      description="REP за приглашение на сервер")
 _reg(key="reputation.invite_verification_hours", type="int", default=72,

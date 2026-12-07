@@ -4,7 +4,7 @@
 - /reputation profile|history|stats — аналитика REP (Components V2).
 - /invites — статистика приглашений пользователя.
 - /rep — реализован в cogs/tournament.py через services.reputation.
-- on_member_join — атрибуция приглашения и кандидат на +5 REP.
+- on_member_join — атрибуция приглашения и кандидат на +3 REP.
 - on_member_update — обнаружение старта/остановки буста.
 - Фоновый sweep подтверждает награды (72ч / 7 дней).
 """
@@ -73,12 +73,23 @@ def _card(title: str, lines: list[str], accent: int = colors.NEUTRAL) -> DesignV
     )
 
 
+def _invite_rep_amount() -> int:
+    """Эффективная награда за приглашение: Control Center → env →
+    registry default (G3: 3)."""
+    try:
+        from services.settings_service import settings_service
+        return int(settings_service.peek(
+            None, "reputation.invite_amount"))
+    except Exception:
+        return REP_INVITE_AMOUNT
+
+
 def _invite_link_text(url: str) -> str:
     return (
         "**ТВОЯ ПРИГЛАСИТЕЛЬНАЯ ССЫЛКА**\n"
         f"{url}\n\n"
-        "Приглашай друзей в r!z3 и получай +5 REP за каждого "
-        "подтверждённого участника.\n"
+        f"Приглашай друзей в r!z3 и получай +{_invite_rep_amount()} REP "
+        "за каждого подтверждённого участника.\n"
         "Проверка приглашения: 72 часа.\n"
         "Ссылка постоянная и не меняется при повторном нажатии."
     )
@@ -709,13 +720,19 @@ class ReputationCog(commands.Cog):
         guild_id = interaction.guild_id
         user = interaction.user
         stats = await reputation_store.get_user_invite_stats(guild_id, user.id)
+        # Ledger-based: сумма подтверждённых транзакций INVITE, а не
+        # count × текущая награда — исторические начисления по +5
+        # не пересчитываются при смене размера награды.
+        breakdown = await reputation_store.get_source_breakdown(
+            guild_id, user.id)
+        invite_rep = breakdown.get(SRC_INVITE, 0)
 
         lines = [
             f"Всего приглашено: {stats['invited']}",
             f"Подтверждено: {stats['rewarded']}",
             f"Ожидают проверки: {stats['pending']}",
             f"Отклонено: {stats['rejected'] + stats.get('cancelled', 0)}",
-            f"REP за приглашения: {stats['rewarded'] * REP_INVITE_AMOUNT}",
+            f"REP за приглашения: {invite_rep}",
         ]
         view = DesignView(
             title="ПРИГЛАШЕНИЯ", accent=colors.INFO, timeout=None

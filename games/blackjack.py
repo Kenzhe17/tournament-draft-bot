@@ -33,7 +33,7 @@ from enum import Enum
 import discord
 
 from config import GAMES_CHANNEL_ID, guild_allowed
-from games.blackjack_engine import BET_MAX, BET_MIN, Round
+from games.blackjack_engine import Round
 from storage.blackjack_store import (
     ActiveGameExists,
     InsufficientFunds,
@@ -55,21 +55,23 @@ MAX_RECONCILE_ATTEMPTS = 30
 
 
 def _bet_limits(guild_id: int) -> tuple[int, int]:
-    """Лимиты ставок из Control Center (economy.blackjack_*), fallback 10–10000."""
+    """Лимиты ставок: настройки Control Center ∩ утверждённые G3-границы.
+
+    G3 фиксирует 100–12 000; админ может только УЖЕСТОЧИТЬ диапазон
+    (lo ↑, hi ↓), расширить его нельзя. Fallback — G3-дефолт."""
+    from services import game_rules
+    g3_lo, g3_hi = game_rules.bet_bounds("blackjack")
     try:
         from services.settings_service import settings_service
         lo = int(settings_service.peek(guild_id, "economy.blackjack_min_bet"))
         hi = int(settings_service.peek(guild_id, "economy.blackjack_max_bet"))
-        # Абсолютный технический максимум BET_MAX (10000): финансовая
-        # гарантия выплаты рассчитана на него. Ставка 0 — это бесплатный
-        # режим и лимитами не управляется, поэтому платный минимум не
-        # может быть ниже BET_MIN. Некорректная конфигурация
-        # (hi > BET_MAX, lo > hi, вне диапазона) → fallback на дефолт.
-        if BET_MIN <= lo <= hi <= BET_MAX:
+        lo = max(lo, g3_lo)
+        hi = min(hi, g3_hi)
+        if lo <= hi:
             return lo, hi
     except Exception:
         logger.debug("blackjack bet limits fallback", exc_info=True)
-    return BET_MIN, BET_MAX
+    return g3_lo, g3_hi
 
 
 def _bets_enabled(guild_id: int) -> bool:
@@ -214,15 +216,15 @@ async def deal_round(
             except Exception:
                 logger.debug("blackjack fail-notify failed", exc_info=True)
 
-    if stake < 0 or stake > BET_MAX:
-        await _fail(f"Некорректная ставка (максимум {BET_MAX:,}).")
+    if stake < 0:
+        await _fail("Некорректная ставка.")
         return
-    lo, hi = _bet_limits(guild_id)
     if stake > 0:
         if not _bets_enabled(guild_id):
             await _fail("Ставки сейчас отключены. "
                         "Доступна бесплатная игра.")
             return
+        lo, hi = _bet_limits(guild_id)
         if stake < lo or stake > hi:
             await _fail(f"Ставка должна быть от {lo:,} до {hi:,}.")
             return
@@ -231,7 +233,8 @@ async def deal_round(
         await _fail("Этот раздел временно отключён.")
         return
 
-    game = Round.deal()
+    from services import game_rules
+    game = Round.deal(rules_version=game_rules.RULES_VERSION)
     try:
         round_id, created = await blackjack_store.create_round(
             guild_id, user_id, channel_id, stake, game, op_id=op_id)

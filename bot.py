@@ -300,16 +300,16 @@ class TournamentBot(commands.Bot):
 
         await self.load_extension("cogs.tournament")
         await self.load_extension("cogs.games.coin_flip")
-        await self.load_extension("cogs.games.dice_roll")
+        # I8.7: dice_roll/roulette/math_quiz выведены из эксплуатации —
+        # команды не регистрируются, исторические данные сохранены.
         await self.load_extension("cogs.games.guess_number")
         await self.load_extension("cogs.games.high_low")
-        await self.load_extension("cogs.games.roulette")
         await self.load_extension("cogs.games.stats")
         await self.load_extension("cogs.games.control")
         await self.load_extension("cogs.games.recovery")
         await self.load_extension("cogs.rob")
         await self.load_extension("cogs.bank")
-        await self.load_extension("cogs.math_quiz")
+        # I8.7: cogs.math_quiz выведен (платная викторина-дующий).
         await self.load_extension("cogs.sell")
         await self.load_extension("cogs.thread")
         await self.load_extension("cogs.coin_drop")

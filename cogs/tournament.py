@@ -1179,7 +1179,7 @@ class TournamentCog(commands.Cog):
 
         embed = discord.Embed(
             title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
+            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nМонетка и угадай число.\n**Казино и ставки**\nБлэкджек и High-Low.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
@@ -3384,13 +3384,10 @@ def _help_category_embed(value: str) -> discord.Embed | None:
                 f" **Игры с дилером и игры на монеты**\n\n"
                 f" **Доступные команды:**\n"
                 f"{dot}  `/games list` — Меню всех игр\n"
-                f"{dot}  `/games coin_flip` — Монетка `(1.6x)`\n"
-                f"{dot}  `/games dice_roll` — Кубик 1-6 `(4.8x)`\n"
-                f"{dot}  `/games guess_number` — Число 1-100 `(2.5x)`\n"
-                f"{dot}  `/games high_low` — Выше или ниже `(до 3.7x)`\n"
-                f"{dot}  `/games blackjack` — Блэкджек 2.0 `(ставки 2× или бесплатно)`\n"
-                f"{dot}  `/games roulette` — Рулетка `(1.6x-30x)`\n"
-                f"{dot}  `/games mathquiz` — Математическая дуэль\n"
+                f"{dot}  `/games coin_flip` — Монетка `(1.60x)`\n"
+                f"{dot}  `/games guess_number` — Число 1-100 `(2.58x)`\n"
+                f"{dot}  `/games high_low` — Выше или ниже `(до 3.80x)`\n"
+                f"{dot}  `/games blackjack` — Блэкджек `(ставки 1.83× или бесплатно)`\n"
                 f"{dot}  `/games stats` — Статистика казино `(админ)`\n\n"
                 + footer
             ),

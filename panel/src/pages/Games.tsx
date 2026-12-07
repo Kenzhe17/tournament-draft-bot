@@ -73,12 +73,17 @@ export default function Games() {
             columns={[
               { key: "name", label: "Игра", render: g => (
                 <span><strong>{g.name}</strong><div className="mono cc-muted" style={{ fontSize: 11 }}>{g.id}</div></span>) },
-              { key: "bets", label: "Ставки", align: "right", render: g => <span className="mono">{g.min_bet}–{g.max_bet}</span> },
-              { key: "mult", label: "Множитель", align: "right", render: g => <span className="mono">×{g.multiplier}</span> },
+              { key: "bets", label: "Ставки", align: "right", render: g => (
+                <span className="mono">{g.g3_min_bet ?? g.min_bet}–{g.g3_max_bet ?? g.max_bet}</span>) },
+              { key: "mult", label: "Кэф (RTP)", align: "right", render: g => g.gross_percent != null ? (
+                <span className="mono">×{(g.gross_percent / 100).toFixed(2)}{g.rtp != null ? ` · ${g.rtp}` : ""}</span>
+              ) : <span className="mono cc-muted">×{g.multiplier}</span> },
               { key: "type", label: "Тип", render: g => <span className="cc-muted cc-small">
                   {[g.is_pvp && "PvP", g.is_pve && "PvE"].filter(Boolean).join(" ") || "—"}</span> },
-              { key: "active", label: "Статус", render: g => g.is_active ? <Badge tone="ok">активна</Badge> : <Badge tone="muted">выкл</Badge> },
-              { key: "action", label: "Действие", render: g => canManage ? (
+              { key: "active", label: "Статус", render: g => g.retired
+                ? <Badge tone="muted">выведена</Badge>
+                : g.is_active ? <Badge tone="ok">активна</Badge> : <Badge tone="muted">выкл</Badge> },
+              { key: "action", label: "Действие", render: g => canManage && !g.retired ? (
                 <button className="btn secondary" disabled={busy || !!editing} onClick={() => { setMutationError(""); setEditing({ ...g }); }}>
                   {g.is_active ? "Отключить" : "Включить"}
                 </button>) : <span className="cc-muted">—</span> },

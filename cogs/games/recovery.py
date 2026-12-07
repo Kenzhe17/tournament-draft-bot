@@ -294,10 +294,15 @@ class GameRecoveryCog(commands.Cog):
         from cogs.games.guess_number import (
             GuessNumberView, GuessNumberGuessButton, GuessNumberCancelButton)
         from cogs.games.high_low import HighLowView
+        from cogs.games.coin_flip import CoinFlipView
         gid = row["guild_id"]
         uid = row["player1_id"]
         bet = row["player1_bet"]
         sid = row["session_id"]
+        if row["game_id"] == "coin_flip":
+            view = CoinFlipView(gid, uid, bet, session_id=sid, state=state)
+            view.sync_buttons()
+            return view
         if row["game_id"] == "guess_number":
             view = GuessNumberView(
                 gid, uid, bet, int(state["secret_number"]),

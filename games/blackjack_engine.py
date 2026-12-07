@@ -6,9 +6,10 @@
 проигрыш игрока. Natural у обоих — возврат ставки; natural игрока
 выигрывает, если у дилера нет natural; natural дилера — иначе.
 
-Выплаты: победа или natural → gross 2*bet (net +bet);
-поражение → 0 (net -bet); оба natural → gross bet (net 0).
-Без split/double/insurance.
+Выплаты зависят от замороженной ``rules_version`` раздачи
+(``gross_payout``): legacy ``bj2.0.0`` → победа gross 2*bet;
+G3 ``g3.0`` → победа gross 183% ставки. Поражение → 0;
+оба natural → gross bet (возврат). Без split/double/insurance.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ from dataclasses import dataclass, field
 RULES_VERSION = "bj2.0.0"
 
 BET_MIN = 10
-BET_MAX = 10000
+# G3: максимальная ставка Blackjack — 12 000. Гарантия payout
+# сохраняется: gross ≤ 1.83×stake < 2×stake, оценка SAFE_CAP ниже.
+BET_MAX = 12000
 BET_PRESETS = (100, 500, 1000)
 TURN_TIMEOUT_SECONDS = 90
 
@@ -94,10 +97,17 @@ REASON_TEXT = {
 }
 
 
-def gross_payout(outcome: str, bet: int) -> int:
-    """Gross-выплата: win/natural → 2*bet, loss → 0, push → bet."""
+# Gross-выплата за win в % от ставки — по замороженной версии правил.
+# Неизвестная версия трактуется как legacy (исторические условия).
+PAYOUT_PERCENT = {"bj2.0.0": 200, "g3.0": 183}
+
+
+def gross_payout(outcome: str, bet: int,
+                 rules_version: str = RULES_VERSION) -> int:
+    """Gross-выплата: win → bet*pct//100, loss → 0, push → bet."""
     if outcome == OUT_WIN:
-        return 2 * bet
+        pct = PAYOUT_PERCENT.get(rules_version, PAYOUT_PERCENT[RULES_VERSION])
+        return bet * pct // 100
     if outcome == OUT_PUSH:
         return bet
     return 0
@@ -116,17 +126,20 @@ class Round:
     rules_version: str = RULES_VERSION
 
     @classmethod
-    def deal(cls, rng: secrets.SystemRandom | None = None) -> Round:
-        return cls.deal_deck(new_deck(rng))
+    def deal(cls, rng: secrets.SystemRandom | None = None,
+             rules_version: str = RULES_VERSION) -> Round:
+        return cls.deal_deck(new_deck(rng), rules_version=rules_version)
 
     @classmethod
-    def deal_deck(cls, deck: list[Card]) -> Round:
+    def deal_deck(cls, deck: list[Card],
+                  rules_version: str = RULES_VERSION) -> Round:
         """Раздача из готовой (уже перемешанной) колоды.
         Используется симуляцией/тестами; live — deal() с SystemRandom."""
         deck = list(deck)
         player = [deck.pop(), deck.pop()]
         dealer = [deck.pop(), deck.pop()]
-        game = cls(deck=deck, player=player, dealer=dealer)
+        game = cls(deck=deck, player=player, dealer=dealer,
+                   rules_version=rules_version)
         p_nat = is_natural(player)
         d_nat = is_natural(dealer)
         if p_nat or d_nat:

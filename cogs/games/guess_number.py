@@ -1,6 +1,7 @@
 """Guess Number game implementation - угадай число от 1 до 100."""
 
 import asyncio
+import io
 import logging
 import secrets
 from typing import TYPE_CHECKING
@@ -11,7 +12,9 @@ from discord import app_commands
 from discord.ext import commands
 
 from storage.user_balance_store import user_balance_store
-from services import game_sessions
+from services import game_sessions, game_rules
+from utils import g2_board
+from utils.render_budget import render_image
 from utils.embeds import replace_emojis
 from config import get_emoji
 
@@ -29,6 +32,33 @@ def get_user_lock(guild_id: int, user_id: int) -> asyncio.Lock:
     if key not in get_user_lock._locks:
         get_user_lock._locks[key] = asyncio.Lock()
     return get_user_lock._locks[key]
+
+
+async def _guess_board_file(gv: "GuessNumberView") -> discord.File | None:
+    """G2.3 board PNG: только публичные границы/подсказка — секретное
+    число никогда не передаётся в рендерер. Off-loop, bounded;
+    None → текстовый fallback без картинки."""
+    png = await render_image(
+        g2_board.guess_hint,
+        gv.min_range, gv.max_range,
+        max(0, gv.max_attempts - gv.attempts),
+        gv._last_hint or "start")
+    if png is None:
+        return None
+    return discord.File(io.BytesIO(png), filename="guess_board.png")
+
+
+async def _guess_card(embed, view, gv: "GuessNumberView"):
+    """compose(embed, view) + опциональный board-attachment.
+
+    Возвращает (LayoutView, attachments): attachments=[] явно снимает
+    прежнюю картинку с карточки (не накапливаются устаревшие файлы).
+    """
+    f = await _guess_board_file(gv)
+    if f is None:
+        return compose(embed, view), []
+    return (compose(embed, view,
+                    top_media=f"attachment://{f.filename}"), [f])
 
 
 class GuessNumberView(discord.ui.View):
@@ -59,6 +89,10 @@ class GuessNumberView(discord.ui.View):
         # Actual credited amount from the last settlement (MAX_BALANCE
         # cap aware) — shown instead of the theoretical payout.
         self._last_credited = None
+        # G3: версия правил зафиксирована при создании сессии;
+        # last_hint — направление последней подсказки для G2.3 board.
+        self.rules_version = game_rules.RULES_VERSION
+        self._last_hint = None
         if state:
             # Восстановление после рестарта из durable state.
             self.attempts = int(state.get("attempts", 0))
@@ -66,6 +100,9 @@ class GuessNumberView(discord.ui.View):
             self.max_range = int(state.get("max_range", 100))
             self.game_over = bool(state.get("game_over", False))
             self._gen = int(state.get("_gen", 0))
+            self.rules_version = state.get(
+                "rules_version", self.rules_version)
+            self._last_hint = state.get("last_hint")
 
     def _persist_state(self) -> dict:
         return {
@@ -75,8 +112,22 @@ class GuessNumberView(discord.ui.View):
             "attempts": self.attempts,
             "max_attempts": self.max_attempts,
             "game_over": self.game_over,
+            "rules_version": self.rules_version,
+            "last_hint": self._last_hint,
             "_gen": self._gen,
         }
+
+    def _is_g3(self) -> bool:
+        return game_rules.is_g3_version(self.rules_version)
+
+    def _win_gross(self) -> int:
+        """Теоретическая gross-выплата за угадывание (для UI)."""
+        if self._is_g3():
+            return game_rules.settlement("guess_number", self.bet, "win")
+        return self.bet * 5 // 2
+
+    def _multiplier_text(self) -> str:
+        return "2.58x" if self._is_g3() else "2.5x"
 
     def _sync_cancel_label(self) -> None:
         """После первого значимого действия «Отмена» становится «Сдаться»."""
@@ -131,7 +182,8 @@ class GuessNumberView(discord.ui.View):
                 value=f"• Ставка: **{self.bet}** {get_emoji('money')}\n"
                       f"• Диапазон: **{self.min_range} - {self.max_range}**\n"
                       f"• Попытки: **{self.attempts}/{self.max_attempts}**\n"
-                      f"• Множитель: **2.5x** (при угадывании)",
+                      f"• Множитель: **{self._multiplier_text()}** "
+                      f"(при угадывании)",
                 inline=False
             )
             embed.add_field(
@@ -143,13 +195,14 @@ class GuessNumberView(discord.ui.View):
         elif state == "won":
             winnings = (self._last_credited
                         if self._last_credited is not None
-                        else self.bet * 5 // 2)
+                        else self._win_gross())
             embed.color = discord.Color.green()
             embed.add_field(
                 name=f"  Результат",
                 value=f" Вы угадали число **{self.secret_number}**!\n"
                       f"• Попыток: **{self.attempts}**\n"
-                      f"• Выигрыш: **{winnings}** {get_emoji('money')} (2.5x)",
+                      f"• Выигрыш: **{winnings}** {get_emoji('money')} "
+                      f"({self._multiplier_text()})",
                 inline=False
             )
 
@@ -235,7 +288,11 @@ class GuessNumberInput(discord.ui.Modal):
                     ns["attempts"] = attempts + 1
                     if guess == secret:
                         ns["game_over"] = True
-                        w = bet * 5 // 2
+                        if game_rules.is_g3_version(st.get("rules_version")):
+                            w = game_rules.settlement(
+                                "guess_number", bet, "win")
+                        else:
+                            w = bet * 5 // 2
                         return {
                             "state": ns, "counts_attempt": True,
                             "action_result": {
@@ -255,9 +312,11 @@ class GuessNumberInput(discord.ui.Modal):
                                          "credit_amount": 0}}
                     if guess < secret:
                         ns["min_range"] = guess + 1
+                        ns["last_hint"] = "higher"
                         hint = f"Больше! ({guess} - {mx})"
                     else:
                         ns["max_range"] = guess - 1
+                        ns["last_hint"] = "lower"
                         hint = f"Меньше! ({mn} - {guess})"
                     return {
                         "state": ns, "counts_attempt": True,
@@ -293,8 +352,10 @@ class GuessNumberInput(discord.ui.Modal):
                         # Безопасная синхронизация с authoritative state
                         # вместо «обновите карточку».
                         if await _sync_view_from_db(gv):
+                            cv, atts = await _guess_card(
+                                gv.create_embed("playing"), gv, gv)
                             await interaction.edit_original_response(
-                                view=compose(gv.create_embed("playing"), gv))
+                                view=cv, attachments=atts)
                         else:
                             await interaction.followup.send(
                                 "Состояние игры изменилось. Игра будет восстановлена автоматически.",
@@ -321,6 +382,9 @@ class GuessNumberInput(discord.ui.Modal):
                 gv.min_range = int(ns.get("min_range", gv.min_range))
                 gv.max_range = int(ns.get("max_range", gv.max_range))
                 gv.game_over = bool(ns.get("game_over", gv.game_over))
+                gv.rules_version = ns.get(
+                    "rules_version", gv.rules_version)
+                gv._last_hint = ns.get("last_hint", gv._last_hint)
                 gv._sync_cancel_label()
                 kind = (out.action_result or {}).get("kind")
 
@@ -334,11 +398,12 @@ class GuessNumberInput(discord.ui.Modal):
                         await record_game(gv.guild_id, "guess_number", gv.bet,
                                           gv._last_credited
                                           if gv._last_credited is not None
-                                          else gv.bet * 5 // 2)
+                                          else gv._win_gross())
                     result_embed = gv.create_embed("won")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(GuessNumberPlayAgainButton(gv.bet, gv.user_id))
-                    await interaction.edit_original_response( view=compose(result_embed, result_view))
+                    cv, atts = await _guess_card(result_embed, result_view, gv)
+                    await interaction.edit_original_response(view=cv, attachments=atts)
                 elif kind == "lost":
                     gv.game_over = True
                     if not out.replayed:
@@ -347,12 +412,13 @@ class GuessNumberInput(discord.ui.Modal):
                     result_embed = gv.create_embed("lost")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(GuessNumberPlayAgainButton(gv.bet, gv.user_id))
-                    await interaction.edit_original_response( view=compose(result_embed, result_view))
+                    cv, atts = await _guess_card(result_embed, result_view, gv)
+                    await interaction.edit_original_response(view=cv, attachments=atts)
                 else:
                     hint = (out.action_result or {}).get("hint", "")
                     await interaction.followup.send(f"💡 {hint}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                    updated_embed = gv.create_embed("playing")
-                    await interaction.edit_original_response( view=compose(updated_embed, gv))
+                    cv, atts = await _guess_card(gv.create_embed("playing"), gv, gv)
+                    await interaction.edit_original_response(view=cv, attachments=atts)
                 return
 
             # Legacy in-memory path (без durable-сессии).
@@ -498,6 +564,16 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
+        # G3 admission для replay: историческая ставка вне новых
+        # лимитов не может открыть новую сессию.
+        if not game_rules.is_valid_bet("guess_number", self.bet):
+            self._activated = False
+            lo, hi = game_rules.bet_bounds("guess_number")
+            await interaction.response.send_message(
+                f"Ставка должна быть от {lo:,} до {hi:,} монет.",
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            return
+
         # Сгенерировать новое число (CSPRNG)
         secret_number = secrets.randbelow(100) + 1
 
@@ -507,7 +583,9 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
             state={
                 "secret_number": secret_number,
                 "min_range": 1, "max_range": 100,
-                "attempts": 0, "max_attempts": 5, "game_over": False, "_gen": 0,
+                "attempts": 0, "max_attempts": 5, "game_over": False,
+                "rules_version": game_rules.RULES_VERSION,
+                "last_hint": None, "_gen": 0,
             },
             channel_id=interaction.channel_id,
             message_id=getattr(interaction.message, "id", None),
@@ -537,7 +615,8 @@ class GuessNumberPlayAgainButton(discord.ui.Button):
             game_view.add_item(GuessNumberCancelButton(game_view))
             game_view._sync_cancel_label()
             embed = game_view.create_embed("playing")
-            await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+            cv, atts = await _guess_card(embed, game_view, game_view)
+            await interaction.response.edit_message(view=cv, attachments=atts, allowed_mentions=discord.AllowedMentions.none())
         except Exception as e:
             # Карточка не создана/не обновилась — сессия не committed:
             # идемпотентный возврат.
@@ -564,6 +643,9 @@ async def _sync_view_from_db(game_view: "GuessNumberView") -> bool:
     game_view.min_range = int(st.get("min_range", game_view.min_range))
     game_view.max_range = int(st.get("max_range", game_view.max_range))
     game_view.game_over = bool(st.get("game_over", game_view.game_over))
+    game_view.rules_version = st.get(
+        "rules_version", game_view.rules_version)
+    game_view._last_hint = st.get("last_hint", game_view._last_hint)
     game_view._state_version = int(sess.get("state_version") or 0)
     game_view._sync_cancel_label()
     return True
@@ -608,12 +690,17 @@ async def _db_blocked_gate(interaction, game_view) -> bool:
             game_view.attempts = int(st.get("attempts", game_view.attempts))
             game_view.min_range = int(st.get("min_range", game_view.min_range))
             game_view.max_range = int(st.get("max_range", game_view.max_range))
+            game_view.rules_version = st.get(
+                "rules_version", game_view.rules_version)
+            game_view._last_hint = st.get(
+                "last_hint", game_view._last_hint)
         embed = game_view.create_embed("won" if tres == "won" else "lost")
         rv = discord.ui.View(timeout=None)
         rv.add_item(GuessNumberPlayAgainButton(
             game_view.bet, game_view.user_id))
+        cv, atts = await _guess_card(embed, rv, game_view)
         try:
-            await interaction.edit_original_response(view=compose(embed, rv))
+            await interaction.edit_original_response(view=cv, attachments=atts)
         except Exception as e:
             logger.error(f"GuessNumber reconcile terminal edit failed: {e}")
             await interaction.followup.send(
@@ -651,9 +738,11 @@ async def _db_blocked_gate(interaction, game_view) -> bool:
             ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
         return True
 
+    # Buttons must match the authoritative phase after reconciliation.
+    cv, atts = await _guess_card(
+        game_view.create_embed("playing"), game_view, game_view)
     try:
-        await interaction.edit_original_response(
-            view=compose(game_view.create_embed("playing"), game_view))
+        await interaction.edit_original_response(view=cv, attachments=atts)
     except Exception as e:
         logger.error(f"GuessNumber reconcile sync edit failed: {e}")
         await interaction.followup.send(
@@ -703,6 +792,9 @@ async def _reconcile_guess_action(interaction, game_view, action_id):
     game_view.min_range = int(st.get("min_range", game_view.min_range))
     game_view.max_range = int(st.get("max_range", game_view.max_range))
     game_view.game_over = bool(st.get("game_over", game_view.game_over))
+    game_view.rules_version = st.get(
+        "rules_version", game_view.rules_version)
+    game_view._last_hint = st.get("last_hint", game_view._last_hint)
     game_view._state_version = int(
         (sess or {}).get("state_version") or stored.get("state_version") or 0)
     game_view._sync_cancel_label()
@@ -730,8 +822,8 @@ class GuessNumberCog(commands.Cog):
         except Exception as e:
             logger.error(f"game_sessions schema init failed: {e}")
 
-    @games_group.command(name="guess_number", description="Угадай число от 1 до 100 (2.5x множитель)")
-    @app_commands.describe(bet="Ставка в монетах (10-10,000)")
+    @games_group.command(name="guess_number", description="Угадай число от 1 до 100 (2.58x множитель)")
+    @app_commands.describe(bet="Ставка в монетах (100-6,000)")
     async def guess_number(
         self,
         interaction: discord.Interaction,
@@ -741,10 +833,11 @@ class GuessNumberCog(commands.Cog):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        # Проверить ставку
-        if bet < 10 or bet > 10000:
+        # G3 admission: 100–6 000, целое число.
+        if not game_rules.is_valid_bet("guess_number", bet):
+            lo, hi = game_rules.bet_bounds("guess_number")
             await interaction.response.send_message(
-                "Ставка должна быть от 10 до 10,000 монет.",
+                f"Ставка должна быть от {lo:,} до {hi:,} монет.",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
@@ -757,7 +850,9 @@ class GuessNumberCog(commands.Cog):
             state={
                 "secret_number": secret_number,
                 "min_range": 1, "max_range": 100,
-                "attempts": 0, "max_attempts": 5, "game_over": False, "_gen": 0,
+                "attempts": 0, "max_attempts": 5, "game_over": False,
+                "rules_version": game_rules.RULES_VERSION,
+                "last_hint": None, "_gen": 0,
             },
             channel_id=interaction.channel_id,
         )
@@ -783,7 +878,8 @@ class GuessNumberCog(commands.Cog):
             game_view.add_item(GuessNumberCancelButton(game_view))
             game_view._sync_cancel_label()
             embed = game_view.create_embed("playing")
-            await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+            cv, atts = await _guess_card(embed, game_view, game_view)
+            await interaction.response.send_message(view=cv, files=atts, allowed_mentions=discord.AllowedMentions.none())
             try:
                 card = await interaction.original_response()
                 await game_sessions.bind_message(

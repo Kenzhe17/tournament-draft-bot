@@ -91,6 +91,8 @@ export interface Minigame {
   id: string; command_name?: string; name: string; description: string;
   category: string; difficulty: string; min_bet: number; max_bet: number;
   multiplier: number; is_pvp: boolean; is_pve: boolean; is_active: boolean;
+  rules_version?: string; g3_min_bet?: number; g3_max_bet?: number;
+  gross_percent?: number; rtp?: number; retired?: boolean;
 }
 export interface PlayerDetail {
   player: Record<string, unknown> & { user_id?: string; name?: string };

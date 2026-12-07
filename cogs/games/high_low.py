@@ -1,6 +1,7 @@
 """High-Low game implementation - угадай выше или ниже."""
 
 import asyncio
+import io
 import logging
 import secrets
 from typing import TYPE_CHECKING
@@ -11,7 +12,9 @@ from discord import app_commands
 from discord.ext import commands
 
 from storage.user_balance_store import user_balance_store
-from services import game_sessions
+from services import game_sessions, game_rules
+from utils import g2_board
+from utils.render_budget import render_image
 from utils.embeds import replace_emojis
 from config import get_emoji
 
@@ -29,6 +32,28 @@ def get_user_lock(guild_id: int, user_id: int) -> asyncio.Lock:
     if key not in get_user_lock._locks:
         get_user_lock._locks[key] = asyncio.Lock()
     return get_user_lock._locks[key]
+
+
+async def _hl_board_file(gv: "HighLowView") -> discord.File | None:
+    """G2.3 board PNG: только подтверждённое публичное число.
+    В фазе awaiting_start число скрыто — board не рисуется.
+    Off-loop, bounded; None → текстовый fallback."""
+    if gv.phase != "playing" and not gv.game_over:
+        return None
+    png = await render_image(g2_board.high_low, gv.current_number)
+    if png is None:
+        return None
+    return discord.File(io.BytesIO(png), filename="highlow_board.png")
+
+
+async def _hl_card(embed, view, gv: "HighLowView"):
+    """compose(embed, view) + опциональный board-attachment;
+    attachments=[] явно снимает прежнюю картинку."""
+    f = await _hl_board_file(gv)
+    if f is None:
+        return compose(embed, view), []
+    return (compose(embed, view,
+                    top_media=f"attachment://{f.filename}"), [f])
 
 
 class HighLowView(discord.ui.View):
@@ -56,6 +81,8 @@ class HighLowView(discord.ui.View):
         self._db_blocked = False
         self._pending_action_id = None
         self._last_credited = None
+        # G3: версия правил зафиксирована при создании сессии.
+        self.rules_version = game_rules.RULES_VERSION
         if state:
             self.current_number = int(state.get("current_number", 1))
             self.round = int(state.get("round", 1))
@@ -63,6 +90,8 @@ class HighLowView(discord.ui.View):
             self.phase = state.get("phase", "playing")
             self.game_over = bool(state.get("game_over", False))
             self._gen = int(state.get("_gen", 0))
+            self.rules_version = state.get(
+                "rules_version", self.rules_version)
         else:
             self.current_number = secrets.randbelow(100) + 1
             self.round = 1
@@ -76,8 +105,25 @@ class HighLowView(discord.ui.View):
             "phase": self.phase,
             "max_rounds": self.max_rounds,
             "game_over": self.game_over,
+            "rules_version": self.rules_version,
             "_gen": self._gen,
         }
+
+    def _is_g3(self) -> bool:
+        return game_rules.is_g3_version(self.rules_version)
+
+    def _progress_pct(self) -> int:
+        """Текущий gross-% по лестнице побед (G3) или legacy 1.3^wins."""
+        if self._is_g3():
+            return game_rules.HIGH_LOW_PROGRESS[
+                min(self.wins, len(game_rules.HIGH_LOW_PROGRESS) - 1)]
+        return int(100 * (1.3 ** self.wins))
+
+    def _win_gross(self) -> int:
+        """Gross-выплата за 5 побед (для UI)."""
+        if self._is_g3():
+            return self.bet * game_rules.HIGH_LOW_PROGRESS[self.max_rounds] // 100
+        return int(self.bet * (1.3 ** self.max_rounds))
 
     def _sync_cancel_label(self) -> None:
         """После commitment «Отмена» становится «Сдаться»."""
@@ -136,23 +182,33 @@ class HighLowView(discord.ui.View):
         )
 
         if state == "playing":
-            multiplier = 1.3 ** self.wins
-            current_prize = int(self.bet * multiplier)
+            if self._is_g3():
+                pct = self._progress_pct()
+                multiplier = pct / 100
+                current_prize = self.bet * pct // 100
+                step_text = ("Лесенка G3: 1.30 / 1.70 / 2.20 / 2.90 / 3.80 — "
+                             "выплата только после 5 побед, без досрочного "
+                             "вывода. Равное число — верный ответ.")
+            else:
+                multiplier = 1.3 ** self.wins
+                current_prize = int(self.bet * multiplier)
+                step_text = ("Каждая правильная догадка увеличивает "
+                             "множитель на 1.3x!")
             if self.phase == "awaiting_start":
                 number_text = "••• (нажмите «Начать»)"
                 rules_text = ("Ставка принята. Нажмите «Начать» — после этого "
                               "число будет открыто, и отменить игру без потери "
                               "ставки будет нельзя. Угадайте, будет ли "
-                              "следующее число выше или ниже текущего. Каждая "
-                              "правильная догадка увеличивает множитель на 1.3x! "
-                              "Тайм-аут — поражение.")
+                              "следующее число выше или ниже текущего. " +
+                              step_text +
+                              " Тайм-аут — поражение.")
             else:
                 number_text = f"**{self.current_number}**"
                 rules_text = ("Угадайте будет следующее число выше или ниже "
-                              "текущего. Каждая правильная догадка увеличивает "
-                              "множитель на 1.3x! Отмена возможна только до "
-                              "раскрытия числа — затем это сдача (ставка "
-                              "проигрывается). Тайм-аут — поражение.")
+                              "текущего. " + step_text +
+                              " Отмена возможна только до раскрытия числа — "
+                              "затем это сдача (ставка проигрывается). "
+                              "Тайм-аут — поражение.")
 
             embed.add_field(
                 name=f"  Информация",
@@ -172,7 +228,7 @@ class HighLowView(discord.ui.View):
         elif state == "won":
             final_prize = (self._last_credited
                            if self._last_credited is not None
-                           else int(self.bet * (1.3 ** self.wins)))
+                           else self._win_gross())
             embed.color = discord.Color.green()
             embed.add_field(
                 name=f"  Результат",
@@ -246,7 +302,11 @@ class HighLowView(discord.ui.View):
                     ns["wins"] = wins + 1
                     if rnd + 1 > maxr:
                         ns["game_over"] = True
-                        prize = int(bet * (1.3 ** ns["wins"]))
+                        if game_rules.is_g3_version(st.get("rules_version")):
+                            prize = bet * game_rules.HIGH_LOW_PROGRESS[
+                                ns["wins"]] // 100
+                        else:
+                            prize = int(bet * (1.3 ** ns["wins"]))
                         return {
                             "state": ns, "counts_attempt": True,
                             "action_result": {
@@ -312,6 +372,8 @@ class HighLowView(discord.ui.View):
                 gv.wins = int(ns.get("wins", gv.wins))
                 gv.phase = ns.get("phase", gv.phase)
                 gv.game_over = bool(ns.get("game_over", gv.game_over))
+                gv.rules_version = ns.get(
+                    "rules_version", gv.rules_version)
                 gv._sync_cancel_label()
                 ar = out.action_result or {}
                 kind = ar.get("kind")
@@ -326,7 +388,8 @@ class HighLowView(discord.ui.View):
                     result_embed = gv.create_embed("lost")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(HighLowPlayAgainButton(gv.bet, gv.user_id))
-                    await interaction.edit_original_response( view=compose(result_embed, result_view))
+                    cv, atts = await _hl_card(result_embed, result_view, gv)
+                    await interaction.edit_original_response(view=cv, attachments=atts)
                 elif kind == "won":
                     gv.game_over = True
                     credited = (out.terminal or {}).get("credited")
@@ -342,11 +405,12 @@ class HighLowView(discord.ui.View):
                     result_embed = gv.create_embed("won")
                     result_view = discord.ui.View(timeout=None)
                     result_view.add_item(HighLowPlayAgainButton(gv.bet, gv.user_id))
-                    await interaction.edit_original_response( view=compose(result_embed, result_view))
+                    cv, atts = await _hl_card(result_embed, result_view, gv)
+                    await interaction.edit_original_response(view=cv, attachments=atts)
                 else:
                     await interaction.followup.send(f"Правильно! Следующее число: {nxt}", ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-                    updated_embed = gv.create_embed("playing")
-                    await interaction.edit_original_response( view=compose(updated_embed, gv))
+                    cv, atts = await _hl_card(gv.create_embed("playing"), gv, gv)
+                    await interaction.edit_original_response(view=cv, attachments=atts)
                 return
 
             # Legacy in-memory path (без durable-сессии).
@@ -453,8 +517,10 @@ class HighLowStartButton(discord.ui.Button):
                     if out.error == "version_conflict":
                         if await _sync_hl_view_from_db(gv):
                             gv.sync_buttons()
+                            cv, atts = await _hl_card(
+                                gv.create_embed("playing"), gv, gv)
                             await interaction.edit_original_response(
-                                view=compose(gv.create_embed("playing"), gv))
+                                view=cv, attachments=atts)
                         else:
                             await interaction.followup.send(
                                 "Состояние игры изменилось. Игра будет восстановлена автоматически.",
@@ -479,13 +545,16 @@ class HighLowStartButton(discord.ui.Button):
                 gv.round = int(ns.get("round", gv.round))
                 gv.wins = int(ns.get("wins", gv.wins))
                 gv.game_over = bool(ns.get("game_over", gv.game_over))
+                gv.rules_version = ns.get(
+                    "rules_version", gv.rules_version)
             else:
                 self.game_view.phase = "playing"
 
             self.game_view._sync_cancel_label()
             self.game_view.sync_buttons()
             embed = self.game_view.create_embed("playing")
-            await interaction.edit_original_response( view=compose(embed, self.game_view))
+            cv, atts = await _hl_card(embed, self.game_view, self.game_view)
+            await interaction.edit_original_response(view=cv, attachments=atts)
         finally:
             self.game_view._resolving = False
 
@@ -609,12 +678,23 @@ class HighLowPlayAgainButton(discord.ui.Button):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
+        # G3 admission для replay: историческая ставка вне новых
+        # лимитов не может открыть новую сессию.
+        if not game_rules.is_valid_bet("high_low", self.bet):
+            self._activated = False
+            lo, hi = game_rules.bet_bounds("high_low")
+            await interaction.response.send_message(
+                f"Ставка должна быть от {lo:,} до {hi:,} монет.",
+                ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            return
+
         # Стартовое число генерируется здесь (CSPRNG) и сразу
         # персистится — view только отображает.
         first_number = secrets.randbelow(100) + 1
         init_state = {
             "current_number": first_number, "round": 1, "wins": 0,
-            "phase": "awaiting_start", "max_rounds": 5, "game_over": False, "_gen": 0,
+            "phase": "awaiting_start", "max_rounds": 5, "game_over": False,
+            "rules_version": game_rules.RULES_VERSION, "_gen": 0,
         }
 
         start = await game_sessions.start_paid_session(
@@ -647,7 +727,8 @@ class HighLowPlayAgainButton(discord.ui.Button):
             game_view.sync_buttons()
             game_view._sync_cancel_label()
             embed = game_view.create_embed("playing")
-            await interaction.response.edit_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+            cv, atts = await _hl_card(embed, game_view, game_view)
+            await interaction.response.edit_message(view=cv, attachments=atts, allowed_mentions=discord.AllowedMentions.none())
         except Exception as e:
             logger.error(f"HighLow replay card failed: {e}")
             try:
@@ -672,6 +753,8 @@ async def _sync_hl_view_from_db(game_view: "HighLowView") -> bool:
     game_view.wins = int(st.get("wins", game_view.wins))
     game_view.phase = st.get("phase", game_view.phase)
     game_view.game_over = bool(st.get("game_over", game_view.game_over))
+    game_view.rules_version = st.get(
+        "rules_version", game_view.rules_version)
     game_view._state_version = int(sess.get("state_version") or 0)
     game_view._sync_cancel_label()
     return True
@@ -712,12 +795,15 @@ async def _db_blocked_gate(interaction, game_view) -> bool:
             game_view.round = int(st.get("round", game_view.round))
             game_view.wins = int(st.get("wins", game_view.wins))
             game_view.phase = st.get("phase", game_view.phase)
+            game_view.rules_version = st.get(
+                "rules_version", game_view.rules_version)
         embed = game_view.create_embed("won" if tres == "won" else "lost")
         rv = discord.ui.View(timeout=None)
         rv.add_item(HighLowPlayAgainButton(
             game_view.bet, game_view.user_id))
+        cv, atts = await _hl_card(embed, rv, game_view)
         try:
-            await interaction.edit_original_response(view=compose(embed, rv))
+            await interaction.edit_original_response(view=cv, attachments=atts)
         except Exception as e:
             logger.error(f"HighLow reconcile terminal edit failed: {e}")
             await interaction.followup.send(
@@ -755,9 +841,10 @@ async def _db_blocked_gate(interaction, game_view) -> bool:
     # Buttons must match the authoritative phase (awaiting_start vs
     # playing) after reconciliation.
     game_view.sync_buttons()
+    cv, atts = await _hl_card(
+        game_view.create_embed("playing"), game_view, game_view)
     try:
-        await interaction.edit_original_response(
-            view=compose(game_view.create_embed("playing"), game_view))
+        await interaction.edit_original_response(view=cv, attachments=atts)
     except Exception as e:
         logger.error(f"HighLow reconcile sync edit failed: {e}")
         await interaction.followup.send(
@@ -802,6 +889,8 @@ async def _reconcile_hl_action(interaction, game_view, action_id):
     game_view.wins = int(st.get("wins", game_view.wins))
     game_view.phase = st.get("phase", game_view.phase)
     game_view.game_over = bool(st.get("game_over", game_view.game_over))
+    game_view.rules_version = st.get(
+        "rules_version", game_view.rules_version)
     game_view._state_version = int(
         (sess or {}).get("state_version") or stored.get("state_version") or 0)
     game_view._sync_cancel_label()
@@ -829,8 +918,8 @@ class HighLowCog(commands.Cog):
         except Exception as e:
             logger.error(f"game_sessions schema init failed: {e}")
 
-    @games_group.command(name="high_low", description="Угадай выше или ниже (множитель до 3.7x)")
-    @app_commands.describe(bet="Ставка в монетах (10-10,000)")
+    @games_group.command(name="high_low", description="Угадай выше или ниже (до 3.80x после 5 побед)")
+    @app_commands.describe(bet="Ставка в монетах (100-3,500)")
     async def high_low(
         self,
         interaction: discord.Interaction,
@@ -840,10 +929,11 @@ class HighLowCog(commands.Cog):
         guild_id = interaction.guild_id
         user_id = interaction.user.id
 
-        # Проверить ставку
-        if bet < 10 or bet > 10000:
+        # G3 admission: 100–3 500, целое число.
+        if not game_rules.is_valid_bet("high_low", bet):
+            lo, hi = game_rules.bet_bounds("high_low")
             await interaction.response.send_message(
-                "Ставка должна быть от 10 до 10,000 монет.",
+                f"Ставка должна быть от {lo:,} до {hi:,} монет.",
                 ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
             return
 
@@ -852,7 +942,8 @@ class HighLowCog(commands.Cog):
         first_number = secrets.randbelow(100) + 1
         init_state = {
             "current_number": first_number, "round": 1, "wins": 0,
-            "phase": "awaiting_start", "max_rounds": 5, "game_over": False, "_gen": 0,
+            "phase": "awaiting_start", "max_rounds": 5, "game_over": False,
+            "rules_version": game_rules.RULES_VERSION, "_gen": 0,
         }
 
         start = await game_sessions.start_paid_session(
@@ -884,7 +975,8 @@ class HighLowCog(commands.Cog):
             game_view.sync_buttons()
             game_view._sync_cancel_label()
             embed = game_view.create_embed("playing")
-            await interaction.response.send_message( view=compose(embed, game_view), allowed_mentions=discord.AllowedMentions.none())
+            cv, atts = await _hl_card(embed, game_view, game_view)
+            await interaction.response.send_message(view=cv, files=atts, allowed_mentions=discord.AllowedMentions.none())
             try:
                 card = await interaction.original_response()
                 await game_sessions.bind_message(

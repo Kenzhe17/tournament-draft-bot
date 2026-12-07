@@ -22,11 +22,25 @@ class GameBody(BaseModel):
 
 
 def _ser(r: dict[str, Any]) -> dict[str, Any]:
-    return {k: r[k] for k in (
+    from services import game_rules
+    out = {k: r[k] for k in (
         "id", "command_name", "name", "description", "category",
         "difficulty", "min_bet", "max_bet", "multiplier",
         "is_pvp", "is_pve", "is_active",
     ) if k in r}
+    # I8.7/G3: авторитетные коэффициенты и лимиты — read-only оверлей
+    # поверх каталога. Вне состава G3 — retired (выведена из эксплуатации).
+    rule = game_rules.RULES.get(out.get("id"))
+    if rule is not None:
+        out["rules_version"] = game_rules.RULES_VERSION
+        out["g3_max_bet"] = rule.max_bet
+        out["gross_percent"] = rule.gross_percent
+        out["rtp"] = rule.rtp
+        out["g3_min_bet"] = game_rules.MIN_BET
+        out["retired"] = False
+    else:
+        out["retired"] = True
+    return out
 
 
 @router.get("/minigames")
@@ -53,6 +67,11 @@ async def update_game(
     user: PanelUser = Depends(require_perm("games.manage")),
     _csrf: None = Depends(verify_csrf),
 ) -> dict[str, Any]:
+    # I8.7: реактивация игр вне состава G3 запрещена — их команды
+    # и сессии выведены из эксплуатации.
+    from services import game_rules
+    if body.is_active and game_id not in game_rules.RULES:
+        raise HTTPException(409, "game is retired (outside G3 set)")
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(

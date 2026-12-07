@@ -69,19 +69,29 @@ class KillSwitchTests(unittest.TestCase):
 
 class BetLimitTests(unittest.TestCase):
     def test_limits_from_settings(self):
+        # I8.7/G3: настройки могут только УЖЕСТОЧИТЬ G3-границы
+        # (100–12000): lo не ниже 100, hi не выше 12000.
         import services.settings_service as ss
         def peek(_g, key):
-            return {"economy.blackjack_min_bet": 50,
+            return {"economy.blackjack_min_bet": 500,
                     "economy.blackjack_max_bet": 5000}.get(key, None)
         with patch.object(ss.settings_service, "peek", side_effect=peek):
-            self.assertEqual(bjgame._bet_limits(1), (50, 5000))
+            self.assertEqual(bjgame._bet_limits(1), (500, 5000))
+
+    def test_limits_clamped_to_g3_bounds(self):
+        import services.settings_service as ss
+        def peek(_g, key):
+            return {"economy.blackjack_min_bet": 10,
+                    "economy.blackjack_max_bet": 99999}.get(key, None)
+        with patch.object(ss.settings_service, "peek", side_effect=peek):
+            self.assertEqual(bjgame._bet_limits(1), (100, 12000))
 
     def test_limits_fallback_on_error(self):
         import services.settings_service as ss
         with patch.object(ss.settings_service, "peek",
                           side_effect=RuntimeError("x")):
             lo, hi = bjgame._bet_limits(1)
-        self.assertEqual((lo, hi), (10, 10000))
+        self.assertEqual((lo, hi), (100, 12000))
 
 
 class ConfirmOpIdTests(unittest.TestCase):

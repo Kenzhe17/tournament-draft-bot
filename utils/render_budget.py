@@ -49,3 +49,8 @@ _budget = RenderBudget()
 
 async def render_blackjack(fn, *args, **kwargs):
     return await _budget.run(fn, *args, **kwargs)
+
+
+async def render_image(fn, *args, **kwargs):
+    """Generic bounded off-loop image render (G2.3 boards)."""
+    return await _budget.run(fn, *args, **kwargs)

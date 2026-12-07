@@ -184,14 +184,14 @@ class GameSelect(Select):
                 f" Команда: `/games blackjack`\n"
                 f" Режим: ставки {game.min_bet:,}–{game.max_bet:,} или бесплатно\n"
                 f" Категория: {category_info['name']}\n"
-                f" Выплата: победа/блэкджек 2×, ничья у дилера, оба BJ — возврат\n"
+                f" Выплата: победа 1.83×, ничья у дилера, оба BJ — возврат\n"
                 f" Мин. ставка: {game.min_bet} {get_emoji('money')}\n"
                 f" Макс. ставка: {game.max_bet:,} {get_emoji('money')}\n"
             )
         else:
             game_details = (
                 f" Канал: <#{GAMES_CHANNEL_ID}>\n"
-                f" Команда: `/{game.command} bet:100`\n"
+                f" Команда: `/games {game.command}`\n"
                 f" Категория: {category_info['name']}\n"
                 f" Множитель: {game.multiplier}x\n"
                 f" Мин. ставка: {game.min_bet} {get_emoji('money')}\n"
@@ -278,7 +278,7 @@ class PlayButton(Button):
                 color=discord.Color.from_rgb(218, 165, 32)  # goldenrod
             )
         else:
-            command = f"/{self.game.command} bet:100"
+            command = f"/games {self.game.command}"
 
             embed = discord.Embed(
                 title=f"Как начать игру {self.game.name}",
@@ -371,7 +371,7 @@ class BackToMainMenuButton(Button):
 
         embed = discord.Embed(
             title=f"МИНИ-ИГРЫ | Главное меню",
-            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nБыстрые игры на риск: монетка, кубики, угадай число и др.\n**Викторины и головоломки**\nИнтеллектуальные состязания, викторины и слова.\n**Казино и ставки**\nСлоты, рулетка, баккара, лотерея и высокие ставки.\n\nВыберите категорию в меню ниже для просмотра списка игр",
+            description=f" {interaction.user.mention}\n\n **Информация:**\nВаш баланс: {balance:,} {get_emoji('money')}\n\n **Статус игр:**\nРеализовано: **{len(ready_games)}** игр\nВ разработке: **{len(dev_games)}** игр\n\n **Категории:**\n**Игры на удачу**\nМонетка и угадай число.\n**Казино и ставки**\nБлэкджек и High-Low.\n\nВыберите категорию в меню ниже для просмотра списка игр",
             color=discord.Color.from_rgb(69, 69, 69)
         )
         embed.set_thumbnail(url=interaction.user.display_avatar.url)
