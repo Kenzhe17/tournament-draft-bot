@@ -514,12 +514,7 @@ class VoiceControlCog(commands.Cog):
                 "Эта карточка устарела — используйте актуальную "
                 "панель Voice Control Center.")
             return
-        await self.publish_public_panel_to(interaction.guild, interaction.channel)
-
-    async def publish_public_panel_to(self, guild, channel):
-        """Internal publisher used by the explicit owner migration and /voice."""
-        if not VOICE_CONTROL_ENABLED or guild is None or channel.guild.id != guild.id:
-            raise RuntimeError("voice public panel unavailable")
+        guild = interaction.guild
         lock = self._publish_locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
             card, sig = await self._public_dashboard(guild)
@@ -586,7 +581,12 @@ class VoiceControlCog(commands.Cog):
         опубликовать новую в текущем текстовом канале. Per-guild
         блокировка исключает дубликаты при одновременных вызовах.
         Пересоздание — только при подтверждённом удалении."""
-        guild = interaction.guild
+        await self.publish_public_panel_to(interaction.guild, interaction.channel)
+
+    async def publish_public_panel_to(self, guild, channel):
+        """Internal publisher for /voice and explicit owner migration."""
+        if not VOICE_CONTROL_ENABLED or guild is None or channel is None or channel.guild.id != guild.id:
+            raise RuntimeError("voice public panel unavailable")
         lock = self._publish_locks.setdefault(guild.id, asyncio.Lock())
         async with lock:
             card, sig = await self._public_dashboard(guild)
