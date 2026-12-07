@@ -68,3 +68,19 @@ def test_duplicate_role_mapping_blocks_release():
     r = plan(s, m, c, {"color": 30, "bot": 30})
     assert any(x["reason"] == "duplicate target" for x in r["blocked"])
     assert r["release_ready"] is False
+
+
+def test_owner_overrides_and_visual_spec_are_read_only():
+    s, m, c = fixture()
+    m["role_name_overrides"] = {"color": "crimson　𓂃"}
+    m["create_channels"] = [{"key": "social_panel", "name": "social"}]
+    m["retire_channels"] = [{"id": "11", "reason": "review"}]
+    c[0].update(colors=["#E53945", "#FF8075"], file="roles/iskra.png")
+    old = deepcopy(s)
+    r = plan(s, m, c, {"color": 30})
+    assert s == old
+    assert any(op["after"] == "crimson　𓂃" for op in r["operations"])
+    assert r["role_visual_spec"][0]["icon_file"] == "roles/iskra.png"
+    assert r["pending_create_channels"] == m["create_channels"]
+    assert r["pending_retire_channels"] == m["retire_channels"]
+    assert r["release_ready"] is False
