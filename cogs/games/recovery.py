@@ -58,6 +58,8 @@ class GameRecoveryCog(commands.Cog):
         while True:
             try:
                 await asyncio.sleep(RECOVERY_INTERVAL)
+                # The cog starts in setup_hook, before Discord is READY.
+                await self.bot.wait_until_ready()
                 await self._tick()
             except asyncio.CancelledError:
                 raise
@@ -204,6 +206,8 @@ class GameRecoveryCog(commands.Cog):
             channel = self.bot.get_channel(channel_id)
             if channel is None:
                 channel = await self.bot.fetch_channel(channel_id)
+            if getattr(getattr(channel, "guild", None), "id", None) != row["guild_id"]:
+                raise ValueError("recovery card guild mismatch")
             message = await channel.fetch_message(message_id)
         except Exception as e:
             logger.warning(
@@ -226,8 +230,8 @@ class GameRecoveryCog(commands.Cog):
             await self._delivery_failed(row, sid, "unsupported_game", None)
             return
 
-        embed = game_view.create_embed("playing")
         try:
+            embed = game_view.create_embed("playing")
             await message.edit(view=compose(embed, game_view))
         except Exception as e:
             logger.warning(

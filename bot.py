@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from utils.recovery_tasks import RecoveryTasks
+from utils.tournament_update_cache import (
+    LiveLocks, LRU, betting_close_key, fingerprint_hit, message_signature,
+)
 import logging
 import sys
 import os
@@ -50,11 +54,9 @@ logger = logging.getLogger(__name__)
 # embed нельзя (смена фазы обязана анонсировать матчи).
 # ---------------------------------------------------------------------------
 
-_EDIT_LOCKS: dict[str, asyncio.Lock] = {}
-_EDIT_LOCKS_MAX = 200
-# channel_key -> {"sig": str, "message": discord.Message}
-_EDIT_CACHE: dict[str, dict] = {}
-_EDIT_CACHE_MAX = 200
+_EDIT_LOCKS = LiveLocks()
+# Message identity -> last successful serialized payload and Message.
+_EDIT_CACHE = LRU(200)
 
 
 def _clear_stale_message_id(tournament: "Tournament") -> None:
@@ -75,49 +77,18 @@ def _clear_stale_message_id(tournament: "Tournament") -> None:
 
 
 def _edit_lock(key: str) -> asyncio.Lock:
-    lock = _EDIT_LOCKS.get(key)
-    if lock is None:
-        lock = asyncio.Lock()
-        _EDIT_LOCKS[key] = lock
-        if len(_EDIT_LOCKS) > _EDIT_LOCKS_MAX:
-            _EDIT_LOCKS.pop(next(iter(_EDIT_LOCKS)))
-    return lock
-
-
-def _component_sig(item, parts: list[str]) -> None:
-    """Рекурсивно собрать сигнатуру компонентов View/LayoutView."""
-    parts.append(
-        "|".join(
-            str(getattr(item, attr, ""))
-            for attr in (
-                "custom_id", "label", "disabled", "style", "emoji",
-                "content", "placeholder", "value", "title", "description",
-            )
-        )
-    )
-    for child in getattr(item, "children", []) or []:
-        _component_sig(child, parts)
+    return _EDIT_LOCKS.get(key)
 
 
 def _message_signature(embed, view) -> str:
-    """Стабильная сигнатура отображаемого контента сообщения.
-
-    Любое изменение embed (title/description/fields/image) или
-    компонентов view (кнопки, тексты, disabled) меняет сигнатуру —
-    пропустить edit можно только когда НИЧЕГО видимого не изменилось.
-    """
-    parts = [embed.to_dict().__repr__()]
-    if view is not None:
-        _component_sig(view, parts)
-    return hashlib.sha1("\n".join(parts).encode("utf-8")).hexdigest()
+    return message_signature(embed, view)
 
 
 # P1.2: дешёвый «предварительный» кэш для таймерных тиков. Позволяет
 # пропустить build_embed + SQL-запросы, когда отображаемое состояние
 # турнира не менялось. Ключ — tournament id (не channel): у турнира
 # одно главное сообщение.
-_TOURNAMENT_FP_CACHE: dict[str, dict] = {}
-_TOURNAMENT_FP_CACHE_MAX = 200
+_TOURNAMENT_FP_CACHE = LRU(200)
 # Максимальный возраст кэша: страховка от PG-изменений, которые не
 # проходят через update_tournament_message (например расчёт ставок).
 _TIMER_REBUILD_TTL = 60.0
@@ -176,6 +147,7 @@ class TournamentBot(commands.Bot):
             max_ratelimit_retries=5
         )
         self._registered_view_keys: set[str] = set()
+        self._recovery_tasks = RecoveryTasks()
 
     async def setup_hook(self) -> None:
         """Синхронизация slash-команд и восстановление View."""
@@ -219,11 +191,6 @@ class TournamentBot(commands.Bot):
         self.loop.create_task(self.betting_timer_loop())
         # Start draft timer background task (for auto-random picks)
         self.loop.create_task(self.draft_timer_loop())
-        # Start pet hunger check background task
-        try:
-            self.loop.create_task(self.pet_hunger_check_loop())
-        except Exception as e:
-            logger.error(f"Failed to create pet hunger check loop task: {e}", exc_info=True)
         # Start birthday greeting background task (00:00 Astana)
         try:
             self.loop.create_task(self.birthday_loop())
@@ -346,17 +313,13 @@ class TournamentBot(commands.Bot):
         await self.load_extension("cogs.sell")
         await self.load_extension("cogs.thread")
         await self.load_extension("cogs.coin_drop")
-        await self.load_extension("cogs.pet")
         await self.load_extension("cogs.isolate")
         await self.load_extension("cogs.server_audit")
         await self.load_extension("cogs.br")
-        await self.load_extension("cogs.mm")
         await self.load_extension("cogs.ultimatum")
         await self.load_extension("cogs.elo")
         await self.load_extension("cogs.team")
         await self.load_extension("cogs.bot_settings")
-        await self.load_extension("cogs.moderation")
-        await self.load_extension("cogs.mod")
         await self.load_extension("cogs.freefire")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup")
@@ -364,7 +327,6 @@ class TournamentBot(commands.Bot):
             await self.load_extension("cogs.cashcup_test")
         if CASHCUP_ENABLED:
             await self.load_extension("cogs.cashcup_public")
-        await self.load_extension("cogs.wardrobe")
         await self.load_extension("cogs.emoji")
         await self.load_extension("cogs.reputation")
         await self.load_extension("cogs.info")
@@ -573,14 +535,6 @@ class TournamentBot(commands.Bot):
         except Exception as exc:
             logger.warning("BR views restore failed: %s", exc)
 
-        # MM-матчи: persistent DynamicItem-шаблоны кнопок карточки
-        # матча (K/D, победитель, статистика, отмена, правила).
-        try:
-            from views.mm_match_view import MmMatchTemplateView
-
-            self.add_view(MmMatchTemplateView())
-        except Exception as exc:
-            logger.warning("MM match view registration failed: %s", exc)
 
         # Кнопка «📜 Правила» в карточках анонсов матчей турнира.
         try:
@@ -779,52 +733,31 @@ class TournamentBot(commands.Bot):
             logger.warning("Нет message_id для сервера %s", guild.id)
             return False
 
-        fp_key = str(tournament.id)
-        fp = (
-            _tournament_display_fingerprint(tournament)
-            if from_timer and not force else ""
-        )
-        now = time.monotonic()
-        if from_timer and fp:
-            cached_fp = _TOURNAMENT_FP_CACHE.get(fp_key)
-            if (
-                cached_fp is not None
-                and cached_fp.get("fp") == fp
-                and now - cached_fp.get("ts", 0.0) < _TIMER_REBUILD_TTL
-            ):
-                # Состояние не менялось — embed не строим, edit не
-                # нужен. Анонс матчей всё равно проверяем.
-                try:
-                    from services.match_announcer import (
-                        announce_phase_matches,
-                    )
+        message_id = tournament.message_id
+        key = (f"{guild.id}:{tournament.channel_id}:"
+               f"{tournament.id}:{message_id}")
+        from utils import perf_metrics
 
+        async with _edit_lock(key):
+            if tournament.message_id != message_id:
+                return False
+            fp = (_tournament_display_fingerprint(tournament)
+                  if from_timer and not force else "")
+            if from_timer and not force and fingerprint_hit(
+                _TOURNAMENT_FP_CACHE, key, fp, time.monotonic(), _TIMER_REBUILD_TTL
+            ):
+                perf_metrics.incr("tournament_render_skipped")
+                # Keep the existing match-announcement cleanup on every tick.
+                try:
+                    from services.match_announcer import announce_phase_matches
                     await announce_phase_matches(tournament, guild, self)
                 except Exception as exc:
                     logger.error("Match announce failed: %s", exc)
                 return True
-
-        if from_timer and fp:
-            if len(_TOURNAMENT_FP_CACHE) >= _TOURNAMENT_FP_CACHE_MAX:
-                _TOURNAMENT_FP_CACHE.pop(next(iter(_TOURNAMENT_FP_CACHE)))
-            _TOURNAMENT_FP_CACHE[fp_key] = {"fp": fp, "ts": now}
-
-        # Ключ кэша — по СООБЩЕНИЮ турнира (message_id уникален),
-        # а не по каналу: два турнира в одном канале (старый
-        # завершённый + новый) не должны делить кэш и редактировать
-        # чужие карточки.
-        key = (
-            f"{guild.id}:{tournament.channel_id}:"
-            f"{tournament.id}:{tournament.message_id}"
-        )
-        if force:
-            # Принудительное восстановление карточки (repair):
-            # игнорируем кэш подписи — сообщение редактируется
-            # даже при совпадающем контенте, а кэшированный
-            # Message инвалидируется (fetch_message заново
-            # проверит существование сообщения).
-            _EDIT_CACHE.pop(key, None)
-        async with _edit_lock(key):
+            # Never leave a successful fingerprint after a failed render/edit.
+            _TOURNAMENT_FP_CACHE.pop(key, None)
+            if force:
+                _EDIT_CACHE.pop(key, None)
             channel = guild.get_channel(tournament.channel_id)
             if channel is None:
                 try:
@@ -832,8 +765,6 @@ class TournamentBot(commands.Bot):
                 except discord.HTTPException as exc:
                     logger.error("Канал не найден: %s", exc)
                     return False
-
-            from utils import perf_metrics
 
             async with perf_metrics.async_timing("embed_build_ms"):
                 embed = await build_embed_for_phase(tournament, guild)
@@ -868,7 +799,7 @@ class TournamentBot(commands.Bot):
             cached = _EDIT_CACHE.get(key)
             message = cached.get("message") if cached else None
 
-            if cached is None or cached.get("sig") != sig or message is None:
+            if not sig or cached is None or cached.get("sig") != sig or message is None:
                 # Контент изменился (или сообщение ещё не закэшировано)
                 # — редактируем. Кэшированный Message.edit не требует
                 # fetch_message: экономим один API-вызов на апдейт.
@@ -930,10 +861,13 @@ class TournamentBot(commands.Bot):
                         return False
                     else:
                         perf_metrics.incr("discord_edits")
-                        if len(_EDIT_CACHE) >= _EDIT_CACHE_MAX:
-                            _EDIT_CACHE.pop(next(iter(_EDIT_CACHE)))
                         _EDIT_CACHE[key] = {"sig": sig, "message": message}
-            # else: sig совпал — контент не изменился, edit пропущен.
+            else:
+                perf_metrics.incr("tournament_edit_skipped")
+            # Only successful edits or verified identical payloads reach here.
+            # Unknown serializers must not permit a fingerprint-only skip.
+            if fp and sig and tournament.message_id == message_id:
+                _TOURNAMENT_FP_CACHE[key] = {"fp": fp, "ts": time.monotonic()}
 
         # Анонс старта матчей активной фазы в канал результатов —
         # идемпотентно (is_announced), выполняется на каждый апдейт,
@@ -957,6 +891,7 @@ class TournamentBot(commands.Bot):
         while not self.is_closed():
             try:
                 await asyncio.sleep(5)  # Update every 5 seconds
+                live_keys = set()
 
                 # Get all guilds with active tournaments
                 for guild in self.guilds:
@@ -968,7 +903,8 @@ class TournamentBot(commands.Bot):
                         if not tournament:
                             continue
 
-                        tournament_key = f"{guild.id}_{tournament.betting_phase}"
+                        tournament_key = betting_close_key(guild.id, tournament)
+                        live_keys.add(tournament_key)
 
                         if tournament.is_betting_open():
                             # Update message to show countdown
@@ -981,10 +917,11 @@ class TournamentBot(commands.Bot):
                         elif tournament.betting_phase_start_time is not None:
                             # Betting was open but now closed - update once to remove timer
                             if tournament_key not in updated_after_close:
-                                await self.update_tournament_message(
+                                if await self.update_tournament_message(
                                     guild, tournament, from_timer=True
-                                )
-                                updated_after_close.add(tournament_key)
+                                ):
+                                    updated_after_close.add(tournament_key)
+                updated_after_close.intersection_update(live_keys)
             except Exception as e:
                 logger.error(f"Error in betting timer loop: {e}", exc_info=True)
 
@@ -1234,9 +1171,6 @@ class TournamentBot(commands.Bot):
         Discord API (5 мин → до часа), повторных пингов не шлёт:
         recovery принимает уже отправленные карточки.
         """
-        if getattr(self, "_br_room_sweeper", None) is not None:
-            return
-
         async def _loop() -> None:
             fails = 0
             while True:
@@ -1258,9 +1192,12 @@ class TournamentBot(commands.Bot):
                     fails += 1
                     logger.error("BR room sweeper failed: %s", exc)
 
-        self._br_room_sweeper = self.loop.create_task(_loop())
+        self._br_room_sweeper = self._recovery_tasks.start("br_rooms", _loop)
 
     async def on_ready(self) -> None:
+        await self._recovery_tasks.ready(self._recover_on_ready)
+
+    async def _recover_on_ready(self) -> None:
         import os
         commit = (
             os.getenv("RAILWAY_GIT_COMMIT_SHA")
@@ -1273,11 +1210,13 @@ class TournamentBot(commands.Bot):
         )
 
         # Sync commands with Discord
-        try:
-            synced = await self.tree.sync()
-            logger.info(f"Синхронизировано {len(synced)} slash-команд")
-        except Exception as e:
-            logger.error(f"Ошибка синхронизации команд: {e}")
+        if not self._recovery_tasks.commands_synced:
+            try:
+                synced = await self.tree.sync()
+                self._recovery_tasks.commands_synced = True
+                logger.info(f"Синхронизировано {len(synced)} slash-команд")
+            except Exception as e:
+                logger.error(f"Ошибка синхронизации команд: {e}")
 
         # Восстановление незавершённых покупок смены ника
         try:
@@ -1311,7 +1250,7 @@ class TournamentBot(commands.Bot):
                     recover_active,
                 )
                 await recover_active(self)
-                self.loop.create_task(blackjack_sweeper_loop())
+                self._recovery_tasks.start("blackjack", blackjack_sweeper_loop)
             except Exception as e:
                 logger.error(f"blackjack recovery failed: {e}", exc_info=True)
 
@@ -1436,20 +1375,15 @@ class TournamentBot(commands.Bot):
                 await refresh_announced_cards(self)
             except Exception as exc:
                 logger.warning("Match card refresh failed: %s", exc)
-            try:
-                from views.mm_match_view import refresh_mm_cards
-                await refresh_mm_cards(self)
-            except Exception as exc:
-                logger.warning("MM card refresh failed: %s", exc)
 
-        self.loop.create_task(_refresh_match_cards())
+        self._recovery_tasks.start("match_cards", _refresh_match_cards)
 
         # Ультиматум 2.0: восстановить активные турниры после рестарта
         # (обновить карточки регистрации/сетки в каналах).
         try:
             _ult_cog = self.get_cog("UltimatumCog")
             if _ult_cog is not None and hasattr(_ult_cog, "cog_load_resume"):
-                self.loop.create_task(_ult_cog.cog_load_resume())
+                self._recovery_tasks.start("ultimatum", _ult_cog.cog_load_resume)
         except Exception as exc:
             logger.warning("Ultimatum resume hook failed: %s", exc)
 
@@ -1461,7 +1395,8 @@ class TournamentBot(commands.Bot):
             logger.info(f"  - /{cmd.name} (type: {cmd_type})")
 
     async def close(self) -> None:
-        """Graceful shutdown: остановить фоновые метрики."""
+        """Graceful shutdown: остановить восстановление и метрики."""
+        await self._recovery_tasks.close()
         try:
             from services.settings_service import settings_service
             await settings_service.stop()
