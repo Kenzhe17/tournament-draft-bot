@@ -68,6 +68,17 @@ class OwnerSoftMigration(commands.Cog):
                 await install.require_no_active_tournaments(interaction.guild)
             pool = await get_pool()
             async with pool.acquire() as conn:
+                if phase == "status":
+                    journal = install.Journal(conn, install.GUILD_ID)
+                    await journal.install()
+                    rows = await journal.status()
+                    done = sum(r["state"] == "done" for r in rows)
+                    pending = [r["step"] for r in rows if r["state"] != "done"]
+                    summary = (f"Подтверждено операций: {done}. "
+                               f"Не завершены: {', '.join(pending) or 'нет'}.")
+                    await interaction.followup.send(summary[:1900], ephemeral=True,
+                        allowed_mentions=discord.AllowedMentions.none())
+                    return
                 # Dedicated session lock across journal and Discord operations.
                 locked = await conn.fetchval("SELECT pg_try_advisory_lock($1::bigint)", install.GUILD_ID)
                 if not locked:
@@ -117,16 +128,21 @@ class OwnerSoftMigration(commands.Cog):
                         raise install.InstallBlocked("Неизвестный этап.")
                 finally:
                     await conn.execute("SELECT pg_advisory_unlock($1::bigint)", install.GUILD_ID)
-            await interaction.followup.send(summary[:1900], ephemeral=True,
-                                           allowed_mentions=discord.AllowedMentions.none())
+            log.info("Soft install phase %s completed: %s", phase, summary)
+            if not interaction.is_expired():
+                await interaction.followup.send(summary[:1900], ephemeral=True,
+                                               allowed_mentions=discord.AllowedMentions.none())
         except install.InstallBlocked as exc:
-            await interaction.followup.send(str(exc)[:1900], ephemeral=True,
-                                           allowed_mentions=discord.AllowedMentions.none())
+            log.warning("Soft install phase %s blocked: %s", phase, exc)
+            if not interaction.is_expired():
+                await interaction.followup.send(str(exc)[:1900], ephemeral=True,
+                                               allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             log.exception("Soft install phase failed: %s", phase)
-            await interaction.followup.send(
-                "Этап остановлен. Проверь журнал и логи; не повторяй неопределённые операции.",
-                ephemeral=True)
+            if not interaction.is_expired():
+                await interaction.followup.send(
+                    "Этап остановлен. Проверь журнал и логи; не повторяй неопределённые операции.",
+                    ephemeral=True)
 
 
 async def setup(bot):
