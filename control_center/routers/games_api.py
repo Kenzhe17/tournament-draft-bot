@@ -1,36 +1,24 @@
-"""API каталога мини-игр (таблица minigames, PostgreSQL).
-
-Каталог читается ботом на каждую операцию (minigame_store) —
-изменения применяются без рестарта и без NOTIFY.
+"""Control Center: read-only game parameters, explicit availability only.
+Existing catalog and permission/CSRF dependencies are retained.
 """
-
 from __future__ import annotations
 
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, StrictBool
 
 from control_center import rbac
-from control_center.auth import (
-    PanelUser, require_perm, verify_csrf,
-)
+from control_center.auth import PanelUser, require_perm, verify_csrf
 from storage.db import get_pool
 
 router = APIRouter(prefix="/api/games", tags=["games"])
 
 
 class GameBody(BaseModel):
-    name: str | None = Field(default=None, max_length=100)
-    description: str | None = Field(default=None, max_length=2000)
-    category: str | None = Field(default=None, max_length=50)
-    difficulty: str | None = Field(default=None, max_length=20)
-    min_bet: int | None = Field(default=None, ge=0, le=10**12)
-    max_bet: int | None = Field(default=None, ge=0, le=10**12)
-    multiplier: float | None = Field(default=None, ge=0, le=10**6)
-    is_pvp: bool | None = None
-    is_pve: bool | None = None
-    is_active: bool | None = None
+    # Do not silently accept old clients attempting to update payout inputs.
+    model_config = ConfigDict(extra="forbid")
+    is_active: StrictBool
 
 
 def _ser(r: dict[str, Any]) -> dict[str, Any]:
@@ -65,25 +53,11 @@ async def update_game(
     user: PanelUser = Depends(require_perm("games.manage")),
     _csrf: None = Depends(verify_csrf),
 ) -> dict[str, Any]:
-    updates = {k: v for k, v in body.model_dump().items()
-               if v is not None}
-    if not updates:
-        raise HTTPException(422, "no fields to update")
-    if ("min_bet" in updates and "max_bet" in updates
-            and updates["min_bet"] > updates["max_bet"]):
-        raise HTTPException(422, "min_bet > max_bet")
-
     pool = await get_pool()
-    sets, args = [], []
-    for k, v in updates.items():
-        args.append(v)
-        sets.append(f"{k} = ${len(args)}")
-    args.append(game_id)
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            f"UPDATE minigames SET {', '.join(sets)}"
-            f" WHERE id = ${len(args)} RETURNING *",
-            *args,
+            "UPDATE minigames SET is_active = $1 WHERE id = $2 RETURNING *",
+            body.is_active, game_id,
         )
     if row is None:
         raise HTTPException(404, "game not found")

@@ -490,6 +490,24 @@ async def create_action_request(
     return d
 
 
+async def find_action_request(guild_id: int, action: str,
+                              idempotency_key: str) -> dict[str, Any] | None:
+    """Exact request lookup, including terminal states, scoped by unique key."""
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT * FROM admin_action_requests WHERE guild_id=$1 "
+            "AND action=$2 AND idempotency_key=$3",
+            guild_id, action, idempotency_key,
+        )
+    if row is None:
+        return None
+    d = dict(row)
+    d["parameters"] = _loads(d["parameters"])
+    d["result"] = _loads(d["result"])
+    return d
+
+
 async def get_action_request(action_id: str) -> dict[str, Any] | None:
     pool = await get_pool()
     async with pool.acquire() as conn:

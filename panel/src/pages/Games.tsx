@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Minigame } from "../api";
+import { meHasPerm } from "../nav";
 import {
   Badge, DataTable, EmptyState, ErrorState, LoadingState, Modal,
   PageHeader, SectionCard, Toast,
@@ -8,107 +9,90 @@ import { t } from "../i18n/ru";
 
 export default function Games() {
   const [games, setGames] = useState<Minigame[]>([]);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(true);
   const [editing, setEditing] = useState<Minigame | null>(null);
   const [err, setErr] = useState("");
+  const [mutationError, setMutationError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [revision, setRevision] = useState(0);
+  const canManage = meHasPerm("games.manage");
 
-  const load = () => {
+  useEffect(() => {
+    let live = true;
     setLoading(true); setErr("");
-    api.games(all).then(r => setGames(r.games))
-      .catch(e => setErr(String(e))).finally(() => setLoading(false));
-  };
-  useEffect(load, [all]); // eslint-disable-line react-hooks/exhaustive-deps
+    api.games(all).then(r => { if (live) setGames(r.games); })
+      .catch(e => { if (live) setErr(String(e)); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [all, revision]);
 
+  const reload = () => setRevision(v => v + 1);
+  const close = () => { if (!busyRef.current) { setEditing(null); setMutationError(""); } };
   const save = async () => {
-    if (!editing) return;
-    setErr("");
+    if (!editing || !canManage || busyRef.current) return;
+    busyRef.current = true; setBusy(true); setMutationError("");
     try {
-      await api.gameUpdate(editing.id, {
-        name: editing.name, description: editing.description,
-        category: editing.category, difficulty: editing.difficulty,
-        min_bet: editing.min_bet, max_bet: editing.max_bet,
-        multiplier: editing.multiplier, is_pvp: editing.is_pvp,
-        is_pve: editing.is_pve, is_active: editing.is_active,
-      });
-      setToast(`Обновлено: ${editing.id}`);
+      await api.gameUpdate(editing.id, { is_active: !editing.is_active });
+      setToast(`Доступность обновлена: ${editing.name}`);
       setEditing(null);
-      load();
-    } catch (e) { setErr(String(e)); }
+      reload();
+    } catch (e) {
+      // Unknown network outcome: close confirmation and fetch actual state;
+      // never retry a financial/administrative operation automatically.
+      setEditing(null);
+      setMutationError(`Не удалось подтвердить изменение: ${String(e)}. Проверьте актуальный статус.`);
+      reload();
+    } finally {
+      busyRef.current = false; setBusy(false);
+    }
   };
-
-  const f = (k: keyof Minigame) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setEditing(ed => ed ? { ...ed, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked
-      : e.target.type === "number" ? +e.target.value : e.target.value } as Minigame : ed);
 
   const activeCount = games.filter(g => g.is_active).length;
 
   return (
     <>
       <PageHeader title={t("nav.games")}
-        subtitle="Мини-игры: лимиты, множители, активность"
-        actions={
+        subtitle="Доступность мини-игр ・ ставки и множители только для просмотра"
+        actions={<div className="cc-row">
           <label className="cc-muted cc-small">
-            <input type="checkbox" checked={all}
+            <input type="checkbox" checked={all} disabled={busy || !!editing}
               onChange={e => setAll(e.target.checked)} /> показать неактивные
           </label>
-        } />
-      {err && <div className="error-box">{err}</div>}
-      <SectionCard title={`Игр: ${games.length}`}
-        subtitle={`Активных: ${activeCount}`} padded={false}>
-        {loading ? <LoadingState /> : err ? <ErrorState message={err} onRetry={load} /> : (
-          <DataTable rows={games} keyOf={g => g.id} onRowClick={g => setEditing({ ...g })}
+          <button className="btn secondary" disabled={loading || busy || !!editing} onClick={reload}>Обновить</button>
+        </div>} />
+      {!canManage && <p className="cc-muted">Режим просмотра. Изменение доступности требует разрешения games.manage.</p>}
+      {mutationError && <div className="error-box" role="alert">{mutationError}</div>}
+      <SectionCard title={`Игр : ${games.length}`}
+        subtitle={`Активных : ${activeCount}`} padded={false}>
+        {loading ? <LoadingState /> : err ? <ErrorState message={err} onRetry={reload} /> : (
+          <DataTable rows={games} keyOf={g => g.id}
             empty={<EmptyState title="Нет игр" />}
             columns={[
               { key: "name", label: "Игра", render: g => (
-                <span><strong>{g.name}</strong>
-                  <div className="mono cc-muted" style={{ fontSize: 11 }}>{g.id}</div></span>) },
-              { key: "category", label: "Категория" },
-              { key: "difficulty", label: "Сложность" },
-              { key: "bets", label: "Ставки", align: "right",
-                render: g => <span className="mono">{g.min_bet}–{g.max_bet}</span> },
-              { key: "mult", label: "Множитель", align: "right",
-                render: g => <span className="mono">×{g.multiplier}</span> },
-              { key: "type", label: "Тип",
-                render: g => <span className="cc-muted cc-small">
+                <span><strong>{g.name}</strong><div className="mono cc-muted" style={{ fontSize: 11 }}>{g.id}</div></span>) },
+              { key: "bets", label: "Ставки", align: "right", render: g => <span className="mono">{g.min_bet}–{g.max_bet}</span> },
+              { key: "mult", label: "Множитель", align: "right", render: g => <span className="mono">×{g.multiplier}</span> },
+              { key: "type", label: "Тип", render: g => <span className="cc-muted cc-small">
                   {[g.is_pvp && "PvP", g.is_pve && "PvE"].filter(Boolean).join(" ") || "—"}</span> },
-              { key: "active", label: "Статус",
-                render: g => g.is_active
-                  ? <Badge tone="ok">активна</Badge>
-                  : <Badge tone="muted">выкл</Badge> },
+              { key: "active", label: "Статус", render: g => g.is_active ? <Badge tone="ok">активна</Badge> : <Badge tone="muted">выкл</Badge> },
+              { key: "action", label: "Действие", render: g => canManage ? (
+                <button className="btn secondary" disabled={busy || !!editing} onClick={() => { setMutationError(""); setEditing({ ...g }); }}>
+                  {g.is_active ? "Отключить" : "Включить"}
+                </button>) : <span className="cc-muted">—</span> },
             ]} />
         )}
       </SectionCard>
-      <Modal open={!!editing} onClose={() => setEditing(null)}
-        title={editing ? `Редактирование: ${editing.id}` : ""}
+      <Modal open={!!editing} onClose={close}
+        title={editing ? `${editing.is_active ? "Отключить" : "Включить"} ・ ${editing.name}` : ""}
         footer={<>
-          <button className="btn secondary" onClick={() => setEditing(null)}>{t("common.cancel")}</button>
-          <button className="btn" onClick={save}>{t("common.save")}</button>
-        </>} wide>
-        {editing && (
-          <div className="cc-form-grid">
-            <label className="cc-field">Название
-              <input className="cc-input" value={editing.name} onChange={f("name")} /></label>
-            <label className="cc-field">Категория
-              <input className="cc-input" value={editing.category} onChange={f("category")} /></label>
-            <label className="cc-field">Сложность
-              <input className="cc-input" value={editing.difficulty} onChange={f("difficulty")} /></label>
-            <label className="cc-field">Мин. ставка
-              <input className="cc-input" type="number" value={editing.min_bet} onChange={f("min_bet")} /></label>
-            <label className="cc-field">Макс. ставка
-              <input className="cc-input" type="number" value={editing.max_bet} onChange={f("max_bet")} /></label>
-            <label className="cc-field">Множитель
-              <input className="cc-input" type="number" step="any" value={editing.multiplier} onChange={f("multiplier")} /></label>
-            <label className="cc-field cc-span">Описание
-              <input className="cc-input" value={editing.description} onChange={f("description")} /></label>
-            <div className="cc-row cc-span">
-              <label className="cc-muted cc-small"><input type="checkbox" checked={editing.is_pvp} onChange={f("is_pvp")} /> PvP</label>
-              <label className="cc-muted cc-small"><input type="checkbox" checked={editing.is_pve} onChange={f("is_pve")} /> PvE</label>
-              <label className="cc-muted cc-small"><input type="checkbox" checked={editing.is_active} onChange={f("is_active")} /> активна</label>
-            </div>
-          </div>
-        )}
+          <button className="btn secondary" disabled={busy} onClick={close}>{t("common.cancel")}</button>
+          <button className="btn" disabled={busy || !canManage} onClick={save}>{busy ? "Сохранение…" : "Подтвердить"}</button>
+        </>}>
+        <p>Изменяется только доступность игры в каталоге. Ставки, множители и правила не меняются.</p>
+        <p className="cc-muted">Переключатель не запускает отмену операций. Влияние на уже начатые игры требует проверки перед выпуском.</p>
       </Modal>
       <Toast message={toast} onDone={() => setToast(null)} />
     </>

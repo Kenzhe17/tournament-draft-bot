@@ -64,7 +64,7 @@ export interface SettingDef {
   key: string; type: string; module: string; description: string;
   scope: string; default: unknown; min: number | null; max: number | null;
   permission: string; runtime_editable: boolean;
-  consumers_pending: boolean; applies_to?: string;
+  consumers_pending: boolean; applies_to?: string; panel_state?: string;
 }
 export interface SettingValue {
   key: string; module: string; value: unknown; version: number;
@@ -84,7 +84,8 @@ export interface ShopItem {
   id: string; name: string; description: string; price: number;
   category: string; rarity: string; is_sellable: boolean;
   is_active: boolean; cosmetic_type: string; value: string;
-  item_type: string; role_id: number | null; required_level: number;
+  item_type: string; role_id: string | number | null; required_level: number;
+  retired?: boolean; rep_price?: number | null;
 }
 export interface Minigame {
   id: string; command_name?: string; name: string; description: string;
@@ -108,7 +109,9 @@ export interface PlayerRow {
 export const api = {
   health: () => get<Health>("/api/health"),
   me: () => get<Me>("/api/me"),
+  serverStatistics: () => get<import("./components/ServerStatistics").ServerStatisticsReport>("/api/server-statistics"),
   dashboard: () => get<Dashboard>("/api/dashboard"),
+  diagnostics: () => get<import("./diagnosticsTypes").DiagnosticsReport>("/api/diagnostics"),
 
   listSettings: (module?: string) =>
     get<{ modules: string[]; settings: SettingDef[] }>(
@@ -132,7 +135,7 @@ export const api = {
     get<{ items: AuditRow[] }>(`/api/audit?limit=200${params}`),
 
   shopItems: (all = false) =>
-    get<{ items: ShopItem[]; total: number }>(`/api/shop/items?include_inactive=${all}`),
+    get<{ items: ShopItem[]; total: number; can_manage: boolean }>(`/api/shop/items?include_inactive=${all}`),
   shopCreate: (item: Partial<ShopItem>) => post("/api/shop/items", item),
   shopUpdate: (id: string, item: Partial<ShopItem>) =>
     put(`/api/shop/items/${encodeURIComponent(id)}`, item),

@@ -5,6 +5,7 @@ import {
   LoadingState, PageHeader, SearchInput, SectionCard, Select, Toast,
 } from "../components/ui";
 import { t } from "../i18n/ru";
+import { meHasPerm } from "../nav";
 
 const MODULE_LABELS: Record<string, string> = {
   feature: "Feature Flags",
@@ -20,6 +21,7 @@ const MODULE_LABELS: Record<string, string> = {
 
 function ValueEditor({ def, value, onSave, saving }:
   { def: SettingDef; value: unknown; onSave: (v: unknown) => void; saving: boolean }) {
+  const canEdit = def.runtime_editable && meHasPerm("settings.manage") && meHasPerm(def.permission);
   const [local, setLocal] = useState<unknown>(value);
   useEffect(() => setLocal(value), [value]);
 
@@ -28,7 +30,7 @@ function ValueEditor({ def, value, onSave, saving }:
       return (
         <select className="cc-input" value={String(local)}
           onChange={e => setLocal(e.target.value === "true")}
-          disabled={!def.runtime_editable}>
+          disabled={!canEdit}>
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
@@ -38,7 +40,7 @@ function ValueEditor({ def, value, onSave, saving }:
       return (
         <textarea className="cc-input" rows={3} style={{ width: "100%", fontFamily: "var(--font-mono)", fontSize: 12 }}
           value={typeof local === "string" ? local : JSON.stringify(local)}
-          disabled={!def.runtime_editable}
+          disabled={!canEdit}
           onChange={e => setLocal(e.target.value)} />
       );
     }
@@ -47,7 +49,7 @@ function ValueEditor({ def, value, onSave, saving }:
         type={def.type === "float" ? "number" : "text"}
         step={def.type === "float" ? "any" : undefined}
         value={local === null || local === undefined ? "" : String(local)}
-        disabled={!def.runtime_editable}
+        disabled={!canEdit}
         onChange={e => {
           const v = e.target.value;
           if (def.type === "int") setLocal(v === "" ? "" : parseInt(v, 10));
@@ -60,8 +62,9 @@ function ValueEditor({ def, value, onSave, saving }:
   return (
     <div className="cc-row" style={{ justifyContent: "space-between", width: "100%" }}>
       <div style={{ flex: 1, minWidth: 200 }}>{input}</div>
-      <button className="btn" disabled={!def.runtime_editable || saving}
+      <button className="btn" disabled={!canEdit || saving}
         onClick={() => {
+          if (!canEdit) return;
           let v = local;
           if (def.type === "json" && typeof v === "string") {
             try { v = JSON.parse(v); } catch { return; }
@@ -84,6 +87,8 @@ export default function Settings({ module, embedded }: {
   const [toast, setToast] = useState<string | null>(null);
   const [saving, setSaving] = useState("");
   const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const historyDef = defs.find(d => d.key === historyFor);
+  const canRollback = !!historyDef && historyDef.runtime_editable && meHasPerm("settings.manage") && meHasPerm(historyDef.permission);
   const [history, setHistory] = useState<Record<string, unknown>[]>([]);
   const [rollbackTarget, setRollbackTarget] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,7 +130,7 @@ export default function Settings({ module, embedded }: {
     setSaving(key); setErr("");
     try {
       await api.setSetting(key, value, version);
-      setToast(`Сохранено: ${key}`);
+      setToast(`Записано в PG: ${key}. Применение ботом не подтверждено.`);
       await load(activeModule);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
@@ -135,6 +140,7 @@ export default function Settings({ module, embedded }: {
   };
 
   const showHistory = async (key: string) => {
+    setHistory([]);
     setHistoryFor(key);
     try {
       const h = await api.settingHistory(key);
@@ -143,7 +149,7 @@ export default function Settings({ module, embedded }: {
   };
 
   const doRollback = async (v: number) => {
-    if (!historyFor) return;
+    if (!historyFor || !canRollback) return;
     try {
       await api.rollbackSetting(historyFor, v);
       setToast(`Откачено: ${historyFor} → v${v}`);
@@ -156,7 +162,7 @@ export default function Settings({ module, embedded }: {
     <>
       {!embedded && (
         <PageHeader title={module ? (MODULE_LABELS[module] || module) : t("nav.settings")}
-          subtitle="Runtime-настройки модулей бота" />)}
+          subtitle="Настройки PG. Сохранение не подтверждает применение ботом; подключённые флаги синхронизируются без перезапуска." />)}
       <SectionCard>
         <div className="cc-row">
           <Select value={activeModule ?? ""} onChange={v => setActiveModule(v || null)}
@@ -186,13 +192,17 @@ export default function Settings({ module, embedded }: {
                       <span className="cc-row" style={{ marginTop: 4 }}>
                         {changed && <Badge tone="accent">изменено</Badge>}
                         {val?.is_default && <Badge tone="muted">по умолчанию</Badge>}
-                        {d.consumers_pending && <Badge tone="warn">consumer pending</Badge>}
-                        {!d.runtime_editable && <Badge tone="muted">code-managed</Badge>}
+                        {d.panel_state === "connected" && <Badge tone="ok">Подключено</Badge>}
+                        {d.panel_state === "retired" && <Badge tone="muted">Выводится из эксплуатации</Badge>}
+                        {d.panel_state === "protected" && <Badge tone="muted">Условия зафиксированы</Badge>}
+                        {d.consumers_pending && <Badge tone="warn">Не полностью подключено</Badge>}
+                        {!d.runtime_editable && <Badge tone="muted">Только просмотр</Badge>}
+                        {d.panel_state === "connected" && val?.is_default && <div className="cc-muted cc-small">Нет записи PG; возможен legacy fallback.</div>}
                       </span>
                     </td>
                     <td style={{ minWidth: 240 }}>
                       <ValueEditor def={d} value={val?.value ?? d.default}
-                        saving={saving === d.key}
+                        saving={!!saving || !val}
                         onSave={v => save(d.key, v, val?.version)} />
                     </td>
                     <td className="cc-muted cc-small">{d.type}</td>
@@ -220,7 +230,7 @@ export default function Settings({ module, embedded }: {
                 <td className="cc-muted cc-small">{String(h.created_at ?? "").slice(0, 19).replace("T", " ")}</td>
                 <td><IdText value={String(h.actor_id ?? "")} /></td>
                 <td><button className="btn secondary" style={{ padding: "3px 8px", fontSize: 11 }}
-                  onClick={() => setRollbackTarget(Number(h.version))}>Откат</button></td>
+                  disabled={!canRollback} onClick={() => setRollbackTarget(Number(h.version))}>Откат</button></td>
               </tr>
             ))}
           </tbody>

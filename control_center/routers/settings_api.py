@@ -21,6 +21,7 @@ from control_center.auth import (
 )
 from control_center.serial import ser_ids
 from services import settings_registry as registry
+from services import settings_panel_policy as policy
 from storage import admin_config_store as store
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -42,6 +43,8 @@ class RollbackBody(BaseModel):
 def _check_manage(user: PanelUser, d) -> None:
     user.require(d.permission)
     user.require(rbac.PERM_SETTINGS_MANAGE)
+    if not policy.editable(d):
+        raise HTTPException(403, f"setting is read-only: {policy.state(d)}")
 
 
 def _scoped_gid(user: PanelUser, requested: int | None) -> int:
@@ -74,8 +77,9 @@ async def list_settings(
                 "min": d.min,
                 "max": d.max,
                 "permission": d.permission,
-                "runtime_editable": d.runtime_editable,
-                "consumers_pending": d.consumers_pending,
+                "runtime_editable": policy.editable(d),
+                "consumers_pending": policy.state(d) == "pending",
+                "panel_state": policy.state(d),
                 "applies_to": d.applies_to,
             }
             for d in defs
@@ -131,8 +135,9 @@ async def get_setting(
         "min": d.min,
         "max": d.max,
         "permission": d.permission,
-        "runtime_editable": d.runtime_editable,
-        "consumers_pending": d.consumers_pending,
+        "runtime_editable": policy.editable(d),
+        "consumers_pending": policy.state(d) == "pending",
+        "panel_state": policy.state(d),
         "applies_to": d.applies_to,
         "value": row["value"] if row else d.default,
         "version": row["version"] if row else 0,
@@ -166,7 +171,7 @@ async def set_setting(
         row = await store.set_value(
             gid, key, value,
             actor_id=user.id,
-            expected_version=body.expected_version,
+            expected_version=policy.normalize_version(body.expected_version),
             correlation_id=body.correlation_id,
         )
     except store.VersionConflictError as exc:
