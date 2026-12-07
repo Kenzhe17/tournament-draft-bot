@@ -129,3 +129,39 @@ def test_conservative_pacing():
     assert mutation_delay("role:iskra") >= 5
     assert mutation_delay("layout:name:1") >= 3
     assert mutation_delay("backup:metadata") == 0
+
+
+def test_idempotent_role_edit_waits_full_rate_limit(monkeypatch):
+    from services.owner_soft_install import retry_idempotent_edit
+    async def run():
+        waits = []
+        calls = []
+        async def sleep(delay):
+            waits.append(delay)
+        monkeypatch.setattr(asyncio, "sleep", sleep)
+        async def edit():
+            calls.append(1)
+            if len(calls) == 1:
+                raise discord.RateLimited(81.14)
+            return 123
+        assert await retry_idempotent_edit(edit, label="role:yantar") == 123
+        assert waits == [83.14]
+        assert len(calls) == 2
+    asyncio.run(run())
+
+
+def test_explicit_recovery_keeps_original_intent():
+    async def run():
+        conn = FakeConnection()
+        j = Journal(conn, 1)
+        async def fail():
+            raise discord.RateLimited(81.14)
+        async def verify(value):
+            assert value == {"id": 1390656868254351463}
+        with pytest.raises(discord.RateLimited):
+            await j.once("role:yantar", fail, verify)
+        async def recover():
+            return {"id": 1390656868254351463}
+        assert await j.once("role:yantar", fail, verify, recover=recover) == {"id": 1390656868254351463}
+        assert list(conn.rows.values())[0]["state"] == "done"
+    asyncio.run(run())

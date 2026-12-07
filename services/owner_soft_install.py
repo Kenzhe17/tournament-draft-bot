@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from pathlib import Path
 
 import discord
@@ -19,6 +20,7 @@ GUILD_ID = 1196165488565289012
 SOCIAL_CATEGORY = 1563617333216415814
 VERSION = "soft-20261207-v1"
 REASON = "Owner-approved r!z3 Soft migration"
+log = logging.getLogger(__name__)
 STATIC_ROUTES = {
     "info": 1468250268041871525,
     "roles": 1563621362919276605,
@@ -74,6 +76,19 @@ async def verify_receipt(verify, result):
         await asyncio.sleep(delay + 1.0)
 
 
+async def retry_idempotent_edit(edit, *, label):
+    """Only a same-ID cosmetic PATCH. Never retry create/send on ambiguity."""
+    for attempt in range(6):
+        try:
+            return await edit()
+        except discord.RateLimited as exc:
+            delay = float(exc.retry_after)
+            if attempt == 5 or not 0 <= delay <= 600:
+                raise
+            log.warning("Soft install %s rate limited; waiting %.2fs", label, delay + 2)
+            await asyncio.sleep(delay + 2)
+
+
 class Journal:
     """Dedicated PG journal, separate from economy and user data."""
     def __init__(self, conn, guild_id):
@@ -96,7 +111,7 @@ class Journal:
             self.guild_id, VERSION, step, json.dumps(result))
         return result
 
-    async def once(self, step, action, verify):
+    async def once(self, step, action, verify, *, recover=None):
         row = await self.conn.fetchrow(
             "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
             self.guild_id, VERSION, step)
@@ -105,7 +120,11 @@ class Journal:
             if isinstance(result, str):
                 result = json.loads(result)
             if result is None:
-                raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
+                if recover is None or row["state"] != "intent":
+                    raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
+                # Explicit recovery only for a verified same-ID PATCH.
+                result = await recover()
+                return await self._save_receipt(step, result, verify)
             if row["state"] == "done":
                 await verify_receipt(verify, result)
                 return result
@@ -118,6 +137,9 @@ class Journal:
             "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
             self.guild_id, VERSION, step)
         result = await action()
+        return await self._save_receipt(step, result, verify)
+
+    async def _save_receipt(self, step, result, verify):
         # Save receipt BEFORE any verification request. Do not repeat a
         # mutation if a subsequent CDN/API GET fails.
         await self.conn.execute(
@@ -263,6 +285,7 @@ async def upload_emojis(guild, journal):
 
         result = await journal.once("emoji:" + name, action, verify)
         mapping[name] = str(result["id"])
+        log.info("Soft install confirmed emoji:%s id=%s", name, result["id"])
     # Keep binding persistent across restarts. No Railway env changes needed.
     await settings_service.settings_service.set(
         guild.id, "discord.asset_emoji_map", mapping, correlation_id=VERSION)
@@ -425,7 +448,14 @@ async def install_roles(guild, journal, actor_id):
                           secondary_colour=discord.Color(secondary) if secondary is not None else None,
                           display_icon=icon, reason=REASON)
             if old is not None and not replacement:
-                role = await old.edit(**kwargs)
+                async def edit():
+                    fresh = {r.id: r for r in await guild.fetch_roles()}.get(old.id)
+                    if (fresh is None or fresh.id in protected or fresh.managed
+                            or fresh >= guild.me.top_role or fresh.permissions.value != 0
+                            or fresh.name not in (old.name, asset.name)):
+                        raise InstallBlocked("Роль изменилась до редактирования: " + asset.id)
+                    return await fresh.edit(**kwargs)
+                role = await retry_idempotent_edit(edit, label="role:" + asset.id)
             else:
                 existing = [r for r in await guild.fetch_roles() if r.name == asset.name]
                 if existing:
@@ -434,7 +464,22 @@ async def install_roles(guild, journal, actor_id):
                                                mentionable=False, hoist=False, **kwargs)
             return {"id": role.id, "legacy_id": old.id if replacement else None}
 
-        record = await journal.once("role:" + asset.id, action, verify)
+        # Incident 2026-12-07: yantar PATCH rejected by local rate-limit
+        # acquire before delivery (81.14s). Only the explicit original ID
+        # may resume this pending intent; no create or journal reset.
+        async def recover_yantar():
+            if (asset.id != "yantar" or old is None or replacement
+                    or old.id != 1390656868254351463
+                    or old.id != int(spec["role_bindings"].get("yantar", 0))):
+                raise InstallBlocked("Не подтверждён исходный ID yantar.")
+            if old.name not in ("Charm", asset.name):
+                raise InstallBlocked("Не подтверждено исходное имя yantar.")
+            log.info("Soft install recovering exact role ID %s", old.id)
+            return await action()
+
+        recovery = recover_yantar if asset.id == "yantar" else None
+        record = await journal.once("role:" + asset.id, action, verify, recover=recovery)
+        log.info("Soft install confirmed role:%s id=%s", asset.id, record["id"])
         result[asset.id] = record["id"]
     # No role assignment mutations here. Reused IDs preserve assignments.
     # The journal retains legacy IDs of unsafe booster replacements for cleanup.
