@@ -1638,3 +1638,69 @@ def test_alias_dedupe_case_variant_patterns():
     # Все варианты матчатся скрытием.
     for text in ("сорокдва", "Сорокдва", "сорок два", "С О Р О К-Д В А"):
         assert am.match_hidden_answer(text, cov) is not None
+
+
+# ------------------------------------------- exempt compression (P0 hotfix)
+
+
+@pytest.mark.asyncio
+async def test_messaging_channel_ids_compresses_to_roots_over_limit():
+    """Prod-инцидент: 970 активных threads -> need_~1000_exemptions.
+    При переполнении exempt-лимита список сжимается до корневых
+    messaging-каналов (parent->thread exempt inheritance)."""
+    game = SimpleNamespace(id=10, parent_id=None)
+    roots = [game] + [
+        SimpleNamespace(id=100 + i, type=discord.ChannelType.text)
+        for i in range(5)]
+    threads = [SimpleNamespace(id=1000 + i, parent_id=11)
+               for i in range(120)]
+    guild = SimpleNamespace(channels=roots, threads=threads)
+    game.archived_threads = None
+    ids = await am.messaging_channel_ids(guild, game)
+    assert set(ids) == {100, 101, 102, 103, 104}
+    assert all(i < 1000 for i in ids)
+    # compute_exempt больше не падает: 5 exempt <= 50.
+    assert am.compute_exempt(ids, 10) == sorted(ids)
+
+
+@pytest.mark.asyncio
+async def test_messaging_channel_ids_category_tier():
+    """Ярус 3: >50 корневых каналов, но они покрываются категориями —
+    exempt = category IDs + uncategorized roots."""
+    game = SimpleNamespace(id=10, parent_id=None)
+    cat_a = SimpleNamespace(id=500, type=discord.ChannelType.category)
+    cat_b = SimpleNamespace(id=501, type=discord.ChannelType.category)
+    channels = [game, cat_a, cat_b,
+                SimpleNamespace(id=600, type=discord.ChannelType.text,
+                                parent_id=500)]
+    # 55 categorized channels -> roots tier переполнен (57 > 50).
+    for i in range(55):
+        channels.append(SimpleNamespace(
+            id=700 + i, type=discord.ChannelType.text,
+            parent_id=500 if i % 2 == 0 else 501))
+    guild = SimpleNamespace(channels=channels,
+                            threads=[SimpleNamespace(id=900 + i,
+                                                     parent_id=700)
+                                     for i in range(80)])
+    game.archived_threads = None
+    ids = await am.messaging_channel_ids(guild, game)
+    # Все categorized каналы покрыты категориями; game (uncategorized)
+    # исключён -> exempt = {500, 501}.
+    assert set(ids) == {500, 501}
+    assert am.compute_exempt(ids, 10) == [500, 501]
+
+
+@pytest.mark.asyncio
+async def test_messaging_channel_ids_still_fails_closed():
+    """Без категорий и >50 корней — fail closed через compute_exempt."""
+    game = SimpleNamespace(id=10, parent_id=None)
+    channels = [game] + [
+        SimpleNamespace(id=100 + i, type=discord.ChannelType.text,
+                        parent_id=None)
+        for i in range(60)]
+    guild = SimpleNamespace(channels=channels, threads=[])
+    game.archived_threads = None
+    ids = await am.messaging_channel_ids(guild, game)
+    assert len(ids) == 60  # полный список возвращён для policy error
+    with pytest.raises(am._v1.AutoModPolicyError):
+        am.compute_exempt(ids, 10)
