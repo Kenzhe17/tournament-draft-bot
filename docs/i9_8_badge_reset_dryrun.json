@@ -1,0 +1,53 @@
+{
+  "data_dir": "data",
+  "badges_total": 20,
+  "legacy_badges_found": 21,
+  "legacy_badge_ids": [
+    "icon_18plus",
+    "icon_black_rose",
+    "icon_bluestacks",
+    "icon_brazil_flag",
+    "icon_bunny",
+    "icon_cards",
+    "icon_cat_ears",
+    "icon_fuck_you",
+    "icon_germany_flag",
+    "icon_gray_cat",
+    "icon_heart",
+    "icon_japan_flag",
+    "icon_letter",
+    "icon_paw",
+    "icon_ribbon",
+    "icon_spain_flag",
+    "icon_teacup",
+    "icon_v_badge",
+    "icon_white_sword",
+    "icon_wing",
+    "icon_zzz"
+  ],
+  "inventory_users_affected": 0,
+  "inventory_entries_removed": 0,
+  "bundles_fixed": [
+    "bundle_shadow"
+  ],
+  "favorites_users_affected": 0,
+  "favorites_entries_removed": 0,
+  "cases_to_update": [
+    "basic",
+    "elite",
+    "premium",
+    "special"
+  ],
+  "badges_to_seed": 0,
+  "preserved": [
+    "balances",
+    "financial history (shop_ops ops, case_history, ledger)",
+    "tags",
+    "frames",
+    "services",
+    "color_roles",
+    "custom non-icon items"
+  ],
+  "mode": "dry_run",
+  "note": "Изменений не выполнялось. Production-сброс — только с отдельного разрешения владельца (--apply)."
+}

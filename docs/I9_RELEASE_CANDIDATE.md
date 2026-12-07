@@ -117,6 +117,7 @@
 |---|---|---|---|
 | Discord role ID каталога | 29 | `discord.role_map` json | ⬜ не заданы |
 | Emoji ID core-набора | 15 | env `EMOJI_ASSET_*` | ⬜ не заданы |
+| Emoji ID коллекционных значков | 20 | env `EMOJI_BADGE_*` (`badge_<key>`) | ⬜ не заданы |
 | BOOSTER_ROLE_ID | 1 | env | ✅ `1207709399016013887` |
 | ACCESS_ROLE_ID | 1 | env | ✅ `1566949895078940672` |
 | Channel IDs панелей | 7+3 | `discord.*_panel_channel_id`, rules/chat/ticket | задаются при публикации |
@@ -158,14 +159,39 @@ build/smoke) → staging E2E → owner approval → production deploy.
   (pytest + panel + docker smoke).
 - Подробности: `docs/I9_6_RELEASE_READINESS.md`.
 
-## 10. Оставшиеся блокеры
+## 10. I9.8 — Final Integration Gate (поверх I9.7)
 
-1. **Discord role/emoji IDs** — 44 сущности ждут создания владельцем
-   (селекты/эмодзи fail-closed до настройки — by design).
-2. **Staging E2E** — нужна отдельная среда (сервер/токен/БД).
-3. **Docker smoke** — только CI.
-4. **Gradient/role-icon поддержка** — зависит от буст-уровня
+- `feat/i9-7-badge-catalog` интегрирован fast-forward (`245bea1e`);
+  пересечения config/provision/preview/shop/emoji/migrations/docs
+  проверены, потерь нет. Исправлен `test_discord_provision.py`
+  (15 → 35 эмодзи).
+- Итоговый графический реестр: **64 назначения, 44 уникальных
+  изображения** — 29 ролей + 15 core-эмодзи + 20 коллекционных
+  эмодзи `badge_<key>` (те же PNG ролей I8.8).
+- Коллекционный каталог: 20 значков (`services/badge_catalog.py`),
+  редкости 5/5/5/5, цены 700/1750/3500/5950, boosters=special;
+  отображение через `format_player_name`/`get_emoji` в существующих
+  турнирных карточках и рейтингах.
+- 4 кейса: `DEFAULT_CASE_DROP_RATES` (+5 п.п. предмету, «ничего»
+  50%→45%); миграция `tools/badge_catalog_reset.py` удаляет 21
+  legacy-значок + экипировку + favorites + bundle-ссылки —
+  JSON/PG консистентность, идемпотентность и backup верифицированы.
+- Provisioning dry-run на 64 ресурса: `docs/i9_8_provision_dryrun.json`.
+- Полный отчёт: `docs/I9_8_INTEGRATION.md`.
+
+## 11. Оставшиеся блокеры
+
+1. **Discord role/emoji IDs** — 64 сущности ждут создания владельцем
+   (29 ролей + 35 эмодзи; selects/эмодзи fail-closed до настройки —
+   by design, Unicode fallbacks для значков).
+2. **Цены/вероятности кейсов и значков I9.7** — требуют утверждения
+   владельца (`docs/I9_8_INTEGRATION.md` §5).
+3. **Badge-reset production** — `tools/badge_catalog_reset.py
+   --apply` только с разрешения владельца.
+4. **Org-арт Годжо** — исходник/права не предоставлены (I9.6).
+5. **Staging E2E** — нужна отдельная среда (сервер/токен/БД).
+6. **Docker/CI smoke** — прогон после push.
+7. **Gradient/role-icon поддержка** — зависит от буст-уровня
    сервера; проверяется в staging, результат зафиксировать.
-5. **Auto-strip booster-цвета при потере буст-статуса** — сейчас
-   блокируется выбор; автоматическое снятие выданной роли требует
-   отдельного согласованного плана (member_update listener).
+8. **Booster strip** — `RIZ3_BOOSTER_STRIP_ENABLED` остаётся OFF
+   до staging + разрешения владельца.

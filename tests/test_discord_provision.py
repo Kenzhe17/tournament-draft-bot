@@ -25,7 +25,7 @@ def test_desired_counts():
     emojis = dp.desired_emojis()
     assert len(roles) == 29           # 20 цветовых + 9 доп.
     assert sum(1 for r in roles if r["is_color"]) == 20
-    assert len(emojis) == 15
+    assert len(emojis) == 35          # 15 core + 20 badge_* (I9.7)
     groups = {}
     for r in roles:
         groups[r["group"]] = groups.get(r["group"], 0) + 1
@@ -37,7 +37,7 @@ def test_audit_empty_guild_creates_all(tmp_path, monkeypatch):
     monkeypatch.setattr(dp, "JOURNAL_PATH", tmp_path / "j.jsonl")
     rep = dp.audit_snapshot(_snap())
     assert rep["roles_create"] == 29
-    assert rep["emoji_create"] == 15
+    assert rep["emoji_create"] == 35
     assert rep["role_map_suggestion"] == {}
 
 
@@ -52,7 +52,7 @@ def test_audit_existing_no_duplicates(tmp_path, monkeypatch):
               for i, e in enumerate(dp.desired_emojis())]
     rep = dp.audit_snapshot(_snap(roles=roles, emojis=emojis))
     assert rep["roles_create"] == 0 and rep["roles_use_existing"] == 29
-    assert rep["emoji_create"] == 0 and rep["emoji_use_existing"] == 15
+    assert rep["emoji_create"] == 0 and rep["emoji_use_existing"] == 35
     assert rep["role_map_suggestion"]["iskra"] == 5000
 
 
@@ -87,8 +87,8 @@ def test_audit_emoji_slots_limit(tmp_path, monkeypatch):
     rep = dp.audit_snapshot(_snap(emojis=emojis, premium_tier=1))
     creates = [e for e in rep["emoji_entries"] if e["action"] == "create"]
     assert rep["emoji_slots"] <= 100
-    # Все 15 должны поместиться: 50 занято + 15 ≤ 100 слотов.
-    assert len(creates) == 15
+    # Все 35 должны поместиться: 50 занято + 35 ≤ 100 слотов.
+    assert len(creates) == 35
 
 
 def test_journal_written(tmp_path, monkeypatch):
