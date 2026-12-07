@@ -65,6 +65,7 @@ guild+slot в `ui_panel_bindings`, CAS-bind, persistent views,
 | `profile_hub` | «Мой профиль»/«Статистика» → ephemeral |
 | `shop_hub` | «Магазин»/«Кошелёк» → ephemeral (SHOP 2.0 + реальные балансы) |
 | `ticket_hub` | «Создать тикет» → ephemeral, fail-closed без `discord.ticket_channel_id` |
+| `ticket_panel` | функциональная карточка тикетов (TicketView → ReasonModal → канал/архив/claim/close/reopen); публикуется только при активированном `cogs/social_tickets` |
 | `ratings_{rep,voice,msgs}` | недельные топ-10: REP из reputation_transactions, войс из banner_voice_daily, сообщения из panel_message_daily; пагинация `rz3:rt:{kind}:{page}` (DynamicItem, binding guard) |
 | `org` | согласованная OrgPanelView поверх канонической привязки; ACCESS_ROLE_ID=1566949895078940672, проверки при каждом взаимодействии — без переработки механики |
 
@@ -80,3 +81,15 @@ authorize на каждом клике). Счётчик сообщений: `on_
 Тесты: `tests/test_d8_panels.py` (15, real-PG pgserver) +
 `tests/test_social_panels.py` (11). Прогон на SHA bb6cf5b8:
 61 passed (d8+social+shop2+profile_view).
+
+## Ticket-система (cogs/social_tickets)
+
+Активация fail-closed, по guild — требуются ВСЕ:
+`discord.ticket_category_id`, `discord.ticket_log_channel_id`,
+`discord.ticket_staff_role_ids` (settings runtime) + активная
+привязка `ui_panel_bindings` slot `ticket_panel` (публикация
+`/d8panel ticket_panel`). Схема `social_tickets`/`social_ticket_events`
+ставится `install_schema()` из `sql/social_tickets.sql` (additive).
+Без конфигурации сервис не создаётся, кнопки `rz3:ticket:v1:*`
+не регистрируются. Соцкарточка `social` несёт одобренный баннер
+`assets/social/social.jpg` через `attachment://`.
