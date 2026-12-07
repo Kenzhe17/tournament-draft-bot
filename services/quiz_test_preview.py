@@ -126,7 +126,11 @@ async def build_snapshot(host: Any, *, owner_id: int, guild_id: int,
     sess = PreviewSession(owner_id=owner_id, guild_id=guild_id,
                           channel_id=channel_id, mode=mode,
                           items=items)
-    sess._renderer, sess._media, sess._pool = \
+    # Pool не удерживаем на сессии: QuestionIR-пул — самый
+    # тяжёлый объект; renderer/media держат только asset manifest.
+    # При cache-hit пул живёт в _POOL_CACHE, при miss — GC после
+    # выхода (resolver уже скопировал нужные ссылки).
+    sess._renderer, sess._media, _pool = \
         await _pool_stack(host, pack_ids, cfg)
     return sess
 
@@ -134,12 +138,27 @@ async def build_snapshot(host: Any, *, owner_id: int, guild_id: int,
 # ------------------------------------------------- pool stack cache
 #
 # load_vote_pool читает ВСЕ ревизии выбранных паков — тяжело.
-# Кэшируем (pool, renderer, media) на 10 минут по набору pack_ids:
-# повторные превью того же scope не перечитывают library.
+# Кэшируем (pool, renderer, media) по набору pack_ids. Пул держит
+# QuestionIR ВСЕХ playable вопросов scope — для approved-паков
+# это вся библиотека, поэтому кэш намеренно мал:
+#   - max 2 записей (было 4 — 4×library IR в RAM на малом
+#     Railway-инстансе неприемлемо);
+#   - TTL 5 минут;
+#   - суммарный cap по числу entries (QUESTION IR — основной
+#     потребитель памяти, ~десятки KB на вопрос).
+# Точный RSS не измерен на живом контуре — bound выбран
+# консервативно, см. docs/quiz-time-v3/QUIZ_TEST.md.
 
 _POOL_CACHE: dict[tuple[int, ...], tuple[float, Any, Any, Any]] = {}
-_POOL_CACHE_TTL_S = 600.0
-_POOL_CACHE_MAX = 4
+_POOL_CACHE_TTL_S = 300.0
+_POOL_CACHE_MAX = 2
+_POOL_CACHE_MAX_ENTRIES = 40_000
+
+
+def _pool_cache_entries() -> int:
+    return sum(len(hit[3].entries)
+               for hit in _POOL_CACHE.values()
+               if hasattr(hit[3], "entries"))
 
 
 async def _pool_stack(host: Any, pack_ids: list[int], cfg: Any
@@ -151,10 +170,28 @@ async def _pool_stack(host: Any, pack_ids: list[int], cfg: Any
         return hit[1], hit[2], hit[3]
     pool = await host.load_vote_pool(pack_ids=list(key), config=cfg)
     renderer, media = _build_render_stack(host, pool)
-    if len(_POOL_CACHE) >= _POOL_CACHE_MAX:
+    # Evict: сначала просроченные, затем старейшие, пока не влезет
+    # в лимиты записей/размера.
+    n_entries = len(getattr(pool, "entries", []) or [])
+    while _POOL_CACHE:
+        expired = [k for k, v in _POOL_CACHE.items()
+                   if now - v[0] >= _POOL_CACHE_TTL_S]
+        if expired:
+            for k in expired:
+                _POOL_CACHE.pop(k, None)
+            continue
+        if (len(_POOL_CACHE) < _POOL_CACHE_MAX
+                and _pool_cache_entries() + n_entries
+                <= _POOL_CACHE_MAX_ENTRIES):
+            break
         oldest = min(_POOL_CACHE, key=lambda k: _POOL_CACHE[k][0])
         _POOL_CACHE.pop(oldest, None)
-    _POOL_CACHE[key] = (now, renderer, media, pool)
+    if len(_POOL_CACHE) < _POOL_CACHE_MAX \
+            and _pool_cache_entries() + n_entries \
+            <= _POOL_CACHE_MAX_ENTRIES:
+        _POOL_CACHE[key] = (now, renderer, media, pool)
+    # else: пул не кэшируем — сессия всё равно работает, просто
+    # следующее превью того же scope перечитает library.
     return renderer, media, pool
 
 

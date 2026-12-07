@@ -1,0 +1,672 @@
+[
+  {
+    "file": "fp_13322.siq",
+    "import": "ok",
+    "questions": 100,
+    "topics": {
+      "game_trivia": 3,
+      "game_items": 7,
+      "dorama_actor": 2,
+      "kz_celebrities": 2,
+      "anime_character": 17,
+      "facts": 8,
+      "game_characters": 8,
+      "movie_character": 8,
+      "brawlstars": 34,
+      "mobile_other": 8,
+      "anime_abilities": 5,
+      "artist_guess": 1,
+      "kz_music": 2,
+      "brands": 1,
+      "kz_cities": 1,
+      "dorama_characters": 2
+    },
+    "with_answer": 100
+  },
+  {
+    "file": "fp_13691.siq",
+    "import": "ok",
+    "questions": 83,
+    "topics": {
+      "riddles": 33,
+      "kpop_idol": 39,
+      "brands": 5,
+      "kpop_fandom": 32,
+      "kpop_song": 25,
+      "song_guess": 25,
+      "kpop_group": 25,
+      "dorama_frame": 25,
+      "dorama_plot": 25
+    },
+    "with_answer": 83
+  },
+  {
+    "file": "fp_15733.siq",
+    "import": "ok",
+    "questions": 159,
+    "topics": {
+      "facts": 18,
+      "brawlstars": 19,
+      "mobile_other": 9,
+      "anime_abilities": 1,
+      "meme_guess": 10,
+      "game_trivia": 6,
+      "cartoon_guess": 1,
+      "bloggers": 5
+    },
+    "with_answer": 159
+  },
+  {
+    "file": "sib_11272.siq",
+    "import": "ok",
+    "questions": 146,
+    "topics": {
+      "kpop_group": 2,
+      "kpop_fandom": 2,
+      "kpop_idol": 2,
+      "dorama_frame": 2,
+      "dorama_plot": 2,
+      "dorama_actor": 1,
+      "dorama_soundtrack": 1,
+      "kz_celebrities": 1,
+      "movie_soundtrack": 1
+    },
+    "with_answer": 146
+  },
+  {
+    "file": "sib_15164.siq",
+    "import": "ok",
+    "questions": 97,
+    "topics": {
+      "pubgmobile": 22,
+      "logic": 20,
+      "riddles": 10,
+      "game_trivia": 15,
+      "facts": 1
+    },
+    "with_answer": 97
+  },
+  {
+    "file": "sib_15165.siq",
+    "import": "ok",
+    "questions": 113,
+    "topics": {
+      "game_sounds": 27,
+      "meme_sound": 27,
+      "game_trivia": 17,
+      "logic": 5
+    },
+    "with_answer": 113
+  },
+  {
+    "file": "sib_15166.siq",
+    "import": "ok",
+    "questions": 159,
+    "topics": {
+      "pubgmobile": 55,
+      "meme_guess": 23,
+      "flags": 2,
+      "logic": 11,
+      "game_trivia": 4,
+      "brands": 1,
+      "artist_guess": 6,
+      "facts": 8
+    },
+    "with_answer": 159
+  },
+  {
+    "file": "sib_15167.siq",
+    "import": "fail: SiqV2ImportError: ('duplicate_entry', '')"
+  },
+  {
+    "file": "sib_15169.siq",
+    "import": "fail: SiqV2ImportError: ('duplicate_entry', '')"
+  },
+  {
+    "file": "sib_18126.siq",
+    "import": "ok",
+    "questions": 190,
+    "topics": {
+      "movie_guess": 6,
+      "kpop_group": 2
+    },
+    "with_answer": 190
+  },
+  {
+    "file": "sib_19313.siq",
+    "import": "ok",
+    "questions": 154,
+    "topics": {
+      "kpop_fandom": 23,
+      "kpop_idol": 26,
+      "riddles": 91,
+      "artist_guess": 7,
+      "anime_frame": 7,
+      "dorama_frame": 7,
+      "game_frame": 7,
+      "dorama_soundtrack": 7,
+      "kpop_mv": 7,
+      "movie_soundtrack": 7,
+      "meme_guess": 7,
+      "phonk_rap": 1,
+      "facts": 7,
+      "kz_culture": 1,
+      "kpop_group": 1
+    },
+    "with_answer": 154
+  },
+  {
+    "file": "sib_19865.siq",
+    "import": "ok",
+    "questions": 150,
+    "topics": {
+      "brawlstars": 32,
+      "mobile_other": 7,
+      "facts": 12,
+      "bloggers": 6,
+      "hits": 6,
+      "brands": 1,
+      "tiktok": 1,
+      "meme_guess": 15,
+      "game_trivia": 15,
+      "flags": 1,
+      "riddles": 1,
+      "game_sounds": 5,
+      "meme_sound": 5,
+      "anime_character": 5,
+      "game_characters": 5,
+      "kpop_idol": 5,
+      "movie_character": 5,
+      "song_guess": 5,
+      "kpop_song": 5,
+      "movie_quotes": 1
+    },
+    "with_answer": 150
+  },
+  {
+    "file": "sib_19897.siq",
+    "import": "ok",
+    "questions": 287,
+    "topics": {
+      "anime_op": 8,
+      "artist_guess": 28,
+      "dorama_soundtrack": 8,
+      "flags": 9,
+      "game_sounds": 7,
+      "meme_sound": 7,
+      "cartoon_guess": 15,
+      "game_characters": 14,
+      "movie_character": 21,
+      "movie_guess": 21,
+      "anime_character": 14,
+      "dorama_characters": 14,
+      "game_trivia": 30,
+      "brands": 7,
+      "song_guess": 15,
+      "kpop_song": 15,
+      "dorama_actor": 7,
+      "dorama_plot": 8,
+      "kz_celebrities": 7,
+      "facts": 7,
+      "mobile_other": 7,
+      "anime_frame": 15,
+      "dorama_frame": 15,
+      "game_frame": 15,
+      "phonk_rap": 2,
+      "kz_music": 1,
+      "kpop_mv": 1
+    },
+    "with_answer": 287
+  },
+  {
+    "file": "sib_20278.siq",
+    "import": "ok",
+    "questions": 100,
+    "topics": {
+      "game_trivia": 3,
+      "game_items": 7,
+      "dorama_actor": 2,
+      "kz_celebrities": 2,
+      "anime_character": 17,
+      "facts": 8,
+      "game_characters": 8,
+      "movie_character": 8,
+      "brawlstars": 34,
+      "mobile_other": 8,
+      "anime_abilities": 5,
+      "artist_guess": 1,
+      "kz_music": 2,
+      "brands": 1,
+      "kz_cities": 1,
+      "dorama_characters": 2
+    },
+    "with_answer": 100
+  },
+  {
+    "file": "sib_20723.siq",
+    "import": "ok",
+    "questions": 83,
+    "topics": {
+      "riddles": 33,
+      "kpop_idol": 39,
+      "brands": 5,
+      "kpop_fandom": 32,
+      "kpop_song": 25,
+      "song_guess": 25,
+      "kpop_group": 25,
+      "dorama_frame": 25,
+      "dorama_plot": 25
+    },
+    "with_answer": 83
+  },
+  {
+    "file": "sib_20743.siq",
+    "import": "ok",
+    "questions": 200,
+    "topics": {
+      "facts": 17,
+      "meme_guess": 1,
+      "anime_character": 1,
+      "dorama_plot": 1,
+      "game_trivia": 1
+    },
+    "with_answer": 200
+  },
+  {
+    "file": "sib_20756.siq",
+    "import": "ok",
+    "questions": 50,
+    "topics": {},
+    "with_answer": 50
+  },
+  {
+    "file": "sib_20851.siq",
+    "import": "ok",
+    "questions": 90,
+    "topics": {
+      "dorama_soundtrack": 6,
+      "movie_soundtrack": 6,
+      "phonk_rap": 6,
+      "song_guess": 2,
+      "kpop_song": 2,
+      "movie_guess": 5,
+      "hits": 15,
+      "game_trivia": 5,
+      "anime_character": 2,
+      "kz_cities": 5,
+      "flags": 4,
+      "facts": 1,
+      "meme_guess": 1
+    },
+    "with_answer": 90
+  },
+  {
+    "file": "sib_20892.siq",
+    "import": "ok",
+    "questions": 175,
+    "topics": {
+      "anime_character": 24,
+      "mobile_other": 9,
+      "game_trivia": 17,
+      "movie_guess": 16,
+      "anime_frame": 2,
+      "dorama_frame": 2,
+      "game_frame": 2,
+      "meme_guess": 8,
+      "facts": 1,
+      "flags": 9,
+      "movie_quotes": 8,
+      "cartoon_guess": 5,
+      "kz_cities": 1,
+      "movie_character": 9,
+      "dorama_actor": 9,
+      "kz_celebrities": 9,
+      "artist_guess": 8,
+      "song_guess": 8,
+      "kpop_song": 8
+    },
+    "with_answer": 175
+  },
+  {
+    "file": "sib_20926.siq",
+    "import": "ok",
+    "questions": 159,
+    "topics": {
+      "dorama_soundtrack": 11,
+      "game_sounds": 11,
+      "movie_soundtrack": 11,
+      "game_trivia": 21,
+      "game_items": 10,
+      "game_frame": 21,
+      "anime_frame": 10,
+      "dorama_frame": 10,
+      "anime_character": 11,
+      "meme_guess": 11,
+      "game_characters": 1,
+      "movie_character": 1,
+      "facts": 1
+    },
+    "with_answer": 159
+  },
+  {
+    "file": "sib_21277.siq",
+    "import": "ok",
+    "questions": 96,
+    "topics": {
+      "anime_character": 20,
+      "game_characters": 20,
+      "movie_character": 20,
+      "movie_quotes": 15,
+      "artist_guess": 5
+    },
+    "with_answer": 96
+  },
+  {
+    "file": "sib_21368.siq",
+    "import": "ok",
+    "questions": 116,
+    "topics": {
+      "game_characters": 10,
+      "anime_character": 11,
+      "dorama_characters": 10,
+      "movie_character": 10,
+      "hits": 16,
+      "game_trivia": 3
+    },
+    "with_answer": 116
+  },
+  {
+    "file": "sib_21433.siq",
+    "import": "ok",
+    "questions": 80,
+    "topics": {
+      "facts": 6,
+      "anime_frame": 2,
+      "dorama_frame": 2,
+      "game_frame": 2,
+      "movie_guess": 5,
+      "dorama_actor": 2,
+      "kz_celebrities": 2,
+      "dorama_plot": 2,
+      "game_trivia": 5,
+      "anime_character": 3,
+      "phonk_rap": 6,
+      "dorama_soundtrack": 5,
+      "movie_soundtrack": 5,
+      "meme_guess": 1,
+      "song_guess": 1,
+      "bloggers": 1,
+      "kpop_song": 1
+    },
+    "with_answer": 80
+  },
+  {
+    "file": "sib_23019.siq",
+    "import": "ok",
+    "questions": 250,
+    "topics": {
+      "kpop_mv": 40,
+      "cartoon_guess": 11,
+      "flags": 20,
+      "mobile_other": 10,
+      "game_trivia": 20,
+      "hits": 10,
+      "movie_guess": 10,
+      "dorama_soundtrack": 10,
+      "movie_soundtrack": 10,
+      "game_characters": 10,
+      "anime_character": 10,
+      "dorama_characters": 10,
+      "movie_character": 10,
+      "song_guess": 10,
+      "kpop_song": 10
+    },
+    "with_answer": 250
+  },
+  {
+    "file": "sib_23034.siq",
+    "import": "ok",
+    "questions": 107,
+    "topics": {
+      "anime_character": 37,
+      "game_characters": 36,
+      "movie_character": 36,
+      "riddles": 38,
+      "game_items": 19,
+      "anime_abilities": 1,
+      "brands": 1,
+      "facts": 17,
+      "game_sounds": 6,
+      "meme_sound": 6,
+      "kz_memes": 35,
+      "mobile_other": 13,
+      "mobile_icon": 2,
+      "game_trivia": 5
+    },
+    "with_answer": 107
+  },
+  {
+    "file": "sib_23273.siq",
+    "import": "ok",
+    "questions": 159,
+    "topics": {
+      "facts": 18,
+      "brawlstars": 19,
+      "mobile_other": 9,
+      "anime_abilities": 1,
+      "meme_guess": 10,
+      "game_trivia": 6,
+      "cartoon_guess": 1,
+      "bloggers": 5
+    },
+    "with_answer": 159
+  },
+  {
+    "file": "sib_23628.siq",
+    "import": "ok",
+    "questions": 127,
+    "topics": {
+      "mobile_other": 6,
+      "game_trivia": 21,
+      "song_guess": 6,
+      "artist_guess": 6,
+      "kpop_song": 6,
+      "bloggers": 7,
+      "movie_character": 8,
+      "movie_guess": 8,
+      "dorama_actor": 8,
+      "kz_celebrities": 8,
+      "brands": 14,
+      "dorama_plot": 8,
+      "anime_character": 1
+    },
+    "with_answer": 127
+  },
+  {
+    "file": "sib_23944.siq",
+    "import": "ok",
+    "questions": 234,
+    "topics": {
+      "movie_character": 18,
+      "dorama_actor": 12,
+      "kz_celebrities": 12,
+      "brands": 12,
+      "phonk_rap": 18,
+      "game_trivia": 36,
+      "bloggers": 24,
+      "dorama_soundtrack": 12,
+      "game_sounds": 12,
+      "movie_guess": 12,
+      "movie_soundtrack": 12,
+      "flags": 20,
+      "game_characters": 6,
+      "anime_character": 6,
+      "logic": 24,
+      "riddles": 13,
+      "facts": 3,
+      "kz_cities": 2,
+      "kz_music": 2,
+      "anime_frame": 1,
+      "dorama_frame": 1,
+      "game_frame": 1,
+      "artist_guess": 1
+    },
+    "with_answer": 234
+  },
+  {
+    "file": "sib_24056.siq",
+    "import": "ok",
+    "questions": 50,
+    "topics": {
+      "artist_guess": 25,
+      "facts": 9,
+      "flags": 1,
+      "kz_celebrities": 1,
+      "kz_cities": 2,
+      "song_guess": 5,
+      "kpop_song": 5,
+      "meme_guess": 6
+    },
+    "with_answer": 50
+  },
+  {
+    "file": "sib_24064.siq",
+    "import": "ok",
+    "questions": 156,
+    "topics": {
+      "anime_frame": 6,
+      "dorama_frame": 35,
+      "game_frame": 6,
+      "dorama_soundtrack": 6,
+      "movie_soundtrack": 6,
+      "anime_abilities": 6,
+      "movie_guess": 6,
+      "kpop_fandom": 1,
+      "kpop_group": 1,
+      "kpop_idol": 1,
+      "flags": 1,
+      "game_sounds": 7,
+      "meme_sound": 7,
+      "movie_character": 31,
+      "dorama_actor": 18,
+      "kz_celebrities": 18,
+      "dorama_characters": 7,
+      "dorama_plot": 29,
+      "anime_character": 13,
+      "game_characters": 13
+    },
+    "with_answer": 156
+  },
+  {
+    "file": "sib_24071.siq",
+    "import": "ok",
+    "questions": 180,
+    "topics": {
+      "mobile_icon": 180
+    },
+    "with_answer": 180
+  },
+  {
+    "file": "sib_24327.siq",
+    "import": "ok",
+    "questions": 222,
+    "topics": {
+      "song_guess": 35,
+      "game_sounds": 24,
+      "kpop_song": 25,
+      "game_frame": 10,
+      "anime_frame": 10,
+      "dorama_frame": 10,
+      "game_trivia": 57,
+      "kz_cities": 1,
+      "flags": 2,
+      "kz_music": 1,
+      "mobile_other": 1,
+      "movie_guess": 31,
+      "game_characters": 10,
+      "anime_character": 10,
+      "movie_character": 10,
+      "kz_celebrities": 1,
+      "dorama_plot": 20,
+      "cartoon_guess": 20,
+      "brands": 10
+    },
+    "with_answer": 222
+  },
+  {
+    "file": "sib_24867.siq",
+    "import": "ok",
+    "questions": 294,
+    "topics": {
+      "movie_guess": 18,
+      "artist_guess": 8,
+      "cartoon_guess": 16,
+      "anime_character": 10,
+      "game_trivia": 38,
+      "anime_frame": 1,
+      "facts": 3,
+      "meme_guess": 25,
+      "song_guess": 9,
+      "kpop_song": 9,
+      "phonk_rap": 9,
+      "dorama_soundtrack": 8,
+      "meme_sound": 8,
+      "meme_continue": 1,
+      "flags": 1,
+      "kz_cities": 9,
+      "kpop_fandom": 8,
+      "game_sounds": 8,
+      "game_items": 1
+    },
+    "with_answer": 294
+  },
+  {
+    "file": "sib_25086.siq",
+    "import": "ok",
+    "questions": 360,
+    "topics": {
+      "kpop_mv": 10,
+      "game_trivia": 47,
+      "game_sounds": 76,
+      "meme_sound": 36,
+      "meme_guess": 37,
+      "meme_continue": 20,
+      "lyrics_continue": 20,
+      "brands": 21,
+      "movie_quotes": 20,
+      "song_guess": 62,
+      "kpop_song": 62,
+      "dorama_soundtrack": 21,
+      "dorama_actor": 1,
+      "kz_celebrities": 1,
+      "dorama_plot": 10,
+      "movie_guess": 20,
+      "mobile_icon": 10,
+      "game_items": 10,
+      "logic": 11
+    },
+    "with_answer": 360
+  },
+  {
+    "file": "sib_25536.siq",
+    "import": "ok",
+    "questions": 195,
+    "topics": {
+      "game_trivia": 54,
+      "game_sounds": 35,
+      "cartoon_guess": 11,
+      "dorama_plot": 11,
+      "brands": 11,
+      "meme_guess": 10,
+      "anime_frame": 1,
+      "dorama_frame": 1,
+      "game_frame": 1,
+      "song_guess": 10,
+      "mobile_icon": 10,
+      "meme_sound": 8,
+      "bloggers": 8,
+      "movie_guess": 1
+    },
+    "with_answer": 195
+  }
+]
