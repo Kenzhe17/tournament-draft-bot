@@ -346,3 +346,115 @@ async def install_roles(guild, journal, actor_id):
     await settings_service.settings_service.set(
         guild.id, "discord.role_map", merged, actor_id=actor_id, correlation_id=VERSION)
     return result
+
+
+def channel_acl(channel):
+    return sorted((target.id, *[p.value for p in ow.pair()])
+                  for target, ow in channel.overwrites.items())
+
+
+def preserve_emoji(current, label, voice=False):
+    # Only extract a visibly existing emoji prefix. Never synthesize an
+    # emoji for these three owner-protected channels.
+    import re
+    import unicodedata
+    parts = re.split(r"[・︱|│]", current, maxsplit=1)
+    if len(parts) != 2:
+        raise InstallBlocked("Не удалось определить исходный эмодзи: " + current)
+    prefix = parts[0].strip("┌├└─╭╰・ 　⠀")
+    if not prefix or not any(unicodedata.category(c) == "So" for c in prefix):
+        raise InstallBlocked("Исходный эмодзи не подтвержден: " + current)
+    if any(c.isalnum() for c in prefix):
+        raise InstallBlocked("Неоднозначный префикс канала: " + current)
+    return prefix + (" " if voice else "⠀") + "・" + label + "."
+
+
+async def apply_layout(guild, journal):
+    """Name-only updates and explicit private staff moves, no deletions.
+
+    This phase intentionally excludes unconfirmed historical hidden IDs and
+    external voice integration controls until their live dependencies are reviewed.
+    """
+    require_guild(guild)
+    spec = manifest()
+    live = {ch.id: ch for ch in await guild.fetch_channels()}
+    protected = set(map(int, spec["protected_channel_ids"]))
+    special = {1280484483853713489: ("say", True),
+               1575106820597358704: ("r!z3", True),
+               1556605952944513075: ("управление", False)}
+    type_map = {"text": discord.ChannelType.text, "voice": discord.ChannelType.voice,
+                "news": discord.ChannelType.news, "forum": discord.ChannelType.forum,
+                "category": discord.ChannelType.category}
+    planned, skipped = [], []
+    for row in spec["categories"] + spec["channels"]:
+        cid = int(row["id"])
+        ch = live.get(cid)
+        if cid in protected:
+            skipped.append(cid)
+            continue
+        if ch is None or ch.type != type_map[row["type"]]:
+            skipped.append(cid)
+            continue
+        name = row["name"]
+        if cid in special:
+            name = preserve_emoji(ch.name, *special[cid])
+        planned.append((cid, name, channel_acl(ch), ch.category_id if hasattr(ch, "category_id") else None))
+    for cid, name, acl, parent in planned:
+        async def verify(r):
+            ch = await guild.fetch_channel(cid)
+            if (ch.name != name or channel_acl(ch) != acl
+                    or getattr(ch, "category_id", None) != parent):
+                raise InstallBlocked("Изменение прав/категории или имени: " + str(cid))
+
+        async def action():
+            ch = await guild.fetch_channel(cid)
+            if channel_acl(ch) != acl or getattr(ch, "category_id", None) != parent:
+                raise InstallBlocked("ACL изменился до операции: " + str(cid))
+            if ch.name != name:
+                await ch.edit(name=name, reason=REASON)
+            return {"id": cid}
+
+        await journal.once("layout:name:" + str(cid), action, verify)
+
+    # Staff is a new private category. The category itself never grants access
+    # to participants. Existing channel ACLs are retained explicitly on move.
+    staff_name = spec["create_categories"][0]["name"]
+    async def verify_staff(r):
+        cat = await guild.fetch_channel(r["id"])
+        if (not isinstance(cat, discord.CategoryChannel) or cat.name != staff_name
+                or cat.overwrites_for(guild.default_role).view_channel is not False):
+            raise InstallBlocked("Staff category is not private")
+
+    async def create_staff():
+        if any(ch.name == staff_name for ch in await guild.fetch_channels()):
+            raise InstallBlocked("Неподтверждённая существующая staff category.")
+        cat = await guild.create_category(staff_name, overwrites={
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True),
+        }, reason=REASON)
+        return {"id": cat.id}
+
+    staff = await journal.once("layout:staff", create_staff, verify_staff)
+    target = await guild.fetch_channel(staff["id"])
+    for row in spec["move_channels"]:
+        cid = int(row["id"])
+        ch = await guild.fetch_channel(cid)
+        if not isinstance(ch, discord.TextChannel):
+            raise InstallBlocked("Неподтвержденный staff channel: " + str(cid))
+        # Never move a public channel into staff by assumption.
+        if ch.overwrites_for(guild.default_role).view_channel is not False:
+            raise InstallBlocked("Staff channel lacks explicit everyone deny: " + str(cid))
+        acl = channel_acl(ch)
+
+        async def verify_move(r):
+            fresh = await guild.fetch_channel(cid)
+            if fresh.category_id != target.id or channel_acl(fresh) != acl:
+                raise InstallBlocked("Staff move changed ACL: " + str(cid))
+
+        async def move():
+            if ch.category_id != target.id:
+                await ch.edit(category=target, sync_permissions=False, reason=REASON)
+            return {"id": cid}
+
+        await journal.once("layout:staff_move:" + str(cid), move, verify_move)
+    return {"renamed": len(planned), "skipped_ids": skipped, "staff": staff["id"]}
