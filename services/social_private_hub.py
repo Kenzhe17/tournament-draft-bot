@@ -36,7 +36,9 @@ def private_button(label, route, *, guild_id, channel_id, surface, factories, au
     import discord
     if surface not in ROUTES or route not in ROUTES[surface]: raise ValueError('unknown route')
     if type(guild_id) is not int or guild_id<=0 or type(channel_id) is not int or channel_id<=0: raise ValueError('verified guild/channel IDs required')
-    btn=discord.ui.Button(label=label,custom_id=f'rz3:hub:v2:{surface}:{route}',style=discord.ButtonStyle.secondary)
+    # guild_id в custom_id: иначе кнопки разных гильдий с одним
+    # surface:route коллидируют при persistent dispatch после рестарта.
+    btn=discord.ui.Button(label=label,custom_id=f'rz3:hub:v2:{guild_id}:{surface}:{route}',style=discord.ButtonStyle.secondary)
     async def callback(i):
         await open_private(i,guild_id=guild_id,channel_id=channel_id,route=route,surface=surface,factories=factories,authorize=authorize,mentions=discord.AllowedMentions.none())
     btn.callback=callback

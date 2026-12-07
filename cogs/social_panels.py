@@ -33,6 +33,31 @@ logger = logging.getLogger(__name__)
 SLOT = "social"
 SURFACE = "social"
 
+# Одобренный баннер панели. Файл доставляется существующим механизмом
+# attachment:// + discord.File (как assets/social/*.png и info-баннеры);
+# выдуманных URL нет — без файла на диске art=None.
+SOCIAL_ART_FILENAME = "social.jpg"
+
+
+def _panel_art() -> tuple[str | None, discord.File | None]:
+    """(media, file) для MediaGallery: attachment:// + File или (None, None)."""
+    from services.social import common as social_common
+
+    path = social_common.banner_path(SOCIAL_ART_FILENAME)
+    if not path.exists():
+        return None, None
+    return (
+        f"attachment://{SOCIAL_ART_FILENAME}",
+        discord.File(str(path), filename=SOCIAL_ART_FILENAME),
+    )
+
+
+def _has_art_attachment(message) -> bool:
+    for att in getattr(message, "attachments", None) or []:
+        if getattr(att, "filename", "") == SOCIAL_ART_FILENAME:
+            return True
+    return False
+
 
 # ---------------------------------------------------------------- factories
 # Read-only message-kwargs factories: та же политика, что у реальных
@@ -186,10 +211,10 @@ def _panel_view(*, guild_id: int, channel_id: int) -> discord.ui.LayoutView:
         btn("отношения", "relationships"),
     )
     status_button = btn("Выбрать статус", "status")
-    # Баннер social.jpg — только после проверки прав/хостинга; до этого art=None.
+    art, _art_file = _panel_art()
     return social_panel_style.build_social_guide(
         buttons,
-        art=None,
+        art=art,
         nonce=f"social:{guild_id}",
         status_button=status_button,
     )
@@ -217,9 +242,14 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild) -> str:
             msg = await channel.fetch_message(existing.message_id)
             if msg.author.id == bot.user.id:
                 view = _panel_view(guild_id=gid, channel_id=channel_id)
+                edit_kwargs: dict[str, Any] = {}
+                _art, art_file = _panel_art()
+                if art_file is not None and not _has_art_attachment(msg):
+                    edit_kwargs["attachments"] = [art_file]
                 await msg.edit(
                     view=view,
                     allowed_mentions=discord.AllowedMentions.none(),
+                    **edit_kwargs,
                 )
                 return "updated"
         except Exception:  # noqa: BLE001
@@ -227,8 +257,14 @@ async def publish_panel(bot: commands.Bot, guild: discord.Guild) -> str:
                         existing.message_id)
 
     view = _panel_view(guild_id=gid, channel_id=channel_id)
+    _art, art_file = _panel_art()
+    send_kwargs: dict[str, Any] = {}
+    if art_file is not None:
+        send_kwargs["file"] = art_file
     msg = await channel.send(
-        view=view, allowed_mentions=discord.AllowedMentions.none()
+        view=view,
+        allowed_mentions=discord.AllowedMentions.none(),
+        **send_kwargs,
     )
     try:
         await ui_bindings_store.bind(
