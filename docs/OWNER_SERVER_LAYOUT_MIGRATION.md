@@ -1,26 +1,24 @@
-# Server layout — owner design migration gate
+# r!z3 Soft — owner-approved migration (2026-12-07)
 
-Scope: same release as PR #111. This is a declarative migration, not a startup action. No automatic production changes. The 2026-12-01 server audit is historical (65 channels/categories, 49 roles); fresh read-only inventory is mandatory before applying. All IDs below are historical anchors, not fresh assertions.
+Authoritative target: [owner_server_layout_manifest.json](owner_server_layout_manifest.json), approved role assets and names in assets/roles/catalog.json. The owner supplied updated channel/role IDs on 7 Dec; the 1 Dec export is historical, not a current production snapshot. This supersedes the earlier rename-only design. No automatic startup mutation.
 
-## Target navigation (candidate pending fresh inventory)
-Style: minimal Russian labels, `◜ категория` and `・канал`. Preserve server name/branding and invite voice. Do not create a separate Player Hub. Permanent panels remain in the configured existing channels.
+## Scope
+- About, social, arena, private, voice, separate good night, staff, journal, backstage. Preserve invitation voice, dynamic voice rooms, hidden MM, IDs and effective ACLs of retained objects.
+- Create fresh read-only card channels social_panel and bot_panel in social. Trash (1551167853741219880) remains for slash commands. Do not reuse legacy reputation (1570352606742577202) for the new social panel; delete only after history preservation, routing and panel validation.
+- Retire explicitly listed channels (BR, BR/Ultimatum data, rosters, notifications, mini-games, legacy reputation, highlights) after verifying dependencies and migrating functions/history. No blanket deletion of unlisted channels.
+- Keep AFK separate and preserve its ID. Preserve exact existing emojis on say, r!z3 and voice control. Verify TempVoice integrations. Private staff category moves must not sync overwrites or broaden effective access.
+- Apply owner-approved role names, catalog icon PNGs and exact primary/secondary HEX colors. Reuse existing role IDs when compatible; create missing roles and remove confirmed obsolete roles. Never touch managed roles, @everyone or native booster role. Catalog keys and collection badge assets stay stable. Existing numbered organizer roles and access roles remain distinct.
+- Booster role candidates require complete member audit; non-boosters cannot retain exclusive colors. If unsafe to reuse, provision replacement and migrate explicitly. Do not use admin/organizer catalog entries as substitutes for access roles. Two historical admin roles are above bot; do not rename or merge them automatically.
 
-- ◜ начало: ・начало, ・новости, ・доступ, ・приветствия, ・роли, ・уведомления, ・файлы.
-- ◜ сообщество: ・общение, ・моменты, ・боты, ・репутация; existing info/ticket/social/ratings routes reused by ID (resolve against fresh settings).
-- ◜ 4×4: ・4v4-01, ・4v4-02, ・4v4-03, ・без-руин, ・battle-royale, ・ультиматум, room-data with existing visibility.
-- ◜ голосовые: existing static voice channels and TempVoice controls. Do not rename dynamic rooms or change AFK target.
-- Existing private, journal and technical categories remain separate, their ACL unchanged.
-- Removed/retired channels: move to an archive category only after effective access review. Preserve messages, threads, forum type, channel IDs. MM stays hidden, never deleted. No bulk overwrite/sync.
+## Execution order and release gates
+1. Read-only live preflight: enumerate actual guild channels/roles, feature flags, bot permissions and hierarchy, all members for booster reuse. Compare manifest IDs/types, permissions, overwrites, parents, positions, role memberships and current runtime settings. Keep private exports out of Git. Validate external dependencies and ensure active tournaments/voice state are safe.
+2. Staging rehearsal (separate guild IDs and credentials), then reviewed cosmetic edits with names, colors and icons only. Confirm role icon feature and enhanced role styles perk independently; never claim a gradient applied if Discord does not support it. Verify API echo, actual Discord rendering and hierarchy. Preserve ACL, hoist, member assignments and existing role permissions.
+3. Create staff category with explicit private ACL. Move retained channels with sync_permissions=false only after before/after effective-access check. Create new card channels with explicit read-only member policy and bot write access; validate interactions. Save newly returned IDs; do not guess or hardcode future IDs. Update guild-scoped runtime settings through the registered settings service, including social/bots/tickets routes and discord.role_map; inspect rep_log and notification routes before changing them. Keep slash commands in trash.
+4. Publish cards using existing supported panel commands and persistent views. Verify links, interactions, permissions, onboarding, profile/shop/collection, reputation/relationships, role selections, notifications, quiz, classic 4v4, and voice. Confirm no active references to retiring IDs; preserve history/export before owner-authorized deletion. Deletion is irreversible: snapshot does not restore original channel/role IDs.
+5. Delete only confirmed retirement targets, never unknown objects. Postflight compare, journal every mutation, report unresolved IDs. No production deployment before CI and staging verification.
 
-## Role and emoji migration
-Authoritative desired names and assets: assets/roles/catalog.json (15 regular + 5 booster colors, 3 notification, 6 functional). Existing discord.role_map is the authoritative mapping; do not resolve roles by display name or assign roles based on guessed color equivalence. Preserve role IDs, position, permissions, member assignments, managed flag, access role 1566949895078940672, booster role 1207709399016013887 and organizer channel mappings. Do not rename managed roles or native booster role. New roles only after explicit mapping and audit. The separate existing tools/discord_provision.py handles missing assets: 29 role assets + 35 emoji assignments, not 64 new objects unconditionally. Existing IDs and icons must be reviewed for reuse before create. Never run booster strip or badge reset implicitly.
-
-## Release sequence
-1. Fresh read-only snapshot (all channels, roles, types, parents, positions, overwrites, role permissions, integrations and runtime settings). Keep raw private snapshot out of Git. Confirm active tournaments and voice sessions are drained before structural edits.
-2. Resolve every manifest anchor against exact ID and guild, confirm current type/name/parent and ACL fingerprint. Report unknown routes/objects, duplicate targets, and name-based dependencies. No guessing. Existing aliases may be required by external bots.
-3. Review complete diff with owner; preserve effective permissions (especially room data, archive, logs, organizers and MM). Never sync overwrites during moves. Category moves, ordering and retired-channel archive require separate reviewed plan. Existing category or role hierarchy is unchanged unless its exact before/after is approved.
-4. Staging-only rehearsal using separate IDs and credentials, verification of role selections, links, bot commands, room privacy, notifications, onboarding, voice and panels. Save rollback before each operation; stop on unexpected drift or API failure. Do not automatically delete created objects.
-5. Production release combines approved structure + asset provisioning + panel republish with bot deployment only after CI, staging and owner release gate. No migrations during bot startup. Snapshot after and compare IDs, types, ACL, memberships, message links and runtime bindings.
-
-## Current limitations
-Historical IDs do not establish current guild state. Exact names and order of unbound channels/roles, current ACL, external bot dependencies and merge of forum/highlight histories are unresolved. The candidate below is intentionally rename-only for known static objects; no live mutations, no channel creation, no reordering, no permissions/role changes. Existing channels with unclear use are KEEP until inspected. The previous separate server-redesign plan must not be assumed applied.
+## Tooling and status
+- tools/owner_layout_plan.py is offline/read-only; it exposes approved visual specs and pending creates/moves/retirements but does not execute them.
+- tools/discord_provision.py is the older create-by-name provisioner, NOT a migration tool. Do not run its apply against production as a shortcut: it can create duplicate roles instead of reusing owner IDs.
+- The existing production connector does not expose a Discord write action or shell in the running service. A local authenticated bot process or authorized deployment runner is required for live migration.
+- No live Discord mutation is claimed by this document. CI and staging must be verified on the final SHA.
