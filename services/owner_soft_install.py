@@ -68,6 +68,11 @@ class Journal:
             self.guild_id, VERSION, step, json.dumps(result))
         return result
 
+    async def completed(self, step):
+        return bool(await self.conn.fetchval(
+            "SELECT state='done' FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
+            self.guild_id, VERSION, step))
+
     async def status(self):
         return await self.conn.fetch(
             "SELECT step,state FROM owner_soft_install WHERE guild_id=$1 AND version=$2 ORDER BY step",
@@ -116,7 +121,8 @@ async def prepare_channels(guild, journal, actor_id):
         async def verify(r):
             ch = await guild.fetch_channel(r["id"])
             if (not isinstance(ch, discord.TextChannel) or ch.guild.id != guild.id
-                    or ch.category_id != category.id or ch.topic != marker):
+                    or ch.category_id != category.id or ch.topic != marker
+                    or ch.name != spec["name"]):
                 raise InstallBlocked("Неверная привязка нового канала: " + key)
             if not ch.permissions_for(guild.me).send_messages:
                 raise InstallBlocked("Бот не может публиковать: " + key)
@@ -173,6 +179,12 @@ async def upload_emojis(guild, journal):
             matching = [e for e in await guild.fetch_emojis() if e.name == name]
             if len(matching) != 1 or matching[0].id != r["id"] or matching[0].animated or matching[0].roles:
                 raise InstallBlocked("Конфликт эмодзи: " + name)
+            import io
+            from PIL import Image, ImageChops
+            expected = Image.open(spec["file"]).convert("RGBA")
+            actual = Image.open(io.BytesIO(await matching[0].read())).convert("RGBA")
+            if expected.size != actual.size or any(b.getbbox() for b in ImageChops.difference(expected, actual).split()):
+                raise InstallBlocked("Существующий эмодзи отличается от утвержденного PNG: " + name)
 
         async def action():
             matching = [e for e in await guild.fetch_emojis() if e.name == name]
@@ -458,3 +470,61 @@ async def apply_layout(guild, journal):
 
         await journal.once("layout:staff_move:" + str(cid), move, verify_move)
     return {"renamed": len(planned), "skipped_ids": skipped, "staff": staff["id"]}
+
+
+async def backup_metadata(guild, journal):
+    """Private PostgreSQL metadata backup; not a recoverable message archive."""
+    require_guild(guild)
+    async def action():
+        channels = await guild.fetch_channels()
+        roles = await guild.fetch_roles()
+        members = [m async for m in guild.fetch_members(limit=None)]
+        if guild.member_count is None or len({m.id for m in members}) != guild.member_count:
+            raise InstallBlocked("Список участников для резервной копии неполный.")
+        service = settings_service.settings_service
+        keys = set(channel_routing.ROUTE_SETTINGS.values()) | {
+            "discord.role_map", "discord.asset_emoji_map",
+            "discord.ticket_category_id", "discord.ticket_log_channel_id",
+            "discord.ticket_staff_role_ids"}
+        return {
+            "guild_id": guild.id,
+            "channels": [{"id": c.id, "name": c.name, "type": c.type.value,
+                          "parent": getattr(c, "category_id", None),
+                          "position": c.position, "overwrites": channel_acl(c)}
+                         for c in channels],
+            "roles": [{"id": r.id, "name": r.name, "position": r.position,
+                       "permissions": r.permissions.value, "color": r.color.value,
+                       "secondary_color": getattr(getattr(r, "secondary_color", None), "value", None),
+                       "icon": str(r.icon) if r.icon else None,
+                       "managed": r.managed, "hoist": r.hoist, "mentionable": r.mentionable}
+                      for r in roles],
+            "members": [{"id": m.id, "roles": [r.id for r in m.roles]} for m in members],
+            "settings": {k: await service.get(guild.id, k) for k in sorted(keys)},
+        }
+
+    async def verify(value):
+        if value.get("guild_id") != guild.id or not value.get("roles") or not value.get("channels"):
+            raise InstallBlocked("Резервная копия метаданных не подтверждена.")
+
+    snapshot = await journal.once("backup:metadata", action, verify)
+    return {k: len(snapshot[k]) for k in ("channels", "roles", "members")}
+
+
+async def verify_all_cards(bot, guild, journal):
+    """Verify known canonical bindings; not a substitute for interaction E2E."""
+    from services import d8_panels
+    results = {}
+    for slot in SLOTS:
+        route = "social" if slot == "social" else d8_panels.PANEL_BUILDERS[slot]["route"]
+        cid = channel_routing.configured_id(guild.id, route)
+        binding = await ui_bindings_store.get(guild.id, slot)
+        if not binding or not binding.active or binding.channel_id != cid:
+            raise InstallBlocked("Не подтверждена привязка: " + slot)
+        channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            raise InstallBlocked("Канал недоступен: " + slot)
+        msg = await channel.fetch_message(binding.message_id)
+        if msg.author.id != bot.user.id or not msg.components:
+            raise InstallBlocked("Сообщение не подтверждено: " + slot)
+        results[slot] = binding.message_id
+    return results
