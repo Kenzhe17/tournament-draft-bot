@@ -63,10 +63,19 @@ def plan(snapshot, manifest, catalog, role_map):
             blocked.append({"kind": "role", "key": key, "reason": "unbound role; review reuse or provision"})
             continue
         rid = str(role_map[key])
-        add("role", rid, asset["name"], roles.get(rid))
+        add("role", rid, manifest.get("role_name_overrides", {}).get(key, asset["name"]), roles.get(rid))
 
     return {
         "mode": "read_only_candidate",
+        "pending_create_categories": manifest.get("create_categories", []),
+        "pending_create_channels": manifest.get("create_channels", []),
+        "pending_moves": manifest.get("move_channels", []),
+        "pending_retire_channels": manifest.get("retire_channels", []),
+        "pending_retire_roles": manifest.get("retire_roles", []),
+        "pending_extra_role_renames": manifest.get("extra_role_renames", []),
+        "pending_hidden_renames": manifest.get("historical_hidden_renames", []),
+        "conditional_booster_reuse_keys": manifest.get("conditional_booster_reuse_keys", []),
+        "role_visual_spec": [dict(key=a["id"], name=manifest.get("role_name_overrides", {}).get(a["id"], a["name"]), colors=a.get("colors"), icon_file=a.get("file"), group=a.get("group"), candidate_role_id=role_map.get(a["id"])) for a in catalog],
         "guild_id": gid, "snapshot_generated_at": snapshot.get("generated_at_utc"),
         "fingerprint": fingerprint(snapshot), "operations": operations,
         "blocked": blocked, "manual_review": manifest["manual_review"],
@@ -83,9 +92,15 @@ def main():
     p.add_argument("--role-map", type=Path, help="Explicit, owner-confirmed mapping; omit to report unknown roles")
     args = p.parse_args()
     read = lambda path: json.loads(path.read_text(encoding="utf-8"))
-    report = plan(read(args.snapshot), read(args.manifest),
-                  read(ROOT / "assets/roles/catalog.json"),
-                  read(args.role_map) if args.role_map else {})
+    manifest = read(args.manifest)
+    # Owner-supplied mapping is a candidate only; explicitly gated booster
+    # reuse is never included in the default rename candidate set.
+    mapping = read(args.role_map) if args.role_map else {
+        k: v for k, v in manifest.get("role_bindings", {}).items()
+        if k not in manifest.get("conditional_booster_reuse_keys", [])
+    }
+    report = plan(read(args.snapshot), manifest,
+                  read(ROOT / "assets/roles/catalog.json"), mapping)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0
 
