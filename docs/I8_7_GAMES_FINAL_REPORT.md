@@ -150,10 +150,12 @@ max payload ≤14KB.
 
 ## 6. Верификация
 
-- `python -m pytest tests/` — см. итог ниже (единственный флейк:
-  `test_snapshot_concurrent_with_financial_writes` — SerializationError
-  под параллельной PG-нагрузкой полного прогона; в изоляции проходит,
-  `economy_ledger` не изменялся — к I8.7 не относится).
+- `python -m pytest tests/` на финальном SHA `97739adc`:
+  **4023 passed, 8 skipped, 0 failed** (16m44s, real-PG pgserver).
+  Промежуточный прогон ловил флейк
+  `test_snapshot_concurrent_with_financial_writes` (SerializationError
+  под параллельной PG-нагрузкой; в изоляции и в финальном прогоне
+  проходит; `economy_ledger` не изменялся — к I8.7 не относится).
 - Real-PG (`pgserver`): сессии/settlement/идемпотентность покрыты
   существующими `test_*_pg.py` (blackjack_store, game_sessions,
   coin_flip через общий session-контракт).
