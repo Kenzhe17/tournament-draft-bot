@@ -22,6 +22,54 @@ from storage.json_atomic import atomic_write_json
 CASES_FILE = DATA_DIR / "cases.json"
 CASE_HISTORY_FILE = DATA_DIR / "case_history.json"
 
+# I9.7 — вероятности падения четырёх стандартных кейсов.
+# Предметные пулы — коллекционные значки badge_* (и теги той же
+# редкости, как и раньше). Шансы перебалансированы: +5% к предмету
+# и chase-дроп следующей редкости в младших кейсах, «ничего»
+# 50% → 45%. Используется и сидингом, и миграцией
+# tools/badge_catalog_reset.py.
+DEFAULT_CASE_DROP_RATES = {
+    "basic": {
+        "item_basic": 0.12,
+        "item_premium": 0.03,
+        "coins_100": 0.12,
+        "coins_200": 0.10,
+        "coins_300": 0.08,
+        "coins_400": 0.06,
+        "coins_500": 0.04,
+        "nothing": 0.45,
+    },
+    "premium": {
+        "item_premium": 0.13,
+        "item_elite": 0.02,
+        "coins_250": 0.12,
+        "coins_500": 0.10,
+        "coins_750": 0.08,
+        "coins_1000": 0.06,
+        "coins_1250": 0.04,
+        "nothing": 0.45,
+    },
+    "elite": {
+        "item_elite": 0.13,
+        "item_special": 0.02,
+        "coins_500": 0.12,
+        "coins_1000": 0.10,
+        "coins_1500": 0.08,
+        "coins_2000": 0.06,
+        "coins_2500": 0.04,
+        "nothing": 0.45,
+    },
+    "special": {
+        "item_special": 0.15,
+        "coins_1000": 0.12,
+        "coins_2000": 0.10,
+        "coins_3000": 0.08,
+        "coins_4000": 0.06,
+        "coins_5000": 0.04,
+        "nothing": 0.45,
+    },
+}
+
 
 class CaseStore:
     """Хранилище кейсов."""
@@ -108,22 +156,20 @@ class CaseStore:
         atomic_write_json(CASES_FILE, data)
 
     def _initialize_default_cases(self) -> None:
-        """Инициализировать кейсы по умолчанию."""
+        """Инициализировать кейсы по умолчанию.
+
+        I9.7: предметные пулы — коллекционные значки badge_* (и теги
+        той же редкости, как и раньше). Шансы перебалансированы:
+        +5% к предмету и chase-дроп следующей редкости в младших
+        кейсах, «ничего» 50% → 45%.
+        """
         self._cases = {
             "basic": Case(
                 id="basic",
                 name="Basic",
                 description="Базовые предметы",
                 price=200,
-                drop_rates={
-                    "item_basic": 0.10,
-                    "coins_100": 0.12,
-                    "coins_200": 0.10,
-                    "coins_300": 0.08,
-                    "coins_400": 0.06,
-                    "coins_500": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["basic"]),
                 is_active=True
             ),
             "premium": Case(
@@ -131,15 +177,7 @@ class CaseStore:
                 name="Premium",
                 description="Редкие предметы",
                 price=500,
-                drop_rates={
-                    "item_premium": 0.10,
-                    "coins_250": 0.12,
-                    "coins_500": 0.10,
-                    "coins_750": 0.08,
-                    "coins_1000": 0.06,
-                    "coins_1250": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["premium"]),
                 is_active=True
             ),
             "elite": Case(
@@ -147,15 +185,7 @@ class CaseStore:
                 name="Elite",
                 description="Легендарные предметы",
                 price=1000,
-                drop_rates={
-                    "item_elite": 0.10,
-                    "coins_500": 0.12,
-                    "coins_1000": 0.10,
-                    "coins_1500": 0.08,
-                    "coins_2000": 0.06,
-                    "coins_2500": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["elite"]),
                 is_active=True
             ),
             "special": Case(
@@ -163,15 +193,7 @@ class CaseStore:
                 name="Special",
                 description="Эксклюзивные предметы",
                 price=2000,
-                drop_rates={
-                    "item_special": 0.10,
-                    "coins_1000": 0.12,
-                    "coins_2000": 0.10,
-                    "coins_3000": 0.08,
-                    "coins_4000": 0.06,
-                    "coins_5000": 0.04,
-                    "nothing": 0.50,
-                },
+                drop_rates=dict(DEFAULT_CASE_DROP_RATES["special"]),
                 is_active=True
             ),
         }

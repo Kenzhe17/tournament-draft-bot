@@ -8,6 +8,9 @@
 - 20 цветовых оформлений (точные HEX-градиенты + иконки);
 - 9 дополнительных значков ролей;
 - 15 core-эмодзи;
+- I9.7: каталог 20 коллекционных значков (те же PNG ролей I8.8),
+  коллекция, 4 кейса с реальными шансами, примеры значков
+  рядом с никнеймом в карточках/рейтингах;
 - 4 мини-игры G2.3/G3 (реальные рендеры + GIF монеты + правила);
 - Whoami / Quiz Time / магазин / коллекция / кошелёк / рейтинги
   (real render или честный fail-closed/fallback, DEMO помечен).
@@ -531,6 +534,132 @@ def _emoji_showcase() -> str:
     return "".join(parts)
 
 
+def _badge_catalog_section() -> str:
+    """I9.7 — коллекционный каталог значков: 20 PNG I8.8 как
+    custom emoji badge_<key>, редкости/цены, коллекция, кейсы,
+    примеры отображения рядом с никнеймом."""
+    from services import role_catalog
+    from services.badge_catalog import badge_shop_items
+    from storage.case_store import DEFAULT_CASE_DROP_RATES
+    from config import BADGE_EMOJI_FALLBACKS
+
+    items = badge_shop_items()
+    parts = ['<h2>I9.7 · Коллекционные значки (20)</h2>']
+    parts.append(
+        '<div class="legend" style="margin-bottom:12px">'
+        'Те же 20 PNG, что у цветовых ролей I8.8 '
+        '(<code>assets/roles/&lt;key&gt;.png</code>), зарегистрированные '
+        'как отдельные custom emoji <code>badge_&lt;key&gt;</code> '
+        '(env <code>EMOJI_BADGE_*</code>). Значки и цветовые Discord-роли '
+        'полностью независимы. Без custom ID — Unicode fallback.</div>')
+
+    # --- каталог ---
+    rarity_label = {"basic": "Basic", "premium": "Premium",
+                    "elite": "Elite", "special": "Special"}
+    for group_label, group in (("Основные (15)", "regular"),
+                               ("Бустерские (5)", "booster")):
+        parts.append(f'<h3>{group_label}</h3><div class="grid">')
+        for it in items:
+            key = it.id[len("badge_"):]
+            asset = role_catalog.get(key)
+            if asset is None or asset.group != group:
+                continue
+            img = data_uri(f"assets/{asset.file}")
+            fb = BADGE_EMOJI_FALLBACKS.get(it.id, "")
+            parts.append(
+                f'<div class="cell">'
+                f'<img src="{img}" alt="{html.escape(key)}" '
+                f'style="width:56px;height:56px;object-fit:contain">'
+                f'<b>{html.escape(it.name)}</b><br>'
+                f'<span class="foot">{rarity_label[it.rarity.value]} · '
+                f'{it.price} монет · :{it.id}: · fallback {fb}</span></div>')
+        parts.append('</div>')
+
+    # --- коллекция (demo) ---
+    parts.append('<h3>Коллекция — значки рядом с никнеймом (demo)</h3>')
+    parts.append(
+        '<div class="msg"><div class="container">')
+    demo_badges = [it for it in items
+                   if it.id in ("badge_sun", "badge_sakura",
+                                "badge_shadow", "badge_kitsune")]
+    nicks = [("Участник", ["badge_sun", "badge_sakura"]),
+             ("Игрок", ["badge_jade", "badge_iris", "badge_ruby"]),
+             ("Ветеран", ["badge_shadow", "badge_kitsune"])]
+    for nick, bids in nicks:
+        icons = "".join(
+            f'<img class="nickicon" src="{data_uri("assets/" + role_catalog.get(b[6:]).file)}" alt="">'
+            for b in bids if role_catalog.get(b[6:]))
+        parts.append(
+            f'<div class="nickrow"><div class="ava"></div>'
+            f'<span><b>{nick}</b></span>{icons}</div>')
+    parts.append(
+        '<div class="foot" style="margin-top:6px">Экипированные значки '
+        'отображаются рядом с никнеймом через format_player_name — '
+        'турнирные карточки, составы, рейтинги и прочие существующие '
+        'места. Новых мест отображения I9.7 не добавляет.</div>')
+    parts.append('</div></div>')
+
+    # --- 4 кейса ---
+    case_meta = {"basic": ("Basic", 200), "premium": ("Premium", 500),
+                 "elite": ("Elite", 1000), "special": ("Special", 2000)}
+    parts.append('<h3>Четыре кейса — новые шансы (I9.7)</h3>')
+    parts.append('<table class="rules"><tr><th>Кейс</th><th>Цена</th>'
+                 '<th>Предмет</th><th>Монеты</th><th>Ничего</th></tr>')
+    for cid in ("basic", "premium", "elite", "special"):
+        rates = DEFAULT_CASE_DROP_RATES[cid]
+        total = sum(rates.values())
+        item_p = sum(v for k, v in rates.items() if k.startswith("item_"))
+        coin_p = sum(v for k, v in rates.items() if k.startswith("coins_"))
+        name, price = case_meta[cid]
+        parts.append(
+            f'<tr><td><b>{name}</b></td><td>{price} монет</td>'
+            f'<td>{item_p/total*100:.0f}%</td>'
+            f'<td>{coin_p/total*100:.0f}%</td>'
+            f'<td>{rates["nothing"]/total*100:.0f}%</td></tr>')
+    parts.append('</table>')
+    parts.append(
+        '<div class="foot" style="margin:6px 0">Пулы предметов — '
+        'значки соответствующей редкости (и теги, как и раньше); '
+        'boosters падают только из Special-кейса. Шансы перебалансированы: '
+        '+5 п.п. к предмету в младших кейсах, «ничего» 50% → 45%. '
+        'Вероятности — фактические из drop_rates.</div>')
+
+    # --- примеры в карточках/рейтингах ---
+    parts.append('<h3>Примеры: турнирная карточка и рейтинг (demo)</h3>')
+    card = items_by_id = {it.id: it for it in items}
+
+    def _icon(bid: str) -> str:
+        asset = role_catalog.get(bid[len("badge_"):])
+        return (f'<img class="nickicon" src="{data_uri("assets/" + asset.file)}" alt="">'
+                if asset else "")
+
+    parts.append(
+        '<div class="grid" style="grid-template-columns:repeat('
+        'auto-fill,minmax(300px,1fr))">')
+    parts.append(
+        '<div class="cell" style="text-align:left">'
+        '<b>ТУРНИРНАЯ КАРТОЧКА</b><br><br>'
+        f'{_icon("badge_moonlight")} <b>Участник</b> '
+        '<span class="foot">· ранг «Хищник» · 1 240 монет</span><br>'
+        f'{_icon("badge_dawn")} <b>Игрок</b> '
+        '<span class="foot">· ранг «Ветеран» · 980 монет</span><br>'
+        f'{_icon("badge_cosmos")} <b>Новичок</b> '
+        '<span class="foot">· без ранга</span>'
+        '<div class="foot" style="margin-top:6px">format_player_name / '
+        'display_name_for — существующий механизм ника+значок.</div></div>')
+    parts.append(
+        '<div class="cell" style="text-align:left">'
+        '<b>РЕЙТИНГ REP</b><br><br>'
+        f'1. {_icon("badge_kitsune")} <b>Участник</b> — <b>80 REP</b><br>'
+        f'2. {_icon("badge_ether")} <b>Игрок</b> — <b>45 REP</b><br>'
+        f'3. {_icon("badge_maple")} <b>Новичок</b> — <b>20 REP</b>'
+        '<div class="foot" style="margin-top:6px">Рейтинги используют '
+        'тот же display_name_for — значок отображается без изменения '
+        'дизайна таблицы.</div></div>')
+    parts.append('</div>')
+    return "".join(parts)
+
+
 def _games_section() -> str:
     from services import game_rules
     parts = ['<h2>Мини-игры · G2.3/G3</h2>']
@@ -672,7 +801,7 @@ async def main() -> None:
     parts = [
         "<!doctype html><html lang=ru><head><meta charset=utf-8>",
         "<meta name=viewport content='width=device-width,initial-scale=1'>",
-        "<title>r!z3 — финальный preview (I9.6)</title>",
+        "<title>r!z3 — финальный preview (I9.6/I9.7)</title>",
         f"<style>{CSS}</style></head><body>",
         '<div class="toolbar">',
         '<button class="tbtn on" id="th-dark" onclick="setTheme(\'dark\')">'
@@ -686,7 +815,8 @@ async def main() -> None:
         "</div>",
         '<div class="stage" id="stage">',
         "<h1>r!z3 · Финальный preview сервера</h1>",
-        '<div class="sub">Единый релиз-кандидат I9.6 · SHA ветки '
+        '<div class="sub">Единый релиз-кандидат I9.6 + коллекционный '
+        'каталог значков I9.7 · SHA ветки '
         'integration/presence-social-i8 · теги REAL/DEMO/FAIL-CLOSED/'
         'БЛОКЕР размечают происхождение каждого блока.</div>',
         '<div class="legend"><b>Легенда:</b> '
@@ -728,6 +858,7 @@ async def main() -> None:
     parts.append(_badges_showcase())
     parts.append("<h2>Core-эмодзи (15)</h2>")
     parts.append(_emoji_showcase())
+    parts.append(_badge_catalog_section())
     parts.append(_games_section())
     parts.append(_misc_demo())
     parts.append("</div>")

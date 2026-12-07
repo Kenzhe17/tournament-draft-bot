@@ -1,4 +1,4 @@
-"""I9.6 — Discord Asset Provisioning: dry-run инструмент для 44 ресурсов.
+"""I9.6/I9.7 — Discord Asset Provisioning: dry-run для 64 назначений.
 
 Покрывает утверждённый состав:
 - 20 цветовых ролей (15 regular + 5 booster) — точные HEX-пары
@@ -6,7 +6,9 @@
   (градиент), display_icon ← assets/roles/<id>.png;
 - 9 дополнительных ролей (3 notification + 6 functional) — без
   градиента, с иконкой;
-- 15 кастомных эмодзи — assets/emoji/<key>.png.
+- 15 core-эмодзи — assets/emoji/<key>.png;
+- 20 коллекционных эмодзи I9.7 — те же assets/roles/<key>.png
+  под именами badge_<key> (значки рядом с никнеймом).
 
 Режимы:
 - ``--snapshot snap.json`` — полностью offline dry-run по выгрузке
@@ -91,14 +93,23 @@ def desired_roles() -> list[dict[str, Any]]:
 
 
 def desired_emojis() -> list[dict[str, Any]]:
-    """15 core-эмодзи: имя = ключ ASSET_EMOJIS, файл assets/emoji/*.png."""
-    from config import ASSET_EMOJIS
+    """35 эмодзи: 15 core (assets/emoji/*.png) + 20 коллекционных
+    значков I9.7 (assets/roles/<key>.png как badge_<key>)."""
+    from config import ASSET_EMOJIS, COLLECTION_BADGE_KEYS
     out = []
     for key in ASSET_EMOJIS:
         path = EMOJI_DIR / f"{key}.png"
         out.append({
             "key": key,
             "name": key,
+            "file": str(path),
+            "exists": path.exists(),
+        })
+    for key in COLLECTION_BADGE_KEYS:
+        path = ROLE_ICON_DIR / f"{key}.png"
+        out.append({
+            "key": f"badge_{key}",
+            "name": f"badge_{key}",
             "file": str(path),
             "exists": path.exists(),
         })

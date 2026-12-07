@@ -1424,7 +1424,13 @@ def _case_result_view(guild_id, user_id, case, result: dict) -> DesignView:
         if rtype == "coins":
             text = f"Выигрыш: **{result.get('value')}** монет"
         elif rtype == "item":
-            text = f"Выигрыш: предмет **{result.get('value')}**"
+            emoji = ""
+            item_id = result.get("item_id")
+            if item_id:
+                it = shop_store.get_item(item_id)
+                if it is not None and it.cosmetic_type.value == "icon":
+                    emoji = _icon_emoji(it.value)
+            text = f"Выигрыш: {emoji} предмет **{result.get('value')}**"
         else:
             text = "Ничего — повезёт в следующий раз."
         view = DesignView(title="КЕЙС ОТКРЫТ", accent=colors.SUCCESS)

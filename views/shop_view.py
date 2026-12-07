@@ -415,23 +415,6 @@ class RaritySelect(discord.ui.Select):
         # Цвет по редкости
         embed_color = discord.Color.from_rgb(69, 69, 69)
 
-        # Icon emoji map (value -> emoji name)
-        icon_map = {
-            "icon_letter": "icon_letter",
-            "icon_paw": "icon_paw",
-            "icon_bluestacks": "icon_bluestacks",
-            "icon_teacup": "icon_teacup",
-            "icon_ribbon": "icon_ribbon",
-            "icon_18plus": "icon_18plus",
-            "icon_heart": "icon_heart",
-            "icon_v_badge": "icon_v_badge",
-            "icon_cards": "icon_cards",
-            "icon_cat_ears": "icon_cat_ears",
-            "icon_wing": "icon_wing",
-            "icon_fuck_you": "icon_fuck_you",
-            "icon_zzz": "icon_zzz",
-        }
-
         # Маппинг rare эмодзи по редкости
         rare_map = {
             CosmeticRarity.BASIC: "rare_basic",
@@ -979,24 +962,15 @@ class BuyCaseButton(discord.ui.Button):
                     pet_bonus_text += f"\n\n🐾 **Мимик-собиратель:** Сработал «Секретный тайник»! Питомец нашел еще **+{extra}** монет."
 
             elif result["type"] == "item":
-                # Получить icon emoji для предмета
-                icon_map = {
-                    "icon_letter": "icon_letter",
-                    "icon_paw": "icon_paw",
-                    "icon_bluestacks": "icon_bluestacks",
-                    "icon_teacup": "icon_teacup",
-                    "icon_ribbon": "icon_ribbon",
-                    "icon_18plus": "icon_18plus",
-                    "icon_heart": "icon_heart",
-                    "icon_v_badge": "icon_v_badge",
-                    "icon_cards": "icon_cards",
-                    "icon_cat_ears": "icon_cat_ears",
-                    "icon_wing": "icon_wing",
-                    "icon_fuck_you": "icon_fuck_you",
-                    "icon_zzz": "icon_zzz",
-                }
-                icon_emoji = icon_map.get(result['value'], "")
-                result_text = f"{replace_emojis(icon_emoji)} **{result['value']}**"
+                # Эмодзи предмета — через item_id → ShopItem.value
+                # (badge_<key> для коллекционных значков I9.7).
+                icon_emoji = ""
+                item_id = result.get("item_id")
+                if item_id:
+                    it = shop_store.get_item(item_id)
+                    if it is not None and it.cosmetic_type.value == "icon":
+                        icon_emoji = get_emoji(it.value)
+                result_text = f"{icon_emoji} **{result['value']}**"
                 chance_text = "20%"
                 bottom_text = "Предмет успешно добавлен в ваш инвентарь!"
             else:

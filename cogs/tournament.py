@@ -2592,23 +2592,6 @@ class TournamentCog(commands.Cog):
         result = res["result"]
 
         if result['success']:
-            # Icon map для значков
-            icon_map = {
-                "icon_letter": "icon_letter",
-                "icon_paw": "icon_paw",
-                "icon_bluestacks": "icon_bluestacks",
-                "icon_teacup": "icon_teacup",
-                "icon_ribbon": "icon_ribbon",
-                "icon_18plus": "icon_18plus",
-                "icon_heart": "icon_heart",
-                "icon_v_badge": "icon_v_badge",
-                "icon_cards": "icon_cards",
-                "icon_cat_ears": "icon_cat_ears",
-                "icon_wing": "icon_wing",
-                "icon_fuck_you": "icon_fuck_you",
-                "icon_zzz": "icon_zzz",
-            }
-
             # Rare emoji map
             rare_map = {
                 "basic": "rare_basic",
@@ -2621,7 +2604,7 @@ class TournamentCog(commands.Cog):
 
             # Определить отображение предмета
             if item.cosmetic_type.value == "icon":
-                icon_emoji = icon_map.get(item.value, "")
+                icon_emoji = get_emoji(item.value) if item.value else ""
                 item_display = f"{replace_emojis(icon_emoji)} **{item.name}**"
             else:  # tag
                 item_display = f"**{item.value}**"

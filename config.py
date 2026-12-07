@@ -736,6 +736,61 @@ ASSET_EMOJI_USAGE = {
     "voice": "войс-активность, рейтинги",
 }
 
+# ------------------------------------------------------------------
+# I9.7 — коллекционные значки (20 шт.). Те же PNG, что у цветовых
+# ролей I8.8 (assets/roles/<key>.png), зарегистрированные как
+# отдельные custom emoji badge_<key>. Env EMOJI_BADGE_<KEY> =
+# Discord emoji ID (заполняет владелец после загрузки). Без ID —
+# Unicode fallback из BADGE_EMOJI_FALLBACKS. Имена/графика —
+# services/badge_catalog.py + assets/roles/catalog.json.
+COLLECTION_BADGE_KEYS = (
+    # regular (15)
+    "iskra", "yantar", "sun", "lime", "jade", "mint", "sky",
+    "sapphire", "iris", "wisteria", "sakura", "ruby", "maple",
+    "pearl", "shadow",
+    # booster (5)
+    "moonlight", "dawn", "cosmos", "kitsune", "ether",
+)
+
+BADGE_EMOJIS = {
+    f"badge_{key}": os.getenv(f"EMOJI_BADGE_{key.upper()}", "")
+    for key in COLLECTION_BADGE_KEYS
+}
+
+BADGE_EMOJI_FALLBACKS = {
+    "badge_iskra": "❤️",      # Разбитое сердце
+    "badge_yantar": "🐯",      # Тигр
+    "badge_sun": "⚡",         # Молния
+    "badge_lime": "🍁",        # Кленовый лист
+    "badge_jade": "🍀",        # Клевер
+    "badge_mint": "🔮",        # Астрал
+    "badge_sky": "🕊️",        # Оригами
+    "badge_sapphire": "🌀",    # Сюрикен
+    "badge_iris": "🪷",        # Лотос
+    "badge_wisteria": "🪼",    # Медуза
+    "badge_sakura": "💋",      # Поцелуй
+    "badge_ruby": "☄️",        # Комета
+    "badge_maple": "🐾",       # Лапа
+    "badge_pearl": "💀",       # Череп
+    "badge_shadow": "👻",      # Фантом
+    "badge_moonlight": "🌙",   # Лунный свет
+    "badge_dawn": "🌅",        # Рассвет
+    "badge_cosmos": "🐦‍⬛",   # Ворон
+    "badge_kitsune": "🦊",     # Кицунэ
+    "badge_ether": "🌫️",       # Эфир
+}
+
+
+def get_badge_emoji(name: str) -> str:
+    """I9.7 значок: custom <:badge_x:id> при настроенном env ID,
+    иначе Unicode fallback, иначе ''."""
+    if name not in BADGE_EMOJIS:
+        return ""
+    custom_id = BADGE_EMOJIS[name]
+    if custom_id:
+        return _emoji_tag(name, custom_id)
+    return BADGE_EMOJI_FALLBACKS.get(name, "")
+
 
 def get_asset_emoji(name: str) -> str:
     """I8.8 core-эмодзи: custom <:name:id> при настроенном env ID,
@@ -798,6 +853,13 @@ def get_emoji(emoji_name: str) -> str:
             return _emoji_tag(emoji_name, custom_id)
         result = STANDARD_EMOJIS.get(emoji_name, emoji_name)
         return result
+
+    # Check collection badge emojis (I9.7)
+    if emoji_name in BADGE_EMOJIS:
+        custom_id = BADGE_EMOJIS[emoji_name]
+        if custom_id:
+            return _emoji_tag(emoji_name, custom_id)
+        return BADGE_EMOJI_FALLBACKS.get(emoji_name, "")
 
     # Check icon emojis
     if emoji_name in ICON_EMOJIS:
