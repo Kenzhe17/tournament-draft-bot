@@ -7,10 +7,12 @@ on:
       - integration/quiz-time-v2
       - feat/quiz-library-review-center
       - integration/presence-social-i8
+      - integration/soft-owner-production-sync
   push:
     branches:
       - integration/quiz-time-v2
       - integration/presence-social-i8
+      - integration/soft-owner-production-sync
   workflow_dispatch:
 
 permissions:

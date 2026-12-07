@@ -60,9 +60,9 @@ def test_audit_existing_no_duplicates(tmp_path, monkeypatch):
 
 def test_audit_duplicate_names_conflict(tmp_path, monkeypatch):
     monkeypatch.setattr(dp, "JOURNAL_PATH", tmp_path / "j.jsonl")
-    dup = [{"id": 1, "name": "Разбитое сердце", "position": 5,
+    dup = [{"id": 1, "name": "crimson　𓂃", "position": 5,
             "color": 0, "has_icon": False, "managed_by_bot": False},
-           {"id": 2, "name": "Разбитое сердце", "position": 5,
+           {"id": 2, "name": "crimson　𓂃", "position": 5,
             "color": 0, "has_icon": False, "managed_by_bot": False}]
     rep = dp.audit_snapshot(_snap(roles=dup))
     iskra = next(e for e in rep["role_entries"] if e["key"] == "iskra")
@@ -100,3 +100,14 @@ def test_journal_written(tmp_path, monkeypatch):
     assert jp.exists()
     line = json.loads(jp.read_text(encoding="utf-8").splitlines()[0])
     assert line["event"] == "audit_snapshot"
+
+
+def test_additional_role_menu_icons_are_not_collectible_badges():
+    from pathlib import Path
+    extra = dp.desired_role_menu_emojis()
+    assert {e["name"] for e in extra} == {
+        "role_menu_events", "role_menu_news", "role_menu_free_fire",
+        "role_menu_boy", "role_menu_girl",
+    }
+    assert all(e["exists"] and Path(e["file"]).is_file() for e in extra)
+    assert not ({e["name"] for e in extra} & {e["name"] for e in dp.desired_emojis()})

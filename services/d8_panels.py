@@ -182,7 +182,36 @@ async def build_info_view(guild: discord.Guild, channel_id: int):
     )
 
 
-def _role_options(guild_id: int, group: str, limit: int = 25):
+async def role_menu_emojis(guild) -> dict[str, discord.PartialEmoji]:
+    """Use only configured, existing guild emojis; no arbitrary name adoption."""
+    from config import BADGE_EMOJIS
+    from services.settings_service import settings_service
+    mapping = dict(BADGE_EMOJIS)
+    persisted = settings_service.peek(guild.id, "discord.asset_emoji_map")
+    if isinstance(persisted, dict):
+        mapping.update(persisted)
+    wanted = {}
+    for key, raw in mapping.items():
+        if (key.startswith("badge_") or key in {
+                "role_menu_events", "role_menu_news", "role_menu_free_fire",
+                "role_menu_boy", "role_menu_girl"}) and str(raw).isdecimal() and int(raw) > 0:
+            wanted[key] = int(raw)
+    if not wanted:
+        return {}
+    fetch = getattr(guild, "fetch_emojis", None)
+    if fetch is None:
+        return {}
+    live = {e.id: e for e in await fetch()}
+    result = {}
+    for name, eid in wanted.items():
+        e = live.get(eid)
+        if (e is not None and e.name == name and not e.animated
+                and e.available and not e.roles):
+            result[name] = discord.PartialEmoji(name=name, id=eid, animated=False)
+    return result
+
+
+def _role_options(guild_id: int, group: str, limit: int = 25, *, emojis=None):
     """SelectOption для self-assign ролей группы, у которых задан
     Discord role ID в discord.role_map. Без ID — fail-closed."""
     from services import role_catalog
@@ -194,8 +223,10 @@ def _role_options(guild_id: int, group: str, limit: int = 25):
         rid = rmap.get(asset.id)
         if rid is None:
             continue
+        prefix = "badge_" if asset.group in role_catalog.COLOR_GROUPS else "role_menu_"
         opts.append(discord.SelectOption(
-            label=asset.name[:100], value=asset.id[:100]))
+            label=asset.name[:100], value=asset.id[:100],
+            emoji=(emojis or {}).get(prefix + asset.id)))
         if len(opts) >= limit:
             break
     return opts
@@ -224,8 +255,9 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
 
     from services import role_catalog
     configured = role_catalog.configured_keys(gid)
+    emojis = await role_menu_emojis(guild)
 
-    color_opts = _role_options(gid, role_catalog.GROUP_REGULAR)
+    color_opts = _role_options(gid, role_catalog.GROUP_REGULAR, emojis=emojis)
     if color_opts:
         color_select = discord.ui.Select(
             placeholder="цвет", custom_id=f"rz3:roles:{gid}:color",
@@ -234,7 +266,7 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
         color_select = _placeholder_select(
             "цвет", f"rz3:roles:{gid}:color")
 
-    notif_opts = _role_options(gid, role_catalog.GROUP_NOTIFICATION)
+    notif_opts = _role_options(gid, role_catalog.GROUP_NOTIFICATION, emojis=emojis)
     if notif_opts:
         notif_select = discord.ui.Select(
             placeholder="уведомления",
@@ -246,7 +278,7 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
             "уведомления", f"rz3:roles:{gid}:notif")
 
     # пол — взаимоисключающая пара boy/girl (functional, self-assign)
-    gender_opts = _role_options(gid, role_catalog.GROUP_FUNCTIONAL)
+    gender_opts = _role_options(gid, role_catalog.GROUP_FUNCTIONAL, emojis=emojis)
     gender_opts = [o for o in gender_opts
                    if o.value in role_catalog.GENDER_KEYS]
     gender_select = None
@@ -260,7 +292,7 @@ async def build_roles_view(guild: discord.Guild, channel_id: int):
     booster_select = None
     from config import BOOSTER_ROLE_ID
     booster = guild.get_role(BOOSTER_ROLE_ID)
-    boost_opts = _role_options(gid, role_catalog.GROUP_BOOSTER)
+    boost_opts = _role_options(gid, role_catalog.GROUP_BOOSTER, emojis=emojis)
     if booster is not None and boost_opts:
         booster_select = discord.ui.Select(
             placeholder="цвет бустера",
@@ -432,7 +464,7 @@ async def publish_panel(
                 missing = [
                     p for p in art_paths if not _has_art(msg, p.name)]
                 if missing:
-                    edit_kwargs["attachments"] = [
+                    edit_kwargs["attachments"] = list(msg.attachments) + [
                         discord.File(str(p), filename=p.name)
                         for p in missing
                     ]
@@ -442,8 +474,9 @@ async def publish_panel(
                     **edit_kwargs,
                 )
                 return "updated"
-        except Exception:  # noqa: BLE001
-            logger.info("panel %s message %s unavailable; republishing",
+            return "foreign_message"
+        except discord.NotFound:
+            logger.info("panel %s message %s deleted; republishing",
                         slot, existing.message_id)
 
     send_kwargs: dict[str, Any] = {}

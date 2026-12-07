@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from types import SimpleNamespace
 
+import discord
 import pytest
 import pytest_asyncio
 
@@ -225,7 +226,7 @@ async def test_publish_conflict_cleans_orphan(pg, monkeypatch):
         return SimpleNamespace(send=fake_send, fetch_message=_raise)
 
     async def _raise(mid):
-        raise Exception("message gone")
+        raise discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "message gone")
 
     monkeypatch.setattr(
         social_panels.channel_routing, "configured_id",

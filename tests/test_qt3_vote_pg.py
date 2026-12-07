@@ -16,6 +16,7 @@ import asyncio
 import json
 import time
 import uuid
+from itertools import count
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -48,6 +49,7 @@ from storage.quiz_time_v2_vote_store import (
 
 FPV = "qt2-fp/2"
 GUILD = 778001
+_TEST_GUILD_IDS = count(GUILD + 1)
 
 
 def qir(key: str, text: str = "Вопрос?", answer: str = "Ответ"):
@@ -173,7 +175,7 @@ async def env(pg_uri):
     await sel.ensure_schema()
     await votes.ensure_schema()
     sid = str(uuid.uuid4())
-    gid = GUILD + int(uuid.uuid4().int % 1000)
+    gid = next(_TEST_GUILD_IDS)  # unique per module database; no history/reservation collisions
     await legacy.create_session(
         session_id=sid, guild_id=gid, channel_id=1, owner_id=1,
         config={}, pack_ids=[], topic_filter=[], question_count=30,

@@ -1,0 +1,665 @@
+"""Explicit owner-only Soft install phases. No startup writes or destructive cleanup.
+
+The journal records intent before a Discord create/send. An uncertain result
+is never retried automatically; the operator must reconcile it against Discord.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import discord
+
+from services import channel_routing, role_catalog, settings_service
+from storage import ui_bindings_store
+
+ROOT = Path(__file__).resolve().parents[1]
+GUILD_ID = 1196165488565289012
+SOCIAL_CATEGORY = 1563617333216415814
+VERSION = "soft-20261207-v1"
+REASON = "Owner-approved r!z3 Soft migration"
+STATIC_ROUTES = {
+    "info": 1468250268041871525,
+    "roles": 1563621362919276605,
+}
+SLOTS = ("info", "roles", "social", "profile_hub", "shop_hub", "ticket_panel")
+
+
+def manifest():
+    return json.loads((ROOT / "docs/owner_server_layout_manifest.json").read_text(encoding="utf-8"))
+
+
+class InstallBlocked(RuntimeError):
+    pass
+
+
+def mutation_delay(step: str) -> float:
+    """Conservative spacing, not Discord's actual dynamic rate limits."""
+    if step.startswith("emoji:"):
+        return 10.0
+    if step.startswith("role:"):
+        return 5.0
+    if step.startswith(("channel:", "layout:")):
+        return 3.0
+    if step.startswith("panel:"):
+        return 2.0
+    return 0.0
+
+
+async def verify_receipt(verify, result):
+    """Retry bounded READS only; respect rate limits, never retry writes here."""
+    for attempt in range(4):
+        try:
+            await verify(result)
+            return
+        except discord.RateLimited as exc:
+            delay = float(exc.retry_after)
+        except discord.HTTPException as exc:
+            if exc.status == 429:
+                # HTTP Retry-After is in seconds. If missing, stop rather
+                # than guessing Discord's resource-specific limit.
+                header = exc.response.headers.get("Retry-After")
+                if header is None:
+                    raise
+                delay = float(header)
+            elif exc.status in (500, 502, 503, 504):
+                delay = 5.0 * (2 ** attempt)
+            else:
+                raise
+        except (OSError, TimeoutError):
+            delay = 5.0 * (2 ** attempt)
+        if attempt == 3 or not 0 <= delay <= 300:
+            raise InstallBlocked("Проверка результата отложена; receipt сохранён, повтори этап позже.")
+        await asyncio.sleep(delay + 1.0)
+
+
+class Journal:
+    """Dedicated PG journal, separate from economy and user data."""
+    def __init__(self, conn, guild_id):
+        self.conn, self.guild_id = conn, guild_id
+
+    async def install(self):
+        await self.conn.execute("""CREATE TABLE IF NOT EXISTS owner_soft_install (
+            guild_id bigint NOT NULL, version text NOT NULL, step text NOT NULL,
+            state text NOT NULL CHECK (state IN ('intent','done')),
+            result jsonb, updated_at timestamptz NOT NULL DEFAULT now(),
+            PRIMARY KEY (guild_id,version,step))""")
+
+    async def _finish(self, step, result, verify):
+        # Verification is read-only; transient failures here must never
+        # cause an already accepted Discord mutation to be sent again.
+        await verify_receipt(verify, result)
+        await self.conn.execute(
+            """UPDATE owner_soft_install SET state='done', result=$4::jsonb, updated_at=now()
+               WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
+            self.guild_id, VERSION, step, json.dumps(result))
+        return result
+
+    async def once(self, step, action, verify):
+        row = await self.conn.fetchrow(
+            "SELECT state,result FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
+            self.guild_id, VERSION, step)
+        if row:
+            result = row["result"]
+            if isinstance(result, str):
+                result = json.loads(result)
+            if result is None:
+                raise InstallBlocked("Неопределённый результат: " + step + ". Нужна сверка.")
+            if row["state"] == "done":
+                await verify_receipt(verify, result)
+                return result
+            # A persisted Discord receipt survives a restart or failed GET.
+            return await self._finish(step, result, verify)
+        delay = mutation_delay(step)
+        if delay:
+            await asyncio.sleep(delay)
+        await self.conn.execute(
+            "INSERT INTO owner_soft_install(guild_id,version,step,state) VALUES($1,$2,$3,'intent')",
+            self.guild_id, VERSION, step)
+        result = await action()
+        # Save receipt BEFORE any verification request. Do not repeat a
+        # mutation if a subsequent CDN/API GET fails.
+        await self.conn.execute(
+            """UPDATE owner_soft_install SET result=$4::jsonb, updated_at=now()
+               WHERE guild_id=$1 AND version=$2 AND step=$3 AND state='intent'""",
+            self.guild_id, VERSION, step, json.dumps(result))
+        return await self._finish(step, result, verify)
+
+    async def completed(self, step):
+        return bool(await self.conn.fetchval(
+            "SELECT state='done' FROM owner_soft_install WHERE guild_id=$1 AND version=$2 AND step=$3",
+            self.guild_id, VERSION, step))
+
+    async def status(self):
+        return await self.conn.fetch(
+            "SELECT step,state FROM owner_soft_install WHERE guild_id=$1 AND version=$2 ORDER BY step",
+            self.guild_id, VERSION)
+
+
+def require_guild(guild):
+    if guild is None or guild.id != GUILD_ID or guild.me is None:
+        raise InstallBlocked("Неверный сервер или бот недоступен.")
+    if not guild.me.guild_permissions.administrator:
+        raise InstallBlocked("Требуются существующие права администратора бота.")
+
+
+def card_overwrites(category, guild):
+    # Preserve visibility restrictions inherited from category; never broaden
+    # participant visibility. Deny ordinary writes and slash commands.
+    result = {}
+    for target, old in category.overwrites.items():
+        allow, deny = old.pair()
+        result[target] = discord.PermissionOverwrite.from_pair(allow, deny)
+    result.setdefault(guild.default_role, discord.PermissionOverwrite())
+    for target, ow in result.items():
+        if target.id == guild.me.id:
+            continue
+        ow.send_messages = False
+        ow.create_public_threads = False
+        ow.create_private_threads = False
+        ow.send_messages_in_threads = False
+        ow.use_application_commands = False
+    result[guild.me] = discord.PermissionOverwrite(
+        view_channel=True, send_messages=True, read_message_history=True,
+        attach_files=True, embed_links=True)
+    return result
+
+
+async def prepare_channels(guild, journal, actor_id):
+    require_guild(guild)
+    category = await guild.fetch_channel(SOCIAL_CATEGORY)
+    if not isinstance(category, discord.CategoryChannel):
+        raise InstallBlocked("Категория social не найдена.")
+    route_ids = dict(STATIC_ROUTES)
+    for route, key in (("social", "social_panel"), ("bots", "bot_panel")):
+        spec = next(c for c in manifest()["create_channels"] if c["key"] == key)
+        marker = f"rz3-owner-soft:{VERSION}:{key}"
+
+        async def verify(r):
+            ch = await guild.fetch_channel(r["id"])
+            if (not isinstance(ch, discord.TextChannel) or ch.guild.id != guild.id
+                    or ch.category_id != category.id or ch.topic != marker
+                    or ch.name != spec["name"]):
+                raise InstallBlocked("Неверная привязка нового канала: " + key)
+            if not ch.permissions_for(guild.me).send_messages:
+                raise InstallBlocked("Бот не может публиковать: " + key)
+
+        async def action():
+            # Marker only identifies our migration-created channel. An existing
+            # same-name unmarked channel is a conflict, never silently adopted.
+            fresh = await guild.fetch_channels()
+            marked = [ch for ch in fresh if getattr(ch, "topic", None) == marker]
+            if len(marked) == 1:
+                return {"id": marked[0].id}
+            if marked or any(ch.name == spec["name"] and getattr(ch, "category_id", None) == category.id for ch in fresh):
+                raise InstallBlocked("Конфликт имени/маркера: " + key)
+            ch = await guild.create_text_channel(
+                spec["name"], category=category, topic=marker,
+                overwrites=card_overwrites(category, guild), reason=REASON)
+            return {"id": ch.id}
+
+        result = await journal.once("channel:" + key, action, verify)
+        route_ids[route] = result["id"]
+    route_ids["tickets"] = route_ids["bots"]
+    route_ids["chat"] = 1200125075156910181
+    service = settings_service.settings_service
+    if not service.available:
+        raise InstallBlocked("Runtime settings unavailable")
+    for route, cid in route_ids.items():
+        channel = await guild.fetch_channel(cid)
+        if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id:
+            raise InstallBlocked("Неверный канал: " + route)
+        key = channel_routing.ROUTE_SETTINGS[route]
+        if await service.get(guild.id, key) != cid:
+            await service.set(guild.id, key, cid, actor_id=actor_id,
+                              correlation_id=VERSION)
+        if channel_routing.configured_id(guild.id, route) != cid:
+            raise InstallBlocked("Настройка не подтверждена: " + route)
+    return route_ids
+
+
+async def upload_emojis(guild, journal):
+    require_guild(guild)
+    from tools.discord_provision import desired_emojis, desired_role_menu_emojis
+    want = desired_emojis() + desired_role_menu_emojis()
+    if len(want) != 40:
+        raise InstallBlocked("Неполный каталог эмодзи и значков меню.")
+    live = await guild.fetch_emojis()
+    missing = [x for x in want if not any(e.name == x["name"] for e in live)]
+    if sum(not e.animated for e in live) + len(missing) > guild.emoji_limit:
+        raise InstallBlocked("Недостаточно свободных слотов эмодзи.")
+    for asset in want:
+        validate_png(Path(asset["file"]), max_bytes=256 * 1024)
+    if len({x["name"] for x in want}) != len(want):
+        raise InstallBlocked("Повторяющиеся имена эмодзи в каталоге.")
+    for asset in want:
+        if sum(e.name == asset["name"] for e in live) > 1:
+            raise InstallBlocked("Конфликт имени эмодзи: " + asset["name"])
+    mapping = {}
+    for spec in want:
+        name = spec["name"]
+
+        async def verify(r):
+            matching = [e for e in await guild.fetch_emojis() if e.name == name]
+            if len(matching) != 1 or matching[0].id != r["id"] or matching[0].animated or matching[0].roles:
+                raise InstallBlocked("Конфликт эмодзи: " + name)
+            import io
+            from PIL import Image, ImageChops
+            expected = Image.open(spec["file"]).convert("RGBA")
+            actual = Image.open(io.BytesIO(await matching[0].read())).convert("RGBA")
+            if expected.size != actual.size or any(b.getbbox() for b in ImageChops.difference(expected, actual).split()):
+                raise InstallBlocked("Существующий эмодзи отличается от утвержденного PNG: " + name)
+
+        async def action():
+            matching = [e for e in await guild.fetch_emojis() if e.name == name]
+            if len(matching) > 1:
+                raise InstallBlocked("Дублированное имя эмодзи: " + name)
+            if matching:
+                return {"id": matching[0].id}
+            e = await guild.create_custom_emoji(
+                name=name, image=Path(spec["file"]).read_bytes(), reason=REASON)
+            return {"id": e.id}
+
+        result = await journal.once("emoji:" + name, action, verify)
+        mapping[name] = str(result["id"])
+    # Keep binding persistent across restarts. No Railway env changes needed.
+    await settings_service.settings_service.set(
+        guild.id, "discord.asset_emoji_map", mapping, correlation_id=VERSION)
+    apply_emoji_map(mapping)
+    return mapping
+
+
+def validate_png(path: Path, *, max_bytes: int):
+    from PIL import Image
+    if not path.is_file() or path.stat().st_size > max_bytes:
+        raise InstallBlocked("Отсутствует PNG или превышен размер: " + path.name)
+    try:
+        with Image.open(path) as img:
+            if img.format != "PNG" or img.is_animated:
+                raise InstallBlocked("Неверный формат PNG: " + path.name)
+            img.verify()
+    except (OSError, SyntaxError) as exc:
+        raise InstallBlocked("Повреждённый PNG: " + path.name) from exc
+
+
+def apply_emoji_map(mapping):
+    from config import ASSET_EMOJIS, BADGE_EMOJIS
+    if not isinstance(mapping, dict):
+        return
+    for target in (ASSET_EMOJIS, BADGE_EMOJIS):
+        for name in target:
+            value = mapping.get(name)
+            if isinstance(value, str) and value.isdecimal() and int(value) > 0:
+                target[name] = value
+
+
+async def publish_cards(bot, guild, journal):
+    require_guild(guild)
+    from services import d8_panels
+    from cogs import social_panels, social_tickets
+
+    routes = {s: ("social" if s == "social" else d8_panels.PANEL_BUILDERS[s]["route"]) for s in SLOTS}
+    results = {}
+    for slot in SLOTS:
+        if slot == "roles":
+            menu = await d8_panels.role_menu_emojis(guild)
+            expected = {("badge_" if a.group in role_catalog.COLOR_GROUPS else "role_menu_") + a.id
+                        for a in role_catalog.load_catalog() if a.self_assign}
+            if len(expected) != 25 or not expected <= menu.keys():
+                raise InstallBlocked("Не подтверждены все 25 значков меню ролей.")
+        route = routes[slot]
+        cid = channel_routing.configured_id(guild.id, route)
+        channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            raise InstallBlocked("Канал панели недоступен: " + slot)
+
+        async def verify(result):
+            binding = await ui_bindings_store.get(guild.id, slot)
+            if not binding or not binding.active or binding.channel_id != cid or binding.message_id != result["id"]:
+                raise InstallBlocked("Не подтверждена привязка: " + slot)
+            msg = await channel.fetch_message(binding.message_id)
+            if msg.author.id != bot.user.id or not msg.components:
+                raise InstallBlocked("Карточка не подтверждена: " + slot)
+
+        async def action():
+            if slot == "social":
+                status = await social_panels.publish_panel(bot, guild)
+            elif slot == "ticket_panel":
+                status = await social_tickets.publish_for_migration(bot, guild)
+            else:
+                status = await d8_panels.publish_panel(bot, guild, slot)
+            if status not in ("published", "updated"):
+                raise InstallBlocked(slot + ": " + status)
+            binding = await ui_bindings_store.get(guild.id, slot)
+            if not binding:
+                raise InstallBlocked("Не записан ID: " + slot)
+            return {"id": binding.message_id, "channel_id": cid}
+
+        results[slot] = await journal.once("panel:" + slot, action, verify)
+    results["voice_control"] = await publish_voice_card(bot, guild, journal)
+    return results
+
+
+async def install_roles(guild, journal, actor_id):
+    """Install catalog roles without granting permissions or touching admin roles.
+
+    Reuse explicit owner IDs, not names. New roles get zero permissions.
+    Booster replacement leaves legacy roles intact for reviewed cleanup.
+    """
+    require_guild(guild)
+    spec = manifest()
+    features = set(guild.features)
+    if not {"ROLE_ICONS", "ENHANCED_ROLE_COLORS"} <= features:
+        raise InstallBlocked("Сервер не подтверждает иконки и улучшенные цвета ролей.")
+    live = {r.id: r for r in await guild.fetch_roles()}
+    protected = set(map(int, spec["protected_role_ids"]))
+    top = guild.me.top_role
+    channels = await guild.fetch_channels()
+    acl = {target.id for ch in channels for target in ch.overwrites}
+    if not getattr(guild._state._intents, 'members', False):
+        raise InstallBlocked("Для проверки бустеров требуется Members intent.")
+    members = [m async for m in guild.fetch_members(limit=None)]
+    if guild.member_count is None or len({m.id for m in members}) != guild.member_count:
+        raise InstallBlocked("Полный список участников не подтверждён.")
+    booster = int(spec["booster_role_id"])
+    if booster not in live:
+        raise InstallBlocked("Системная роль бустера отсутствует.")
+    holders = {}
+    for member in members:
+        for role in member.roles:
+            holders.setdefault(role.id, []).append(member)
+    mapping = role_catalog.role_map(guild.id)
+    result = {}
+    candidates = []
+    for asset in role_catalog.load_catalog():
+        if asset.id in ("admin", "organizer"):
+            continue
+        old_id = int(spec["role_bindings"].get(asset.id, 0))
+        old = live.get(old_id)
+        if old is not None and (
+            old.id in protected or old.managed or old >= top
+            or old.permissions.value != 0
+            or (asset.group in role_catalog.COLOR_GROUPS and old.id in acl)
+        ):
+            raise InstallBlocked("Небезопасная роль для замены: " + asset.id)
+        replacement = bool(old and asset.group == "booster" and any(
+            booster not in {r.id for r in m.roles} for m in holders.get(old.id, [])
+        ))
+        prior = mapping.get(asset.id)
+        if prior and prior != old_id:
+            # A previous provisioned binding is not silently overwritten.
+            prior_role = live.get(prior)
+            if prior_role is not None:
+                if (prior_role.name != asset.name or prior_role.id in protected
+                        or prior_role.managed or prior_role >= top
+                        or prior_role.permissions.value or prior_role.id in acl):
+                    raise InstallBlocked("Конфликт существующего role_map: " + asset.id)
+                if asset.group == "booster" and any(
+                    booster not in {r.id for r in m.roles} for m in holders.get(prior, [])
+                ):
+                    raise InstallBlocked("Небезопасный действующий бустерский ID: " + asset.id)
+                old, replacement = prior_role, False
+        icon_path = ROOT / "assets/roles" / Path(asset.file).name
+        validate_png(icon_path, max_bytes=256 * 1024)
+        icon = icon_path.read_bytes()
+        candidates.append((asset, old, replacement, icon))
+    if len(live) + sum(old is None or replacement for _, old, replacement, _ in candidates) > 250:
+        raise InstallBlocked("Недостаточно слотов ролей.")
+    for asset, old, replacement, icon in candidates:
+        primary = int(asset.colors[0][1:], 16)
+        secondary = int(asset.colors[1][1:], 16) if asset.group in role_catalog.COLOR_GROUPS else None
+
+        async def verify(record):
+            roles = {r.id: r for r in await guild.fetch_roles()}
+            role = roles.get(record["id"])
+            actual_secondary = getattr(role, "secondary_color", None)
+            if (role is None or role.name != asset.name or role.permissions.value != 0
+                    or role.managed or role >= guild.me.top_role or role.id in protected
+                    or role.color.value != primary or role.icon is None
+                    or (secondary is not None and getattr(actual_secondary, "value", actual_secondary) != secondary)):
+                raise InstallBlocked("Discord не подтвердил оформление: " + asset.id)
+
+        async def action():
+            kwargs = dict(name=asset.name, color=discord.Color(primary),
+                          secondary_colour=discord.Color(secondary) if secondary is not None else None,
+                          display_icon=icon, reason=REASON)
+            if old is not None and not replacement:
+                role = await old.edit(**kwargs)
+            else:
+                existing = [r for r in await guild.fetch_roles() if r.name == asset.name]
+                if existing:
+                    raise InstallBlocked("Конфликт имени роли: " + asset.name)
+                role = await guild.create_role(permissions=discord.Permissions.none(),
+                                               mentionable=False, hoist=False, **kwargs)
+            return {"id": role.id, "legacy_id": old.id if replacement else None}
+
+        record = await journal.once("role:" + asset.id, action, verify)
+        result[asset.id] = record["id"]
+    # No role assignment mutations here. Reused IDs preserve assignments.
+    # The journal retains legacy IDs of unsafe booster replacements for cleanup.
+    # Retain unrelated bindings only if they do not alias the new IDs.
+    merged = {**mapping, **result}
+    if len(set(merged.values())) != len(merged):
+        raise InstallBlocked("Дублирующиеся ID в role_map.")
+    await settings_service.settings_service.set(
+        guild.id, "discord.role_map", merged, actor_id=actor_id, correlation_id=VERSION)
+    return result
+
+
+def channel_acl(channel):
+    return sorted((target.id, *[p.value for p in ow.pair()])
+                  for target, ow in channel.overwrites.items())
+
+
+def preserve_emoji(current, label, voice=False):
+    # Only extract a visibly existing emoji prefix. Never synthesize an
+    # emoji for these three owner-protected channels.
+    import re
+    import unicodedata
+    parts = re.split(r"[・︱|│]", current, maxsplit=1)
+    if len(parts) != 2:
+        raise InstallBlocked("Не удалось определить исходный эмодзи: " + current)
+    prefix = parts[0].strip("┌├└─╭╰・ 　⠀")
+    if not prefix or not any(unicodedata.category(c) == "So" for c in prefix):
+        raise InstallBlocked("Исходный эмодзи не подтвержден: " + current)
+    if any(c.isalnum() for c in prefix):
+        raise InstallBlocked("Неоднозначный префикс канала: " + current)
+    return prefix + (" " if voice else "⠀") + "・" + label + "."
+
+
+async def apply_layout(guild, journal):
+    """Name-only updates and explicit private staff moves, no deletions.
+
+    This phase intentionally excludes unconfirmed historical hidden IDs and
+    external voice integration controls until their live dependencies are reviewed.
+    """
+    require_guild(guild)
+    spec = manifest()
+    live = {ch.id: ch for ch in await guild.fetch_channels()}
+    protected = set(map(int, spec["protected_channel_ids"]))
+    special = {1280484483853713489: ("say", True),
+               1575106820597358704: ("r!z3", True),
+               1556605952944513075: ("управление", False)}
+    type_map = {"text": discord.ChannelType.text, "voice": discord.ChannelType.voice,
+                "news": discord.ChannelType.news, "forum": discord.ChannelType.forum,
+                "category": discord.ChannelType.category}
+    planned, skipped = [], []
+    for row in spec["categories"] + spec["channels"]:
+        cid = int(row["id"])
+        ch = live.get(cid)
+        if cid in protected:
+            skipped.append(cid)
+            continue
+        if ch is None or ch.type != type_map[row["type"]]:
+            skipped.append(cid)
+            continue
+        name = row["name"]
+        if cid in special:
+            name = preserve_emoji(ch.name, *special[cid])
+        planned.append((cid, name, channel_acl(ch), ch.category_id if hasattr(ch, "category_id") else None))
+    for cid, name, acl, parent in planned:
+        async def verify(r):
+            ch = await guild.fetch_channel(cid)
+            if (ch.name != name or channel_acl(ch) != [tuple(x) for x in r["acl"]]):
+                raise InstallBlocked("Изменение прав/категории или имени: " + str(cid))
+
+        async def action():
+            ch = await guild.fetch_channel(cid)
+            if channel_acl(ch) != acl or getattr(ch, "category_id", None) != parent:
+                raise InstallBlocked("ACL изменился до операции: " + str(cid))
+            if ch.name != name:
+                await ch.edit(name=name, reason=REASON)
+            return {"id": cid, "acl": acl, "parent": parent}
+
+        await journal.once("layout:name:" + str(cid), action, verify)
+
+    # Staff is a new private category. The category itself never grants access
+    # to participants. Existing channel ACLs are retained explicitly on move.
+    staff_name = spec["create_categories"][0]["name"]
+    async def verify_staff(r):
+        cat = await guild.fetch_channel(r["id"])
+        if (not isinstance(cat, discord.CategoryChannel) or cat.name != staff_name
+                or cat.overwrites_for(guild.default_role).view_channel is not False):
+            raise InstallBlocked("Staff category is not private")
+
+    async def create_staff():
+        if any(ch.name == staff_name for ch in await guild.fetch_channels()):
+            raise InstallBlocked("Неподтверждённая существующая staff category.")
+        cat = await guild.create_category(staff_name, overwrites={
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True),
+        }, reason=REASON)
+        return {"id": cat.id}
+
+    staff = await journal.once("layout:staff", create_staff, verify_staff)
+    target = await guild.fetch_channel(staff["id"])
+    for row in spec["move_channels"]:
+        cid = int(row["id"])
+        ch = await guild.fetch_channel(cid)
+        if not isinstance(ch, discord.TextChannel):
+            raise InstallBlocked("Неподтвержденный staff channel: " + str(cid))
+        # Never move a public channel into staff by assumption.
+        if ch.overwrites_for(guild.default_role).view_channel is not False:
+            raise InstallBlocked("Staff channel lacks explicit everyone deny: " + str(cid))
+        acl = channel_acl(ch)
+
+        async def verify_move(r):
+            fresh = await guild.fetch_channel(cid)
+            if fresh.category_id != target.id or channel_acl(fresh) != [tuple(x) for x in r["acl"]]:
+                raise InstallBlocked("Staff move changed ACL: " + str(cid))
+
+        async def move():
+            fresh = await guild.fetch_channel(cid)
+            if channel_acl(fresh) != acl:
+                raise InstallBlocked("ACL changed before staff move")
+            if fresh.category_id != target.id:
+                await fresh.edit(category=target, sync_permissions=False, reason=REASON)
+            return {"id": cid, "acl": acl}
+
+        await journal.once("layout:staff_move:" + str(cid), move, verify_move)
+    return {"renamed": len(planned), "skipped_ids": skipped, "staff": staff["id"]}
+
+
+async def backup_metadata(guild, journal):
+    """Private PostgreSQL metadata backup; not a recoverable message archive."""
+    require_guild(guild)
+    async def action():
+        channels = await guild.fetch_channels()
+        roles = await guild.fetch_roles()
+        members = [m async for m in guild.fetch_members(limit=None)]
+        if guild.member_count is None or len({m.id for m in members}) != guild.member_count:
+            raise InstallBlocked("Список участников для резервной копии неполный.")
+        service = settings_service.settings_service
+        keys = set(channel_routing.ROUTE_SETTINGS.values()) | {
+            "discord.role_map", "discord.asset_emoji_map",
+            "discord.ticket_category_id", "discord.ticket_log_channel_id",
+            "discord.ticket_staff_role_ids"}
+        return {
+            "guild_id": guild.id,
+            "channels": [{"id": c.id, "name": c.name, "type": c.type.value,
+                          "parent": getattr(c, "category_id", None),
+                          "position": c.position, "overwrites": channel_acl(c)}
+                         for c in channels],
+            "roles": [{"id": r.id, "name": r.name, "position": r.position,
+                       "permissions": r.permissions.value, "color": r.color.value,
+                       "secondary_color": getattr(getattr(r, "secondary_color", None), "value", None),
+                       "icon": str(r.icon) if r.icon else None,
+                       "managed": r.managed, "hoist": r.hoist, "mentionable": r.mentionable}
+                      for r in roles],
+            "members": [{"id": m.id, "roles": [r.id for r in m.roles]} for m in members],
+            "settings": {k: await service.get(guild.id, k) for k in sorted(keys)},
+        }
+
+    async def verify(value):
+        if value.get("guild_id") != guild.id or not value.get("roles") or not value.get("channels"):
+            raise InstallBlocked("Резервная копия метаданных не подтверждена.")
+
+    snapshot = await journal.once("backup:metadata", action, verify)
+    return {k: len(snapshot[k]) for k in ("channels", "roles", "members")}
+
+
+async def verify_all_cards(bot, guild, journal):
+    """Verify known canonical bindings; not a substitute for interaction E2E."""
+    from services import d8_panels
+    results = {}
+    for slot in SLOTS:
+        route = "social" if slot == "social" else d8_panels.PANEL_BUILDERS[slot]["route"]
+        cid = channel_routing.configured_id(guild.id, route)
+        binding = await ui_bindings_store.get(guild.id, slot)
+        if not binding or not binding.active or binding.channel_id != cid:
+            raise InstallBlocked("Не подтверждена привязка: " + slot)
+        channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+        if channel is None:
+            raise InstallBlocked("Канал недоступен: " + slot)
+        msg = await channel.fetch_message(binding.message_id)
+        if msg.author.id != bot.user.id or not msg.components:
+            raise InstallBlocked("Сообщение не подтверждено: " + slot)
+        results[slot] = binding.message_id
+    return results
+
+
+async def publish_voice_card(bot, guild, journal):
+    from services import voice_control as vc
+    cog = bot.get_cog("VoiceControlCog")
+    cid = 1556605952944513075
+    channel = await channel_routing.resolve_explicit(guild, cid, send=True)
+    if cog is None or channel is None:
+        raise InstallBlocked("Voice Control недоступен.")
+
+    async def verify(result):
+        binding = await vc.db.panel(guild.id)
+        if not binding or binding["channel_id"] != cid or binding["message_id"] != result["id"]:
+            raise InstallBlocked("Voice Control: не подтверждена привязка.")
+        msg = await channel.fetch_message(result["id"])
+        if msg.author.id != bot.user.id or not msg.components:
+            raise InstallBlocked("Voice Control: карточка не подтверждена.")
+
+    async def action():
+        binding = await vc.db.panel(guild.id)
+        if binding and binding["channel_id"] != cid:
+            raise InstallBlocked("Voice Control: существующая карточка в другом канале.")
+        await cog.publish_public_panel_to(guild, channel)
+        binding = await vc.db.panel(guild.id)
+        if binding is None:
+            raise InstallBlocked("Voice Control: не сохранена привязка.")
+        return {"id": binding["message_id"], "channel_id": cid}
+
+    return await journal.once("panel:voice_control", action, verify)
+
+
+async def require_no_active_tournaments(guild):
+    from storage.json_store import store
+    from storage.br_store import br_store
+    from ultimatum.store import ultimatum_store
+    from ultimatum.bracket import Format
+    from models.tournament import TournamentPhase
+    from models.br_tournament import BRTournamentPhase
+    if any(t.phase != TournamentPhase.COMPLETE for t in store.get_by_guild(guild.id)):
+        raise InstallBlocked("Есть незавершённый турнир 4×4.")
+    if any(t.phase not in (BRTournamentPhase.COMPLETE, BRTournamentPhase.CANCELLED)
+           for t in br_store.get_by_guild(guild.id)):
+        raise InstallBlocked("Есть незавершённый BR.")
+    for fmt in Format:
+        if await ultimatum_store.get_active_tournament(guild.id, fmt):
+            raise InstallBlocked("Есть незавершённый Ultimatum.")

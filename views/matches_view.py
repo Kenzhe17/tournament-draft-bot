@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from utils.tournament_names import short_nickname
+
 from config import replace_emojis
 
 import logging
@@ -808,7 +810,7 @@ class AdminStatsModal(discord.ui.Modal, title="Статистика команд
                 )
 
             kd_input = discord.ui.TextInput(
-                label=f"K/D {player_name}",
+                label=f"K/D {short_nickname(player_name)}",
                 placeholder="7/4",
                 required=True,
                 max_length=12,

@@ -159,4 +159,4 @@ class TestEmbedBatchStats:
         assert calls["get_many"] == 1
         assert calls["get"] == 0
         # ELO подставлены из пакетной выборки.
-        assert "1200 ELO" in (embed.description or "")
+        assert (embed.description or "").count("(1200)") == 4
